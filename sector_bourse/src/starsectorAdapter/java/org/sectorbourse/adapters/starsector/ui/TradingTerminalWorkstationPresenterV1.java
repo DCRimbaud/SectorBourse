@@ -1446,12 +1446,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
-            TradingTerminalSessionController.marketReturnContentTone(sessionReturn),
+            session().marketReturnContentTone(current, instrumentId, true),
             TradingTerminalSessionController.priceText(market.snapshot().cleanMark())));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
-            TradingTerminalSessionController.marketReturnContentTone(sessionReturn),
+            session().marketReturnContentTone(current, instrumentId, true),
             session().label("sxb.ui.market.today_change", "今日")
                 + " "
                 + session().marketReturnText(sessionReturn)
@@ -1571,7 +1571,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     List<String> universe = session().sortedMarketIdsForActiveFilter(snapshot);
     List<MarketSectorAggregate> sectorAggregates =
         session().marketSectorAggregates(snapshot, universe);
-    List<String> screened = session().marketScreenerFilteredIds(universe);
+    List<String> screened = session().marketScreenerFilteredIds(snapshot, universe);
     int advancing = 0;
     int declining = 0;
     int unchanged = 0;

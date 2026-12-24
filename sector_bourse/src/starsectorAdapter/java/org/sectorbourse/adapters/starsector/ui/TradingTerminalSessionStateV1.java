@@ -7,9 +7,7 @@
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.awt.Color;
-import java.io.Serializable;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,7 +23,6 @@ import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapte
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
-import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
@@ -47,7 +44,6 @@ import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
-import org.sectorbourse.contracts.runtime.MarketPeriodReferencePricePortV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
@@ -92,15 +88,8 @@ abstract class TradingTerminalSessionStateV1 {
   static final StarsectorPlayerNumericInputV1 PLAYER_NUMERIC_INPUT =
       StarsectorPlayerNumericInputV1.INSTANCE;
 
-  static final StarsectorMarketPerformancePeriodProjectionV1 MARKET_PERFORMANCE_PERIOD_PROJECTION =
-      StarsectorMarketPerformancePeriodProjectionV1.INSTANCE;
-
   static final OrderTicketQuantityProjectionV1 ORDER_TICKET_QUANTITY_PROJECTION =
       OrderTicketQuantityProjectionV1.INSTANCE;
-
-  static final StarsectorMarketReturnPresentationProjectionV1
-      MARKET_RETURN_PRESENTATION_PROJECTION =
-          StarsectorMarketReturnPresentationProjectionV1.INSTANCE;
 
   static final long ECONOMY_SNAPSHOT_REFRESH_INTERVAL_NANOS = 2_000_000_000L;
 
@@ -383,8 +372,6 @@ abstract class TradingTerminalSessionStateV1 {
 
   /** 当前终端会话冻结的产品范围开关；随控制器生命周期释放，不跨战役共享。 */
   boolean stockOnlyProductScope;
-
-  StarsectorCompanyCatalogInstrumentEligibilityV1 companyCatalogEligibility;
 
   CreditAmountFormatterPortV1 creditAmountFormatter;
 
@@ -753,18 +740,14 @@ abstract class TradingTerminalSessionStateV1 {
 
   List<CommittedPriceSampleV1> directPriceHistoryCache = Collections.emptyList();
 
-  /** 同一周期、运行时实例和市场日内缓存可见标的参考价，避免重复读取历史。 */
-  MarketPerformancePeriodV1 periodReturnCachePeriod;
+  /** ABI148 批量市场/公司视图缓存；只在快照、运行时或 UI 筛选状态变化时重建。 */
+  CommittedSnapshotV1 sessionMarketProjectionSnapshot;
 
-  TradingRuntimeSessionV1 periodReturnCacheRuntime;
+  TradingRuntimeSessionV1 sessionMarketProjectionRuntime;
 
-  long periodReturnCacheDay = Long.MIN_VALUE;
+  String sessionMarketProjectionKey;
 
-  /** 缓存 Rust 已计算完成的周期收益摘要；键只包含已提交标的。 */
-  Map<String, ViewV1> periodReturnSummaries = Collections.emptyMap();
-
-  MarketPeriodReferencePricePortV1 periodReturnProjection =
-      new StarsectorMarketPeriodReturnProjectionPortV1();
+  TradingRuntimeSessionV1.SessionMarketProjectionV1 sessionMarketProjection;
 
   String chartProjectionInstrumentId;
 
@@ -1103,29 +1086,36 @@ abstract class TradingTerminalSessionStateV1 {
 
     final String name;
 
-    double deltaSum;
+    final double averageRatio;
 
-    double previousSum;
+    final boolean hasChange;
 
-    boolean hasChange;
-
-    SectorBreadthAccumulator(String name) {
-      this.name = name;
-    }
-
-    void add(long deltaRaw, long previousRaw) {
-      deltaSum += deltaRaw;
-      previousSum += previousRaw;
-      hasChange = true;
+    SectorBreadthAccumulator(TradingRuntimeSessionV1.SectorBreadthRowV1 value) {
+      name = value.name;
+      averageRatio = value.averageRatio;
+      hasChange = value.hasChange;
     }
 
     double average() {
-      return previousSum == 0d ? 0d : deltaSum / previousSum;
+      return averageRatio;
     }
 
     boolean hasChange() {
       return hasChange;
     }
+  }
+
+  static MarketScreenerContentV1.ToneV1 screenerTone(String tone) {
+    if ("POSITIVE".equals(tone)) {
+      return MarketScreenerContentV1.ToneV1.POSITIVE;
+    }
+    if ("NEGATIVE".equals(tone)) {
+      return MarketScreenerContentV1.ToneV1.NEGATIVE;
+    }
+    if ("TEXT".equals(tone)) {
+      return MarketScreenerContentV1.ToneV1.TEXT;
+    }
+    return MarketScreenerContentV1.ToneV1.MUTED;
   }
 
   /** 单个行业在所选周期内的真实市场聚合；只用于行情页列表/热度展示。 */
@@ -1135,89 +1125,58 @@ abstract class TradingTerminalSessionStateV1 {
 
     final String name;
 
-    double deltaSum;
+    final boolean hasChange;
 
-    double previousSum;
+    final long averagePpm;
 
-    boolean hasChange;
+    final float intensity;
 
-    int advancing;
+    final MarketScreenerContentV1.ToneV1 tone;
 
-    int declining;
+    final int advancing;
 
-    int unchanged;
+    final int declining;
 
-    int pending;
+    final int unchanged;
 
-    int failed;
+    final int pending;
 
-    String leaderInstrumentId = "";
+    final int failed;
 
-    long leaderChangePpm = Long.MIN_VALUE;
+    final String leaderInstrumentId;
 
-    MarketSectorAggregate(String sectorId, String name) {
-      this.sectorId = sectorId;
-      this.name = name;
-    }
+    final long leaderChangePpm;
 
-    void addMember(String instrumentId, ViewV1 summary) {
-      if (summary == null) {
-        failed++;
-        return;
-      }
-      switch (summary.status()) {
-        case AVAILABLE:
-          long changePpm = summary.changePpm();
-          if (changePpm > 0L) {
-            advancing++;
-          } else if (changePpm < 0L) {
-            declining++;
-          } else {
-            unchanged++;
-          }
-          hasChange = true;
-          deltaSum += summary.displayPriceRaw() - summary.referencePriceRaw();
-          previousSum += summary.referencePriceRaw();
-          if (leaderChangePpm == Long.MIN_VALUE || changePpm > leaderChangePpm) {
-            leaderInstrumentId = instrumentId;
-            leaderChangePpm = changePpm;
-          }
-          break;
-        case INSUFFICIENT_HISTORY:
-          pending++;
-          break;
-        case HISTORY_UNAVAILABLE:
-          failed++;
-          break;
-        default:
-          throw new AssertionError("unreachable market return status");
-      }
+    MarketSectorAggregate(TradingRuntimeSessionV1.SectorAggregateV1 value) {
+      sectorId = value.sectorId;
+      name = value.name;
+      hasChange = value.hasChange;
+      averagePpm = value.averagePpm;
+      intensity = value.intensity;
+      tone = screenerTone(value.tone);
+      advancing = value.advancing;
+      declining = value.declining;
+      unchanged = value.unchanged;
+      pending = value.pending;
+      failed = value.failed;
+      leaderInstrumentId = value.hasLeader ? value.leaderInstrumentId : "";
+      leaderChangePpm = value.leaderChangePpm;
     }
 
     boolean hasChange() {
-      return hasChange && previousSum > 0d;
+      return hasChange;
     }
 
     long averagePpm() {
-      return hasChange() ? Math.round(deltaSum / previousSum * 1_000_000d) : 0L;
+      return averagePpm;
     }
 
     float intensity() {
-      return hasChange()
-          ? (float) Math.max(0d, Math.min(1d, Math.abs(averagePpm()) / 60_000d))
-          : 0f;
+      return intensity;
     }
 
     MarketScreenerContentV1.ToneV1 tone() {
-      if (!hasChange()) {
-        return MarketScreenerContentV1.ToneV1.MUTED;
-      }
-      long average = averagePpm();
-      return average > 0L
-          ? MarketScreenerContentV1.ToneV1.POSITIVE
-          : average < 0L
-              ? MarketScreenerContentV1.ToneV1.NEGATIVE
-              : MarketScreenerContentV1.ToneV1.TEXT;
+      return tone;
     }
 
     String returnText() {
@@ -1267,32 +1226,6 @@ abstract class TradingTerminalSessionStateV1 {
           + instrumentDisplayName(leaderInstrumentId)
           + " "
           + signedPercent(leaderChangePpm);
-    }
-  }
-
-  /** 按绝对周期收益排列行业块，幅度相同时按显示名称稳定排序。 */
-  static final class MarketSectorAggregateComparator
-      implements Comparator<MarketSectorAggregate>, Serializable {
-
-    static final long serialVersionUID = 1L;
-
-    @Override
-    public int compare(MarketSectorAggregate left, MarketSectorAggregate right) {
-      int byMagnitude = Double.compare(Math.abs(right.averagePpm()), Math.abs(left.averagePpm()));
-      return byMagnitude != 0 ? byMagnitude : left.name.compareTo(right.name);
-    }
-  }
-
-  /** 按绝对涨跌幅度排列行业摘要，幅度相同则按名称稳定排序。 */
-  static final class SectorBreadthComparator
-      implements Comparator<SectorBreadthAccumulator>, Serializable {
-
-    static final long serialVersionUID = 1L;
-
-    @Override
-    public int compare(SectorBreadthAccumulator left, SectorBreadthAccumulator right) {
-      int byMagnitude = Double.compare(Math.abs(right.average()), Math.abs(left.average()));
-      return byMagnitude != 0 ? byMagnitude : left.name.compareTo(right.name);
     }
   }
 

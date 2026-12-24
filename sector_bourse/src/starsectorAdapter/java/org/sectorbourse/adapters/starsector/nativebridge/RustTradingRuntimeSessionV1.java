@@ -7,11 +7,16 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
@@ -31,6 +36,18 @@ import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp148ProjectSessionMarketViewRequestV1T;
+import sxb.protocol.SxbSessionMarketCatalogMetadataV1T;
+import sxb.protocol.SxbSessionMarketFilterSummaryPartV1T;
+import sxb.protocol.SxbSessionMarketInstrumentMetadataV1T;
+import sxb.protocol.SxbSessionMarketMarketReturnViewV1T;
+import sxb.protocol.SxbSessionMarketScreenerRowV1T;
+import sxb.protocol.SxbSessionMarketSectorAggregateViewV1T;
+import sxb.protocol.SxbSessionMarketSectorBreadthRowV1T;
 
 /** Rust ABI122/124 驱动的终端只读会话。 */
 public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV1, AutoCloseable {
@@ -114,6 +131,385 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     cachedSnapshot = snapshot;
     cachedSnapshotAccountId = requiredAccountId;
     return snapshot;
+  }
+
+  /**
+   * 通过 ABI148 在同一 handle 栅栏内批量投影市场与公司视图。
+   *
+   * <p>请求只携带 UI 状态和本地化显示名；排序、过滤、聚合、收益与语义色全部由 Rust committed 状态计算。响应数组必须完整且字段闭合，否则失败关闭。
+   */
+  @Override
+  public Optional<TradingRuntimeSessionV1.SessionMarketProjectionV1> projectSessionMarket(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.SessionMarketRequestV1 request) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    Objects.requireNonNull(request, "request");
+    SxbOp148ProjectSessionMarketViewRequestV1T wire =
+        new SxbOp148ProjectSessionMarketViewRequestV1T();
+    wire.setSchemaVersion(1L);
+    wire.setExpectedGeneration(snapshot.observation().generationId().value());
+    wire.setExpectedSequence(snapshot.observation().sequence());
+    wire.setAccountId(snapshot.account().accountId());
+    wire.setAssetFilter(requireText(request.assetFilter, "assetFilter"));
+    wire.setMarketSort(requireText(request.marketSort, "marketSort"));
+    wire.setGroupByFaction(request.groupByFaction);
+    wire.setMarketPerformancePeriod(
+        requireText(request.marketPerformancePeriod, "marketPerformancePeriod"));
+    if (request.marketSectorFilter != null) {
+      wire.setMarketSectorFilter(request.marketSectorFilter);
+    }
+    wire.setWatchlistInstrumentIds(stringArray(request.watchlistInstrumentIds, "watchlist"));
+    if (request.selectedInstrumentId != null) {
+      wire.setSelectedInstrumentId(request.selectedInstrumentId);
+    }
+    wire.setCompanySearchQuery(
+        request.companySearchQuery == null ? "" : request.companySearchQuery);
+    if (request.companyFactionFilterId != null) {
+      wire.setCompanyFactionFilterId(request.companyFactionFilterId);
+    }
+    if (request.companyIndustryFilterId != null) {
+      wire.setCompanyIndustryFilterId(request.companyIndustryFilterId);
+    }
+    if (request.companyStatusFilter != null) {
+      wire.setCompanyStatusFilter(request.companyStatusFilter);
+    }
+    wire.setVisibleFactionIds(stringArray(request.visibleFactionIds, "visibleFactions"));
+    if (request.sharesOutstandingUnits != null) {
+      if (request.sharesOutstandingUnits <= 0L) {
+        throw new IllegalArgumentException("sharesOutstandingUnits must be positive");
+      }
+      wire.setHasSharesOutstandingUnits(true);
+      wire.setSharesOutstandingUnits(request.sharesOutstandingUnits);
+    }
+    wire.setInstrumentMetadata(instrumentMetadata(request.instrumentMetadata));
+    wire.setCatalogMetadata(catalogMetadata(request.catalogMetadata));
+    ResponseEnvelopeV1T response =
+        readStage(
+            "MKT",
+            () ->
+                LiveRuntimeTypedInvocationV1.invokeWithHandle(
+                    cashSession.handleId(),
+                    LiveOperation.PROJECT_SESSION_MARKET_VIEW,
+                    wire,
+                    LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                    "session-market:"
+                        + snapshot.observation().sequence()
+                        + ":"
+                        + request.assetFilter
+                        + ":"
+                        + request.marketSort
+                        + ":"
+                        + request.marketPerformancePeriod));
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return Optional.of(projection(GeneratedLiveOperationBindingsV1.requireResultOp148(response)));
+  }
+
+  private static TradingRuntimeSessionV1.SessionMarketProjectionV1 projection(
+      sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1T source) {
+    if (source == null) {
+      throw new IllegalStateException("session market projection is null");
+    }
+    TradingRuntimeSessionV1.SessionMarketProjectionV1 result =
+        new TradingRuntimeSessionV1.SessionMarketProjectionV1();
+    result.sortedMarketIds = stringList(source.getSortedMarketIds(), "sortedMarketIds");
+    result.heldInstrumentIds = stringList(source.getHeldInstrumentIds(), "heldInstrumentIds");
+    result.activeOrderInstrumentIds =
+        stringList(source.getActiveOrderInstrumentIds(), "activeOrderInstrumentIds");
+    result.catalogBackedInstrumentIds =
+        stringList(source.getCatalogBackedInstrumentIds(), "catalogBackedInstrumentIds");
+    result.economicCoverageInstrumentIds =
+        stringList(source.getEconomicCoverageInstrumentIds(), "economicCoverageInstrumentIds");
+    result.companyInstrumentIds =
+        stringList(source.getCompanyInstrumentIds(), "companyInstrumentIds");
+    result.companySelectionKeys =
+        stringList(source.getCompanySelectionKeys(), "companySelectionKeys");
+    result.companyCatalogCandidateIds =
+        stringList(source.getCompanyCatalogCandidateIds(), "companyCatalogCandidateIds");
+    result.companyFactionFilterIds =
+        stringList(source.getCompanyFactionFilterIds(), "companyFactionFilterIds");
+    result.companyIndustryFilterIds =
+        stringList(source.getCompanyIndustryFilterIds(), "companyIndustryFilterIds");
+    result.companyFiltersActive = source.getCompanyFiltersActive();
+    List<TradingRuntimeSessionV1.FilterSummaryPartV1> summaryParts =
+        new ArrayList<TradingRuntimeSessionV1.FilterSummaryPartV1>();
+    for (SxbSessionMarketFilterSummaryPartV1T part :
+        requireArray(source.getCompanyFilterSummaryParts(), "companyFilterSummaryParts")) {
+      if (part == null) {
+        throw new IllegalStateException("companyFilterSummaryParts contains null");
+      }
+      String kind = requireText(part.getKind(), "filterSummary.kind");
+      String value = requireText(part.getValue(), "filterSummary.value");
+      TradingRuntimeSessionV1.FilterSummaryPartV1 item =
+          new TradingRuntimeSessionV1.FilterSummaryPartV1();
+      item.kind = kind;
+      item.value = value;
+      summaryParts.add(item);
+    }
+    result.companyFilterSummaryParts = Collections.unmodifiableList(summaryParts);
+    result.screenerFilteredIds = stringList(source.getScreenerFilteredIds(), "screenerFilteredIds");
+    List<TradingRuntimeSessionV1.ScreenerRowV1> rows =
+        new ArrayList<TradingRuntimeSessionV1.ScreenerRowV1>();
+    Map<String, TradingRuntimeSessionV1.ScreenerRowV1> rowsById =
+        new LinkedHashMap<String, TradingRuntimeSessionV1.ScreenerRowV1>();
+    for (SxbSessionMarketScreenerRowV1T value :
+        requireArray(source.getScreenerRows(), "screenerRows")) {
+      TradingRuntimeSessionV1.ScreenerRowV1 row = screenerRow(value);
+      if (rowsById.put(row.instrumentId, row) != null) {
+        throw new IllegalStateException("duplicate screener row instrumentId");
+      }
+      rows.add(row);
+    }
+    result.screenerRows = Collections.unmodifiableList(rows);
+    result.screenerRowsById = Collections.unmodifiableMap(rowsById);
+    List<TradingRuntimeSessionV1.SectorAggregateV1> sectors =
+        new ArrayList<TradingRuntimeSessionV1.SectorAggregateV1>();
+    Set<String> sectorIds = new LinkedHashSet<String>();
+    for (SxbSessionMarketSectorAggregateViewV1T value :
+        requireArray(source.getSectorAggregates(), "sectorAggregates")) {
+      TradingRuntimeSessionV1.SectorAggregateV1 aggregate = sectorAggregate(value);
+      if (!sectorIds.add(aggregate.sectorId)) {
+        throw new IllegalStateException("duplicate sector aggregate");
+      }
+      sectors.add(aggregate);
+    }
+    result.sectorAggregates = Collections.unmodifiableList(sectors);
+    List<TradingRuntimeSessionV1.SectorBreadthRowV1> breadth =
+        new ArrayList<TradingRuntimeSessionV1.SectorBreadthRowV1>();
+    for (SxbSessionMarketSectorBreadthRowV1T value :
+        requireArray(source.getSectorBreadthRows(), "sectorBreadthRows")) {
+      if (value == null) {
+        throw new IllegalStateException("sectorBreadthRows contains null");
+      }
+      TradingRuntimeSessionV1.SectorBreadthRowV1 row =
+          new TradingRuntimeSessionV1.SectorBreadthRowV1();
+      row.name = requireText(value.getName(), "sectorBreadth.name");
+      row.hasChange = value.getHasChange();
+      row.averageRatio = value.getAverageRatio();
+      if (!Double.isFinite(row.averageRatio)) {
+        throw new IllegalStateException("sector breadth averageRatio is not finite");
+      }
+      breadth.add(row);
+    }
+    result.sectorBreadthRows = Collections.unmodifiableList(breadth);
+    List<TradingRuntimeSessionV1.MarketReturnViewV1> returns =
+        new ArrayList<TradingRuntimeSessionV1.MarketReturnViewV1>();
+    Map<String, TradingRuntimeSessionV1.MarketReturnViewV1> returnsById =
+        new LinkedHashMap<String, TradingRuntimeSessionV1.MarketReturnViewV1>();
+    for (SxbSessionMarketMarketReturnViewV1T value :
+        requireArray(source.getMarketReturns(), "marketReturns")) {
+      TradingRuntimeSessionV1.MarketReturnViewV1 view = marketReturn(value);
+      if (returnsById.put(view.instrumentId, view) != null) {
+        throw new IllegalStateException("duplicate market return instrumentId");
+      }
+      returns.add(view);
+    }
+    result.marketReturns = Collections.unmodifiableList(returns);
+    result.marketReturnsById = Collections.unmodifiableMap(returnsById);
+    return result;
+  }
+
+  private static TradingRuntimeSessionV1.ScreenerRowV1 screenerRow(
+      SxbSessionMarketScreenerRowV1T value) {
+    if (value == null) {
+      throw new IllegalStateException("screenerRows contains null");
+    }
+    TradingRuntimeSessionV1.ScreenerRowV1 row = new TradingRuntimeSessionV1.ScreenerRowV1();
+    row.instrumentId = requireText(value.getInstrumentId(), "screener.instrumentId");
+    row.instrumentStatus = requireText(value.getInstrumentStatus(), "screener.status");
+    row.held = value.getHeld();
+    row.activeOrder = value.getActiveOrder();
+    row.hasCompany = value.getHasCompany();
+    row.returnStatus = requireReturnStatus(value.getReturnStatus(), "screener.returnStatus");
+    row.hasChangePpm = value.getHasChangePpm();
+    row.changePpm = value.getChangePpm();
+    if (row.returnStatus.equals("AVAILABLE") != row.hasChangePpm) {
+      throw new IllegalStateException("screener changePpm presence is inconsistent");
+    }
+    row.hasMarketCapMinorUnits = value.getHasMarketCapMinorUnits();
+    row.marketCapMinorUnits = value.getMarketCapMinorUnits();
+    row.tone = requireTone(value.getTone(), "screener.tone");
+    return row;
+  }
+
+  private static TradingRuntimeSessionV1.SectorAggregateV1 sectorAggregate(
+      SxbSessionMarketSectorAggregateViewV1T value) {
+    if (value == null) {
+      throw new IllegalStateException("sectorAggregates contains null");
+    }
+    TradingRuntimeSessionV1.SectorAggregateV1 aggregate =
+        new TradingRuntimeSessionV1.SectorAggregateV1();
+    aggregate.sectorId = requireText(value.getSectorId(), "sectorAggregate.sectorId");
+    aggregate.name = requireText(value.getName(), "sectorAggregate.name");
+    aggregate.hasChange = value.getHasChange();
+    aggregate.averagePpm = value.getAveragePpm();
+    aggregate.intensity = value.getIntensity();
+    if (!Float.isFinite(aggregate.intensity)
+        || aggregate.intensity < 0.0f
+        || aggregate.intensity > 1.0f) {
+      throw new IllegalStateException("sector intensity is outside 0..1");
+    }
+    aggregate.tone = requireTone(value.getTone(), "sectorAggregate.tone");
+    aggregate.advancing = nonNegativeInt(value.getAdvancing(), "advancing");
+    aggregate.declining = nonNegativeInt(value.getDeclining(), "declining");
+    aggregate.unchanged = nonNegativeInt(value.getUnchanged(), "unchanged");
+    aggregate.pending = nonNegativeInt(value.getPending(), "pending");
+    aggregate.failed = nonNegativeInt(value.getFailed(), "failed");
+    aggregate.hasLeader = value.getHasLeader();
+    aggregate.leaderInstrumentId =
+        value.getLeaderInstrumentId() == null ? "" : value.getLeaderInstrumentId();
+    aggregate.leaderChangePpm = value.getLeaderChangePpm();
+    if (aggregate.hasLeader && aggregate.leaderInstrumentId.isEmpty()) {
+      throw new IllegalStateException("sector leader is missing instrumentId");
+    }
+    return aggregate;
+  }
+
+  private static TradingRuntimeSessionV1.MarketReturnViewV1 marketReturn(
+      SxbSessionMarketMarketReturnViewV1T value) {
+    if (value == null) {
+      throw new IllegalStateException("marketReturns contains null");
+    }
+    TradingRuntimeSessionV1.MarketReturnViewV1 view =
+        new TradingRuntimeSessionV1.MarketReturnViewV1();
+    view.instrumentId = requireText(value.getInstrumentId(), "marketReturn.instrumentId");
+    view.status = requireReturnStatus(value.getStatus(), "marketReturn.status");
+    view.displayPriceRaw = value.getDisplayPriceRaw();
+    if (view.displayPriceRaw <= 0L) {
+      throw new IllegalStateException("marketReturn displayPriceRaw must be positive");
+    }
+    view.hasReferencePriceRaw = value.getHasReferencePriceRaw();
+    view.referencePriceRaw = value.getReferencePriceRaw();
+    view.hasChangePpm = value.getHasChangePpm();
+    view.changePpm = value.getChangePpm();
+    if (view.status.equals("AVAILABLE") != view.hasReferencePriceRaw
+        || view.status.equals("AVAILABLE") != view.hasChangePpm
+        || (view.hasReferencePriceRaw && view.referencePriceRaw <= 0L)) {
+      throw new IllegalStateException("marketReturn period payload is inconsistent");
+    }
+    view.tone = requireTone(value.getTone(), "marketReturn.tone");
+    view.sessionStatus =
+        requireReturnStatus(value.getSessionStatus(), "marketReturn.sessionStatus");
+    view.hasSessionReferencePriceRaw = value.getHasSessionReferencePriceRaw();
+    view.sessionReferencePriceRaw = value.getSessionReferencePriceRaw();
+    view.hasSessionChangePpm = value.getHasSessionChangePpm();
+    view.sessionChangePpm = value.getSessionChangePpm();
+    if (view.sessionStatus.equals("AVAILABLE") != view.hasSessionReferencePriceRaw
+        || view.sessionStatus.equals("AVAILABLE") != view.hasSessionChangePpm
+        || (view.hasSessionReferencePriceRaw && view.sessionReferencePriceRaw <= 0L)) {
+      throw new IllegalStateException("marketReturn session payload is inconsistent");
+    }
+    view.sessionTone = requireTone(value.getSessionTone(), "marketReturn.sessionTone");
+    view.hasPreviousCleanMarkRaw = value.getHasPreviousCleanMarkRaw();
+    view.previousCleanMarkRaw = value.getPreviousCleanMarkRaw();
+    view.hasMarketCapMinorUnits = value.getHasMarketCapMinorUnits();
+    view.marketCapMinorUnits = value.getMarketCapMinorUnits();
+    return view;
+  }
+
+  private static SxbSessionMarketInstrumentMetadataV1T[] instrumentMetadata(
+      List<TradingRuntimeSessionV1.InstrumentMetadataV1> values) {
+    Objects.requireNonNull(values, "instrumentMetadata");
+    SxbSessionMarketInstrumentMetadataV1T[] result =
+        new SxbSessionMarketInstrumentMetadataV1T[values.size()];
+    for (int index = 0; index < values.size(); index++) {
+      TradingRuntimeSessionV1.InstrumentMetadataV1 value = values.get(index);
+      if (value == null) {
+        throw new IllegalArgumentException("instrumentMetadata contains null");
+      }
+      SxbSessionMarketInstrumentMetadataV1T target = new SxbSessionMarketInstrumentMetadataV1T();
+      target.setInstrumentId(requireText(value.instrumentId, "instrumentMetadata.instrumentId"));
+      target.setDisplayName(requireText(value.displayName, "instrumentMetadata.displayName"));
+      target.setSectorId(requireText(value.sectorId, "instrumentMetadata.sectorId"));
+      target.setSectorDisplayName(
+          requireText(value.sectorDisplayName, "instrumentMetadata.sectorDisplayName"));
+      target.setFactionId(requireText(value.factionId, "instrumentMetadata.factionId"));
+      target.setFactionDisplayName(
+          requireText(value.factionDisplayName, "instrumentMetadata.factionDisplayName"));
+      result[index] = target;
+    }
+    return result;
+  }
+
+  private static SxbSessionMarketCatalogMetadataV1T[] catalogMetadata(
+      List<TradingRuntimeSessionV1.CatalogMetadataV1> values) {
+    Objects.requireNonNull(values, "catalogMetadata");
+    SxbSessionMarketCatalogMetadataV1T[] result =
+        new SxbSessionMarketCatalogMetadataV1T[values.size()];
+    for (int index = 0; index < values.size(); index++) {
+      TradingRuntimeSessionV1.CatalogMetadataV1 value = values.get(index);
+      if (value == null) {
+        throw new IllegalArgumentException("catalogMetadata contains null");
+      }
+      SxbSessionMarketCatalogMetadataV1T target = new SxbSessionMarketCatalogMetadataV1T();
+      target.setCompanyId(requireText(value.companyId, "catalogMetadata.companyId"));
+      target.setDisplayName(requireText(value.displayName, "catalogMetadata.displayName"));
+      target.setFactionDisplayName(
+          requireText(value.factionDisplayName, "catalogMetadata.factionDisplayName"));
+      target.setCategoryDisplayName(
+          requireText(value.categoryDisplayName, "catalogMetadata.categoryDisplayName"));
+      result[index] = target;
+    }
+    return result;
+  }
+
+  private static String[] stringArray(List<String> values, String label) {
+    Objects.requireNonNull(values, label);
+    String[] result = new String[values.size()];
+    for (int index = 0; index < values.size(); index++) {
+      result[index] = requireText(values.get(index), label + "[" + index + "]");
+    }
+    return result;
+  }
+
+  private static List<String> stringList(String[] values, String label) {
+    if (values == null) {
+      throw new IllegalStateException(label + " is missing");
+    }
+    List<String> result = new ArrayList<String>(values.length);
+    Set<String> unique = new LinkedHashSet<String>();
+    for (String value : values) {
+      String checked = requireText(value, label + " element");
+      if (!unique.add(checked)) {
+        throw new IllegalStateException(label + " contains duplicate value");
+      }
+      result.add(checked);
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  private static <T> T[] requireArray(T[] values, String label) {
+    if (values == null) {
+      throw new IllegalStateException(label + " is missing");
+    }
+    return values;
+  }
+
+  private static int nonNegativeInt(long value, String label) {
+    if (value < 0L || value > Integer.MAX_VALUE) {
+      throw new IllegalStateException(label + " is outside int range");
+    }
+    return (int) value;
+  }
+
+  private static String requireReturnStatus(String value, String label) {
+    String checked = requireText(value, label);
+    if (!checked.equals("AVAILABLE")
+        && !checked.equals("INSUFFICIENT_HISTORY")
+        && !checked.equals("HISTORY_UNAVAILABLE")) {
+      throw new IllegalStateException(label + " is unknown");
+    }
+    return checked;
+  }
+
+  private static String requireTone(String value, String label) {
+    String checked = requireText(value, label);
+    if (!checked.equals("POSITIVE")
+        && !checked.equals("NEGATIVE")
+        && !checked.equals("TEXT")
+        && !checked.equals("MUTED")) {
+      throw new IllegalStateException(label + " is unknown");
+    }
+    return checked;
   }
 
   @Override

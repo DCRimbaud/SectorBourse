@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 147;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 148;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 148] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 149] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1253,6 +1253,7 @@ pub mod sxb {
             LiveOperation::CAPTURE_DIAGNOSTIC_INCIDENT,
             LiveOperation::FLUSH_DIAGNOSTIC_SESSION,
             LiveOperation::CLOSE_DIAGNOSTIC_SESSION,
+            LiveOperation::PROJECT_SESSION_MARKET_VIEW,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1409,9 +1410,10 @@ pub mod sxb {
             pub const CAPTURE_DIAGNOSTIC_INCIDENT: Self = Self(145);
             pub const FLUSH_DIAGNOSTIC_SESSION: Self = Self(146);
             pub const CLOSE_DIAGNOSTIC_SESSION: Self = Self(147);
+            pub const PROJECT_SESSION_MARKET_VIEW: Self = Self(148);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 147;
+            pub const ENUM_MAX: u16 = 148;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1561,6 +1563,7 @@ pub mod sxb {
                 Self::CAPTURE_DIAGNOSTIC_INCIDENT,
                 Self::FLUSH_DIAGNOSTIC_SESSION,
                 Self::CLOSE_DIAGNOSTIC_SESSION,
+                Self::PROJECT_SESSION_MARKET_VIEW,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1714,6 +1717,7 @@ pub mod sxb {
                     Self::CAPTURE_DIAGNOSTIC_INCIDENT => Some("CAPTURE_DIAGNOSTIC_INCIDENT"),
                     Self::FLUSH_DIAGNOSTIC_SESSION => Some("FLUSH_DIAGNOSTIC_SESSION"),
                     Self::CLOSE_DIAGNOSTIC_SESSION => Some("CLOSE_DIAGNOSTIC_SESSION"),
+                    Self::PROJECT_SESSION_MARKET_VIEW => Some("PROJECT_SESSION_MARKET_VIEW"),
                     _ => None,
                 }
             }
@@ -9649,11 +9653,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 38;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 39;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 39] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 40] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9693,6 +9697,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp145CaptureDiagnosticIncidentRequestV1,
             OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1,
             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
+            OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9740,9 +9745,10 @@ pub mod sxb {
             pub const SxbOp145CaptureDiagnosticIncidentRequestV1: Self = Self(36);
             pub const SxbOp146FlushDiagnosticSessionRequestV1: Self = Self(37);
             pub const SxbOp147CloseDiagnosticSessionRequestV1: Self = Self(38);
+            pub const SxbOp148ProjectSessionMarketViewRequestV1: Self = Self(39);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 38;
+            pub const ENUM_MAX: u8 = 39;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9783,6 +9789,7 @@ pub mod sxb {
                 Self::SxbOp145CaptureDiagnosticIncidentRequestV1,
                 Self::SxbOp146FlushDiagnosticSessionRequestV1,
                 Self::SxbOp147CloseDiagnosticSessionRequestV1,
+                Self::SxbOp148ProjectSessionMarketViewRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9827,6 +9834,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentRequestV1 => Some("SxbOp145CaptureDiagnosticIncidentRequestV1"),
                     Self::SxbOp146FlushDiagnosticSessionRequestV1 => Some("SxbOp146FlushDiagnosticSessionRequestV1"),
                     Self::SxbOp147CloseDiagnosticSessionRequestV1 => Some("SxbOp147CloseDiagnosticSessionRequestV1"),
+                    Self::SxbOp148ProjectSessionMarketViewRequestV1 => Some("SxbOp148ProjectSessionMarketViewRequestV1"),
                     _ => None,
                 }
             }
@@ -9933,6 +9941,7 @@ pub mod sxb {
             SxbOp145CaptureDiagnosticIncidentRequestV1(alloc::boxed::Box<SxbOp145CaptureDiagnosticIncidentRequestV1T>),
             SxbOp146FlushDiagnosticSessionRequestV1(alloc::boxed::Box<SxbOp146FlushDiagnosticSessionRequestV1T>),
             SxbOp147CloseDiagnosticSessionRequestV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionRequestV1T>),
+            SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -9983,6 +9992,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentRequestV1(_) => OperationRequestHigh::SxbOp145CaptureDiagnosticIncidentRequestV1,
                     Self::SxbOp146FlushDiagnosticSessionRequestV1(_) => OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1,
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(_) => OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
+                    Self::SxbOp148ProjectSessionMarketViewRequestV1(_) => OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
                 }
             }
 
@@ -10027,6 +10037,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp146FlushDiagnosticSessionRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp148ProjectSessionMarketViewRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -10940,6 +10951,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp147CloseDiagnosticSessionRequestV1T.
             pub fn as_sxb_op_147_close_diagnostic_session_request_v1_mut(&mut self) -> Option<&mut SxbOp147CloseDiagnosticSessionRequestV1T> {
                 if let Self::SxbOp147CloseDiagnosticSessionRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp148ProjectSessionMarketViewRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_148_project_session_market_view_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp148ProjectSessionMarketViewRequestV1T>> {
+                if let Self::SxbOp148ProjectSessionMarketViewRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp148ProjectSessionMarketViewRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp148ProjectSessionMarketViewRequestV1T.
+            pub fn as_sxb_op_148_project_session_market_view_request_v1(&self) -> Option<&SxbOp148ProjectSessionMarketViewRequestV1T> {
+                if let Self::SxbOp148ProjectSessionMarketViewRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp148ProjectSessionMarketViewRequestV1T.
+            pub fn as_sxb_op_148_project_session_market_view_request_v1_mut(&mut self) -> Option<&mut SxbOp148ProjectSessionMarketViewRequestV1T> {
+                if let Self::SxbOp148ProjectSessionMarketViewRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14479,11 +14514,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 38;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 39;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 39] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 40] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14523,6 +14558,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp145CaptureDiagnosticIncidentResultV1,
             OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1,
             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
+            OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14570,9 +14606,10 @@ pub mod sxb {
             pub const SxbOp145CaptureDiagnosticIncidentResultV1: Self = Self(36);
             pub const SxbOp146FlushDiagnosticSessionResultV1: Self = Self(37);
             pub const SxbOp147CloseDiagnosticSessionResultV1: Self = Self(38);
+            pub const SxbOp148ProjectSessionMarketViewResultV1: Self = Self(39);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 38;
+            pub const ENUM_MAX: u8 = 39;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14613,6 +14650,7 @@ pub mod sxb {
                 Self::SxbOp145CaptureDiagnosticIncidentResultV1,
                 Self::SxbOp146FlushDiagnosticSessionResultV1,
                 Self::SxbOp147CloseDiagnosticSessionResultV1,
+                Self::SxbOp148ProjectSessionMarketViewResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14657,6 +14695,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentResultV1 => Some("SxbOp145CaptureDiagnosticIncidentResultV1"),
                     Self::SxbOp146FlushDiagnosticSessionResultV1 => Some("SxbOp146FlushDiagnosticSessionResultV1"),
                     Self::SxbOp147CloseDiagnosticSessionResultV1 => Some("SxbOp147CloseDiagnosticSessionResultV1"),
+                    Self::SxbOp148ProjectSessionMarketViewResultV1 => Some("SxbOp148ProjectSessionMarketViewResultV1"),
                     _ => None,
                 }
             }
@@ -14763,6 +14802,7 @@ pub mod sxb {
             SxbOp145CaptureDiagnosticIncidentResultV1(alloc::boxed::Box<SxbOp145CaptureDiagnosticIncidentResultV1T>),
             SxbOp146FlushDiagnosticSessionResultV1(alloc::boxed::Box<SxbOp146FlushDiagnosticSessionResultV1T>),
             SxbOp147CloseDiagnosticSessionResultV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionResultV1T>),
+            SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -14813,6 +14853,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentResultV1(_) => OperationResultHigh::SxbOp145CaptureDiagnosticIncidentResultV1,
                     Self::SxbOp146FlushDiagnosticSessionResultV1(_) => OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1,
                     Self::SxbOp147CloseDiagnosticSessionResultV1(_) => OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
+                    Self::SxbOp148ProjectSessionMarketViewResultV1(_) => OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
                 }
             }
 
@@ -14857,6 +14898,7 @@ pub mod sxb {
                     Self::SxbOp145CaptureDiagnosticIncidentResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp146FlushDiagnosticSessionResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp147CloseDiagnosticSessionResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp148ProjectSessionMarketViewResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -15770,6 +15812,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp147CloseDiagnosticSessionResultV1T.
             pub fn as_sxb_op_147_close_diagnostic_session_result_v1_mut(&mut self) -> Option<&mut SxbOp147CloseDiagnosticSessionResultV1T> {
                 if let Self::SxbOp147CloseDiagnosticSessionResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp148ProjectSessionMarketViewResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_148_project_session_market_view_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp148ProjectSessionMarketViewResultV1T>> {
+                if let Self::SxbOp148ProjectSessionMarketViewResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp148ProjectSessionMarketViewResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp148ProjectSessionMarketViewResultV1T.
+            pub fn as_sxb_op_148_project_session_market_view_result_v1(&self) -> Option<&SxbOp148ProjectSessionMarketViewResultV1T> {
+                if let Self::SxbOp148ProjectSessionMarketViewResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp148ProjectSessionMarketViewResultV1T.
+            pub fn as_sxb_op_148_project_session_market_view_result_v1_mut(&mut self) -> Option<&mut SxbOp148ProjectSessionMarketViewResultV1T> {
+                if let Self::SxbOp148ProjectSessionMarketViewResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -331834,6 +331900,4962 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbSessionMarketInstrumentMetadataV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketInstrumentMetadataV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketInstrumentMetadataV1<'a> {
+            type Inner = SxbSessionMarketInstrumentMetadataV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketInstrumentMetadataV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SECTOR_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SECTOR_DISPLAY_NAME: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_FACTION_DISPLAY_NAME: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketInstrumentMetadataV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketInstrumentMetadataV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketInstrumentMetadataV1<'bldr>> {
+                let mut builder = SxbSessionMarketInstrumentMetadataV1Builder::new(_fbb);
+                if let Some(x) = args.faction_display_name { builder.add_faction_display_name(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.sector_display_name { builder.add_sector_display_name(x); }
+                if let Some(x) = args.sector_id { builder.add_sector_id(x); }
+                if let Some(x) = args.display_name { builder.add_display_name(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketInstrumentMetadataV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name = self.display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let sector_id = self.sector_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let sector_display_name = self.sector_display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_display_name = self.faction_display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbSessionMarketInstrumentMetadataV1T {
+                    instrument_id,
+                    display_name,
+                    sector_id,
+                    sector_display_name,
+                    faction_id,
+                    faction_display_name,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn sector_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_SECTOR_ID, None)}
+            }
+
+            #[inline]
+            pub fn sector_display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_SECTOR_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketInstrumentMetadataV1::VT_FACTION_DISPLAY_NAME, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketInstrumentMetadataV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name", Self::VT_DISPLAY_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sector_id", Self::VT_SECTOR_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sector_display_name", Self::VT_SECTOR_DISPLAY_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_display_name", Self::VT_FACTION_DISPLAY_NAME, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketInstrumentMetadataV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub sector_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub sector_display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketInstrumentMetadataV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketInstrumentMetadataV1Args {
+                    instrument_id: None,
+                    display_name: None,
+                    sector_id: None,
+                    sector_display_name: None,
+                    faction_id: None,
+                    faction_display_name: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketInstrumentMetadataV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketInstrumentMetadataV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_display_name(&mut self, display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_DISPLAY_NAME, display_name);
+            }
+
+            #[inline]
+            pub fn add_sector_id(&mut self, sector_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_SECTOR_ID, sector_id);
+            }
+
+            #[inline]
+            pub fn add_sector_display_name(&mut self, sector_display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_SECTOR_DISPLAY_NAME, sector_display_name);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_faction_display_name(&mut self, faction_display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketInstrumentMetadataV1::VT_FACTION_DISPLAY_NAME, faction_display_name);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketInstrumentMetadataV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketInstrumentMetadataV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketInstrumentMetadataV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketInstrumentMetadataV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketInstrumentMetadataV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("display_name", &self.display_name());
+                ds.field("sector_id", &self.sector_id());
+                ds.field("sector_display_name", &self.sector_display_name());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("faction_display_name", &self.faction_display_name());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketInstrumentMetadataV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub display_name: Option<alloc::string::String>,
+            pub sector_id: Option<alloc::string::String>,
+            pub sector_display_name: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub faction_display_name: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbSessionMarketInstrumentMetadataV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    display_name: None,
+                    sector_id: None,
+                    sector_display_name: None,
+                    faction_id: None,
+                    faction_display_name: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketInstrumentMetadataV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketInstrumentMetadataV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name = self.display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let sector_id = self.sector_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let sector_display_name = self.sector_display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_display_name = self.faction_display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbSessionMarketInstrumentMetadataV1::create(_fbb, &SxbSessionMarketInstrumentMetadataV1Args{
+                    instrument_id,
+                    display_name,
+                    sector_id,
+                    sector_display_name,
+                    faction_id,
+                    faction_display_name,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketCatalogMetadataV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketCatalogMetadataV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketCatalogMetadataV1<'a> {
+            type Inner = SxbSessionMarketCatalogMetadataV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketCatalogMetadataV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 6;
+            pub const VT_FACTION_DISPLAY_NAME: ::flatbuffers::VOffsetT = 8;
+            pub const VT_CATEGORY_DISPLAY_NAME: ::flatbuffers::VOffsetT = 10;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketCatalogMetadataV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketCatalogMetadataV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketCatalogMetadataV1<'bldr>> {
+                let mut builder = SxbSessionMarketCatalogMetadataV1Builder::new(_fbb);
+                if let Some(x) = args.category_display_name { builder.add_category_display_name(x); }
+                if let Some(x) = args.faction_display_name { builder.add_faction_display_name(x); }
+                if let Some(x) = args.display_name { builder.add_display_name(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketCatalogMetadataV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name = self.display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_display_name = self.faction_display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let category_display_name = self.category_display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbSessionMarketCatalogMetadataV1T {
+                    company_id,
+                    display_name,
+                    faction_display_name,
+                    category_display_name,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketCatalogMetadataV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketCatalogMetadataV1::VT_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn faction_display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketCatalogMetadataV1::VT_FACTION_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn category_display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketCatalogMetadataV1::VT_CATEGORY_DISPLAY_NAME, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketCatalogMetadataV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name", Self::VT_DISPLAY_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_display_name", Self::VT_FACTION_DISPLAY_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("category_display_name", Self::VT_CATEGORY_DISPLAY_NAME, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketCatalogMetadataV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub category_display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketCatalogMetadataV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketCatalogMetadataV1Args {
+                    company_id: None,
+                    display_name: None,
+                    faction_display_name: None,
+                    category_display_name: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketCatalogMetadataV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketCatalogMetadataV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketCatalogMetadataV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_display_name(&mut self, display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketCatalogMetadataV1::VT_DISPLAY_NAME, display_name);
+            }
+
+            #[inline]
+            pub fn add_faction_display_name(&mut self, faction_display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketCatalogMetadataV1::VT_FACTION_DISPLAY_NAME, faction_display_name);
+            }
+
+            #[inline]
+            pub fn add_category_display_name(&mut self, category_display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketCatalogMetadataV1::VT_CATEGORY_DISPLAY_NAME, category_display_name);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketCatalogMetadataV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketCatalogMetadataV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketCatalogMetadataV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketCatalogMetadataV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketCatalogMetadataV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("display_name", &self.display_name());
+                ds.field("faction_display_name", &self.faction_display_name());
+                ds.field("category_display_name", &self.category_display_name());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketCatalogMetadataV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub display_name: Option<alloc::string::String>,
+            pub faction_display_name: Option<alloc::string::String>,
+            pub category_display_name: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbSessionMarketCatalogMetadataV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    display_name: None,
+                    faction_display_name: None,
+                    category_display_name: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketCatalogMetadataV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketCatalogMetadataV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name = self.display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_display_name = self.faction_display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let category_display_name = self.category_display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbSessionMarketCatalogMetadataV1::create(_fbb, &SxbSessionMarketCatalogMetadataV1Args{
+                    company_id,
+                    display_name,
+                    faction_display_name,
+                    category_display_name,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketProjectionRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketProjectionRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketProjectionRequestV1<'a> {
+            type Inner = SxbSessionMarketProjectionRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketProjectionRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ASSET_FILTER: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MARKET_SORT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_GROUP_BY_FACTION: ::flatbuffers::VOffsetT = 16;
+            pub const VT_MARKET_PERFORMANCE_PERIOD: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MARKET_SECTOR_FILTER: ::flatbuffers::VOffsetT = 20;
+            pub const VT_WATCHLIST_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_SELECTED_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 24;
+            pub const VT_COMPANY_SEARCH_QUERY: ::flatbuffers::VOffsetT = 26;
+            pub const VT_COMPANY_FACTION_FILTER_ID: ::flatbuffers::VOffsetT = 28;
+            pub const VT_COMPANY_INDUSTRY_FILTER_ID: ::flatbuffers::VOffsetT = 30;
+            pub const VT_COMPANY_STATUS_FILTER: ::flatbuffers::VOffsetT = 32;
+            pub const VT_VISIBLE_FACTION_IDS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_SHARES_OUTSTANDING_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_SHARES_OUTSTANDING_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_INSTRUMENT_METADATA: ::flatbuffers::VOffsetT = 40;
+            pub const VT_CATALOG_METADATA: ::flatbuffers::VOffsetT = 42;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketProjectionRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketProjectionRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionRequestV1<'bldr>> {
+                let mut builder = SxbSessionMarketProjectionRequestV1Builder::new(_fbb);
+                builder.add_shares_outstanding_units(args.shares_outstanding_units);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.catalog_metadata { builder.add_catalog_metadata(x); }
+                if let Some(x) = args.instrument_metadata { builder.add_instrument_metadata(x); }
+                if let Some(x) = args.visible_faction_ids { builder.add_visible_faction_ids(x); }
+                if let Some(x) = args.company_status_filter { builder.add_company_status_filter(x); }
+                if let Some(x) = args.company_industry_filter_id { builder.add_company_industry_filter_id(x); }
+                if let Some(x) = args.company_faction_filter_id { builder.add_company_faction_filter_id(x); }
+                if let Some(x) = args.company_search_query { builder.add_company_search_query(x); }
+                if let Some(x) = args.selected_instrument_id { builder.add_selected_instrument_id(x); }
+                if let Some(x) = args.watchlist_instrument_ids { builder.add_watchlist_instrument_ids(x); }
+                if let Some(x) = args.market_sector_filter { builder.add_market_sector_filter(x); }
+                if let Some(x) = args.market_performance_period { builder.add_market_performance_period(x); }
+                if let Some(x) = args.market_sort { builder.add_market_sort(x); }
+                if let Some(x) = args.asset_filter { builder.add_asset_filter(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_shares_outstanding_units(args.has_shares_outstanding_units);
+                builder.add_group_by_faction(args.group_by_faction);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketProjectionRequestV1T {
+                let schema_version = self.schema_version();
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let asset_filter = self.asset_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_sort = self.market_sort().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let group_by_faction = self.group_by_faction();
+                let market_performance_period = self.market_performance_period().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_sector_filter = self.market_sector_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let watchlist_instrument_ids = self.watchlist_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let selected_instrument_id = self.selected_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_search_query = self.company_search_query().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_faction_filter_id = self.company_faction_filter_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_industry_filter_id = self.company_industry_filter_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_status_filter = self.company_status_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let visible_faction_ids = self.visible_faction_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let has_shares_outstanding_units = self.has_shares_outstanding_units();
+                let shares_outstanding_units = self.shares_outstanding_units();
+                let instrument_metadata = self.instrument_metadata().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let catalog_metadata = self.catalog_metadata().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbSessionMarketProjectionRequestV1T {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    asset_filter,
+                    market_sort,
+                    group_by_faction,
+                    market_performance_period,
+                    market_sector_filter,
+                    watchlist_instrument_ids,
+                    selected_instrument_id,
+                    company_search_query,
+                    company_faction_filter_id,
+                    company_industry_filter_id,
+                    company_status_filter,
+                    visible_faction_ids,
+                    has_shares_outstanding_units,
+                    shares_outstanding_units,
+                    instrument_metadata,
+                    catalog_metadata,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketProjectionRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbSessionMarketProjectionRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn asset_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_ASSET_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn market_sort(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_SORT, None)}
+            }
+
+            #[inline]
+            pub fn group_by_faction(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketProjectionRequestV1::VT_GROUP_BY_FACTION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_performance_period(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_PERFORMANCE_PERIOD, None)}
+            }
+
+            #[inline]
+            pub fn market_sector_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_SECTOR_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn watchlist_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionRequestV1::VT_WATCHLIST_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn selected_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_SELECTED_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_search_query(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_SEARCH_QUERY, None)}
+            }
+
+            #[inline]
+            pub fn company_faction_filter_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_FACTION_FILTER_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_industry_filter_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_INDUSTRY_FILTER_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_status_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_STATUS_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn visible_faction_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionRequestV1::VT_VISIBLE_FACTION_IDS, None)}
+            }
+
+            #[inline]
+            pub fn has_shares_outstanding_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketProjectionRequestV1::VT_HAS_SHARES_OUTSTANDING_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn shares_outstanding_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketProjectionRequestV1::VT_SHARES_OUTSTANDING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_metadata(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1>>>>(SxbSessionMarketProjectionRequestV1::VT_INSTRUMENT_METADATA, None)}
+            }
+
+            #[inline]
+            pub fn catalog_metadata(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1>>>>(SxbSessionMarketProjectionRequestV1::VT_CATALOG_METADATA, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketProjectionRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("asset_filter", Self::VT_ASSET_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_sort", Self::VT_MARKET_SORT, false)?
+                    .visit_field::<bool>("group_by_faction", Self::VT_GROUP_BY_FACTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_performance_period", Self::VT_MARKET_PERFORMANCE_PERIOD, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_sector_filter", Self::VT_MARKET_SECTOR_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("watchlist_instrument_ids", Self::VT_WATCHLIST_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_instrument_id", Self::VT_SELECTED_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_search_query", Self::VT_COMPANY_SEARCH_QUERY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_faction_filter_id", Self::VT_COMPANY_FACTION_FILTER_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_industry_filter_id", Self::VT_COMPANY_INDUSTRY_FILTER_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_status_filter", Self::VT_COMPANY_STATUS_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("visible_faction_ids", Self::VT_VISIBLE_FACTION_IDS, false)?
+                    .visit_field::<bool>("has_shares_outstanding_units", Self::VT_HAS_SHARES_OUTSTANDING_UNITS, false)?
+                    .visit_field::<i64>("shares_outstanding_units", Self::VT_SHARES_OUTSTANDING_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1>>>>("instrument_metadata", Self::VT_INSTRUMENT_METADATA, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1>>>>("catalog_metadata", Self::VT_CATALOG_METADATA, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketProjectionRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub asset_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_sort: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub group_by_faction: bool,
+            pub market_performance_period: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_sector_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub watchlist_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub selected_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_search_query: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_faction_filter_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_industry_filter_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_status_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub visible_faction_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub has_shares_outstanding_units: bool,
+            pub shares_outstanding_units: i64,
+            pub instrument_metadata: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'a>>>>>,
+            pub catalog_metadata: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketProjectionRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketProjectionRequestV1Args {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    asset_filter: None,
+                    market_sort: None,
+                    group_by_faction: false,
+                    market_performance_period: None,
+                    market_sector_filter: None,
+                    watchlist_instrument_ids: None,
+                    selected_instrument_id: None,
+                    company_search_query: None,
+                    company_faction_filter_id: None,
+                    company_industry_filter_id: None,
+                    company_status_filter: None,
+                    visible_faction_ids: None,
+                    has_shares_outstanding_units: false,
+                    shares_outstanding_units: 0,
+                    instrument_metadata: None,
+                    catalog_metadata: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketProjectionRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketProjectionRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketProjectionRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbSessionMarketProjectionRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_asset_filter(&mut self, asset_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_ASSET_FILTER, asset_filter);
+            }
+
+            #[inline]
+            pub fn add_market_sort(&mut self, market_sort: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_SORT, market_sort);
+            }
+
+            #[inline]
+            pub fn add_group_by_faction(&mut self, group_by_faction: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketProjectionRequestV1::VT_GROUP_BY_FACTION, group_by_faction, false);
+            }
+
+            #[inline]
+            pub fn add_market_performance_period(&mut self, market_performance_period: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_PERFORMANCE_PERIOD, market_performance_period);
+            }
+
+            #[inline]
+            pub fn add_market_sector_filter(&mut self, market_sector_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_MARKET_SECTOR_FILTER, market_sector_filter);
+            }
+
+            #[inline]
+            pub fn add_watchlist_instrument_ids(&mut self, watchlist_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_WATCHLIST_INSTRUMENT_IDS, watchlist_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_selected_instrument_id(&mut self, selected_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_SELECTED_INSTRUMENT_ID, selected_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_company_search_query(&mut self, company_search_query: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_SEARCH_QUERY, company_search_query);
+            }
+
+            #[inline]
+            pub fn add_company_faction_filter_id(&mut self, company_faction_filter_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_FACTION_FILTER_ID, company_faction_filter_id);
+            }
+
+            #[inline]
+            pub fn add_company_industry_filter_id(&mut self, company_industry_filter_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_INDUSTRY_FILTER_ID, company_industry_filter_id);
+            }
+
+            #[inline]
+            pub fn add_company_status_filter(&mut self, company_status_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_COMPANY_STATUS_FILTER, company_status_filter);
+            }
+
+            #[inline]
+            pub fn add_visible_faction_ids(&mut self, visible_faction_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_VISIBLE_FACTION_IDS, visible_faction_ids);
+            }
+
+            #[inline]
+            pub fn add_has_shares_outstanding_units(&mut self, has_shares_outstanding_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketProjectionRequestV1::VT_HAS_SHARES_OUTSTANDING_UNITS, has_shares_outstanding_units, false);
+            }
+
+            #[inline]
+            pub fn add_shares_outstanding_units(&mut self, shares_outstanding_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketProjectionRequestV1::VT_SHARES_OUTSTANDING_UNITS, shares_outstanding_units, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_metadata(&mut self, instrument_metadata: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_INSTRUMENT_METADATA, instrument_metadata);
+            }
+
+            #[inline]
+            pub fn add_catalog_metadata(&mut self, catalog_metadata: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionRequestV1::VT_CATALOG_METADATA, catalog_metadata);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketProjectionRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketProjectionRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketProjectionRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketProjectionRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("account_id", &self.account_id());
+                ds.field("asset_filter", &self.asset_filter());
+                ds.field("market_sort", &self.market_sort());
+                ds.field("group_by_faction", &self.group_by_faction());
+                ds.field("market_performance_period", &self.market_performance_period());
+                ds.field("market_sector_filter", &self.market_sector_filter());
+                ds.field("watchlist_instrument_ids", &self.watchlist_instrument_ids());
+                ds.field("selected_instrument_id", &self.selected_instrument_id());
+                ds.field("company_search_query", &self.company_search_query());
+                ds.field("company_faction_filter_id", &self.company_faction_filter_id());
+                ds.field("company_industry_filter_id", &self.company_industry_filter_id());
+                ds.field("company_status_filter", &self.company_status_filter());
+                ds.field("visible_faction_ids", &self.visible_faction_ids());
+                ds.field("has_shares_outstanding_units", &self.has_shares_outstanding_units());
+                ds.field("shares_outstanding_units", &self.shares_outstanding_units());
+                ds.field("instrument_metadata", &self.instrument_metadata());
+                ds.field("catalog_metadata", &self.catalog_metadata());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketProjectionRequestV1T {
+            pub schema_version: u32,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub account_id: Option<alloc::string::String>,
+            pub asset_filter: Option<alloc::string::String>,
+            pub market_sort: Option<alloc::string::String>,
+            pub group_by_faction: bool,
+            pub market_performance_period: Option<alloc::string::String>,
+            pub market_sector_filter: Option<alloc::string::String>,
+            pub watchlist_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub selected_instrument_id: Option<alloc::string::String>,
+            pub company_search_query: Option<alloc::string::String>,
+            pub company_faction_filter_id: Option<alloc::string::String>,
+            pub company_industry_filter_id: Option<alloc::string::String>,
+            pub company_status_filter: Option<alloc::string::String>,
+            pub visible_faction_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub has_shares_outstanding_units: bool,
+            pub shares_outstanding_units: i64,
+            pub instrument_metadata: Option<alloc::vec::Vec<SxbSessionMarketInstrumentMetadataV1T>>,
+            pub catalog_metadata: Option<alloc::vec::Vec<SxbSessionMarketCatalogMetadataV1T>>,
+        }
+
+        impl Default for SxbSessionMarketProjectionRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    asset_filter: None,
+                    market_sort: None,
+                    group_by_faction: false,
+                    market_performance_period: None,
+                    market_sector_filter: None,
+                    watchlist_instrument_ids: None,
+                    selected_instrument_id: None,
+                    company_search_query: None,
+                    company_faction_filter_id: None,
+                    company_industry_filter_id: None,
+                    company_status_filter: None,
+                    visible_faction_ids: None,
+                    has_shares_outstanding_units: false,
+                    shares_outstanding_units: 0,
+                    instrument_metadata: None,
+                    catalog_metadata: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketProjectionRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let asset_filter = self.asset_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_sort = self.market_sort.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let group_by_faction = self.group_by_faction;
+                let market_performance_period = self.market_performance_period.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_sector_filter = self.market_sector_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let watchlist_instrument_ids = self.watchlist_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let selected_instrument_id = self.selected_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_search_query = self.company_search_query.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_faction_filter_id = self.company_faction_filter_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_industry_filter_id = self.company_industry_filter_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_status_filter = self.company_status_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let visible_faction_ids = self.visible_faction_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let has_shares_outstanding_units = self.has_shares_outstanding_units;
+                let shares_outstanding_units = self.shares_outstanding_units;
+                let instrument_metadata = self.instrument_metadata.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let catalog_metadata = self.catalog_metadata.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbSessionMarketProjectionRequestV1::create(_fbb, &SxbSessionMarketProjectionRequestV1Args{
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    asset_filter,
+                    market_sort,
+                    group_by_faction,
+                    market_performance_period,
+                    market_sector_filter,
+                    watchlist_instrument_ids,
+                    selected_instrument_id,
+                    company_search_query,
+                    company_faction_filter_id,
+                    company_industry_filter_id,
+                    company_status_filter,
+                    visible_faction_ids,
+                    has_shares_outstanding_units,
+                    shares_outstanding_units,
+                    instrument_metadata,
+                    catalog_metadata,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketFilterSummaryPartV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketFilterSummaryPartV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketFilterSummaryPartV1<'a> {
+            type Inner = SxbSessionMarketFilterSummaryPartV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketFilterSummaryPartV1<'a> {
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 4;
+            pub const VT_VALUE: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketFilterSummaryPartV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketFilterSummaryPartV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketFilterSummaryPartV1<'bldr>> {
+                let mut builder = SxbSessionMarketFilterSummaryPartV1Builder::new(_fbb);
+                if let Some(x) = args.value { builder.add_value(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketFilterSummaryPartV1T {
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let value = self.value().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbSessionMarketFilterSummaryPartV1T {
+                    kind,
+                    value,
+                }
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketFilterSummaryPartV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn value(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketFilterSummaryPartV1::VT_VALUE, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketFilterSummaryPartV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("value", Self::VT_VALUE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketFilterSummaryPartV1Args<'a> {
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub value: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketFilterSummaryPartV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketFilterSummaryPartV1Args {
+                    kind: None,
+                    value: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketFilterSummaryPartV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketFilterSummaryPartV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketFilterSummaryPartV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_value(&mut self, value: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketFilterSummaryPartV1::VT_VALUE, value);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketFilterSummaryPartV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketFilterSummaryPartV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketFilterSummaryPartV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketFilterSummaryPartV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketFilterSummaryPartV1");
+                ds.field("kind", &self.kind());
+                ds.field("value", &self.value());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketFilterSummaryPartV1T {
+            pub kind: Option<alloc::string::String>,
+            pub value: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbSessionMarketFilterSummaryPartV1T {
+            fn default() -> Self {
+                Self {
+                    kind: None,
+                    value: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketFilterSummaryPartV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketFilterSummaryPartV1<'b>> {
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let value = self.value.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbSessionMarketFilterSummaryPartV1::create(_fbb, &SxbSessionMarketFilterSummaryPartV1Args{
+                    kind,
+                    value,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketMarketReturnViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketMarketReturnViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketMarketReturnViewV1<'a> {
+            type Inner = SxbSessionMarketMarketReturnViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketMarketReturnViewV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DISPLAY_PRICE_RAW: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 10;
+            pub const VT_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 12;
+            pub const VT_HAS_CHANGE_PPM: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CHANGE_PPM: ::flatbuffers::VOffsetT = 16;
+            pub const VT_TONE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_SESSION_STATUS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_HAS_SESSION_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 22;
+            pub const VT_SESSION_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 24;
+            pub const VT_HAS_SESSION_CHANGE_PPM: ::flatbuffers::VOffsetT = 26;
+            pub const VT_SESSION_CHANGE_PPM: ::flatbuffers::VOffsetT = 28;
+            pub const VT_SESSION_TONE: ::flatbuffers::VOffsetT = 30;
+            pub const VT_HAS_PREVIOUS_CLEAN_MARK_RAW: ::flatbuffers::VOffsetT = 32;
+            pub const VT_PREVIOUS_CLEAN_MARK_RAW: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_MARKET_CAP_MINOR_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_MARKET_CAP_MINOR_UNITS: ::flatbuffers::VOffsetT = 38;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketMarketReturnViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketMarketReturnViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketMarketReturnViewV1<'bldr>> {
+                let mut builder = SxbSessionMarketMarketReturnViewV1Builder::new(_fbb);
+                builder.add_market_cap_minor_units(args.market_cap_minor_units);
+                builder.add_previous_clean_mark_raw(args.previous_clean_mark_raw);
+                builder.add_session_change_ppm(args.session_change_ppm);
+                builder.add_session_reference_price_raw(args.session_reference_price_raw);
+                builder.add_change_ppm(args.change_ppm);
+                builder.add_reference_price_raw(args.reference_price_raw);
+                builder.add_display_price_raw(args.display_price_raw);
+                if let Some(x) = args.session_tone { builder.add_session_tone(x); }
+                if let Some(x) = args.session_status { builder.add_session_status(x); }
+                if let Some(x) = args.tone { builder.add_tone(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_has_market_cap_minor_units(args.has_market_cap_minor_units);
+                builder.add_has_previous_clean_mark_raw(args.has_previous_clean_mark_raw);
+                builder.add_has_session_change_ppm(args.has_session_change_ppm);
+                builder.add_has_session_reference_price_raw(args.has_session_reference_price_raw);
+                builder.add_has_change_ppm(args.has_change_ppm);
+                builder.add_has_reference_price_raw(args.has_reference_price_raw);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketMarketReturnViewV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_price_raw = self.display_price_raw();
+                let has_reference_price_raw = self.has_reference_price_raw();
+                let reference_price_raw = self.reference_price_raw();
+                let has_change_ppm = self.has_change_ppm();
+                let change_ppm = self.change_ppm();
+                let tone = self.tone().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let session_status = self.session_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_session_reference_price_raw = self.has_session_reference_price_raw();
+                let session_reference_price_raw = self.session_reference_price_raw();
+                let has_session_change_ppm = self.has_session_change_ppm();
+                let session_change_ppm = self.session_change_ppm();
+                let session_tone = self.session_tone().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_previous_clean_mark_raw = self.has_previous_clean_mark_raw();
+                let previous_clean_mark_raw = self.previous_clean_mark_raw();
+                let has_market_cap_minor_units = self.has_market_cap_minor_units();
+                let market_cap_minor_units = self.market_cap_minor_units();
+                SxbSessionMarketMarketReturnViewV1T {
+                    instrument_id,
+                    status,
+                    display_price_raw,
+                    has_reference_price_raw,
+                    reference_price_raw,
+                    has_change_ppm,
+                    change_ppm,
+                    tone,
+                    session_status,
+                    has_session_reference_price_raw,
+                    session_reference_price_raw,
+                    has_session_change_ppm,
+                    session_change_ppm,
+                    session_tone,
+                    has_previous_clean_mark_raw,
+                    previous_clean_mark_raw,
+                    has_market_cap_minor_units,
+                    market_cap_minor_units,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketMarketReturnViewV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketMarketReturnViewV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn display_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_DISPLAY_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_reference_price_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_REFERENCE_PRICE_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn reference_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_REFERENCE_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_change_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_CHANGE_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn change_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_CHANGE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tone(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketMarketReturnViewV1::VT_TONE, None)}
+            }
+
+            #[inline]
+            pub fn session_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn has_session_reference_price_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_SESSION_REFERENCE_PRICE_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn session_reference_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_REFERENCE_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_session_change_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_SESSION_CHANGE_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn session_change_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_CHANGE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn session_tone(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_TONE, None)}
+            }
+
+            #[inline]
+            pub fn has_previous_clean_mark_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_PREVIOUS_CLEAN_MARK_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn previous_clean_mark_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_PREVIOUS_CLEAN_MARK_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_market_cap_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_MARKET_CAP_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_cap_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketMarketReturnViewV1::VT_MARKET_CAP_MINOR_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketMarketReturnViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<i64>("display_price_raw", Self::VT_DISPLAY_PRICE_RAW, false)?
+                    .visit_field::<bool>("has_reference_price_raw", Self::VT_HAS_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<i64>("reference_price_raw", Self::VT_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<bool>("has_change_ppm", Self::VT_HAS_CHANGE_PPM, false)?
+                    .visit_field::<i64>("change_ppm", Self::VT_CHANGE_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("tone", Self::VT_TONE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("session_status", Self::VT_SESSION_STATUS, false)?
+                    .visit_field::<bool>("has_session_reference_price_raw", Self::VT_HAS_SESSION_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<i64>("session_reference_price_raw", Self::VT_SESSION_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<bool>("has_session_change_ppm", Self::VT_HAS_SESSION_CHANGE_PPM, false)?
+                    .visit_field::<i64>("session_change_ppm", Self::VT_SESSION_CHANGE_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("session_tone", Self::VT_SESSION_TONE, false)?
+                    .visit_field::<bool>("has_previous_clean_mark_raw", Self::VT_HAS_PREVIOUS_CLEAN_MARK_RAW, false)?
+                    .visit_field::<i64>("previous_clean_mark_raw", Self::VT_PREVIOUS_CLEAN_MARK_RAW, false)?
+                    .visit_field::<bool>("has_market_cap_minor_units", Self::VT_HAS_MARKET_CAP_MINOR_UNITS, false)?
+                    .visit_field::<i64>("market_cap_minor_units", Self::VT_MARKET_CAP_MINOR_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketMarketReturnViewV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_price_raw: i64,
+            pub has_reference_price_raw: bool,
+            pub reference_price_raw: i64,
+            pub has_change_ppm: bool,
+            pub change_ppm: i64,
+            pub tone: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub session_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_session_reference_price_raw: bool,
+            pub session_reference_price_raw: i64,
+            pub has_session_change_ppm: bool,
+            pub session_change_ppm: i64,
+            pub session_tone: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_previous_clean_mark_raw: bool,
+            pub previous_clean_mark_raw: i64,
+            pub has_market_cap_minor_units: bool,
+            pub market_cap_minor_units: i64,
+        }
+
+        impl<'a> Default for SxbSessionMarketMarketReturnViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketMarketReturnViewV1Args {
+                    instrument_id: None,
+                    status: None,
+                    display_price_raw: 0,
+                    has_reference_price_raw: false,
+                    reference_price_raw: 0,
+                    has_change_ppm: false,
+                    change_ppm: 0,
+                    tone: None,
+                    session_status: None,
+                    has_session_reference_price_raw: false,
+                    session_reference_price_raw: 0,
+                    has_session_change_ppm: false,
+                    session_change_ppm: 0,
+                    session_tone: None,
+                    has_previous_clean_mark_raw: false,
+                    previous_clean_mark_raw: 0,
+                    has_market_cap_minor_units: false,
+                    market_cap_minor_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketMarketReturnViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketMarketReturnViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketMarketReturnViewV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketMarketReturnViewV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_display_price_raw(&mut self, display_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_DISPLAY_PRICE_RAW, display_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_reference_price_raw(&mut self, has_reference_price_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_REFERENCE_PRICE_RAW, has_reference_price_raw, false);
+            }
+
+            #[inline]
+            pub fn add_reference_price_raw(&mut self, reference_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_REFERENCE_PRICE_RAW, reference_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_change_ppm(&mut self, has_change_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_CHANGE_PPM, has_change_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_change_ppm(&mut self, change_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_CHANGE_PPM, change_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_tone(&mut self, tone: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketMarketReturnViewV1::VT_TONE, tone);
+            }
+
+            #[inline]
+            pub fn add_session_status(&mut self, session_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_STATUS, session_status);
+            }
+
+            #[inline]
+            pub fn add_has_session_reference_price_raw(&mut self, has_session_reference_price_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_SESSION_REFERENCE_PRICE_RAW, has_session_reference_price_raw, false);
+            }
+
+            #[inline]
+            pub fn add_session_reference_price_raw(&mut self, session_reference_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_REFERENCE_PRICE_RAW, session_reference_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_session_change_ppm(&mut self, has_session_change_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_SESSION_CHANGE_PPM, has_session_change_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_session_change_ppm(&mut self, session_change_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_CHANGE_PPM, session_change_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_session_tone(&mut self, session_tone: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketMarketReturnViewV1::VT_SESSION_TONE, session_tone);
+            }
+
+            #[inline]
+            pub fn add_has_previous_clean_mark_raw(&mut self, has_previous_clean_mark_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_PREVIOUS_CLEAN_MARK_RAW, has_previous_clean_mark_raw, false);
+            }
+
+            #[inline]
+            pub fn add_previous_clean_mark_raw(&mut self, previous_clean_mark_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_PREVIOUS_CLEAN_MARK_RAW, previous_clean_mark_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_market_cap_minor_units(&mut self, has_market_cap_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketMarketReturnViewV1::VT_HAS_MARKET_CAP_MINOR_UNITS, has_market_cap_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_market_cap_minor_units(&mut self, market_cap_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketMarketReturnViewV1::VT_MARKET_CAP_MINOR_UNITS, market_cap_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketMarketReturnViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketMarketReturnViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketMarketReturnViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketMarketReturnViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketMarketReturnViewV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("status", &self.status());
+                ds.field("display_price_raw", &self.display_price_raw());
+                ds.field("has_reference_price_raw", &self.has_reference_price_raw());
+                ds.field("reference_price_raw", &self.reference_price_raw());
+                ds.field("has_change_ppm", &self.has_change_ppm());
+                ds.field("change_ppm", &self.change_ppm());
+                ds.field("tone", &self.tone());
+                ds.field("session_status", &self.session_status());
+                ds.field("has_session_reference_price_raw", &self.has_session_reference_price_raw());
+                ds.field("session_reference_price_raw", &self.session_reference_price_raw());
+                ds.field("has_session_change_ppm", &self.has_session_change_ppm());
+                ds.field("session_change_ppm", &self.session_change_ppm());
+                ds.field("session_tone", &self.session_tone());
+                ds.field("has_previous_clean_mark_raw", &self.has_previous_clean_mark_raw());
+                ds.field("previous_clean_mark_raw", &self.previous_clean_mark_raw());
+                ds.field("has_market_cap_minor_units", &self.has_market_cap_minor_units());
+                ds.field("market_cap_minor_units", &self.market_cap_minor_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketMarketReturnViewV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub status: Option<alloc::string::String>,
+            pub display_price_raw: i64,
+            pub has_reference_price_raw: bool,
+            pub reference_price_raw: i64,
+            pub has_change_ppm: bool,
+            pub change_ppm: i64,
+            pub tone: Option<alloc::string::String>,
+            pub session_status: Option<alloc::string::String>,
+            pub has_session_reference_price_raw: bool,
+            pub session_reference_price_raw: i64,
+            pub has_session_change_ppm: bool,
+            pub session_change_ppm: i64,
+            pub session_tone: Option<alloc::string::String>,
+            pub has_previous_clean_mark_raw: bool,
+            pub previous_clean_mark_raw: i64,
+            pub has_market_cap_minor_units: bool,
+            pub market_cap_minor_units: i64,
+        }
+
+        impl Default for SxbSessionMarketMarketReturnViewV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    status: None,
+                    display_price_raw: 0,
+                    has_reference_price_raw: false,
+                    reference_price_raw: 0,
+                    has_change_ppm: false,
+                    change_ppm: 0,
+                    tone: None,
+                    session_status: None,
+                    has_session_reference_price_raw: false,
+                    session_reference_price_raw: 0,
+                    has_session_change_ppm: false,
+                    session_change_ppm: 0,
+                    session_tone: None,
+                    has_previous_clean_mark_raw: false,
+                    previous_clean_mark_raw: 0,
+                    has_market_cap_minor_units: false,
+                    market_cap_minor_units: 0,
+                }
+            }
+        }
+
+        impl SxbSessionMarketMarketReturnViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketMarketReturnViewV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_price_raw = self.display_price_raw;
+                let has_reference_price_raw = self.has_reference_price_raw;
+                let reference_price_raw = self.reference_price_raw;
+                let has_change_ppm = self.has_change_ppm;
+                let change_ppm = self.change_ppm;
+                let tone = self.tone.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let session_status = self.session_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_session_reference_price_raw = self.has_session_reference_price_raw;
+                let session_reference_price_raw = self.session_reference_price_raw;
+                let has_session_change_ppm = self.has_session_change_ppm;
+                let session_change_ppm = self.session_change_ppm;
+                let session_tone = self.session_tone.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_previous_clean_mark_raw = self.has_previous_clean_mark_raw;
+                let previous_clean_mark_raw = self.previous_clean_mark_raw;
+                let has_market_cap_minor_units = self.has_market_cap_minor_units;
+                let market_cap_minor_units = self.market_cap_minor_units;
+                SxbSessionMarketMarketReturnViewV1::create(_fbb, &SxbSessionMarketMarketReturnViewV1Args{
+                    instrument_id,
+                    status,
+                    display_price_raw,
+                    has_reference_price_raw,
+                    reference_price_raw,
+                    has_change_ppm,
+                    change_ppm,
+                    tone,
+                    session_status,
+                    has_session_reference_price_raw,
+                    session_reference_price_raw,
+                    has_session_change_ppm,
+                    session_change_ppm,
+                    session_tone,
+                    has_previous_clean_mark_raw,
+                    previous_clean_mark_raw,
+                    has_market_cap_minor_units,
+                    market_cap_minor_units,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketScreenerRowV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketScreenerRowV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketScreenerRowV1<'a> {
+            type Inner = SxbSessionMarketScreenerRowV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketScreenerRowV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INSTRUMENT_STATUS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_HELD: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ACTIVE_ORDER: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HAS_COMPANY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_RETURN_STATUS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_HAS_CHANGE_PPM: ::flatbuffers::VOffsetT = 16;
+            pub const VT_CHANGE_PPM: ::flatbuffers::VOffsetT = 18;
+            pub const VT_HAS_MARKET_CAP_MINOR_UNITS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_MARKET_CAP_MINOR_UNITS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_TONE: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketScreenerRowV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketScreenerRowV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketScreenerRowV1<'bldr>> {
+                let mut builder = SxbSessionMarketScreenerRowV1Builder::new(_fbb);
+                builder.add_market_cap_minor_units(args.market_cap_minor_units);
+                builder.add_change_ppm(args.change_ppm);
+                if let Some(x) = args.tone { builder.add_tone(x); }
+                if let Some(x) = args.return_status { builder.add_return_status(x); }
+                if let Some(x) = args.instrument_status { builder.add_instrument_status(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_has_market_cap_minor_units(args.has_market_cap_minor_units);
+                builder.add_has_change_ppm(args.has_change_ppm);
+                builder.add_has_company(args.has_company);
+                builder.add_active_order(args.active_order);
+                builder.add_held(args.held);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketScreenerRowV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_status = self.instrument_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let held = self.held();
+                let active_order = self.active_order();
+                let has_company = self.has_company();
+                let return_status = self.return_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_change_ppm = self.has_change_ppm();
+                let change_ppm = self.change_ppm();
+                let has_market_cap_minor_units = self.has_market_cap_minor_units();
+                let market_cap_minor_units = self.market_cap_minor_units();
+                let tone = self.tone().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbSessionMarketScreenerRowV1T {
+                    instrument_id,
+                    instrument_status,
+                    held,
+                    active_order,
+                    has_company,
+                    return_status,
+                    has_change_ppm,
+                    change_ppm,
+                    has_market_cap_minor_units,
+                    market_cap_minor_units,
+                    tone,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketScreenerRowV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketScreenerRowV1::VT_INSTRUMENT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn held(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketScreenerRowV1::VT_HELD, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_order(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketScreenerRowV1::VT_ACTIVE_ORDER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_company(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_COMPANY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn return_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketScreenerRowV1::VT_RETURN_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn has_change_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_CHANGE_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn change_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketScreenerRowV1::VT_CHANGE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_market_cap_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_MARKET_CAP_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_cap_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketScreenerRowV1::VT_MARKET_CAP_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tone(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketScreenerRowV1::VT_TONE, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketScreenerRowV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_status", Self::VT_INSTRUMENT_STATUS, false)?
+                    .visit_field::<bool>("held", Self::VT_HELD, false)?
+                    .visit_field::<bool>("active_order", Self::VT_ACTIVE_ORDER, false)?
+                    .visit_field::<bool>("has_company", Self::VT_HAS_COMPANY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("return_status", Self::VT_RETURN_STATUS, false)?
+                    .visit_field::<bool>("has_change_ppm", Self::VT_HAS_CHANGE_PPM, false)?
+                    .visit_field::<i64>("change_ppm", Self::VT_CHANGE_PPM, false)?
+                    .visit_field::<bool>("has_market_cap_minor_units", Self::VT_HAS_MARKET_CAP_MINOR_UNITS, false)?
+                    .visit_field::<i64>("market_cap_minor_units", Self::VT_MARKET_CAP_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("tone", Self::VT_TONE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketScreenerRowV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub held: bool,
+            pub active_order: bool,
+            pub has_company: bool,
+            pub return_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_change_ppm: bool,
+            pub change_ppm: i64,
+            pub has_market_cap_minor_units: bool,
+            pub market_cap_minor_units: i64,
+            pub tone: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketScreenerRowV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketScreenerRowV1Args {
+                    instrument_id: None,
+                    instrument_status: None,
+                    held: false,
+                    active_order: false,
+                    has_company: false,
+                    return_status: None,
+                    has_change_ppm: false,
+                    change_ppm: 0,
+                    has_market_cap_minor_units: false,
+                    market_cap_minor_units: 0,
+                    tone: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketScreenerRowV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketScreenerRowV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketScreenerRowV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_status(&mut self, instrument_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketScreenerRowV1::VT_INSTRUMENT_STATUS, instrument_status);
+            }
+
+            #[inline]
+            pub fn add_held(&mut self, held: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketScreenerRowV1::VT_HELD, held, false);
+            }
+
+            #[inline]
+            pub fn add_active_order(&mut self, active_order: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketScreenerRowV1::VT_ACTIVE_ORDER, active_order, false);
+            }
+
+            #[inline]
+            pub fn add_has_company(&mut self, has_company: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_COMPANY, has_company, false);
+            }
+
+            #[inline]
+            pub fn add_return_status(&mut self, return_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketScreenerRowV1::VT_RETURN_STATUS, return_status);
+            }
+
+            #[inline]
+            pub fn add_has_change_ppm(&mut self, has_change_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_CHANGE_PPM, has_change_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_change_ppm(&mut self, change_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketScreenerRowV1::VT_CHANGE_PPM, change_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_market_cap_minor_units(&mut self, has_market_cap_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketScreenerRowV1::VT_HAS_MARKET_CAP_MINOR_UNITS, has_market_cap_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_market_cap_minor_units(&mut self, market_cap_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketScreenerRowV1::VT_MARKET_CAP_MINOR_UNITS, market_cap_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_tone(&mut self, tone: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketScreenerRowV1::VT_TONE, tone);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketScreenerRowV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketScreenerRowV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketScreenerRowV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketScreenerRowV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketScreenerRowV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("instrument_status", &self.instrument_status());
+                ds.field("held", &self.held());
+                ds.field("active_order", &self.active_order());
+                ds.field("has_company", &self.has_company());
+                ds.field("return_status", &self.return_status());
+                ds.field("has_change_ppm", &self.has_change_ppm());
+                ds.field("change_ppm", &self.change_ppm());
+                ds.field("has_market_cap_minor_units", &self.has_market_cap_minor_units());
+                ds.field("market_cap_minor_units", &self.market_cap_minor_units());
+                ds.field("tone", &self.tone());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketScreenerRowV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub instrument_status: Option<alloc::string::String>,
+            pub held: bool,
+            pub active_order: bool,
+            pub has_company: bool,
+            pub return_status: Option<alloc::string::String>,
+            pub has_change_ppm: bool,
+            pub change_ppm: i64,
+            pub has_market_cap_minor_units: bool,
+            pub market_cap_minor_units: i64,
+            pub tone: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbSessionMarketScreenerRowV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    instrument_status: None,
+                    held: false,
+                    active_order: false,
+                    has_company: false,
+                    return_status: None,
+                    has_change_ppm: false,
+                    change_ppm: 0,
+                    has_market_cap_minor_units: false,
+                    market_cap_minor_units: 0,
+                    tone: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketScreenerRowV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketScreenerRowV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_status = self.instrument_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let held = self.held;
+                let active_order = self.active_order;
+                let has_company = self.has_company;
+                let return_status = self.return_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_change_ppm = self.has_change_ppm;
+                let change_ppm = self.change_ppm;
+                let has_market_cap_minor_units = self.has_market_cap_minor_units;
+                let market_cap_minor_units = self.market_cap_minor_units;
+                let tone = self.tone.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbSessionMarketScreenerRowV1::create(_fbb, &SxbSessionMarketScreenerRowV1Args{
+                    instrument_id,
+                    instrument_status,
+                    held,
+                    active_order,
+                    has_company,
+                    return_status,
+                    has_change_ppm,
+                    change_ppm,
+                    has_market_cap_minor_units,
+                    market_cap_minor_units,
+                    tone,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketSectorAggregateViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketSectorAggregateViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketSectorAggregateViewV1<'a> {
+            type Inner = SxbSessionMarketSectorAggregateViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketSectorAggregateViewV1<'a> {
+            pub const VT_SECTOR_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_NAME: ::flatbuffers::VOffsetT = 6;
+            pub const VT_HAS_CHANGE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_AVERAGE_PPM: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INTENSITY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_TONE: ::flatbuffers::VOffsetT = 14;
+            pub const VT_ADVANCING: ::flatbuffers::VOffsetT = 16;
+            pub const VT_DECLINING: ::flatbuffers::VOffsetT = 18;
+            pub const VT_UNCHANGED: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PENDING: ::flatbuffers::VOffsetT = 22;
+            pub const VT_FAILED: ::flatbuffers::VOffsetT = 24;
+            pub const VT_HAS_LEADER: ::flatbuffers::VOffsetT = 26;
+            pub const VT_LEADER_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 28;
+            pub const VT_LEADER_CHANGE_PPM: ::flatbuffers::VOffsetT = 30;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketSectorAggregateViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketSectorAggregateViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorAggregateViewV1<'bldr>> {
+                let mut builder = SxbSessionMarketSectorAggregateViewV1Builder::new(_fbb);
+                builder.add_leader_change_ppm(args.leader_change_ppm);
+                builder.add_average_ppm(args.average_ppm);
+                if let Some(x) = args.leader_instrument_id { builder.add_leader_instrument_id(x); }
+                builder.add_failed(args.failed);
+                builder.add_pending(args.pending);
+                builder.add_unchanged(args.unchanged);
+                builder.add_declining(args.declining);
+                builder.add_advancing(args.advancing);
+                if let Some(x) = args.tone { builder.add_tone(x); }
+                builder.add_intensity(args.intensity);
+                if let Some(x) = args.name { builder.add_name(x); }
+                if let Some(x) = args.sector_id { builder.add_sector_id(x); }
+                builder.add_has_leader(args.has_leader);
+                builder.add_has_change(args.has_change);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketSectorAggregateViewV1T {
+                let sector_id = self.sector_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let name = self.name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_change = self.has_change();
+                let average_ppm = self.average_ppm();
+                let intensity = self.intensity();
+                let tone = self.tone().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let advancing = self.advancing();
+                let declining = self.declining();
+                let unchanged = self.unchanged();
+                let pending = self.pending();
+                let failed = self.failed();
+                let has_leader = self.has_leader();
+                let leader_instrument_id = self.leader_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let leader_change_ppm = self.leader_change_ppm();
+                SxbSessionMarketSectorAggregateViewV1T {
+                    sector_id,
+                    name,
+                    has_change,
+                    average_ppm,
+                    intensity,
+                    tone,
+                    advancing,
+                    declining,
+                    unchanged,
+                    pending,
+                    failed,
+                    has_leader,
+                    leader_instrument_id,
+                    leader_change_ppm,
+                }
+            }
+
+            #[inline]
+            pub fn sector_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketSectorAggregateViewV1::VT_SECTOR_ID, None)}
+            }
+
+            #[inline]
+            pub fn name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketSectorAggregateViewV1::VT_NAME, None)}
+            }
+
+            #[inline]
+            pub fn has_change(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketSectorAggregateViewV1::VT_HAS_CHANGE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn average_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketSectorAggregateViewV1::VT_AVERAGE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn intensity(&self) -> f32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<f32>(SxbSessionMarketSectorAggregateViewV1::VT_INTENSITY, Some(0.0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tone(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketSectorAggregateViewV1::VT_TONE, None)}
+            }
+
+            #[inline]
+            pub fn advancing(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_ADVANCING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn declining(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_DECLINING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn unchanged(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_UNCHANGED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn pending(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_PENDING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn failed(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_FAILED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_leader(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketSectorAggregateViewV1::VT_HAS_LEADER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn leader_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketSectorAggregateViewV1::VT_LEADER_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn leader_change_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionMarketSectorAggregateViewV1::VT_LEADER_CHANGE_PPM, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketSectorAggregateViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sector_id", Self::VT_SECTOR_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("name", Self::VT_NAME, false)?
+                    .visit_field::<bool>("has_change", Self::VT_HAS_CHANGE, false)?
+                    .visit_field::<i64>("average_ppm", Self::VT_AVERAGE_PPM, false)?
+                    .visit_field::<f32>("intensity", Self::VT_INTENSITY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("tone", Self::VT_TONE, false)?
+                    .visit_field::<u32>("advancing", Self::VT_ADVANCING, false)?
+                    .visit_field::<u32>("declining", Self::VT_DECLINING, false)?
+                    .visit_field::<u32>("unchanged", Self::VT_UNCHANGED, false)?
+                    .visit_field::<u32>("pending", Self::VT_PENDING, false)?
+                    .visit_field::<u32>("failed", Self::VT_FAILED, false)?
+                    .visit_field::<bool>("has_leader", Self::VT_HAS_LEADER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("leader_instrument_id", Self::VT_LEADER_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("leader_change_ppm", Self::VT_LEADER_CHANGE_PPM, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketSectorAggregateViewV1Args<'a> {
+            pub sector_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_change: bool,
+            pub average_ppm: i64,
+            pub intensity: f32,
+            pub tone: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub advancing: u32,
+            pub declining: u32,
+            pub unchanged: u32,
+            pub pending: u32,
+            pub failed: u32,
+            pub has_leader: bool,
+            pub leader_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub leader_change_ppm: i64,
+        }
+
+        impl<'a> Default for SxbSessionMarketSectorAggregateViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketSectorAggregateViewV1Args {
+                    sector_id: None,
+                    name: None,
+                    has_change: false,
+                    average_ppm: 0,
+                    intensity: 0.0,
+                    tone: None,
+                    advancing: 0,
+                    declining: 0,
+                    unchanged: 0,
+                    pending: 0,
+                    failed: 0,
+                    has_leader: false,
+                    leader_instrument_id: None,
+                    leader_change_ppm: 0,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketSectorAggregateViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketSectorAggregateViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_sector_id(&mut self, sector_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketSectorAggregateViewV1::VT_SECTOR_ID, sector_id);
+            }
+
+            #[inline]
+            pub fn add_name(&mut self, name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketSectorAggregateViewV1::VT_NAME, name);
+            }
+
+            #[inline]
+            pub fn add_has_change(&mut self, has_change: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketSectorAggregateViewV1::VT_HAS_CHANGE, has_change, false);
+            }
+
+            #[inline]
+            pub fn add_average_ppm(&mut self, average_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketSectorAggregateViewV1::VT_AVERAGE_PPM, average_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_intensity(&mut self, intensity: f32) {
+                self.fbb_.push_slot::<f32>(SxbSessionMarketSectorAggregateViewV1::VT_INTENSITY, intensity, 0.0);
+            }
+
+            #[inline]
+            pub fn add_tone(&mut self, tone: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketSectorAggregateViewV1::VT_TONE, tone);
+            }
+
+            #[inline]
+            pub fn add_advancing(&mut self, advancing: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_ADVANCING, advancing, 0);
+            }
+
+            #[inline]
+            pub fn add_declining(&mut self, declining: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_DECLINING, declining, 0);
+            }
+
+            #[inline]
+            pub fn add_unchanged(&mut self, unchanged: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_UNCHANGED, unchanged, 0);
+            }
+
+            #[inline]
+            pub fn add_pending(&mut self, pending: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_PENDING, pending, 0);
+            }
+
+            #[inline]
+            pub fn add_failed(&mut self, failed: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketSectorAggregateViewV1::VT_FAILED, failed, 0);
+            }
+
+            #[inline]
+            pub fn add_has_leader(&mut self, has_leader: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketSectorAggregateViewV1::VT_HAS_LEADER, has_leader, false);
+            }
+
+            #[inline]
+            pub fn add_leader_instrument_id(&mut self, leader_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketSectorAggregateViewV1::VT_LEADER_INSTRUMENT_ID, leader_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_leader_change_ppm(&mut self, leader_change_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionMarketSectorAggregateViewV1::VT_LEADER_CHANGE_PPM, leader_change_ppm, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketSectorAggregateViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketSectorAggregateViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorAggregateViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketSectorAggregateViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketSectorAggregateViewV1");
+                ds.field("sector_id", &self.sector_id());
+                ds.field("name", &self.name());
+                ds.field("has_change", &self.has_change());
+                ds.field("average_ppm", &self.average_ppm());
+                ds.field("intensity", &self.intensity());
+                ds.field("tone", &self.tone());
+                ds.field("advancing", &self.advancing());
+                ds.field("declining", &self.declining());
+                ds.field("unchanged", &self.unchanged());
+                ds.field("pending", &self.pending());
+                ds.field("failed", &self.failed());
+                ds.field("has_leader", &self.has_leader());
+                ds.field("leader_instrument_id", &self.leader_instrument_id());
+                ds.field("leader_change_ppm", &self.leader_change_ppm());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketSectorAggregateViewV1T {
+            pub sector_id: Option<alloc::string::String>,
+            pub name: Option<alloc::string::String>,
+            pub has_change: bool,
+            pub average_ppm: i64,
+            pub intensity: f32,
+            pub tone: Option<alloc::string::String>,
+            pub advancing: u32,
+            pub declining: u32,
+            pub unchanged: u32,
+            pub pending: u32,
+            pub failed: u32,
+            pub has_leader: bool,
+            pub leader_instrument_id: Option<alloc::string::String>,
+            pub leader_change_ppm: i64,
+        }
+
+        impl Default for SxbSessionMarketSectorAggregateViewV1T {
+            fn default() -> Self {
+                Self {
+                    sector_id: None,
+                    name: None,
+                    has_change: false,
+                    average_ppm: 0,
+                    intensity: 0.0,
+                    tone: None,
+                    advancing: 0,
+                    declining: 0,
+                    unchanged: 0,
+                    pending: 0,
+                    failed: 0,
+                    has_leader: false,
+                    leader_instrument_id: None,
+                    leader_change_ppm: 0,
+                }
+            }
+        }
+
+        impl SxbSessionMarketSectorAggregateViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorAggregateViewV1<'b>> {
+                let sector_id = self.sector_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let name = self.name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_change = self.has_change;
+                let average_ppm = self.average_ppm;
+                let intensity = self.intensity;
+                let tone = self.tone.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let advancing = self.advancing;
+                let declining = self.declining;
+                let unchanged = self.unchanged;
+                let pending = self.pending;
+                let failed = self.failed;
+                let has_leader = self.has_leader;
+                let leader_instrument_id = self.leader_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let leader_change_ppm = self.leader_change_ppm;
+                SxbSessionMarketSectorAggregateViewV1::create(_fbb, &SxbSessionMarketSectorAggregateViewV1Args{
+                    sector_id,
+                    name,
+                    has_change,
+                    average_ppm,
+                    intensity,
+                    tone,
+                    advancing,
+                    declining,
+                    unchanged,
+                    pending,
+                    failed,
+                    has_leader,
+                    leader_instrument_id,
+                    leader_change_ppm,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketSectorBreadthRowV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketSectorBreadthRowV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketSectorBreadthRowV1<'a> {
+            type Inner = SxbSessionMarketSectorBreadthRowV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketSectorBreadthRowV1<'a> {
+            pub const VT_NAME: ::flatbuffers::VOffsetT = 4;
+            pub const VT_HAS_CHANGE: ::flatbuffers::VOffsetT = 6;
+            pub const VT_AVERAGE_RATIO: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketSectorBreadthRowV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketSectorBreadthRowV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorBreadthRowV1<'bldr>> {
+                let mut builder = SxbSessionMarketSectorBreadthRowV1Builder::new(_fbb);
+                builder.add_average_ratio(args.average_ratio);
+                if let Some(x) = args.name { builder.add_name(x); }
+                builder.add_has_change(args.has_change);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketSectorBreadthRowV1T {
+                let name = self.name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_change = self.has_change();
+                let average_ratio = self.average_ratio();
+                SxbSessionMarketSectorBreadthRowV1T {
+                    name,
+                    has_change,
+                    average_ratio,
+                }
+            }
+
+            #[inline]
+            pub fn name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketSectorBreadthRowV1::VT_NAME, None)}
+            }
+
+            #[inline]
+            pub fn has_change(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketSectorBreadthRowV1::VT_HAS_CHANGE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn average_ratio(&self) -> f64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<f64>(SxbSessionMarketSectorBreadthRowV1::VT_AVERAGE_RATIO, Some(0.0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketSectorBreadthRowV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("name", Self::VT_NAME, false)?
+                    .visit_field::<bool>("has_change", Self::VT_HAS_CHANGE, false)?
+                    .visit_field::<f64>("average_ratio", Self::VT_AVERAGE_RATIO, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketSectorBreadthRowV1Args<'a> {
+            pub name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_change: bool,
+            pub average_ratio: f64,
+        }
+
+        impl<'a> Default for SxbSessionMarketSectorBreadthRowV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketSectorBreadthRowV1Args {
+                    name: None,
+                    has_change: false,
+                    average_ratio: 0.0,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketSectorBreadthRowV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketSectorBreadthRowV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_name(&mut self, name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketSectorBreadthRowV1::VT_NAME, name);
+            }
+
+            #[inline]
+            pub fn add_has_change(&mut self, has_change: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketSectorBreadthRowV1::VT_HAS_CHANGE, has_change, false);
+            }
+
+            #[inline]
+            pub fn add_average_ratio(&mut self, average_ratio: f64) {
+                self.fbb_.push_slot::<f64>(SxbSessionMarketSectorBreadthRowV1::VT_AVERAGE_RATIO, average_ratio, 0.0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketSectorBreadthRowV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketSectorBreadthRowV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorBreadthRowV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketSectorBreadthRowV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketSectorBreadthRowV1");
+                ds.field("name", &self.name());
+                ds.field("has_change", &self.has_change());
+                ds.field("average_ratio", &self.average_ratio());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketSectorBreadthRowV1T {
+            pub name: Option<alloc::string::String>,
+            pub has_change: bool,
+            pub average_ratio: f64,
+        }
+
+        impl Default for SxbSessionMarketSectorBreadthRowV1T {
+            fn default() -> Self {
+                Self {
+                    name: None,
+                    has_change: false,
+                    average_ratio: 0.0,
+                }
+            }
+        }
+
+        impl SxbSessionMarketSectorBreadthRowV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketSectorBreadthRowV1<'b>> {
+                let name = self.name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_change = self.has_change;
+                let average_ratio = self.average_ratio;
+                SxbSessionMarketSectorBreadthRowV1::create(_fbb, &SxbSessionMarketSectorBreadthRowV1Args{
+                    name,
+                    has_change,
+                    average_ratio,
+                })
+            }
+        }
+
+        pub enum SxbSessionMarketProjectionResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketProjectionResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketProjectionResultV1<'a> {
+            type Inner = SxbSessionMarketProjectionResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketProjectionResultV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DIAGNOSTIC_CODE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SORTED_MARKET_IDS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HELD_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_ACTIVE_ORDER_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CATALOG_BACKED_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_COMPANY_SELECTION_KEYS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_COMPANY_CATALOG_CANDIDATE_IDS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_COMPANY_FACTION_FILTER_IDS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_COMPANY_INDUSTRY_FILTER_IDS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_COMPANY_FILTERS_ACTIVE: ::flatbuffers::VOffsetT = 30;
+            pub const VT_COMPANY_FILTER_SUMMARY_PARTS: ::flatbuffers::VOffsetT = 32;
+            pub const VT_SCREENER_FILTERED_IDS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_SCREENER_ROWS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_SECTOR_AGGREGATES: ::flatbuffers::VOffsetT = 38;
+            pub const VT_SECTOR_BREADTH_ROWS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_MARKET_RETURNS: ::flatbuffers::VOffsetT = 42;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketProjectionResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketProjectionResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionResultV1<'bldr>> {
+                let mut builder = SxbSessionMarketProjectionResultV1Builder::new(_fbb);
+                if let Some(x) = args.market_returns { builder.add_market_returns(x); }
+                if let Some(x) = args.sector_breadth_rows { builder.add_sector_breadth_rows(x); }
+                if let Some(x) = args.sector_aggregates { builder.add_sector_aggregates(x); }
+                if let Some(x) = args.screener_rows { builder.add_screener_rows(x); }
+                if let Some(x) = args.screener_filtered_ids { builder.add_screener_filtered_ids(x); }
+                if let Some(x) = args.company_filter_summary_parts { builder.add_company_filter_summary_parts(x); }
+                if let Some(x) = args.company_industry_filter_ids { builder.add_company_industry_filter_ids(x); }
+                if let Some(x) = args.company_faction_filter_ids { builder.add_company_faction_filter_ids(x); }
+                if let Some(x) = args.company_catalog_candidate_ids { builder.add_company_catalog_candidate_ids(x); }
+                if let Some(x) = args.company_selection_keys { builder.add_company_selection_keys(x); }
+                if let Some(x) = args.company_instrument_ids { builder.add_company_instrument_ids(x); }
+                if let Some(x) = args.economic_coverage_instrument_ids { builder.add_economic_coverage_instrument_ids(x); }
+                if let Some(x) = args.catalog_backed_instrument_ids { builder.add_catalog_backed_instrument_ids(x); }
+                if let Some(x) = args.active_order_instrument_ids { builder.add_active_order_instrument_ids(x); }
+                if let Some(x) = args.held_instrument_ids { builder.add_held_instrument_ids(x); }
+                if let Some(x) = args.sorted_market_ids { builder.add_sorted_market_ids(x); }
+                if let Some(x) = args.diagnostic_code { builder.add_diagnostic_code(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_company_filters_active(args.company_filters_active);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketProjectionResultV1T {
+                let schema_version = self.schema_version();
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let diagnostic_code = self.diagnostic_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let sorted_market_ids = self.sorted_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let held_instrument_ids = self.held_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let active_order_instrument_ids = self.active_order_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let catalog_backed_instrument_ids = self.catalog_backed_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let economic_coverage_instrument_ids = self.economic_coverage_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_instrument_ids = self.company_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_selection_keys = self.company_selection_keys().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_catalog_candidate_ids = self.company_catalog_candidate_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_faction_filter_ids = self.company_faction_filter_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_industry_filter_ids = self.company_industry_filter_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_filters_active = self.company_filters_active();
+                let company_filter_summary_parts = self.company_filter_summary_parts().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let screener_filtered_ids = self.screener_filtered_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let screener_rows = self.screener_rows().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let sector_aggregates = self.sector_aggregates().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let sector_breadth_rows = self.sector_breadth_rows().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let market_returns = self.market_returns().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbSessionMarketProjectionResultV1T {
+                    schema_version,
+                    status,
+                    diagnostic_code,
+                    sorted_market_ids,
+                    held_instrument_ids,
+                    active_order_instrument_ids,
+                    catalog_backed_instrument_ids,
+                    economic_coverage_instrument_ids,
+                    company_instrument_ids,
+                    company_selection_keys,
+                    company_catalog_candidate_ids,
+                    company_faction_filter_ids,
+                    company_industry_filter_ids,
+                    company_filters_active,
+                    company_filter_summary_parts,
+                    screener_filtered_ids,
+                    screener_rows,
+                    sector_aggregates,
+                    sector_breadth_rows,
+                    market_returns,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketProjectionResultV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionResultV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn diagnostic_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionResultV1::VT_DIAGNOSTIC_CODE, None)}
+            }
+
+            #[inline]
+            pub fn sorted_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_SORTED_MARKET_IDS, None)}
+            }
+
+            #[inline]
+            pub fn held_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_HELD_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn active_order_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_ACTIVE_ORDER_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn catalog_backed_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_CATALOG_BACKED_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn economic_coverage_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_selection_keys(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_SELECTION_KEYS, None)}
+            }
+
+            #[inline]
+            pub fn company_catalog_candidate_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_CATALOG_CANDIDATE_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_faction_filter_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FACTION_FILTER_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_industry_filter_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_INDUSTRY_FILTER_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_filters_active(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FILTERS_ACTIVE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn company_filter_summary_parts(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1>>>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FILTER_SUMMARY_PARTS, None)}
+            }
+
+            #[inline]
+            pub fn screener_filtered_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_FILTERED_IDS, None)}
+            }
+
+            #[inline]
+            pub fn screener_rows(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1>>>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_ROWS, None)}
+            }
+
+            #[inline]
+            pub fn sector_aggregates(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>(SxbSessionMarketProjectionResultV1::VT_SECTOR_AGGREGATES, None)}
+            }
+
+            #[inline]
+            pub fn sector_breadth_rows(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>(SxbSessionMarketProjectionResultV1::VT_SECTOR_BREADTH_ROWS, None)}
+            }
+
+            #[inline]
+            pub fn market_returns(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>(SxbSessionMarketProjectionResultV1::VT_MARKET_RETURNS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketProjectionResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("diagnostic_code", Self::VT_DIAGNOSTIC_CODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("sorted_market_ids", Self::VT_SORTED_MARKET_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("held_instrument_ids", Self::VT_HELD_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("active_order_instrument_ids", Self::VT_ACTIVE_ORDER_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("catalog_backed_instrument_ids", Self::VT_CATALOG_BACKED_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("economic_coverage_instrument_ids", Self::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_instrument_ids", Self::VT_COMPANY_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_selection_keys", Self::VT_COMPANY_SELECTION_KEYS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_catalog_candidate_ids", Self::VT_COMPANY_CATALOG_CANDIDATE_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_faction_filter_ids", Self::VT_COMPANY_FACTION_FILTER_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_industry_filter_ids", Self::VT_COMPANY_INDUSTRY_FILTER_IDS, false)?
+                    .visit_field::<bool>("company_filters_active", Self::VT_COMPANY_FILTERS_ACTIVE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1>>>>("company_filter_summary_parts", Self::VT_COMPANY_FILTER_SUMMARY_PARTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("screener_filtered_ids", Self::VT_SCREENER_FILTERED_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1>>>>("screener_rows", Self::VT_SCREENER_ROWS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>("sector_aggregates", Self::VT_SECTOR_AGGREGATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>("sector_breadth_rows", Self::VT_SECTOR_BREADTH_ROWS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>("market_returns", Self::VT_MARKET_RETURNS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketProjectionResultV1Args<'a> {
+            pub schema_version: u32,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub diagnostic_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub sorted_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub held_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub active_order_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub catalog_backed_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub economic_coverage_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_selection_keys: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_catalog_candidate_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_faction_filter_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_industry_filter_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_filters_active: bool,
+            pub company_filter_summary_parts: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'a>>>>>,
+            pub screener_filtered_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub screener_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'a>>>>>,
+            pub sector_aggregates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>>>,
+            pub sector_breadth_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>>>,
+            pub market_returns: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbSessionMarketProjectionResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketProjectionResultV1Args {
+                    schema_version: 0,
+                    status: None,
+                    diagnostic_code: None,
+                    sorted_market_ids: None,
+                    held_instrument_ids: None,
+                    active_order_instrument_ids: None,
+                    catalog_backed_instrument_ids: None,
+                    economic_coverage_instrument_ids: None,
+                    company_instrument_ids: None,
+                    company_selection_keys: None,
+                    company_catalog_candidate_ids: None,
+                    company_faction_filter_ids: None,
+                    company_industry_filter_ids: None,
+                    company_filters_active: false,
+                    company_filter_summary_parts: None,
+                    screener_filtered_ids: None,
+                    screener_rows: None,
+                    sector_aggregates: None,
+                    sector_breadth_rows: None,
+                    market_returns: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketProjectionResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketProjectionResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketProjectionResultV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_code(&mut self, diagnostic_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_DIAGNOSTIC_CODE, diagnostic_code);
+            }
+
+            #[inline]
+            pub fn add_sorted_market_ids(&mut self, sorted_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_SORTED_MARKET_IDS, sorted_market_ids);
+            }
+
+            #[inline]
+            pub fn add_held_instrument_ids(&mut self, held_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_HELD_INSTRUMENT_IDS, held_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_active_order_instrument_ids(&mut self, active_order_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_ACTIVE_ORDER_INSTRUMENT_IDS, active_order_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_catalog_backed_instrument_ids(&mut self, catalog_backed_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_CATALOG_BACKED_INSTRUMENT_IDS, catalog_backed_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_economic_coverage_instrument_ids(&mut self, economic_coverage_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, economic_coverage_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_company_instrument_ids(&mut self, company_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_INSTRUMENT_IDS, company_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_company_selection_keys(&mut self, company_selection_keys: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_SELECTION_KEYS, company_selection_keys);
+            }
+
+            #[inline]
+            pub fn add_company_catalog_candidate_ids(&mut self, company_catalog_candidate_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_CATALOG_CANDIDATE_IDS, company_catalog_candidate_ids);
+            }
+
+            #[inline]
+            pub fn add_company_faction_filter_ids(&mut self, company_faction_filter_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FACTION_FILTER_IDS, company_faction_filter_ids);
+            }
+
+            #[inline]
+            pub fn add_company_industry_filter_ids(&mut self, company_industry_filter_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_INDUSTRY_FILTER_IDS, company_industry_filter_ids);
+            }
+
+            #[inline]
+            pub fn add_company_filters_active(&mut self, company_filters_active: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FILTERS_ACTIVE, company_filters_active, false);
+            }
+
+            #[inline]
+            pub fn add_company_filter_summary_parts(&mut self, company_filter_summary_parts: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_COMPANY_FILTER_SUMMARY_PARTS, company_filter_summary_parts);
+            }
+
+            #[inline]
+            pub fn add_screener_filtered_ids(&mut self, screener_filtered_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_FILTERED_IDS, screener_filtered_ids);
+            }
+
+            #[inline]
+            pub fn add_screener_rows(&mut self, screener_rows: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_ROWS, screener_rows);
+            }
+
+            #[inline]
+            pub fn add_sector_aggregates(&mut self, sector_aggregates: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_SECTOR_AGGREGATES, sector_aggregates);
+            }
+
+            #[inline]
+            pub fn add_sector_breadth_rows(&mut self, sector_breadth_rows: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_SECTOR_BREADTH_ROWS, sector_breadth_rows);
+            }
+
+            #[inline]
+            pub fn add_market_returns(&mut self, market_returns: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_MARKET_RETURNS, market_returns);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketProjectionResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketProjectionResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketProjectionResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketProjectionResultV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("status", &self.status());
+                ds.field("diagnostic_code", &self.diagnostic_code());
+                ds.field("sorted_market_ids", &self.sorted_market_ids());
+                ds.field("held_instrument_ids", &self.held_instrument_ids());
+                ds.field("active_order_instrument_ids", &self.active_order_instrument_ids());
+                ds.field("catalog_backed_instrument_ids", &self.catalog_backed_instrument_ids());
+                ds.field("economic_coverage_instrument_ids", &self.economic_coverage_instrument_ids());
+                ds.field("company_instrument_ids", &self.company_instrument_ids());
+                ds.field("company_selection_keys", &self.company_selection_keys());
+                ds.field("company_catalog_candidate_ids", &self.company_catalog_candidate_ids());
+                ds.field("company_faction_filter_ids", &self.company_faction_filter_ids());
+                ds.field("company_industry_filter_ids", &self.company_industry_filter_ids());
+                ds.field("company_filters_active", &self.company_filters_active());
+                ds.field("company_filter_summary_parts", &self.company_filter_summary_parts());
+                ds.field("screener_filtered_ids", &self.screener_filtered_ids());
+                ds.field("screener_rows", &self.screener_rows());
+                ds.field("sector_aggregates", &self.sector_aggregates());
+                ds.field("sector_breadth_rows", &self.sector_breadth_rows());
+                ds.field("market_returns", &self.market_returns());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketProjectionResultV1T {
+            pub schema_version: u32,
+            pub status: Option<alloc::string::String>,
+            pub diagnostic_code: Option<alloc::string::String>,
+            pub sorted_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub held_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub active_order_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub catalog_backed_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub economic_coverage_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_selection_keys: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_catalog_candidate_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_faction_filter_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_industry_filter_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_filters_active: bool,
+            pub company_filter_summary_parts: Option<alloc::vec::Vec<SxbSessionMarketFilterSummaryPartV1T>>,
+            pub screener_filtered_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub screener_rows: Option<alloc::vec::Vec<SxbSessionMarketScreenerRowV1T>>,
+            pub sector_aggregates: Option<alloc::vec::Vec<SxbSessionMarketSectorAggregateViewV1T>>,
+            pub sector_breadth_rows: Option<alloc::vec::Vec<SxbSessionMarketSectorBreadthRowV1T>>,
+            pub market_returns: Option<alloc::vec::Vec<SxbSessionMarketMarketReturnViewV1T>>,
+        }
+
+        impl Default for SxbSessionMarketProjectionResultV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    status: None,
+                    diagnostic_code: None,
+                    sorted_market_ids: None,
+                    held_instrument_ids: None,
+                    active_order_instrument_ids: None,
+                    catalog_backed_instrument_ids: None,
+                    economic_coverage_instrument_ids: None,
+                    company_instrument_ids: None,
+                    company_selection_keys: None,
+                    company_catalog_candidate_ids: None,
+                    company_faction_filter_ids: None,
+                    company_industry_filter_ids: None,
+                    company_filters_active: false,
+                    company_filter_summary_parts: None,
+                    screener_filtered_ids: None,
+                    screener_rows: None,
+                    sector_aggregates: None,
+                    sector_breadth_rows: None,
+                    market_returns: None,
+                }
+            }
+        }
+
+        impl SxbSessionMarketProjectionResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionResultV1<'b>> {
+                let schema_version = self.schema_version;
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let diagnostic_code = self.diagnostic_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let sorted_market_ids = self.sorted_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let held_instrument_ids = self.held_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let active_order_instrument_ids = self.active_order_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let catalog_backed_instrument_ids = self.catalog_backed_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let economic_coverage_instrument_ids = self.economic_coverage_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_instrument_ids = self.company_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_selection_keys = self.company_selection_keys.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_catalog_candidate_ids = self.company_catalog_candidate_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_faction_filter_ids = self.company_faction_filter_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_industry_filter_ids = self.company_industry_filter_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_filters_active = self.company_filters_active;
+                let company_filter_summary_parts = self.company_filter_summary_parts.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let screener_filtered_ids = self.screener_filtered_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let screener_rows = self.screener_rows.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let sector_aggregates = self.sector_aggregates.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let sector_breadth_rows = self.sector_breadth_rows.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let market_returns = self.market_returns.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbSessionMarketProjectionResultV1::create(_fbb, &SxbSessionMarketProjectionResultV1Args{
+                    schema_version,
+                    status,
+                    diagnostic_code,
+                    sorted_market_ids,
+                    held_instrument_ids,
+                    active_order_instrument_ids,
+                    catalog_backed_instrument_ids,
+                    economic_coverage_instrument_ids,
+                    company_instrument_ids,
+                    company_selection_keys,
+                    company_catalog_candidate_ids,
+                    company_faction_filter_ids,
+                    company_industry_filter_ids,
+                    company_filters_active,
+                    company_filter_summary_parts,
+                    screener_filtered_ids,
+                    screener_rows,
+                    sector_aggregates,
+                    sector_breadth_rows,
+                    market_returns,
+                })
+            }
+        }
+
+        pub enum SxbOp148ProjectSessionMarketViewRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp148ProjectSessionMarketViewRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp148ProjectSessionMarketViewRequestV1<'a> {
+            type Inner = SxbOp148ProjectSessionMarketViewRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp148ProjectSessionMarketViewRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ASSET_FILTER: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MARKET_SORT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_GROUP_BY_FACTION: ::flatbuffers::VOffsetT = 16;
+            pub const VT_MARKET_PERFORMANCE_PERIOD: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MARKET_SECTOR_FILTER: ::flatbuffers::VOffsetT = 20;
+            pub const VT_WATCHLIST_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_SELECTED_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 24;
+            pub const VT_COMPANY_SEARCH_QUERY: ::flatbuffers::VOffsetT = 26;
+            pub const VT_COMPANY_FACTION_FILTER_ID: ::flatbuffers::VOffsetT = 28;
+            pub const VT_COMPANY_INDUSTRY_FILTER_ID: ::flatbuffers::VOffsetT = 30;
+            pub const VT_COMPANY_STATUS_FILTER: ::flatbuffers::VOffsetT = 32;
+            pub const VT_VISIBLE_FACTION_IDS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_SHARES_OUTSTANDING_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_SHARES_OUTSTANDING_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_INSTRUMENT_METADATA: ::flatbuffers::VOffsetT = 40;
+            pub const VT_CATALOG_METADATA: ::flatbuffers::VOffsetT = 42;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp148ProjectSessionMarketViewRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp148ProjectSessionMarketViewRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewRequestV1<'bldr>> {
+                let mut builder = SxbOp148ProjectSessionMarketViewRequestV1Builder::new(_fbb);
+                builder.add_shares_outstanding_units(args.shares_outstanding_units);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.catalog_metadata { builder.add_catalog_metadata(x); }
+                if let Some(x) = args.instrument_metadata { builder.add_instrument_metadata(x); }
+                if let Some(x) = args.visible_faction_ids { builder.add_visible_faction_ids(x); }
+                if let Some(x) = args.company_status_filter { builder.add_company_status_filter(x); }
+                if let Some(x) = args.company_industry_filter_id { builder.add_company_industry_filter_id(x); }
+                if let Some(x) = args.company_faction_filter_id { builder.add_company_faction_filter_id(x); }
+                if let Some(x) = args.company_search_query { builder.add_company_search_query(x); }
+                if let Some(x) = args.selected_instrument_id { builder.add_selected_instrument_id(x); }
+                if let Some(x) = args.watchlist_instrument_ids { builder.add_watchlist_instrument_ids(x); }
+                if let Some(x) = args.market_sector_filter { builder.add_market_sector_filter(x); }
+                if let Some(x) = args.market_performance_period { builder.add_market_performance_period(x); }
+                if let Some(x) = args.market_sort { builder.add_market_sort(x); }
+                if let Some(x) = args.asset_filter { builder.add_asset_filter(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_shares_outstanding_units(args.has_shares_outstanding_units);
+                builder.add_group_by_faction(args.group_by_faction);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp148ProjectSessionMarketViewRequestV1T {
+                let schema_version = self.schema_version();
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let asset_filter = self.asset_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_sort = self.market_sort().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let group_by_faction = self.group_by_faction();
+                let market_performance_period = self.market_performance_period().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_sector_filter = self.market_sector_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let watchlist_instrument_ids = self.watchlist_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let selected_instrument_id = self.selected_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_search_query = self.company_search_query().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_faction_filter_id = self.company_faction_filter_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_industry_filter_id = self.company_industry_filter_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_status_filter = self.company_status_filter().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let visible_faction_ids = self.visible_faction_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let has_shares_outstanding_units = self.has_shares_outstanding_units();
+                let shares_outstanding_units = self.shares_outstanding_units();
+                let instrument_metadata = self.instrument_metadata().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let catalog_metadata = self.catalog_metadata().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp148ProjectSessionMarketViewRequestV1T {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    asset_filter,
+                    market_sort,
+                    group_by_faction,
+                    market_performance_period,
+                    market_sector_filter,
+                    watchlist_instrument_ids,
+                    selected_instrument_id,
+                    company_search_query,
+                    company_faction_filter_id,
+                    company_industry_filter_id,
+                    company_status_filter,
+                    visible_faction_ids,
+                    has_shares_outstanding_units,
+                    shares_outstanding_units,
+                    instrument_metadata,
+                    catalog_metadata,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp148ProjectSessionMarketViewRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn asset_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_ASSET_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn market_sort(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_SORT, None)}
+            }
+
+            #[inline]
+            pub fn group_by_faction(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp148ProjectSessionMarketViewRequestV1::VT_GROUP_BY_FACTION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_performance_period(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_PERFORMANCE_PERIOD, None)}
+            }
+
+            #[inline]
+            pub fn market_sector_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_SECTOR_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn watchlist_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_WATCHLIST_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn selected_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SELECTED_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_search_query(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_SEARCH_QUERY, None)}
+            }
+
+            #[inline]
+            pub fn company_faction_filter_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_FACTION_FILTER_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_industry_filter_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_INDUSTRY_FILTER_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_status_filter(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_STATUS_FILTER, None)}
+            }
+
+            #[inline]
+            pub fn visible_faction_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_VISIBLE_FACTION_IDS, None)}
+            }
+
+            #[inline]
+            pub fn has_shares_outstanding_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp148ProjectSessionMarketViewRequestV1::VT_HAS_SHARES_OUTSTANDING_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn shares_outstanding_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SHARES_OUTSTANDING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_metadata(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1>>>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_INSTRUMENT_METADATA, None)}
+            }
+
+            #[inline]
+            pub fn catalog_metadata(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1>>>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_CATALOG_METADATA, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp148ProjectSessionMarketViewRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("asset_filter", Self::VT_ASSET_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_sort", Self::VT_MARKET_SORT, false)?
+                    .visit_field::<bool>("group_by_faction", Self::VT_GROUP_BY_FACTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_performance_period", Self::VT_MARKET_PERFORMANCE_PERIOD, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_sector_filter", Self::VT_MARKET_SECTOR_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("watchlist_instrument_ids", Self::VT_WATCHLIST_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_instrument_id", Self::VT_SELECTED_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_search_query", Self::VT_COMPANY_SEARCH_QUERY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_faction_filter_id", Self::VT_COMPANY_FACTION_FILTER_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_industry_filter_id", Self::VT_COMPANY_INDUSTRY_FILTER_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_status_filter", Self::VT_COMPANY_STATUS_FILTER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("visible_faction_ids", Self::VT_VISIBLE_FACTION_IDS, false)?
+                    .visit_field::<bool>("has_shares_outstanding_units", Self::VT_HAS_SHARES_OUTSTANDING_UNITS, false)?
+                    .visit_field::<i64>("shares_outstanding_units", Self::VT_SHARES_OUTSTANDING_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1>>>>("instrument_metadata", Self::VT_INSTRUMENT_METADATA, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1>>>>("catalog_metadata", Self::VT_CATALOG_METADATA, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp148ProjectSessionMarketViewRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub asset_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_sort: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub group_by_faction: bool,
+            pub market_performance_period: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_sector_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub watchlist_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub selected_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_search_query: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_faction_filter_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_industry_filter_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_status_filter: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub visible_faction_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub has_shares_outstanding_units: bool,
+            pub shares_outstanding_units: i64,
+            pub instrument_metadata: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'a>>>>>,
+            pub catalog_metadata: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp148ProjectSessionMarketViewRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp148ProjectSessionMarketViewRequestV1Args {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    asset_filter: None,
+                    market_sort: None,
+                    group_by_faction: false,
+                    market_performance_period: None,
+                    market_sector_filter: None,
+                    watchlist_instrument_ids: None,
+                    selected_instrument_id: None,
+                    company_search_query: None,
+                    company_faction_filter_id: None,
+                    company_industry_filter_id: None,
+                    company_status_filter: None,
+                    visible_faction_ids: None,
+                    has_shares_outstanding_units: false,
+                    shares_outstanding_units: 0,
+                    instrument_metadata: None,
+                    catalog_metadata: None,
+                }
+            }
+        }
+
+        pub struct SxbOp148ProjectSessionMarketViewRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp148ProjectSessionMarketViewRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp148ProjectSessionMarketViewRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_asset_filter(&mut self, asset_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_ASSET_FILTER, asset_filter);
+            }
+
+            #[inline]
+            pub fn add_market_sort(&mut self, market_sort: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_SORT, market_sort);
+            }
+
+            #[inline]
+            pub fn add_group_by_faction(&mut self, group_by_faction: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp148ProjectSessionMarketViewRequestV1::VT_GROUP_BY_FACTION, group_by_faction, false);
+            }
+
+            #[inline]
+            pub fn add_market_performance_period(&mut self, market_performance_period: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_PERFORMANCE_PERIOD, market_performance_period);
+            }
+
+            #[inline]
+            pub fn add_market_sector_filter(&mut self, market_sector_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_MARKET_SECTOR_FILTER, market_sector_filter);
+            }
+
+            #[inline]
+            pub fn add_watchlist_instrument_ids(&mut self, watchlist_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_WATCHLIST_INSTRUMENT_IDS, watchlist_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_selected_instrument_id(&mut self, selected_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SELECTED_INSTRUMENT_ID, selected_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_company_search_query(&mut self, company_search_query: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_SEARCH_QUERY, company_search_query);
+            }
+
+            #[inline]
+            pub fn add_company_faction_filter_id(&mut self, company_faction_filter_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_FACTION_FILTER_ID, company_faction_filter_id);
+            }
+
+            #[inline]
+            pub fn add_company_industry_filter_id(&mut self, company_industry_filter_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_INDUSTRY_FILTER_ID, company_industry_filter_id);
+            }
+
+            #[inline]
+            pub fn add_company_status_filter(&mut self, company_status_filter: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_COMPANY_STATUS_FILTER, company_status_filter);
+            }
+
+            #[inline]
+            pub fn add_visible_faction_ids(&mut self, visible_faction_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_VISIBLE_FACTION_IDS, visible_faction_ids);
+            }
+
+            #[inline]
+            pub fn add_has_shares_outstanding_units(&mut self, has_shares_outstanding_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp148ProjectSessionMarketViewRequestV1::VT_HAS_SHARES_OUTSTANDING_UNITS, has_shares_outstanding_units, false);
+            }
+
+            #[inline]
+            pub fn add_shares_outstanding_units(&mut self, shares_outstanding_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp148ProjectSessionMarketViewRequestV1::VT_SHARES_OUTSTANDING_UNITS, shares_outstanding_units, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_metadata(&mut self, instrument_metadata: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketInstrumentMetadataV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_INSTRUMENT_METADATA, instrument_metadata);
+            }
+
+            #[inline]
+            pub fn add_catalog_metadata(&mut self, catalog_metadata: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketCatalogMetadataV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewRequestV1::VT_CATALOG_METADATA, catalog_metadata);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp148ProjectSessionMarketViewRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp148ProjectSessionMarketViewRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp148ProjectSessionMarketViewRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp148ProjectSessionMarketViewRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("account_id", &self.account_id());
+                ds.field("asset_filter", &self.asset_filter());
+                ds.field("market_sort", &self.market_sort());
+                ds.field("group_by_faction", &self.group_by_faction());
+                ds.field("market_performance_period", &self.market_performance_period());
+                ds.field("market_sector_filter", &self.market_sector_filter());
+                ds.field("watchlist_instrument_ids", &self.watchlist_instrument_ids());
+                ds.field("selected_instrument_id", &self.selected_instrument_id());
+                ds.field("company_search_query", &self.company_search_query());
+                ds.field("company_faction_filter_id", &self.company_faction_filter_id());
+                ds.field("company_industry_filter_id", &self.company_industry_filter_id());
+                ds.field("company_status_filter", &self.company_status_filter());
+                ds.field("visible_faction_ids", &self.visible_faction_ids());
+                ds.field("has_shares_outstanding_units", &self.has_shares_outstanding_units());
+                ds.field("shares_outstanding_units", &self.shares_outstanding_units());
+                ds.field("instrument_metadata", &self.instrument_metadata());
+                ds.field("catalog_metadata", &self.catalog_metadata());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp148ProjectSessionMarketViewRequestV1T {
+            pub schema_version: u32,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub account_id: Option<alloc::string::String>,
+            pub asset_filter: Option<alloc::string::String>,
+            pub market_sort: Option<alloc::string::String>,
+            pub group_by_faction: bool,
+            pub market_performance_period: Option<alloc::string::String>,
+            pub market_sector_filter: Option<alloc::string::String>,
+            pub watchlist_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub selected_instrument_id: Option<alloc::string::String>,
+            pub company_search_query: Option<alloc::string::String>,
+            pub company_faction_filter_id: Option<alloc::string::String>,
+            pub company_industry_filter_id: Option<alloc::string::String>,
+            pub company_status_filter: Option<alloc::string::String>,
+            pub visible_faction_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub has_shares_outstanding_units: bool,
+            pub shares_outstanding_units: i64,
+            pub instrument_metadata: Option<alloc::vec::Vec<SxbSessionMarketInstrumentMetadataV1T>>,
+            pub catalog_metadata: Option<alloc::vec::Vec<SxbSessionMarketCatalogMetadataV1T>>,
+        }
+
+        impl Default for SxbOp148ProjectSessionMarketViewRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    asset_filter: None,
+                    market_sort: None,
+                    group_by_faction: false,
+                    market_performance_period: None,
+                    market_sector_filter: None,
+                    watchlist_instrument_ids: None,
+                    selected_instrument_id: None,
+                    company_search_query: None,
+                    company_faction_filter_id: None,
+                    company_industry_filter_id: None,
+                    company_status_filter: None,
+                    visible_faction_ids: None,
+                    has_shares_outstanding_units: false,
+                    shares_outstanding_units: 0,
+                    instrument_metadata: None,
+                    catalog_metadata: None,
+                }
+            }
+        }
+
+        impl SxbOp148ProjectSessionMarketViewRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let asset_filter = self.asset_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_sort = self.market_sort.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let group_by_faction = self.group_by_faction;
+                let market_performance_period = self.market_performance_period.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_sector_filter = self.market_sector_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let watchlist_instrument_ids = self.watchlist_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let selected_instrument_id = self.selected_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_search_query = self.company_search_query.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_faction_filter_id = self.company_faction_filter_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_industry_filter_id = self.company_industry_filter_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_status_filter = self.company_status_filter.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let visible_faction_ids = self.visible_faction_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let has_shares_outstanding_units = self.has_shares_outstanding_units;
+                let shares_outstanding_units = self.shares_outstanding_units;
+                let instrument_metadata = self.instrument_metadata.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let catalog_metadata = self.catalog_metadata.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp148ProjectSessionMarketViewRequestV1::create(_fbb, &SxbOp148ProjectSessionMarketViewRequestV1Args{
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    asset_filter,
+                    market_sort,
+                    group_by_faction,
+                    market_performance_period,
+                    market_sector_filter,
+                    watchlist_instrument_ids,
+                    selected_instrument_id,
+                    company_search_query,
+                    company_faction_filter_id,
+                    company_industry_filter_id,
+                    company_status_filter,
+                    visible_faction_ids,
+                    has_shares_outstanding_units,
+                    shares_outstanding_units,
+                    instrument_metadata,
+                    catalog_metadata,
+                })
+            }
+        }
+
+        pub enum SxbOp148ProjectSessionMarketViewResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp148ProjectSessionMarketViewResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp148ProjectSessionMarketViewResultV1<'a> {
+            type Inner = SxbOp148ProjectSessionMarketViewResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp148ProjectSessionMarketViewResultV1<'a> {
+            pub const VT_SORTED_MARKET_IDS: ::flatbuffers::VOffsetT = 4;
+            pub const VT_HELD_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ACTIVE_ORDER_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_CATALOG_BACKED_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_COMPANY_INSTRUMENT_IDS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_COMPANY_SELECTION_KEYS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_COMPANY_CATALOG_CANDIDATE_IDS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY_FACTION_FILTER_IDS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_COMPANY_INDUSTRY_FILTER_IDS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_COMPANY_FILTERS_ACTIVE: ::flatbuffers::VOffsetT = 24;
+            pub const VT_COMPANY_FILTER_SUMMARY_PARTS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_SCREENER_FILTERED_IDS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_SCREENER_ROWS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_SECTOR_AGGREGATES: ::flatbuffers::VOffsetT = 32;
+            pub const VT_SECTOR_BREADTH_ROWS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_MARKET_RETURNS: ::flatbuffers::VOffsetT = 36;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp148ProjectSessionMarketViewResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp148ProjectSessionMarketViewResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewResultV1<'bldr>> {
+                let mut builder = SxbOp148ProjectSessionMarketViewResultV1Builder::new(_fbb);
+                if let Some(x) = args.market_returns { builder.add_market_returns(x); }
+                if let Some(x) = args.sector_breadth_rows { builder.add_sector_breadth_rows(x); }
+                if let Some(x) = args.sector_aggregates { builder.add_sector_aggregates(x); }
+                if let Some(x) = args.screener_rows { builder.add_screener_rows(x); }
+                if let Some(x) = args.screener_filtered_ids { builder.add_screener_filtered_ids(x); }
+                if let Some(x) = args.company_filter_summary_parts { builder.add_company_filter_summary_parts(x); }
+                if let Some(x) = args.company_industry_filter_ids { builder.add_company_industry_filter_ids(x); }
+                if let Some(x) = args.company_faction_filter_ids { builder.add_company_faction_filter_ids(x); }
+                if let Some(x) = args.company_catalog_candidate_ids { builder.add_company_catalog_candidate_ids(x); }
+                if let Some(x) = args.company_selection_keys { builder.add_company_selection_keys(x); }
+                if let Some(x) = args.company_instrument_ids { builder.add_company_instrument_ids(x); }
+                if let Some(x) = args.economic_coverage_instrument_ids { builder.add_economic_coverage_instrument_ids(x); }
+                if let Some(x) = args.catalog_backed_instrument_ids { builder.add_catalog_backed_instrument_ids(x); }
+                if let Some(x) = args.active_order_instrument_ids { builder.add_active_order_instrument_ids(x); }
+                if let Some(x) = args.held_instrument_ids { builder.add_held_instrument_ids(x); }
+                if let Some(x) = args.sorted_market_ids { builder.add_sorted_market_ids(x); }
+                builder.add_company_filters_active(args.company_filters_active);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp148ProjectSessionMarketViewResultV1T {
+                let sorted_market_ids = self.sorted_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let held_instrument_ids = self.held_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let active_order_instrument_ids = self.active_order_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let catalog_backed_instrument_ids = self.catalog_backed_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let economic_coverage_instrument_ids = self.economic_coverage_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_instrument_ids = self.company_instrument_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_selection_keys = self.company_selection_keys().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_catalog_candidate_ids = self.company_catalog_candidate_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_faction_filter_ids = self.company_faction_filter_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_industry_filter_ids = self.company_industry_filter_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let company_filters_active = self.company_filters_active();
+                let company_filter_summary_parts = self.company_filter_summary_parts().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let screener_filtered_ids = self.screener_filtered_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let screener_rows = self.screener_rows().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let sector_aggregates = self.sector_aggregates().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let sector_breadth_rows = self.sector_breadth_rows().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let market_returns = self.market_returns().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp148ProjectSessionMarketViewResultV1T {
+                    sorted_market_ids,
+                    held_instrument_ids,
+                    active_order_instrument_ids,
+                    catalog_backed_instrument_ids,
+                    economic_coverage_instrument_ids,
+                    company_instrument_ids,
+                    company_selection_keys,
+                    company_catalog_candidate_ids,
+                    company_faction_filter_ids,
+                    company_industry_filter_ids,
+                    company_filters_active,
+                    company_filter_summary_parts,
+                    screener_filtered_ids,
+                    screener_rows,
+                    sector_aggregates,
+                    sector_breadth_rows,
+                    market_returns,
+                }
+            }
+
+            #[inline]
+            pub fn sorted_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SORTED_MARKET_IDS, None)}
+            }
+
+            #[inline]
+            pub fn held_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_HELD_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn active_order_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_ACTIVE_ORDER_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn catalog_backed_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_CATALOG_BACKED_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn economic_coverage_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_instrument_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_INSTRUMENT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_selection_keys(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_SELECTION_KEYS, None)}
+            }
+
+            #[inline]
+            pub fn company_catalog_candidate_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_CATALOG_CANDIDATE_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_faction_filter_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FACTION_FILTER_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_industry_filter_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_INDUSTRY_FILTER_IDS, None)}
+            }
+
+            #[inline]
+            pub fn company_filters_active(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FILTERS_ACTIVE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn company_filter_summary_parts(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FILTER_SUMMARY_PARTS, None)}
+            }
+
+            #[inline]
+            pub fn screener_filtered_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_FILTERED_IDS, None)}
+            }
+
+            #[inline]
+            pub fn screener_rows(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_ROWS, None)}
+            }
+
+            #[inline]
+            pub fn sector_aggregates(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SECTOR_AGGREGATES, None)}
+            }
+
+            #[inline]
+            pub fn sector_breadth_rows(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SECTOR_BREADTH_ROWS, None)}
+            }
+
+            #[inline]
+            pub fn market_returns(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_MARKET_RETURNS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp148ProjectSessionMarketViewResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("sorted_market_ids", Self::VT_SORTED_MARKET_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("held_instrument_ids", Self::VT_HELD_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("active_order_instrument_ids", Self::VT_ACTIVE_ORDER_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("catalog_backed_instrument_ids", Self::VT_CATALOG_BACKED_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("economic_coverage_instrument_ids", Self::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_instrument_ids", Self::VT_COMPANY_INSTRUMENT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_selection_keys", Self::VT_COMPANY_SELECTION_KEYS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_catalog_candidate_ids", Self::VT_COMPANY_CATALOG_CANDIDATE_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_faction_filter_ids", Self::VT_COMPANY_FACTION_FILTER_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("company_industry_filter_ids", Self::VT_COMPANY_INDUSTRY_FILTER_IDS, false)?
+                    .visit_field::<bool>("company_filters_active", Self::VT_COMPANY_FILTERS_ACTIVE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1>>>>("company_filter_summary_parts", Self::VT_COMPANY_FILTER_SUMMARY_PARTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("screener_filtered_ids", Self::VT_SCREENER_FILTERED_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1>>>>("screener_rows", Self::VT_SCREENER_ROWS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>("sector_aggregates", Self::VT_SECTOR_AGGREGATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>("sector_breadth_rows", Self::VT_SECTOR_BREADTH_ROWS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>("market_returns", Self::VT_MARKET_RETURNS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp148ProjectSessionMarketViewResultV1Args<'a> {
+            pub sorted_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub held_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub active_order_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub catalog_backed_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub economic_coverage_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_instrument_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_selection_keys: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_catalog_candidate_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_faction_filter_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_industry_filter_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub company_filters_active: bool,
+            pub company_filter_summary_parts: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'a>>>>>,
+            pub screener_filtered_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub screener_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'a>>>>>,
+            pub sector_aggregates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>>>,
+            pub sector_breadth_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>>>,
+            pub market_returns: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp148ProjectSessionMarketViewResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp148ProjectSessionMarketViewResultV1Args {
+                    sorted_market_ids: None,
+                    held_instrument_ids: None,
+                    active_order_instrument_ids: None,
+                    catalog_backed_instrument_ids: None,
+                    economic_coverage_instrument_ids: None,
+                    company_instrument_ids: None,
+                    company_selection_keys: None,
+                    company_catalog_candidate_ids: None,
+                    company_faction_filter_ids: None,
+                    company_industry_filter_ids: None,
+                    company_filters_active: false,
+                    company_filter_summary_parts: None,
+                    screener_filtered_ids: None,
+                    screener_rows: None,
+                    sector_aggregates: None,
+                    sector_breadth_rows: None,
+                    market_returns: None,
+                }
+            }
+        }
+
+        pub struct SxbOp148ProjectSessionMarketViewResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp148ProjectSessionMarketViewResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_sorted_market_ids(&mut self, sorted_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SORTED_MARKET_IDS, sorted_market_ids);
+            }
+
+            #[inline]
+            pub fn add_held_instrument_ids(&mut self, held_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_HELD_INSTRUMENT_IDS, held_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_active_order_instrument_ids(&mut self, active_order_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_ACTIVE_ORDER_INSTRUMENT_IDS, active_order_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_catalog_backed_instrument_ids(&mut self, catalog_backed_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_CATALOG_BACKED_INSTRUMENT_IDS, catalog_backed_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_economic_coverage_instrument_ids(&mut self, economic_coverage_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_ECONOMIC_COVERAGE_INSTRUMENT_IDS, economic_coverage_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_company_instrument_ids(&mut self, company_instrument_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_INSTRUMENT_IDS, company_instrument_ids);
+            }
+
+            #[inline]
+            pub fn add_company_selection_keys(&mut self, company_selection_keys: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_SELECTION_KEYS, company_selection_keys);
+            }
+
+            #[inline]
+            pub fn add_company_catalog_candidate_ids(&mut self, company_catalog_candidate_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_CATALOG_CANDIDATE_IDS, company_catalog_candidate_ids);
+            }
+
+            #[inline]
+            pub fn add_company_faction_filter_ids(&mut self, company_faction_filter_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FACTION_FILTER_IDS, company_faction_filter_ids);
+            }
+
+            #[inline]
+            pub fn add_company_industry_filter_ids(&mut self, company_industry_filter_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_INDUSTRY_FILTER_IDS, company_industry_filter_ids);
+            }
+
+            #[inline]
+            pub fn add_company_filters_active(&mut self, company_filters_active: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FILTERS_ACTIVE, company_filters_active, false);
+            }
+
+            #[inline]
+            pub fn add_company_filter_summary_parts(&mut self, company_filter_summary_parts: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketFilterSummaryPartV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_COMPANY_FILTER_SUMMARY_PARTS, company_filter_summary_parts);
+            }
+
+            #[inline]
+            pub fn add_screener_filtered_ids(&mut self, screener_filtered_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_FILTERED_IDS, screener_filtered_ids);
+            }
+
+            #[inline]
+            pub fn add_screener_rows(&mut self, screener_rows: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketScreenerRowV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_ROWS, screener_rows);
+            }
+
+            #[inline]
+            pub fn add_sector_aggregates(&mut self, sector_aggregates: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SECTOR_AGGREGATES, sector_aggregates);
+            }
+
+            #[inline]
+            pub fn add_sector_breadth_rows(&mut self, sector_breadth_rows: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SECTOR_BREADTH_ROWS, sector_breadth_rows);
+            }
+
+            #[inline]
+            pub fn add_market_returns(&mut self, market_returns: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_MARKET_RETURNS, market_returns);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp148ProjectSessionMarketViewResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp148ProjectSessionMarketViewResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp148ProjectSessionMarketViewResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp148ProjectSessionMarketViewResultV1");
+                ds.field("sorted_market_ids", &self.sorted_market_ids());
+                ds.field("held_instrument_ids", &self.held_instrument_ids());
+                ds.field("active_order_instrument_ids", &self.active_order_instrument_ids());
+                ds.field("catalog_backed_instrument_ids", &self.catalog_backed_instrument_ids());
+                ds.field("economic_coverage_instrument_ids", &self.economic_coverage_instrument_ids());
+                ds.field("company_instrument_ids", &self.company_instrument_ids());
+                ds.field("company_selection_keys", &self.company_selection_keys());
+                ds.field("company_catalog_candidate_ids", &self.company_catalog_candidate_ids());
+                ds.field("company_faction_filter_ids", &self.company_faction_filter_ids());
+                ds.field("company_industry_filter_ids", &self.company_industry_filter_ids());
+                ds.field("company_filters_active", &self.company_filters_active());
+                ds.field("company_filter_summary_parts", &self.company_filter_summary_parts());
+                ds.field("screener_filtered_ids", &self.screener_filtered_ids());
+                ds.field("screener_rows", &self.screener_rows());
+                ds.field("sector_aggregates", &self.sector_aggregates());
+                ds.field("sector_breadth_rows", &self.sector_breadth_rows());
+                ds.field("market_returns", &self.market_returns());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp148ProjectSessionMarketViewResultV1T {
+            pub sorted_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub held_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub active_order_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub catalog_backed_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub economic_coverage_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_instrument_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_selection_keys: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_catalog_candidate_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_faction_filter_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_industry_filter_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub company_filters_active: bool,
+            pub company_filter_summary_parts: Option<alloc::vec::Vec<SxbSessionMarketFilterSummaryPartV1T>>,
+            pub screener_filtered_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub screener_rows: Option<alloc::vec::Vec<SxbSessionMarketScreenerRowV1T>>,
+            pub sector_aggregates: Option<alloc::vec::Vec<SxbSessionMarketSectorAggregateViewV1T>>,
+            pub sector_breadth_rows: Option<alloc::vec::Vec<SxbSessionMarketSectorBreadthRowV1T>>,
+            pub market_returns: Option<alloc::vec::Vec<SxbSessionMarketMarketReturnViewV1T>>,
+        }
+
+        impl Default for SxbOp148ProjectSessionMarketViewResultV1T {
+            fn default() -> Self {
+                Self {
+                    sorted_market_ids: None,
+                    held_instrument_ids: None,
+                    active_order_instrument_ids: None,
+                    catalog_backed_instrument_ids: None,
+                    economic_coverage_instrument_ids: None,
+                    company_instrument_ids: None,
+                    company_selection_keys: None,
+                    company_catalog_candidate_ids: None,
+                    company_faction_filter_ids: None,
+                    company_industry_filter_ids: None,
+                    company_filters_active: false,
+                    company_filter_summary_parts: None,
+                    screener_filtered_ids: None,
+                    screener_rows: None,
+                    sector_aggregates: None,
+                    sector_breadth_rows: None,
+                    market_returns: None,
+                }
+            }
+        }
+
+        impl SxbOp148ProjectSessionMarketViewResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewResultV1<'b>> {
+                let sorted_market_ids = self.sorted_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let held_instrument_ids = self.held_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let active_order_instrument_ids = self.active_order_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let catalog_backed_instrument_ids = self.catalog_backed_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let economic_coverage_instrument_ids = self.economic_coverage_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_instrument_ids = self.company_instrument_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_selection_keys = self.company_selection_keys.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_catalog_candidate_ids = self.company_catalog_candidate_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_faction_filter_ids = self.company_faction_filter_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_industry_filter_ids = self.company_industry_filter_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let company_filters_active = self.company_filters_active;
+                let company_filter_summary_parts = self.company_filter_summary_parts.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let screener_filtered_ids = self.screener_filtered_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let screener_rows = self.screener_rows.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let sector_aggregates = self.sector_aggregates.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let sector_breadth_rows = self.sector_breadth_rows.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let market_returns = self.market_returns.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp148ProjectSessionMarketViewResultV1::create(_fbb, &SxbOp148ProjectSessionMarketViewResultV1Args{
+                    sorted_market_ids,
+                    held_instrument_ids,
+                    active_order_instrument_ids,
+                    catalog_backed_instrument_ids,
+                    economic_coverage_instrument_ids,
+                    company_instrument_ids,
+                    company_selection_keys,
+                    company_catalog_candidate_ids,
+                    company_faction_filter_ids,
+                    company_industry_filter_ids,
+                    company_filters_active,
+                    company_filter_summary_parts,
+                    screener_filtered_ids,
+                    screener_rows,
+                    sector_aggregates,
+                    sector_breadth_rows,
+                    market_returns,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -333448,6 +338470,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1 => OperationRequestHighT::SxbOp147CloseDiagnosticSessionRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_147_close_diagnostic_session_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => OperationRequestHighT::SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_148_project_session_market_view_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -335745,6 +340772,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_148_project_session_market_view_request_v1(&self) -> Option<SxbOp148ProjectSessionMarketViewRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp148ProjectSessionMarketViewRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -335912,6 +340954,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp145CaptureDiagnosticIncidentRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp145CaptureDiagnosticIncidentRequestV1>>("OperationRequestHigh::SxbOp145CaptureDiagnosticIncidentRequestV1", pos),
                             OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp146FlushDiagnosticSessionRequestV1>>("OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1", pos),
                             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionRequestV1>>("OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1", pos),
+                            OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewRequestV1>>("OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -337061,6 +342104,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_148_project_session_market_view_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -337941,6 +342991,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1 => OperationResultHighT::SxbOp147CloseDiagnosticSessionResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_147_close_diagnostic_session_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => OperationResultHighT::SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_148_project_session_market_view_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -340298,6 +345353,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_148_project_session_market_view_result_v1(&self) -> Option<SxbOp148ProjectSessionMarketViewResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp148ProjectSessionMarketViewResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -340469,6 +345539,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp145CaptureDiagnosticIncidentResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp145CaptureDiagnosticIncidentResultV1>>("OperationResultHigh::SxbOp145CaptureDiagnosticIncidentResultV1", pos),
                             OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp146FlushDiagnosticSessionResultV1>>("OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1", pos),
                             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionResultV1>>("OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1", pos),
+                            OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewResultV1>>("OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -341661,6 +346732,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_147_close_diagnostic_session_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_148_project_session_market_view_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

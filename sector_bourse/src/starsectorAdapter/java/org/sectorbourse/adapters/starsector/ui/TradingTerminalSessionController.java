@@ -50,8 +50,6 @@ final class TradingTerminalSessionController extends TradingTerminalSessionInput
     this.localization = localization;
     this.companyDisplayNames = CompanyDisplayNameSettings.load();
     this.companyCatalog = CompanyCatalogSettings.load();
-    this.companyCatalogEligibility =
-        new StarsectorCompanyCatalogInstrumentEligibilityV1(companyCatalog);
     this.creditAmountFormatter =
         Objects.requireNonNull(creditAmountFormatter, "creditAmountFormatter");
     this.displaySettings = Objects.requireNonNull(displaySettings, "displaySettings");

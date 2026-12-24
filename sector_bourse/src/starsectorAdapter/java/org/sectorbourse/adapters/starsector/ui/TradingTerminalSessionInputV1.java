@@ -10,7 +10,6 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import java.awt.Color;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -1748,10 +1747,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     marketPage = 0;
     marketScreenerPage = 0;
     marketRegionRebuildRequested = true;
-    periodReturnCachePeriod = null;
-    periodReturnCacheRuntime = null;
-    periodReturnCacheDay = Long.MIN_VALUE;
-    periodReturnSummaries = Collections.emptyMap();
     saveMarketPerformancePeriodPreference();
     ui().renderLocal();
   }

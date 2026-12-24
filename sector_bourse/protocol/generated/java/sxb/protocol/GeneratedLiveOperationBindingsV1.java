@@ -1351,6 +1351,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union147.setValue(body);
         envelope.setHighBody(union147);
         break;
+      case LiveOperation.PROJECT_SESSION_MARKET_VIEW:
+        if (!(body instanceof SxbOp148ProjectSessionMarketViewRequestV1T)) {
+          throw new IllegalArgumentException("operation 148 requires SxbOp148ProjectSessionMarketViewRequestV1T");
+        }
+        OperationRequestHighUnion union148 = new OperationRequestHighUnion();
+        union148.setType(OperationRequestHigh.SxbOp148ProjectSessionMarketViewRequestV1);
+        union148.setValue(body);
+        envelope.setHighBody(union148);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2703,6 +2712,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion147.setType(OperationResultHigh.SxbOp147CloseDiagnosticSessionResultV1);
         resultUnion147.setValue(body);
         envelope.setHighResult(resultUnion147);
+        break;
+      case LiveOperation.PROJECT_SESSION_MARKET_VIEW:
+        if (!(body instanceof SxbOp148ProjectSessionMarketViewResultV1T)) {
+          throw new IllegalArgumentException("operation 148 requires SxbOp148ProjectSessionMarketViewResultV1T");
+        }
+        OperationResultHighUnion resultUnion148 = new OperationResultHighUnion();
+        resultUnion148.setType(OperationResultHigh.SxbOp148ProjectSessionMarketViewResultV1);
+        resultUnion148.setValue(body);
+        envelope.setHighResult(resultUnion148);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5519,6 +5537,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp147CloseDiagnosticSessionResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 147", failure);
+    }
+  }
+
+  /** 校验并返回 ABI148 的生成 typed result。 */
+  public static SxbOp148ProjectSessionMarketViewResultV1T requireResultOp148(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.PROJECT_SESSION_MARKET_VIEW) {
+      throw new IllegalArgumentException("response operation mismatch for 148");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 148");
+    }
+    try {
+      return result.asSxbOp148ProjectSessionMarketViewResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 148", failure);
     }
   }
 

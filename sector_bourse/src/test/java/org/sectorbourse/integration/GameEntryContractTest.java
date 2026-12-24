@@ -321,13 +321,11 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("OPTION_SELECT_CATALOG_COMPANY_PREFIX"));
     assertTrue(dialog.contains("String selectedCatalogCompanyId;"));
-    assertTrue(
-        candidateProjection.contains(
-            "StarsectorCompanyCatalogCandidateProjectionV1.INSTANCE.project("));
-    assertTrue(candidateProjection.contains("visibleFactions.add(\"player\")"));
-    assertTrue(candidateProjection.contains("catalogCompanyDisplayName("));
+    assertTrue(candidateProjection.contains("sessionMarketProjection(current)"));
+    assertTrue(dialog.contains("visibleFactions.add(\"player\")"));
+    assertTrue(dialog.contains("catalogCompanyDisplayName("));
     assertTrue(dialog.contains("companyDisplayNames.resolve("));
-    assertTrue(candidateKeys.contains("companyCatalogSelectionKey(entry.companyId())"));
+    assertTrue(candidateKeys.contains("sessionMarketProjection(current).companySelectionKeys"));
     assertTrue(
         header.indexOf("selectedCatalogCompanyEntry()")
             < header.indexOf("selectedMarket(snapshot)"));
@@ -1701,7 +1699,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("companySearchState.query()"));
     assertTrue(dialog.contains("companyFactionFilterId"));
     assertTrue(dialog.contains("companyIndustryFilterId"));
-    assertTrue(dialog.contains("periodReturnProjection.referencePriceRaw("));
+    assertTrue(dialog.contains("sessionMarketProjection(snapshot)"));
     assertFalse(dialog.contains("MarketPeriodReturnProjectionV1.referencePriceRaw("));
     assertTrue(dialog.contains("marketPerformancePeriod"));
     assertTrue(dialog.contains("readPriceHistoryDirect(instrumentId)"));
@@ -2181,7 +2179,7 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("boolean marketGroupByFaction"));
     assertTrue(dialog.contains("marketGroupByFaction = !marketGroupByFaction"));
-    assertTrue(dialog.contains("factionGroupKey(left)"));
+    assertTrue(dialog.contains("request.groupByFaction = marketGroupByFaction"));
     assertTrue(dialog.contains("marketFactionGroupMarker"));
     assertTrue(dialog.contains("sxb.ui.market.filter.faction"));
     assertTrue(preview.contains("\"grouped\".equalsIgnoreCase(args[4])"));
@@ -2516,9 +2514,9 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("buildMarketInspectorView("));
     assertTrue(dialog.contains("OPTION_MARKET_SCREENER_SELECT_PREFIX"));
     assertTrue(dialog.contains("OPTION_MARKET_SCREENER_SECTOR_PREFIX"));
-    assertTrue(dialog.contains("marketSectorFilter.equals(instrumentSectorKey(instrumentId))"));
-    assertTrue(dialog.contains("marketReturnScreenerTone(summary)"));
-    assertTrue(dialog.contains("marketSectorDisplayName(sectorId)"));
+    assertTrue(dialog.contains("marketScreenerFilteredIds(snapshot, universe)"));
+    assertTrue(dialog.contains("screenerTone(projected.tone)"));
+    assertTrue(dialog.contains("marketSectorDisplayName("));
     assertTrue(dialog.contains("session.assetFilter = AssetFilter.STOCKS;"));
     assertTrue(content.contains("enum ViewV1"));
     assertTrue(view.contains("SectorHeatmapV1"));
@@ -2770,8 +2768,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("OrderTicketQuantityProjectionV1.EstimateV1"));
     assertTrue(dialog.contains("totalMinorUnits()"));
     assertFalse(dialog.contains("CashBuyReservationEstimatorV1"));
-    assertTrue(dialog.contains("hasCurrentEconomicCoverage("));
-    assertTrue(dialog.contains("activeOrderInstrumentIds("));
+    assertTrue(dialog.contains("sessionMarketProjection(snapshot)"));
   }
 
   @Test
