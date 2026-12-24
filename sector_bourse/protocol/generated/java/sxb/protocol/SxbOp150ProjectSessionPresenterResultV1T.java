@@ -57,6 +57,59 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
   private long ticketMarginPreviewBoundedMaxBuyUnits;
   private boolean hasTicketMarginPreviewLiquidationPrice;
   private long ticketMarginPreviewLiquidationPriceRaw;
+  private boolean hasSelectedPreviousCleanMark;
+  private long selectedPreviousCleanMarkRaw;
+  private boolean hasSelectedCleanMarkDelta;
+  private long selectedCleanMarkDeltaRaw;
+  private boolean hasSelectedCleanMarkChangePpm;
+  private long selectedCleanMarkChangePpm;
+  private boolean hasSelectedSpreadRaw;
+  private long selectedSpreadRaw;
+  private long selectedActiveOrderCount;
+  private boolean hasSelectedOrderFilledUnits;
+  private long selectedOrderFilledUnits;
+  private long activeAutoBatchCount;
+  private long activeAutoBatchRequestedUnits;
+  private long activeAutoBatchRemainingUnits;
+  private boolean selectedPositionHasPosition;
+  private boolean selectedPositionIsLong;
+  private long selectedPositionUnits;
+  private long selectedPositionCostMinor;
+  private boolean hasSelectedPositionPnl;
+  private long selectedPositionPnlMinorUnits;
+  private boolean hasSelectedPositionRoi;
+  private long selectedPositionRoiPpm;
+  private boolean hasSelectedPositionMargin;
+  private long selectedPositionMarginMinorUnits;
+  private boolean hasSelectedPositionLeverage;
+  private long selectedPositionLeverageHundredths;
+  private boolean hasSelectedPositionLiquidationPrice;
+  private long selectedPositionLiquidationPriceRaw;
+  private boolean selectedPositionRequiresLiquidation;
+  private String selectedPositionAverageCostText;
+  private boolean hasSelectedPositionAverageEntryRaw;
+  private long selectedPositionAverageEntryRaw;
+  private boolean selectedMarginRatioPresent;
+  private long selectedMarginRatioPpm;
+  private boolean hasSelectedTakeProfit;
+  private long selectedTakeProfitRaw;
+  private long selectedTakeProfitMarginReturnPercentHundredths;
+  private boolean hasSelectedStopLoss;
+  private long selectedStopLossRaw;
+  private long selectedStopLossMarginReturnPercentHundredths;
+  private boolean hasSelectedTrailingStop;
+  private long selectedTrailingStopRaw;
+  private long selectedTrailingStopMarginReturnPercentHundredths;
+  private long diagnosticActiveMarketCount;
+  private long diagnosticSuspendedMarketCount;
+  private long diagnosticDelistingMarketCount;
+  private long diagnosticSettledMarketCount;
+  private long diagnosticOtherMarketCount;
+  private long activeAutoBatchFilledUnits;
+  private String[] activeAutoBatchOrderIds;
+  private long ticketCashReservationShortfallMinorUnits;
+  private sxb.protocol.SxbSessionPresenterOrderFactV1T[] orderFacts;
+  private String[] selectedActiveOrderIds;
 
   public sxb.protocol.SxbSessionPresenterPositionAggregateV1T[] getPositionAggregates() { return positionAggregates; }
 
@@ -210,6 +263,218 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
 
   public void setTicketMarginPreviewLiquidationPriceRaw(long ticketMarginPreviewLiquidationPriceRaw) { this.ticketMarginPreviewLiquidationPriceRaw = ticketMarginPreviewLiquidationPriceRaw; }
 
+  public boolean getHasSelectedPreviousCleanMark() { return hasSelectedPreviousCleanMark; }
+
+  public void setHasSelectedPreviousCleanMark(boolean hasSelectedPreviousCleanMark) { this.hasSelectedPreviousCleanMark = hasSelectedPreviousCleanMark; }
+
+  public long getSelectedPreviousCleanMarkRaw() { return selectedPreviousCleanMarkRaw; }
+
+  public void setSelectedPreviousCleanMarkRaw(long selectedPreviousCleanMarkRaw) { this.selectedPreviousCleanMarkRaw = selectedPreviousCleanMarkRaw; }
+
+  public boolean getHasSelectedCleanMarkDelta() { return hasSelectedCleanMarkDelta; }
+
+  public void setHasSelectedCleanMarkDelta(boolean hasSelectedCleanMarkDelta) { this.hasSelectedCleanMarkDelta = hasSelectedCleanMarkDelta; }
+
+  public long getSelectedCleanMarkDeltaRaw() { return selectedCleanMarkDeltaRaw; }
+
+  public void setSelectedCleanMarkDeltaRaw(long selectedCleanMarkDeltaRaw) { this.selectedCleanMarkDeltaRaw = selectedCleanMarkDeltaRaw; }
+
+  public boolean getHasSelectedCleanMarkChangePpm() { return hasSelectedCleanMarkChangePpm; }
+
+  public void setHasSelectedCleanMarkChangePpm(boolean hasSelectedCleanMarkChangePpm) { this.hasSelectedCleanMarkChangePpm = hasSelectedCleanMarkChangePpm; }
+
+  public long getSelectedCleanMarkChangePpm() { return selectedCleanMarkChangePpm; }
+
+  public void setSelectedCleanMarkChangePpm(long selectedCleanMarkChangePpm) { this.selectedCleanMarkChangePpm = selectedCleanMarkChangePpm; }
+
+  public boolean getHasSelectedSpreadRaw() { return hasSelectedSpreadRaw; }
+
+  public void setHasSelectedSpreadRaw(boolean hasSelectedSpreadRaw) { this.hasSelectedSpreadRaw = hasSelectedSpreadRaw; }
+
+  public long getSelectedSpreadRaw() { return selectedSpreadRaw; }
+
+  public void setSelectedSpreadRaw(long selectedSpreadRaw) { this.selectedSpreadRaw = selectedSpreadRaw; }
+
+  public long getSelectedActiveOrderCount() { return selectedActiveOrderCount; }
+
+  public void setSelectedActiveOrderCount(long selectedActiveOrderCount) { this.selectedActiveOrderCount = selectedActiveOrderCount; }
+
+  public boolean getHasSelectedOrderFilledUnits() { return hasSelectedOrderFilledUnits; }
+
+  public void setHasSelectedOrderFilledUnits(boolean hasSelectedOrderFilledUnits) { this.hasSelectedOrderFilledUnits = hasSelectedOrderFilledUnits; }
+
+  public long getSelectedOrderFilledUnits() { return selectedOrderFilledUnits; }
+
+  public void setSelectedOrderFilledUnits(long selectedOrderFilledUnits) { this.selectedOrderFilledUnits = selectedOrderFilledUnits; }
+
+  public long getActiveAutoBatchCount() { return activeAutoBatchCount; }
+
+  public void setActiveAutoBatchCount(long activeAutoBatchCount) { this.activeAutoBatchCount = activeAutoBatchCount; }
+
+  public long getActiveAutoBatchRequestedUnits() { return activeAutoBatchRequestedUnits; }
+
+  public void setActiveAutoBatchRequestedUnits(long activeAutoBatchRequestedUnits) { this.activeAutoBatchRequestedUnits = activeAutoBatchRequestedUnits; }
+
+  public long getActiveAutoBatchRemainingUnits() { return activeAutoBatchRemainingUnits; }
+
+  public void setActiveAutoBatchRemainingUnits(long activeAutoBatchRemainingUnits) { this.activeAutoBatchRemainingUnits = activeAutoBatchRemainingUnits; }
+
+  public boolean getSelectedPositionHasPosition() { return selectedPositionHasPosition; }
+
+  public void setSelectedPositionHasPosition(boolean selectedPositionHasPosition) { this.selectedPositionHasPosition = selectedPositionHasPosition; }
+
+  public boolean getSelectedPositionIsLong() { return selectedPositionIsLong; }
+
+  public void setSelectedPositionIsLong(boolean selectedPositionIsLong) { this.selectedPositionIsLong = selectedPositionIsLong; }
+
+  public long getSelectedPositionUnits() { return selectedPositionUnits; }
+
+  public void setSelectedPositionUnits(long selectedPositionUnits) { this.selectedPositionUnits = selectedPositionUnits; }
+
+  public long getSelectedPositionCostMinor() { return selectedPositionCostMinor; }
+
+  public void setSelectedPositionCostMinor(long selectedPositionCostMinor) { this.selectedPositionCostMinor = selectedPositionCostMinor; }
+
+  public boolean getHasSelectedPositionPnl() { return hasSelectedPositionPnl; }
+
+  public void setHasSelectedPositionPnl(boolean hasSelectedPositionPnl) { this.hasSelectedPositionPnl = hasSelectedPositionPnl; }
+
+  public long getSelectedPositionPnlMinorUnits() { return selectedPositionPnlMinorUnits; }
+
+  public void setSelectedPositionPnlMinorUnits(long selectedPositionPnlMinorUnits) { this.selectedPositionPnlMinorUnits = selectedPositionPnlMinorUnits; }
+
+  public boolean getHasSelectedPositionRoi() { return hasSelectedPositionRoi; }
+
+  public void setHasSelectedPositionRoi(boolean hasSelectedPositionRoi) { this.hasSelectedPositionRoi = hasSelectedPositionRoi; }
+
+  public long getSelectedPositionRoiPpm() { return selectedPositionRoiPpm; }
+
+  public void setSelectedPositionRoiPpm(long selectedPositionRoiPpm) { this.selectedPositionRoiPpm = selectedPositionRoiPpm; }
+
+  public boolean getHasSelectedPositionMargin() { return hasSelectedPositionMargin; }
+
+  public void setHasSelectedPositionMargin(boolean hasSelectedPositionMargin) { this.hasSelectedPositionMargin = hasSelectedPositionMargin; }
+
+  public long getSelectedPositionMarginMinorUnits() { return selectedPositionMarginMinorUnits; }
+
+  public void setSelectedPositionMarginMinorUnits(long selectedPositionMarginMinorUnits) { this.selectedPositionMarginMinorUnits = selectedPositionMarginMinorUnits; }
+
+  public boolean getHasSelectedPositionLeverage() { return hasSelectedPositionLeverage; }
+
+  public void setHasSelectedPositionLeverage(boolean hasSelectedPositionLeverage) { this.hasSelectedPositionLeverage = hasSelectedPositionLeverage; }
+
+  public long getSelectedPositionLeverageHundredths() { return selectedPositionLeverageHundredths; }
+
+  public void setSelectedPositionLeverageHundredths(long selectedPositionLeverageHundredths) { this.selectedPositionLeverageHundredths = selectedPositionLeverageHundredths; }
+
+  public boolean getHasSelectedPositionLiquidationPrice() { return hasSelectedPositionLiquidationPrice; }
+
+  public void setHasSelectedPositionLiquidationPrice(boolean hasSelectedPositionLiquidationPrice) { this.hasSelectedPositionLiquidationPrice = hasSelectedPositionLiquidationPrice; }
+
+  public long getSelectedPositionLiquidationPriceRaw() { return selectedPositionLiquidationPriceRaw; }
+
+  public void setSelectedPositionLiquidationPriceRaw(long selectedPositionLiquidationPriceRaw) { this.selectedPositionLiquidationPriceRaw = selectedPositionLiquidationPriceRaw; }
+
+  public boolean getSelectedPositionRequiresLiquidation() { return selectedPositionRequiresLiquidation; }
+
+  public void setSelectedPositionRequiresLiquidation(boolean selectedPositionRequiresLiquidation) { this.selectedPositionRequiresLiquidation = selectedPositionRequiresLiquidation; }
+
+  public String getSelectedPositionAverageCostText() { return selectedPositionAverageCostText; }
+
+  public void setSelectedPositionAverageCostText(String selectedPositionAverageCostText) { this.selectedPositionAverageCostText = selectedPositionAverageCostText; }
+
+  public boolean getHasSelectedPositionAverageEntryRaw() { return hasSelectedPositionAverageEntryRaw; }
+
+  public void setHasSelectedPositionAverageEntryRaw(boolean hasSelectedPositionAverageEntryRaw) { this.hasSelectedPositionAverageEntryRaw = hasSelectedPositionAverageEntryRaw; }
+
+  public long getSelectedPositionAverageEntryRaw() { return selectedPositionAverageEntryRaw; }
+
+  public void setSelectedPositionAverageEntryRaw(long selectedPositionAverageEntryRaw) { this.selectedPositionAverageEntryRaw = selectedPositionAverageEntryRaw; }
+
+  public boolean getSelectedMarginRatioPresent() { return selectedMarginRatioPresent; }
+
+  public void setSelectedMarginRatioPresent(boolean selectedMarginRatioPresent) { this.selectedMarginRatioPresent = selectedMarginRatioPresent; }
+
+  public long getSelectedMarginRatioPpm() { return selectedMarginRatioPpm; }
+
+  public void setSelectedMarginRatioPpm(long selectedMarginRatioPpm) { this.selectedMarginRatioPpm = selectedMarginRatioPpm; }
+
+  public boolean getHasSelectedTakeProfit() { return hasSelectedTakeProfit; }
+
+  public void setHasSelectedTakeProfit(boolean hasSelectedTakeProfit) { this.hasSelectedTakeProfit = hasSelectedTakeProfit; }
+
+  public long getSelectedTakeProfitRaw() { return selectedTakeProfitRaw; }
+
+  public void setSelectedTakeProfitRaw(long selectedTakeProfitRaw) { this.selectedTakeProfitRaw = selectedTakeProfitRaw; }
+
+  public long getSelectedTakeProfitMarginReturnPercentHundredths() { return selectedTakeProfitMarginReturnPercentHundredths; }
+
+  public void setSelectedTakeProfitMarginReturnPercentHundredths(long selectedTakeProfitMarginReturnPercentHundredths) { this.selectedTakeProfitMarginReturnPercentHundredths = selectedTakeProfitMarginReturnPercentHundredths; }
+
+  public boolean getHasSelectedStopLoss() { return hasSelectedStopLoss; }
+
+  public void setHasSelectedStopLoss(boolean hasSelectedStopLoss) { this.hasSelectedStopLoss = hasSelectedStopLoss; }
+
+  public long getSelectedStopLossRaw() { return selectedStopLossRaw; }
+
+  public void setSelectedStopLossRaw(long selectedStopLossRaw) { this.selectedStopLossRaw = selectedStopLossRaw; }
+
+  public long getSelectedStopLossMarginReturnPercentHundredths() { return selectedStopLossMarginReturnPercentHundredths; }
+
+  public void setSelectedStopLossMarginReturnPercentHundredths(long selectedStopLossMarginReturnPercentHundredths) { this.selectedStopLossMarginReturnPercentHundredths = selectedStopLossMarginReturnPercentHundredths; }
+
+  public boolean getHasSelectedTrailingStop() { return hasSelectedTrailingStop; }
+
+  public void setHasSelectedTrailingStop(boolean hasSelectedTrailingStop) { this.hasSelectedTrailingStop = hasSelectedTrailingStop; }
+
+  public long getSelectedTrailingStopRaw() { return selectedTrailingStopRaw; }
+
+  public void setSelectedTrailingStopRaw(long selectedTrailingStopRaw) { this.selectedTrailingStopRaw = selectedTrailingStopRaw; }
+
+  public long getSelectedTrailingStopMarginReturnPercentHundredths() { return selectedTrailingStopMarginReturnPercentHundredths; }
+
+  public void setSelectedTrailingStopMarginReturnPercentHundredths(long selectedTrailingStopMarginReturnPercentHundredths) { this.selectedTrailingStopMarginReturnPercentHundredths = selectedTrailingStopMarginReturnPercentHundredths; }
+
+  public long getDiagnosticActiveMarketCount() { return diagnosticActiveMarketCount; }
+
+  public void setDiagnosticActiveMarketCount(long diagnosticActiveMarketCount) { this.diagnosticActiveMarketCount = diagnosticActiveMarketCount; }
+
+  public long getDiagnosticSuspendedMarketCount() { return diagnosticSuspendedMarketCount; }
+
+  public void setDiagnosticSuspendedMarketCount(long diagnosticSuspendedMarketCount) { this.diagnosticSuspendedMarketCount = diagnosticSuspendedMarketCount; }
+
+  public long getDiagnosticDelistingMarketCount() { return diagnosticDelistingMarketCount; }
+
+  public void setDiagnosticDelistingMarketCount(long diagnosticDelistingMarketCount) { this.diagnosticDelistingMarketCount = diagnosticDelistingMarketCount; }
+
+  public long getDiagnosticSettledMarketCount() { return diagnosticSettledMarketCount; }
+
+  public void setDiagnosticSettledMarketCount(long diagnosticSettledMarketCount) { this.diagnosticSettledMarketCount = diagnosticSettledMarketCount; }
+
+  public long getDiagnosticOtherMarketCount() { return diagnosticOtherMarketCount; }
+
+  public void setDiagnosticOtherMarketCount(long diagnosticOtherMarketCount) { this.diagnosticOtherMarketCount = diagnosticOtherMarketCount; }
+
+  public long getActiveAutoBatchFilledUnits() { return activeAutoBatchFilledUnits; }
+
+  public void setActiveAutoBatchFilledUnits(long activeAutoBatchFilledUnits) { this.activeAutoBatchFilledUnits = activeAutoBatchFilledUnits; }
+
+  public String[] getActiveAutoBatchOrderIds() { return activeAutoBatchOrderIds; }
+
+  public void setActiveAutoBatchOrderIds(String[] activeAutoBatchOrderIds) { this.activeAutoBatchOrderIds = activeAutoBatchOrderIds; }
+
+  public long getTicketCashReservationShortfallMinorUnits() { return ticketCashReservationShortfallMinorUnits; }
+
+  public void setTicketCashReservationShortfallMinorUnits(long ticketCashReservationShortfallMinorUnits) { this.ticketCashReservationShortfallMinorUnits = ticketCashReservationShortfallMinorUnits; }
+
+  public sxb.protocol.SxbSessionPresenterOrderFactV1T[] getOrderFacts() { return orderFacts; }
+
+  public void setOrderFacts(sxb.protocol.SxbSessionPresenterOrderFactV1T[] orderFacts) { this.orderFacts = orderFacts; }
+
+  public String[] getSelectedActiveOrderIds() { return selectedActiveOrderIds; }
+
+  public void setSelectedActiveOrderIds(String[] selectedActiveOrderIds) { this.selectedActiveOrderIds = selectedActiveOrderIds; }
+
 
   public SxbOp150ProjectSessionPresenterResultV1T() {
     this.positionAggregates = null;
@@ -250,5 +515,58 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
     this.ticketMarginPreviewBoundedMaxBuyUnits = 0L;
     this.hasTicketMarginPreviewLiquidationPrice = false;
     this.ticketMarginPreviewLiquidationPriceRaw = 0L;
+    this.hasSelectedPreviousCleanMark = false;
+    this.selectedPreviousCleanMarkRaw = 0L;
+    this.hasSelectedCleanMarkDelta = false;
+    this.selectedCleanMarkDeltaRaw = 0L;
+    this.hasSelectedCleanMarkChangePpm = false;
+    this.selectedCleanMarkChangePpm = 0L;
+    this.hasSelectedSpreadRaw = false;
+    this.selectedSpreadRaw = 0L;
+    this.selectedActiveOrderCount = 0L;
+    this.hasSelectedOrderFilledUnits = false;
+    this.selectedOrderFilledUnits = 0L;
+    this.activeAutoBatchCount = 0L;
+    this.activeAutoBatchRequestedUnits = 0L;
+    this.activeAutoBatchRemainingUnits = 0L;
+    this.selectedPositionHasPosition = false;
+    this.selectedPositionIsLong = false;
+    this.selectedPositionUnits = 0L;
+    this.selectedPositionCostMinor = 0L;
+    this.hasSelectedPositionPnl = false;
+    this.selectedPositionPnlMinorUnits = 0L;
+    this.hasSelectedPositionRoi = false;
+    this.selectedPositionRoiPpm = 0L;
+    this.hasSelectedPositionMargin = false;
+    this.selectedPositionMarginMinorUnits = 0L;
+    this.hasSelectedPositionLeverage = false;
+    this.selectedPositionLeverageHundredths = 0L;
+    this.hasSelectedPositionLiquidationPrice = false;
+    this.selectedPositionLiquidationPriceRaw = 0L;
+    this.selectedPositionRequiresLiquidation = false;
+    this.selectedPositionAverageCostText = null;
+    this.hasSelectedPositionAverageEntryRaw = false;
+    this.selectedPositionAverageEntryRaw = 0L;
+    this.selectedMarginRatioPresent = false;
+    this.selectedMarginRatioPpm = 0L;
+    this.hasSelectedTakeProfit = false;
+    this.selectedTakeProfitRaw = 0L;
+    this.selectedTakeProfitMarginReturnPercentHundredths = 0L;
+    this.hasSelectedStopLoss = false;
+    this.selectedStopLossRaw = 0L;
+    this.selectedStopLossMarginReturnPercentHundredths = 0L;
+    this.hasSelectedTrailingStop = false;
+    this.selectedTrailingStopRaw = 0L;
+    this.selectedTrailingStopMarginReturnPercentHundredths = 0L;
+    this.diagnosticActiveMarketCount = 0L;
+    this.diagnosticSuspendedMarketCount = 0L;
+    this.diagnosticDelistingMarketCount = 0L;
+    this.diagnosticSettledMarketCount = 0L;
+    this.diagnosticOtherMarketCount = 0L;
+    this.activeAutoBatchFilledUnits = 0L;
+    this.activeAutoBatchOrderIds = null;
+    this.ticketCashReservationShortfallMinorUnits = 0L;
+    this.orderFacts = null;
+    this.selectedActiveOrderIds = null;
   }
 }

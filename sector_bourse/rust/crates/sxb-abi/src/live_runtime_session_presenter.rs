@@ -8,11 +8,19 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use sxb_application::{
     cash_sellable_long_units, create_cash_order_ticket, estimate_cash_buy_reservation,
+    holding_average_cost_price_text,
     maximum_affordable_cash_buy_quantity as project_maximum_affordable_cash_buy_quantity,
-    CashOrderTicketFactoryInputV1, CashOrderTicketQuoteInputV1, LiveMarketViewV1,
+    project_market_return_presentation, CashOrderTicketFactoryInputV1, CashOrderTicketQuoteInputV1,
+    LiveMarketViewV1,
 };
-use sxb_orders::{bounded_maximum_buy_quantity, minimum_quantity, OrderSide};
-use sxb_risk::StockRiskSnapshotV1;
+use sxb_market::InstrumentStatus;
+use sxb_orders::{
+    bounded_maximum_buy_quantity, minimum_quantity, OrderFillPolicy, OrderSide, OrderType,
+};
+use sxb_risk::{
+    estimate_stock_liquidation_price, StockRiskLiquidationPositionInputV1,
+    StockRiskLiquidationSnapshotInputV1, StockRiskSnapshotV1,
+};
 use sxb_types::{Money, Price, Quantity, MAX_PRICE_RAW};
 
 use super::{fence, run_handle, LiveFailure, Observation};
@@ -51,6 +59,7 @@ pub(super) struct PresenterRequest {
     pub(super) close_total_units: i64,
     pub(super) close_percentage: i32,
     pub(super) close_step: i64,
+    pub(super) selected_order_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -66,6 +75,16 @@ pub(super) struct PositionAggregate {
     pub(super) average_entry_raw: i64,
     pub(super) average_cost_text: String,
     pub(super) short_units: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OrderFact {
+    pub(super) order_id: String,
+    pub(super) requested_units: i64,
+    pub(super) remaining_units: i64,
+    pub(super) has_filled_units: bool,
+    pub(super) filled_units: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -98,6 +117,7 @@ pub(super) struct ProjectionResult {
     pub(super) ticket_cash_reservation_fee_minor_units: i64,
     pub(super) ticket_cash_reservation_impact_minor_units: i64,
     pub(super) ticket_cash_reservation_total_minor_units: i64,
+    pub(super) ticket_cash_reservation_shortfall_minor_units: i64,
     pub(super) has_ticket_maximum_affordable_cash_quantity: bool,
     pub(super) ticket_maximum_affordable_cash_quantity_units: i64,
     pub(super) ticket_maximum_margin_buy_quantity_units: i64,
@@ -109,6 +129,58 @@ pub(super) struct ProjectionResult {
     pub(super) ticket_margin_preview_bounded_max_buy_units: i64,
     pub(super) has_ticket_margin_preview_liquidation_price: bool,
     pub(super) ticket_margin_preview_liquidation_price_raw: i64,
+    pub(super) has_selected_previous_clean_mark: bool,
+    pub(super) selected_previous_clean_mark_raw: i64,
+    pub(super) has_selected_clean_mark_delta: bool,
+    pub(super) selected_clean_mark_delta_raw: i64,
+    pub(super) has_selected_clean_mark_change_ppm: bool,
+    pub(super) selected_clean_mark_change_ppm: i64,
+    pub(super) has_selected_spread_raw: bool,
+    pub(super) selected_spread_raw: i64,
+    pub(super) selected_active_order_count: u32,
+    pub(super) selected_active_order_ids: Vec<String>,
+    pub(super) has_selected_order_filled_units: bool,
+    pub(super) selected_order_filled_units: i64,
+    pub(super) active_auto_batch_count: u32,
+    pub(super) active_auto_batch_requested_units: i64,
+    pub(super) active_auto_batch_remaining_units: i64,
+    pub(super) active_auto_batch_filled_units: i64,
+    pub(super) active_auto_batch_order_ids: Vec<String>,
+    pub(super) order_facts: Vec<OrderFact>,
+    pub(super) selected_position_has_position: bool,
+    pub(super) selected_position_is_long: bool,
+    pub(super) selected_position_units: i64,
+    pub(super) selected_position_cost_minor: i64,
+    pub(super) has_selected_position_pnl: bool,
+    pub(super) selected_position_pnl_minor_units: i64,
+    pub(super) has_selected_position_roi: bool,
+    pub(super) selected_position_roi_ppm: i64,
+    pub(super) has_selected_position_margin: bool,
+    pub(super) selected_position_margin_minor_units: i64,
+    pub(super) has_selected_position_leverage: bool,
+    pub(super) selected_position_leverage_hundredths: i64,
+    pub(super) has_selected_position_liquidation_price: bool,
+    pub(super) selected_position_liquidation_price_raw: i64,
+    pub(super) selected_position_requires_liquidation: bool,
+    pub(super) selected_position_average_cost_text: String,
+    pub(super) has_selected_position_average_entry_raw: bool,
+    pub(super) selected_position_average_entry_raw: i64,
+    pub(super) selected_margin_ratio_present: bool,
+    pub(super) selected_margin_ratio_ppm: i64,
+    pub(super) has_selected_take_profit: bool,
+    pub(super) selected_take_profit_raw: i64,
+    pub(super) selected_take_profit_margin_return_percent_hundredths: i64,
+    pub(super) has_selected_stop_loss: bool,
+    pub(super) selected_stop_loss_raw: i64,
+    pub(super) selected_stop_loss_margin_return_percent_hundredths: i64,
+    pub(super) has_selected_trailing_stop: bool,
+    pub(super) selected_trailing_stop_raw: i64,
+    pub(super) selected_trailing_stop_margin_return_percent_hundredths: i64,
+    pub(super) diagnostic_active_market_count: u32,
+    pub(super) diagnostic_suspended_market_count: u32,
+    pub(super) diagnostic_delisting_market_count: u32,
+    pub(super) diagnostic_settled_market_count: u32,
+    pub(super) diagnostic_other_market_count: u32,
 }
 
 impl ProjectionResult {
@@ -141,6 +213,7 @@ impl ProjectionResult {
             ticket_cash_reservation_fee_minor_units: 0,
             ticket_cash_reservation_impact_minor_units: 0,
             ticket_cash_reservation_total_minor_units: 0,
+            ticket_cash_reservation_shortfall_minor_units: 0,
             has_ticket_maximum_affordable_cash_quantity: false,
             ticket_maximum_affordable_cash_quantity_units: 0,
             ticket_maximum_margin_buy_quantity_units: 0,
@@ -152,6 +225,58 @@ impl ProjectionResult {
             ticket_margin_preview_bounded_max_buy_units: 0,
             has_ticket_margin_preview_liquidation_price: false,
             ticket_margin_preview_liquidation_price_raw: 0,
+            has_selected_previous_clean_mark: false,
+            selected_previous_clean_mark_raw: 0,
+            has_selected_clean_mark_delta: false,
+            selected_clean_mark_delta_raw: 0,
+            has_selected_clean_mark_change_ppm: false,
+            selected_clean_mark_change_ppm: 0,
+            has_selected_spread_raw: false,
+            selected_spread_raw: 0,
+            selected_active_order_count: 0,
+            selected_active_order_ids: Vec::new(),
+            has_selected_order_filled_units: false,
+            selected_order_filled_units: 0,
+            active_auto_batch_count: 0,
+            active_auto_batch_requested_units: 0,
+            active_auto_batch_remaining_units: 0,
+            active_auto_batch_filled_units: 0,
+            active_auto_batch_order_ids: Vec::new(),
+            order_facts: Vec::new(),
+            selected_position_has_position: false,
+            selected_position_is_long: false,
+            selected_position_units: 0,
+            selected_position_cost_minor: 0,
+            has_selected_position_pnl: false,
+            selected_position_pnl_minor_units: 0,
+            has_selected_position_roi: false,
+            selected_position_roi_ppm: 0,
+            has_selected_position_margin: false,
+            selected_position_margin_minor_units: 0,
+            has_selected_position_leverage: false,
+            selected_position_leverage_hundredths: 0,
+            has_selected_position_liquidation_price: false,
+            selected_position_liquidation_price_raw: 0,
+            selected_position_requires_liquidation: false,
+            selected_position_average_cost_text: String::new(),
+            has_selected_position_average_entry_raw: false,
+            selected_position_average_entry_raw: 0,
+            selected_margin_ratio_present: false,
+            selected_margin_ratio_ppm: 0,
+            has_selected_take_profit: false,
+            selected_take_profit_raw: 0,
+            selected_take_profit_margin_return_percent_hundredths: 0,
+            has_selected_stop_loss: false,
+            selected_stop_loss_raw: 0,
+            selected_stop_loss_margin_return_percent_hundredths: 0,
+            has_selected_trailing_stop: false,
+            selected_trailing_stop_raw: 0,
+            selected_trailing_stop_margin_return_percent_hundredths: 0,
+            diagnostic_active_market_count: 0,
+            diagnostic_suspended_market_count: 0,
+            diagnostic_delisting_market_count: 0,
+            diagnostic_settled_market_count: 0,
+            diagnostic_other_market_count: 0,
         }
     }
 }
@@ -163,6 +288,48 @@ struct MarginPreviewFacts {
     max_buy_units: i64,
     bounded_max_buy_units: i64,
     liquidation_price_raw: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct OrderFacts {
+    active_order_count: u32,
+    active_order_ids: Vec<String>,
+    filled_units: Option<i64>,
+    auto_batch_count: u32,
+    auto_batch_requested_units: i64,
+    auto_batch_remaining_units: i64,
+    auto_batch_filled_units: i64,
+    auto_batch_order_ids: Vec<String>,
+    order_facts: Vec<OrderFact>,
+    take_profit_raw: Option<i64>,
+    stop_loss_raw: Option<i64>,
+    trailing_stop_raw: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct PositionFacts {
+    has_position: bool,
+    is_long: bool,
+    units: i64,
+    cost_minor: i64,
+    pnl_minor: Option<i64>,
+    margin_minor: Option<i64>,
+    roi_ppm: Option<i64>,
+    leverage_hundredths: Option<i64>,
+    liquidation_price_raw: Option<i64>,
+    requires_liquidation: bool,
+    average_cost_text: String,
+    average_entry_raw: Option<i64>,
+    margin_ratio_ppm: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct DiagnosticCounts {
+    active: u32,
+    suspended: u32,
+    delisting: u32,
+    settled: u32,
+    other: u32,
 }
 
 pub(crate) fn op_150_project_session_presenter_live_typed(
@@ -319,6 +486,36 @@ fn project(
     let selected_average_entry_raw = selected_aggregate
         .as_ref()
         .and_then(|aggregate| aggregate.average_entry_raw());
+    let (previous_clean_mark_raw, clean_mark_delta_raw, clean_mark_change_ppm) =
+        selected_previous_clean_mark_and_change(
+            entry.committed.market.price_history(),
+            selected_instrument_id,
+            selected_clean_mark_raw,
+        );
+    let selected_spread_raw = selected_quote
+        .and_then(|quote| quote.ask().raw().checked_sub(quote.bid().raw()))
+        .map(|value| value.max(0));
+    let order_facts = collect_order_facts(
+        runtime,
+        account_id,
+        selected_instrument_id,
+        request.selected_order_id.as_deref(),
+    );
+    let position_facts = collect_position_facts(
+        selected_aggregate.as_ref(),
+        selected_clean_mark_raw,
+        risk_snapshot,
+        selected_instrument_id,
+    );
+    let diagnostic_counts = diagnostic_counts(market);
+    let (take_profit_margin_return, stop_loss_margin_return, trailing_margin_return) =
+        exit_price_margin_returns(
+            order_facts.take_profit_raw,
+            order_facts.stop_loss_raw,
+            order_facts.trailing_stop_raw,
+            selected_average_entry_raw,
+            selected_effective_leverage_scaled_8,
+        );
 
     let (has_exit_plan_price_from_percent, exit_plan_price_from_percent_raw) =
         exit_plan_price_from_percent(
@@ -474,6 +671,12 @@ fn project(
         Some(value) => (true, value.0, value.1, value.2, value.3),
         None => (false, 0, 0, 0, 0),
     };
+    let ticket_cash_reservation_shortfall_minor_units = cash_reservation
+        .and_then(|value| {
+            i128::from(value.3).checked_sub(i128::from(ticket_spendable_cash_minor_units))
+        })
+        .filter(|value| *value > 0)
+        .map_or(0, |value| i64::try_from(value).unwrap_or(i64::MAX));
 
     Ok(ProjectionResult {
         position_aggregates,
@@ -503,6 +706,7 @@ fn project(
         ticket_cash_reservation_fee_minor_units: fee,
         ticket_cash_reservation_impact_minor_units: impact,
         ticket_cash_reservation_total_minor_units: total,
+        ticket_cash_reservation_shortfall_minor_units,
         has_ticket_maximum_affordable_cash_quantity,
         ticket_maximum_affordable_cash_quantity_units,
         ticket_maximum_margin_buy_quantity_units,
@@ -514,7 +718,313 @@ fn project(
         ticket_margin_preview_bounded_max_buy_units: margin_preview_fields.3,
         has_ticket_margin_preview_liquidation_price,
         ticket_margin_preview_liquidation_price_raw,
+        has_selected_previous_clean_mark: previous_clean_mark_raw.is_some(),
+        selected_previous_clean_mark_raw: previous_clean_mark_raw.unwrap_or(0),
+        has_selected_clean_mark_delta: clean_mark_delta_raw.is_some(),
+        selected_clean_mark_delta_raw: clean_mark_delta_raw.unwrap_or(0),
+        has_selected_clean_mark_change_ppm: clean_mark_change_ppm.is_some(),
+        selected_clean_mark_change_ppm: clean_mark_change_ppm.unwrap_or(0),
+        has_selected_spread_raw: selected_spread_raw.is_some(),
+        selected_spread_raw: selected_spread_raw.unwrap_or(0),
+        selected_active_order_count: order_facts.active_order_count,
+        selected_active_order_ids: order_facts.active_order_ids,
+        has_selected_order_filled_units: order_facts.filled_units.is_some(),
+        selected_order_filled_units: order_facts.filled_units.unwrap_or(0),
+        active_auto_batch_count: order_facts.auto_batch_count,
+        active_auto_batch_requested_units: order_facts.auto_batch_requested_units,
+        active_auto_batch_remaining_units: order_facts.auto_batch_remaining_units,
+        active_auto_batch_filled_units: order_facts.auto_batch_filled_units,
+        active_auto_batch_order_ids: order_facts.auto_batch_order_ids,
+        order_facts: order_facts.order_facts,
+        selected_position_has_position: position_facts.has_position,
+        selected_position_is_long: position_facts.is_long,
+        selected_position_units: position_facts.units,
+        selected_position_cost_minor: position_facts.cost_minor,
+        has_selected_position_pnl: position_facts.pnl_minor.is_some(),
+        selected_position_pnl_minor_units: position_facts.pnl_minor.unwrap_or(0),
+        has_selected_position_roi: position_facts.roi_ppm.is_some(),
+        selected_position_roi_ppm: position_facts.roi_ppm.unwrap_or(0),
+        has_selected_position_margin: position_facts.margin_minor.is_some(),
+        selected_position_margin_minor_units: position_facts.margin_minor.unwrap_or(0),
+        has_selected_position_leverage: position_facts.leverage_hundredths.is_some(),
+        selected_position_leverage_hundredths: position_facts.leverage_hundredths.unwrap_or(0),
+        has_selected_position_liquidation_price: position_facts.liquidation_price_raw.is_some(),
+        selected_position_liquidation_price_raw: position_facts.liquidation_price_raw.unwrap_or(0),
+        selected_position_requires_liquidation: position_facts.requires_liquidation,
+        selected_position_average_cost_text: position_facts.average_cost_text,
+        has_selected_position_average_entry_raw: position_facts.average_entry_raw.is_some(),
+        selected_position_average_entry_raw: position_facts.average_entry_raw.unwrap_or(0),
+        selected_margin_ratio_present: position_facts.margin_ratio_ppm.is_some(),
+        selected_margin_ratio_ppm: position_facts.margin_ratio_ppm.unwrap_or(0),
+        has_selected_take_profit: order_facts.take_profit_raw.is_some(),
+        selected_take_profit_raw: order_facts.take_profit_raw.unwrap_or(0),
+        selected_take_profit_margin_return_percent_hundredths: take_profit_margin_return,
+        has_selected_stop_loss: order_facts.stop_loss_raw.is_some(),
+        selected_stop_loss_raw: order_facts.stop_loss_raw.unwrap_or(0),
+        selected_stop_loss_margin_return_percent_hundredths: stop_loss_margin_return,
+        has_selected_trailing_stop: order_facts.trailing_stop_raw.is_some(),
+        selected_trailing_stop_raw: order_facts.trailing_stop_raw.unwrap_or(0),
+        selected_trailing_stop_margin_return_percent_hundredths: trailing_margin_return,
+        diagnostic_active_market_count: diagnostic_counts.active,
+        diagnostic_suspended_market_count: diagnostic_counts.suspended,
+        diagnostic_delisting_market_count: diagnostic_counts.delisting,
+        diagnostic_settled_market_count: diagnostic_counts.settled,
+        diagnostic_other_market_count: diagnostic_counts.other,
     })
+}
+
+fn selected_previous_clean_mark_and_change(
+    history: &sxb_application::LiveMarketPriceHistoryV1,
+    instrument_id: Option<&str>,
+    clean_mark_raw: Option<i64>,
+) -> (Option<i64>, Option<i64>, Option<i64>) {
+    let Some(instrument_id) = instrument_id else {
+        return (None, None, None);
+    };
+    let samples = history.samples(instrument_id);
+    let Some(index) = samples.len().checked_sub(2) else {
+        return (None, None, None);
+    };
+    let previous = samples[index].price_raw();
+    let Some(clean) = clean_mark_raw else {
+        return (Some(previous), None, None);
+    };
+    let delta = clean.checked_sub(previous);
+    let change_ppm = project_market_return_presentation(clean, Some(previous), "AVAILABLE")
+        .ok()
+        .and_then(|value| value.change_ppm());
+    (Some(previous), delta, change_ppm)
+}
+
+fn collect_order_facts(
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    account_id: &str,
+    selected_instrument_id: Option<&str>,
+    selected_order_id: Option<&str>,
+) -> OrderFacts {
+    let mut facts = OrderFacts::default();
+    for order in runtime.orders().snapshot().orders() {
+        if order.account_id() != account_id {
+            continue;
+        }
+        let filled_units = order
+            .requested_quantity()
+            .units()
+            .checked_sub(order.remaining_quantity().units());
+        facts.order_facts.push(OrderFact {
+            order_id: order.order_id().to_owned(),
+            requested_units: order.requested_quantity().units(),
+            remaining_units: order.remaining_quantity().units(),
+            has_filled_units: filled_units.is_some(),
+            filled_units: filled_units.unwrap_or(0),
+        });
+        if selected_order_id.is_some_and(|order_id| order.order_id() == order_id) {
+            facts.filled_units = filled_units;
+        }
+        let Some(instrument_id) = selected_instrument_id else {
+            continue;
+        };
+        if order.instrument_id() != instrument_id || order.status().is_terminal() {
+            continue;
+        }
+        facts.active_order_count = facts.active_order_count.saturating_add(1);
+        facts.active_order_ids.push(order.order_id().to_owned());
+        if order.fill_policy() == OrderFillPolicy::RemainingActive {
+            facts.auto_batch_count = facts.auto_batch_count.saturating_add(1);
+            facts.auto_batch_order_ids.push(order.order_id().to_owned());
+            facts.auto_batch_requested_units = facts
+                .auto_batch_requested_units
+                .saturating_add(order.requested_quantity().units());
+            facts.auto_batch_remaining_units = facts
+                .auto_batch_remaining_units
+                .saturating_add(order.remaining_quantity().units());
+        }
+        if order.order_type() != OrderType::BasicStop {
+            continue;
+        }
+        let Some(trigger) = order.trigger_price() else {
+            continue;
+        };
+        let key = order.idempotency_key().to_ascii_lowercase();
+        if key.contains("take_profit") {
+            facts.take_profit_raw = Some(trigger.raw());
+        } else if key.contains("trailing_stop") {
+            facts.trailing_stop_raw = Some(trigger.raw());
+        } else if key.contains("stop_loss") || facts.stop_loss_raw.is_none() {
+            facts.stop_loss_raw = Some(trigger.raw());
+        }
+    }
+    facts.auto_batch_filled_units = facts
+        .auto_batch_requested_units
+        .saturating_sub(facts.auto_batch_remaining_units);
+    facts
+}
+
+fn collect_position_facts(
+    aggregate: Option<&Aggregate>,
+    clean_mark_raw: Option<i64>,
+    risk_snapshot: Option<&StockRiskSnapshotV1>,
+    instrument_id: Option<&str>,
+) -> PositionFacts {
+    let mut facts = PositionFacts::default();
+    let risk_position = instrument_id.and_then(|instrument_id| {
+        risk_snapshot.and_then(|snapshot| {
+            snapshot
+                .positions()
+                .iter()
+                .find(|position| position.instrument_id() == instrument_id)
+        })
+    });
+    facts.margin_ratio_ppm = risk_snapshot.and_then(StockRiskSnapshotV1::margin_ratio_ppm);
+    facts.requires_liquidation =
+        risk_snapshot.is_some_and(StockRiskSnapshotV1::requires_liquidation);
+    if let Some(position) = risk_position {
+        facts.margin_minor = Some(position.initial_margin().minor_units());
+        if position.initial_margin().minor_units() > 0 {
+            facts.leverage_hundredths = i128::from(position.risk_notional().minor_units())
+                .checked_mul(100)
+                .and_then(|numerator| {
+                    round_half_up_div(
+                        numerator,
+                        i128::from(position.initial_margin().minor_units()),
+                    )
+                })
+                .and_then(|value| i64::try_from(value).ok());
+        }
+    }
+    facts.liquidation_price_raw = instrument_id.and_then(|instrument_id| {
+        let snapshot = liquidation_snapshot(risk_snapshot)?;
+        estimate_stock_liquidation_price(&snapshot, instrument_id)
+            .ok()
+            .flatten()
+            .map(Price::raw)
+    });
+    let Some(aggregate) = aggregate else {
+        facts.average_cost_text = "-".to_owned();
+        return facts;
+    };
+    facts.average_cost_text = aggregate.average_cost_text();
+    facts.average_entry_raw = aggregate.average_entry_raw();
+    let signed_units = aggregate.signed_units();
+    let cost_minor = aggregate.signed_cost_minor();
+    facts.has_position = !aggregate.overflow
+        && signed_units != 0
+        && signed_units != i64::MIN
+        && cost_minor != i64::MIN;
+    if !facts.has_position {
+        return facts;
+    }
+    facts.is_long = signed_units > 0;
+    facts.units = signed_units.unsigned_abs().try_into().unwrap_or(0);
+    facts.cost_minor = cost_minor;
+    if let Some(mark) = clean_mark_raw {
+        let value = i128::from(mark).checked_mul(i128::from(facts.units));
+        let pnl = value.and_then(|value| {
+            if facts.is_long {
+                value.checked_sub(i128::from(cost_minor))
+            } else {
+                i128::from(cost_minor)
+                    .checked_neg()
+                    .and_then(|cost| cost.checked_sub(value))
+            }
+        });
+        facts.pnl_minor = pnl.and_then(|value| i64::try_from(value).ok());
+        if let (Some(pnl), Some(margin)) = (facts.pnl_minor, facts.margin_minor) {
+            if margin > 0 {
+                facts.roi_ppm = i128::from(pnl)
+                    .checked_mul(1_000_000)
+                    .and_then(|value| value.checked_div(i128::from(margin)))
+                    .and_then(|value| i64::try_from(value).ok());
+            }
+        }
+    }
+    facts
+}
+
+fn liquidation_snapshot(
+    risk_snapshot: Option<&StockRiskSnapshotV1>,
+) -> Option<StockRiskLiquidationSnapshotInputV1> {
+    let risk_snapshot = risk_snapshot?;
+    let positions = risk_snapshot
+        .positions()
+        .iter()
+        .map(|position| {
+            let mark = position.mark().risk_exit_price()?;
+            StockRiskLiquidationPositionInputV1::new(
+                position.instrument_id().to_owned(),
+                position.signed_units() > 0,
+                mark.raw(),
+                position.risk_notional().minor_units(),
+                position.liquidation_margin().minor_units(),
+            )
+            .ok()
+        })
+        .collect::<Option<Vec<_>>>()?;
+    StockRiskLiquidationSnapshotInputV1::new(
+        risk_snapshot.margin_equity().minor_units(),
+        risk_snapshot.liquidation_margin().minor_units(),
+        risk_snapshot.requires_liquidation(),
+        positions,
+    )
+    .ok()
+}
+
+fn exit_price_margin_returns(
+    take_profit_raw: Option<i64>,
+    stop_loss_raw: Option<i64>,
+    trailing_stop_raw: Option<i64>,
+    entry_raw: Option<i64>,
+    leverage_scaled_8: i64,
+) -> (i64, i64, i64) {
+    let Some(entry_raw) = entry_raw else {
+        return (0, 0, 0);
+    };
+    let value = |trigger: Option<i64>| {
+        trigger
+            .and_then(|trigger| {
+                margin_return_percent_hundredths(trigger, entry_raw, leverage_scaled_8)
+            })
+            .unwrap_or(0)
+    };
+    (
+        value(take_profit_raw),
+        value(stop_loss_raw),
+        value(trailing_stop_raw),
+    )
+}
+
+fn margin_return_percent_hundredths(
+    trigger_raw: i64,
+    entry_raw: i64,
+    leverage_scaled_8: i64,
+) -> Option<i64> {
+    if leverage_scaled_8 <= 0 {
+        return None;
+    }
+    let ratio_scaled_8 = i128::from(trigger_raw)
+        .checked_sub(i128::from(entry_raw))?
+        .checked_mul(SCALE_8)
+        .and_then(|value| round_half_up_div(value, i128::from(entry_raw.max(1))))?;
+    let hundredths = ratio_scaled_8
+        .checked_mul(i128::from(leverage_scaled_8))
+        .and_then(|value| round_half_up_div(value, 1_000_000_000_000))?;
+    i64::try_from(hundredths).ok()
+}
+
+fn diagnostic_counts(market: LiveMarketViewV1<'_>) -> DiagnosticCounts {
+    let mut counts = DiagnosticCounts::default();
+    for state in market.clock().lanes().markets().values() {
+        match state.instrument_status() {
+            InstrumentStatus::Active => counts.active = counts.active.saturating_add(1),
+            InstrumentStatus::Suspended => counts.suspended = counts.suspended.saturating_add(1),
+            InstrumentStatus::DelistPending | InstrumentStatus::TerminationPending => {
+                counts.delisting = counts.delisting.saturating_add(1);
+            }
+            InstrumentStatus::Settled => counts.settled = counts.settled.saturating_add(1),
+            InstrumentStatus::LegacyPriceContract => counts.other = counts.other.saturating_add(1),
+        }
+    }
+    counts
 }
 
 #[derive(Clone, Debug, Default)]
@@ -530,17 +1040,32 @@ impl Aggregate {
         if self.overflow {
             return;
         }
-        let units = i64::try_from(lot.signed_quantity()).ok();
-        let cost =
-            units.and_then(|quantity| lot.cost_per_unit().minor_units().checked_mul(quantity));
-        self.units = add_optional(self.units, units);
-        self.cost = add_optional(self.cost, cost);
+        let Some(units) = i64::try_from(lot.signed_quantity()).ok() else {
+            self.mark_overflow();
+            return;
+        };
+        let Some(cost) = lot.cost_per_unit().minor_units().checked_mul(units) else {
+            self.mark_overflow();
+            return;
+        };
+        self.units = match self.units {
+            Some(total) => total.checked_add(units),
+            None => Some(units),
+        };
+        self.cost = match self.cost {
+            Some(total) => total.checked_add(cost),
+            None => Some(cost),
+        };
         if self.units.is_none() || self.cost.is_none() {
-            self.overflow = true;
-            self.units = None;
-            self.cost = None;
-            self.short_units = 0;
+            self.mark_overflow();
         }
+    }
+
+    fn mark_overflow(&mut self) {
+        self.overflow = true;
+        self.units = None;
+        self.cost = None;
+        self.short_units = 0;
     }
 
     fn add_short_units(&mut self, value: i64) {
@@ -587,9 +1112,13 @@ impl Aggregate {
         if self.overflow {
             return None;
         }
-        let units = self.units.filter(|value| *value > 0)?;
+        let units = self
+            .units
+            .filter(|value| *value != 0 && *value != i64::MIN)?;
         let cost = self.cost?;
-        let raw = i128::from(cost).abs().checked_div(i128::from(units))?;
+        let raw = i128::from(cost)
+            .checked_abs()?
+            .checked_div(i128::from(units).checked_abs()?)?;
         let raw = i64::try_from(raw).ok()?;
         (raw > 0).then_some(raw)
     }
@@ -598,12 +1127,13 @@ impl Aggregate {
         if self.overflow {
             return "-".to_owned();
         }
-        let units = self.units.filter(|value| *value > 0).unwrap_or(0);
-        let cost = self.cost.unwrap_or(0);
-        if units == 0 || cost == i64::MIN {
+        let Some(units) = self.units else {
             return "-".to_owned();
-        }
-        average_cost_text_trimmed(cost, units)
+        };
+        let Some(cost) = self.cost else {
+            return "-".to_owned();
+        };
+        holding_average_cost_price_text(cost, units)
     }
 
     fn to_result(&self, instrument_id: &str) -> PositionAggregate {
@@ -789,29 +1319,6 @@ fn close_quantity(total_units: i64, percentage: i32, step: i64) -> i64 {
         .checked_div(step)
         .and_then(|value| value.checked_mul(step))
         .unwrap_or(0)
-}
-
-fn average_cost_text_trimmed(cost_minor: i64, units: i64) -> String {
-    if units <= 0 || cost_minor == i64::MIN {
-        return "-".to_owned();
-    }
-    let Some(raw) = round_half_up_div(i128::from(cost_minor), i128::from(units))
-        .and_then(|value| i64::try_from(value).ok())
-    else {
-        return "-".to_owned();
-    };
-    let sign = if raw < 0 { "-" } else { "" };
-    let absolute = i128::from(raw).abs();
-    let integer = absolute / 10_000;
-    let fraction = absolute % 10_000;
-    if fraction == 0 {
-        return format!("{sign}{integer}");
-    }
-    let mut text = format!("{fraction:04}");
-    while text.ends_with('0') {
-        text.pop();
-    }
-    format!("{sign}{integer}.{text}")
 }
 
 fn estimated_ticket_value(
@@ -1074,12 +1581,6 @@ fn margin_preview_for_quantity(
     })
 }
 
-fn add_optional(total: Option<i64>, value: Option<i64>) -> Option<i64> {
-    total
-        .zip(value)
-        .and_then(|(left, right)| left.checked_add(right))
-}
-
 fn round_half_up_div(numerator: i128, denominator: i128) -> Option<i128> {
     if denominator == 0 {
         return None;
@@ -1136,8 +1637,8 @@ pub(crate) use _sxb_wire_generated_live_runtime_session_presenter::*;
 mod tests {
     use super::{
         close_quantity, effective_margin_leverage_half_units, exit_plan_price_from_distance,
-        exit_plan_price_from_percent, op_150_project_session_presenter_live_typed,
-        round_half_up_div, PresenterRequest,
+        exit_plan_price_from_percent, margin_return_percent_hundredths,
+        op_150_project_session_presenter_live_typed, round_half_up_div, PresenterRequest,
     };
 
     #[test]
@@ -1171,12 +1672,34 @@ mod tests {
         assert_eq!(effective_margin_leverage_half_units(1, 4), 2);
         assert_eq!(round_half_up_div(5, 2), Some(3));
         assert_eq!(round_half_up_div(-5, 2), Some(-3));
-        assert_eq!(super::average_cost_text_trimmed(997_300_000, 100), "997.3");
         assert_eq!(
-            super::average_cost_text_trimmed(-997_300_000, 100),
-            "-997.3"
+            margin_return_percent_hundredths(1_050_000, 1_000_000, 200_000_000),
+            Some(1_000)
         );
-        assert_eq!(super::average_cost_text_trimmed(1, 2), "0.0001");
+        assert_eq!(
+            margin_return_percent_hundredths(950_000, 1_000_000, 200_000_000),
+            Some(-1_000)
+        );
+    }
+
+    #[test]
+    fn aggregate_average_cost_and_entry_support_long_and_short() {
+        let long = super::Aggregate {
+            units: Some(100),
+            cost: Some(997_300_000),
+            overflow: false,
+            short_units: 0,
+        };
+        assert_eq!(long.average_cost_text(), "997.30");
+        assert_eq!(long.average_entry_raw(), Some(9_973_000));
+        let short = super::Aggregate {
+            units: Some(-100),
+            cost: Some(-997_300_000),
+            overflow: false,
+            short_units: 100,
+        };
+        assert_eq!(short.average_cost_text(), "997.30");
+        assert_eq!(short.average_entry_raw(), Some(9_973_000));
     }
 
     #[test]
@@ -1218,6 +1741,7 @@ mod tests {
             close_total_units: 250,
             close_percentage: 50,
             close_step: 100,
+            selected_order_id: None,
         };
         let (_, status, result) = match op_150_project_session_presenter_live_typed(0, request) {
             Ok(value) => value,
@@ -1259,6 +1783,7 @@ mod tests {
             close_total_units: 0,
             close_percentage: 0,
             close_step: 0,
+            selected_order_id: None,
         };
         let (_, status, result) =
             match op_150_project_session_presenter_live_typed(handle_id, request.clone()) {
@@ -1269,6 +1794,43 @@ mod tests {
         assert_eq!(result.selected_effective_leverage_scaled_8, 100_000_000);
         assert_eq!(result.ticket_effective_margin_leverage_half_units, 4);
         assert_eq!(result.position_close_quantity_units, 0);
+        assert_eq!(result.ticket_cash_reservation_shortfall_minor_units, 0);
+        assert_eq!(result.active_auto_batch_count, 0);
+        assert!(result.active_auto_batch_order_ids.is_empty());
+        assert!(result.selected_active_order_ids.is_empty());
+        assert!(result.order_facts.is_empty());
+        assert_eq!(result.diagnostic_active_market_count, 2);
+        assert_eq!(result.diagnostic_suspended_market_count, 0);
+        let aggregate = result
+            .position_aggregates
+            .iter()
+            .find(|value| value.instrument_id == "equity:aaa")
+            .expect("fixture position aggregate");
+        assert_eq!(aggregate.signed_units, 7);
+        assert_eq!(aggregate.signed_cost_minor, 645_000);
+        assert_eq!(aggregate.average_cost_text, "9.2143");
+        assert_eq!(aggregate.average_entry_raw, 92_142);
+
+        let selected_request = PresenterRequest {
+            selected_instrument_id: Some("equity:aaa".to_owned()),
+            ..request.clone()
+        };
+        let (_, _, selected) =
+            match op_150_project_session_presenter_live_typed(handle_id, selected_request) {
+                Ok(value) => value,
+                Err(_) => panic!("ABI150 selected position projection must succeed"),
+            };
+        assert!(selected.selected_position_has_position);
+        assert!(selected.selected_position_is_long);
+        assert_eq!(selected.selected_position_units, 7);
+        assert_eq!(selected.selected_position_cost_minor, 645_000);
+        assert_eq!(selected.selected_position_average_cost_text, "9.2143");
+        assert_eq!(selected.selected_position_average_entry_raw, 92_142);
+        assert!(selected.has_selected_position_pnl);
+        assert_eq!(
+            selected.selected_position_pnl_minor_units,
+            selected.selected_clean_mark_raw * 7 - 645_000
+        );
 
         let fenced = PresenterRequest {
             expected_sequence: 99,

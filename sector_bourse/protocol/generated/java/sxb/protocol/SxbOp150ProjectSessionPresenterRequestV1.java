@@ -70,6 +70,9 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
   public long closeTotalUnits() { int o = __offset(50); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public int closePercentage() { int o = __offset(52); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
   public long closeStep() { int o = __offset(54); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String selectedOrderId() { int o = __offset(56); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer selectedOrderIdAsByteBuffer() { return __vector_as_bytebuffer(56, 1); }
+  public ByteBuffer selectedOrderIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 56, 1); }
 
   public static int createSxbOp150ProjectSessionPresenterRequestV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -97,8 +100,9 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
       long stopTriggerDiscountBps,
       long closeTotalUnits,
       int closePercentage,
-      long closeStep) {
-    builder.startTable(26);
+      long closeStep,
+      int selectedOrderIdOffset) {
+    builder.startTable(27);
     SxbOp150ProjectSessionPresenterRequestV1.addCloseStep(builder, closeStep);
     SxbOp150ProjectSessionPresenterRequestV1.addCloseTotalUnits(builder, closeTotalUnits);
     SxbOp150ProjectSessionPresenterRequestV1.addStopTriggerDiscountBps(builder, stopTriggerDiscountBps);
@@ -107,6 +111,7 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
     SxbOp150ProjectSessionPresenterRequestV1.addMaximumMarginLeverageHalfUnits(builder, maximumMarginLeverageHalfUnits);
     SxbOp150ProjectSessionPresenterRequestV1.addTicketMarginLeverageHalfUnits(builder, ticketMarginLeverageHalfUnits);
     SxbOp150ProjectSessionPresenterRequestV1.addExpectedSequence(builder, expectedSequence);
+    SxbOp150ProjectSessionPresenterRequestV1.addSelectedOrderId(builder, selectedOrderIdOffset);
     SxbOp150ProjectSessionPresenterRequestV1.addClosePercentage(builder, closePercentage);
     SxbOp150ProjectSessionPresenterRequestV1.addExitPlanQuantityPercentage(builder, exitPlanQuantityPercentage);
     SxbOp150ProjectSessionPresenterRequestV1.addExitPlanDistanceBps(builder, exitPlanDistanceBps);
@@ -128,7 +133,7 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
     return SxbOp150ProjectSessionPresenterRequestV1.endSxbOp150ProjectSessionPresenterRequestV1(builder);
   }
 
-  public static void startSxbOp150ProjectSessionPresenterRequestV1(FlatBufferBuilder builder) { builder.startTable(26); }
+  public static void startSxbOp150ProjectSessionPresenterRequestV1(FlatBufferBuilder builder) { builder.startTable(27); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(1, expectedGenerationOffset, 0); }
   public static void addExpectedSequence(FlatBufferBuilder builder, long expectedSequence) { builder.addLong(2, expectedSequence, 0L); }
@@ -155,6 +160,7 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
   public static void addCloseTotalUnits(FlatBufferBuilder builder, long closeTotalUnits) { builder.addLong(23, closeTotalUnits, 0L); }
   public static void addClosePercentage(FlatBufferBuilder builder, int closePercentage) { builder.addInt(24, closePercentage, 0); }
   public static void addCloseStep(FlatBufferBuilder builder, long closeStep) { builder.addLong(25, closeStep, 0L); }
+  public static void addSelectedOrderId(FlatBufferBuilder builder, int selectedOrderIdOffset) { builder.addOffset(26, selectedOrderIdOffset, 0); }
   public static int endSxbOp150ProjectSessionPresenterRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -224,6 +230,8 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
     _o.setClosePercentage(_oClosePercentage);
     long _oCloseStep = closeStep();
     _o.setCloseStep(_oCloseStep);
+    String _oSelectedOrderId = selectedOrderId();
+    _o.setSelectedOrderId(_oSelectedOrderId);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp150ProjectSessionPresenterRequestV1T _o) {
     if (_o == null) return 0;
@@ -236,6 +244,7 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
     int _orderTimeInForce = _o.getOrderTimeInForce() == null ? 0 : builder.createString(_o.getOrderTimeInForce());
     int _exitPlanMode = _o.getExitPlanMode() == null ? 0 : builder.createString(_o.getExitPlanMode());
     int _exitPlanTriggerBasis = _o.getExitPlanTriggerBasis() == null ? 0 : builder.createString(_o.getExitPlanTriggerBasis());
+    int _selectedOrderId = _o.getSelectedOrderId() == null ? 0 : builder.createString(_o.getSelectedOrderId());
     return createSxbOp150ProjectSessionPresenterRequestV1(
       builder,
       _o.getSchemaVersion(),
@@ -263,6 +272,7 @@ public final class SxbOp150ProjectSessionPresenterRequestV1 extends com.google.f
       _o.getStopTriggerDiscountBps(),
       _o.getCloseTotalUnits(),
       _o.getClosePercentage(),
-      _o.getCloseStep());
+      _o.getCloseStep(),
+      _selectedOrderId);
   }
 }

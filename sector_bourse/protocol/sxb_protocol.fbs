@@ -10221,6 +10221,14 @@ table SxbSessionPresenterPositionAggregateV1 {
   short_units: long;
 }
 
+table SxbSessionPresenterOrderFactV1 {
+  order_id: string;
+  requested_units: long;
+  remaining_units: long;
+  has_filled_units: bool;
+  filled_units: long;
+}
+
 table SxbOp150ProjectSessionPresenterRequestV1 {
   schema_version: uint;
   expected_generation: string;
@@ -10248,6 +10256,7 @@ table SxbOp150ProjectSessionPresenterRequestV1 {
   close_total_units: long;
   close_percentage: int;
   close_step: long;
+  selected_order_id: string;
 }
 
 table SxbOp150ProjectSessionPresenterResultV1 {
@@ -10289,6 +10298,59 @@ table SxbOp150ProjectSessionPresenterResultV1 {
   ticket_margin_preview_bounded_max_buy_units: long;
   has_ticket_margin_preview_liquidation_price: bool;
   ticket_margin_preview_liquidation_price_raw: long;
+  has_selected_previous_clean_mark: bool;
+  selected_previous_clean_mark_raw: long;
+  has_selected_clean_mark_delta: bool;
+  selected_clean_mark_delta_raw: long;
+  has_selected_clean_mark_change_ppm: bool;
+  selected_clean_mark_change_ppm: long;
+  has_selected_spread_raw: bool;
+  selected_spread_raw: long;
+  selected_active_order_count: uint;
+  has_selected_order_filled_units: bool;
+  selected_order_filled_units: long;
+  active_auto_batch_count: uint;
+  active_auto_batch_requested_units: long;
+  active_auto_batch_remaining_units: long;
+  selected_position_has_position: bool;
+  selected_position_is_long: bool;
+  selected_position_units: long;
+  selected_position_cost_minor: long;
+  has_selected_position_pnl: bool;
+  selected_position_pnl_minor_units: long;
+  has_selected_position_roi: bool;
+  selected_position_roi_ppm: long;
+  has_selected_position_margin: bool;
+  selected_position_margin_minor_units: long;
+  has_selected_position_leverage: bool;
+  selected_position_leverage_hundredths: long;
+  has_selected_position_liquidation_price: bool;
+  selected_position_liquidation_price_raw: long;
+  selected_position_requires_liquidation: bool;
+  selected_position_average_cost_text: string;
+  has_selected_position_average_entry_raw: bool;
+  selected_position_average_entry_raw: long;
+  selected_margin_ratio_present: bool;
+  selected_margin_ratio_ppm: long;
+  has_selected_take_profit: bool;
+  selected_take_profit_raw: long;
+  selected_take_profit_margin_return_percent_hundredths: long;
+  has_selected_stop_loss: bool;
+  selected_stop_loss_raw: long;
+  selected_stop_loss_margin_return_percent_hundredths: long;
+  has_selected_trailing_stop: bool;
+  selected_trailing_stop_raw: long;
+  selected_trailing_stop_margin_return_percent_hundredths: long;
+  diagnostic_active_market_count: uint;
+  diagnostic_suspended_market_count: uint;
+  diagnostic_delisting_market_count: uint;
+  diagnostic_settled_market_count: uint;
+  diagnostic_other_market_count: uint;
+  active_auto_batch_filled_units: long;
+  active_auto_batch_order_ids: [string];
+  ticket_cash_reservation_shortfall_minor_units: long;
+  order_facts: [SxbSessionPresenterOrderFactV1];
+  selected_active_order_ids: [string];
 }
 
 union OperationRequestLow {

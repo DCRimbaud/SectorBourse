@@ -44,6 +44,23 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn encode_sxb_session_presenter_order_fact(
+        source: OrderFact,
+    ) -> Result<wire::SxbSessionPresenterOrderFactV1T, String> {
+        let mut output = wire::SxbSessionPresenterOrderFactV1T::default();
+        let value_order_id = source.order_id.to_owned();
+        output.order_id = Some(value_order_id);
+        let value_requested_units = source.requested_units;
+        output.requested_units = value_requested_units;
+        let value_remaining_units = source.remaining_units;
+        output.remaining_units = value_remaining_units;
+        let value_has_filled_units = source.has_filled_units;
+        output.has_filled_units = value_has_filled_units;
+        let value_filled_units = source.filled_units;
+        output.filled_units = value_filled_units;
+        Ok(output)
+    }
+
     pub(crate) fn decode_op_150_request(
         source: &wire::SxbOp150ProjectSessionPresenterRequestV1T,
     ) -> Result<PresenterRequest, String> {
@@ -100,6 +117,10 @@ mod _wire_generated_bindings {
         let field_close_total_units = source.close_total_units;
         let field_close_percentage = source.close_percentage;
         let field_close_step = source.close_step;
+        let field_selected_order_id = if let Some(field_selected_order_id_wire) = source.selected_order_id.as_ref() {
+            let field_selected_order_id_value = field_selected_order_id_wire.clone();
+            Some(field_selected_order_id_value)
+        } else { None };
         Ok(PresenterRequest {
             schema_version: field_schema_version,
             expected_generation: field_expected_generation,
@@ -127,6 +148,7 @@ mod _wire_generated_bindings {
             close_total_units: field_close_total_units,
             close_percentage: field_close_percentage,
             close_step: field_close_step,
+            selected_order_id: field_selected_order_id,
         })
     }
 
@@ -193,6 +215,8 @@ mod _wire_generated_bindings {
         output.ticket_cash_reservation_impact_minor_units = value_ticket_cash_reservation_impact_minor_units;
         let value_ticket_cash_reservation_total_minor_units = source.ticket_cash_reservation_total_minor_units;
         output.ticket_cash_reservation_total_minor_units = value_ticket_cash_reservation_total_minor_units;
+        let value_ticket_cash_reservation_shortfall_minor_units = source.ticket_cash_reservation_shortfall_minor_units;
+        output.ticket_cash_reservation_shortfall_minor_units = value_ticket_cash_reservation_shortfall_minor_units;
         let value_has_ticket_maximum_affordable_cash_quantity = source.has_ticket_maximum_affordable_cash_quantity;
         output.has_ticket_maximum_affordable_cash_quantity = value_has_ticket_maximum_affordable_cash_quantity;
         let value_ticket_maximum_affordable_cash_quantity_units = source.ticket_maximum_affordable_cash_quantity_units;
@@ -215,6 +239,125 @@ mod _wire_generated_bindings {
         output.has_ticket_margin_preview_liquidation_price = value_has_ticket_margin_preview_liquidation_price;
         let value_ticket_margin_preview_liquidation_price_raw = source.ticket_margin_preview_liquidation_price_raw;
         output.ticket_margin_preview_liquidation_price_raw = value_ticket_margin_preview_liquidation_price_raw;
+        let value_has_selected_previous_clean_mark = source.has_selected_previous_clean_mark;
+        output.has_selected_previous_clean_mark = value_has_selected_previous_clean_mark;
+        let value_selected_previous_clean_mark_raw = source.selected_previous_clean_mark_raw;
+        output.selected_previous_clean_mark_raw = value_selected_previous_clean_mark_raw;
+        let value_has_selected_clean_mark_delta = source.has_selected_clean_mark_delta;
+        output.has_selected_clean_mark_delta = value_has_selected_clean_mark_delta;
+        let value_selected_clean_mark_delta_raw = source.selected_clean_mark_delta_raw;
+        output.selected_clean_mark_delta_raw = value_selected_clean_mark_delta_raw;
+        let value_has_selected_clean_mark_change_ppm = source.has_selected_clean_mark_change_ppm;
+        output.has_selected_clean_mark_change_ppm = value_has_selected_clean_mark_change_ppm;
+        let value_selected_clean_mark_change_ppm = source.selected_clean_mark_change_ppm;
+        output.selected_clean_mark_change_ppm = value_selected_clean_mark_change_ppm;
+        let value_has_selected_spread_raw = source.has_selected_spread_raw;
+        output.has_selected_spread_raw = value_has_selected_spread_raw;
+        let value_selected_spread_raw = source.selected_spread_raw;
+        output.selected_spread_raw = value_selected_spread_raw;
+        let value_selected_active_order_count = source.selected_active_order_count;
+        output.selected_active_order_count = value_selected_active_order_count;
+        let mut value_selected_active_order_ids_wire = Vec::with_capacity(source.selected_active_order_ids.len());
+        for value_selected_active_order_ids_item in source.selected_active_order_ids {
+            let value_selected_active_order_ids_value = value_selected_active_order_ids_item.to_owned();
+            value_selected_active_order_ids_wire.push(value_selected_active_order_ids_value);
+        }
+        let value_selected_active_order_ids = value_selected_active_order_ids_wire;
+        output.selected_active_order_ids = Some(value_selected_active_order_ids);
+        let value_has_selected_order_filled_units = source.has_selected_order_filled_units;
+        output.has_selected_order_filled_units = value_has_selected_order_filled_units;
+        let value_selected_order_filled_units = source.selected_order_filled_units;
+        output.selected_order_filled_units = value_selected_order_filled_units;
+        let value_active_auto_batch_count = source.active_auto_batch_count;
+        output.active_auto_batch_count = value_active_auto_batch_count;
+        let value_active_auto_batch_requested_units = source.active_auto_batch_requested_units;
+        output.active_auto_batch_requested_units = value_active_auto_batch_requested_units;
+        let value_active_auto_batch_remaining_units = source.active_auto_batch_remaining_units;
+        output.active_auto_batch_remaining_units = value_active_auto_batch_remaining_units;
+        let value_active_auto_batch_filled_units = source.active_auto_batch_filled_units;
+        output.active_auto_batch_filled_units = value_active_auto_batch_filled_units;
+        let mut value_active_auto_batch_order_ids_wire = Vec::with_capacity(source.active_auto_batch_order_ids.len());
+        for value_active_auto_batch_order_ids_item in source.active_auto_batch_order_ids {
+            let value_active_auto_batch_order_ids_value = value_active_auto_batch_order_ids_item.to_owned();
+            value_active_auto_batch_order_ids_wire.push(value_active_auto_batch_order_ids_value);
+        }
+        let value_active_auto_batch_order_ids = value_active_auto_batch_order_ids_wire;
+        output.active_auto_batch_order_ids = Some(value_active_auto_batch_order_ids);
+        let mut value_order_facts_wire = Vec::with_capacity(source.order_facts.len());
+        for value_order_facts_item in source.order_facts {
+            let value_order_facts_value = encode_sxb_session_presenter_order_fact(value_order_facts_item)?;
+            value_order_facts_wire.push(value_order_facts_value);
+        }
+        let value_order_facts = value_order_facts_wire;
+        output.order_facts = Some(value_order_facts);
+        let value_selected_position_has_position = source.selected_position_has_position;
+        output.selected_position_has_position = value_selected_position_has_position;
+        let value_selected_position_is_long = source.selected_position_is_long;
+        output.selected_position_is_long = value_selected_position_is_long;
+        let value_selected_position_units = source.selected_position_units;
+        output.selected_position_units = value_selected_position_units;
+        let value_selected_position_cost_minor = source.selected_position_cost_minor;
+        output.selected_position_cost_minor = value_selected_position_cost_minor;
+        let value_has_selected_position_pnl = source.has_selected_position_pnl;
+        output.has_selected_position_pnl = value_has_selected_position_pnl;
+        let value_selected_position_pnl_minor_units = source.selected_position_pnl_minor_units;
+        output.selected_position_pnl_minor_units = value_selected_position_pnl_minor_units;
+        let value_has_selected_position_roi = source.has_selected_position_roi;
+        output.has_selected_position_roi = value_has_selected_position_roi;
+        let value_selected_position_roi_ppm = source.selected_position_roi_ppm;
+        output.selected_position_roi_ppm = value_selected_position_roi_ppm;
+        let value_has_selected_position_margin = source.has_selected_position_margin;
+        output.has_selected_position_margin = value_has_selected_position_margin;
+        let value_selected_position_margin_minor_units = source.selected_position_margin_minor_units;
+        output.selected_position_margin_minor_units = value_selected_position_margin_minor_units;
+        let value_has_selected_position_leverage = source.has_selected_position_leverage;
+        output.has_selected_position_leverage = value_has_selected_position_leverage;
+        let value_selected_position_leverage_hundredths = source.selected_position_leverage_hundredths;
+        output.selected_position_leverage_hundredths = value_selected_position_leverage_hundredths;
+        let value_has_selected_position_liquidation_price = source.has_selected_position_liquidation_price;
+        output.has_selected_position_liquidation_price = value_has_selected_position_liquidation_price;
+        let value_selected_position_liquidation_price_raw = source.selected_position_liquidation_price_raw;
+        output.selected_position_liquidation_price_raw = value_selected_position_liquidation_price_raw;
+        let value_selected_position_requires_liquidation = source.selected_position_requires_liquidation;
+        output.selected_position_requires_liquidation = value_selected_position_requires_liquidation;
+        let value_selected_position_average_cost_text = source.selected_position_average_cost_text.to_owned();
+        output.selected_position_average_cost_text = Some(value_selected_position_average_cost_text);
+        let value_has_selected_position_average_entry_raw = source.has_selected_position_average_entry_raw;
+        output.has_selected_position_average_entry_raw = value_has_selected_position_average_entry_raw;
+        let value_selected_position_average_entry_raw = source.selected_position_average_entry_raw;
+        output.selected_position_average_entry_raw = value_selected_position_average_entry_raw;
+        let value_selected_margin_ratio_present = source.selected_margin_ratio_present;
+        output.selected_margin_ratio_present = value_selected_margin_ratio_present;
+        let value_selected_margin_ratio_ppm = source.selected_margin_ratio_ppm;
+        output.selected_margin_ratio_ppm = value_selected_margin_ratio_ppm;
+        let value_has_selected_take_profit = source.has_selected_take_profit;
+        output.has_selected_take_profit = value_has_selected_take_profit;
+        let value_selected_take_profit_raw = source.selected_take_profit_raw;
+        output.selected_take_profit_raw = value_selected_take_profit_raw;
+        let value_selected_take_profit_margin_return_percent_hundredths = source.selected_take_profit_margin_return_percent_hundredths;
+        output.selected_take_profit_margin_return_percent_hundredths = value_selected_take_profit_margin_return_percent_hundredths;
+        let value_has_selected_stop_loss = source.has_selected_stop_loss;
+        output.has_selected_stop_loss = value_has_selected_stop_loss;
+        let value_selected_stop_loss_raw = source.selected_stop_loss_raw;
+        output.selected_stop_loss_raw = value_selected_stop_loss_raw;
+        let value_selected_stop_loss_margin_return_percent_hundredths = source.selected_stop_loss_margin_return_percent_hundredths;
+        output.selected_stop_loss_margin_return_percent_hundredths = value_selected_stop_loss_margin_return_percent_hundredths;
+        let value_has_selected_trailing_stop = source.has_selected_trailing_stop;
+        output.has_selected_trailing_stop = value_has_selected_trailing_stop;
+        let value_selected_trailing_stop_raw = source.selected_trailing_stop_raw;
+        output.selected_trailing_stop_raw = value_selected_trailing_stop_raw;
+        let value_selected_trailing_stop_margin_return_percent_hundredths = source.selected_trailing_stop_margin_return_percent_hundredths;
+        output.selected_trailing_stop_margin_return_percent_hundredths = value_selected_trailing_stop_margin_return_percent_hundredths;
+        let value_diagnostic_active_market_count = source.diagnostic_active_market_count;
+        output.diagnostic_active_market_count = value_diagnostic_active_market_count;
+        let value_diagnostic_suspended_market_count = source.diagnostic_suspended_market_count;
+        output.diagnostic_suspended_market_count = value_diagnostic_suspended_market_count;
+        let value_diagnostic_delisting_market_count = source.diagnostic_delisting_market_count;
+        output.diagnostic_delisting_market_count = value_diagnostic_delisting_market_count;
+        let value_diagnostic_settled_market_count = source.diagnostic_settled_market_count;
+        output.diagnostic_settled_market_count = value_diagnostic_settled_market_count;
+        let value_diagnostic_other_market_count = source.diagnostic_other_market_count;
+        output.diagnostic_other_market_count = value_diagnostic_other_market_count;
         Ok(output)
     }
 

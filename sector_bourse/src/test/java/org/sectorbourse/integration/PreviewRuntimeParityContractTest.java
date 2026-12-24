@@ -268,7 +268,7 @@ class PreviewRuntimeParityContractTest {
         "account page",
         methodBody(dialog, "private ReadOnlyDataContentV1 accountPageContent("),
         "accountUnrealizedPnlSummary(snapshot)",
-        "accountPositionRows(pnlSummary)",
+        "accountPositionRows(pnlSummary, presenter)",
         "accountUnrealizedPnlSummaryText(pnlSummary)",
         "appendAccountRiskBlocks(blocks, snapshot)");
     assertContainsAll(
@@ -301,9 +301,9 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "position card",
         methodBody(dialog, "private TradingFormContentV1 positionCardContent("),
-        "activeAutoBatchOrders(snapshot, instrumentId)",
-        "snapshot.riskResult()",
-        "appendPositionExitPriceBlocks(blocks, snapshot, instrumentId, entryRaw)",
+        "presenter.activeAutoBatchCount",
+        "presenter.selectedPositionHasPosition",
+        "appendPositionExitPriceBlocks(blocks, presenter)",
         "OPTION_POSITION_EXIT_PLAN",
         "OPTION_TICKET_CANCEL_AUTO_BATCH",
         "buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)");

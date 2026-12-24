@@ -51,6 +51,7 @@ import sxb.protocol.SxbSessionMarketMarketReturnViewV1T;
 import sxb.protocol.SxbSessionMarketScreenerRowV1T;
 import sxb.protocol.SxbSessionMarketSectorAggregateViewV1T;
 import sxb.protocol.SxbSessionMarketSectorBreadthRowV1T;
+import sxb.protocol.SxbSessionPresenterOrderFactV1T;
 import sxb.protocol.SxbSessionPresenterPositionAggregateV1T;
 
 /** Rust ABI122/124 驱动的终端只读会话。 */
@@ -279,6 +280,9 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     wire.setExitPlanDistanceBps(request.exitPlanDistanceBps);
     wire.setExitPlanQuantityPercentage(request.exitPlanQuantityPercentage);
     wire.setStopTriggerDiscountBps(request.stopTriggerDiscountBps);
+    if (request.selectedOrderId != null) {
+      wire.setSelectedOrderId(request.selectedOrderId);
+    }
     ResponseEnvelopeV1T response =
         readStage(
             "OBS",
@@ -523,6 +527,29 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     }
     result.positionAggregates = Collections.unmodifiableList(aggregateList);
     result.positionAggregatesById = Collections.unmodifiableMap(aggregateMap);
+    SxbSessionPresenterOrderFactV1T[] orderFacts =
+        requireArray(source.getOrderFacts(), "orderFacts");
+    List<TradingRuntimeSessionV1.OrderFactV1> orderFactList =
+        new ArrayList<TradingRuntimeSessionV1.OrderFactV1>(orderFacts.length);
+    Map<String, TradingRuntimeSessionV1.OrderFactV1> orderFactMap =
+        new LinkedHashMap<String, TradingRuntimeSessionV1.OrderFactV1>();
+    for (SxbSessionPresenterOrderFactV1T value : orderFacts) {
+      if (value == null) {
+        throw new IllegalStateException("orderFacts contains null");
+      }
+      TradingRuntimeSessionV1.OrderFactV1 fact = new TradingRuntimeSessionV1.OrderFactV1();
+      fact.orderId = requireText(value.getOrderId(), "orderFact.orderId");
+      fact.requestedUnits = value.getRequestedUnits();
+      fact.remainingUnits = value.getRemainingUnits();
+      fact.hasFilledUnits = value.getHasFilledUnits();
+      fact.filledUnits = value.getFilledUnits();
+      if (orderFactMap.put(fact.orderId, fact) != null) {
+        throw new IllegalStateException("orderFacts contains duplicate orderId");
+      }
+      orderFactList.add(fact);
+    }
+    result.orderFacts = Collections.unmodifiableList(orderFactList);
+    result.orderFactsById = Collections.unmodifiableMap(orderFactMap);
     result.hasSelectedCleanMark = source.getHasSelectedCleanMark();
     result.selectedCleanMarkRaw = source.getSelectedCleanMarkRaw();
     result.selectedEffectiveLeverageScaled8 = source.getSelectedEffectiveLeverageScaled8();
@@ -554,6 +581,8 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     result.ticketCashReservationImpactMinorUnits =
         source.getTicketCashReservationImpactMinorUnits();
     result.ticketCashReservationTotalMinorUnits = source.getTicketCashReservationTotalMinorUnits();
+    result.ticketCashReservationShortfallMinorUnits =
+        source.getTicketCashReservationShortfallMinorUnits();
     result.hasTicketMaximumAffordableCashQuantity =
         source.getHasTicketMaximumAffordableCashQuantity();
     result.ticketMaximumAffordableCashQuantityUnits =
@@ -573,6 +602,74 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
         source.getHasTicketMarginPreviewLiquidationPrice();
     result.ticketMarginPreviewLiquidationPriceRaw =
         source.getTicketMarginPreviewLiquidationPriceRaw();
+    result.hasSelectedPreviousCleanMark = source.getHasSelectedPreviousCleanMark();
+    result.selectedPreviousCleanMarkRaw = source.getSelectedPreviousCleanMarkRaw();
+    result.hasSelectedCleanMarkDelta = source.getHasSelectedCleanMarkDelta();
+    result.selectedCleanMarkDeltaRaw = source.getSelectedCleanMarkDeltaRaw();
+    result.hasSelectedCleanMarkChangePpm = source.getHasSelectedCleanMarkChangePpm();
+    result.selectedCleanMarkChangePpm = source.getSelectedCleanMarkChangePpm();
+    result.hasSelectedSpreadRaw = source.getHasSelectedSpreadRaw();
+    result.selectedSpreadRaw = source.getSelectedSpreadRaw();
+    result.selectedActiveOrderCount =
+        nonNegativeInt(source.getSelectedActiveOrderCount(), "selectedActiveOrderCount");
+    result.selectedActiveOrderIds =
+        stringList(source.getSelectedActiveOrderIds(), "selectedActiveOrderIds");
+    result.hasSelectedOrderFilledUnits = source.getHasSelectedOrderFilledUnits();
+    result.selectedOrderFilledUnits = source.getSelectedOrderFilledUnits();
+    result.activeAutoBatchCount =
+        nonNegativeInt(source.getActiveAutoBatchCount(), "activeAutoBatchCount");
+    result.activeAutoBatchRequestedUnits = source.getActiveAutoBatchRequestedUnits();
+    result.activeAutoBatchRemainingUnits = source.getActiveAutoBatchRemainingUnits();
+    result.activeAutoBatchFilledUnits = source.getActiveAutoBatchFilledUnits();
+    result.activeAutoBatchOrderIds =
+        stringList(source.getActiveAutoBatchOrderIds(), "activeAutoBatchOrderIds");
+    result.selectedPositionHasPosition = source.getSelectedPositionHasPosition();
+    result.selectedPositionIsLong = source.getSelectedPositionIsLong();
+    result.selectedPositionUnits = source.getSelectedPositionUnits();
+    result.selectedPositionCostMinor = source.getSelectedPositionCostMinor();
+    result.hasSelectedPositionPnl = source.getHasSelectedPositionPnl();
+    result.selectedPositionPnlMinorUnits = source.getSelectedPositionPnlMinorUnits();
+    result.hasSelectedPositionRoi = source.getHasSelectedPositionRoi();
+    result.selectedPositionRoiPpm = source.getSelectedPositionRoiPpm();
+    result.hasSelectedPositionMargin = source.getHasSelectedPositionMargin();
+    result.selectedPositionMarginMinorUnits = source.getSelectedPositionMarginMinorUnits();
+    result.hasSelectedPositionLeverage = source.getHasSelectedPositionLeverage();
+    result.selectedPositionLeverageHundredths = source.getSelectedPositionLeverageHundredths();
+    result.hasSelectedPositionLiquidationPrice = source.getHasSelectedPositionLiquidationPrice();
+    result.selectedPositionLiquidationPriceRaw = source.getSelectedPositionLiquidationPriceRaw();
+    result.selectedPositionRequiresLiquidation = source.getSelectedPositionRequiresLiquidation();
+    result.selectedPositionAverageCostText =
+        source.getSelectedPositionAverageCostText() == null
+            ? "-"
+            : source.getSelectedPositionAverageCostText();
+    result.hasSelectedPositionAverageEntryRaw = source.getHasSelectedPositionAverageEntryRaw();
+    result.selectedPositionAverageEntryRaw = source.getSelectedPositionAverageEntryRaw();
+    result.selectedMarginRatioPresent = source.getSelectedMarginRatioPresent();
+    result.selectedMarginRatioPpm = source.getSelectedMarginRatioPpm();
+    result.hasSelectedTakeProfit = source.getHasSelectedTakeProfit();
+    result.selectedTakeProfitRaw = source.getSelectedTakeProfitRaw();
+    result.selectedTakeProfitMarginReturnPercentHundredths =
+        source.getSelectedTakeProfitMarginReturnPercentHundredths();
+    result.hasSelectedStopLoss = source.getHasSelectedStopLoss();
+    result.selectedStopLossRaw = source.getSelectedStopLossRaw();
+    result.selectedStopLossMarginReturnPercentHundredths =
+        source.getSelectedStopLossMarginReturnPercentHundredths();
+    result.hasSelectedTrailingStop = source.getHasSelectedTrailingStop();
+    result.selectedTrailingStopRaw = source.getSelectedTrailingStopRaw();
+    result.selectedTrailingStopMarginReturnPercentHundredths =
+        source.getSelectedTrailingStopMarginReturnPercentHundredths();
+    result.diagnosticActiveMarketCount =
+        nonNegativeInt(source.getDiagnosticActiveMarketCount(), "diagnosticActiveMarketCount");
+    result.diagnosticSuspendedMarketCount =
+        nonNegativeInt(
+            source.getDiagnosticSuspendedMarketCount(), "diagnosticSuspendedMarketCount");
+    result.diagnosticDelistingMarketCount =
+        nonNegativeInt(
+            source.getDiagnosticDelistingMarketCount(), "diagnosticDelistingMarketCount");
+    result.diagnosticSettledMarketCount =
+        nonNegativeInt(source.getDiagnosticSettledMarketCount(), "diagnosticSettledMarketCount");
+    result.diagnosticOtherMarketCount =
+        nonNegativeInt(source.getDiagnosticOtherMarketCount(), "diagnosticOtherMarketCount");
     return result;
   }
 

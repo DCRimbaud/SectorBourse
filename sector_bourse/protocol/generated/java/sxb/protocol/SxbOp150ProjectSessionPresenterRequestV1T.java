@@ -45,6 +45,7 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
   private long closeTotalUnits;
   private int closePercentage;
   private long closeStep;
+  private String selectedOrderId;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -150,6 +151,10 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
 
   public void setCloseStep(long closeStep) { this.closeStep = closeStep; }
 
+  public String getSelectedOrderId() { return selectedOrderId; }
+
+  public void setSelectedOrderId(String selectedOrderId) { this.selectedOrderId = selectedOrderId; }
+
 
   public SxbOp150ProjectSessionPresenterRequestV1T() {
     this.schemaVersion = 0L;
@@ -178,5 +183,6 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
     this.closeTotalUnits = 0L;
     this.closePercentage = 0;
     this.closeStep = 0L;
+    this.selectedOrderId = null;
   }
 }

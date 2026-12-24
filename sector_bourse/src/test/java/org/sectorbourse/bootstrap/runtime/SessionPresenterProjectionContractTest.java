@@ -31,6 +31,11 @@ class SessionPresenterProjectionContractTest {
     assertFalse(projection.hasSelectedCleanMark);
     assertFalse(projection.hasExitPlanDefaultPrice);
     assertFalse(projection.hasTicketMarginPreview);
+    assertTrue(projection.orderFacts.isEmpty());
+    assertTrue(projection.orderFactsById.isEmpty());
+    assertTrue(projection.activeAutoBatchOrderIds.isEmpty());
+    assertEquals(0L, projection.ticketCashReservationShortfallMinorUnits);
+    assertEquals(0L, projection.activeAutoBatchFilledUnits);
   }
 
   @Test
@@ -57,6 +62,30 @@ class SessionPresenterProjectionContractTest {
     assertFalse(presenter.contains("priceMoveBps"));
     assertFalse(presenter.contains("ticketMarginPreview.maxBuyQuantity"));
     assertFalse(presenter.contains("Math.multiplyExact(price.raw(), quantity)"));
+
+    String workstation =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    String layout =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationLayoutV1.java");
+    assertTrue(workstation.contains("presenter.selectedPositionHasPosition"));
+    assertTrue(workstation.contains("presenter.activeAutoBatchFilledUnits"));
+    assertTrue(workstation.contains("presenter.hasSelectedTakeProfit"));
+    assertFalse(workstation.contains("aggregatePositions("));
+    assertFalse(workstation.contains("activeAutoBatchOrders("));
+    assertFalse(workstation.contains("HOLDING_PRICE_DISPLAY_PROJECTION"));
+    assertFalse(workstation.contains("LIQUIDATION_PRICE_ESTIMATOR"));
+    assertFalse(workstation.contains("Math.multiplyExact(mark, units)"));
+    assertTrue(layout.contains("presenter.ticketCashReservationShortfallMinorUnits"));
+    assertTrue(layout.contains("presenter.ticketMarginPreviewBoundedMaxBuyUnits"));
+    assertTrue(layout.contains("presenter.orderFactsById"));
+    assertFalse(layout.contains("aggregatePositions("));
+    assertFalse(layout.contains("activeAutoBatchOrders("));
+    assertFalse(layout.contains("bidAskSpreadText("));
+    assertFalse(layout.contains("Math.addExact(units, lot.signedQuantityUnits())"));
   }
 
   private static String read(String relativePath) throws Exception {
