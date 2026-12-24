@@ -125,6 +125,9 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     Content checked = Objects.requireNonNull(content, "content");
     this.width = width;
     this.height = height;
+    UiProductionDataChainV1.bindField(this, "workspace.header");
+    UiProductionDataChainV1.bindField(this, "workspace.inspector");
+    UiProductionDataChainV1.bindField(this, "workspace.campaign_pause");
     TradingWorkstationHeaderLayoutV1 header =
         TradingWorkstationHeaderLayoutV1.resolve(width, height);
     UiTheme theme = UiTheme.defaults();
@@ -166,6 +169,7 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
               return true;
             },
             false);
+    UiProductionDataChainV1.bindControl(closeButton, "shell.close");
 
     Column timeColumn = new Column(UiStyle.of().padding(2).gap(0), clockDate, clockTime);
     Column accountColumn = new Column(UiStyle.of().padding(2).gap(0), accountLine, statusLine);

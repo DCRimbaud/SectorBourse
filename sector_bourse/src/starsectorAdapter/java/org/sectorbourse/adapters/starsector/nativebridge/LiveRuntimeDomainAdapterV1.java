@@ -6,119 +6,65 @@
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
+import static org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainTypedMappingV1.*;
+
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
-import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
-import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
-import org.sectorbourse.contracts.company.CompanyIdentityV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
-import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
-import org.sectorbourse.contracts.company.CompanyMarketOwnership;
-import org.sectorbourse.contracts.company.CompanyMarketVisibility;
-import org.sectorbourse.contracts.company.HistoryMaturity;
-import org.sectorbourse.contracts.company.InstrumentLifecycle;
-import org.sectorbourse.contracts.company.MarketExistence;
-import org.sectorbourse.contracts.company.ObservationQuality;
-import org.sectorbourse.contracts.company.OwnershipReview;
-import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
-import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
-import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
-import org.sectorbourse.contracts.ledger.AccountCode;
-import org.sectorbourse.contracts.ledger.LedgerPosting;
-import org.sectorbourse.contracts.ledger.LedgerStatus;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
-import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
-import org.sectorbourse.contracts.market.ImpactState;
-import org.sectorbourse.contracts.market.InstrumentAvailability;
-import org.sectorbourse.contracts.market.InstrumentStatus;
-import org.sectorbourse.contracts.market.LiquidityDayState;
-import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.MarginLongPreviewV1;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderCommandStatusV1;
-import org.sectorbourse.contracts.order.OrderEventV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
-import org.sectorbourse.contracts.order.OrderV2;
-import org.sectorbourse.contracts.order.ReservationKind;
-import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
-import org.sectorbourse.contracts.order.TimeInForce;
-import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.CircuitBreakerEvidenceV1;
-import org.sectorbourse.contracts.risk.CircuitBreakerModeV1;
 import org.sectorbourse.contracts.risk.MarginCapacityEntryV1;
-import org.sectorbourse.contracts.risk.StockBorrowContractStatusV1;
 import org.sectorbourse.contracts.risk.StockBorrowContractViewV1;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
-import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
-import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingKernelCommandPortV1;
-import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
-import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
-import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
-import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.FillPositionEffectV1;
 import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
-import org.sectorbourse.contracts.settlement.SettlementCashflowV1;
-import org.sectorbourse.contracts.settlement.TerminationExecutionBatchV1;
-import org.sectorbourse.contracts.settlement.TerminationExecutionPlanV1;
-import org.sectorbourse.contracts.settlement.TerminationExecutionQueueV1;
-import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
-import org.sectorbourse.contracts.settlement.TerminationPriceRecordV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementCommandV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
-import org.sectorbourse.modules.participant.ParticipantMarketContextBinaryCodecV1;
-import sxb.protocol.GeneratedLiveOperationBindingsV1;
 
 /**
  * 面向一个 live cash-stock handle 的 owner 线程 typed 领域适配器。
  *
- * <p>本适配器只持有 typed 传输核心和 owner-thread handle，并把生成 DTO 映射为既有宿主接口。
- *
- * <p>不拥有生产权威或持久化；wire 字段、fence 或响应形状漂移都在提交前 fail closed。
+ * <p>本类保留既有公开嵌套 DTO、owner-thread handle 与薄命令编排；订单、风险、市场商品、公司行动和 只读 ViewModel 映射分别委托给同包内聚适配器。
  */
 public final class LiveRuntimeDomainAdapterV1
     implements CashTradingKernelCommandPortV1, AutoCloseable {
-  /** 生成 DTO 格式或类型错误的稳定诊断。 */
   public static final String FORMAT_DIAGNOSTIC = "SXB-JAVA-LIVE-FORMAT";
 
   /** 响应包语义错误的稳定诊断。 */
@@ -145,17 +91,23 @@ public final class LiveRuntimeDomainAdapterV1
   /** 单 key committed snapshot 稳定文本的版本前缀。 */
   public static final String SINGLE_KEY_SNAPSHOT_PREFIX = "SXB1:";
 
-  private static final int MAX_OFFICIAL_CLOSE_TICKS_PER_DAY = 4_096;
-  private static final String OFFICIAL_CLOSE_POLICY_ID = "sxb-official-close-tick-median-v1";
-  private static final long OFFICIAL_CLOSE_POLICY_VERSION = 1L;
+  static final int MAX_OFFICIAL_CLOSE_TICKS_PER_DAY = 4_096;
+  static final String OFFICIAL_CLOSE_POLICY_ID = "sxb-official-close-tick-median-v1";
+  static final long OFFICIAL_CLOSE_POLICY_VERSION = 1L;
 
-  private static final int COMMODITY_ABI_SCHEMA_VERSION = 1;
+  static final int COMMODITY_ABI_SCHEMA_VERSION = 1;
 
-  private final long handleId;
-  private final Thread ownerThread;
-  private final LiveRuntimeTypedClientV1 typedCore;
-  private ObservationV1 observation;
-  private volatile boolean closed;
+  final long handleId;
+  final Thread ownerThread;
+  final LiveRuntimeTypedClientV1 typedCore;
+  ObservationV1 observation;
+  volatile boolean closed;
+
+  private final LiveRuntimeDomainOrdersV1 ordersDomain;
+  private final LiveRuntimeDomainRiskV1 riskDomain;
+  private final LiveRuntimeDomainMarketV1 marketDomain;
+  private final LiveRuntimeDomainCorporateV1 corporateDomain;
+  private final LiveRuntimeDomainReadV1 readDomain;
 
   private LiveRuntimeDomainAdapterV1(LiveRuntimeTypedClientV1 typedCore) {
     if (typedCore.handleId() <= 0L) {
@@ -165,6 +117,11 @@ public final class LiveRuntimeDomainAdapterV1
     this.handleId = typedCore.handleId();
     this.ownerThread = Thread.currentThread();
     this.observation = Objects.requireNonNull(typedCore.observation(), "observation");
+    this.ordersDomain = new LiveRuntimeDomainOrdersV1(this);
+    this.riskDomain = new LiveRuntimeDomainRiskV1(this);
+    this.marketDomain = new LiveRuntimeDomainMarketV1(this);
+    this.corporateDomain = new LiveRuntimeDomainCorporateV1(this);
+    this.readDomain = new LiveRuntimeDomainReadV1(this);
   }
 
   static LiveRuntimeDomainAdapterV1 fromTypedCore(LiveRuntimeTypedClientV1 typedCore) {
@@ -186,7 +143,7 @@ public final class LiveRuntimeDomainAdapterV1
         LiveRuntimeTypedClientV1.restore(request, diagnosticSessionHandleId));
   }
 
-  private sxb.protocol.ResponseEnvelopeV1T invokeTyped(
+  sxb.protocol.ResponseEnvelopeV1T invokeTyped(
       int operation,
       Object typedBody,
       LiveRuntimeOperationContextV1.Origin origin,
@@ -194,18 +151,6 @@ public final class LiveRuntimeDomainAdapterV1
     sxb.protocol.ResponseEnvelopeV1T response =
         typedCore.invokeRaw(operation, typedBody, origin, logicalKey);
     return response;
-  }
-
-  private static byte[] wireBytes(int[] source, String label) {
-    Objects.requireNonNull(source, label);
-    byte[] output = new byte[source.length];
-    for (int index = 0; index < source.length; index++) {
-      if (source[index] < 0 || source[index] > 255) {
-        throw new IllegalArgumentException(label + " contains a non-byte value");
-      }
-      output[index] = (byte) source[index];
-    }
-    return output;
   }
 
   /**
@@ -269,3114 +214,7 @@ public final class LiveRuntimeDomainAdapterV1
     return closed || (typedCore != null && typedCore.isClosed());
   }
 
-  @Override
-  public OrderPreviewV1 preview(OrderSubmissionCommandV1 command) {
-    return preview(command, currentSequence()).toDomainPreviewOrThrow();
-  }
-
-  /**
-   * 在不修改状态的前提下预检一个 fenced 提交。
-   *
-   * @param command 已验证订单意图
-   * @param expectedSequence 显式权威 sequence fence
-   * @return 完整强类型适配预检
-   */
-  public OrderPreviewResultV1 preview(OrderSubmissionCommandV1 command, long expectedSequence) {
-    return previewWithFinancing(command, expectedSequence, OrderFinancing.CASH);
-  }
-
-  /**
-   * 在当前权威 sequence 下预检一笔保证金多头订单。
-   *
-   * @param command 已验证的买入订单意图
-   * @return 强类型领域预览
-   */
-  public OrderPreviewV1 previewMarginLong(OrderSubmissionCommandV1 command) {
-    return previewMarginLong(command, currentSequence()).toDomainPreviewOrThrow();
-  }
-
-  /**
-   * 在显式 sequence fence 下预检一笔保证金多头订单。
-   *
-   * @param command 已验证的买入订单意图
-   * @param expectedSequence 显式权威 sequence fence
-   * @return 完整强类型适配预检
-   */
-  public OrderPreviewResultV1 previewMarginLong(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    return previewWithFinancing(command, expectedSequence, OrderFinancing.MARGIN_LONG);
-  }
-
-  /** 在当前权威 sequence 下预览一笔股票空头买入回补。 */
-  public OrderPreviewResultV1 previewCloseShort(OrderSubmissionCommandV1 command) {
-    return previewCloseShort(command, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下预览一笔股票空头买入回补。 */
-  public OrderPreviewResultV1 previewCloseShort(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    return previewWithFinancing(command, expectedSequence, OrderFinancing.CLOSE_SHORT);
-  }
-
-  /** 在当前权威 sequence 下预览一笔股票空头开仓。 */
-  public StockShortPreviewV1 previewOpenShort(OrderSubmissionCommandV1 command) {
-    return previewOpenShort(command, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下预览一笔股票空头开仓。 */
-  public StockShortPreviewV1 previewOpenShort(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    if (command.side() != OrderSide.SELL) {
-      throw new IllegalArgumentException("short preview requires SELL");
-    }
-    if (command.orderType() != OrderType.MARKET && command.orderType() != OrderType.LIMIT) {
-      throw new IllegalArgumentException("short preview accepts MARKET and LIMIT only");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp021PreviewOpenShortRequestV1T request =
-        new sxb.protocol.SxbOp021PreviewOpenShortRequestV1T();
-    request.setExpectedGeneration(command.generationId().value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCommand(typedSubmissionCommand(command));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.PREVIEW_OPEN_SHORT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "order-preview-short:"
-                + command.generationId().value()
-                + ":"
-                + command.idempotencyKey());
-    sxb.protocol.SxbOp021PreviewOpenShortResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp021(response);
-    requireTypedReadObservation(response, before, "short preview");
-    return typedShortPreview(result, command, observation);
-  }
-
-  /** 在当前权威 sequence 下提交一笔股票空头开仓委托。 */
-  public OrderResultV1 submitOpenShort(OrderSubmissionCommandV1 command) {
-    return submitOpenShort(command, currentSequence()).toDomainResultOrThrow();
-  }
-
-  /** 在显式 sequence fence 下提交一笔股票空头开仓委托。 */
-  public OrderCommandResultV1 submitOpenShort(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    if (command.side() != OrderSide.SELL) {
-      throw new IllegalArgumentException("short submit requires SELL");
-    }
-    if (command.orderType() != OrderType.MARKET && command.orderType() != OrderType.LIMIT) {
-      throw new IllegalArgumentException("short submit accepts MARKET and LIMIT only");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp022SubmitOpenShortRequestV1T request =
-        new sxb.protocol.SxbOp022SubmitOpenShortRequestV1T();
-    request.setExpectedGeneration(command.generationId().value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCommand(typedSubmissionCommand(command));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.SUBMIT_OPEN_SHORT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "order-submit-short:"
-                + command.generationId().value()
-                + ":"
-                + command.idempotencyKey());
-    sxb.protocol.SxbOp022SubmitOpenShortResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp022(response);
-    if (response.getObservation() == null) {
-      throw envelopeFailure("short submit response observation is missing");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireHandleAndObservation(next);
-    OrderCommandResultV1 mapped = typedOrderResult(result.getPayload(), next);
-    applyTypedOrderCommandObservation(
-        response, mapped, OrderOperation.SUBMIT, command, null, before, next);
-    return mapped;
-  }
-
-  private OrderPreviewResultV1 previewWithFinancing(
-      OrderSubmissionCommandV1 command, long expectedSequence, OrderFinancing financing) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    Objects.requireNonNull(financing, "financing");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbHandleSubmissionCommandDtoV1T body = typedSubmissionCommand(command);
-    sxb.protocol.ResponseEnvelopeV1T response;
-    sxb.protocol.SxbOrderPreviewResultV1T payload;
-    int operation;
-    String logicalKey;
-    switch (financing) {
-      case CASH:
-        {
-          sxb.protocol.SxbOp002PreviewRequestV1T request =
-              new sxb.protocol.SxbOp002PreviewRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          operation = sxb.protocol.LiveOperation.PREVIEW;
-          logicalKey =
-              "order-preview:" + command.generationId().value() + ":" + command.idempotencyKey();
-          response =
-              invokeTyped(
-                  operation, request, LiveRuntimeOperationContextV1.Origin.UI_CLICK, logicalKey);
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp002(response).getPayload();
-          break;
-        }
-      case MARGIN_LONG:
-        {
-          sxb.protocol.SxbOp018PreviewMarginLongRequestV1T request =
-              new sxb.protocol.SxbOp018PreviewMarginLongRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          operation = sxb.protocol.LiveOperation.PREVIEW_MARGIN_LONG;
-          logicalKey =
-              "order-preview-margin:"
-                  + command.generationId().value()
-                  + ":"
-                  + command.idempotencyKey();
-          response =
-              invokeTyped(
-                  operation, request, LiveRuntimeOperationContextV1.Origin.UI_CLICK, logicalKey);
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp018(response).getPayload();
-          break;
-        }
-      case CLOSE_SHORT:
-        {
-          sxb.protocol.SxbOp023PreviewCloseShortRequestV1T request =
-              new sxb.protocol.SxbOp023PreviewCloseShortRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          operation = sxb.protocol.LiveOperation.PREVIEW_CLOSE_SHORT;
-          logicalKey =
-              "order-preview-close-short:"
-                  + command.generationId().value()
-                  + ":"
-                  + command.idempotencyKey();
-          response =
-              invokeTyped(
-                  operation, request, LiveRuntimeOperationContextV1.Origin.UI_CLICK, logicalKey);
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp023(response).getPayload();
-          break;
-        }
-      default:
-        throw new IllegalStateException("unsupported preview financing");
-    }
-    requireTypedReadObservation(response, before, "order preview");
-    return typedPreview(
-        payload,
-        command,
-        observation,
-        financing == OrderFinancing.CASH
-            ? ReservationKind.OPEN_CASH_BUY
-            : financing == OrderFinancing.MARGIN_LONG
-                ? ReservationKind.OPEN_MARGIN_LONG
-                : ReservationKind.CLOSE_SHORT);
-  }
-
-  @Override
-  public OrderResultV1 submit(OrderSubmissionCommandV1 command) {
-    return submit(command, currentSequence()).toDomainResultOrThrow();
-  }
-
-  /**
-   * 提交一个 fenced 订单。
-   *
-   * @param command 已验证订单意图
-   * @param expectedSequence 显式权威 sequence fence
-   * @return 完整强类型适配结果
-   */
-  public OrderCommandResultV1 submit(OrderSubmissionCommandV1 command, long expectedSequence) {
-    return submitWithFinancing(command, expectedSequence, OrderFinancing.CASH);
-  }
-
-  /**
-   * 在当前权威 sequence 下提交一笔保证金多头订单。
-   *
-   * @param command 已验证的买入订单意图
-   * @return 强类型领域结果
-   */
-  public OrderResultV1 submitMarginLong(OrderSubmissionCommandV1 command) {
-    return submitMarginLong(command, currentSequence()).toDomainResultOrThrow();
-  }
-
-  /**
-   * 在显式 sequence fence 下提交一笔保证金多头订单。
-   *
-   * @param command 已验证的买入订单意图
-   * @param expectedSequence 显式权威 sequence fence
-   * @return 完整强类型适配结果
-   */
-  public OrderCommandResultV1 submitMarginLong(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    return submitWithFinancing(command, expectedSequence, OrderFinancing.MARGIN_LONG);
-  }
-
-  /** 在当前权威 sequence 下提交一笔股票空头买入回补。 */
-  public OrderResultV1 submitCloseShort(OrderSubmissionCommandV1 command) {
-    return submitCloseShort(command, currentSequence()).toDomainResultOrThrow();
-  }
-
-  /** 在显式 sequence fence 下提交一笔股票空头买入回补。 */
-  public OrderCommandResultV1 submitCloseShort(
-      OrderSubmissionCommandV1 command, long expectedSequence) {
-    return submitWithFinancing(command, expectedSequence, OrderFinancing.CLOSE_SHORT);
-  }
-
-  private OrderCommandResultV1 submitWithFinancing(
-      OrderSubmissionCommandV1 command, long expectedSequence, OrderFinancing financing) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    Objects.requireNonNull(financing, "financing");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbHandleSubmissionCommandDtoV1T body = typedSubmissionCommand(command);
-    sxb.protocol.ResponseEnvelopeV1T response;
-    sxb.protocol.SxbOrderCommandResultV1T payload;
-    switch (financing) {
-      case CASH:
-        {
-          sxb.protocol.SxbOp003SubmitRequestV1T request =
-              new sxb.protocol.SxbOp003SubmitRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          response =
-              invokeTyped(
-                  sxb.protocol.LiveOperation.SUBMIT,
-                  request,
-                  LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-                  "order-submit:"
-                      + command.generationId().value()
-                      + ":"
-                      + command.idempotencyKey());
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp003(response).getPayload();
-          break;
-        }
-      case MARGIN_LONG:
-        {
-          sxb.protocol.SxbOp019SubmitMarginLongRequestV1T request =
-              new sxb.protocol.SxbOp019SubmitMarginLongRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          response =
-              invokeTyped(
-                  sxb.protocol.LiveOperation.SUBMIT_MARGIN_LONG,
-                  request,
-                  LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-                  "order-submit-margin:"
-                      + command.generationId().value()
-                      + ":"
-                      + command.idempotencyKey());
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp019(response).getPayload();
-          break;
-        }
-      case CLOSE_SHORT:
-        {
-          sxb.protocol.SxbOp024SubmitCloseShortRequestV1T request =
-              new sxb.protocol.SxbOp024SubmitCloseShortRequestV1T();
-          request.setExpectedGeneration(command.generationId().value());
-          request.setExpectedSequence(expectedSequence);
-          request.setCommand(body);
-          response =
-              invokeTyped(
-                  sxb.protocol.LiveOperation.SUBMIT_CLOSE_SHORT,
-                  request,
-                  LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-                  "order-submit-close-short:"
-                      + command.generationId().value()
-                      + ":"
-                      + command.idempotencyKey());
-          payload = GeneratedLiveOperationBindingsV1.requireResultOp024(response).getPayload();
-          break;
-        }
-      default:
-        throw new IllegalStateException("unsupported submit financing");
-    }
-    if (response.getObservation() == null) {
-      throw envelopeFailure("order submit response observation is missing");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireHandleAndObservation(next);
-    OrderCommandResultV1 mapped = typedOrderResult(payload, next);
-    applyTypedOrderCommandObservation(
-        response, mapped, OrderOperation.SUBMIT, command, null, before, next);
-    return mapped;
-  }
-
-  @Override
-  public OrderResultV1 cancel(OrderCancelCommandV1 command) {
-    return cancel(command, currentSequence()).toDomainResultOrThrow();
-  }
-
-  /**
-   * 撤销或过期一个 fenced 订单。
-   *
-   * @param command 已验证终止命令
-   * @param expectedSequence 显式权威 sequence fence
-   * @return 完整强类型适配结果
-   */
-  public OrderCommandResultV1 cancel(OrderCancelCommandV1 command, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp004CancelRequestV1T request = new sxb.protocol.SxbOp004CancelRequestV1T();
-    request.setExpectedGeneration(command.generationId().value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCommand(typedCancelCommand(command));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.CANCEL,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "order-cancel:" + command.generationId().value() + ":" + command.idempotencyKey());
-    if (response.getObservation() == null) {
-      throw envelopeFailure("order cancel response observation is missing");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireHandleAndObservation(next);
-    OrderCommandResultV1 mapped =
-        typedOrderResult(
-            GeneratedLiveOperationBindingsV1.requireResultOp004(response).getPayload(), next);
-    applyTypedOrderCommandObservation(
-        response, mapped, OrderOperation.CANCEL, null, command, before, next);
-    return mapped;
-  }
-
-  /** 在当前权威 sequence 下召回借券合同。 */
-  public BorrowRecallResultV1 recallBorrow(
-      String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
-    return recallBorrow(accountId, borrowId, recallTick, buyInWindowTicks, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下召回借券合同。 */
-  public BorrowRecallResultV1 recallBorrow(
-      String accountId,
-      String borrowId,
-      long recallTick,
-      long buyInWindowTicks,
-      long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    String account = requireText(accountId, "accountId");
-    String borrow = requireText(borrowId, "borrowId");
-    requireNonNegative(recallTick, "recallTick");
-    if (buyInWindowTicks <= 0L) {
-      throw new IllegalArgumentException("buyInWindowTicks must be positive");
-    }
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp025RecallBorrowRequestV1T request =
-        new sxb.protocol.SxbOp025RecallBorrowRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(account);
-    request.setBorrowId(borrow);
-    request.setRecallTick(recallTick);
-    request.setBuyInWindowTicks(buyInWindowTicks);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.RECALL_BORROW,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "borrow-recall:" + account + ":" + borrow + ":" + recallTick);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.APPLIED && status != sxb.protocol.LiveStatus.REPLAYED) {
-      throw envelopeFailure("recallBorrow returned an unsupported status");
-    }
-    sxb.protocol.SxbOp025RecallBorrowResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp025(response);
-    long deadline = requireTypedNonNegative(result.getBuyInDeadlineTick(), "buyInDeadlineTick");
-    if (result.getRecallTick() != recallTick
-        || requireTypedNonNegative(result.getRecallTick(), "recallTick") != recallTick
-        || deadline < recallTick) {
-      throw envelopeFailure("borrow recall result does not match its request");
-    }
-    ObservationV1 next =
-        typedMutationObservation(
-            response, before, status == sxb.protocol.LiveStatus.APPLIED, false, "recallBorrow");
-    observation = next;
-    return new BorrowRecallResultV1(
-        next,
-        status == sxb.protocol.LiveStatus.APPLIED
-            ? MutationStatusV1.APPLIED
-            : MutationStatusV1.REPLAYED,
-        recallTick,
-        deadline);
-  }
-
-  /** 在当前权威 sequence 下执行强制买券。 */
-  public BuyInResultV1 executeBuyIn(
-      String accountId, String borrowId, String evidenceHash, long executionTick) {
-    return executeBuyIn(accountId, borrowId, evidenceHash, executionTick, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下执行强制买券。 */
-  public BuyInResultV1 executeBuyIn(
-      String accountId,
-      String borrowId,
-      String evidenceHash,
-      long executionTick,
-      long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    String account = requireText(accountId, "accountId");
-    String borrow = requireText(borrowId, "borrowId");
-    String evidence = requireSha256Text(evidenceHash, "evidenceHash");
-    requireNonNegative(executionTick, "executionTick");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp026ExecuteBuyInRequestV1T request =
-        new sxb.protocol.SxbOp026ExecuteBuyInRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(account);
-    request.setBorrowId(borrow);
-    request.setEvidenceHash(evidence);
-    request.setExecutionTick(executionTick);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.EXECUTE_BUY_IN,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "buy-in:" + account + ":" + borrow + ":" + executionTick);
-    if (response.getStatus() != sxb.protocol.LiveStatus.APPLIED) {
-      throw envelopeFailure("executeBuyIn returned an unsupported status");
-    }
-    sxb.protocol.SxbOp026ExecuteBuyInResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp026(response);
-    String transactionId = requireTypedText(result.getTransactionId(), "transactionId");
-    ObservationV1 next = typedMutationObservation(response, before, true, false, "executeBuyIn");
-    observation = next;
-    return new BuyInResultV1(next, transactionId);
-  }
-
-  /** 在当前权威 sequence 下为一个活动借券合同计提当前游戏日费用。 */
-  public BorrowFeeAccrualResultV1 accrueBorrowFee(String accountId, String borrowId, long gameDay) {
-    return accrueBorrowFee(accountId, borrowId, gameDay, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下为一个活动借券合同计提当前游戏日费用。 */
-  public BorrowFeeAccrualResultV1 accrueBorrowFee(
-      String accountId, String borrowId, long gameDay, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    String account = requireText(accountId, "accountId");
-    String borrow = requireText(borrowId, "borrowId");
-    requireNonNegative(gameDay, "gameDay");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp027AccrueBorrowFeeRequestV1T request =
-        new sxb.protocol.SxbOp027AccrueBorrowFeeRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(account);
-    request.setBorrowId(borrow);
-    request.setGameDay(gameDay);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.ACCRUE_BORROW_FEE,
-            request,
-            LiveRuntimeOperationContextV1.Origin.TICK,
-            "borrow-fee:" + account + ":" + borrow + ":" + gameDay);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.APPLIED && status != sxb.protocol.LiveStatus.REPLAYED) {
-      throw envelopeFailure("accrueBorrowFee returned an unsupported status");
-    }
-    sxb.protocol.SxbOp027AccrueBorrowFeeResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp027(response);
-    String returnedAccount = requireTypedText(result.getAccountId(), "accountId");
-    String returnedBorrow = requireTypedText(result.getBorrowId(), "borrowId");
-    long returnedDay = requireTypedNonNegative(result.getGameDay(), "gameDay");
-    long quantityUnits = result.getQuantityUnits();
-    long riskMarkRaw = result.getRiskMarkRaw();
-    long dailyFeeRateBps = requireTypedNonNegative(result.getDailyFeeRateBps(), "dailyFeeRateBps");
-    long feeMinorUnits = requireTypedNonNegative(result.getFeeMinorUnits(), "feeMinorUnits");
-    long totalAccrued =
-        requireTypedNonNegative(result.getTotalAccruedFeeMinorUnits(), "totalAccruedFeeMinorUnits");
-    if (!returnedAccount.equals(account)
-        || !returnedBorrow.equals(borrow)
-        || returnedDay != gameDay
-        || quantityUnits <= 0L
-        || riskMarkRaw <= 0L
-        || totalAccrued < feeMinorUnits) {
-      throw envelopeFailure("borrow fee accrual result does not match its request");
-    }
-    ObservationV1 next =
-        typedMutationObservation(
-            response, before, status == sxb.protocol.LiveStatus.APPLIED, false, "accrueBorrowFee");
-    observation = next;
-    return new BorrowFeeAccrualResultV1(
-        next,
-        status == sxb.protocol.LiveStatus.APPLIED
-            ? MutationStatusV1.APPLIED
-            : MutationStatusV1.REPLAYED,
-        returnedAccount,
-        returnedBorrow,
-        returnedDay,
-        quantityUnits,
-        riskMarkRaw,
-        dailyFeeRateBps,
-        feeMinorUnits,
-        totalAccrued);
-  }
-
-  /** 在当前权威 sequence 下使用自由现金偿还无担保债务。 */
-  public DebtRepaymentResultV1 repayDebt(String accountId, Money amount, String idempotencyKey) {
-    return repayDebt(accountId, amount, idempotencyKey, currentSequence());
-  }
-
-  /** 在显式 sequence fence 下使用自由现金偿还无担保债务。 */
-  public DebtRepaymentResultV1 repayDebt(
-      String accountId, Money amount, String idempotencyKey, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    String account = requireText(accountId, "accountId");
-    Objects.requireNonNull(amount, "amount");
-    if (amount.isNegative() || amount.isZero()) {
-      throw new IllegalArgumentException("amount must be positive");
-    }
-    String key = requireText(idempotencyKey, "idempotencyKey");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp028RepayDebtRequestV1T request =
-        new sxb.protocol.SxbOp028RepayDebtRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(account);
-    request.setAmountMinorUnits(amount.minorUnits());
-    request.setIdempotencyKey(key);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.REPAY_DEBT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-            "repay-debt:" + account + ":" + key);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.APPLIED && status != sxb.protocol.LiveStatus.REPLAYED) {
-      throw envelopeFailure("repayDebt returned an unsupported status");
-    }
-    sxb.protocol.SxbOp028RepayDebtResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp028(response);
-    String transactionId = requireTypedText(result.getTransactionId(), "transactionId");
-    long repaid = result.getAmountMinorUnits();
-    long outstanding =
-        requireTypedNonNegative(result.getOutstandingDebtMinorUnits(), "outstandingDebtMinorUnits");
-    long cashFree = requireTypedNonNegative(result.getCashFreeMinorUnits(), "cashFreeMinorUnits");
-    if (repaid != amount.minorUnits()) {
-      throw envelopeFailure("debt repayment result amount differs");
-    }
-    ObservationV1 next =
-        typedMutationObservation(
-            response, before, status == sxb.protocol.LiveStatus.APPLIED, false, "repayDebt");
-    observation = next;
-    return new DebtRepaymentResultV1(
-        next,
-        status == sxb.protocol.LiveStatus.APPLIED
-            ? MutationStatusV1.APPLIED
-            : MutationStatusV1.REPLAYED,
-        transactionId,
-        amount,
-        Money.ofMinorUnits(outstanding),
-        Money.ofMinorUnits(cashFree));
-  }
-
-  /**
-   * 在显式 sequence fence 下安装或替换 canonical 产品目录。
-   *
-   * @param catalogSnapshot Rust 版本化二进制产品目录快照
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 已安装或未变化的强类型结果
-   */
-  public ProductCatalogMutationResultV1 installProductCatalog(
-      byte[] catalogSnapshot, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(catalogSnapshot, "catalogSnapshot");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp029InstallProductCatalogRequestV1T request =
-        new sxb.protocol.SxbOp029InstallProductCatalogRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCatalogSnapshot(toUnsignedInts(catalogSnapshot));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.INSTALL_PRODUCT_CATALOG,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-catalog-install:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbProductCatalogMutationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp029(response).getPayload();
-    return typedCatalogMutation(
-        response,
-        payload,
-        before,
-        expectedSequence,
-        sxb.protocol.LiveStatus.PRODUCT_CATALOG_INSTALLED,
-        sxb.protocol.LiveStatus.UNCHANGED);
-  }
-
-  /** 以生成 typed ABI031 请求提交主线程产品目录观察。 */
-  public ProductCatalogMutationResultV1 observeProductCatalog(
-      sxb.protocol.SxbOp031ObserveProductCatalogRequestV1T request, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(request, "request");
-    ObservationV1 before = observation;
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.OBSERVE_PRODUCT_CATALOG,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-catalog-observe:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbProductCatalogMutationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp031(response).getPayload();
-    return typedCatalogMutation(
-        response,
-        payload,
-        before,
-        expectedSequence,
-        sxb.protocol.LiveStatus.PRODUCT_CATALOG_UPDATED,
-        sxb.protocol.LiveStatus.UNCHANGED);
-  }
-
-  /** 以生成 typed ABI032 请求替换产品目录全部指数定义。 */
-  public ProductCatalogMutationResultV1 replaceProductIndices(
-      sxb.protocol.SxbOp032ReplaceProductIndicesRequestV1T request, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(request, "request");
-    ObservationV1 before = observation;
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.REPLACE_PRODUCT_INDICES,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-indices-replace:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbProductCatalogMutationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp032(response).getPayload();
-    return typedCatalogMutation(
-        response,
-        payload,
-        before,
-        expectedSequence,
-        sxb.protocol.LiveStatus.PRODUCT_INDICES_REPLACED,
-        sxb.protocol.LiveStatus.UNCHANGED);
-  }
-
-  /**
-   * 读取当前商品主力合约派生视图，不推进 sequence。
-   *
-   * @param policy 强类型商品合约周期策略
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 产品目录存在时的强类型当前合约视图
-   */
-  public Optional<CurrentCommodityContractsViewV1> readCurrentCommodityContracts(
-      sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T policy, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(policy, "policy");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp033ReadCurrentCommodityContractsRequestV1T request =
-        new sxb.protocol.SxbOp033ReadCurrentCommodityContractsRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setGameDay(before.dayId);
-    request.setPolicy(policy);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_CURRENT_COMMODITY_CONTRACTS,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "commodity-contracts:" + before.generation.value() + ":" + expectedSequence);
-    requireTypedReadObservation(response, before, "current commodity contracts");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_PRODUCT_CATALOG) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.PRODUCT_CONTRACTS) {
-      throw envelopeFailure("current commodity contracts returned an unsupported status");
-    }
-    sxb.protocol.SxbCurrentCommodityContractsResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp033(response).getPayload();
-    if (result == null) {
-      throw envelopeFailure("current commodity contracts payload is missing");
-    }
-    return Optional.of(
-        new CurrentCommodityContractsViewV1(
-            observation,
-            requireTypedSha256(result.getCatalogStateHash(), "catalogStateHash"),
-            typedCommodityContracts(result.getContracts())));
-  }
-
-  /**
-   * 读取同一 handle 上当前已提交 product catalog 与 commodity quotes，形成后续商品命令的
-   * generation/sequence/day/tick/state-hash 引用。该引用不包含快照正文，不推进 sequence。
-   *
-   * @return 当前商品市场证据引用
-   */
-  public CommodityMarketReferenceV1 commodityMarketReference() {
-    requireOwnerThread();
-    requireOpen();
-    long expectedSequence = observation.sequence;
-    ProductCatalogViewV1 catalog =
-        readProductCatalog(expectedSequence)
-            .orElseThrow(() -> envelopeFailure("commodity product catalog is unavailable"));
-    ProductQuotesViewV1 quotes =
-        readProductQuotes(expectedSequence)
-            .orElseThrow(() -> envelopeFailure("commodity quote state is unavailable"));
-    if (!observation.equals(catalog.observation()) || !observation.equals(quotes.observation())) {
-      throw stateFenceFailure("commodity market reads crossed the authority observation");
-    }
-    return new CommodityMarketReferenceV1(
-        observation, catalog.catalogStateHash(), quotes.quoteStateHash());
-  }
-
-  /** 预览商品 LONG 开仓，不修改 book、账本或 sequence。 */
-  public CommodityTradePreviewV1 previewCommodityOpen(
-      String accountId,
-      String sourceModId,
-      String commodityId,
-      long quantityUnits,
-      CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp045PreviewCommodityOrderRequestV1T request =
-        new sxb.protocol.SxbOp045PreviewCommodityOrderRequestV1T();
-    setCommodityPreviewFence(request, market, before);
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setAction(sxb.protocol.SxbEnumCommoditiesCommodityOrderActionDtoV1.Open);
-    request.setSide(sxb.protocol.SxbEnumCommoditiesCommoditySideDtoV1.Long);
-    request.setQuantityUnits(requirePositive(quantityUnits, "quantityUnits"));
-    request.setCommodityKey(typedCommodityKey(sourceModId, commodityId));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.PREVIEW_COMMODITY_ORDER,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "commodity-preview-open:"
-                + before.generation.value()
-                + ":"
-                + accountId
-                + ":"
-                + commodityId
-                + ":"
-                + quantityUnits);
-    if (response.getStatus() != sxb.protocol.LiveStatus.COMMODITY_ORDER_PREVIEWED) {
-      throw envelopeFailure("commodity preview returned an unsupported status");
-    }
-    requireTypedReadObservation(response, before, "commodity preview");
-    sxb.protocol.SxbCommodityTradePreviewResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp045(response).getPayload();
-    return typedCommodityTradePreview(before, payload, CommodityCashflowKindV1.OPEN);
-  }
-
-  /** 预览商品 LONG FIFO 平仓，不修改 book、账本或 sequence。 */
-  public CommodityTradePreviewV1 previewCommodityClose(
-      String accountId,
-      String contractInstrumentId,
-      long quantityUnits,
-      CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp045PreviewCommodityOrderRequestV1T request =
-        new sxb.protocol.SxbOp045PreviewCommodityOrderRequestV1T();
-    setCommodityPreviewFence(request, market, before);
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setAction(sxb.protocol.SxbEnumCommoditiesCommodityOrderActionDtoV1.Close);
-    request.setSide(sxb.protocol.SxbEnumCommoditiesCommoditySideDtoV1.Long);
-    request.setQuantityUnits(requirePositive(quantityUnits, "quantityUnits"));
-    request.setContractInstrumentId(
-        requireVisibleText(contractInstrumentId, "contractInstrumentId", 160));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.PREVIEW_COMMODITY_ORDER,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "commodity-preview-close:"
-                + before.generation.value()
-                + ":"
-                + accountId
-                + ":"
-                + contractInstrumentId
-                + ":"
-                + quantityUnits);
-    if (response.getStatus() != sxb.protocol.LiveStatus.COMMODITY_ORDER_PREVIEWED) {
-      throw envelopeFailure("commodity preview returned an unsupported status");
-    }
-    requireTypedReadObservation(response, before, "commodity preview");
-    sxb.protocol.SxbCommodityTradePreviewResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp045(response).getPayload();
-    return typedCommodityTradePreview(before, payload, CommodityCashflowKindV1.CLOSE);
-  }
-
-  /** 提交商品 LONG 全额现金开仓。 */
-  public CommodityTradeResultV1 openCommodityPosition(
-      String requestId,
-      String accountId,
-      String sourceModId,
-      String commodityId,
-      long quantityUnits,
-      CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp046OpenCommodityPositionRequestV1T request =
-        new sxb.protocol.SxbOp046OpenCommodityPositionRequestV1T();
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setExpectedDayId(before.dayId);
-    request.setExpectedTick(before.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-    request.setRequestId(requireVisibleText(requestId, "requestId", 128));
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setCommodityKey(typedCommodityKey(sourceModId, commodityId));
-    request.setSide(sxb.protocol.SxbEnumCommoditiesCommoditySideDtoV1.Long);
-    request.setQuantityUnits(requirePositive(quantityUnits, "quantityUnits"));
-    try {
-      sxb.protocol.ResponseEnvelopeV1T response =
-          invokeTyped(
-              sxb.protocol.LiveOperation.OPEN_COMMODITY_POSITION,
-              request,
-              LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-              "commodity-open:" + before.generation.value() + ":" + request.getRequestId());
-      boolean applied = response.getStatus() == sxb.protocol.LiveStatus.COMMODITY_POSITION_OPENED;
-      if (!applied && response.getStatus() != sxb.protocol.LiveStatus.REPLAYED) {
-        throw envelopeFailure("commodity open returned an unsupported status");
-      }
-      ObservationV1 next =
-          typedMutationObservation(response, before, applied, false, "openCommodityPosition");
-      observation = next;
-      CommodityTradeResultV1 result =
-          typedCommodityTradeResult(
-              next,
-              GeneratedLiveOperationBindingsV1.requireResultOp046(response).getPayload(),
-              CommodityCashflowKindV1.OPEN);
-      if ((applied && result.status() != MutationStatusV1.APPLIED)
-          || (!applied && result.status() != MutationStatusV1.REPLAYED)) {
-        throw envelopeFailure("commodity open result status differs from envelope");
-      }
-      return result;
-    } catch (RuntimeException failure) {
-      resynchronizeCommodityMutation(failure);
-      throw failure;
-    }
-  }
-
-  /** 提交商品 LONG FIFO 平仓。 */
-  public CommodityTradeResultV1 closeCommodityPosition(
-      String requestId,
-      String accountId,
-      String contractInstrumentId,
-      long quantityUnits,
-      CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp047CloseCommodityPositionRequestV1T request =
-        new sxb.protocol.SxbOp047CloseCommodityPositionRequestV1T();
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setExpectedDayId(before.dayId);
-    request.setExpectedTick(before.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-    request.setRequestId(requireVisibleText(requestId, "requestId", 128));
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setContractInstrumentId(
-        requireVisibleText(contractInstrumentId, "contractInstrumentId", 160));
-    request.setSide(sxb.protocol.SxbEnumCommoditiesCommoditySideDtoV1.Long);
-    request.setQuantityUnits(requirePositive(quantityUnits, "quantityUnits"));
-    try {
-      sxb.protocol.ResponseEnvelopeV1T response =
-          invokeTyped(
-              sxb.protocol.LiveOperation.CLOSE_COMMODITY_POSITION,
-              request,
-              LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-              "commodity-close:" + before.generation.value() + ":" + request.getRequestId());
-      boolean applied = response.getStatus() == sxb.protocol.LiveStatus.COMMODITY_POSITION_CLOSED;
-      if (!applied && response.getStatus() != sxb.protocol.LiveStatus.REPLAYED) {
-        throw envelopeFailure("commodity close returned an unsupported status");
-      }
-      ObservationV1 next =
-          typedMutationObservation(response, before, applied, false, "closeCommodityPosition");
-      observation = next;
-      CommodityTradeResultV1 result =
-          typedCommodityTradeResult(
-              next,
-              GeneratedLiveOperationBindingsV1.requireResultOp047(response).getPayload(),
-              CommodityCashflowKindV1.CLOSE);
-      if ((applied && result.status() != MutationStatusV1.APPLIED)
-          || (!applied && result.status() != MutationStatusV1.REPLAYED)) {
-        throw envelopeFailure("commodity close result status differs from envelope");
-      }
-      return result;
-    } catch (RuntimeException failure) {
-      resynchronizeCommodityMutation(failure);
-      throw failure;
-    }
-  }
-
-  /** 使用 handle 当前认证报价标记一组已持有商品合约。 */
-  public CommodityMarkResultV1 markCommodityContracts(
-      List<String> contractInstrumentIds, CommodityMarketReferenceV1 market) {
-    Objects.requireNonNull(contractInstrumentIds, "contractInstrumentIds");
-    if (contractInstrumentIds.isEmpty()) {
-      throw new IllegalArgumentException("contractInstrumentIds count is invalid");
-    }
-    List<String> encodedIds = new ArrayList<String>(contractInstrumentIds.size());
-    for (String contractInstrumentId : contractInstrumentIds) {
-      encodedIds.add(requireVisibleText(contractInstrumentId, "contractInstrumentId", 160));
-    }
-    requireSortedUniqueText(encodedIds, "contractInstrumentIds", 160);
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp048MarkCommodityContractsRequestV1T request =
-        new sxb.protocol.SxbOp048MarkCommodityContractsRequestV1T();
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setExpectedDayId(before.dayId);
-    request.setExpectedTick(before.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-    request.setContractInstrumentIds(encodedIds.toArray(new String[0]));
-    try {
-      sxb.protocol.ResponseEnvelopeV1T response =
-          invokeTyped(
-              sxb.protocol.LiveOperation.MARK_COMMODITY_CONTRACTS,
-              request,
-              LiveRuntimeOperationContextV1.Origin.SETTLEMENT,
-              "commodity-mark:"
-                  + before.generation.value()
-                  + ":"
-                  + encodedIds.get(0)
-                  + ":"
-                  + encodedIds.size());
-      boolean applied = response.getStatus() == sxb.protocol.LiveStatus.COMMODITY_CONTRACTS_MARKED;
-      if (!applied && response.getStatus() != sxb.protocol.LiveStatus.REPLAYED) {
-        throw envelopeFailure("commodity mark returned an unsupported status");
-      }
-      ObservationV1 next =
-          typedMutationObservation(response, before, applied, false, "markCommodityContracts");
-      observation = next;
-      sxb.protocol.SxbCommodityMarkResultV1T payload =
-          GeneratedLiveOperationBindingsV1.requireResultOp048(response).getPayload();
-      if (payload == null || payload.getSchemaVersion() != COMMODITY_ABI_SCHEMA_VERSION) {
-        throw envelopeFailure("commodity mark result schema is unsupported");
-      }
-      MutationStatusV1 mappedStatus =
-          enumValue(
-              MutationStatusV1.class,
-              requireTypedText(payload.getStatus(), "status"),
-              "commodity mark status");
-      if ((applied && mappedStatus != MutationStatusV1.APPLIED)
-          || (!applied && mappedStatus != MutationStatusV1.REPLAYED)) {
-        throw envelopeFailure("commodity mark result status differs from envelope");
-      }
-      List<String> ids =
-          typedStringList(payload.getContractInstrumentIds(), "contractInstrumentIds", 160);
-      requireSortedUniqueText(ids, "contractInstrumentIds", 160);
-      return new CommodityMarkResultV1(next, mappedStatus, ids);
-    } catch (RuntimeException failure) {
-      resynchronizeCommodityMutation(failure);
-      throw failure;
-    }
-  }
-
-  /** 使用 handle 当前认证最终报价结算一个到期商品合约的全部账户。 */
-  public CommodityExpiryResultV1 settleCommodityExpiry(
-      String requestId, String contractInstrumentId, CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp049SettleCommodityExpiryRequestV1T request =
-        new sxb.protocol.SxbOp049SettleCommodityExpiryRequestV1T();
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setExpectedDayId(before.dayId);
-    request.setExpectedTick(before.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-    request.setRequestId(requireVisibleText(requestId, "requestId", 128));
-    request.setContractInstrumentId(
-        requireVisibleText(contractInstrumentId, "contractInstrumentId", 160));
-    try {
-      sxb.protocol.ResponseEnvelopeV1T response =
-          invokeTyped(
-              sxb.protocol.LiveOperation.SETTLE_COMMODITY_EXPIRY,
-              request,
-              LiveRuntimeOperationContextV1.Origin.SETTLEMENT,
-              "commodity-expiry:" + before.generation.value() + ":" + request.getRequestId());
-      boolean applied = response.getStatus() == sxb.protocol.LiveStatus.COMMODITY_EXPIRY_SETTLED;
-      if (!applied && response.getStatus() != sxb.protocol.LiveStatus.REPLAYED) {
-        throw envelopeFailure("commodity expiry returned an unsupported status");
-      }
-      ObservationV1 next =
-          typedMutationObservation(response, before, applied, false, "settleCommodityExpiry");
-      observation = next;
-      sxb.protocol.SxbCommodityExpiryResultV1T payload =
-          GeneratedLiveOperationBindingsV1.requireResultOp049(response).getPayload();
-      if (payload == null || payload.getSchemaVersion() != COMMODITY_ABI_SCHEMA_VERSION) {
-        throw envelopeFailure("commodity expiry result schema is unsupported");
-      }
-      MutationStatusV1 mappedStatus =
-          enumValue(
-              MutationStatusV1.class,
-              requireTypedText(payload.getStatus(), "status"),
-              "commodity expiry status");
-      if ((applied && mappedStatus != MutationStatusV1.APPLIED)
-          || (!applied && mappedStatus != MutationStatusV1.REPLAYED)) {
-        throw envelopeFailure("commodity expiry result status differs from envelope");
-      }
-      sxb.protocol.SxbCommodityExpirySettlementV1T[] encoded = payload.getSettlements();
-      if (encoded == null || encoded.length == 0) {
-        throw envelopeFailure("commodity expiry settlement count is invalid");
-      }
-      List<CommodityExpirySettlementV1> settlements =
-          new ArrayList<CommodityExpirySettlementV1>(encoded.length);
-      String previousAccount = null;
-      for (sxb.protocol.SxbCommodityExpirySettlementV1T value : encoded) {
-        CommodityExpirySettlementV1 settlement = typedCommodityExpirySettlement(value);
-        if (previousAccount != null && previousAccount.compareTo(settlement.accountId()) >= 0) {
-          throw envelopeFailure("commodity expiry settlements are not sorted");
-        }
-        previousAccount = settlement.accountId();
-        settlements.add(settlement);
-      }
-      return new CommodityExpiryResultV1(next, mappedStatus, settlements);
-    } catch (RuntimeException failure) {
-      resynchronizeCommodityMutation(failure);
-      throw failure;
-    }
-  }
-
-  /** 读取商品持仓、到期记录和公开 mark；不推进 sequence。 */
-  public CommodityBookViewV1 readCommodityBook(
-      String accountId, String contractInstrumentId, CommodityMarketReferenceV1 market) {
-    requireCommodityMarketReference(market);
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp050ReadCommodityBookRequestV1T request =
-        new sxb.protocol.SxbOp050ReadCommodityBookRequestV1T();
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setExpectedDayId(before.dayId);
-    request.setExpectedTick(before.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-    if (accountId != null) {
-      request.setAccountId(requireText(accountId, "accountId"));
-    }
-    if (contractInstrumentId != null) {
-      request.setContractInstrumentId(
-          requireVisibleText(contractInstrumentId, "contractInstrumentId", 160));
-    }
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_COMMODITY_BOOK,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "commodity-book:"
-                + before.generation.value()
-                + ":"
-                + (accountId == null ? "" : accountId)
-                + ":"
-                + (contractInstrumentId == null ? "" : contractInstrumentId));
-    if (response.getStatus() != sxb.protocol.LiveStatus.COMMODITY_BOOK) {
-      throw envelopeFailure("commodity book returned an unsupported status");
-    }
-    requireTypedReadObservation(response, before, "commodity book");
-    return typedCommodityBook(
-        before, GeneratedLiveOperationBindingsV1.requireResultOp050(response).getPayload());
-  }
-
-  /** 以生成 typed ABI034 请求提交主线程商品公开报价观测。 */
-  public ProductQuoteMutationResultV1 observeProductQuotes(
-      sxb.protocol.SxbOp034ObserveProductQuotesRequestV1T request, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(request, "request");
-    ObservationV1 before = observation;
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.OBSERVE_PRODUCT_QUOTES,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-quotes-observe:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbProductQuoteMutationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp034(response).getPayload();
-    return typedQuoteMutation(
-        response,
-        payload,
-        before,
-        expectedSequence,
-        sxb.protocol.LiveStatus.PRODUCT_QUOTES_UPDATED,
-        sxb.protocol.LiveStatus.UNCHANGED);
-  }
-
-  /** 从版本化二进制快照安装商品报价，catalog 哈希保持显式绑定。 */
-  public ProductQuoteMutationResultV1 installProductQuotes(
-      byte[] quoteSnapshot, String catalogStateHash, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(quoteSnapshot, "quoteSnapshot");
-    String catalogHash = requireSha256Text(catalogStateHash, "catalogStateHash");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp036InstallProductQuotesRequestV1T request =
-        new sxb.protocol.SxbOp036InstallProductQuotesRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCatalogStateHash(catalogHash);
-    request.setQuoteSnapshot(toUnsignedInts(quoteSnapshot));
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.INSTALL_PRODUCT_QUOTES,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-quotes-install:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbProductQuoteMutationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp036(response).getPayload();
-    return typedQuoteMutation(
-        response,
-        payload,
-        before,
-        expectedSequence,
-        sxb.protocol.LiveStatus.PRODUCT_QUOTES_INSTALLED,
-        sxb.protocol.LiveStatus.UNCHANGED);
-  }
-
-  /**
-   * 读取全部商品最新报价，不推进 sequence。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 报价状态存在时的强类型视图
-   */
-  public Optional<ProductQuotesViewV1> readProductQuotes(long expectedSequence) {
-    return readProductQuotes(null, null, 0, expectedSequence);
-  }
-
-  /**
-   * 读取单个商品最新报价和指定数量的日线尾部。
-   *
-   * @param sourceModId 商品来源 Mod
-   * @param commodityId 来源内商品 ID
-   * @param historyDays 返回的最近日线数量，范围 0 到 8192
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 报价状态存在时的强类型视图
-   */
-  public Optional<ProductQuotesViewV1> readProductQuotes(
-      String sourceModId, String commodityId, int historyDays, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    if ((sourceModId == null) != (commodityId == null)) {
-      throw new IllegalArgumentException("product quote key must be present in both fields");
-    }
-    if (historyDays < 0 || historyDays > 8192) {
-      throw new IllegalArgumentException("historyDays must be between 0 and 8192");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp035ReadProductQuotesRequestV1T request =
-        new sxb.protocol.SxbOp035ReadProductQuotesRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    if (sourceModId != null) {
-      sxb.protocol.SxbProductQuotesCommodityKeyDtoV1T key =
-          new sxb.protocol.SxbProductQuotesCommodityKeyDtoV1T();
-      key.setSourceModId(requireText(sourceModId, "sourceModId"));
-      key.setCommodityId(requireText(commodityId, "commodityId"));
-      request.setKey(key);
-    }
-    request.setHistoryDays(historyDays);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_PRODUCT_QUOTES,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-quotes-read:"
-                + before.generation.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + Objects.toString(sourceModId, "")
-                + ":"
-                + Objects.toString(commodityId, "")
-                + ":"
-                + historyDays);
-    requireTypedReadObservation(response, before, "product quote read");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_PRODUCT_QUOTES) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.PRODUCT_QUOTES) {
-      throw envelopeFailure("product quote read returned an unsupported status");
-    }
-    sxb.protocol.SxbProductQuoteReadResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp035(response).getPayload();
-    if (payload == null) {
-      throw envelopeFailure("product quote read payload is missing");
-    }
-    return Optional.of(
-        new ProductQuotesViewV1(
-            observation,
-            requireTypedSha256(payload.getQuoteStateHash(), "quoteStateHash"),
-            typedCommodityQuotes(payload.getQuotes(), "product quote read result"),
-            typedCommodityDailyBars(payload.getHistory(), "product quote read result")));
-  }
-
-  /**
-   * 读取完整 canonical 商品报价快照，供 HISTORY owner 保存。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 报价状态存在时的强类型快照
-   */
-  public Optional<ProductQuoteSnapshotViewV1> readProductQuoteSnapshot(long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp037ReadProductQuoteSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp037ReadProductQuoteSnapshotRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_PRODUCT_QUOTE_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-quotes-snapshot:" + before.generation.value() + ":" + expectedSequence);
-    sxb.protocol.SxbOp037ReadProductQuoteSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp037(response);
-    requireTypedReadObservation(response, before, "product quote snapshot");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_PRODUCT_QUOTES) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.PRODUCT_QUOTE_SNAPSHOT) {
-      throw envelopeFailure("product quote snapshot returned an unsupported status");
-    }
-    return Optional.of(
-        new ProductQuoteSnapshotViewV1(
-            observation,
-            wireBytes(result.getQuoteSnapshot(), "quoteSnapshot"),
-            requireTypedSha256(result.getQuoteStateHash(), "quoteStateHash")));
-  }
-
-  /**
-   * 使用当前已提交股票报价计算产品目录中的全部指数水平。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 指数水平视图；缺少成分时单项返回 UNAVAILABLE
-   */
-  public Optional<ProductIndexLevelsViewV1> readProductIndexLevels(long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp038ReadProductIndexLevelsRequestV1T request =
-        new sxb.protocol.SxbOp038ReadProductIndexLevelsRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_PRODUCT_INDEX_LEVELS,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-index-levels:" + before.generation.value() + ":" + expectedSequence);
-    requireTypedReadObservation(response, before, "product index levels");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_PRODUCT_CATALOG) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.PRODUCT_INDEX_LEVELS) {
-      throw envelopeFailure("product index levels returned an unsupported status");
-    }
-    sxb.protocol.SxbProductIndexLevelsResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp038(response).getPayload();
-    if (payload == null) {
-      throw envelopeFailure("product index levels payload is missing");
-    }
-    return Optional.of(
-        new ProductIndexLevelsViewV1(
-            observation,
-            requireTypedSha256(payload.getCatalogStateHash(), "catalogStateHash"),
-            requireTypedNonNegative(payload.getGameDay(), "gameDay"),
-            typedProductIndexLevels(payload.getIndices(), "product index level result")));
-  }
-
-  /**
-   * 读取指定标的最近一段已认证官方日收盘。
-   *
-   * @param instrumentId 稳定标的身份
-   * @param throughGameDay 包含在内的截止游戏日
-   * @param targetWindowDays 任意正整数窗口大小
-   * @return 严格排序的认证历史
-   */
-  public OfficialCloseHistoryViewV1 readOfficialCloseHistory(
-      String instrumentId, long throughGameDay, int targetWindowDays) {
-    requireOwnerThread();
-    requireOpen();
-    String checkedInstrument = requireVisibleText(instrumentId, "instrumentId", 128);
-    requireNonNegative(throughGameDay, "throughGameDay");
-    if (targetWindowDays < 1) {
-      throw new IllegalArgumentException("targetWindowDays must be positive");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp051ReadOfficialCloseHistoryRequestV1T request =
-        new sxb.protocol.SxbOp051ReadOfficialCloseHistoryRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setInstrumentId(checkedInstrument);
-    request.setThroughGameDay(throughGameDay);
-    request.setTargetWindowDays(targetWindowDays);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_OFFICIAL_CLOSE_HISTORY,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "official-close:" + checkedInstrument + ":" + throughGameDay + ":" + targetWindowDays);
-    sxb.protocol.SxbOp051ReadOfficialCloseHistoryResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp051(response);
-    requireTypedReadObservation(response, before, "official close history");
-    if (!OFFICIAL_CLOSE_POLICY_ID.equals(result.getPolicyId())
-        || result.getPolicyVersion() != OFFICIAL_CLOSE_POLICY_VERSION
-        || !checkedInstrument.equals(result.getInstrumentId())
-        || result.getThroughGameDay() != throughGameDay
-        || result.getTargetWindowDays() != targetWindowDays
-        || result.getSnapshots() == null) {
-      throw envelopeFailure("official close history identity does not match request");
-    }
-    boolean noSamples = "NO_CERTIFIED_SAMPLES".equals(result.getAvailability());
-    if (!noSamples && !"CERTIFIED_SAMPLES".equals(result.getAvailability())) {
-      throw envelopeFailure("official close availability is unsupported");
-    }
-    sxb.protocol.SxbOfficialCloseOfficialCloseSnapshotViewV1T[] encoded = result.getSnapshots();
-    if (encoded.length > targetWindowDays
-        || result.getAvailableCount() != (long) encoded.length
-        || (encoded.length == 0) != noSamples) {
-      throw envelopeFailure("official close availability and count do not reconcile");
-    }
-    List<OfficialCloseSnapshotViewV1> snapshots =
-        new ArrayList<OfficialCloseSnapshotViewV1>(encoded.length);
-    long previousDay = -1L;
-    for (sxb.protocol.SxbOfficialCloseOfficialCloseSnapshotViewV1T value : encoded) {
-      if (value == null) {
-        throw envelopeFailure("official close snapshot is missing");
-      }
-      long gameDay = requireTypedNonNegative(value.getGameDay(), "gameDay");
-      if (gameDay <= previousDay || gameDay > throughGameDay) {
-        throw envelopeFailure("official close snapshots are not strictly ordered");
-      }
-      previousDay = gameDay;
-      long closeRaw = value.getOfficialCloseRaw();
-      if (closeRaw <= 0L) {
-        throw envelopeFailure("official close price must be positive");
-      }
-      long rawCount = value.getRawObservationCount();
-      long eligibleCount = value.getEligibleObservationCount();
-      if (rawCount <= 0L || rawCount != eligibleCount || eligibleCount > Integer.MAX_VALUE) {
-        throw envelopeFailure("official close observation counts do not reconcile");
-      }
-      snapshots.add(
-          new OfficialCloseSnapshotViewV1(
-              requireTypedText(value.getSnapshotId(), "snapshotId"),
-              gameDay,
-              Price.ofRaw(closeRaw),
-              Math.toIntExact(eligibleCount),
-              requireTypedNonNegative(value.getCapturedTick(), "capturedTick"),
-              requireTypedNonNegative(value.getSourceStateVersion(), "sourceStateVersion"),
-              requireTypedSha256(value.getSourceHash(), "sourceHash")));
-    }
-    return new OfficialCloseHistoryViewV1(
-        observation,
-        result.getInstrumentId(),
-        result.getThroughGameDay(),
-        targetWindowDays,
-        Collections.unmodifiableList(snapshots));
-  }
-
-  /**
-   * 读取各工具当前日消耗，不构造或解析 canonical snapshot。
-   *
-   * @return 工具身份到已提交日消耗单位的不可变映射
-   */
-  public Map<String, Long> dayConsumedByInstrument() {
-    requireOwnerThread();
-    requireOpen();
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp052ReadDayConsumedRequestV1T request =
-        new sxb.protocol.SxbOp052ReadDayConsumedRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_DAY_CONSUMED,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "day-consumed:" + before.generation.value() + ":" + before.sequence);
-    sxb.protocol.SxbOp052ReadDayConsumedResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp052(response);
-    sxb.protocol.SxbDayConsumedResultV1T payload = result.getPayload();
-    if (payload == null || payload.getDayConsumed() == null) {
-      throw envelopeFailure("day-consumed payload is missing");
-    }
-    requireTypedReadObservation(response, before, "day-consumed read");
-    Map<String, Long> consumed = new TreeMap<String, Long>();
-    for (sxb.protocol.SxbDayConsumedEntryV1T entry : payload.getDayConsumed()) {
-      if (entry == null) {
-        throw envelopeFailure("day-consumed entry is missing");
-      }
-      String instrumentId = requireTypedText(entry.getInstrumentId(), "instrumentId");
-      requireTypedNonNegative(entry.getConsumedUnits(), "consumedUnits");
-      if (consumed.put(instrumentId, Long.valueOf(entry.getConsumedUnits())) != null) {
-        throw envelopeFailure("day-consumed instrument is duplicated");
-      }
-    }
-    return Collections.unmodifiableMap(consumed);
-  }
-
-  /**
-   * 查询指定账户是否已提交某笔账本交易，不读取完整 canonical snapshot。
-   *
-   * @param accountId 账户身份
-   * @param transactionId 账本交易身份
-   * @return 已提交时为 {@code true}
-   */
-  public boolean hasCommittedTransaction(String accountId, String transactionId) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredAccountId = requireText(accountId, "accountId");
-    String requiredTransactionId = requireText(transactionId, "transactionId");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp054HasCommittedTransactionRequestV1T request =
-        new sxb.protocol.SxbOp054HasCommittedTransactionRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    request.setAccountId(requiredAccountId);
-    request.setTransactionId(requiredTransactionId);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.HAS_COMMITTED_TRANSACTION,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "transaction-status:" + requiredAccountId + ":" + requiredTransactionId);
-    sxb.protocol.SxbOp054HasCommittedTransactionResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp054(response);
-    sxb.protocol.SxbTransactionStatusResultV1T payload = result.getPayload();
-    if (payload == null
-        || !requiredAccountId.equals(payload.getAccountId())
-        || !requiredTransactionId.equals(payload.getTransactionId())) {
-      throw envelopeFailure("transaction status identity differs from request");
-    }
-    requireTypedReadObservation(response, before, "transaction status read");
-    return payload.getCommitted();
-  }
-
-  /**
-   * 执行一条严格 canonical 的基金领域命令。
-   *
-   * @param request 不包含 generation/sequence 的强类型基金命令
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 基金命令结果
-   */
-  public FundCommandResultV1 executeFundCommand(
-      sxb.protocol.SxbOp039FundCommandRequestV1T request, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(request, "request");
-    String kind = requireText(request.getKind(), "kind");
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    return executeFundTyped(
-        request,
-        expectedSequence,
-        LiveRuntimeOperationContextV1.Origin.UI_CLICK,
-        fundLogicalKey(kind, request));
-  }
-
-  /**
-   * 安装一个经过 Rust 校验的 canonical 基金 runtime 快照。
-   *
-   * @param runtimeSnapshot 版本化二进制基金 runtime 快照
-   * @return runtime 安装结果
-   */
-  public FundCommandResultV1 installFundRuntimeSnapshot(byte[] runtimeSnapshot) {
-    Objects.requireNonNull(runtimeSnapshot, "runtimeSnapshot");
-    if (runtimeSnapshot.length == 0) {
-      throw new IllegalArgumentException("runtimeSnapshot must not be empty");
-    }
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("INSTALL_RUNTIME_SNAPSHOT");
-    request.setRuntimeSnapshot(toUnsignedInts(runtimeSnapshot));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.LOAD);
-  }
-
-  /**
-   * 用固定双产品定义和当前服务时钟初始化基金 runtime。
-   *
-   * @param runtimeId 稳定 runtime 身份
-   * @param serviceTick 初始服务 tick
-   * @param serviceDay 初始服务日
-   * @param indexId 综合指数身份
-   * @param moneyMarketPolicyId 货币基金估值策略身份
-   * @return runtime 初始化结果
-   */
-  public FundCommandResultV1 initializeStage5FundRuntime(
-      String runtimeId,
-      long serviceTick,
-      long serviceDay,
-      String indexId,
-      String moneyMarketPolicyId) {
-    requireNonNegative(serviceTick, "serviceTick");
-    requireNonNegative(serviceDay, "serviceDay");
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("INITIALIZE_STAGE5_RUNTIME");
-    request.setRuntimeId(requireText(runtimeId, "runtimeId"));
-    request.setHasServiceTick(true);
-    request.setServiceTick(serviceTick);
-    request.setHasServiceDay(true);
-    request.setServiceDay(serviceDay);
-    request.setIndexId(requireText(indexId, "indexId"));
-    request.setMoneyMarketPolicyId(requireText(moneyMarketPolicyId, "moneyMarketPolicyId"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.LOAD);
-  }
-
-  /**
-   * 推进基金服务时钟并处理到期确认和结算准备。
-   *
-   * @param serviceTick 新服务 tick
-   * @param serviceDay 新服务日
-   * @return 服务推进结果
-   */
-  public FundCommandResultV1 advanceFundServiceClock(long serviceTick, long serviceDay) {
-    requireNonNegative(serviceTick, "serviceTick");
-    requireNonNegative(serviceDay, "serviceDay");
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("ADVANCE_SERVICE_CLOCK");
-    request.setHasServiceTick(true);
-    request.setServiceTick(serviceTick);
-    request.setHasServiceDay(true);
-    request.setServiceDay(serviceDay);
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.TICK);
-  }
-
-  /**
-   * 发布认证的综合指数收盘 NAV。
-   *
-   * @param fundId 基金身份
-   * @param cutoffTick NAV 截止 tick
-   * @param publishedTick NAV 发布 tick
-   * @param navRaw 官方 NAV 原始定点值
-   * @param sourceIndexId 指数身份
-   * @param certifiedSnapshotId 认证快照身份
-   * @param sourceVersion 来源版本
-   * @return NAV 发布结果
-   */
-  public FundCommandResultV1 publishCompositeIndexFundNav(
-      String fundId,
-      long cutoffTick,
-      long publishedTick,
-      long navRaw,
-      String sourceIndexId,
-      String certifiedSnapshotId,
-      String sourceVersion) {
-    requireNonNegative(cutoffTick, "cutoffTick");
-    requireNonNegative(publishedTick, "publishedTick");
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("PUBLISH_NAV");
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setHasCutoffTick(true);
-    request.setCutoffTick(cutoffTick);
-    request.setHasPublishedTick(true);
-    request.setPublishedTick(publishedTick);
-    request.setHasNavRaw(true);
-    request.setNavRaw(navRaw);
-    request.setSourceKind("COMPOSITE_INDEX_CLOSE");
-    request.setSourceIndexId(requireText(sourceIndexId, "sourceIndexId"));
-    request.setCertifiedSnapshotId(requireText(certifiedSnapshotId, "certifiedSnapshotId"));
-    request.setSourceVersion(requireText(sourceVersion, "sourceVersion"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  /**
-   * 发布认证的货币基金估值 NAV。
-   *
-   * @param fundId 基金身份
-   * @param cutoffTick NAV 截止 tick
-   * @param publishedTick NAV 发布 tick
-   * @param navRaw 官方 NAV 原始定点值
-   * @param sourcePolicyId 估值策略身份
-   * @param valuationId 认证估值身份
-   * @param sourceVersion 来源版本
-   * @return NAV 发布结果
-   */
-  public FundCommandResultV1 publishMoneyMarketFundNav(
-      String fundId,
-      long cutoffTick,
-      long publishedTick,
-      long navRaw,
-      String sourcePolicyId,
-      String valuationId,
-      String sourceVersion) {
-    requireNonNegative(cutoffTick, "cutoffTick");
-    requireNonNegative(publishedTick, "publishedTick");
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("PUBLISH_NAV");
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setHasCutoffTick(true);
-    request.setCutoffTick(cutoffTick);
-    request.setHasPublishedTick(true);
-    request.setPublishedTick(publishedTick);
-    request.setHasNavRaw(true);
-    request.setNavRaw(navRaw);
-    request.setSourceKind("MONEY_MARKET_VALUATION");
-    request.setSourcePolicyId(requireText(sourcePolicyId, "sourcePolicyId"));
-    request.setValuationId(requireText(valuationId, "valuationId"));
-    request.setSourceVersion(requireText(sourceVersion, "sourceVersion"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  /**
-   * 提交基金申购订单。
-   *
-   * @param accountId 账户身份
-   * @param fundId 基金身份
-   * @param clientRequestId 稳定客户端请求身份
-   * @param amountMinorUnits 申购金额 minor units
-   * @return 订单提交结果
-   */
-  public FundCommandResultV1 submitFundSubscription(
-      String accountId, String fundId, String clientRequestId, long amountMinorUnits) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("SUBMIT_ORDER");
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setClientRequestId(requireText(clientRequestId, "clientRequestId"));
-    request.setHasAmountMinorUnits(true);
-    request.setAmountMinorUnits(amountMinorUnits);
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.UI_CLICK);
-  }
-
-  /**
-   * 提交基金赎回订单。
-   *
-   * @param accountId 账户身份
-   * @param fundId 基金身份
-   * @param clientRequestId 稳定客户端请求身份
-   * @param units 赎回份额
-   * @return 订单提交结果
-   */
-  public FundCommandResultV1 submitFundRedemption(
-      String accountId, String fundId, String clientRequestId, long units) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("SUBMIT_ORDER");
-    request.setAccountId(requireText(accountId, "accountId"));
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setClientRequestId(requireText(clientRequestId, "clientRequestId"));
-    request.setHasUnits(true);
-    request.setUnits(units);
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.UI_CLICK);
-  }
-
-  /**
-   * 取消尚未进入禁止取消状态的基金订单。
-   *
-   * @param orderId 订单身份
-   * @param reasonCode 稳定原因码
-   * @return 取消结果
-   */
-  public FundCommandResultV1 cancelFundOrder(String orderId, String reasonCode) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("CANCEL_ORDER");
-    request.setOrderId(requireText(orderId, "orderId"));
-    request.setReasonCode(requireText(reasonCode, "reasonCode"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.UI_CLICK);
-  }
-
-  /**
-   * 在不移动服务时钟的前提下处理已到期确认窗口。
-   *
-   * @param fundId 基金身份
-   * @param cutoffTick 当前窗口截止 tick
-   * @return 窗口确认结果
-   */
-  public FundCommandResultV1 confirmFundWindow(String fundId, long cutoffTick) {
-    requireNonNegative(cutoffTick, "cutoffTick");
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("CONFIRM_WINDOW");
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setHasCutoffTick(true);
-    request.setCutoffTick(cutoffTick);
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.UI_CLICK);
-  }
-
-  /**
-   * 准备基金订单的结算 intent；本方法不修改账本或钱包。
-   *
-   * @param orderId 已确认订单身份
-   * @return 结算 intent
-   */
-  public FundCommandResultV1 prepareFundSettlement(String orderId) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("PREPARE_SETTLEMENT");
-    request.setOrderId(requireText(orderId, "orderId"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  /**
-   * 在外部账本已提交后回报基金结算完成。
-   *
-   * @param orderId 基金订单身份
-   * @param ledgerTransactionId 已提交账本交易身份
-   * @return 结算完成结果
-   */
-  public FundCommandResultV1 markFundOrderSettled(String orderId, String ledgerTransactionId) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("MARK_SETTLED");
-    request.setOrderId(requireText(orderId, "orderId"));
-    request.setLedgerTransactionId(requireText(ledgerTransactionId, "ledgerTransactionId"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  /**
-   * 开始基金终止等待流程。
-   *
-   * @param fundId 基金身份
-   * @param terminationId 终止流程身份
-   * @return 终止开始结果
-   */
-  public FundCommandResultV1 beginFundTermination(String fundId, String terminationId) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("BEGIN_TERMINATION");
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setTerminationId(requireText(terminationId, "terminationId"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  /**
-   * 使用已验证最终 NAV 完成基金终止。
-   *
-   * @param fundId 基金身份
-   * @param terminationId 终止流程身份
-   * @param finalNavSnapshotId 最终 NAV 快照身份
-   * @return 终止完成结果
-   */
-  public FundCommandResultV1 completeFundTermination(
-      String fundId, String terminationId, String finalNavSnapshotId) {
-    sxb.protocol.SxbOp039FundCommandRequestV1T request =
-        new sxb.protocol.SxbOp039FundCommandRequestV1T();
-    request.setKind("COMPLETE_TERMINATION");
-    request.setFundId(requireText(fundId, "fundId"));
-    request.setTerminationId(requireText(terminationId, "terminationId"));
-    request.setFinalNavSnapshotId(requireText(finalNavSnapshotId, "finalNavSnapshotId"));
-    return executeFundBody(request, LiveRuntimeOperationContextV1.Origin.SETTLEMENT);
-  }
-
-  private FundCommandResultV1 executeFundBody(
-      sxb.protocol.SxbOp039FundCommandRequestV1T request,
-      LiveRuntimeOperationContextV1.Origin origin) {
-    requireOwnerThread();
-    requireOpen();
-    long expectedSequence = currentSequence();
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    String kind = requireText(request.getKind(), "kind");
-    return executeFundTyped(request, expectedSequence, origin, fundLogicalKey(kind, request));
-  }
-
-  private FundCommandResultV1 executeFundTyped(
-      sxb.protocol.SxbOp039FundCommandRequestV1T request,
-      long expectedSequence,
-      LiveRuntimeOperationContextV1.Origin origin,
-      String logicalKey) {
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(sxb.protocol.LiveOperation.FUND_COMMAND, request, origin, logicalKey);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.FUND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.FUND_RUNTIME_INSTALLED
-        && status != sxb.protocol.LiveStatus.FUND_RUNTIME_INITIALIZED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("fund command returned an unsupported status");
-    }
-    sxb.protocol.SxbOp039FundCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp039(response);
-    if (!requireTypedText(result.getKind(), "kind").equals(request.getKind())) {
-      throw envelopeFailure("fund command result kind differs from request");
-    }
-    String bookStateHash = requireTypedSha256(result.getBookStateHash(), "bookStateHash");
-    String runtimeStateHash = requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash");
-    long runtimeSchemaVersion = result.getRuntimeSchemaVersion();
-    if (runtimeSchemaVersion <= 0L || runtimeSchemaVersion > 0xffff_ffffL) {
-      throw envelopeFailure("fund runtime schema version is invalid");
-    }
-    if (!result.getHasServiceTick() || !result.getHasServiceDay()) {
-      throw envelopeFailure("fund command result lacks its service clock");
-    }
-    long serviceTick = requireTypedNonNegative(result.getServiceTick(), "serviceTick");
-    long serviceDay = requireTypedNonNegative(result.getServiceDay(), "serviceDay");
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new FundCommandResultV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        bookStateHash,
-        runtimeStateHash,
-        runtimeSchemaVersion,
-        serviceTick,
-        serviceDay);
-  }
-
-  private static String fundLogicalKey(
-      String kind, sxb.protocol.SxbOp039FundCommandRequestV1T request) {
-    String stable = request.getClientRequestId();
-    if (stable == null || stable.isEmpty()) {
-      stable = request.getTerminationId();
-    }
-    if (stable == null || stable.isEmpty()) {
-      stable = request.getOrderId();
-    }
-    if (stable == null || stable.isEmpty()) {
-      stable = request.getFundId();
-    }
-    if (stable == null || stable.isEmpty()) {
-      stable = request.getRuntimeId();
-    }
-    return "fund:" + kind + ":" + (stable == null ? "" : stable);
-  }
-
-  /**
-   * 读取 canonical 基金 runtime 快照。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 基金 runtime 快照；尚未安装时为空
-   */
-  public Optional<FundSnapshotViewV1> readFundSnapshot(long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp040ReadFundSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp040ReadFundSnapshotRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_FUND_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "fund-snapshot:" + before.generation.value() + ":" + expectedSequence);
-    requireTypedReadObservation(response, before, "fund snapshot");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_FUND_RUNTIME) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.FUND_RUNTIME_SNAPSHOT) {
-      throw envelopeFailure("fund snapshot returned an unsupported status");
-    }
-    sxb.protocol.SxbOp040ReadFundSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp040(response);
-    byte[] runtimeSnapshot = wireBytes(result.getRuntimeSnapshot(), "runtimeSnapshot");
-    if (runtimeSnapshot.length == 0
-        || !result.getHasServiceTick()
-        || !result.getHasServiceDay()
-        || result.getRuntimeSchemaVersion() <= 0L) {
-      throw envelopeFailure("fund snapshot payload is incomplete");
-    }
-    return Optional.of(
-        new FundSnapshotViewV1(
-            before,
-            runtimeSnapshot,
-            requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-            requireTypedSha256(result.getBookStateHash(), "bookStateHash"),
-            result.getRuntimeSchemaVersion(),
-            requireTypedNonNegative(result.getServiceTick(), "serviceTick"),
-            requireTypedNonNegative(result.getServiceDay(), "serviceDay")));
-  }
-
-  /**
-   * 读取基金定义、订单和生命周期视图。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @param orderId 可选订单过滤
-   * @return 基金视图；尚未注册基金时为空
-   */
-  public Optional<FundViewV1> readFundView(long expectedSequence, String orderId) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp041ReadFundViewRequestV1T request =
-        new sxb.protocol.SxbOp041ReadFundViewRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    if (orderId != null) {
-      request.setOrderId(requireText(orderId, "orderId"));
-    }
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_FUND_VIEW,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "fund-view:"
-                + before.generation.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + (orderId == null ? "" : orderId));
-    requireTypedReadObservation(response, before, "fund view");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_FUND_RUNTIME) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.FUND_VIEW) {
-      throw envelopeFailure("fund view returned an unsupported status");
-    }
-    sxb.protocol.SxbOp041ReadFundViewResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp041(response);
-    if (!result.getHasServiceTick()
-        || !result.getHasServiceDay()
-        || result.getRuntimeSchemaVersion() <= 0L
-        || result.getNavCursors() == null
-        || result.getDefinitions() == null
-        || result.getOrders() == null
-        || result.getRuntime() == null) {
-      throw envelopeFailure("fund view payload is incomplete");
-    }
-    return Optional.of(
-        new FundViewV1(
-            before,
-            requireTypedSha256(result.getBookStateHash(), "bookStateHash"),
-            requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-            result.getRuntimeSchemaVersion(),
-            requireTypedNonNegative(result.getServiceTick(), "serviceTick"),
-            requireTypedNonNegative(result.getServiceDay(), "serviceDay")));
-  }
-
-  /**
-   * 安装经过 Rust 校验的 canonical 分红 runtime 快照。
-   *
-   * @param runtimeSnapshot 版本化二进制分红 runtime 快照
-   * @return runtime 安装结果
-   */
-  public DividendRuntimeMutationV1 installDividendRuntimeSnapshot(byte[] runtimeSnapshot) {
-    Objects.requireNonNull(runtimeSnapshot, "runtimeSnapshot");
-    if (runtimeSnapshot.length == 0) {
-      throw new IllegalArgumentException("runtimeSnapshot must not be empty");
-    }
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("INSTALL_SNAPSHOT");
-    request.setRuntimeSnapshot(toUnsignedInts(runtimeSnapshot));
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendRuntimeMutation(
-        invokeDividendTyped(
-            request, LiveRuntimeOperationContextV1.Origin.LOAD, "dividend:INSTALL_SNAPSHOT"),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 初始化一个空分红 runtime。
-   *
-   * @param runtimeId 稳定 runtime 身份
-   * @param serviceDay 可选初始服务日
-   * @return runtime 初始化结果
-   */
-  public DividendRuntimeMutationV1 initializeDividendRuntime(String runtimeId, Long serviceDay) {
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("INITIALIZE_RUNTIME");
-    request.setRuntimeId(requireText(runtimeId, "runtimeId"));
-    if (serviceDay != null) {
-      requireNonNegative(serviceDay.longValue(), "serviceDay");
-      request.setHasServiceDay(true);
-      request.setServiceDay(serviceDay.longValue());
-    }
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendRuntimeMutation(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.LOAD,
-            "dividend:INITIALIZE_RUNTIME:" + request.getRuntimeId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 注册一份现金分红公告。
-   *
-   * @return 公告注册结果
-   */
-  public DividendActionMutationV1 registerDividendAction(
-      String actionId,
-      String companyId,
-      String instrumentId,
-      long announceDay,
-      long recordDay,
-      long exDay,
-      long payDay,
-      long amountPerShareMinorUnits) {
-    requireNonNegative(announceDay, "announceDay");
-    requireNonNegative(recordDay, "recordDay");
-    requireNonNegative(exDay, "exDay");
-    requireNonNegative(payDay, "payDay");
-    if (announceDay > recordDay || recordDay >= exDay || exDay > payDay) {
-      throw formatFailure("dividend action day ordering is invalid");
-    }
-    if (amountPerShareMinorUnits <= 0L) {
-      throw formatFailure("amountPerShareMinorUnits must be positive");
-    }
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("REGISTER_ACTION");
-    request.setActionId(requireText(actionId, "actionId"));
-    request.setCompanyId(requireText(companyId, "companyId"));
-    request.setInstrumentId(requireText(instrumentId, "instrumentId"));
-    request.setHasAnnounceDay(true);
-    request.setAnnounceDay(announceDay);
-    request.setHasRecordDay(true);
-    request.setRecordDay(recordDay);
-    request.setHasExDay(true);
-    request.setExDay(exDay);
-    request.setHasPayDay(true);
-    request.setPayDay(payDay);
-    request.setHasAmountPerShareMinorUnits(true);
-    request.setAmountPerShareMinorUnits(amountPerShareMinorUnits);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendActionMutation(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.DIVIDEND,
-            "dividend:REGISTER_ACTION:" + request.getActionId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 在记录日前取消分红公告。
-   *
-   * @param actionId 公告身份
-   * @return 公告取消结果
-   */
-  public DividendActionMutationV1 cancelDividendAction(String actionId) {
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("CANCEL_ACTION");
-    request.setActionId(requireText(actionId, "actionId"));
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendActionMutation(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.DIVIDEND,
-            "dividend:CANCEL_ACTION:" + request.getActionId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 推进分红服务日。
-   *
-   * @param serviceDay 新服务日
-   * @return 服务日推进结果
-   */
-  public DividendAdvanceResultV1 advanceDividendServiceDay(long serviceDay) {
-    requireNonNegative(serviceDay, "serviceDay");
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("ADVANCE_TO");
-    request.setHasServiceDay(true);
-    request.setServiceDay(serviceDay);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendAdvanceResult(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.DIVIDEND,
-            "dividend:ADVANCE_TO:" + serviceDay),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 在记录日冻结持仓并生成 claim。
-   *
-   * @param actionId 公告身份
-   * @param recordDay 精确记录日
-   * @param positions 不可变记录日持仓
-   * @return 冻结结果
-   */
-  public DividendFreezeResultV1 freezeDividendRecordDay(
-      String actionId, long recordDay, DividendPositionSnapshotV1 positions) {
-    requireNonNegative(recordDay, "recordDay");
-    Objects.requireNonNull(positions, "positions");
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("FREEZE_RECORD_DAY");
-    request.setActionId(requireText(actionId, "actionId"));
-    request.setHasRecordDay(true);
-    request.setRecordDay(recordDay);
-    request.setPositions(dividendPositionSnapshot(positions));
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendFreezeResult(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.DIVIDEND,
-            "dividend:FREEZE_RECORD_DAY:" + request.getActionId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 请 Rust 判定当前游戏日回调是否关闭月度周期，并在关闭时登记原版月报的唯一入账域。
-   *
-   * @param gameDay 非负宿主观察日
-   * @param monthBoundaryObserved 本次刷新是否首次观察到宿主周期或月份切换
-   * @param accountId 月报所属账户
-   * @param signedUnitsByInstrument 按标的净持仓
-   * @param cleanMarksByInstrument 按标的已提交洁净价
-   * @return Rust 已计算的周期与投影
-   */
-  public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
-      long gameDay,
-      boolean monthBoundaryObserved,
-      String accountId,
-      Map<String, Long> signedUnitsByInstrument,
-      Map<String, Price> cleanMarksByInstrument) {
-    requireNonNegative(gameDay, "gameDay");
-    String checkedAccountId = requireText(accountId, "accountId");
-    Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
-    Objects.requireNonNull(cleanMarksByInstrument, "cleanMarksByInstrument");
-    sxb.protocol.SxbDividendsDividendSignedUnitsRequestV1T[] signedUnits =
-        new sxb.protocol.SxbDividendsDividendSignedUnitsRequestV1T[signedUnitsByInstrument.size()];
-    int signedIndex = 0;
-    for (Map.Entry<String, Long> entry :
-        new TreeMap<String, Long>(signedUnitsByInstrument).entrySet()) {
-      sxb.protocol.SxbDividendsDividendSignedUnitsRequestV1T item =
-          new sxb.protocol.SxbDividendsDividendSignedUnitsRequestV1T();
-      item.setInstrumentId(
-          requireVisibleIdentifierValue(
-              entry.getKey(), "instrumentId", 128, "monthly report positions"));
-      item.setSignedUnits(Objects.requireNonNull(entry.getValue(), "signedUnits").longValue());
-      signedUnits[signedIndex++] = item;
-    }
-    sxb.protocol.SxbDividendsDividendCleanMarkRequestV1T[] cleanMarks =
-        new sxb.protocol.SxbDividendsDividendCleanMarkRequestV1T[cleanMarksByInstrument.size()];
-    int markIndex = 0;
-    for (Map.Entry<String, Price> entry :
-        new TreeMap<String, Price>(cleanMarksByInstrument).entrySet()) {
-      Price price = Objects.requireNonNull(entry.getValue(), "cleanMark");
-      sxb.protocol.SxbDividendsDividendCleanMarkRequestV1T item =
-          new sxb.protocol.SxbDividendsDividendCleanMarkRequestV1T();
-      item.setInstrumentId(
-          requireVisibleIdentifierValue(
-              entry.getKey(), "instrumentId", 128, "monthly report clean marks"));
-      item.setPriceRaw(price.raw());
-      cleanMarks[markIndex++] = item;
-    }
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("CLAIM_MONTHLY_REPORT_INCOME");
-    request.setHasGameDay(true);
-    request.setGameDay(gameDay);
-    request.setHasMonthBoundaryObserved(true);
-    request.setMonthBoundaryObserved(monthBoundaryObserved);
-    request.setAccountId(checkedAccountId);
-    request.setSignedUnits(signedUnits);
-    request.setCleanMarks(cleanMarks);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapMonthlyReportDividendClaim(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.MONTHLY_REPORT,
-            "dividend:CLAIM_MONTHLY_REPORT_INCOME:" + gameDay + ":" + checkedAccountId),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 读取当前公告的支付批次；不提交账本。
-   *
-   * @param actionId 公告身份
-   * @return 支付批次结果
-   */
-  public DividendPaymentBatchV1 prepareDividendPaymentBatch(String actionId) {
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("PREPARE_PAYMENT_BATCH");
-    request.setActionId(requireText(actionId, "actionId"));
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendPaymentBatch(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.DIVIDEND,
-            "dividend:PREPARE_PAYMENT_BATCH:" + request.getActionId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 结算一个 claim。请求只携带 claimId，金额由 Rust 当前 payment item 决定。
-   *
-   * @param claimId claim 身份
-   * @return 账本结算结果
-   */
-  public DividendPaymentSettlementV1 settleDividendPayment(String claimId) {
-    long expectedSequence = currentSequence();
-    sxb.protocol.SxbOp042DividendCommandRequestV1T request =
-        new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("SETTLE_PAYMENT");
-    request.setClaimId(requireText(claimId, "claimId"));
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    ObservationV1 before = observation;
-    return mapDividendPaymentSettlement(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.SETTLEMENT,
-            "dividend:SETTLE_PAYMENT:" + request.getClaimId()),
-        before,
-        expectedSequence);
-  }
-
-  /**
-   * 读取 canonical 分红 runtime 快照。
-   *
-   * @param expectedSequence 最后观察到的 sequence
-   * @return 尚未安装 runtime 时为空
-   */
-  public Optional<DividendSnapshotViewV1> readDividendSnapshot(long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp043ReadDividendSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp043ReadDividendSnapshotRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_DIVIDEND_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "dividend-snapshot:" + before.generation.value() + ":" + expectedSequence);
-    requireTypedReadObservation(response, before, "dividend snapshot");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_DIVIDEND_RUNTIME) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.DIVIDEND_RUNTIME_SNAPSHOT) {
-      throw envelopeFailure("dividend snapshot returned an unsupported status");
-    }
-    sxb.protocol.SxbOp043ReadDividendSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp043(response);
-    byte[] runtimeSnapshot = wireBytes(result.getRuntimeSnapshot(), "runtimeSnapshot");
-    if (runtimeSnapshot.length == 0 || result.getRuntimeSchemaVersion() != 2L) {
-      throw envelopeFailure("dividend snapshot payload is unsupported");
-    }
-    OptionalLong serviceDay =
-        result.getHasServiceDay()
-            ? OptionalLong.of(requireTypedNonNegative(result.getServiceDay(), "serviceDay"))
-            : OptionalLong.empty();
-    return Optional.of(
-        new DividendSnapshotViewV1(
-            before,
-            runtimeSnapshot,
-            requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-            serviceDay,
-            result.getRuntimeSchemaVersion()));
-  }
-
-  /**
-   * 读取公告、claim、支付回执和当前 payment item。
-   *
-   * @param expectedSequence 最后观察到的 sequence
-   * @param activeScenario 可选的 UI 场景名称
-   * @return 尚未安装 runtime 时为空
-   */
-  public Optional<DividendViewV1> readDividendView(long expectedSequence, String activeScenario) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    if (activeScenario != null) {
-      requireText(activeScenario, "activeScenario");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp044ReadDividendViewRequestV1T request =
-        new sxb.protocol.SxbOp044ReadDividendViewRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    if (activeScenario != null) {
-      request.setActiveScenario(activeScenario);
-    }
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_DIVIDEND_VIEW,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "dividend-view:"
-                + before.generation.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + (activeScenario == null ? "" : activeScenario));
-    requireTypedReadObservation(response, before, "dividend view");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_DIVIDEND_RUNTIME) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.DIVIDEND_VIEW) {
-      throw envelopeFailure("dividend view returned an unsupported status");
-    }
-    return Optional.of(
-        mapDividendView(
-            before, GeneratedLiveOperationBindingsV1.requireResultOp044(response), activeScenario));
-  }
-
-  /** 以生成 typed ABI100 请求执行公司生命周期命令并校验完整快照结果。 */
-  public CompanyLifecycleCommandResultV1 invokeCompanyLifecycleCommand(
-      sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T request) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(request, "request");
-    ObservationV1 before = observation;
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(before.sequence);
-    String kind = requireTypedText(request.getKind(), "kind");
-    String stableIdentity =
-        request.getCompanyId() != null
-            ? request.getCompanyId()
-            : request.getIdempotencyKey() != null
-                ? request.getIdempotencyKey()
-                : request.getSettlementId() != null
-                    ? request.getSettlementId()
-                    : request.getHasCandidateId()
-                        ? Long.toString(request.getCandidateId())
-                        : "batch";
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.COMPANY_LIFECYCLE_COMMAND,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "company-lifecycle:" + kind + ":" + stableIdentity);
-    if (response.getStatus() != sxb.protocol.LiveStatus.COMPANY_LIFECYCLE_RESULT) {
-      throw envelopeFailure("company lifecycle command returned an unsupported status");
-    }
-    sxb.protocol.SxbOp100CompanyLifecycleCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp100(response);
-    String status = requireTypedText(result.getStatus(), "company lifecycle status");
-    if (!(status.equals("APPLIED")
-        || status.equals("REPLAYED")
-        || status.equals("CONFLICT")
-        || status.equals("REJECTED")
-        || status.equals("PREPARED")
-        || status.equals("PUBLISHED")
-        || status.equals("ROLLED_BACK")
-        || status.equals("UNCHANGED"))) {
-      throw envelopeFailure("company lifecycle status is unsupported");
-    }
-    String reasonCode = nullableTypedNonBlank(result.getReasonCode(), "reasonCode");
-    String[] rawEventKeys = result.getEventKeys();
-    if (rawEventKeys == null) {
-      throw envelopeFailure("company lifecycle eventKeys are missing");
-    }
-    List<String> eventKeys = new ArrayList<String>(rawEventKeys.length);
-    for (String eventKey : rawEventKeys) {
-      eventKeys.add(requireTypedText(eventKey, "eventKey"));
-    }
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleWireCodecV1.decodeSnapshot(
-            result.getSnapshot(), "company lifecycle command");
-    String snapshotStateHash =
-        requireTypedSha256(result.getSnapshotStateHash(), "company lifecycle snapshotStateHash");
-    if (!snapshot.stateHash().equals(snapshotStateHash)) {
-      throw envelopeFailure("company lifecycle snapshot stateHash mismatch");
-    }
-    Long candidateId =
-        result.getHasCandidateId()
-            ? Long.valueOf(requireTypedPositive(result.getCandidateId(), "candidateId"))
-            : null;
-    boolean changed =
-        status.equals("APPLIED") || status.equals("PUBLISHED") || status.equals("ROLLED_BACK");
-    ObservationV1 next =
-        typedMutationObservation(response, before, changed, false, "company lifecycle command");
-    observation = next;
-    return new CompanyLifecycleCommandResultV1(
-        next,
-        status,
-        reasonCode,
-        Collections.unmodifiableList(eventKeys),
-        snapshot,
-        snapshotStateHash,
-        candidateId);
-  }
-
-  /** 以生成 typed ABI101 请求读取公司生命周期快照。 */
-  public Optional<CompanyLifecycleSnapshotResultV1> readCompanyLifecycleSnapshotTyped(
-      long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp101ReadCompanyLifecycleSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp101ReadCompanyLifecycleSnapshotRequestV1T();
-    request.setExpectedGeneration(before.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_COMPANY_LIFECYCLE_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "company-lifecycle-read:" + before.generation.value() + ":" + expectedSequence);
-    if (response.getStatus() != sxb.protocol.LiveStatus.COMPANY_LIFECYCLE_SNAPSHOT) {
-      throw envelopeFailure("company lifecycle snapshot returned an unsupported status");
-    }
-    requireTypedReadObservation(response, before, "company lifecycle snapshot");
-    sxb.protocol.SxbOp101ReadCompanyLifecycleSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp101(response);
-    if (result.getSnapshot() == null && result.getStateHash() == null) {
-      return Optional.empty();
-    }
-    if (result.getSnapshot() == null || result.getStateHash() == null) {
-      throw envelopeFailure("company lifecycle snapshot and stateHash must be paired");
-    }
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleWireCodecV1.decodeSnapshot(
-            result.getSnapshot(), "company lifecycle snapshot");
-    String stateHash = requireTypedSha256(result.getStateHash(), "stateHash");
-    if (!snapshot.stateHash().equals(stateHash)) {
-      throw envelopeFailure("company lifecycle snapshot stateHash mismatch");
-    }
-    return Optional.of(new CompanyLifecycleSnapshotResultV1(observation, snapshot, stateHash));
-  }
-
-  private sxb.protocol.ResponseEnvelopeV1T invokeDividendTyped(
-      sxb.protocol.SxbOp042DividendCommandRequestV1T request,
-      LiveRuntimeOperationContextV1.Origin origin,
-      String logicalKey) {
-    return invokeTyped(sxb.protocol.LiveOperation.DIVIDEND_COMMAND, request, origin, logicalKey);
-  }
-
-  private DividendRuntimeMutationV1 mapDividendRuntimeMutation(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_RUNTIME_INSTALLED
-        && status != sxb.protocol.LiveStatus.DIVIDEND_RUNTIME_INITIALIZED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("dividend runtime mutation returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new DividendRuntimeMutationV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay"));
-  }
-
-  private DividendActionMutationV1 mapDividendActionMutation(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("dividend action mutation returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new DividendActionMutationV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        requireVisibleIdentifierValue(
-            result.getActionId(), "actionId", 128, "dividend action mutation"),
-        enumValue(
-            DividendActionStatusV1.class,
-            requireTypedText(result.getStatus(), "status"),
-            "dividend action status"),
-        enumValue(
-            DividendOutcomeV1.class,
-            requireTypedText(result.getOutcome(), "outcome"),
-            "dividend action outcome"),
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay"));
-  }
-
-  private DividendAdvanceResultV1 mapDividendAdvanceResult(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("dividend advance returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    if (!result.getHasPreviousDay() || !result.getHasCurrentDay()) {
-      throw envelopeFailure("dividend advance day fields are missing");
-    }
-    long previousDay = requireTypedNonNegative(result.getPreviousDay(), "previousDay");
-    long currentDay = requireTypedNonNegative(result.getCurrentDay(), "currentDay");
-    if (currentDay < previousDay) {
-      throw envelopeFailure("dividend currentDay precedes previousDay");
-    }
-    List<String> newlyPayable =
-        typedStringList(result.getNewlyPayableActionIds(), "newlyPayableActionIds", 128);
-    requireSortedUniqueText(newlyPayable, "newlyPayableActionIds", 128);
-    OptionalLong serviceDay =
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay");
-    if (!serviceDay.isPresent() || serviceDay.getAsLong() != currentDay) {
-      throw envelopeFailure("dividend advance serviceDay differs from currentDay");
-    }
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new DividendAdvanceResultV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        previousDay,
-        currentDay,
-        newlyPayable,
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        serviceDay);
-  }
-
-  private DividendFreezeResultV1 mapDividendFreezeResult(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("dividend freeze returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    requireTypedSha256(result.getReceiptHash(), "receiptHash");
-    List<String> claimIds = typedStringList(result.getClaimIds(), "claimIds", 160);
-    requireSortedUniqueText(claimIds, "claimIds", 160);
-    if (!result.getHasClaimCount() || result.getClaimCount() != (long) claimIds.size()) {
-      throw envelopeFailure("dividend freeze claimCount differs from claimIds");
-    }
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new DividendFreezeResultV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        claimIds,
-        enumValue(
-            DividendOutcomeV1.class,
-            requireTypedText(result.getOutcome(), "outcome"),
-            "dividend freeze outcome"),
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay"));
-  }
-
-  private MonthlyReportDividendClaimV1 mapMonthlyReportDividendClaim(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("monthly report dividend claim returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    if (!result.getHasReportingDay()
-        || !result.getHasPeriod()
-        || !result.getHasWriteReport()
-        || !result.getHasMonthlyYieldPpm()
-        || !result.getHasTotalIncomeMinorUnits()
-        || !result.getHasTotalUpkeepMinorUnits()
-        || !result.getHasNetMinorUnits()) {
-      throw envelopeFailure("monthly report dividend payload is incomplete");
-    }
-    requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash");
-    long reportingDay = requireTypedNonNegative(result.getReportingDay(), "reportingDay");
-    long period = requireTypedNonNegative(result.getPeriod(), "period");
-    MonthlyReportDividendClaimV1.OutcomeV1 outcome =
-        enumValue(
-            MonthlyReportDividendClaimV1.OutcomeV1.class,
-            requireTypedText(result.getOutcome(), "outcome"),
-            "monthly report claim outcome");
-    if (result.getWriteReport() != (outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED)) {
-      throw envelopeFailure("monthly report writeReport disagrees with outcome");
-    }
-    String policyVersion =
-        requireVisibleIdentifierValue(
-            result.getPolicyVersion(), "policyVersion", 128, "monthly report claim policy");
-    long monthlyYieldPpm = result.getMonthlyYieldPpm();
-    if (monthlyYieldPpm <= 0L || monthlyYieldPpm > 1_000_000L) {
-      throw envelopeFailure("monthly report yield ppm is out of bounds");
-    }
-    sxb.protocol.SxbDividendsMonthlyDividendReportLineViewV1T[] encodedLines = result.getLines();
-    if (encodedLines == null) {
-      throw envelopeFailure("monthly report claim lines are missing");
-    }
-    List<MonthlyReportDividendClaimV1.IncomeLineV1> lines =
-        new ArrayList<MonthlyReportDividendClaimV1.IncomeLineV1>(encodedLines.length);
-    String previousInstrumentId = null;
-    for (sxb.protocol.SxbDividendsMonthlyDividendReportLineViewV1T line : encodedLines) {
-      if (line == null) {
-        throw envelopeFailure("monthly report claim line is null");
-      }
-      String instrumentId =
-          requireVisibleIdentifierValue(
-              line.getInstrumentId(), "instrumentId", 128, "monthly report claim line");
-      if (previousInstrumentId != null && previousInstrumentId.compareTo(instrumentId) >= 0) {
-        throw envelopeFailure("monthly report claim lines are not uniquely sorted");
-      }
-      previousInstrumentId = instrumentId;
-      if (line.getSignedUnits() == 0L) {
-        throw envelopeFailure("monthly report claim line signedUnits must be non-zero");
-      }
-      Price cleanMark = positivePrice(line.getCleanMarkRaw());
-      Money amount =
-          Money.ofMinorUnits(requireTypedPositive(line.getAmountMinorUnits(), "amountMinorUnits"));
-      if (line.getPayable() != (line.getSignedUnits() < 0L)) {
-        throw envelopeFailure("monthly report line direction disagrees with signedUnits");
-      }
-      lines.add(
-          new MonthlyReportDividendClaimV1.IncomeLineV1(
-              instrumentId, line.getSignedUnits(), cleanMark, amount, line.getPayable()));
-    }
-    Money totalIncome = Money.ofMinorUnits(result.getTotalIncomeMinorUnits());
-    Money totalUpkeep = Money.ofMinorUnits(result.getTotalUpkeepMinorUnits());
-    if (totalIncome.isNegative() || totalUpkeep.isNegative()) {
-      throw envelopeFailure("monthly report claim totals must be non-negative");
-    }
-    Money net = Money.ofMinorUnits(result.getNetMinorUnits());
-    try {
-      if (net.minorUnits()
-          != Math.subtractExact(totalIncome.minorUnits(), totalUpkeep.minorUnits())) {
-        throw envelopeFailure("monthly report claim net differs from income minus upkeep");
-      }
-    } catch (ArithmeticException overflow) {
-      throw envelopeFailure("monthly report claim totals overflow");
-    }
-    boolean changed = status == sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    boolean expectsChange =
-        outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED && !lines.isEmpty();
-    if (changed != expectsChange) {
-      throw envelopeFailure("monthly report mutation status disagrees with outcome");
-    }
-    optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay");
-    return new MonthlyReportDividendClaimV1(
-        reportingDay,
-        period,
-        outcome,
-        result.getWriteReport(),
-        policyVersion,
-        monthlyYieldPpm,
-        lines,
-        totalIncome,
-        totalUpkeep,
-        net);
-  }
-
-  private DividendPaymentBatchV1 mapDividendPaymentBatch(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.DIVIDEND_COMMAND_APPLIED
-        && status != sxb.protocol.LiveStatus.UNCHANGED) {
-      throw envelopeFailure("dividend payment batch returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    String batchId =
-        requireVisibleIdentifierValue(
-            result.getBatchId(), "batchId", 160, "dividend payment batch");
-    requireTypedSha256(result.getBatchHash(), "batchHash");
-    String actionId =
-        requireVisibleIdentifierValue(
-            result.getActionId(), "actionId", 128, "dividend payment batch");
-    sxb.protocol.SxbDividendsDividendPaymentItemViewV1T[] encodedItems = result.getItems();
-    if (encodedItems == null) {
-      throw envelopeFailure("dividend payment batch items are missing");
-    }
-    List<DividendPaymentItemViewV1> items =
-        new ArrayList<DividendPaymentItemViewV1>(encodedItems.length);
-    String previousClaimId = null;
-    for (sxb.protocol.SxbDividendsDividendPaymentItemViewV1T encoded : encodedItems) {
-      DividendPaymentItemViewV1 item = typedDividendPaymentItem(encoded);
-      if (!actionId.equals(item.actionId())) {
-        throw envelopeFailure("dividend payment item action differs from batch");
-      }
-      if (previousClaimId != null && previousClaimId.compareTo(item.claimId()) >= 0) {
-        throw envelopeFailure("dividend payment batch items are not sorted");
-      }
-      previousClaimId = item.claimId();
-      items.add(item);
-    }
-    boolean changed = status != sxb.protocol.LiveStatus.UNCHANGED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    return new DividendPaymentBatchV1(
-        changed ? MutationStatusV1.APPLIED : MutationStatusV1.UNCHANGED,
-        next,
-        batchId,
-        actionId,
-        items,
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay"));
-  }
-
-  private DividendPaymentSettlementV1 mapDividendPaymentSettlement(
-      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, long expectedSequence) {
-    if (response.getStatus() != sxb.protocol.LiveStatus.DIVIDEND_PAYMENT_SETTLED) {
-      throw envelopeFailure("dividend settlement returned an unsupported status");
-    }
-    sxb.protocol.SxbOp042DividendCommandResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp042(response);
-    DividendLedgerStatusV1 ledgerStatus =
-        enumValue(
-            DividendLedgerStatusV1.class,
-            requireTypedText(result.getLedgerStatus(), "ledgerStatus"),
-            "dividend ledger status");
-    boolean changed = ledgerStatus == DividendLedgerStatusV1.COMMITTED;
-    ObservationV1 next = typedCore.observation();
-    requireCatalogMutationObservation(before, next, changed, expectedSequence);
-    observation = next;
-    if (!result.getHasPaymentAmountMinorUnits()) {
-      throw envelopeFailure("dividend settlement payment amount is missing");
-    }
-    return new DividendPaymentSettlementV1(
-        next,
-        ledgerStatus,
-        requireVisibleIdentifierValue(result.getClaimId(), "claimId", 160, "dividend settlement"),
-        requireTypedPositive(result.getPaymentAmountMinorUnits(), "paymentAmountMinorUnits"),
-        requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash"),
-        optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay"));
-  }
-
-  private static DividendPaymentItemViewV1 typedDividendPaymentItem(
-      sxb.protocol.SxbDividendsDividendPaymentItemViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("dividend payment item is null");
-    }
-    requireTypedSha256(value.getClaimHash(), "claimHash");
-    String claimId =
-        requireVisibleIdentifierValue(value.getClaimId(), "claimId", 160, "dividend payment item");
-    String ledgerSource =
-        requireVisibleIdentifierValue(
-            value.getLedgerSource(), "ledgerSource", 256, "dividend payment item");
-    if (!("sector_bourse.dividend-payment/" + claimId).equals(ledgerSource)) {
-      throw envelopeFailure("dividend payment item ledgerSource is invalid");
-    }
-    return new DividendPaymentItemViewV1(
-        claimId,
-        requireVisibleIdentifierValue(
-            value.getActionId(), "actionId", 128, "dividend payment item"),
-        requireVisibleIdentifierValue(
-            value.getAccountId(), "accountId", 160, "dividend payment item"),
-        requireVisibleIdentifierValue(
-            value.getInstrumentId(), "instrumentId", 128, "dividend payment item"),
-        enumValue(
-            DividendDirectionV1.class,
-            requireTypedText(value.getDirection(), "direction"),
-            "dividend payment item direction"),
-        requireTypedPositive(value.getClaimAmountMinorUnits(), "claimAmountMinorUnits"),
-        requireTypedNonNegative(value.getCumulativePaidMinorUnits(), "cumulativePaidMinorUnits"),
-        requireTypedPositive(value.getRemainingAmountMinorUnits(), "remainingAmountMinorUnits"));
-  }
-
-  private DividendViewV1 mapDividendView(
-      ObservationV1 observationValue,
-      sxb.protocol.SxbOp044ReadDividendViewResultV1T result,
-      String requestedScenario) {
-    String runtimeStateHash = requireTypedSha256(result.getRuntimeStateHash(), "runtimeStateHash");
-    long serviceDay = requireTypedNonNegative(result.getServiceDay(), "serviceDay");
-    String activeScenario = result.getActiveScenario();
-    if (activeScenario != null && activeScenario.trim().isEmpty()) {
-      throw envelopeFailure("dividend activeScenario is blank");
-    }
-    if ((requestedScenario == null) != (activeScenario == null)
-        || (requestedScenario != null && !requestedScenario.equals(activeScenario))) {
-      throw envelopeFailure("dividend activeScenario differs from request");
-    }
-    sxb.protocol.SxbDividendsDividendActionViewV1T[] encodedActions = result.getActions();
-    sxb.protocol.SxbDividendsDividendClaimViewV1T[] encodedClaims = result.getClaims();
-    sxb.protocol.SxbDividendsDividendPaymentReceiptViewV1T[] encodedReceipts =
-        result.getPaymentReceipts();
-    sxb.protocol.SxbDividendsDividendPaymentItemViewV1T[] encodedItems = result.getPaymentItems();
-    if (encodedActions == null
-        || encodedClaims == null
-        || encodedReceipts == null
-        || encodedItems == null) {
-      throw envelopeFailure("dividend view payload is incomplete");
-    }
-    TreeMap<String, DividendActionViewV1> actions = new TreeMap<String, DividendActionViewV1>();
-    for (sxb.protocol.SxbDividendsDividendActionViewV1T value : encodedActions) {
-      if (value == null) {
-        throw envelopeFailure("dividend action is null");
-      }
-      String actionId =
-          requireVisibleIdentifierValue(value.getActionId(), "actionId", 128, "dividend action");
-      String companyId =
-          requireVisibleIdentifierValue(value.getCompanyId(), "companyId", 128, "dividend action");
-      String instrumentId =
-          requireVisibleIdentifierValue(
-              value.getInstrumentId(), "instrumentId", 128, "dividend action");
-      long announceDay = requireTypedNonNegative(value.getAnnounceDay(), "announceDay");
-      long recordDay = requireTypedNonNegative(value.getRecordDay(), "recordDay");
-      long exDay = requireTypedNonNegative(value.getExDay(), "exDay");
-      long payDay = requireTypedNonNegative(value.getPayDay(), "payDay");
-      if (announceDay > recordDay || recordDay >= exDay || exDay > payDay) {
-        throw envelopeFailure("dividend action day ordering is invalid");
-      }
-      requireTypedSha256(value.getActionHash(), "actionHash");
-      DividendActionViewV1 action =
-          new DividendActionViewV1(
-              actionId,
-              companyId,
-              instrumentId,
-              announceDay,
-              recordDay,
-              exDay,
-              payDay,
-              requireTypedPositive(value.getAmountPerShareMinorUnits(), "amountPerShareMinorUnits"),
-              enumValue(
-                  DividendActionStatusV1.class,
-                  requireTypedText(value.getStatus(), "status"),
-                  "dividend action status"));
-      if (actions.put(action.actionId(), action) != null) {
-        throw envelopeFailure("dividend action identities are duplicated");
-      }
-    }
-    TreeMap<String, DividendClaimViewV1> claims = new TreeMap<String, DividendClaimViewV1>();
-    for (sxb.protocol.SxbDividendsDividendClaimViewV1T value : encodedClaims) {
-      if (value == null) {
-        throw envelopeFailure("dividend claim is null");
-      }
-      requireTypedSha256(value.getClaimHash(), "claimHash");
-      DividendClaimViewV1 claim =
-          new DividendClaimViewV1(
-              requireVisibleIdentifierValue(value.getClaimId(), "claimId", 160, "dividend claim"),
-              requireVisibleIdentifierValue(value.getActionId(), "actionId", 128, "dividend claim"),
-              requireVisibleIdentifierValue(
-                  value.getAccountId(), "accountId", 160, "dividend claim"),
-              requireVisibleIdentifierValue(
-                  value.getInstrumentId(), "instrumentId", 128, "dividend claim"),
-              requireTypedPositive(value.getQuantityUnits(), "quantityUnits"),
-              enumValue(
-                  DividendDirectionV1.class,
-                  requireTypedText(value.getDirection(), "direction"),
-                  "dividend direction"),
-              requireTypedPositive(value.getAmountMinorUnits(), "amountMinorUnits"),
-              requireTypedNonNegative(value.getRecordDay(), "recordDay"));
-      if (claims.put(claim.claimId(), claim) != null) {
-        throw envelopeFailure("dividend claim identities are duplicated");
-      }
-      DividendActionViewV1 action = actions.get(claim.actionId());
-      if (action == null || !action.instrumentId().equals(claim.instrumentId())) {
-        throw envelopeFailure("dividend claim does not close with its action");
-      }
-    }
-    TreeMap<String, DividendPaymentReceiptViewV1> receipts =
-        new TreeMap<String, DividendPaymentReceiptViewV1>();
-    for (sxb.protocol.SxbDividendsDividendPaymentReceiptViewV1T value : encodedReceipts) {
-      if (value == null) {
-        throw envelopeFailure("dividend payment receipt is null");
-      }
-      requireTypedSha256(value.getReceiptHash(), "receiptHash");
-      String ledgerTransactionId = value.getLedgerTransactionId();
-      if (ledgerTransactionId != null
-          && (ledgerTransactionId.trim().isEmpty() || ledgerTransactionId.length() > 160)) {
-        throw envelopeFailure("dividend ledgerTransactionId is invalid");
-      }
-      DividendPaymentReceiptViewV1 receipt =
-          new DividendPaymentReceiptViewV1(
-              requireVisibleIdentifierValue(
-                  value.getClaimId(), "claimId", 160, "dividend payment receipt"),
-              requireVisibleIdentifierValue(
-                  value.getActionId(), "actionId", 128, "dividend payment receipt"),
-              ledgerTransactionId,
-              enumValue(
-                  DividendPaymentStatusV1.class,
-                  requireTypedText(value.getStatus(), "status"),
-                  "dividend payment status"),
-              requireTypedNonNegative(
-                  value.getPreviousCumulativePaidMinorUnits(), "previousCumulativePaidMinorUnits"),
-              requireTypedNonNegative(
-                  value.getPaymentAmountMinorUnits(), "paymentAmountMinorUnits"),
-              requireTypedNonNegative(
-                  value.getCumulativePaidMinorUnits(), "cumulativePaidMinorUnits"),
-              requireTypedNonNegative(
-                  value.getRemainingAmountMinorUnits(), "remainingAmountMinorUnits"),
-              requireTypedNonNegative(value.getObservedDay(), "observedDay"));
-      if (receipts.put(receipt.claimId(), receipt) != null) {
-        throw envelopeFailure("dividend payment receipt identities are duplicated");
-      }
-      DividendClaimViewV1 claim = claims.get(receipt.claimId());
-      if (claim == null || !claim.actionId().equals(receipt.actionId())) {
-        throw envelopeFailure("dividend receipt does not close with its claim");
-      }
-      receipt.requireClosedFor(claim);
-      if (receipt.observedDay() > serviceDay) {
-        throw envelopeFailure("dividend receipt observedDay is in the future");
-      }
-    }
-    TreeMap<String, DividendPaymentItemViewV1> items =
-        new TreeMap<String, DividendPaymentItemViewV1>();
-    String previousItemKey = null;
-    for (sxb.protocol.SxbDividendsDividendPaymentItemViewV1T value : encodedItems) {
-      DividendPaymentItemViewV1 item = typedDividendPaymentItem(value);
-      String itemKey = item.actionId() + "\u0000" + item.claimId();
-      if (previousItemKey != null && previousItemKey.compareTo(itemKey) >= 0) {
-        throw envelopeFailure("dividend payment items are not sorted");
-      }
-      previousItemKey = itemKey;
-      if (items.put(item.claimId(), item) != null) {
-        throw envelopeFailure("dividend payment item identities are duplicated");
-      }
-      DividendClaimViewV1 claim = claims.get(item.claimId());
-      DividendPaymentReceiptViewV1 receipt = receipts.get(item.claimId());
-      if (claim == null) {
-        throw envelopeFailure("dividend payment item has no claim");
-      }
-      item.requireClosedFor(claim, receipt);
-    }
-    return new DividendViewV1(
-        observationValue,
-        runtimeStateHash,
-        serviceDay,
-        activeScenario,
-        new ArrayList<DividendActionViewV1>(actions.values()),
-        new ArrayList<DividendClaimViewV1>(claims.values()),
-        new ArrayList<DividendPaymentReceiptViewV1>(receipts.values()),
-        new ArrayList<DividendPaymentItemViewV1>(items.values()));
-  }
-
-  private static sxb.protocol.SxbDividendPositionSnapshotV1T dividendPositionSnapshot(
-      DividendPositionSnapshotV1 positions) {
-    TreeMap<String, Map<String, Long>> accounts = new TreeMap<String, Map<String, Long>>();
-    for (Map.Entry<String, Map<String, Long>> account : positions.positions().entrySet()) {
-      accounts.put(
-          Objects.requireNonNull(account.getKey(), "accountId"),
-          new TreeMap<String, Long>(Objects.requireNonNull(account.getValue(), "positions")));
-    }
-    sxb.protocol.SxbDividendPositionAccountV1T[] accountValues =
-        new sxb.protocol.SxbDividendPositionAccountV1T[accounts.size()];
-    int accountIndex = 0;
-    for (Map.Entry<String, Map<String, Long>> account : accounts.entrySet()) {
-      sxb.protocol.SxbDividendPositionInstrumentV1T[] instrumentValues =
-          new sxb.protocol.SxbDividendPositionInstrumentV1T[account.getValue().size()];
-      int instrumentIndex = 0;
-      for (Map.Entry<String, Long> instrument : account.getValue().entrySet()) {
-        sxb.protocol.SxbDividendPositionInstrumentV1T target =
-            new sxb.protocol.SxbDividendPositionInstrumentV1T();
-        target.setInstrumentId(
-            requireVisibleIdentifierValue(
-                instrument.getKey(), "instrumentId", 128, "dividend position snapshot"));
-        target.setUnits(Objects.requireNonNull(instrument.getValue(), "units").longValue());
-        instrumentValues[instrumentIndex++] = target;
-      }
-      sxb.protocol.SxbDividendPositionAccountV1T target =
-          new sxb.protocol.SxbDividendPositionAccountV1T();
-      target.setAccountId(
-          requireVisibleIdentifierValue(
-              account.getKey(), "accountId", 160, "dividend position snapshot"));
-      target.setPositions(instrumentValues);
-      accountValues[accountIndex++] = target;
-    }
-    sxb.protocol.SxbDividendPositionSnapshotV1T result =
-        new sxb.protocol.SxbDividendPositionSnapshotV1T();
-    result.setAccounts(accountValues);
-    return result;
-  }
-
-  private static OptionalLong optionalTypedDay(boolean present, long value, String label) {
-    return present ? OptionalLong.of(requireTypedNonNegative(value, label)) : OptionalLong.empty();
-  }
-
-  private static long requireTypedPositive(long value, String label) {
-    if (value <= 0L) {
-      throw envelopeFailure(label + " must be positive");
-    }
-    return value;
-  }
-
-  private static List<String> typedStringList(String[] values, String label, int maximumLength) {
-    if (values == null) {
-      throw envelopeFailure(label + " is missing");
-    }
-    List<String> output = new ArrayList<String>(values.length);
-    for (String value : values) {
-      output.add(requireVisibleIdentifierValue(value, label + " element", maximumLength, label));
-    }
-    return Collections.unmodifiableList(output);
-  }
-
-  private void requireCommodityMarketReference(CommodityMarketReferenceV1 market) {
+  void requireCommodityMarketReference(CommodityMarketReferenceV1 market) {
     requireOwnerThread();
     requireOpen();
     CommodityMarketReferenceV1 reference = Objects.requireNonNull(market, "market");
@@ -3385,1408 +223,7 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static sxb.protocol.SxbCommoditiesCommodityKeyDtoV1T typedCommodityKey(
-      String sourceModId, String commodityId) {
-    sxb.protocol.SxbCommoditiesCommodityKeyDtoV1T key =
-        new sxb.protocol.SxbCommoditiesCommodityKeyDtoV1T();
-    key.setSourceModId(requireText(sourceModId, "sourceModId"));
-    key.setCommodityId(requireText(commodityId, "commodityId"));
-    return key;
-  }
-
-  private static CommodityCashContractViewV1 typedCommodityContract(
-      sxb.protocol.SxbCommodityCashContractViewV1T value) {
-    if (value == null || value.getCommodity() == null) {
-      throw envelopeFailure("commodity cash contract is missing");
-    }
-    String contractInstrumentId =
-        requireVisibleIdentifierValue(
-            value.getContractInstrumentId(),
-            "contractInstrumentId",
-            160,
-            "commodity cash contract");
-    long lastTrade = requireTypedNonNegative(value.getLastTradeGameDay(), "lastTradeGameDay");
-    long expiry = requireTypedNonNegative(value.getExpiryGameDay(), "expiryGameDay");
-    if (expiry <= lastTrade) {
-      throw envelopeFailure("commodity contract day ordering is invalid");
-    }
-    return new CommodityCashContractViewV1(
-        requireVisibleIdentifierValue(
-            value.getCommodity().getSourceModId(), "sourceModId", 128, "commodity cash contract"),
-        requireVisibleIdentifierValue(
-            value.getCommodity().getCommodityId(), "commodityId", 160, "commodity cash contract"),
-        contractInstrumentId,
-        lastTrade,
-        expiry,
-        Quantity.ofUnits(requireTypedPositive(value.getMultiplierUnits(), "multiplierUnits")));
-  }
-
-  private static CommodityTradePreviewV1 typedCommodityTradePreview(
-      ObservationV1 observationValue,
-      sxb.protocol.SxbCommodityTradePreviewResultV1T value,
-      CommodityCashflowKindV1 expectedKind) {
-    if (value == null || value.getSchemaVersion() != COMMODITY_ABI_SCHEMA_VERSION) {
-      throw envelopeFailure("commodity preview schema is unsupported");
-    }
-    CommodityCashflowKindV1 kind =
-        enumValue(
-            CommodityCashflowKindV1.class,
-            requireTypedText(value.getKind(), "kind"),
-            "commodity preview kind");
-    if (kind != expectedKind) {
-      throw envelopeFailure("commodity preview kind differs from the operation");
-    }
-    CommodityPositionSideV1 side =
-        enumValue(
-            CommodityPositionSideV1.class,
-            requireTypedText(value.getSide(), "side"),
-            "commodity preview side");
-    if (side != CommodityPositionSideV1.LONG) {
-      throw envelopeFailure("commodity preview side must be LONG");
-    }
-    Quantity quantity =
-        Quantity.ofUnits(requireTypedPositive(value.getQuantityUnits(), "quantityUnits"));
-    Price price = positivePrice(value.getPriceRaw());
-    Money notional =
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getNotionalMinorUnits(), "notionalMinorUnits"));
-    Money fee =
-        Money.ofMinorUnits(requireTypedNonNegative(value.getFeeMinorUnits(), "feeMinorUnits"));
-    Money marginDelta = Money.ofMinorUnits(value.getMarginDeltaMinorUnits());
-    Money realizedPnl = Money.ofMinorUnits(value.getRealizedPnlMinorUnits());
-    Money cashDelta = Money.ofMinorUnits(value.getCashDeltaMinorUnits());
-    Money availableCash =
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getAvailableCashMinorUnits(), "availableCashMinorUnits"));
-    Money requiredCash =
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getRequiredCashMinorUnits(), "requiredCashMinorUnits"));
-    Money expectedRequired = commodityPreviewRequiredCash(marginDelta, cashDelta);
-    if (!requiredCash.equals(expectedRequired)
-        || value.getSufficientCash() != (availableCash.compareTo(requiredCash) >= 0)) {
-      throw envelopeFailure("commodity preview cash requirement does not reconcile");
-    }
-    if (kind == CommodityCashflowKindV1.OPEN) {
-      if (!marginDelta.equals(notional)
-          || !cashDelta.equals(fee.negated())
-          || !realizedPnl.isZero()) {
-        throw envelopeFailure("commodity open preview economics do not reconcile");
-      }
-    } else if (!marginDelta.isNegative()) {
-      throw envelopeFailure("commodity close preview must release margin");
-    }
-    return new CommodityTradePreviewV1(
-        observationValue,
-        kind,
-        requireTypedText(value.getAccountId(), "accountId"),
-        typedCommodityContract(value.getContract()),
-        quantity,
-        price,
-        notional,
-        fee,
-        marginDelta,
-        realizedPnl,
-        cashDelta,
-        availableCash,
-        requiredCash,
-        value.getSufficientCash());
-  }
-
-  private static CommodityTradeResultV1 typedCommodityTradeResult(
-      ObservationV1 observationValue,
-      sxb.protocol.SxbCommodityTradeResultV1T value,
-      CommodityCashflowKindV1 expectedKind) {
-    if (value == null || value.getSchemaVersion() != COMMODITY_ABI_SCHEMA_VERSION) {
-      throw envelopeFailure("commodity trade result schema is unsupported");
-    }
-    MutationStatusV1 status =
-        enumValue(
-            MutationStatusV1.class,
-            requireTypedText(value.getStatus(), "status"),
-            "commodity trade status");
-    CommodityCashflowKindV1 kind =
-        enumValue(
-            CommodityCashflowKindV1.class,
-            requireTypedText(value.getKind(), "kind"),
-            "commodity trade kind");
-    if (kind != expectedKind) {
-      throw envelopeFailure("commodity trade kind differs from the operation");
-    }
-    CommodityPositionSideV1 side =
-        enumValue(
-            CommodityPositionSideV1.class,
-            requireTypedText(value.getSide(), "side"),
-            "commodity trade side");
-    if (side != CommodityPositionSideV1.LONG) {
-      throw envelopeFailure("commodity trade side must be LONG");
-    }
-    return new CommodityTradeResultV1(
-        observationValue,
-        status,
-        kind,
-        requireTypedText(value.getAccountId(), "accountId"),
-        typedCommodityContract(value.getContract()),
-        Quantity.ofUnits(requireTypedPositive(value.getQuantityUnits(), "quantityUnits")),
-        positivePrice(value.getPriceRaw()),
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getNotionalMinorUnits(), "notionalMinorUnits")),
-        Money.ofMinorUnits(requireTypedNonNegative(value.getFeeMinorUnits(), "feeMinorUnits")),
-        Money.ofMinorUnits(value.getMarginDeltaMinorUnits()),
-        Money.ofMinorUnits(value.getRealizedPnlMinorUnits()),
-        Money.ofMinorUnits(value.getCashDeltaMinorUnits()));
-  }
-
-  private static CommodityFinalMarkV1 typedCommodityFinalMark(
-      sxb.protocol.SxbCommodityFinalMarkV1T value) {
-    if (value == null) {
-      throw envelopeFailure("commodity final mark is missing");
-    }
-    return new CommodityFinalMarkV1(
-        requireTypedNonNegative(value.getGameDay(), "finalMark.gameDay"),
-        positivePrice(value.getPriceRaw()),
-        requireTypedNonNegative(value.getCertifiedAtTick(), "finalMark.certifiedAtTick"));
-  }
-
-  private static CommodityExpirySettlementV1 typedCommodityExpirySettlement(
-      sxb.protocol.SxbCommodityExpirySettlementV1T value) {
-    if (value == null) {
-      throw envelopeFailure("commodity expiry settlement is missing");
-    }
-    return new CommodityExpirySettlementV1(
-        requireVisibleIdentifierValue(
-            value.getAccountId(), "accountId", 160, "commodity expiry settlement"),
-        typedCommodityContract(value.getContract()),
-        requireTypedNonNegative(value.getGameDay(), "expiry gameDay"),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getLongQuantityUnits(), "longQuantityUnits")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getShortQuantityUnits(), "shortQuantityUnits")),
-        Money.ofMinorUnits(value.getCashDeltaMinorUnits()),
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getMarginReleaseMinorUnits(), "marginReleaseMinorUnits")),
-        Money.ofMinorUnits(value.getRealizedPnlMinorUnits()),
-        typedCommodityFinalMark(value.getFinalMark()));
-  }
-
-  private static CommodityBookPositionV1 typedCommodityBookPosition(
-      sxb.protocol.SxbCommodityBookPositionV1T value) {
-    if (value == null) {
-      throw envelopeFailure("commodity book position is missing");
-    }
-    CommodityBookPositionMarkV1 lastMark = null;
-    if (value.getLastMark() != null) {
-      lastMark =
-          new CommodityBookPositionMarkV1(
-              requireTypedNonNegative(value.getLastMark().getGameDay(), "lastMark.gameDay"),
-              positivePrice(value.getLastMark().getPriceRaw()),
-              Money.ofMinorUnits(value.getLastMark().getUnrealizedPnlMinorUnits()));
-    }
-    return new CommodityBookPositionV1(
-        requireVisibleIdentifierValue(
-            value.getAccountId(), "accountId", 160, "commodity book position"),
-        typedCommodityContract(value.getContract()),
-        enumValue(
-            CommodityPositionSideV1.class,
-            requireTypedText(value.getSide(), "side"),
-            "commodity book position side"),
-        Quantity.ofUnits(requireTypedPositive(value.getQuantityUnits(), "quantityUnits")),
-        positivePrice(value.getEntryPriceRaw()),
-        requireTypedNonNegative(value.getOpenedGameDay(), "openedGameDay"),
-        Money.ofMinorUnits(
-            requireTypedNonNegative(value.getInitialMarginMinorUnits(), "initialMarginMinorUnits")),
-        Money.ofMinorUnits(
-            requireTypedNonNegative(
-                value.getMaintenanceMarginMinorUnits(), "maintenanceMarginMinorUnits")),
-        lastMark);
-  }
-
-  private static CommodityBookViewV1 typedCommodityBook(
-      ObservationV1 observationValue, sxb.protocol.SxbCommodityBookResultV1T result) {
-    if (result == null || result.getSchemaVersion() != COMMODITY_ABI_SCHEMA_VERSION) {
-      throw envelopeFailure("commodity book schema is unsupported");
-    }
-    sxb.protocol.SxbCommodityBookPositionV1T[] encodedPositions = result.getPositions();
-    sxb.protocol.SxbCommodityExpirySettlementV1T[] encodedExpiries = result.getExpiries();
-    sxb.protocol.SxbCommodityBookMarkV1T[] encodedMarks = result.getMarks();
-    if (encodedPositions == null || encodedExpiries == null || encodedMarks == null) {
-      throw envelopeFailure("commodity book collections are missing");
-    }
-    if (result.getPositionCount() != (long) encodedPositions.length
-        || result.getExpiryCount() != (long) encodedExpiries.length) {
-      throw envelopeFailure("commodity book collection counts are invalid");
-    }
-    List<CommodityBookPositionV1> positions =
-        new ArrayList<CommodityBookPositionV1>(encodedPositions.length);
-    TreeMap<String, CommodityBookPositionV1> positionKeys =
-        new TreeMap<String, CommodityBookPositionV1>();
-    for (sxb.protocol.SxbCommodityBookPositionV1T value : encodedPositions) {
-      CommodityBookPositionV1 position = typedCommodityBookPosition(value);
-      String key = position.accountId() + "\u0000" + position.contract().contractInstrumentId();
-      if (positionKeys.put(key, position) != null) {
-        throw envelopeFailure("commodity book position identities are duplicated");
-      }
-      positions.add(position);
-    }
-    List<CommodityExpirySettlementV1> expiries =
-        new ArrayList<CommodityExpirySettlementV1>(encodedExpiries.length);
-    String previousExpiryKey = null;
-    for (sxb.protocol.SxbCommodityExpirySettlementV1T value : encodedExpiries) {
-      CommodityExpirySettlementV1 settlement = typedCommodityExpirySettlement(value);
-      String key = settlement.accountId() + "\u0000" + settlement.contract().contractInstrumentId();
-      if (previousExpiryKey != null && previousExpiryKey.compareTo(key) >= 0) {
-        throw envelopeFailure("commodity book expiries are not sorted");
-      }
-      previousExpiryKey = key;
-      expiries.add(settlement);
-    }
-    List<CommodityBookMarkV1> marks = new ArrayList<CommodityBookMarkV1>(encodedMarks.length);
-    String previousMarkContract = null;
-    for (sxb.protocol.SxbCommodityBookMarkV1T value : encodedMarks) {
-      if (value == null) {
-        throw envelopeFailure("commodity book mark is missing");
-      }
-      String contractId =
-          requireVisibleIdentifierValue(
-              value.getContractInstrumentId(), "contractInstrumentId", 160, "commodity book mark");
-      if (previousMarkContract != null && previousMarkContract.compareTo(contractId) >= 0) {
-        throw envelopeFailure("commodity book marks are not sorted");
-      }
-      previousMarkContract = contractId;
-      marks.add(
-          new CommodityBookMarkV1(
-              contractId,
-              requireTypedNonNegative(value.getGameDay(), "book mark gameDay"),
-              positivePrice(value.getPriceRaw())));
-    }
-    return new CommodityBookViewV1(observationValue, positions, expiries, marks);
-  }
-
-  private static void setCommodityPreviewFence(
-      sxb.protocol.SxbOp045PreviewCommodityOrderRequestV1T request,
-      CommodityMarketReferenceV1 market,
-      ObservationV1 observationValue) {
-    request.setSchemaVersion(COMMODITY_ABI_SCHEMA_VERSION);
-    request.setExpectedGeneration(observationValue.generation.value());
-    request.setExpectedSequence(observationValue.sequence);
-    request.setExpectedDayId(observationValue.dayId);
-    request.setExpectedTick(observationValue.tick);
-    request.setExpectedCatalogStateHash(market.catalogStateHash());
-    request.setExpectedQuoteStateHash(market.quoteStateHash());
-  }
-
-  private static Money commodityPreviewRequiredCash(Money marginDelta, Money cashDelta) {
-    try {
-      long netFreeCashChange = Math.subtractExact(cashDelta.minorUnits(), marginDelta.minorUnits());
-      return Money.ofMinorUnits(netFreeCashChange < 0L ? Math.negateExact(netFreeCashChange) : 0L);
-    } catch (ArithmeticException overflow) {
-      throw formatFailure("commodity preview cash requirement overflows", overflow);
-    }
-  }
-
-  private static void requireSortedUniqueText(
-      List<String> values, String field, int maximumLength) {
-    String previous = null;
-    for (String value : values) {
-      if (value == null
-          || value.isEmpty()
-          || value.length() > maximumLength
-          || !value.matches("[\\x21-\\x7e]+")
-          || (previous != null && previous.compareTo(value) >= 0)) {
-        throw formatFailure(field + " must contain sorted unique visible identifiers");
-      }
-      previous = value;
-    }
-  }
-
-  /**
-   * 在当前 generation 和显式 sequence fence 下读取产品目录。
-   *
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 目录存在时的强类型视图；不存在时为空
-   */
-  public Optional<ProductCatalogViewV1> readProductCatalog(long expectedSequence) {
-    return readProductCatalog(observation.generation, expectedSequence);
-  }
-
-  /**
-   * 在显式 generation/sequence fence 下读取产品目录。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @return 目录存在时的强类型视图；不存在时为空
-   */
-  public Optional<ProductCatalogViewV1> readProductCatalog(
-      GenerationId expectedGeneration, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp030ReadProductCatalogRequestV1T request =
-        new sxb.protocol.SxbOp030ReadProductCatalogRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_PRODUCT_CATALOG,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "product-catalog-read:" + expectedGeneration.value() + ":" + expectedSequence);
-    sxb.protocol.SxbOp030ReadProductCatalogResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp030(response);
-    requireTypedReadObservation(response, before, "product catalog read");
-    if (response.getStatus() == sxb.protocol.LiveStatus.NO_PRODUCT_CATALOG) {
-      return Optional.empty();
-    }
-    if (response.getStatus() != sxb.protocol.LiveStatus.PRODUCT_CATALOG) {
-      throw envelopeFailure("product catalog read returned an unsupported status");
-    }
-    return Optional.of(
-        new ProductCatalogViewV1(
-            observation,
-            wireBytes(result.getCatalogSnapshot(), "catalogSnapshot"),
-            requireTypedSha256(result.getCatalogStateHash(), "catalogStateHash")));
-  }
-
-  /**
-   * 对当前账户和标的执行一次全量 NPC 现金终止结算。
-   *
-   * <p>公司生命周期与终止计划仍由调用方在提交前完成校验；该命令负责 Rust 权威账户侧的最后一道
-   * generation、day、tick、活动订单、持仓、费用、现金和账本闭包检查。相同终止命令与相同经济条款 会返回账本重放回执，不同条款复用同一幂等键会被拒绝。
-   *
-   * @param command 已冻结的终止结算命令
-   * @param auditBatchIdentityHash Java termination-batch 合约派生的审计身份
-   * @param referencePrice 已认证终止参考价
-   * @param feeRate 比例终止费用率
-   * @param fixedFee 固定终止费用
-   * @param explicitHaircut 显式终止折价
-   * @return 已应用或重放的强类型结算回执；ledgerTransaction 为 Rust typed 对象，金额为 minor units、数量为 units
-   */
-  public TerminationSettlementReceiptV1 settleTermination(
-      TerminationSettlementCommandV1 command,
-      String auditBatchIdentityHash,
-      Price referencePrice,
-      RatePpm feeRate,
-      Money fixedFee,
-      RateBps explicitHaircut) {
-    return settleTermination(
-        command,
-        auditBatchIdentityHash,
-        referencePrice,
-        feeRate,
-        fixedFee,
-        explicitHaircut,
-        currentSequence());
-  }
-
-  /**
-   * 使用显式 sequence fence 执行终止结算。
-   *
-   * <p>首次执行仍要求 sequence 精确匹配。若同一账本交易已经提交，传入较旧的 sequence 只允许精确 重放并把客户端 observation
-   * 受控追赶到原生当前值，不会再次修改账本或持仓。
-   *
-   * @param command 已冻结的终止结算命令
-   * @param auditBatchIdentityHash Java termination-batch 合约派生的审计身份
-   * @param referencePrice 已认证终止参考价
-   * @param feeRate 比例终止费用率
-   * @param fixedFee 固定终止费用
-   * @param explicitHaircut 显式终止折价
-   * @param expectedSequence 显式 sequence fence
-   * @return 已应用或重放的强类型结算回执
-   */
-  public TerminationSettlementReceiptV1 settleTermination(
-      TerminationSettlementCommandV1 command,
-      String auditBatchIdentityHash,
-      Price referencePrice,
-      RatePpm feeRate,
-      Money fixedFee,
-      RateBps explicitHaircut,
-      long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(command, "command");
-    requireLowerHex64(auditBatchIdentityHash, "auditBatchIdentityHash");
-    Objects.requireNonNull(referencePrice, "referencePrice");
-    Objects.requireNonNull(feeRate, "feeRate");
-    Objects.requireNonNull(fixedFee, "fixedFee");
-    Objects.requireNonNull(explicitHaircut, "explicitHaircut");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    sxb.protocol.SxbHandleTerminationSettlementCommandDtoV1T payload =
-        new sxb.protocol.SxbHandleTerminationSettlementCommandDtoV1T();
-    payload.setIdempotencyKey(command.idempotencyKey());
-    payload.setAccountId(command.accountId());
-    payload.setCompanyId(command.companyId());
-    payload.setInstrumentId(command.instrumentId());
-    payload.setPlanId(command.planId());
-    payload.setQuoteId(command.quoteId());
-    payload.setQuoteHash(command.quoteHash());
-    payload.setExpectedCompanyStateHash(command.expectedCompanyStateHash());
-    payload.setExpectedMarketEvidenceHash(command.expectedMarketEvidenceHash());
-    payload.setExpectedGenerationId(command.expectedGenerationId().value());
-    payload.setSettlementGameDay(command.settlementGameDay());
-    payload.setStateGeneration(command.stateGeneration());
-    payload.setReferencePriceRaw(referencePrice.raw());
-    payload.setFeeRatePpm(feeRate.ppm());
-    payload.setFixedFeeMinorUnits(fixedFee.minorUnits());
-    payload.setExplicitHaircutMinorUnits(explicitHaircut.minorUnits());
-    payload.setAuditBatchIdentityHash(auditBatchIdentityHash);
-    sxb.protocol.SxbOp014SettleTerminationRequestV1T request =
-        new sxb.protocol.SxbOp014SettleTerminationRequestV1T();
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setCommand(payload);
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.SETTLE_TERMINATION,
-            request,
-            LiveRuntimeOperationContextV1.Origin.SETTLEMENT,
-            "termination-settlement:" + command.idempotencyKey() + ":" + expectedSequence);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.APPLIED && status != sxb.protocol.LiveStatus.REPLAYED) {
-      throw envelopeFailure("settleTermination returned an unsupported status");
-    }
-    sxb.protocol.SxbOp014SettleTerminationResultV1T body =
-        GeneratedLiveOperationBindingsV1.requireResultOp014(response);
-    sxb.protocol.SxbTerminationSettlementResultV1T result = body == null ? null : body.getPayload();
-    if (result == null) {
-      throw envelopeFailure("termination settlement result payload is missing");
-    }
-    boolean applied = status == sxb.protocol.LiveStatus.APPLIED;
-    boolean replayed = result.getReplayed();
-    if (replayed != !applied || response.getObservation() == null) {
-      throw envelopeFailure("termination settlement status and payload disagree");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireTerminationObservation(next, applied, expectedSequence);
-    TerminationReceiptViewV1 parsed =
-        typedTerminationReceiptView(result, next, command.accountId(), true);
-    try {
-      long expectedHaircut =
-          terminationHaircut(parsed.grossNotional().minorUnits(), explicitHaircut.minorUnits());
-      long expectedGross = Math.subtractExact(parsed.grossNotional().minorUnits(), expectedHaircut);
-      long expectedFee = terminationFee(expectedGross, feeRate, fixedFee);
-      long expectedNet = Math.subtractExact(expectedGross, expectedFee);
-      if (!parsed.auditBatchIdentityHash().equals(auditBatchIdentityHash)
-          || !parsed.referencePrice().equals(referencePrice)
-          || parsed.explicitHaircut().minorUnits() != expectedHaircut
-          || parsed.grossCashflow().minorUnits() != expectedGross
-          || parsed.terminationFee().minorUnits() != expectedFee
-          || parsed.netCashflow().minorUnits() != expectedNet
-          || parsed.ledgerTransaction().tick() != command.stateGeneration()
-          || !parsed.ledgerTransaction().idempotencyKey().equals(command.idempotencyKey())) {
-        throw envelopeFailure("termination settlement result is inconsistent");
-      }
-    } catch (ArithmeticException overflow) {
-      throw envelopeFailure("termination settlement result overflows", overflow);
-    }
-    observation = next;
-    return new TerminationSettlementReceiptV1(
-        applied ? MutationStatusV1.APPLIED : MutationStatusV1.REPLAYED,
-        next,
-        parsed.transactionId(),
-        parsed.ledgerTransaction(),
-        replayed,
-        parsed.settledQuantity(),
-        parsed.referencePrice(),
-        parsed.grossNotional(),
-        parsed.explicitHaircut(),
-        parsed.grossCashflow(),
-        parsed.carryingAmount(),
-        parsed.terminationFee(),
-        parsed.netCashflow(),
-        parsed.cashIncrease(),
-        parsed.cashDecrease(),
-        parsed.debtIncrease(),
-        parsed.realizedPnl(),
-        Long.valueOf(parsed.beforePositionVersion()),
-        parsed.beforePositionHash(),
-        Long.valueOf(parsed.afterPositionVersion()),
-        parsed.afterPositionHash());
-  }
-
-  /**
-   * 按幂等键读取持久化终止回执，不推进 handle sequence。
-   *
-   * @param accountId 所属账户
-   * @param idempotencyKey 原终止命令幂等键
-   * @return 回执视图；不存在时为空
-   */
-  public Optional<TerminationReceiptViewV1> terminationReceiptByIdempotencyKey(
-      String accountId, String idempotencyKey) {
-    return terminationReceiptByIdempotencyKey(accountId, idempotencyKey, currentSequence());
-  }
-
-  /**
-   * 使用显式 sequence fence 按幂等键读取持久化终止回执。
-   *
-   * @param accountId 所属账户
-   * @param idempotencyKey 原终止命令幂等键
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 回执视图；不存在时为空
-   */
-  public Optional<TerminationReceiptViewV1> terminationReceiptByIdempotencyKey(
-      String accountId, String idempotencyKey, long expectedSequence) {
-    return readTerminationReceipt(
-        accountId, requireText(idempotencyKey, "idempotencyKey"), null, expectedSequence);
-  }
-
-  /**
-   * 按交易身份读取持久化终止回执，不推进 handle sequence。
-   *
-   * @param accountId 所属账户
-   * @param transactionId 终止账本交易身份
-   * @return 回执视图；不存在时为空
-   */
-  public Optional<TerminationReceiptViewV1> terminationReceiptByTransactionId(
-      String accountId, String transactionId) {
-    return terminationReceiptByTransactionId(accountId, transactionId, currentSequence());
-  }
-
-  /**
-   * 使用显式 sequence fence 按交易身份读取持久化终止回执。
-   *
-   * @param accountId 所属账户
-   * @param transactionId 终止账本交易身份
-   * @param expectedSequence 客户端最后观察到的 sequence
-   * @return 回执视图；不存在时为空
-   */
-  public Optional<TerminationReceiptViewV1> terminationReceiptByTransactionId(
-      String accountId, String transactionId, long expectedSequence) {
-    return readTerminationReceipt(
-        accountId, null, requireText(transactionId, "transactionId"), expectedSequence);
-  }
-
-  private Optional<TerminationReceiptViewV1> readTerminationReceipt(
-      String accountId, String idempotencyKey, String transactionId, long expectedSequence) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredAccountId = requireText(accountId, "accountId");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    sxb.protocol.SxbOp015ReadTerminationReceiptRequestV1T request =
-        new sxb.protocol.SxbOp015ReadTerminationReceiptRequestV1T();
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(requiredAccountId);
-    request.setIdempotencyKey(idempotencyKey);
-    request.setTransactionId(transactionId);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_TERMINATION_RECEIPT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "termination-receipt:"
-                + requiredAccountId
-                + ":"
-                + expectedSequence
-                + ":"
-                + Objects.toString(idempotencyKey, "")
-                + ":"
-                + Objects.toString(transactionId, ""));
-    if (response.getObservation() == null) {
-      throw envelopeFailure("termination receipt response observation is missing");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireTerminationObservation(next, false, expectedSequence);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.NOT_FOUND
-        && status != sxb.protocol.LiveStatus.TERMINATION_RECEIPT) {
-      throw envelopeFailure("readTerminationReceipt returned an unsupported status");
-    }
-    sxb.protocol.SxbOp015ReadTerminationReceiptResultV1T body =
-        GeneratedLiveOperationBindingsV1.requireResultOp015(response);
-    if (body == null) {
-      throw envelopeFailure("termination receipt result table is missing");
-    }
-    observation = next;
-    if (status == sxb.protocol.LiveStatus.NOT_FOUND) {
-      if (body.getPayload() != null) {
-        throw envelopeFailure("termination receipt NOT_FOUND response contains a payload");
-      }
-      return Optional.empty();
-    }
-    sxb.protocol.SxbTerminationSettlementResultV1T payload = body.getPayload();
-    if (payload == null) {
-      throw envelopeFailure("termination receipt payload is missing");
-    }
-    return Optional.of(typedTerminationReceiptView(payload, next, requiredAccountId, false));
-  }
-
-  private static void validateMarketAdvanceEndpoint(
-      AdvanceMarketSessionResultV1.PositionV1 position, ObservationV1 observation, String label) {
-    long expectedObservationTick =
-        position.closed() ? Math.subtractExact(position.localTick(), 1L) : position.localTick();
-    if (position.dayId() != observation.dayId()
-        || position.ledgerTick() != observation.ledgerTick()
-        || expectedObservationTick != observation.tick()) {
-      throw envelopeFailure("market advance " + label + " position differs from observation");
-    }
-  }
-
-  private static int compareAdvancePosition(
-      AdvanceMarketSessionResultV1.PositionV1 left, AdvanceMarketSessionResultV1.PositionV1 right) {
-    return compareAdvanceTuple(left.dayId(), left.localTick(), right.dayId(), right.localTick());
-  }
-
-  private static int compareAdvanceTuple(
-      long leftDay, long leftTick, long rightDay, long rightTick) {
-    int dayComparison = Long.compare(leftDay, rightDay);
-    return dayComparison != 0 ? dayComparison : Long.compare(leftTick, rightTick);
-  }
-
-  /**
-   * 在当前 observation 下读取一个账户视图。
-   *
-   * @param accountId 账户身份
-   * @param instrumentId 可选工具过滤条件
-   * @param orderId 可选订单过滤条件
-   * @return 不可变强类型账户视图
-   */
-  public ReadViewResultV1 readView(String accountId, String instrumentId, String orderId) {
-    return readView(observation.generation, currentSequence(), accountId, instrumentId, orderId);
-  }
-
-  /**
-   * 在当前 generation 和显式 sequence 下读取一个账户视图。
-   *
-   * @param accountId 账户身份
-   * @param instrumentId 可选工具过滤条件
-   * @param orderId 可选订单过滤条件
-   * @param expectedSequence 显式 sequence fence
-   * @return 不可变强类型账户视图
-   */
-  public ReadViewResultV1 readView(
-      String accountId, String instrumentId, String orderId, long expectedSequence) {
-    return readView(observation.generation, expectedSequence, accountId, instrumentId, orderId);
-  }
-
-  /**
-   * 读取一个账户视图，不修改 handle，也不缓存新的 observation。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @param accountId 账户身份
-   * @param instrumentId 可选工具过滤条件
-   * @param orderId 可选订单过滤条件
-   * @return 不可变强类型账户视图
-   */
-  public ReadViewResultV1 readView(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      String instrumentId,
-      String orderId) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    requireText(accountId, "accountId");
-    requireOptionalText(instrumentId, "instrumentId");
-    requireOptionalText(orderId, "orderId");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp009ReadViewRequestV1T request = new sxb.protocol.SxbOp009ReadViewRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(accountId);
-    request.setInstrumentId(instrumentId);
-    request.setOrderId(orderId);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_VIEW,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "read-view:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + accountId
-                + ":"
-                + Objects.toString(instrumentId, "")
-                + ":"
-                + Objects.toString(orderId, ""));
-    sxb.protocol.SxbOp009ReadViewResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp009(response);
-    requireTypedReadObservation(response, before, "readView");
-    return typedReadView(result, observation, accountId, instrumentId, orderId);
-  }
-
-  /**
-   * 在当前 observation 下读取一个股票风险投影。
-   *
-   * @param accountId 账户身份
-   * @param riskPolicyId 风险策略身份
-   * @return 不可变强类型风险投影
-   */
-  public RiskReadResultV1 readRisk(String accountId, String riskPolicyId) {
-    return readRisk(
-        observation.generation, currentSequence(), accountId, riskPolicyId, false, null);
-  }
-
-  /**
-   * 在当前 generation 和显式 sequence 下读取一个股票风险投影。
-   *
-   * @param accountId 账户身份
-   * @param riskPolicyId 风险策略身份
-   * @param expectedSequence 显式 sequence fence
-   * @return 不可变强类型风险投影
-   */
-  public RiskReadResultV1 readRisk(String accountId, String riskPolicyId, long expectedSequence) {
-    return readRisk(observation.generation, expectedSequence, accountId, riskPolicyId, false, null);
-  }
-
-  /** 在当前 observation 下读取风险结果和 Rust 风险账户投影。 */
-  public RiskReadResultV1 readRiskWithAccountProjection(
-      String accountId, String riskPolicyId, String borrowInstrumentId) {
-    return readRisk(
-        observation.generation,
-        currentSequence(),
-        accountId,
-        riskPolicyId,
-        true,
-        borrowInstrumentId);
-  }
-
-  /**
-   * 读取一个股票风险投影，不修改 handle，也不缓存新的 observation。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @param accountId 账户身份
-   * @param riskPolicyId 风险策略身份
-   * @return 不可变强类型风险投影
-   */
-  public RiskReadResultV1 readRisk(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      String riskPolicyId) {
-    return readRisk(expectedGeneration, expectedSequence, accountId, riskPolicyId, false, null);
-  }
-
-  private RiskReadResultV1 readRisk(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      String riskPolicyId,
-      boolean includeRiskAccountProjection,
-      String borrowInstrumentId) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    requireText(accountId, "accountId");
-    requireText(riskPolicyId, "riskPolicyId");
-    requireOptionalText(borrowInstrumentId, "borrowInstrumentId");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp010ReadRiskRequestV1T request = new sxb.protocol.SxbOp010ReadRiskRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(accountId);
-    request.setRiskPolicyId(riskPolicyId);
-    request.setIncludeRiskAccountProjection(includeRiskAccountProjection);
-    request.setBorrowInstrumentId(borrowInstrumentId);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_RISK,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "read-risk:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + accountId
-                + ":"
-                + riskPolicyId
-                + ":"
-                + includeRiskAccountProjection
-                + ":"
-                + Objects.toString(borrowInstrumentId, ""));
-    if (response.getStatus() != sxb.protocol.LiveStatus.RISK_AVAILABLE
-        && response.getStatus() != sxb.protocol.LiveStatus.RISK_UNAVAILABLE) {
-      throw envelopeFailure("readRisk returned an unsupported status");
-    }
-    sxb.protocol.SxbOp010ReadRiskResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp010(response);
-    requireTypedReadObservation(response, before, "readRisk");
-    return typedRiskRead(
-        response.getStatus(),
-        result,
-        observation,
-        accountId,
-        riskPolicyId,
-        includeRiskAccountProjection,
-        borrowInstrumentId);
-  }
-
-  /** 在当前 observation 下读取 Rust 公司财务投影与估值缺口。 */
-  public CompanyValuationReadViewV1 readCompanyValuation(CompanyValuationQueryV1 query) {
-    return readCompanyValuation(observation.generation, currentSequence(), query);
-  }
-
-  /** 在显式 generation/sequence 栅栏下读取公司财务投影与估值缺口，不推进 handle。 */
-  public CompanyValuationReadViewV1 readCompanyValuation(
-      GenerationId expectedGeneration, long expectedSequence, CompanyValuationQueryV1 query) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    Objects.requireNonNull(query, "query");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp057ReadCompanyValuationRequestV1T request =
-        new sxb.protocol.SxbOp057ReadCompanyValuationRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setInstrumentId(query.instrumentId());
-    request.setRole(query.role().name());
-    request.setIncome(typedValuationMetricRequest(query.income()));
-    request.setUpkeep(typedValuationMetricRequest(query.upkeep()));
-    request.setSharesOutstandingUnits(query.sharesOutstandingUnits());
-    request.setMinimumMarketCapCredits(query.minimumMarketCapCredits());
-    request.setMaximumMarketCapCredits(query.maximumMarketCapCredits());
-    request.setTickSizeRaw(query.tickSize().raw());
-    request.setCurrentPriceRaw(query.currentPrice().raw());
-    sxb.protocol.SxbCompanyValuationDisruptionRequestV1T disruption =
-        new sxb.protocol.SxbCompanyValuationDisruptionRequestV1T();
-    CompanyValuationQueryV1.DisruptionV1 source = query.disruption();
-    disruption.setFullyComplete(source.fullyComplete());
-    setNullableLong(
-        source.knownTotalExposureMinorUnits(),
-        disruption::setHasKnownTotalExposureMinorUnits,
-        disruption::setKnownTotalExposureMinorUnits);
-    setNullableLong(
-        source.knownCurrentRemainingLossMinorUnits(),
-        disruption::setHasKnownCurrentRemainingLossMinorUnits,
-        disruption::setKnownCurrentRemainingLossMinorUnits);
-    setNullableLong(
-        source.knownOneDayIncomeLossMinorUnits(),
-        disruption::setHasKnownOneDayIncomeLossMinorUnits,
-        disruption::setKnownOneDayIncomeLossMinorUnits);
-    setNullableLong(
-        source.knownSixtyDayIncomeLossMinorUnits(),
-        disruption::setHasKnownSixtyDayIncomeLossMinorUnits,
-        disruption::setKnownSixtyDayIncomeLossMinorUnits);
-    setNullableLong(
-        source.knownOneHundredTwentyDayIncomeLossMinorUnits(),
-        disruption::setHasKnownOneHundredTwentyDayIncomeLossMinorUnits,
-        disruption::setKnownOneHundredTwentyDayIncomeLossMinorUnits);
-    setNullableLong(
-        source.knownPermanentDamageMinorUnits(),
-        disruption::setHasKnownPermanentDamageMinorUnits,
-        disruption::setKnownPermanentDamageMinorUnits);
-    setNullableLong(
-        source.knownRestartCostMinorUnits(),
-        disruption::setHasKnownRestartCostMinorUnits,
-        disruption::setKnownRestartCostMinorUnits);
-    request.setDisruption(disruption);
-    request.setGameDay(query.gameDay());
-    sxb.protocol.SxbCompanyValuationSignalRequestV1T[] signals =
-        new sxb.protocol.SxbCompanyValuationSignalRequestV1T[query.signals().size()];
-    for (int index = 0; index < signals.length; index++) {
-      CompanyValuationQueryV1.SignalV1 signal = query.signals().get(index);
-      sxb.protocol.SxbCompanyValuationSignalRequestV1T encoded =
-          new sxb.protocol.SxbCompanyValuationSignalRequestV1T();
-      encoded.setSourceId(signal.sourceId());
-      encoded.setSourceDay(signal.sourceDay());
-      encoded.setExpiresAfterDays(signal.expiresAfterDays());
-      encoded.setPressureDeltaBpsRaw(signal.pressureDeltaBpsRaw());
-      encoded.setSourceWeightPpm(signal.sourceWeightPpm());
-      signals[index] = encoded;
-    }
-    request.setSignals(signals);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_COMPANY_VALUATION,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "company-valuation:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + query.instrumentId()
-                + ":"
-                + query.gameDay());
-    sxb.protocol.SxbOp057ReadCompanyValuationResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp057(response);
-    requireTypedReadObservation(response, before, "company valuation");
-    return typedCompanyValuation(result, query);
-  }
-
-  /**
-   * 读取当前 observation 下的股票借券池。
-   *
-   * @param accountId 可选账户过滤，空值表示全部合同
-   * @param instrumentId 可选标的过滤，空值表示全部池
-   * @return 不可变借券池和合同视图
-   */
-  public List<StockBorrowPoolViewV1> readBorrowPools(String accountId, String instrumentId) {
-    return readBorrowPools(observation.generation, currentSequence(), accountId, instrumentId);
-  }
-
-  /**
-   * 在显式 sequence 下读取股票借券池。
-   *
-   * @param accountId 可选账户过滤
-   * @param instrumentId 可选标的过滤
-   * @param expectedSequence 显式 sequence fence
-   * @return 不可变借券池和合同视图
-   */
-  public List<StockBorrowPoolViewV1> readBorrowPools(
-      String accountId, String instrumentId, long expectedSequence) {
-    return readBorrowPools(observation.generation, expectedSequence, accountId, instrumentId);
-  }
-
-  /**
-   * 读取股票借券池，不推进 sequence，也不缓存新的 observation。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @param accountId 可选账户过滤
-   * @param instrumentId 可选标的过滤
-   * @return 不可变借券池和合同视图
-   */
-  public List<StockBorrowPoolViewV1> readBorrowPools(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      String instrumentId) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    requireOptionalText(accountId, "accountId");
-    requireOptionalText(instrumentId, "instrumentId");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp020ReadBorrowPoolsRequestV1T request =
-        new sxb.protocol.SxbOp020ReadBorrowPoolsRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(accountId);
-    request.setInstrumentId(instrumentId);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_BORROW_POOLS,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "borrow-pools:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + Objects.toString(accountId, "")
-                + ":"
-                + Objects.toString(instrumentId, ""));
-    sxb.protocol.SxbOp020ReadBorrowPoolsResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp020(response);
-    requireTypedReadObservation(response, before, "borrow-pools read");
-    return Collections.unmodifiableList(
-        new ArrayList<StockBorrowPoolViewV1>(
-            typedBorrowPools(result.getPools(), accountId, instrumentId)));
-  }
-
-  /**
-   * 在当前 observation 下读取一个完整账户快照。
-   *
-   * @param accountId 账户身份
-   * @return 带 canonical 证据的完整账户视图
-   */
-  public CashTradingAccountReadViewV1 accountSnapshot(String accountId) {
-    return accountSnapshot(
-        accountId, Collections.<CashTradingAccountReadViewV1.LifecycleMarketContextV1>emptyList());
-  }
-
-  /** 在当前 observation 下读取账户快照并附带 Rust 生命周期终止就绪投影。 */
-  public CashTradingAccountReadViewV1 accountSnapshot(
-      String accountId,
-      List<CashTradingAccountReadViewV1.LifecycleMarketContextV1> lifecycleMarkets) {
-    return accountSnapshot(observation.generation, currentSequence(), accountId, lifecycleMarkets);
-  }
-
-  /**
-   * 读取一个完整账户快照，不修改 handle。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @param accountId 账户身份
-   * @return 带 canonical 证据的完整账户视图
-   */
-  public CashTradingAccountReadViewV1 accountSnapshot(
-      GenerationId expectedGeneration, long expectedSequence, String accountId) {
-    return accountSnapshot(
-        expectedGeneration,
-        expectedSequence,
-        accountId,
-        Collections.<CashTradingAccountReadViewV1.LifecycleMarketContextV1>emptyList());
-  }
-
-  /** 在显式 generation/sequence 栅栏下读取账户快照和生命周期终止就绪投影。 */
-  public CashTradingAccountReadViewV1 accountSnapshot(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      List<CashTradingAccountReadViewV1.LifecycleMarketContextV1> lifecycleMarkets) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    requireText(accountId, "accountId");
-    Objects.requireNonNull(lifecycleMarkets, "lifecycleMarkets");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp011AccountSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp011AccountSnapshotRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(accountId);
-    sxb.protocol.SxbAccountSnapshotLifecycleMarketRequestV1T[] encodedLifecycle =
-        new sxb.protocol.SxbAccountSnapshotLifecycleMarketRequestV1T[lifecycleMarkets.size()];
-    for (int index = 0; index < encodedLifecycle.length; index++) {
-      CashTradingAccountReadViewV1.LifecycleMarketContextV1 context =
-          Objects.requireNonNull(lifecycleMarkets.get(index), "lifecycleMarket");
-      sxb.protocol.SxbAccountSnapshotLifecycleMarketRequestV1T target =
-          new sxb.protocol.SxbAccountSnapshotLifecycleMarketRequestV1T();
-      target.setInstrumentId(context.instrumentId());
-      target.setMarketStatus(context.marketStatus().name());
-      target.setMarketAvailability(context.marketAvailability().name());
-      target.setCompanyPresent(context.companyPresent());
-      target.setCompanyLifecycle(
-          context.companyLifecycle() == null ? null : context.companyLifecycle().name());
-      target.setHasCompanyListed(context.companyListed() != null);
-      if (context.companyListed() != null) {
-        target.setCompanyListed(context.companyListed().booleanValue());
-      }
-      encodedLifecycle[index] = target;
-    }
-    request.setLifecycleMarkets(encodedLifecycle);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.ACCOUNT_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "account-snapshot:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + accountId);
-    sxb.protocol.SxbOp011AccountSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp011(response);
-    requireTypedReadObservation(response, before, "accountSnapshot");
-    return typedAccountSnapshot(result, observation, accountId);
-  }
-
-  /**
-   * 在当前 observation 下读取完整订单视图。
-   *
-   * @param accountId 账户身份
-   * @param instrumentId 可选工具过滤条件
-   * @param orderId 可选订单过滤条件
-   * @param scope ALL、ACTIVE 或 TERMINAL
-   * @return 带预占与事件历史的完整订单视图
-   */
-  public CashTradingOrderReadViewV1 orderSnapshot(
-      String accountId, String instrumentId, String orderId, CashTradingOrderScopeV1 scope) {
-    return orderSnapshot(
-        observation.generation, currentSequence(), accountId, instrumentId, orderId, scope);
-  }
-
-  /**
-   * 读取完整订单视图，不修改 handle。
-   *
-   * @param expectedGeneration 显式 generation fence
-   * @param expectedSequence 显式 sequence fence
-   * @param accountId 账户身份
-   * @param instrumentId 可选工具过滤条件
-   * @param orderId 可选订单过滤条件
-   * @param scope ALL、ACTIVE 或 TERMINAL
-   * @return 带预占与事件历史的完整订单视图
-   */
-  public CashTradingOrderReadViewV1 orderSnapshot(
-      GenerationId expectedGeneration,
-      long expectedSequence,
-      String accountId,
-      String instrumentId,
-      String orderId,
-      CashTradingOrderScopeV1 scope) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(expectedGeneration, "expectedGeneration");
-    Objects.requireNonNull(scope, "scope");
-    requireNonNegative(expectedSequence, "expectedSequence");
-    requireText(accountId, "accountId");
-    requireOptionalText(instrumentId, "instrumentId");
-    requireOptionalText(orderId, "orderId");
-    ObservationV1 before = observation;
-    sxb.protocol.SxbOp012OrderSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp012OrderSnapshotRequestV1T();
-    request.setExpectedGeneration(expectedGeneration.value());
-    request.setExpectedSequence(expectedSequence);
-    request.setAccountId(accountId);
-    request.setInstrumentId(instrumentId);
-    request.setOrderId(orderId);
-    request.setScope(scope.name());
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.ORDER_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "order-snapshot:"
-                + expectedGeneration.value()
-                + ":"
-                + expectedSequence
-                + ":"
-                + accountId
-                + ":"
-                + Objects.toString(instrumentId, "")
-                + ":"
-                + Objects.toString(orderId, "")
-                + ":"
-                + scope.name());
-    sxb.protocol.SxbOp012OrderSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp012(response);
-    requireTypedReadObservation(response, before, "orderSnapshot");
-    return typedOrderSnapshot(result, observation, accountId, instrumentId, orderId, scope);
-  }
-
-  /**
-   * 在单一 committed 市场 owner 上以生成 typed ABI117 DTO 原子推进会话。
-   *
-   * @param request 生成 typed 市场推进请求
-   * @return 已校验的 APPLIED、REPLAYED 或 REJECTED 推进结果
-   */
-  public AdvanceMarketSessionResultV1 advanceMarketSession(
-      sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(request, "request");
-    if (request.getSchemaVersion() != 1L
-        || request.getTarget() == null
-        || !Objects.equals(request.getExpectedGeneration(), observation.generation.value())
-        || request.getExpectedSequence() != observation.sequence) {
-      throw stateFenceFailure("advanceMarketSession request fence is stale or malformed");
-    }
-    ObservationV1 beforeObservation = observation;
-    String requestId = request.getRequestId();
-    String logicalKey =
-        requestId == null
-            ? "market:"
-                + beforeObservation.generation.value()
-                + ":"
-                + beforeObservation.sequence
-                + ":"
-                + request.getTarget().getDayId()
-                + ":"
-                + request.getTarget().getLocalTick()
-            : "market-request:" + requestId;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.ADVANCE_MARKET_SESSION,
-            request,
-            LiveRuntimeOperationContextV1.Origin.TICK,
-            logicalKey);
-    if (response.getObservation() == null) {
-      throw envelopeFailure("market advance response observation is missing");
-    }
-    ObservationV1 nextObservation = typedCore.observation();
-    requireHandleAndObservation(nextObservation);
-    sxb.protocol.SxbOp117AdvanceMarketSessionResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp117(response);
-    if (response.getStatus() == sxb.protocol.LiveStatus.REJECTED) {
-      String rejectedRequestId = requireTypedText(result.getRequestId(), "requestId");
-      String reasonCode = requireTypedText(result.getReasonCode(), "reasonCode");
-      String diagnosticCode = requireTypedText(response.getDiagnosticCode(), "diagnosticCode");
-      String diagnostic = requireTypedText(response.getDiagnostic(), "diagnostic");
-      if (requestId != null && !requestId.equals(rejectedRequestId)) {
-        throw envelopeFailure("market advance rejection requestId differs from request");
-      }
-      requireSameTypedObservation(beforeObservation, nextObservation, "market advance rejection");
-      observation = nextObservation;
-      return AdvanceMarketSessionResultV1.rejected(
-          nextObservation, rejectedRequestId, reasonCode, diagnosticCode, diagnostic);
-    }
-    boolean applied;
-    if (response.getStatus() == sxb.protocol.LiveStatus.APPLIED) {
-      applied = true;
-    } else if (response.getStatus() == sxb.protocol.LiveStatus.REPLAYED) {
-      applied = false;
-    } else {
-      throw envelopeFailure("market advance status must be APPLIED, REPLAYED, or REJECTED");
-    }
-    String resultRequestId = requireTypedText(result.getRequestId(), "requestId");
-    if (requestId != null && !requestId.equals(resultRequestId)) {
-      throw envelopeFailure("market advance result requestId differs from request");
-    }
-    AdvanceMarketSessionResultV1.PositionV1 from =
-        typedAdvancePosition(result.getFrom(), "market advance from");
-    AdvanceMarketSessionResultV1.PositionV1 to =
-        typedAdvancePosition(result.getTo(), "market advance to");
-    if (applied) {
-      validateMarketAdvanceEndpoint(from, beforeObservation, "from");
-    }
-    validateMarketAdvanceEndpoint(to, nextObservation, "to");
-    int endpointComparison = compareAdvancePosition(to, from);
-    if (endpointComparison < 0 || (applied && endpointComparison == 0)) {
-      throw envelopeFailure("market advance endpoints are not monotonic");
-    }
-    sxb.protocol.SxbMarketAdvanceAdvanceMarketTickV1T[] tickValues = result.getTicks();
-    if (tickValues == null) {
-      throw envelopeFailure("market advance ticks are missing");
-    }
-    List<AdvanceMarketSessionResultV1.TickV1> ticks =
-        new ArrayList<AdvanceMarketSessionResultV1.TickV1>(tickValues.length);
-    long previousTickDay = -1L;
-    long previousTickLocal = -1L;
-    long previousTickLedger = -1L;
-    for (sxb.protocol.SxbMarketAdvanceAdvanceMarketTickV1T value : tickValues) {
-      if (value == null) {
-        throw envelopeFailure("market advance tick is missing");
-      }
-      long dayId = requireTypedNonNegative(value.getDayId(), "dayId");
-      long localTick = requireTypedNonNegative(value.getLocalTick(), "localTick");
-      long ledgerTick = requireTypedNonNegative(value.getLedgerTick(), "ledgerTick");
-      if (compareAdvanceTuple(dayId, localTick, previousTickDay, previousTickLocal) <= 0
-          || ledgerTick < previousTickLedger) {
-        throw envelopeFailure("market advance ticks are not strictly ordered");
-      }
-      List<String> fillIds = typedStringList(value.getFillIds(), "fillIds");
-      List<String> expiredOrderIds = typedStringList(value.getExpiredOrderIds(), "expiredOrderIds");
-      ticks.add(
-          new AdvanceMarketSessionResultV1.TickV1(
-              dayId, localTick, ledgerTick, fillIds, expiredOrderIds));
-      previousTickDay = dayId;
-      previousTickLocal = localTick;
-      previousTickLedger = ledgerTick;
-    }
-    if (result.getClosedDays() == null) {
-      throw envelopeFailure("market advance closedDays is missing");
-    }
-    List<Long> closedDays = new ArrayList<Long>(result.getClosedDays().length);
-    long previousClosedDay = -1L;
-    for (long value : result.getClosedDays()) {
-      requireTypedNonNegative(value, "closedDay");
-      if (value <= previousClosedDay) {
-        throw envelopeFailure("market advance closedDays is not strictly ordered");
-      }
-      closedDays.add(Long.valueOf(value));
-      previousClosedDay = value;
-    }
-    if (result.getOpenedDays() == null) {
-      throw envelopeFailure("market advance openedDays is missing");
-    }
-    for (sxb.protocol.SxbMarketAdvanceAdvanceMarketOpenDayV1T value : result.getOpenedDays()) {
-      if (value == null) {
-        throw envelopeFailure("market advance opened day is missing");
-      }
-      requireTypedNonNegative(value.getDayId(), "opened dayId");
-      requireTypedSha256(value.getFactsHash(), "factsHash");
-      requireTypedSha256(value.getBundleHash(), "bundleHash");
-    }
-    if (result.getCompanyDays() == null) {
-      throw envelopeFailure("market advance companyDays is missing");
-    }
-    for (sxb.protocol.SxbMarketAdvanceAdvanceMarketCompanyDayV1T value : result.getCompanyDays()) {
-      if (value == null) {
-        throw envelopeFailure("market advance company day is missing");
-      }
-      requireTypedNonNegative(value.getGameDay(), "company gameDay");
-      String companyStatus = requireTypedText(value.getStatus(), "company status");
-      if (!"APPLIED".equals(companyStatus) && !"REPLAYED".equals(companyStatus)) {
-        throw envelopeFailure("market advance company day status is unsupported");
-      }
-      String lifecycleStatus = value.getLifecycleStatus();
-      if (lifecycleStatus != null
-          && !"APPLIED".equals(lifecycleStatus)
-          && !"REPLAYED".equals(lifecycleStatus)) {
-        throw envelopeFailure("market advance company lifecycle status is unsupported");
-      }
-      String shutdown = requireTypedText(value.getShutdownBaseline(), "shutdownBaseline");
-      if (!"UNCHANGED".equals(shutdown)
-          && !"APPLIED".equals(shutdown)
-          && !"REPLAYED".equals(shutdown)) {
-        throw envelopeFailure("market advance shutdown baseline is unsupported");
-      }
-      requireTypedSha256(value.getStateHash(), "stateHash");
-    }
-    sxb.protocol.SxbMarketAdvanceAdvanceMarketFundServiceV1T fund = result.getFundService();
-    if (fund == null) {
-      throw envelopeFailure("market advance fundService is missing");
-    }
-    if (fund.getHasBeforeTick() != fund.getHasBeforeDay()
-        || fund.getHasAfterTick() != fund.getHasAfterDay()) {
-      throw envelopeFailure("market advance fund service clock is not paired");
-    }
-    Long afterFundTick = fund.getHasAfterTick() ? Long.valueOf(fund.getAfterTick()) : null;
-    Long afterFundDay = fund.getHasAfterDay() ? Long.valueOf(fund.getAfterDay()) : null;
-    if ((afterFundTick != null && afterFundTick.longValue() < 0L)
-        || (afterFundDay != null && afterFundDay.longValue() < 0L)) {
-      throw envelopeFailure("market advance fund service clock is negative");
-    }
-    sxb.protocol.SxbMarketAdvanceAdvanceMarketDividendServiceV1T dividend =
-        result.getDividendService();
-    if (dividend == null) {
-      throw envelopeFailure("market advance dividendService is missing");
-    }
-    Long afterDividendDay = dividend.getHasAfterDay() ? Long.valueOf(dividend.getAfterDay()) : null;
-    if (afterDividendDay != null && afterDividendDay.longValue() < 0L) {
-      throw envelopeFailure("market advance dividend service day is negative");
-    }
-    if (dividend.getHasBeforeDay()
-        && afterDividendDay != null
-        && afterDividendDay.longValue() < dividend.getBeforeDay()) {
-      throw envelopeFailure("market advance dividend service day regressed");
-    }
-    if (applied) {
-      requireMutationObservationBetween(beforeObservation, nextObservation, true, true);
-    } else {
-      requireMarketAdvanceReplayObservationBetween(beforeObservation, nextObservation);
-    }
-    observation = nextObservation;
-    return new AdvanceMarketSessionResultV1(
-        nextObservation,
-        applied
-            ? AdvanceMarketSessionResultV1.StatusV1.APPLIED
-            : AdvanceMarketSessionResultV1.StatusV1.REPLAYED,
-        resultRequestId,
-        from,
-        to,
-        ticks,
-        closedDays,
-        afterFundTick,
-        afterFundDay,
-        afterDividendDay,
-        null,
-        null,
-        null);
-  }
-
-  private static AdvanceMarketSessionResultV1.PositionV1 typedAdvancePosition(
-      sxb.protocol.SxbMarketAdvanceAdvanceMarketPositionV1T source, String label) {
-    if (source == null) {
-      throw envelopeFailure(label + " is missing");
-    }
-    return new AdvanceMarketSessionResultV1.PositionV1(
-        requireTypedNonNegative(source.getDayId(), label + " dayId"),
-        requireTypedNonNegative(source.getLocalTick(), label + " localTick"),
-        requireTypedNonNegative(source.getLedgerTick(), label + " ledgerTick"),
-        source.getClosed());
-  }
-
-  private static void requireSameTypedObservation(
-      ObservationV1 before, ObservationV1 after, String label) {
-    if (before == null
-        || after == null
-        || before.sequence != after.sequence
-        || !before.generation.equals(after.generation)
-        || before.dayId != after.dayId
-        || before.tick != after.tick
-        || before.ledgerTick != after.ledgerTick
-        || !before.stateHash.equals(after.stateHash)) {
-      throw envelopeFailure(label + " changed committed observation");
-    }
-  }
-
-  private void requireTypedReadObservation(
+  void requireTypedReadObservation(
       sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, String label) {
     if (response.getObservation() == null) {
       throw envelopeFailure(label + " response observation is missing");
@@ -4796,7 +233,7 @@ public final class LiveRuntimeDomainAdapterV1
     observation = next;
   }
 
-  private ObservationV1 typedMutationObservation(
+  ObservationV1 typedMutationObservation(
       sxb.protocol.ResponseEnvelopeV1T response,
       ObservationV1 before,
       boolean applied,
@@ -4810,26 +247,7 @@ public final class LiveRuntimeDomainAdapterV1
     return next;
   }
 
-  private static void setNullableLong(
-      OptionalLong value,
-      java.util.function.Consumer<Boolean> hasSetter,
-      java.util.function.LongConsumer valueSetter) {
-    if (Objects.requireNonNull(value, "optionalLong").isPresent()) {
-      hasSetter.accept(Boolean.TRUE);
-      valueSetter.accept(value.getAsLong());
-    }
-  }
-
-  private static int[] toUnsignedInts(byte[] source) {
-    Objects.requireNonNull(source, "source");
-    int[] output = new int[source.length];
-    for (int index = 0; index < source.length; index++) {
-      output[index] = source[index] & 0xff;
-    }
-    return output;
-  }
-
-  private ProductCatalogMutationResultV1 typedCatalogMutation(
+  ProductCatalogMutationResultV1 typedCatalogMutation(
       sxb.protocol.ResponseEnvelopeV1T response,
       sxb.protocol.SxbProductCatalogMutationResultV1T payload,
       ObservationV1 before,
@@ -4863,7 +281,7 @@ public final class LiveRuntimeDomainAdapterV1
         requireTypedSha256(payload.getCatalogStateHash(), "catalogStateHash"));
   }
 
-  private ProductQuoteMutationResultV1 typedQuoteMutation(
+  ProductQuoteMutationResultV1 typedQuoteMutation(
       sxb.protocol.ResponseEnvelopeV1T response,
       sxb.protocol.SxbProductQuoteMutationResultV1T payload,
       ObservationV1 before,
@@ -4902,570 +320,6 @@ public final class LiveRuntimeDomainAdapterV1
         typedCommodityQuotes(payload.getQuotes(), "product quote mutation"));
   }
 
-  private static List<CommodityQuoteViewV1> typedCommodityQuotes(
-      sxb.protocol.SxbCommodityQuoteViewV1T[] values, String label) {
-    if (values == null) {
-      throw envelopeFailure(label + " quotes are missing");
-    }
-    List<CommodityQuoteViewV1> output = new ArrayList<CommodityQuoteViewV1>(values.length);
-    String previousSource = null;
-    String previousCommodity = null;
-    for (sxb.protocol.SxbCommodityQuoteViewV1T value : values) {
-      if (value == null || value.getCommodityKey() == null) {
-        throw envelopeFailure(label + " quote is incomplete");
-      }
-      String source = requireTypedText(value.getCommodityKey().getSourceModId(), "sourceModId");
-      String commodity = requireTypedText(value.getCommodityKey().getCommodityId(), "commodityId");
-      int order =
-          previousSource == null
-              ? 1
-              : previousSource.equals(source)
-                  ? previousCommodity.compareTo(commodity)
-                  : previousSource.compareTo(source);
-      if (previousSource != null && order >= 0) {
-        throw envelopeFailure(label + " quotes must be strictly sorted and unique");
-      }
-      previousSource = source;
-      previousCommodity = commodity;
-      long gameDay = requireTypedNonNegative(value.getGameDay(), "gameDay");
-      long tick = requireTypedNonNegative(value.getTick(), "tick");
-      Long bid = value.getHasBidRaw() ? Long.valueOf(value.getBidRaw()) : null;
-      Long ask = value.getHasAskRaw() ? Long.valueOf(value.getAskRaw()) : null;
-      if ((bid != null && bid.longValue() <= 0L) || (ask != null && ask.longValue() <= 0L)) {
-        throw envelopeFailure(label + " quote bid/ask must be positive");
-      }
-      if (bid == null && ask == null) {
-        throw envelopeFailure(label + " quote must carry bid or ask");
-      }
-      long expectedMid =
-          bid != null && ask != null
-              ? Math.floorDiv(Math.addExact(bid.longValue(), ask.longValue()) + 1L, 2L)
-              : bid != null ? bid.longValue() : ask.longValue();
-      if (value.getMidRaw() <= 0L || value.getMidRaw() != expectedMid) {
-        throw envelopeFailure(label + " quote midpoint differs from bid/ask");
-      }
-      long marketCount = value.getMarketCount();
-      if (marketCount <= 0L || marketCount > Integer.MAX_VALUE) {
-        throw envelopeFailure(label + " quote market count is invalid");
-      }
-      output.add(
-          new CommodityQuoteViewV1(
-              source,
-              commodity,
-              gameDay,
-              tick,
-              bid,
-              ask,
-              value.getMidRaw(),
-              requireTypedNonNegative(value.getSupplyUnits(), "supplyUnits"),
-              requireTypedNonNegative(value.getDemandUnits(), "demandUnits"),
-              (int) marketCount,
-              requireTypedSha256(value.getSourceHash(), "sourceHash")));
-    }
-    return Collections.unmodifiableList(output);
-  }
-
-  private static List<CommodityDailyBarViewV1> typedCommodityDailyBars(
-      sxb.protocol.SxbQuoteHistorySeriesV1T[] values, String label) {
-    if (values == null) {
-      throw envelopeFailure(label + " history is missing");
-    }
-    List<CommodityDailyBarViewV1> output = new ArrayList<CommodityDailyBarViewV1>();
-    long previousDay = -1L;
-    for (sxb.protocol.SxbQuoteHistorySeriesV1T series : values) {
-      if (series == null || series.getBars() == null) {
-        throw envelopeFailure(label + " history series is incomplete");
-      }
-      requireTypedText(series.getInstrumentId(), "history instrumentId");
-      for (sxb.protocol.SxbQuoteDailyBarViewV1T value : series.getBars()) {
-        if (value == null) {
-          throw envelopeFailure(label + " daily bar is missing");
-        }
-        long day = requireTypedNonNegative(value.getGameDay(), "gameDay");
-        if (previousDay >= 0L && day <= previousDay) {
-          throw envelopeFailure(label + " daily bars must be strictly ordered");
-        }
-        previousDay = day;
-        long open = value.getOpenRaw();
-        long high = value.getHighRaw();
-        long low = value.getLowRaw();
-        long close = value.getCloseRaw();
-        long firstTick = requireTypedNonNegative(value.getFirstTick(), "firstTick");
-        long lastTick = requireTypedNonNegative(value.getLastTick(), "lastTick");
-        long observationCount = value.getObservationCount();
-        if (open <= 0L
-            || high <= 0L
-            || low <= 0L
-            || close <= 0L
-            || high < open
-            || high < close
-            || low > open
-            || low > close
-            || high < low
-            || firstTick > lastTick
-            || observationCount <= 0L
-            || observationCount > Integer.MAX_VALUE) {
-          throw envelopeFailure(label + " daily bar is inconsistent");
-        }
-        if (output.size() >= 8_192) {
-          throw envelopeFailure(label + " daily bar count exceeds 8192");
-        }
-        output.add(
-            new CommodityDailyBarViewV1(
-                day, open, high, low, close, firstTick, lastTick, (int) observationCount));
-      }
-    }
-    return Collections.unmodifiableList(output);
-  }
-
-  private static List<CommodityContractViewV1> typedCommodityContracts(
-      sxb.protocol.SxbCommodityContractViewV1T[] values) {
-    if (values == null) {
-      throw envelopeFailure("commodity contracts are missing");
-    }
-    List<CommodityContractViewV1> output = new ArrayList<CommodityContractViewV1>(values.length);
-    String previousSource = null;
-    String previousCommodity = null;
-    Set<String> seriesIds = new LinkedHashSet<String>();
-    Set<String> instruments = new LinkedHashSet<String>();
-    for (sxb.protocol.SxbCommodityContractViewV1T value : values) {
-      if (value == null || value.getCommodityKey() == null) {
-        throw envelopeFailure("commodity contract is incomplete");
-      }
-      String source = requireTypedText(value.getCommodityKey().getSourceModId(), "sourceModId");
-      String commodity = requireTypedText(value.getCommodityKey().getCommodityId(), "commodityId");
-      int order =
-          previousSource == null
-              ? 1
-              : previousSource.equals(source)
-                  ? previousCommodity.compareTo(commodity)
-                  : previousSource.compareTo(source);
-      if (previousSource != null && order >= 0) {
-        throw envelopeFailure("commodity contracts must be sorted by unique commodity key");
-      }
-      previousSource = source;
-      previousCommodity = commodity;
-      String seriesId = requireTypedText(value.getSeriesId(), "seriesId");
-      String instrumentId =
-          requireTypedText(value.getContractInstrumentId(), "contractInstrumentId");
-      if (!seriesIds.add(seriesId) || !instruments.add(instrumentId)) {
-        throw envelopeFailure("commodity contracts contain duplicate identity");
-      }
-      long lastTrade = requireTypedNonNegative(value.getLastTradeGameDay(), "lastTradeGameDay");
-      long expiry = requireTypedNonNegative(value.getExpiryGameDay(), "expiryGameDay");
-      if (lastTrade >= expiry || value.getMultiplierUnits() <= 0L) {
-        throw envelopeFailure("commodity contract dates or multiplier are invalid");
-      }
-      output.add(
-          new CommodityContractViewV1(
-              source,
-              commodity,
-              seriesId,
-              instrumentId,
-              lastTrade,
-              expiry,
-              Quantity.ofUnits(value.getMultiplierUnits()),
-              requireTypedText(value.getMarginPolicyId(), "marginPolicyId")));
-    }
-    return Collections.unmodifiableList(output);
-  }
-
-  private static List<ProductIndexLevelViewV1> typedProductIndexLevels(
-      sxb.protocol.SxbProductIndexLevelViewV1T[] values, String label) {
-    if (values == null) {
-      throw envelopeFailure(label + " indices are missing");
-    }
-    List<ProductIndexLevelViewV1> output = new ArrayList<ProductIndexLevelViewV1>(values.length);
-    String previousId = null;
-    for (sxb.protocol.SxbProductIndexLevelViewV1T value : values) {
-      if (value == null) {
-        throw envelopeFailure(label + " index level is missing");
-      }
-      String indexId = requireTypedText(value.getIndexId(), "indexId");
-      if (previousId != null && previousId.compareTo(indexId) >= 0) {
-        throw envelopeFailure(label + " indices must be sorted and unique");
-      }
-      previousId = indexId;
-      String kind = requireTypedText(value.getKind(), "kind");
-      String definitionHash = requireTypedSha256(value.getDefinitionHash(), "definitionHash");
-      String status = requireTypedText(value.getStatus(), "status");
-      Long level = value.getHasLevelRaw() ? Long.valueOf(value.getLevelRaw()) : null;
-      List<String> missing = typedStringList(value.getMissingComponentIds(), "missingComponentIds");
-      String previousMissing = null;
-      for (String component : missing) {
-        if (previousMissing != null && previousMissing.compareTo(component) >= 0) {
-          throw envelopeFailure(label + " missing components must be sorted and unique");
-        }
-        previousMissing = component;
-      }
-      if ((status.equals("AVAILABLE")
-              && (level == null || level.longValue() <= 0L || !missing.isEmpty()))
-          || (status.equals("UNAVAILABLE") && (level != null || missing.isEmpty()))
-          || (!status.equals("AVAILABLE") && !status.equals("UNAVAILABLE"))) {
-        throw envelopeFailure(label + " index level/status is inconsistent");
-      }
-      output.add(
-          new ProductIndexLevelViewV1(indexId, kind, definitionHash, status, level, missing));
-    }
-    return Collections.unmodifiableList(output);
-  }
-
-  private static void setNullableLong(
-      OptionalLong value,
-      java.util.function.Consumer<Boolean> hasSetter,
-      java.util.function.Consumer<Boolean> nullSetter,
-      java.util.function.LongConsumer valueSetter) {
-    Objects.requireNonNull(value, "optionalLong");
-    hasSetter.accept(Boolean.TRUE);
-    nullSetter.accept(Boolean.valueOf(!value.isPresent()));
-    if (value.isPresent()) {
-      valueSetter.accept(value.getAsLong());
-    }
-  }
-
-  private static List<String> typedStringList(String[] values, String label) {
-    if (values == null) {
-      throw envelopeFailure(label + " is missing");
-    }
-    List<String> output = new ArrayList<String>(values.length);
-    for (String value : values) {
-      output.add(requireTypedText(value, label));
-    }
-    return output;
-  }
-
-  private static long requireTypedNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw envelopeFailure(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static String requireTypedSha256(String value, String label) {
-    String checked = requireTypedText(value, label);
-    if (!checked.matches("[0-9a-f]{64}")) {
-      throw envelopeFailure(label + " must be a lower-case SHA-256 digest");
-    }
-    return checked;
-  }
-
-  private static String requireTypedText(String value, String label) {
-    if (value == null || value.trim().isEmpty()) {
-      throw envelopeFailure(label + " is missing");
-    }
-    return value;
-  }
-
-  /**
-   * 在同一 committed observation 下读取闭合宿主运行时快照。
-   *
-   * @param accountId 目标账户身份
-   * @param riskPolicyId 风险策略身份
-   * @return 只读市场、账户、订单、风险与公司投影
-   */
-  public HostRuntimeSnapshotResultV1 readHostRuntimeSnapshot(
-      String accountId, String riskPolicyId) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredAccountId = requireText(accountId, "accountId");
-    String requiredRiskPolicy = requireText(riskPolicyId, "riskPolicyId");
-    sxb.protocol.SxbOp122ReadHostRuntimeSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp122ReadHostRuntimeSnapshotRequestV1T();
-    request.setSchemaVersion(1L);
-    request.setAccountId(requiredAccountId);
-    request.setRiskPolicyId(requiredRiskPolicy);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(observation.sequence);
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_HOST_RUNTIME_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "host-snapshot:" + requiredAccountId + ":" + requiredRiskPolicy);
-    requireTypedReadObservation(response, before, "host runtime snapshot");
-    if (response.getStatus() != sxb.protocol.LiveStatus.HOST_RUNTIME_SNAPSHOT) {
-      throw envelopeFailure("host runtime snapshot returned an unsupported status");
-    }
-    return typedHostRuntimeSnapshotResult(
-        GeneratedLiveOperationBindingsV1.requireResultOp122(response),
-        observation,
-        requiredAccountId,
-        requiredRiskPolicy);
-  }
-
-  /**
-   * 以 typed ABI122 读取当前 committed 宿主快照中的战役开局配置二进制快照。
-   *
-   * @param accountId 目标账户身份
-   * @param riskPolicyId 风险策略身份
-   * @return Rust 生成的版本化二进制配置快照
-   */
-  public byte[] readCampaignStartConfigurationSnapshot(String accountId, String riskPolicyId) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredAccountId = requireText(accountId, "accountId");
-    String requiredRiskPolicy = requireText(riskPolicyId, "riskPolicyId");
-    sxb.protocol.SxbOp122ReadHostRuntimeSnapshotRequestV1T request =
-        new sxb.protocol.SxbOp122ReadHostRuntimeSnapshotRequestV1T();
-    request.setSchemaVersion(1L);
-    request.setAccountId(requiredAccountId);
-    request.setRiskPolicyId(requiredRiskPolicy);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(observation.sequence);
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_HOST_RUNTIME_SNAPSHOT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.LOAD,
-            "host-snapshot:" + requiredAccountId + ":" + requiredRiskPolicy);
-    sxb.protocol.SxbOp122ReadHostRuntimeSnapshotResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp122(response);
-    requireTypedReadObservation(response, before, "host runtime snapshot");
-    return wireBytes(
-        result.getCampaignStartConfigurationSnapshot(), "campaignStartConfigurationSnapshot");
-  }
-
-  /**
-   * 分页读取 Rust 已提交价格历史。
-   *
-   * @param instrumentId 标的身份
-   * @param maximumSamples 单页样本数
-   * @param beforeDayId 可选排他游标市场日
-   * @param beforeTick 可选排他游标 tick
-   * @return 单页价格样本
-   */
-  public HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
-      String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredInstrument = requireText(instrumentId, "instrumentId");
-    if (maximumSamples <= 0
-        || maximumSamples > TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES) {
-      throw new IllegalArgumentException("maximumSamples is outside the read page range");
-    }
-    if ((beforeDayId == null) != (beforeTick == null)) {
-      throw new IllegalArgumentException("beforeDayId and beforeTick must be paired");
-    }
-    if (beforeDayId != null && (beforeDayId.longValue() < 0L || beforeTick.longValue() < 0L)) {
-      throw new IllegalArgumentException("before cursor must be non-negative");
-    }
-    sxb.protocol.SxbOp124ReadHostRuntimePriceHistoryRequestV1T request =
-        new sxb.protocol.SxbOp124ReadHostRuntimePriceHistoryRequestV1T();
-    request.setSchemaVersion(1L);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(observation.sequence);
-    request.setInstrumentId(requiredInstrument);
-    request.setMaximumSamples(maximumSamples);
-    if (beforeDayId != null) {
-      request.setHasBeforeDayId(true);
-      request.setBeforeDayId(beforeDayId.longValue());
-      request.setHasBeforeTick(true);
-      request.setBeforeTick(beforeTick.longValue());
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_HOST_RUNTIME_PRICE_HISTORY,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "host-price-history:"
-                + requiredInstrument
-                + ":"
-                + maximumSamples
-                + ":"
-                + Objects.toString(beforeDayId, "")
-                + ":"
-                + Objects.toString(beforeTick, ""));
-    requireTypedReadObservation(response, before, "host runtime price history");
-    if (response.getStatus() != sxb.protocol.LiveStatus.HOST_RUNTIME_PRICE_HISTORY) {
-      throw envelopeFailure("host runtime price history returned an unsupported status");
-    }
-    sxb.protocol.SxbOp124ReadHostRuntimePriceHistoryResultV1T result =
-        GeneratedLiveOperationBindingsV1.requireResultOp124(response);
-    return typedHostRuntimePriceHistoryResult(
-        result, observation, requiredInstrument, maximumSamples);
-  }
-
-  /**
-   * 读取最新一页 Rust 已提交价格历史。
-   *
-   * @param instrumentId 标的身份
-   * @param maximumSamples 单页样本数
-   * @return 最新价格样本
-   */
-  public List<CommittedPriceSampleV1> readHostRuntimePriceHistory(
-      String instrumentId, int maximumSamples) {
-    return readHostRuntimePriceHistory(instrumentId, maximumSamples, null, null).samples();
-  }
-
-  /** 将生成 typed ABI132 公开事件事实写入 Rust committed 状态。 */
-  public PublicEventRecordResultV1 recordPublicEvent(
-      sxb.protocol.SxbOp132RecordPublicEventRequestV1T request) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(request, "request");
-    if (request.getSchemaVersion() != 1L || request.getGameDay() < 0L) {
-      throw formatFailure("public event record request version or gameDay is invalid");
-    }
-    ObservationV1 before = observation;
-    String eventId = request.getEventId();
-    String logicalKey =
-        eventId == null || eventId.trim().isEmpty()
-            ? "public-event:" + request.getGameDay()
-            : "public-event:" + eventId;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.RECORD_PUBLIC_EVENT,
-            request,
-            LiveRuntimeOperationContextV1.Origin.TICK,
-            logicalKey);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.PUBLIC_EVENT_RECORDED
-        && status != sxb.protocol.LiveStatus.PUBLIC_EVENT_OBSERVED) {
-      throw envelopeFailure("recordPublicEvent returned an unsupported status: " + status);
-    }
-    boolean recorded = status == sxb.protocol.LiveStatus.PUBLIC_EVENT_RECORDED;
-    sxb.protocol.SxbOp132RecordPublicEventResultV1T body =
-        GeneratedLiveOperationBindingsV1.requireResultOp132(response);
-    ObservationV1 next =
-        typedMutationObservation(response, before, recorded, false, "public event record");
-    observation = next;
-    return typedPublicEventRecordResult(body, next, recorded);
-  }
-
-  /**
-   * 只读查询当前日与前一游戏日仍可参与市场信号的公开事件事实。
-   *
-   * @param currentDay 非负当前游戏日
-   * @return 已校验的事件窗口；调用前后 observation 必须逐字段一致
-   */
-  public PublicEventsReadResultV1 readPendingPublicEvents(long currentDay) {
-    requireOwnerThread();
-    requireOpen();
-    requireNonNegative(currentDay, "currentDay");
-    sxb.protocol.SxbOp133ReadPendingPublicEventsRequestV1T request =
-        new sxb.protocol.SxbOp133ReadPendingPublicEventsRequestV1T();
-    request.setSchemaVersion(1L);
-    request.setCurrentDay(currentDay);
-    return readPendingPublicEvents(request);
-  }
-
-  /** 读取生成 typed ABI133 请求对应的公开事件窗口。 */
-  public PublicEventsReadResultV1 readPendingPublicEvents(
-      sxb.protocol.SxbOp133ReadPendingPublicEventsRequestV1T request) {
-    requireOwnerThread();
-    requireOpen();
-    Objects.requireNonNull(request, "request");
-    if (request.getSchemaVersion() != 1L || request.getCurrentDay() < 0L) {
-      throw formatFailure("public events read request version or currentDay is invalid");
-    }
-    ObservationV1 before = observation;
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.READ_PENDING_PUBLIC_EVENTS,
-            request,
-            LiveRuntimeOperationContextV1.Origin.OBSERVER,
-            "public-events:" + request.getCurrentDay());
-    requireTypedReadObservation(response, before, "public events read");
-    if (response.getStatus() != sxb.protocol.LiveStatus.PUBLIC_EVENTS_READ) {
-      throw envelopeFailure("public events read returned an unsupported status");
-    }
-    sxb.protocol.SxbOp133ReadPendingPublicEventsResultV1T body =
-        GeneratedLiveOperationBindingsV1.requireResultOp133(response);
-    return typedPublicEventsReadResult(body, observation, request.getCurrentDay());
-  }
-
-  /**
-   * 以单条 ABI123 命令执行 NPC 终止并映射回既有结算结果 DTO。
-   *
-   * @param accountId 玩家账户身份
-   * @param instrumentId 已退市待结算股票身份
-   * @param idempotencyKey 稳定 UI 幂等键
-   * @return 已应用、重放、延迟、拒绝、冲突或需要恢复的结算结果
-   */
-  public TerminationSettlementResultV1 executeNpcTermination(
-      String accountId, String instrumentId, String idempotencyKey) {
-    requireOwnerThread();
-    requireOpen();
-    String requiredAccount = requireText(accountId, "accountId");
-    String requiredInstrument = requireText(instrumentId, "instrumentId");
-    String requiredKey = requireText(idempotencyKey, "idempotencyKey");
-    sxb.protocol.SxbOp123ExecuteNpcTerminationRequestV1T request =
-        new sxb.protocol.SxbOp123ExecuteNpcTerminationRequestV1T();
-    request.setSchemaVersion(1L);
-    request.setExpectedGeneration(observation.generation.value());
-    request.setExpectedSequence(observation.sequence);
-    request.setAccountId(requiredAccount);
-    request.setInstrumentId(requiredInstrument);
-    request.setIdempotencyKey(requiredKey);
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.EXECUTE_NPC_TERMINATION,
-            request,
-            LiveRuntimeOperationContextV1.Origin.SETTLEMENT,
-            "npc-termination:" + requiredAccount + ":" + requiredInstrument + ":" + requiredKey);
-    int status = response.getStatus();
-    if (status != sxb.protocol.LiveStatus.APPLIED
-        && status != sxb.protocol.LiveStatus.REPLAYED
-        && status != sxb.protocol.LiveStatus.DEFERRED
-        && status != sxb.protocol.LiveStatus.REJECTED
-        && status != sxb.protocol.LiveStatus.CONFLICT
-        && status != sxb.protocol.LiveStatus.RECOVERY_REQUIRED) {
-      throw envelopeFailure("executeNpcTermination returned an unsupported status");
-    }
-    if (status == sxb.protocol.LiveStatus.REJECTED
-        && !"SXB-LIVE-COMMAND-REJECTED".equals(response.getDiagnosticCode())) {
-      throw envelopeFailure("NPC termination rejection diagnosticCode is invalid");
-    }
-    if (response.getObservation() == null) {
-      throw envelopeFailure("NPC termination response observation is missing");
-    }
-    ObservationV1 next = typedCore.observation();
-    requireMutationObservation(next, status == sxb.protocol.LiveStatus.APPLIED, false);
-    sxb.protocol.SxbOp123ExecuteNpcTerminationResultV1T payload =
-        GeneratedLiveOperationBindingsV1.requireResultOp123(response);
-    TerminationSettlementResultV1 result =
-        typedNpcTerminationReceipt(
-            payload, status, requiredAccount, requiredInstrument, requiredKey);
-    observation = next;
-    return result;
-  }
-
-  /**
-   * 导出完整 committed 状态的单个 sector_bourse.save 不透明快照文本。
-   *
-   * <p>该操作只读，不推进本地 observation；只有完整元数据和当前 observation 一致时才返回。
-   *
-   * @return 单 key 快照文本及其已校验元数据
-   */
-  public CommittedSnapshotExportResultV1 exportCommittedSnapshot() {
-    sxb.protocol.ResponseEnvelopeV1T response =
-        invokeTyped(
-            sxb.protocol.LiveOperation.EXPORT_COMMITTED_SNAPSHOT,
-            new sxb.protocol.SxbOp120ExportCommittedSnapshotRequestV1T(),
-            LiveRuntimeOperationContextV1.Origin.SAVE,
-            "export-committed-" + observation.sequence);
-    sxb.protocol.SxbOp120ExportCommittedSnapshotResultV1T result =
-        sxb.protocol.GeneratedLiveOperationBindingsV1.requireResultOp120(response);
-    CommittedSnapshotMetadataV1 metadata =
-        new CommittedSnapshotMetadataV1(
-            Objects.requireNonNull(result.getSnapshotKey(), "snapshotKey"),
-            Objects.requireNonNull(result.getBuildId(), "buildId"),
-            Math.toIntExact(result.getStateSchemaVersion()),
-            Math.toIntExact(result.getEnvelopeSchemaVersion()),
-            Objects.requireNonNull(result.getCommittedStateHash(), "committedStateHash"),
-            result.getSequence(),
-            result.getStateLen(),
-            result.getCompressedLen(),
-            result.getEnvelopeLen(),
-            Objects.requireNonNull(result.getStateSha256(), "stateSha256"),
-            Objects.requireNonNull(result.getCompressedSha256(), "compressedSha256"));
-    return new CommittedSnapshotExportResultV1(
-        observation, wireBytes(result.getSnapshotEnvelope(), "snapshotEnvelope"), metadata);
-  }
-
   /** 在 owner 线程上只关闭一次原生 handle；重复调用保持幂等。 */
   @Override
   public void close() {
@@ -5475,632 +329,7 @@ public final class LiveRuntimeDomainAdapterV1
     return;
   }
 
-  private static void validateFullOrderReadView(
-      OrderReadViewV1 readView, ObservationV1 responseObservation) {
-    OrderV2 order = readView.order();
-    List<OrderEventV1> events = readView.events();
-    if (!order.generationId().equals(responseObservation.generation)) {
-      throw envelopeFailure("order generation differs from the response observation");
-    }
-    if (order.version() > 0L) {
-      if (events.isEmpty()) {
-        throw envelopeFailure("order version requires a non-empty event history");
-      }
-      long expectedSequence = 1L;
-      OrderStatus previousStatus = null;
-      for (OrderEventV1 event : events) {
-        if (event.eventSequence() != expectedSequence) {
-          throw envelopeFailure("order event sequence has a gap");
-        }
-        if (expectedSequence == 1L) {
-          if (event.fromStatus().isPresent()) {
-            throw envelopeFailure("first order event must not have a source status");
-          }
-        } else if (!event.fromStatus().equals(Optional.ofNullable(previousStatus))) {
-          throw envelopeFailure("order event status chain is discontinuous");
-        }
-        previousStatus = event.toStatus();
-        expectedSequence++;
-      }
-      if (previousStatus != order.status()) {
-        throw envelopeFailure("last order event does not match order status");
-      }
-    }
-    if (!order.reservationId().isPresent()) {
-      if (readView.reservation().isPresent()) {
-        throw envelopeFailure("order has a reservation without its identity");
-      }
-      return;
-    }
-    ReservationV1 reservation =
-        readView.reservation().orElseThrow(() -> envelopeFailure("order reservation is missing"));
-    if (!order.reservationId().get().equals(reservation.reservationId())
-        || !order.accountId().equals(reservation.accountId())
-        || !order.instrumentId().equals(reservation.instrumentId())
-        || !order.generationId().equals(reservation.generationId())
-        || !reservation.generationId().equals(responseObservation.generation)
-        || (order.side() == OrderSide.BUY
-            ? reservation.kind() != ReservationKind.OPEN_CASH_BUY
-                && reservation.kind() != ReservationKind.OPEN_MARGIN_LONG
-                && reservation.kind() != ReservationKind.CLOSE_SHORT
-            : reservation.kind() != ReservationKind.CLOSE_LONG
-                && reservation.kind() != ReservationKind.OPEN_SHORT)
-        || reservation.state() != reservationStateFor(order.status())) {
-      throw envelopeFailure("order reservation does not close with the order");
-    }
-  }
-
-  private static ReservationState reservationStateFor(OrderStatus status) {
-    switch (status) {
-      case PENDING_TRIGGER:
-      case ACTIVE:
-      case PARTIALLY_FILLED:
-      case PENDING_PROTECTION:
-      case SUSPENDED:
-        return ReservationState.HELD;
-      case COMPLETED:
-        return ReservationState.CONSUMED;
-      case CANCELLED:
-      case PARTIALLY_FILLED_CANCELLED:
-      case EXPIRED:
-        return ReservationState.RELEASED;
-      case REJECTED:
-      default:
-        throw envelopeFailure("terminal order status cannot carry a reservation");
-    }
-  }
-
-  private static void requireSubmittedOrder(OrderV2 order, OrderSubmissionCommandV1 command) {
-    if (command == null
-        || !order.accountId().equals(command.accountId())
-        || !order.instrumentId().equals(command.instrumentId())
-        || order.orderType() != command.orderType()
-        || order.side() != command.side()
-        || !order.requestedQuantity().equals(command.requestedQuantity())
-        || !Objects.equals(order.limitPrice().orElse(null), command.limitPrice().orElse(null))
-        || !Objects.equals(order.triggerPrice().orElse(null), command.triggerPrice().orElse(null))
-        || !Objects.equals(order.protectionBps().orElse(null), command.protectionBps().orElse(null))
-        || order.timeInForce() != command.timeInForce()
-        || !order.generationId().equals(command.generationId())
-        || !order.idempotencyKey().equals(command.idempotencyKey())
-        || order.createdMoment() != command.createdMoment()) {
-      throw envelopeFailure("submitted order does not match its command");
-    }
-  }
-
-  private static void requireCancelledOrder(OrderV2 order, OrderCancelCommandV1 command) {
-    if (command == null
-        || !order.accountId().equals(command.accountId())
-        || !order.orderId().equals(command.orderId())
-        || !order.generationId().equals(command.generationId())
-        || (command.expectedVersion() == Long.MAX_VALUE
-            || order.version() != command.expectedVersion() + 1L)
-        || !cancelledTargetSatisfied(command.targetStatus(), order.status())) {
-      throw envelopeFailure("cancelled order does not match its command");
-    }
-  }
-
-  private static boolean cancelledTargetSatisfied(
-      OrderStatus targetStatus, OrderStatus actualStatus) {
-    return targetStatus == OrderStatus.CANCELLED
-        ? actualStatus == OrderStatus.CANCELLED
-            || actualStatus == OrderStatus.PARTIALLY_FILLED_CANCELLED
-        : targetStatus == OrderStatus.EXPIRED && actualStatus == OrderStatus.EXPIRED;
-  }
-
-  private static CashTradingObservationV1 coreObservation(ObservationV1 observation) {
-    return new CashTradingObservationV1(
-        observation.generation(),
-        observation.sequence(),
-        observation.dayId(),
-        observation.tick(),
-        observation.ledgerTick(),
-        observation.stateHash());
-  }
-
-  private static List<StockBorrowPoolViewV1> typedBorrowPools(
-      sxb.protocol.SxbBorrowStockBorrowPoolViewV1T[] encodedPools,
-      String accountFilter,
-      String instrumentFilter) {
-    if (encodedPools == null || encodedPools.length > 1_024) {
-      throw envelopeFailure("borrow-pool result exceeds the pool limit");
-    }
-    List<StockBorrowPoolViewV1> pools = new ArrayList<StockBorrowPoolViewV1>();
-    Set<String> poolIds = new LinkedHashSet<String>();
-    Set<String> instruments = new LinkedHashSet<String>();
-    String previousPoolId = null;
-    long visibleContracts = 0L;
-    for (sxb.protocol.SxbBorrowStockBorrowPoolViewV1T encodedPool : encodedPools) {
-      if (encodedPool == null) {
-        throw envelopeFailure("borrow pool is missing");
-      }
-      StockBorrowPoolViewV1 pool = typedBorrowPool(encodedPool);
-      if (!poolIds.add(pool.poolId())
-          || !instruments.add(pool.instrumentId())
-          || (previousPoolId != null && previousPoolId.compareTo(pool.poolId()) >= 0)
-          || (instrumentFilter != null && !instrumentFilter.equals(pool.instrumentId()))) {
-        throw envelopeFailure("borrow pools are duplicated, unsorted or outside the filter");
-      }
-      if (accountFilter != null) {
-        for (StockBorrowContractViewV1 contract : pool.contracts()) {
-          if (!accountFilter.equals(contract.accountId())) {
-            throw envelopeFailure("borrow contract is outside the account filter");
-          }
-        }
-      }
-      previousPoolId = pool.poolId();
-      pools.add(pool);
-      try {
-        visibleContracts = Math.addExact(visibleContracts, pool.visibleContractCount());
-      } catch (ArithmeticException exception) {
-        throw envelopeFailure("borrow-pool contract count overflows long", exception);
-      }
-      if (visibleContracts > 4_096L) {
-        throw envelopeFailure("borrow-pool result exceeds the contract limit");
-      }
-    }
-    return pools;
-  }
-
-  private static StockBorrowPoolViewV1 typedBorrowPool(
-      sxb.protocol.SxbBorrowStockBorrowPoolViewV1T value) {
-    sxb.protocol.SxbBorrowStockBorrowContractViewV1T[] encodedContracts = value.getContracts();
-    if (encodedContracts == null) {
-      throw envelopeFailure("borrow pool contracts are missing");
-    }
-    List<StockBorrowContractViewV1> contracts =
-        new ArrayList<StockBorrowContractViewV1>(encodedContracts.length);
-    String previousBorrowId = null;
-    for (sxb.protocol.SxbBorrowStockBorrowContractViewV1T encoded : encodedContracts) {
-      if (encoded == null) {
-        throw envelopeFailure("borrow contract is missing");
-      }
-      StockBorrowContractViewV1 contract = typedBorrowContract(encoded);
-      if (previousBorrowId != null && previousBorrowId.compareTo(contract.borrowId()) >= 0) {
-        throw envelopeFailure("borrow contracts are duplicated or unsorted");
-      }
-      previousBorrowId = contract.borrowId();
-      contracts.add(contract);
-    }
-    try {
-      return new StockBorrowPoolViewV1(
-          requireTypedText(value.getPoolId(), "poolId"),
-          requireTypedText(value.getInstrumentId(), "instrumentId"),
-          requireTypedNonNegative(value.getDailyFeeRateBps(), "dailyFeeRateBps"),
-          value.getTotalSupplyUnits(),
-          requireTypedNonNegative(
-              value.getUnencumberedQuantityUnits(), "unencumberedQuantityUnits"),
-          requireTypedNonNegative(value.getReservedQuantityUnits(), "reservedQuantityUnits"),
-          requireTypedNonNegative(value.getBorrowedQuantityUnits(), "borrowedQuantityUnits"),
-          requireTypedNonNegative(value.getReservationCount(), "reservationCount"),
-          requireTypedNonNegative(value.getReleasedRequestCount(), "releasedRequestCount"),
-          requireTypedNonNegative(value.getCommittedRequestCount(), "committedRequestCount"),
-          requireTypedNonNegative(value.getVisibleContractCount(), "visibleContractCount"),
-          requireTypedNonNegative(value.getReleaseRecordCount(), "releaseRecordCount"),
-          requireTypedSha256(value.getPoolStateHash(), "poolStateHash"),
-          contracts);
-    } catch (IllegalArgumentException exception) {
-      throw envelopeFailure("borrow pool payload is invalid", exception);
-    }
-  }
-
-  private static StockBorrowContractViewV1 typedBorrowContract(
-      sxb.protocol.SxbBorrowStockBorrowContractViewV1T value) {
-    StockBorrowContractStatusV1 status;
-    try {
-      status =
-          StockBorrowContractStatusV1.valueOf(
-              requireTypedText(value.getStatus(), "borrow contract status"));
-    } catch (IllegalArgumentException exception) {
-      throw envelopeFailure("borrow contract status is unsupported", exception);
-    }
-    return new StockBorrowContractViewV1(
-        requireTypedText(value.getBorrowId(), "borrowId"),
-        requireTypedText(value.getAccountId(), "accountId"),
-        requireTypedText(value.getInstrumentId(), "instrumentId"),
-        requireTypedText(value.getLenderPoolId(), "lenderPoolId"),
-        value.getOriginalQuantityUnits(),
-        requireTypedNonNegative(value.getRemainingQuantityUnits(), "remainingQuantityUnits"),
-        requireTypedNonNegative(value.getDailyFeeRateBps(), "dailyFeeRateBps"),
-        requireTypedNonNegative(value.getOpenedTick(), "openedTick"),
-        requireTypedNonNegative(value.getRecallEligibleTick(), "recallEligibleTick"),
-        status,
-        value.getHasRecallTick() ? Long.valueOf(value.getRecallTick()) : null,
-        value.getHasBuyInDeadlineTick() ? Long.valueOf(value.getBuyInDeadlineTick()) : null,
-        value.getHasBuyInTick() ? Long.valueOf(value.getBuyInTick()) : null,
-        value.getBuyInEvidenceHash(),
-        requireTypedNonNegative(value.getTotalAccruedFeeMinorUnits(), "totalAccruedFeeMinorUnits"),
-        value.getHasLastAccrualDay() ? Long.valueOf(value.getLastAccrualDay()) : null,
-        value.getHasLastCloseTick() ? Long.valueOf(value.getLastCloseTick()) : null,
-        requireTypedNonNegative(value.getAccrualCount(), "accrualCount"),
-        requireTypedNonNegative(value.getCloseRecordCount(), "closeRecordCount"));
-  }
-
-  private static sxb.protocol.SxbHandleSubmissionCommandDtoV1T typedSubmissionCommand(
-      OrderSubmissionCommandV1 command) {
-    sxb.protocol.SxbHandleSubmissionCommandDtoV1T output =
-        new sxb.protocol.SxbHandleSubmissionCommandDtoV1T();
-    output.setAccountId(command.accountId());
-    output.setInstrumentId(command.instrumentId());
-    output.setOrderType(command.orderType().name());
-    output.setSide(command.side().name());
-    output.setRequestedQuantityUnits(command.requestedQuantity().units());
-    output.setHasLimitPriceRaw(true);
-    output.setLimitPriceRawIsNull(!command.limitPrice().isPresent());
-    if (command.limitPrice().isPresent()) {
-      output.setLimitPriceRaw(command.limitPrice().get().raw());
-    }
-    output.setHasTriggerPriceRaw(true);
-    output.setTriggerPriceRawIsNull(!command.triggerPrice().isPresent());
-    if (command.triggerPrice().isPresent()) {
-      output.setTriggerPriceRaw(command.triggerPrice().get().raw());
-    }
-    output.setHasProtectionBps(true);
-    output.setProtectionBpsIsNull(!command.protectionBps().isPresent());
-    if (command.protectionBps().isPresent()) {
-      output.setProtectionBps(command.protectionBps().get().minorUnits());
-    }
-    output.setTimeInForce(command.timeInForce().name());
-    output.setIdempotencyKey(command.idempotencyKey());
-    output.setCreatedMoment(command.createdMoment());
-    output.setGlobalSequenceNo(command.globalSequenceNo());
-    output.setMarginLeverageHalfUnits(command.marginLeverage().halfUnits());
-    output.setFillPolicy(command.fillPolicy().name());
-    if (command.advancedSpec().isPresent()) {
-      sxb.protocol.SxbHandleAdvancedOrderSpecDtoV1T advanced =
-          new sxb.protocol.SxbHandleAdvancedOrderSpecDtoV1T();
-      org.sectorbourse.contracts.order.AdvancedOrderSpecV1 source = command.advancedSpec().get();
-      advanced.setKind(source.kind() == null ? null : source.kind().name());
-      advanced.setHasExpiresAtMoment(source.expiresAtMoment() != null);
-      if (source.expiresAtMoment() != null) {
-        advanced.setExpiresAtMoment(source.expiresAtMoment().longValue());
-      }
-      advanced.setOcoGroupId(source.ocoGroupId());
-      if (source.trailing() != null) {
-        sxb.protocol.SxbHandleTrailingStopParametersDtoV1T trailing =
-            new sxb.protocol.SxbHandleTrailingStopParametersDtoV1T();
-        trailing.setActivationPriceRaw(source.trailing().activationPrice().raw());
-        trailing.setTrailingDistanceBps(source.trailing().trailingDistanceBps().minorUnits());
-        trailing.setMinimumStepBps(source.trailing().minimumStepBps().minorUnits());
-        advanced.setTrailing(trailing);
-      }
-      output.setAdvancedSpec(advanced);
-    }
-    return output;
-  }
-
-  private static sxb.protocol.SxbHandleCancelCommandDtoV1T typedCancelCommand(
-      OrderCancelCommandV1 command) {
-    sxb.protocol.SxbHandleCancelCommandDtoV1T output =
-        new sxb.protocol.SxbHandleCancelCommandDtoV1T();
-    output.setAccountId(command.accountId());
-    output.setOrderId(command.orderId());
-    output.setExpectedVersion(command.expectedVersion());
-    output.setTargetStatus(command.targetStatus().name());
-    output.setReasonCode(command.reasonCode().name());
-    output.setTick(command.tick());
-    output.setIdempotencyKey(command.idempotencyKey());
-    output.setGlobalSequenceNo(command.globalSequenceNo());
-    return output;
-  }
-
-  private static ReservationV1 typedReservation(sxb.protocol.SxbHandleReservationViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("reservation is missing");
-    }
-    try {
-      return new ReservationV1(
-          requireTypedText(value.getReservationId(), "reservationId"),
-          requireTypedText(value.getAccountId(), "accountId"),
-          new GenerationId(requireTypedText(value.getGenerationId(), "generationId")),
-          requireTypedText(value.getOrderId(), "orderId"),
-          requireTypedText(value.getInstrumentId(), "instrumentId"),
-          ReservationKind.valueOf(requireTypedText(value.getKind(), "reservation kind")),
-          positiveQuantity(
-              requireTypedNonNegative(value.getReservedQuantityUnits(), "reservedQuantityUnits")),
-          positivePrice(value.getReferencePriceRaw()),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(value.getMarginAmountMinorUnits(), "marginAmountMinorUnits")),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(value.getFeeBufferMinorUnits(), "feeBufferMinorUnits")),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(value.getImpactBufferMinorUnits(), "impactBufferMinorUnits")),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(value.getCashBufferMinorUnits(), "cashBufferMinorUnits")),
-          MarginLeverageV1.ofHalfUnits(Math.toIntExact(value.getMarginLeverageHalfUnits())),
-          requireTypedText(value.getRiskPolicyId(), "riskPolicyId"),
-          requireTypedSha256(value.getRiskPolicyHash(), "riskPolicyHash"),
-          value.getReservationVersion(),
-          requireTypedNonNegative(value.getCreatedMoment(), "createdMoment"),
-          ReservationState.valueOf(requireTypedText(value.getState(), "reservation state")));
-    } catch (LiveRuntimeClientException failure) {
-      throw failure;
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed reservation is invalid", failure);
-    }
-  }
-
-  private static OrderV2 typedOrder(sxb.protocol.SxbHandleOrderViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("committed order is missing");
-    }
-    try {
-      return new OrderV2(
-          requireTypedText(value.getAccountId(), "accountId"),
-          new GenerationId(requireTypedText(value.getGenerationId(), "generationId")),
-          requireTypedText(value.getOrderId(), "orderId"),
-          requireTypedText(value.getInstrumentId(), "instrumentId"),
-          OrderType.valueOf(requireTypedText(value.getOrderType(), "order type")),
-          OrderSide.valueOf(requireTypedText(value.getSide(), "order side")),
-          positiveQuantity(
-              requireTypedNonNegative(value.getRequestedQuantityUnits(), "requestedQuantityUnits")),
-          nonNegativeQuantity(
-              requireTypedNonNegative(value.getRemainingQuantityUnits(), "remainingQuantityUnits")),
-          value.getHasLimitPriceRaw() ? Price.ofRaw(value.getLimitPriceRaw()) : null,
-          value.getHasTriggerPriceRaw() ? Price.ofRaw(value.getTriggerPriceRaw()) : null,
-          value.getHasProtectionBps() ? RateBps.ofMinorUnits(value.getProtectionBps()) : null,
-          TimeInForce.valueOf(requireTypedText(value.getTimeInForce(), "timeInForce")),
-          OrderStatus.valueOf(requireTypedText(value.getStatus(), "order status")),
-          value.getReservationId(),
-          OrderFillPolicy.valueOf(requireTypedText(value.getFillPolicy(), "fill policy")),
-          value.getVersion(),
-          requireTypedText(value.getIdempotencyKey(), "idempotencyKey"),
-          requireTypedNonNegative(value.getCreatedMoment(), "createdMoment"),
-          requireTypedNonNegative(value.getSequenceNo(), "sequenceNo"),
-          requireTypedNonNegative(value.getGlobalSequenceNo(), "globalSequenceNo"),
-          typedReason(value.getReasonCode()));
-    } catch (LiveRuntimeClientException failure) {
-      throw failure;
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed committed order is invalid", failure);
-    }
-  }
-
-  private static OrderEventV1 typedOrderEvent(
-      sxb.protocol.SxbHandleOrderEventViewV1T value, String orderId) {
-    if (value == null) {
-      throw envelopeFailure("order event is missing");
-    }
-    try {
-      return new OrderEventV1(
-          requireTypedText(value.getEventId(), "eventId"),
-          orderId,
-          value.getOrderSequence(),
-          value.getFromStatus() == null
-              ? null
-              : OrderStatus.valueOf(requireTypedText(value.getFromStatus(), "fromStatus")),
-          OrderStatus.valueOf(requireTypedText(value.getToStatus(), "toStatus")),
-          requireTypedNonNegative(value.getTick(), "tick"),
-          value.getAttemptId(),
-          Money.ofMinorUnits(value.getReservationDeltaMinorUnits()),
-          value.getTradeId(),
-          typedReason(value.getReasonCode()),
-          requireTypedText(value.getCorrelationId(), "correlationId"),
-          value.getSnapshotHash());
-    } catch (LiveRuntimeClientException failure) {
-      throw failure;
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed order event is invalid", failure);
-    }
-  }
-
-  private static OrderReasonCode typedReason(String value) {
-    if (value == null) {
-      return null;
-    }
-    try {
-      return OrderReasonCode.valueOf(value);
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure("typed order reason code is unsupported", failure);
-    }
-  }
-
-  private static MarginLongPreviewV1 typedMarginLongPreview(
-      sxb.protocol.SxbMarginLongPreviewV1T value) {
-    if (value == null) {
-      return null;
-    }
-    try {
-      return new MarginLongPreviewV1(
-          MarginLeverageV1.ofHalfUnits(Math.toIntExact(value.getLeverageHalfUnits())),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(
-                  value.getEstimatedInitialMarginMinorUnits(), "estimatedInitialMarginMinorUnits")),
-          Money.ofMinorUnits(
-              requireTypedNonNegative(
-                  value.getEstimatedMaintenanceMarginMinorUnits(),
-                  "estimatedMaintenanceMarginMinorUnits")),
-          nonNegativeQuantity(value.getMaxBuyQuantityUnits()),
-          value.getHasEstimatedLiquidationPriceRaw()
-              ? Price.ofRaw(value.getEstimatedLiquidationPriceRaw())
-              : null);
-    } catch (LiveRuntimeClientException failure) {
-      throw failure;
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed margin-long preview is invalid", failure);
-    }
-  }
-
-  private static OrderPreviewResultV1 typedPreview(
-      sxb.protocol.SxbOrderPreviewResultV1T result,
-      OrderSubmissionCommandV1 command,
-      ObservationV1 responseObservation,
-      ReservationKind expectedReservationKind) {
-    if (result == null || result.getReservation() == null) {
-      throw envelopeFailure("typed preview payload is incomplete");
-    }
-    String orderId = requireTypedText(result.getOrderId(), "orderId");
-    String accountId = requireTypedText(result.getAccountId(), "accountId");
-    String instrumentId = requireTypedText(result.getInstrumentId(), "instrumentId");
-    OrderSide side = OrderSide.valueOf(requireTypedText(result.getSide(), "side"));
-    OrderType orderType = OrderType.valueOf(requireTypedText(result.getOrderType(), "orderType"));
-    Quantity quantity = positiveQuantity(result.getRequestedQuantityUnits());
-    Price limitPrice = result.getHasLimitPriceRaw() ? Price.ofRaw(result.getLimitPriceRaw()) : null;
-    Price referencePrice = positivePrice(result.getReferencePriceRaw());
-    Price expectedFillPrice = positivePrice(result.getExpectedFillPriceRaw());
-    ReservationV1 reservation = typedReservation(result.getReservation());
-    MarginLongPreviewV1 marginLong = typedMarginLongPreview(result.getMarginLong());
-    if (!accountId.equals(command.accountId())
-        || !instrumentId.equals(command.instrumentId())
-        || side != command.side()
-        || orderType != command.orderType()
-        || !quantity.equals(command.requestedQuantity())
-        || !Objects.equals(limitPrice, command.limitPrice().orElse(null))
-        || !reservation.orderId().equals(orderId)
-        || !reservation.accountId().equals(accountId)
-        || !reservation.instrumentId().equals(instrumentId)
-        || !reservation.generationId().equals(command.generationId())
-        || reservation.kind()
-            != (side == OrderSide.BUY ? expectedReservationKind : ReservationKind.CLOSE_LONG)
-        || !reservation.reservedQuantity().equals(quantity)
-        || reservation.state() != ReservationState.HELD
-        || !reservation
-            .marginLeverage()
-            .equals(
-                expectedReservationKind == ReservationKind.OPEN_MARGIN_LONG
-                    ? command.marginLeverage()
-                    : MarginLeverageV1.cash())
-        || (expectedReservationKind == ReservationKind.OPEN_MARGIN_LONG) != (marginLong != null)
-        || (marginLong != null
-            && (!marginLong.leverage().equals(command.marginLeverage())
-                || !marginLong.estimatedInitialMargin().equals(reservation.marginCapacityAmount())))
-        || reservation.totalCashReservation().minorUnits() != result.getReservedCashMinorUnits()) {
-      throw envelopeFailure("typed preview reservation does not match its command");
-    }
-    return new OrderPreviewResultV1(
-        responseObservation,
-        orderId,
-        accountId,
-        instrumentId,
-        side,
-        orderType,
-        quantity,
-        limitPrice,
-        referencePrice,
-        expectedFillPrice,
-        requireTypedNonNegative(
-            result.getEstimatedNotionalMinorUnits(), "estimatedNotionalMinorUnits"),
-        requireTypedNonNegative(result.getEstimatedFeeMinorUnits(), "estimatedFeeMinorUnits"),
-        result.getReservedCashMinorUnits(),
-        result.getLimitSatisfied(),
-        reservation,
-        marginLong);
-  }
-
-  private static StockShortPreviewV1 typedShortPreview(
-      sxb.protocol.SxbOp021PreviewOpenShortResultV1T result,
-      OrderSubmissionCommandV1 command,
-      ObservationV1 responseObservation) {
-    if (result == null) {
-      throw envelopeFailure("typed short preview payload is missing");
-    }
-    String generation = requireTypedText(result.getGenerationId(), "generationId");
-    String accountId = requireTypedText(result.getAccountId(), "accountId");
-    String instrumentId = requireTypedText(result.getInstrumentId(), "instrumentId");
-    long dayId = requireTypedNonNegative(result.getDayId(), "dayId");
-    long tick = requireTypedNonNegative(result.getTick(), "tick");
-    OrderType orderType = OrderType.valueOf(requireTypedText(result.getOrderType(), "orderType"));
-    long quantity = result.getRequestedQuantityUnits();
-    Long limitPrice = result.getHasLimitPriceRaw() ? Long.valueOf(result.getLimitPriceRaw()) : null;
-    if (!generation.equals(responseObservation.generation.value())
-        || !generation.equals(command.generationId().value())
-        || !accountId.equals(command.accountId())
-        || !instrumentId.equals(command.instrumentId())
-        || orderType != command.orderType()
-        || dayId != responseObservation.dayId
-        || tick != responseObservation.tick
-        || quantity != command.requestedQuantity().units()
-        || !Objects.equals(
-            limitPrice,
-            command.limitPrice().isPresent()
-                ? Long.valueOf(command.limitPrice().get().raw())
-                : null)) {
-      throw envelopeFailure("short preview does not match its command or observation");
-    }
-    String poolId = result.getBorrowPoolId();
-    String poolHash = result.getBorrowPoolStateHash();
-    Long rate =
-        result.getHasBorrowDailyFeeRateBps()
-            ? Long.valueOf(result.getBorrowDailyFeeRateBps())
-            : null;
-    if ((poolId == null) != (poolHash == null) || (poolId == null) != (rate == null)) {
-      throw envelopeFailure("short preview borrow fields disagree");
-    }
-    return new StockShortPreviewV1(
-        requireTypedText(result.getOrderId(), "orderId"),
-        accountId,
-        instrumentId,
-        generation,
-        dayId,
-        tick,
-        orderType,
-        quantity,
-        limitPrice,
-        result.getReferencePriceRaw(),
-        result.getExpectedFillPriceRaw(),
-        result.getLimitSatisfied(),
-        requireTypedNonNegative(result.getGrossProceedsMinorUnits(), "grossProceedsMinorUnits"),
-        requireTypedNonNegative(
-            result.getEstimatedOrderFeeMinorUnits(), "estimatedOrderFeeMinorUnits"),
-        poolId,
-        poolHash,
-        rate,
-        requireTypedNonNegative(
-            result.getEstimatedDailyBorrowFeeMinorUnits(), "estimatedDailyBorrowFeeMinorUnits"),
-        requireTypedNonNegative(result.getAvailableBorrowUnits(), "availableBorrowUnits"),
-        requireTypedNonNegative(result.getCashFreeMinorUnits(), "cashFreeMinorUnits"),
-        requireTypedNonNegative(
-            result.getEstimatedInitialMarginMinorUnits(), "estimatedInitialMarginMinorUnits"),
-        requireTypedNonNegative(
-            result.getEstimatedMaintenanceMarginMinorUnits(),
-            "estimatedMaintenanceMarginMinorUnits"),
-        requireTypedText(result.getRiskPolicyId(), "riskPolicyId"),
-        requireTypedSha256(result.getRiskPolicyHash(), "riskPolicyHash"),
-        result.getRiskStatus(),
-        result.getRiskReasonCode(),
-        result.getCanOpen(),
-        result.getReasonCode());
-  }
-
-  private static OrderCommandResultV1 typedOrderResult(
-      sxb.protocol.SxbOrderCommandResultV1T result, ObservationV1 responseObservation) {
-    if (result == null) {
-      throw envelopeFailure("typed order command result is missing");
-    }
-    OrderCommandStatusV1 commandStatus =
-        OrderCommandStatusV1.valueOf(requireTypedText(result.getOrderStatus(), "orderStatus"));
-    OrderReasonCode reason = typedReason(result.getReasonCode());
-    if (commandStatus == OrderCommandStatusV1.REJECTED
-        || commandStatus == OrderCommandStatusV1.RECOVERY_REQUIRED) {
-      if (reason == null
-          || result.getOrder() != null
-          || result.getReservation() != null
-          || (result.getEvents() != null && result.getEvents().length != 0)) {
-        throw envelopeFailure("typed failed order result is not closed");
-      }
-      return new OrderCommandResultV1(responseObservation, commandStatus, reason, null, null);
-    }
-    if (result.getOrder() == null || result.getEvents() == null) {
-      throw envelopeFailure("typed successful order result is incomplete");
-    }
-    OrderV2 order = typedOrder(result.getOrder());
-    ReservationV1 reservation =
-        result.getReservation() == null ? null : typedReservation(result.getReservation());
-    List<OrderEventV1> events = new ArrayList<OrderEventV1>(result.getEvents().length);
-    for (sxb.protocol.SxbHandleOrderEventViewV1T event : result.getEvents()) {
-      events.add(typedOrderEvent(event, order.orderId()));
-    }
-    OrderReadViewV1 readView;
-    try {
-      readView = new OrderReadViewV1(order, reservation, events);
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed order read view is inconsistent", failure);
-    }
-    validateFullOrderReadView(readView, responseObservation);
-    return new OrderCommandResultV1(responseObservation, commandStatus, reason, readView, null);
-  }
-
-  private void applyTypedOrderCommandObservation(
+  void applyTypedOrderCommandObservation(
       sxb.protocol.ResponseEnvelopeV1T response,
       OrderCommandResultV1 result,
       OrderOperation operation,
@@ -6150,1201 +379,11 @@ public final class LiveRuntimeDomainAdapterV1
     observation = next;
   }
 
-  private static ReadViewResultV1 typedReadView(
-      sxb.protocol.SxbOp009ReadViewResultV1T result,
-      ObservationV1 responseObservation,
-      String accountId,
-      String instrumentId,
-      String orderId) {
-    if (result == null
-        || !accountId.equals(result.getAccountId())
-        || !Objects.equals(instrumentId, result.getInstrumentId())
-        || !Objects.equals(orderId, result.getOrderId())
-        || result.getCash() == null
-        || result.getPositions() == null
-        || result.getOrders() == null
-        || result.getRecentFills() == null
-        || result.getRealizedPnl() == null) {
-      throw envelopeFailure("typed read-view result does not match its request filters");
-    }
-    CashViewV1 cash = typedCashView(result.getCash());
-    List<PositionViewV1> positions = new ArrayList<PositionViewV1>(result.getPositions().length);
-    for (sxb.protocol.SxbReadViewPositionViewV1T value : result.getPositions()) {
-      if (value == null) {
-        throw envelopeFailure("read-view position is missing");
-      }
-      positions.add(
-          new PositionViewV1(
-              requireTypedText(value.getInstrumentId(), "instrumentId"),
-              positiveQuantity(value.getQuantityUnits()),
-              requireTypedNonNegative(value.getCostMinorUnits(), "costMinorUnits"),
-              value.getLotCount()));
-    }
-    OrdersViewV1 orders = typedOrdersView(result.getOrders());
-    List<FillSummaryV1> recentFills = new ArrayList<FillSummaryV1>(result.getRecentFills().length);
-    for (sxb.protocol.SxbReadViewFillSummaryV1T value : result.getRecentFills()) {
-      if (value == null) {
-        throw envelopeFailure("read-view fill summary is missing");
-      }
-      recentFills.add(typedFillSummary(value));
-    }
-    if (recentFills.size() > 20) {
-      throw envelopeFailure("recent fills exceed the protocol limit");
-    }
-    RealizedPnlViewV1 realizedPnl = typedRealizedPnl(result.getRealizedPnl());
-    return new ReadViewResultV1(
-        responseObservation,
-        accountId,
-        instrumentId,
-        orderId,
-        cash,
-        positions,
-        orders,
-        recentFills,
-        realizedPnl);
-  }
-
-  private static CashViewV1 typedCashView(sxb.protocol.SxbReadViewCashViewV1T value) {
-    long free = requireTypedNonNegative(value.getFreeMinorUnits(), "freeMinorUnits");
-    long reserved = requireTypedNonNegative(value.getReservedMinorUnits(), "reservedMinorUnits");
-    long total = requireTypedNonNegative(value.getTotalMinorUnits(), "totalMinorUnits");
-    long expected;
-    try {
-      expected = Math.addExact(free, reserved);
-    } catch (ArithmeticException failure) {
-      throw formatFailure("cash total overflows long", failure);
-    }
-    if (expected != total) {
-      throw envelopeFailure("cash total differs from free plus reserved");
-    }
-    return new CashViewV1(
-        free,
-        reserved,
-        total,
-        requireTypedNonNegative(value.getLedgerVersion(), "ledgerVersion"),
-        requireTypedText(value.getLedgerHash(), "ledgerHash"));
-  }
-
-  private static OrdersViewV1 typedOrdersView(sxb.protocol.SxbReadViewOrdersViewV1T value) {
-    if (value == null || value.getActive() == null || value.getTerminal() == null) {
-      throw envelopeFailure("typed orders view is incomplete");
-    }
-    List<OrderSummaryV1> active = new ArrayList<OrderSummaryV1>(value.getActive().length);
-    for (sxb.protocol.SxbReadViewOrderSummaryV1T order : value.getActive()) {
-      if (order == null) {
-        throw envelopeFailure("active order summary is missing");
-      }
-      OrderSummaryV1 parsed = typedOrderSummary(order);
-      if (parsed.status().isTerminal()) {
-        throw envelopeFailure("active order list contains a terminal order");
-      }
-      active.add(parsed);
-    }
-    List<OrderSummaryV1> terminal = new ArrayList<OrderSummaryV1>(value.getTerminal().length);
-    for (sxb.protocol.SxbReadViewOrderSummaryV1T order : value.getTerminal()) {
-      if (order == null) {
-        throw envelopeFailure("terminal order summary is missing");
-      }
-      OrderSummaryV1 parsed = typedOrderSummary(order);
-      if (!parsed.status().isTerminal()) {
-        throw envelopeFailure("terminal order list contains an active order");
-      }
-      terminal.add(parsed);
-    }
-    return new OrdersViewV1(active, terminal);
-  }
-
-  private static OrderSummaryV1 typedOrderSummary(sxb.protocol.SxbReadViewOrderSummaryV1T value) {
-    OrderType orderType = OrderType.valueOf(requireTypedText(value.getOrderType(), "orderType"));
-    Price limitPrice = value.getHasLimitPriceRaw() ? Price.ofRaw(value.getLimitPriceRaw()) : null;
-    if ((orderType == OrderType.LIMIT) != (limitPrice != null)) {
-      throw envelopeFailure("order summary limit presence does not match order type");
-    }
-    Quantity requested = positiveQuantity(value.getRequestedQuantityUnits());
-    Quantity remaining = nonNegativeQuantity(value.getRemainingQuantityUnits());
-    if (remaining.units() > requested.units()) {
-      throw envelopeFailure("order summary remaining quantity exceeds requested");
-    }
-    return new OrderSummaryV1(
-        requireTypedText(value.getOrderId(), "orderId"),
-        requireTypedText(value.getInstrumentId(), "instrumentId"),
-        OrderSide.valueOf(requireTypedText(value.getSide(), "side")),
-        orderType,
-        OrderStatus.valueOf(requireTypedText(value.getStatus(), "status")),
-        requested,
-        remaining,
-        limitPrice,
-        TimeInForce.valueOf(requireTypedText(value.getTimeInForce(), "timeInForce")),
-        value.getVersion(),
-        requireTypedNonNegative(value.getGlobalSequenceNo(), "globalSequenceNo"),
-        typedReason(value.getReasonCode()));
-  }
-
-  private static FillSummaryV1 typedFillSummary(sxb.protocol.SxbReadViewFillSummaryV1T value) {
-    return new FillSummaryV1(
-        requireTypedText(value.getFillId(), "fillId"),
-        requireTypedText(value.getOrderId(), "orderId"),
-        requireTypedText(value.getInstrumentId(), "instrumentId"),
-        OrderSide.valueOf(requireTypedText(value.getSide(), "side")),
-        requireTypedNonNegative(value.getGameDay(), "gameDay"),
-        requireTypedNonNegative(value.getTransactionTick(), "transactionTick"),
-        positiveQuantity(value.getQuantityUnits()),
-        positivePrice(value.getFillPriceRaw()),
-        Long.valueOf(requireTypedNonNegative(value.getFeeMinorUnits(), "feeMinorUnits")),
-        Long.valueOf(value.getRealizedPnlMinorUnits()),
-        FillPositionEffectV1.valueOf(
-            requireTypedText(value.getPositionEffect(), "positionEffect")));
-  }
-
-  private static RealizedPnlViewV1 typedRealizedPnl(
-      sxb.protocol.SxbReadViewRealizedPnlViewV1T value) {
-    boolean available = value.getAvailable();
-    Long amount = value.getHasValueMinorUnits() ? Long.valueOf(value.getValueMinorUnits()) : null;
-    String source = requireTypedText(value.getSource(), "source");
-    String unavailableReason = value.getUnavailableReason();
-    if (available != (amount != null) || available == (unavailableReason != null)) {
-      throw envelopeFailure("realized PnL availability and payload disagree");
-    }
-    return new RealizedPnlViewV1(available, amount, source, unavailableReason);
-  }
-
-  private static RiskReadResultV1 typedRiskRead(
-      int envelopeStatus,
-      sxb.protocol.SxbOp010ReadRiskResultV1T result,
-      ObservationV1 responseObservation,
-      String accountId,
-      String riskPolicyId,
-      boolean includeRiskAccountProjection,
-      String borrowInstrumentId) {
-    if (result == null) {
-      throw envelopeFailure("typed risk result is missing");
-    }
-    RiskEvaluationStatusV1 evaluationStatus =
-        RiskEvaluationStatusV1.valueOf(
-            requireTypedText(result.getEvaluationStatus(), "evaluationStatus"));
-    String responsePolicyId = requireTypedText(result.getRiskPolicyId(), "riskPolicyId");
-    if (!riskPolicyId.equals(responsePolicyId)) {
-      throw envelopeFailure("risk result policy id does not match the request");
-    }
-    String responsePolicyHash = requireTypedSha256(result.getRiskPolicyHash(), "riskPolicyHash");
-    RiskStatusV1 riskStatus =
-        result.getRiskStatus() == null
-            ? null
-            : RiskStatusV1.valueOf(requireTypedText(result.getRiskStatus(), "riskStatus"));
-    RiskReasonCodeV1 reasonCode =
-        result.getReasonCode() == null
-            ? null
-            : RiskReasonCodeV1.valueOf(requireTypedText(result.getReasonCode(), "reasonCode"));
-    RiskSnapshotV1 snapshot =
-        result.getSnapshot() == null ? null : typedRiskSnapshot(result.getSnapshot());
-    RiskAccountProjectionRawV1 projection =
-        includeRiskAccountProjection
-            ? typedRiskAccountProjection(
-                result.getRiskAccountProjection(), accountId, borrowInstrumentId, snapshot)
-            : null;
-    List<CircuitBreakerEvidenceV1> circuitBreakers =
-        typedCircuitBreakers(result.getCircuitBreakers(), responseObservation);
-    if ((envelopeStatus == sxb.protocol.LiveStatus.RISK_AVAILABLE)
-        != (evaluationStatus == RiskEvaluationStatusV1.AVAILABLE)) {
-      throw envelopeFailure("risk envelope status and evaluation status disagree");
-    }
-    if (evaluationStatus == RiskEvaluationStatusV1.AVAILABLE) {
-      if (riskStatus == null || reasonCode != null || snapshot == null) {
-        throw envelopeFailure("available risk result payload is inconsistent");
-      }
-      if (riskStatus == RiskStatusV1.NO_EXPOSURE
-          && (!snapshot.positions().isEmpty() || snapshot.marginRatioPpm() != null)) {
-        throw envelopeFailure("no-exposure risk snapshot contains exposure");
-      }
-      if ((riskStatus == RiskStatusV1.LIQUIDATION_REQUIRED) != snapshot.requiresLiquidation()) {
-        throw envelopeFailure("risk status and liquidation flag disagree");
-      }
-    } else if (riskStatus != null || reasonCode == null || snapshot != null) {
-      throw envelopeFailure("unavailable risk result payload is inconsistent");
-    }
-    return new RiskReadResultV1(
-        responseObservation,
-        evaluationStatus,
-        riskStatus,
-        reasonCode,
-        responsePolicyId,
-        responsePolicyHash,
-        snapshot,
-        projection,
-        circuitBreakers);
-  }
-
-  private static RiskSnapshotV1 typedRiskSnapshot(sxb.protocol.SxbRiskRiskSnapshotViewV1T value) {
-    if (value.getPositions() == null) {
-      throw envelopeFailure("risk snapshot positions are missing");
-    }
-    List<RiskPositionViewV1> positions =
-        new ArrayList<RiskPositionViewV1>(value.getPositions().length);
-    for (sxb.protocol.SxbRiskRiskPositionViewV1T position : value.getPositions()) {
-      if (position == null) {
-        throw envelopeFailure("risk position is missing");
-      }
-      long signedUnits = position.getSignedUnits();
-      if (signedUnits == 0L || position.getIsLong() != (signedUnits > 0L)) {
-        throw envelopeFailure("risk position direction is inconsistent");
-      }
-      boolean anyMark =
-          position.getHasMarkPriceRaw()
-              || position.getHasMarkTick()
-              || position.getMarkEvidenceHash() != null;
-      boolean completeMark =
-          position.getHasMarkPriceRaw()
-              && position.getHasMarkTick()
-              && position.getMarkEvidenceHash() != null;
-      if (anyMark != completeMark
-          || (position.getHasMarkPriceRaw() && position.getMarkPriceRaw() <= 0L)
-          || (position.getHasMarkTick() && position.getMarkTick() < 0L)
-          || (position.getMarkEvidenceHash() != null
-              && !position.getMarkEvidenceHash().matches("[0-9a-f]{64}"))) {
-        throw envelopeFailure("risk position mark fields are inconsistent");
-      }
-      positions.add(
-          new RiskPositionViewV1(
-              requireTypedText(position.getInstrumentId(), "instrumentId"),
-              signedUnits,
-              position.getIsLong(),
-              requireTypedNonNegative(
-                  position.getRiskNotionalMinorUnits(), "riskNotionalMinorUnits"),
-              requireTypedNonNegative(
-                  position.getInitialMarginMinorUnits(), "initialMarginMinorUnits"),
-              requireTypedNonNegative(
-                  position.getMaintenanceMarginMinorUnits(), "maintenanceMarginMinorUnits"),
-              requireTypedNonNegative(
-                  position.getWarningMarginMinorUnits(), "warningMarginMinorUnits"),
-              requireTypedNonNegative(
-                  position.getLiquidationMarginMinorUnits(), "liquidationMarginMinorUnits"),
-              position.getHasMarkPriceRaw() ? Price.ofRaw(position.getMarkPriceRaw()) : null,
-              position.getHasMarkTick() ? Long.valueOf(position.getMarkTick()) : null,
-              position.getMarkEvidenceHash()));
-    }
-    return new RiskSnapshotV1(
-        value.getCashMinorUnits(),
-        value.getCashFreeMinorUnits(),
-        value.getCashReservedOrderMinorUnits(),
-        value.getCashRestrictedShortMinorUnits(),
-        value.getCashSettlementHoldbackMinorUnits(),
-        value.getCashPayableReserveMinorUnits(),
-        value.getLoanMinorUnits(),
-        value.getDebtMinorUnits(),
-        value.getPayableMinorUnits(),
-        value.getLongRiskValueMinorUnits(),
-        value.getShortRiskValueMinorUnits(),
-        value.getGrossExposureMinorUnits(),
-        value.getNetExposureMinorUnits(),
-        value.getMarginEquityMinorUnits(),
-        value.getInitialMarginMinorUnits(),
-        value.getMaintenanceMarginMinorUnits(),
-        value.getWarningMarginMinorUnits(),
-        value.getLiquidationMarginMinorUnits(),
-        value.getExplicitMarginAmounts(),
-        value.getReservedMarginCapacityMinorUnits(),
-        value.getAvailableMarginMinorUnits(),
-        value.getRiskBufferMinorUnits(),
-        value.getHasMarginRatioPpm() ? Long.valueOf(value.getMarginRatioPpm()) : null,
-        value.getCanOpenRisk(),
-        value.getRequiresLiquidation(),
-        positions);
-  }
-
-  private static RiskAccountProjectionRawV1 typedRiskAccountProjection(
-      sxb.protocol.SxbRiskRiskAccountProjectionViewV1T value,
-      String accountId,
-      String borrowInstrumentId,
-      RiskSnapshotV1 snapshot) {
-    if (value == null || value.getRiskPositionOrder() == null || value.getBorrow() == null) {
-      throw envelopeFailure("typed risk account projection is missing");
-    }
-    List<String> positionOrder = new ArrayList<String>(value.getRiskPositionOrder().length);
-    Set<String> orderedInstruments = new LinkedHashSet<String>();
-    for (String instrumentId : value.getRiskPositionOrder()) {
-      String checked = requireTypedText(instrumentId, "riskPositionOrder");
-      if (!orderedInstruments.add(checked)) {
-        throw envelopeFailure("risk position order contains duplicate instruments");
-      }
-      positionOrder.add(checked);
-    }
-    Set<String> snapshotInstruments = new LinkedHashSet<String>();
-    if (snapshot != null) {
-      for (RiskPositionViewV1 position : snapshot.positions()) {
-        snapshotInstruments.add(position.instrumentId());
-      }
-    }
-    if (!snapshotInstruments.equals(orderedInstruments)) {
-      throw envelopeFailure("risk position order differs from the risk snapshot");
-    }
-    sxb.protocol.SxbBorrowBorrowRiskViewV1T borrow = value.getBorrow();
-    List<StockBorrowPoolViewV1> pools =
-        typedBorrowPools(borrow.getPools(), accountId, borrowInstrumentId);
-    if (borrow.getContracts() == null) {
-      throw envelopeFailure("risk borrow contracts are missing");
-    }
-    Set<String> poolBorrowIds = new LinkedHashSet<String>();
-    for (StockBorrowPoolViewV1 pool : pools) {
-      for (StockBorrowContractViewV1 contract : pool.contracts()) {
-        if (!poolBorrowIds.add(contract.borrowId())) {
-          throw envelopeFailure("borrow pools repeat a contract identity");
-        }
-      }
-    }
-    List<StockBorrowContractViewV1> contracts =
-        new ArrayList<StockBorrowContractViewV1>(borrow.getContracts().length);
-    Set<String> contractIds = new LinkedHashSet<String>();
-    for (sxb.protocol.SxbBorrowStockBorrowContractViewV1T encoded : borrow.getContracts()) {
-      if (encoded == null) {
-        throw envelopeFailure("risk borrow contract is missing");
-      }
-      StockBorrowContractViewV1 contract = typedBorrowContract(encoded);
-      if (!contractIds.add(contract.borrowId())) {
-        throw envelopeFailure("risk borrow contracts contain duplicate identities");
-      }
-      contracts.add(contract);
-    }
-    if (!poolBorrowIds.equals(contractIds)) {
-      throw envelopeFailure("risk borrow contracts differ from their pools");
-    }
-    return new RiskAccountProjectionRawV1(
-        positionOrder,
-        pools,
-        contracts,
-        borrow.getBorrowDataUnavailable(),
-        requireTypedNonNegative(value.getActiveRiskOrderCount(), "activeRiskOrderCount"),
-        requireTypedNonNegative(borrow.getRecalledContractCount(), "recalledContractCount"),
-        requireTypedNonNegative(
-            borrow.getBuyInRequiredContractCount(), "buyInRequiredContractCount"));
-  }
-
-  private static List<CircuitBreakerEvidenceV1> typedCircuitBreakers(
-      sxb.protocol.SxbRiskRiskCircuitBreakerViewV1T[] values, ObservationV1 observation) {
-    if (values == null || values.length > 4_096) {
-      throw envelopeFailure("circuit breaker evidence exceeds the response limit");
-    }
-    List<CircuitBreakerEvidenceV1> parsed = new ArrayList<CircuitBreakerEvidenceV1>(values.length);
-    String previousInstrumentId = null;
-    for (sxb.protocol.SxbRiskRiskCircuitBreakerViewV1T value : values) {
-      if (value == null) {
-        throw envelopeFailure("circuit breaker evidence is missing");
-      }
-      CircuitBreakerEvidenceV1 evidence =
-          new CircuitBreakerEvidenceV1(
-              requireTypedText(value.getInstrumentId(), "instrumentId"),
-              requireTypedNonNegative(value.getEvaluationDay(), "evaluationDay"),
-              requireTypedNonNegative(value.getEvaluationTick(), "evaluationTick"),
-              Math.toIntExact(value.getStateSchemaVersion()),
-              requireTypedText(value.getPolicyId(), "policyId"),
-              Math.toIntExact(value.getPolicySchemaVersion()),
-              value.getAbnormalTickMoveBpsRaw(),
-              Math.toIntExact(value.getVolatilityMultiple()),
-              Math.toIntExact(value.getVolatilityLookbackTicks()),
-              value.getPauseTicks(),
-              value.getDailyLimitMoveBpsRaw(),
-              value.getMultiDayLimitMoveBpsRaw(),
-              value.getCooldownDays(),
-              value.getHasLastTick() ? Long.valueOf(value.getLastTick()) : null,
-              value.getHasLastDay() ? Long.valueOf(value.getLastDay()) : null,
-              value.getHasLastAcceptedTick() ? Long.valueOf(value.getLastAcceptedTick()) : null,
-              value.getHasLastAcceptedRiskPriceRaw()
-                  ? Long.valueOf(value.getLastAcceptedRiskPriceRaw())
-                  : null,
-              value.getHasLastAcceptedBidRaw() ? Long.valueOf(value.getLastAcceptedBidRaw()) : null,
-              value.getHasLastAcceptedAskRaw() ? Long.valueOf(value.getLastAcceptedAskRaw()) : null,
-              value.getHasLastObservedPriceRaw()
-                  ? Long.valueOf(value.getLastObservedPriceRaw())
-                  : null,
-              value.getHasCurrentDayReferencePriceRaw()
-                  ? Long.valueOf(value.getCurrentDayReferencePriceRaw())
-                  : null,
-              Math.toIntExact(value.getRecentMoveSampleCount()),
-              value.getRecentNormalVolatilityBpsRaw(),
-              value.getHasLatestRecentMoveBpsRaw()
-                  ? Long.valueOf(value.getLatestRecentMoveBpsRaw())
-                  : null,
-              value.getHasPausedUntilTick() ? Long.valueOf(value.getPausedUntilTick()) : null,
-              value.getHasDailyLimitDay() ? Long.valueOf(value.getDailyLimitDay()) : null,
-              value.getHasCooldownUntilDay() ? Long.valueOf(value.getCooldownUntilDay()) : null,
-              value.getCurrentlyPaused(),
-              value.getCurrentlyDailyLimited(),
-              value.getCurrentlyInCooldown(),
-              CircuitBreakerModeV1.valueOf(
-                  requireTypedText(value.getCurrentMode(), "currentMode")));
-      if (evidence.evaluationDay() != observation.dayId
-          || evidence.evaluationTick() != observation.tick) {
-        throw envelopeFailure("circuit breaker evidence is outside its observation");
-      }
-      if (previousInstrumentId != null
-          && previousInstrumentId.compareTo(evidence.instrumentId()) >= 0) {
-        throw envelopeFailure("circuit breaker evidence must be sorted and unique");
-      }
-      previousInstrumentId = evidence.instrumentId();
-      parsed.add(evidence);
-    }
-    return Collections.unmodifiableList(parsed);
-  }
-
-  private static sxb.protocol.SxbCompanyValuationValuationMetricRequestV1T
-      typedValuationMetricRequest(CompanyValuationQueryV1.MetricV1 source) {
-    sxb.protocol.SxbCompanyValuationValuationMetricRequestV1T output =
-        new sxb.protocol.SxbCompanyValuationValuationMetricRequestV1T();
-    output.setKnownSumMinorUnits(source.knownSumMinorUnits());
-    output.setSourceCount(source.sourceCount());
-    output.setPresentSourceCount(source.presentSourceCount());
-    return output;
-  }
-
-  private static CompanyValuationReadViewV1 typedCompanyValuation(
-      sxb.protocol.SxbOp057ReadCompanyValuationResultV1T result, CompanyValuationQueryV1 query) {
-    if (result == null
-        || !query.instrumentId().equals(result.getInstrumentId())
-        || result.getFinancial() == null
-        || result.getValuationGap() == null
-        || result.getSignalBalance() == null) {
-      throw envelopeFailure("typed company valuation payload is incomplete");
-    }
-    sxb.protocol.SxbCompanyValuationFinancialProjectionViewV1T financialValue =
-        result.getFinancial();
-    if (financialValue.getIncome() == null || financialValue.getUpkeep() == null) {
-      throw envelopeFailure("company financial projection metrics are missing");
-    }
-    CompanyFinancialProjectionReadViewV1.MetricV1 income =
-        typedCompanyFinancialMetric(financialValue.getIncome());
-    CompanyFinancialProjectionReadViewV1.MetricV1 upkeep =
-        typedCompanyFinancialMetric(financialValue.getUpkeep());
-    CompanyFinancialProjectionReadViewV1 financial;
-    try {
-      financial =
-          new CompanyFinancialProjectionReadViewV1(
-              income,
-              upkeep,
-              financialValue.getHasOperatingResultMinorUnits()
-                  ? Long.valueOf(financialValue.getOperatingResultMinorUnits())
-                  : null,
-              financialValue.getHasMarketCapMinorUnits()
-                  ? Long.valueOf(financialValue.getMarketCapMinorUnits())
-                  : null,
-              financialValue.getHasAssetBaseMinorUnits()
-                  ? Long.valueOf(financialValue.getAssetBaseMinorUnits())
-                  : null,
-              financialValue.getHasSharesOutstandingUnits()
-                  ? Long.valueOf(financialValue.getSharesOutstandingUnits())
-                  : null,
-              financialValue.getMarketCapScaled(),
-              financialValue.getHasScaledCurrentRemainingLossMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledCurrentRemainingLossMinorUnits())
-                  : null,
-              financialValue.getHasScaledOneDayIncomeLossMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledOneDayIncomeLossMinorUnits())
-                  : null,
-              financialValue.getHasScaledSixtyDayIncomeLossMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledSixtyDayIncomeLossMinorUnits())
-                  : null,
-              financialValue.getHasScaledOneHundredTwentyDayIncomeLossMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledOneHundredTwentyDayIncomeLossMinorUnits())
-                  : null,
-              financialValue.getHasScaledPermanentDamageMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledPermanentDamageMinorUnits())
-                  : null,
-              financialValue.getHasScaledRestartCostMinorUnits()
-                  ? Long.valueOf(financialValue.getScaledRestartCostMinorUnits())
-                  : null);
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure("company financial projection is invalid", failure);
-    }
-    sxb.protocol.SxbCompanyValuationValuationGapViewV1T gapValue = result.getValuationGap();
-    Optional<CompanyValuationGapReadViewV1> gap;
-    if (gapValue.getAvailable()) {
-      if (gapValue.getUnavailableReason() != null
-          || !gapValue.getHasFundamentalReferencePriceRaw()
-          || !gapValue.getHasValuationGapPpm()
-          || !gapValue.getHasOneDayConvergenceMovePpm()
-          || gapValue.getFundamentalReferencePriceRaw() <= 0L) {
-        throw envelopeFailure("company valuation gap is inconsistent");
-      }
-      gap =
-          Optional.of(
-              new CompanyValuationGapReadViewV1(
-                  positivePrice(gapValue.getFundamentalReferencePriceRaw()),
-                  gapValue.getValuationGapPpm(),
-                  gapValue.getOneDayConvergenceMovePpm()));
-    } else {
-      if (gapValue.getHasFundamentalReferencePriceRaw()
-          || gapValue.getHasValuationGapPpm()
-          || gapValue.getHasOneDayConvergenceMovePpm()
-          || gapValue.getUnavailableReason() == null) {
-        throw envelopeFailure("unavailable company valuation gap is inconsistent");
-      }
-      gap = Optional.empty();
-    }
-    sxb.protocol.SxbCompanyValuationSignalBalanceViewV1T signalValue = result.getSignalBalance();
-    CompanyValuationReadViewV1.SignalBalanceV1 signals;
-    try {
-      signals =
-          new CompanyValuationReadViewV1.SignalBalanceV1(
-              signalValue.getBullishWeightRaw(),
-              signalValue.getBearishWeightRaw(),
-              Math.toIntExact(signalValue.getBullishSignalCount()),
-              Math.toIntExact(signalValue.getBearishSignalCount()),
-              Math.toIntExact(signalValue.getNeutralSignalCount()),
-              Math.toIntExact(signalValue.getActiveSignalCount()),
-              signalValue.getValuationAvailable(),
-              signalValue.getValuationContributionRaw());
-    } catch (ArithmeticException | IllegalArgumentException failure) {
-      throw envelopeFailure("company signal balance is invalid", failure);
-    }
-    return new CompanyValuationReadViewV1(financial, gap, signals);
-  }
-
-  private static CompanyFinancialProjectionReadViewV1.MetricV1 typedCompanyFinancialMetric(
-      sxb.protocol.SxbCompanyValuationFinancialMetricViewV1T value) {
-    try {
-      return new CompanyFinancialProjectionReadViewV1.MetricV1(
-          value.getKnownSumMinorUnits(),
-          Math.toIntExact(value.getSourceCount()),
-          Math.toIntExact(value.getPresentSourceCount()),
-          value.getHasCompleteSumMinorUnits()
-              ? Long.valueOf(value.getCompleteSumMinorUnits())
-              : null);
-    } catch (ArithmeticException | IllegalArgumentException failure) {
-      throw envelopeFailure("company financial metric is invalid", failure);
-    }
-  }
-
-  private static CashTradingOrderReadViewV1 typedOrderSnapshot(
-      sxb.protocol.SxbOp012OrderSnapshotResultV1T result,
-      ObservationV1 responseObservation,
-      String accountId,
-      String instrumentId,
-      String orderId,
-      CashTradingOrderScopeV1 requestedScope) {
-    if (result == null
-        || !accountId.equals(result.getAccountId())
-        || !Objects.equals(instrumentId, result.getInstrumentId())
-        || !Objects.equals(orderId, result.getOrderId())
-        || !requestedScope.name().equals(result.getScope())
-        || result.getOrders() == null) {
-      throw envelopeFailure("typed order snapshot result does not match its request");
-    }
-    List<OrderReadViewV1> views = new ArrayList<OrderReadViewV1>(result.getOrders().length);
-    String previousOrder = null;
-    for (sxb.protocol.SxbOrderSnapshotOrderSnapshotItemV1T item : result.getOrders()) {
-      if (item == null || item.getOrder() == null || item.getEvents() == null) {
-        throw envelopeFailure("typed order snapshot item is incomplete");
-      }
-      OrderV2 order = typedOrder(item.getOrder());
-      ReservationV1 reservation =
-          item.getReservation() == null ? null : typedReservation(item.getReservation());
-      List<OrderEventV1> events = new ArrayList<OrderEventV1>(item.getEvents().length);
-      for (sxb.protocol.SxbHandleOrderEventViewV1T event : item.getEvents()) {
-        events.add(typedOrderEvent(event, order.orderId()));
-      }
-      if (!order.accountId().equals(accountId)
-          || (instrumentId != null && !order.instrumentId().equals(instrumentId))
-          || (orderId != null && !order.orderId().equals(orderId))
-          || !typedOrderScopeIncludes(requestedScope, order.status())) {
-        throw envelopeFailure("typed order snapshot item is outside the request scope");
-      }
-      String sortKey = order.instrumentId() + "\u0000" + order.orderId();
-      if (previousOrder != null && previousOrder.compareTo(sortKey) >= 0) {
-        throw envelopeFailure("typed order snapshot orders are not strictly sorted");
-      }
-      previousOrder = sortKey;
-      OrderReadViewV1 view;
-      try {
-        view = new OrderReadViewV1(order, reservation, events);
-      } catch (RuntimeException failure) {
-        throw envelopeFailure("typed order snapshot item is inconsistent", failure);
-      }
-      validateFullOrderReadView(view, responseObservation);
-      views.add(view);
-    }
-    try {
-      return new CashTradingOrderReadViewV1(
-          coreObservation(responseObservation),
-          accountId,
-          instrumentId,
-          orderId,
-          requestedScope,
-          views);
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("typed order snapshot is inconsistent", failure);
-    }
-  }
-
-  private static boolean typedOrderScopeIncludes(
-      CashTradingOrderScopeV1 scope, OrderStatus status) {
-    return scope == CashTradingOrderScopeV1.ALL
-        || (scope == CashTradingOrderScopeV1.ACTIVE && !status.isTerminal())
-        || (scope == CashTradingOrderScopeV1.TERMINAL && status.isTerminal());
-  }
-
-  private static CashTradingAccountReadViewV1 typedAccountSnapshot(
-      sxb.protocol.SxbOp011AccountSnapshotResultV1T result,
-      ObservationV1 responseObservation,
-      String accountId) {
-    if (result == null
-        || !accountId.equals(result.getAccountId())
-        || result.getCash() == null
-        || result.getPositions() == null
-        || result.getOpenReservations() == null
-        || result.getRecentFills() == null
-        || result.getRecentLedgerEvents() == null
-        || result.getRealizedPnl() == null
-        || result.getUnrealizedPnlSummary() == null
-        || result.getLifecycleTerminalStatuses() == null
-        || result.getEvidence() == null) {
-      throw envelopeFailure("typed account snapshot payload is incomplete");
-    }
-    sxb.protocol.SxbAccountSnapshotCashBucketsViewV1T cash = result.getCash();
-    long free = requireTypedNonNegative(cash.getFreeMinorUnits(), "freeMinorUnits");
-    long reserved =
-        requireTypedNonNegative(cash.getReservedOrderMinorUnits(), "reservedOrderMinorUnits");
-    long restricted =
-        requireTypedNonNegative(cash.getRestrictedShortMinorUnits(), "restrictedShortMinorUnits");
-    long holdback =
-        requireTypedNonNegative(
-            cash.getSettlementHoldbackMinorUnits(), "settlementHoldbackMinorUnits");
-    long payable =
-        requireTypedNonNegative(cash.getPayableReserveMinorUnits(), "payableReserveMinorUnits");
-    long total = requireTypedNonNegative(cash.getTotalMinorUnits(), "totalMinorUnits");
-    long expected =
-        Math.addExact(
-            Math.addExact(Math.addExact(free, reserved), Math.addExact(restricted, holdback)),
-            payable);
-    if (expected != total) {
-      throw envelopeFailure("account cash buckets do not equal their total");
-    }
-    List<CashTradingAccountReadViewV1.PositionV1> positions =
-        new ArrayList<CashTradingAccountReadViewV1.PositionV1>(result.getPositions().length);
-    String previousInstrument = null;
-    for (sxb.protocol.SxbAccountSnapshotAccountPositionViewV1T value : result.getPositions()) {
-      if (value == null || value.getLots() == null || value.getLots().length == 0) {
-        throw envelopeFailure("account position must materialize its lots");
-      }
-      String instrumentId = requireTypedText(value.getInstrumentId(), "instrumentId");
-      if (previousInstrument != null && previousInstrument.compareTo(instrumentId) >= 0) {
-        throw envelopeFailure("account positions are not strictly sorted by instrument");
-      }
-      previousInstrument = instrumentId;
-      List<CashTradingAccountReadViewV1.LotV1> lots =
-          new ArrayList<CashTradingAccountReadViewV1.LotV1>(value.getLots().length);
-      String previousLot = null;
-      for (sxb.protocol.SxbAccountSnapshotLotViewV1T lotValue : value.getLots()) {
-        if (lotValue == null) {
-          throw envelopeFailure("account position lot is missing");
-        }
-        CashTradingAccountReadViewV1.LotV1 lot =
-            new CashTradingAccountReadViewV1.LotV1(
-                requireTypedText(lotValue.getLotId(), "lotId"),
-                requireTypedText(lotValue.getInstrumentId(), "lot instrumentId"),
-                lotValue.getSignedQuantityUnits(),
-                requireTypedNonNegative(lotValue.getOpenedTick(), "openedTick"),
-                Money.ofMinorUnits(
-                    requireTypedNonNegative(
-                        lotValue.getCostPerUnitMinorUnits(), "costPerUnitMinorUnits")),
-                requireTypedText(lotValue.getSourceFillId(), "sourceFillId"));
-        if (!instrumentId.equals(lot.instrumentId())) {
-          throw envelopeFailure("position lot has another instrument");
-        }
-        String key = lot.openedTick() + "\u0000" + lot.lotId();
-        if (previousLot != null && previousLot.compareTo(key) >= 0) {
-          throw envelopeFailure("position lots are not strictly sorted");
-        }
-        previousLot = key;
-        lots.add(lot);
-      }
-      positions.add(
-          new CashTradingAccountReadViewV1.PositionV1(
-              instrumentId,
-              value.getQuantityUnits(),
-              Money.ofMinorUnits(value.getCostMinorUnits()),
-              value.getLots().length,
-              lots));
-    }
-    List<ReservationV1> reservations = new ArrayList<ReservationV1>();
-    String previousReservation = null;
-    for (sxb.protocol.SxbHandleReservationViewV1T value : result.getOpenReservations()) {
-      ReservationV1 reservation = typedReservation(value);
-      if (!accountId.equals(reservation.accountId())
-          || reservation.state() != ReservationState.HELD) {
-        throw envelopeFailure("account snapshot contains a non-owned or non-held reservation");
-      }
-      if (previousReservation != null
-          && previousReservation.compareTo(reservation.reservationId()) >= 0) {
-        throw envelopeFailure("open reservations are not strictly sorted by identity");
-      }
-      previousReservation = reservation.reservationId();
-      reservations.add(reservation);
-    }
-    List<CashTradingAccountReadViewV1.FillV1> fills =
-        new ArrayList<CashTradingAccountReadViewV1.FillV1>(result.getRecentFills().length);
-    String previousFill = null;
-    long previousFillTick = Long.MAX_VALUE;
-    for (sxb.protocol.SxbReadViewFillSummaryV1T value : result.getRecentFills()) {
-      if (value == null) {
-        throw envelopeFailure("account fill is missing");
-      }
-      CashTradingAccountReadViewV1.FillV1 fill =
-          new CashTradingAccountReadViewV1.FillV1(
-              requireTypedText(value.getFillId(), "fillId"),
-              requireTypedText(value.getOrderId(), "orderId"),
-              requireTypedText(value.getInstrumentId(), "instrumentId"),
-              OrderSide.valueOf(requireTypedText(value.getSide(), "side")),
-              requireTypedNonNegative(value.getGameDay(), "gameDay"),
-              requireTypedNonNegative(value.getTransactionTick(), "transactionTick"),
-              positiveQuantity(value.getQuantityUnits()),
-              positivePrice(value.getFillPriceRaw()),
-              Long.valueOf(requireTypedNonNegative(value.getFeeMinorUnits(), "feeMinorUnits")),
-              Long.valueOf(value.getRealizedPnlMinorUnits()),
-              FillPositionEffectV1.valueOf(
-                  requireTypedText(value.getPositionEffect(), "positionEffect")));
-      if (previousFillTick < fill.transactionTick()
-          || (previousFillTick == fill.transactionTick()
-              && previousFill != null
-              && previousFill.compareTo(fill.fillId()) <= 0)) {
-        throw envelopeFailure("account recent fills are not in stable reverse order");
-      }
-      if (fills.size() >= 20) {
-        throw envelopeFailure("account snapshot recent fills exceed the protocol limit");
-      }
-      previousFillTick = fill.transactionTick();
-      previousFill = fill.fillId();
-      fills.add(fill);
-    }
-    List<AccountLedgerEventV1> ledgerEvents =
-        new ArrayList<AccountLedgerEventV1>(result.getRecentLedgerEvents().length);
-    String previousLedgerEvent = null;
-    long previousLedgerDay = Long.MAX_VALUE;
-    long previousLedgerTick = Long.MAX_VALUE;
-    for (sxb.protocol.SxbAccountSnapshotAccountLedgerEventViewV1T value :
-        result.getRecentLedgerEvents()) {
-      if (value == null) {
-        throw envelopeFailure("account ledger event is missing");
-      }
-      LedgerTransactionKind kind =
-          LedgerTransactionKind.valueOf(requireTypedText(value.getKind(), "ledger event kind"));
-      AccountLedgerEventV1 event =
-          new AccountLedgerEventV1(
-              requireTypedText(value.getEventId(), "eventId"),
-              kind,
-              requireTypedNonNegative(value.getGameDay(), "gameDay"),
-              requireTypedNonNegative(value.getTransactionTick(), "transactionTick"),
-              value.getInstrumentId(),
-              value.getHasQuantityUnits() ? Long.valueOf(value.getQuantityUnits()) : null,
-              value.getCashMinorDelta(),
-              value.getCashFreeMinorDelta(),
-              value.getMarginLoanMinorDelta(),
-              value.getDebtMinorDelta(),
-              value.getRealizedPnlMinorDelta(),
-              value.getDividendIncomeMinorDelta(),
-              value.getExpenseMinorDelta());
-      if (previousLedgerDay < event.gameDay()
-          || (previousLedgerDay == event.gameDay()
-              && (previousLedgerTick < event.transactionTick()
-                  || (previousLedgerTick == event.transactionTick()
-                      && previousLedgerEvent != null
-                      && previousLedgerEvent.compareTo(event.eventId()) <= 0)))) {
-        throw envelopeFailure("account ledger events are not in stable reverse order");
-      }
-      if (ledgerEvents.size() >= 40) {
-        throw envelopeFailure("account snapshot recent ledger events exceed the protocol limit");
-      }
-      previousLedgerDay = event.gameDay();
-      previousLedgerTick = event.transactionTick();
-      previousLedgerEvent = event.eventId();
-      ledgerEvents.add(event);
-    }
-    CashTradingAccountReadViewV1.RealizedPnlV1 realizedPnl =
-        typedCoreRealizedPnl(result.getRealizedPnl());
-    AccountUnrealizedPnlReadViewV1 unrealized =
-        typedUnrealizedPnl(result.getUnrealizedPnlSummary());
-    List<CompanyLifecycleTerminalStatusReadViewV1> lifecycleStatuses =
-        new ArrayList<CompanyLifecycleTerminalStatusReadViewV1>(
-            result.getLifecycleTerminalStatuses().length);
-    String previousLifecycle = null;
-    for (sxb.protocol.SxbAccountSnapshotLifecycleTerminalStatusViewV1T value :
-        result.getLifecycleTerminalStatuses()) {
-      if (value == null) {
-        throw envelopeFailure("lifecycle terminal status is missing");
-      }
-      CompanyLifecycleTerminalStatusReadViewV1 status = typedLifecycleTerminalStatus(value);
-      if (previousLifecycle != null && previousLifecycle.compareTo(status.instrumentId()) >= 0) {
-        throw envelopeFailure("lifecycle terminal statuses are not strictly sorted by instrument");
-      }
-      previousLifecycle = status.instrumentId();
-      lifecycleStatuses.add(status);
-    }
-    sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1T evidenceValue = result.getEvidence();
-    String evidenceSource = requireTypedText(evidenceValue.getSource(), "evidence source");
-    String evidenceHash =
-        requireTypedSha256(evidenceValue.getSnapshotStateHash(), "snapshotStateHash");
-    if (!"COMMITTED_LIVE_RUNTIME_STATE_HASH".equals(evidenceSource)
-        || !evidenceHash.equals(responseObservation.stateHash())) {
-      throw envelopeFailure("account evidence identity differs from the response");
-    }
-    try {
-      return new CashTradingAccountReadViewV1(
-          coreObservation(responseObservation),
-          accountId,
-          Money.ofMinorUnits(free),
-          Money.ofMinorUnits(reserved),
-          Money.ofMinorUnits(restricted),
-          Money.ofMinorUnits(holdback),
-          Money.ofMinorUnits(payable),
-          Money.ofMinorUnits(total),
-          positions,
-          reservations,
-          fills,
-          realizedPnl,
-          new CashTradingAccountReadViewV1.EvidenceV1(evidenceSource, evidenceHash),
-          Long.valueOf(requireTypedNonNegative(cash.getLedgerVersion(), "ledgerVersion")),
-          requireTypedText(cash.getLedgerHash(), "ledgerHash"),
-          ledgerEvents,
-          unrealized,
-          lifecycleStatuses);
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("account snapshot is inconsistent", failure);
-    }
-  }
-
-  private static CashTradingAccountReadViewV1.RealizedPnlV1 typedCoreRealizedPnl(
-      sxb.protocol.SxbReadViewRealizedPnlViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("account realized PnL is missing");
-    }
-    boolean available = value.getAvailable();
-    boolean hasValue = value.getHasValueMinorUnits();
-    String source = requireTypedText(value.getSource(), "source");
-    String unavailableReason = value.getUnavailableReason();
-    if (available != hasValue || available == (unavailableReason != null)) {
-      throw envelopeFailure("account realized PnL availability and payload disagree");
-    }
-    try {
-      return available
-          ? CashTradingAccountReadViewV1.RealizedPnlV1.available(value.getValueMinorUnits(), source)
-          : CashTradingAccountReadViewV1.RealizedPnlV1.unavailable(
-              source, requireTypedText(unavailableReason, "unavailableReason"));
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure("account realized PnL is invalid", failure);
-    }
-  }
-
-  private static AccountUnrealizedPnlReadViewV1 typedUnrealizedPnl(
-      sxb.protocol.SxbAccountSnapshotUnrealizedPnlSummaryViewV1T value) {
-    if (value == null || value.getPositions() == null) {
-      throw envelopeFailure("account unrealized PnL summary is missing");
-    }
-    List<AccountUnrealizedPnlReadViewV1.PositionV1> positions =
-        new ArrayList<AccountUnrealizedPnlReadViewV1.PositionV1>(value.getPositions().length);
-    String previousInstrument = null;
-    for (sxb.protocol.SxbAccountSnapshotUnrealizedPnlPositionViewV1T item : value.getPositions()) {
-      if (item == null) {
-        throw envelopeFailure("unrealized PnL position is missing");
-      }
-      String instrumentId = requireTypedText(item.getInstrumentId(), "instrumentId");
-      if (previousInstrument != null && previousInstrument.compareTo(instrumentId) >= 0) {
-        throw envelopeFailure("unrealized PnL positions are not strictly ordered");
-      }
-      previousInstrument = instrumentId;
-      positions.add(
-          new AccountUnrealizedPnlReadViewV1.PositionV1(
-              instrumentId,
-              item.getHasSignedUnits() ? Long.valueOf(item.getSignedUnits()) : null,
-              item.getHasSignedCostMinorUnits()
-                  ? Long.valueOf(item.getSignedCostMinorUnits())
-                  : null,
-              item.getHasLastMarkRaw() ? Long.valueOf(item.getLastMarkRaw()) : null,
-              item.getHasMarketValueMinorUnits()
-                  ? Long.valueOf(item.getMarketValueMinorUnits())
-                  : null,
-              item.getHasUnrealizedPnlMinorUnits()
-                  ? Long.valueOf(item.getUnrealizedPnlMinorUnits())
-                  : null,
-              item.getComplete()));
-    }
-    AccountUnrealizedPnlReadViewV1.DirectionV1 direction =
-        AccountUnrealizedPnlReadViewV1.DirectionV1.valueOf(
-            requireTypedText(value.getDirection(), "direction"));
-    try {
-      return new AccountUnrealizedPnlReadViewV1(
-          positions,
-          value.getHasTotalUnrealizedPnlMinorUnits()
-              ? Long.valueOf(value.getTotalUnrealizedPnlMinorUnits())
-              : null,
-          value.getHasTotalCostBasisMinorUnits()
-              ? Long.valueOf(value.getTotalCostBasisMinorUnits())
-              : null,
-          direction,
-          value.getComplete(),
-          requireTypedText(value.getReturnPercentText(), "returnPercentText"));
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure("account unrealized PnL summary is invalid", failure);
-    }
-  }
-
-  private static CompanyLifecycleTerminalStatusReadViewV1 typedLifecycleTerminalStatus(
-      sxb.protocol.SxbAccountSnapshotLifecycleTerminalStatusViewV1T value) {
-    try {
-      return new CompanyLifecycleTerminalStatusReadViewV1(
-          requireTypedText(value.getInstrumentId(), "instrumentId"),
-          InstrumentStatus.valueOf(
-              requireTypedText(value.getInstrumentStatus(), "instrumentStatus")),
-          InstrumentAvailability.valueOf(requireTypedText(value.getAvailability(), "availability")),
-          value.getHasPositionUnits() ? Long.valueOf(value.getPositionUnits()) : null,
-          requireTypedNonNegative(value.getActiveOrderCount(), "activeOrderCount"),
-          value.getNormallyTradable(),
-          value.getTerminationPending(),
-          value.getHasHasResidualPosition()
-              ? Boolean.valueOf(value.getHasResidualPosition())
-              : null,
-          value.getHasBlockedByActiveOrders()
-              ? Boolean.valueOf(value.getBlockedByActiveOrders())
-              : null,
-          value.getHasCashSettlementReady()
-              ? Boolean.valueOf(value.getCashSettlementReady())
-              : null,
-          value.getHasNoResidualPosition() ? Boolean.valueOf(value.getNoResidualPosition()) : null,
-          value.getSettled());
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure("lifecycle terminal status is inconsistent", failure);
-    }
-  }
-
-  /**
-   * 将生成 typed 账本交易映射为领域交易。
-   *
-   * <p>本方法直接从生成 typed 账本交易表映射，不解析 JSON、不重算哈希，平衡、分录与终止围栏由既有值对象校验。
-   */
-  private static LedgerTransaction typedLedgerTransactionWireV1(
-      sxb.protocol.SxbLedgerWireLedgerTransactionWireV1T value, String label) {
-    if (value == null) {
-      throw formatFailure(label + " is missing");
-    }
-    try {
-      sxb.protocol.SxbLedgerWireLedgerPostingWireV1T[] encodedPostings = value.getPostings();
-      if (encodedPostings == null) {
-        throw formatFailure(label + " postings are missing");
-      }
-      List<LedgerPosting> postings = new ArrayList<LedgerPosting>(encodedPostings.length);
-      for (sxb.protocol.SxbLedgerWireLedgerPostingWireV1T posting : encodedPostings) {
-        if (posting == null) {
-          throw formatFailure(label + " posting is missing");
-        }
-        int postingVersion =
-            posting.getHasSettlementCashflowVersion()
-                ? Math.toIntExact(posting.getSettlementCashflowVersion())
-                : 0;
-        postings.add(
-            new LedgerPosting(
-                enumValue(
-                    AccountCode.class,
-                    requireTypedText(posting.getAccountCode(), label + " posting accountCode"),
-                    label + " posting accountCode"),
-                Money.ofMinorUnits(posting.getDebitMinorUnits()),
-                Money.ofMinorUnits(posting.getCreditMinorUnits()),
-                posting.getInstrumentId(),
-                posting.getHasQuantityUnits() ? posting.getQuantityUnits() : 0L,
-                posting.getTerminationBatchIdentityHash(),
-                postingVersion,
-                posting.getMemoKey()));
-      }
-      int version =
-          value.getHasSettlementCashflowVersion()
-              ? Math.toIntExact(value.getSettlementCashflowVersion())
-              : 0;
-      return new LedgerTransaction(
-          requireTypedText(value.getTransactionId(), label + " transactionId"),
-          requireTypedText(value.getAccountId(), label + " accountId"),
-          requireTypedText(value.getIdempotencyKey(), label + " idempotencyKey"),
-          requireTypedNonNegative(value.getTick(), label + " tick"),
-          enumValue(
-              LedgerTransactionKind.class,
-              requireTypedText(value.getKind(), label + " kind"),
-              label + " kind"),
-          enumValue(
-              LedgerStatus.class,
-              requireTypedText(value.getStatus(), label + " status"),
-              label + " status"),
-          value.getSourceEventId(),
-          value.getSourceBusinessKey(),
-          value.getTerminationBatchIdentityHash(),
-          version,
-          postings);
-    } catch (RuntimeException failure) {
-      throw formatFailure(label + " is not a valid ledger transaction", failure);
-    }
-  }
-
-  private static TerminationReceiptViewV1 typedTerminationReceiptView(
-      sxb.protocol.SxbTerminationSettlementResultV1T result,
-      ObservationV1 responseObservation,
-      String expectedAccountId,
-      boolean allowReplayed) {
-    if (result == null) {
-      throw envelopeFailure("termination receipt payload is missing");
-    }
-    if (!allowReplayed && result.getReplayed()) {
-      throw envelopeFailure("persisted termination receipt must not report replay");
-    }
-    String transactionId = requireTypedText(result.getTransactionId(), "transactionId");
-    String auditBatchIdentityHash =
-        requireTypedSha256(result.getAuditBatchIdentityHash(), "auditBatchIdentityHash");
-    LedgerTransaction transaction =
-        typedLedgerTransactionWireV1(
-            result.getLedgerTransaction(), "termination receipt ledgerTransaction");
-    if (!transaction.transactionId().equals(transactionId)
-        || !transaction.accountId().equals(expectedAccountId)
-        || transaction.kind() != LedgerTransactionKind.TERMINATION_SETTLEMENT
-        || transaction.status() != LedgerStatus.COMMITTED
-        || !transaction.terminationBatchIdentityHash().isPresent()
-        || !transaction.terminationBatchIdentityHash().get().equals(auditBatchIdentityHash)
-        || !transactionId.equals("term-tx-" + auditBatchIdentityHash)
-        || !transaction.sourceEventId().orElse("").equals("term-receipt-" + auditBatchIdentityHash)
-        || transaction.settlementCashflowVersion().orElse(0) != 1) {
-      throw envelopeFailure("termination receipt ledger identity is inconsistent");
-    }
-    long settledQuantity =
-        positiveQuantity(
-                requireTypedNonNegative(result.getSettledQuantityUnits(), "settledQuantityUnits"))
-            .units();
-    Price referencePrice =
-        positivePrice(requireTypedPositive(result.getReferencePriceRaw(), "referencePriceRaw"));
-    long grossNotional =
-        requireTypedNonNegative(result.getGrossNotionalMinorUnits(), "grossNotionalMinorUnits");
-    long haircut =
-        requireTypedNonNegative(result.getExplicitHaircutMinorUnits(), "explicitHaircutMinorUnits");
-    long grossCashflow =
-        requireTypedNonNegative(result.getGrossCashflowMinorUnits(), "grossCashflowMinorUnits");
-    long carryingAmount =
-        requireTypedNonNegative(result.getCarryingAmountMinorUnits(), "carryingAmountMinorUnits");
-    long fee =
-        requireTypedNonNegative(result.getTerminationFeeMinorUnits(), "terminationFeeMinorUnits");
-    long netCashflow = result.getNetCashflowMinorUnits();
-    long cashIncrease =
-        requireTypedNonNegative(result.getCashIncreaseMinorUnits(), "cashIncreaseMinorUnits");
-    long cashDecrease =
-        requireTypedNonNegative(result.getCashDecreaseMinorUnits(), "cashDecreaseMinorUnits");
-    long debtIncrease =
-        requireTypedNonNegative(result.getDebtIncreaseMinorUnits(), "debtIncreaseMinorUnits");
-    long realizedPnl = result.getRealizedPnlMinorUnits();
-    if (!result.getHasBeforePositionVersion()
-        || !result.getHasAfterPositionVersion()
-        || result.getBeforePositionHash() == null
-        || result.getAfterPositionHash() == null) {
-      throw envelopeFailure("termination receipt position evidence is missing");
-    }
-    long beforeVersion =
-        requireTypedPositive(result.getBeforePositionVersion(), "beforePositionVersion");
-    long afterVersion =
-        requireTypedPositive(result.getAfterPositionVersion(), "afterPositionVersion");
-    String beforeHash = requireTypedSha256(result.getBeforePositionHash(), "beforePositionHash");
-    String afterHash = requireTypedSha256(result.getAfterPositionHash(), "afterPositionHash");
-    try {
-      if (afterVersion != Math.addExact(beforeVersion, 1L)
-          || grossNotional != Math.multiplyExact(settledQuantity, referencePrice.raw())
-          || grossCashflow != Math.subtractExact(grossNotional, haircut)
-          || netCashflow != Math.subtractExact(grossCashflow, fee)
-          || realizedPnl != Math.subtractExact(grossCashflow, carryingAmount)) {
-        throw envelopeFailure("termination receipt economics or position evidence is inconsistent");
-      }
-      long obligation = netCashflow < 0L ? Math.negateExact(netCashflow) : 0L;
-      if (cashIncrease != Math.max(netCashflow, 0L)
-          || Math.addExact(cashDecrease, debtIncrease) != obligation) {
-        throw envelopeFailure("termination receipt cash waterfall is inconsistent");
-      }
-    } catch (ArithmeticException overflow) {
-      throw envelopeFailure("termination receipt arithmetic overflows", overflow);
-    }
-    return new TerminationReceiptViewV1(
-        responseObservation,
-        transactionId,
-        auditBatchIdentityHash,
-        transaction,
-        settledQuantity,
-        referencePrice,
-        Money.ofMinorUnits(grossNotional),
-        Money.ofMinorUnits(haircut),
-        Money.ofMinorUnits(grossCashflow),
-        Money.ofMinorUnits(carryingAmount),
-        Money.ofMinorUnits(fee),
-        Money.ofMinorUnits(netCashflow),
-        Money.ofMinorUnits(cashIncrease),
-        Money.ofMinorUnits(cashDecrease),
-        Money.ofMinorUnits(debtIncrease),
-        Money.ofMinorUnits(realizedPnl),
-        beforeVersion,
-        beforeHash,
-        afterVersion,
-        afterHash);
-  }
-
-  private void requireMutationObservation(
-      ObservationV1 next, boolean applied, boolean allowClockAdvance) {
+  void requireMutationObservation(ObservationV1 next, boolean applied, boolean allowClockAdvance) {
     requireMutationObservationBetween(observation, next, applied, allowClockAdvance);
   }
 
-  private static void requireMutationObservationBetween(
-      ObservationV1 previous, ObservationV1 next, boolean applied, boolean allowClockAdvance) {
-    requireHandleAndObservation(next);
-    if (!previous.generation.equals(next.generation)) {
-      throw stateFenceFailure("response generation changed");
-    }
-    if (!allowClockAdvance && (previous.dayId != next.dayId || previous.tick != next.tick)) {
-      throw stateFenceFailure("non-advance command changed day or tick");
-    }
-    if (!allowClockAdvance && previous.ledgerTick != next.ledgerTick) {
-      throw stateFenceFailure("non-advance command changed the global ledger tick");
-    }
-    if (next.ledgerTick < previous.ledgerTick) {
-      throw stateFenceFailure("global ledger tick regressed");
-    }
-    long expectedSequence;
-    if (applied) {
-      if (previous.sequence == Long.MAX_VALUE) {
-        throw stateFenceFailure("sequence exhausted");
-      }
-      expectedSequence = previous.sequence + 1L;
-      if (previous.stateHash.equals(next.stateHash)) {
-        throw stateFenceFailure("applied mutation did not change state hash");
-      }
-    } else {
-      expectedSequence = previous.sequence;
-      if (!previous.stateHash.equals(next.stateHash)
-          || previous.dayId != next.dayId
-          || previous.tick != next.tick) {
-        throw stateFenceFailure("non-applied command changed authoritative state");
-      }
-    }
-    if (next.sequence != expectedSequence) {
-      throw stateFenceFailure("response sequence does not match mutation status");
-    }
-  }
-
-  private static void requireMarketAdvanceReplayObservationBetween(
-      ObservationV1 previous, ObservationV1 next) {
-    requireHandleAndObservation(next);
-    if (!previous.generation.equals(next.generation)
-        || next.sequence < previous.sequence
-        || next.ledgerTick < previous.ledgerTick
-        || next.dayId < previous.dayId
-        || (next.dayId == previous.dayId && next.tick < previous.tick)) {
-      throw stateFenceFailure("market advance replay observation regressed or changed generation");
-    }
-    if (next.sequence == previous.sequence
-        && (!previous.stateHash.equals(next.stateHash)
-            || previous.dayId != next.dayId
-            || previous.tick != next.tick
-            || previous.ledgerTick != next.ledgerTick)) {
-      throw stateFenceFailure("market advance replay changed state without sequence progress");
-    }
-    if (next.sequence > previous.sequence && previous.stateHash.equals(next.stateHash)) {
-      throw stateFenceFailure("market advance replay advanced sequence without a new state hash");
-    }
-  }
-
-  private void requireCatalogMutationObservation(
+  void requireCatalogMutationObservation(
       ObservationV1 next, boolean changed, long expectedSequence) {
     requireHandleAndObservation(next);
     if (changed) {
@@ -7375,7 +414,7 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static void requireCatalogMutationObservation(
+  static void requireCatalogMutationObservation(
       ObservationV1 before, ObservationV1 next, boolean changed, long expectedSequence) {
     if (before == null || next == null) {
       throw stateFenceFailure("dividend mutation observation is missing");
@@ -7407,8 +446,7 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private void requireTerminationObservation(
-      ObservationV1 next, boolean applied, long expectedSequence) {
+  void requireTerminationObservation(ObservationV1 next, boolean applied, long expectedSequence) {
     if (applied) {
       if (expectedSequence != observation.sequence) {
         throw stateFenceFailure("applied termination used a stale sequence fence");
@@ -7430,991 +468,13 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static void requireHandleAndObservation(ObservationV1 next) {
-    if (next == null) {
-      throw envelopeFailure("response observation is missing");
-    }
-  }
-
-  private static HostRuntimeSnapshotResultV1 typedHostRuntimeSnapshotResult(
-      sxb.protocol.SxbOp122ReadHostRuntimeSnapshotResultV1T result,
-      ObservationV1 observation,
-      String accountId,
-      String riskPolicyId) {
-    if (result == null) {
-      throw envelopeFailure("host runtime snapshot result is missing");
-    }
-    String revisionKey = requireTypedText(result.getRevisionKey(), "revisionKey");
-    byte[] campaignStartConfigurationSnapshot =
-        hasSnapshotPayload(result.getCampaignStartConfigurationSnapshot())
-            ? wireBytes(
-                result.getCampaignStartConfigurationSnapshot(),
-                "campaignStartConfigurationSnapshot")
-            : null;
-    sxb.protocol.SxbHostSnapshotHostMarketSnapshotViewV1T marketView = result.getMarket();
-    if (marketView == null) {
-      throw envelopeFailure("host runtime market is missing");
-    }
-    String marketStateHash =
-        requireTypedSha256(marketView.getStateHash(), "host runtime market stateHash");
-    String primaryInstrumentId =
-        requireTypedText(marketView.getPrimaryInstrumentId(), "host runtime primaryInstrumentId");
-    sxb.protocol.SxbHostSnapshotHostMarketLaneViewV1T[] laneValues = marketView.getLanes();
-    if (laneValues == null) {
-      throw envelopeFailure("host runtime market lanes are missing");
-    }
-    TreeMap<String, FillStagedCommitMarketStateV1> markets =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
-    for (sxb.protocol.SxbHostSnapshotHostMarketLaneViewV1T laneValue : laneValues) {
-      HostMarketLaneV1 lane = typedHostMarketLane(laneValue);
-      if (markets.put(lane.instrumentId(), lane.state()) != null) {
-        throw envelopeFailure("host runtime market contains a duplicate lane");
-      }
-    }
-    FillStagedCommitMarketStateV1 primary = markets.get(primaryInstrumentId);
-    if (primary == null) {
-      throw envelopeFailure("host runtime primary instrument is absent from markets");
-    }
-    Map<String, Price> previousMarks =
-        typedPriceMap(result.getPreviousCleanMarks(), "host runtime previousCleanMarks");
-    Map<String, List<Price>> recentMarks =
-        typedPriceListMap(result.getRecentCleanMarks(), "host runtime recentCleanMarks");
-    sxb.protocol.SxbOp011AccountSnapshotResultV1T accountResult =
-        asOp011AccountSnapshot(result.getAccount());
-    CashTradingAccountReadViewV1 account =
-        typedAccountSnapshot(accountResult, observation, accountId);
-    sxb.protocol.SxbOp012OrderSnapshotResultV1T orderResult =
-        asOp012OrderSnapshot(result.getOrders());
-    CashTradingOrderReadViewV1 orders =
-        typedOrderSnapshot(
-            orderResult, observation, accountId, null, null, CashTradingOrderScopeV1.ALL);
-    sxb.protocol.SxbHostSnapshotHostRiskEnvelopeV1T riskView = result.getRisk();
-    if (riskView == null) {
-      throw envelopeFailure("host runtime risk is missing");
-    }
-    RiskReadResultV1 risk =
-        typedRiskRead(
-            riskView.getAvailable()
-                ? sxb.protocol.LiveStatus.RISK_AVAILABLE
-                : sxb.protocol.LiveStatus.RISK_UNAVAILABLE,
-            asOp010RiskResult(riskView.getView()),
-            observation,
-            accountId,
-            riskPolicyId,
-            true,
-            null);
-    sxb.protocol.SxbHostSnapshotHostAccountSummaryV1T summary = result.getAccountSummary();
-    if (summary == null) {
-      throw envelopeFailure("host runtime account summary is missing");
-    }
-    long positionValueMinorUnits =
-        requireTypedNonNegative(summary.getPositionValueMinorUnits(), "positionValueMinorUnits");
-    long availableToWithdrawMinorUnits =
-        requireTypedNonNegative(
-            summary.getAvailableToWithdrawMinorUnits(), "availableToWithdrawMinorUnits");
-    ParsedCompanyProjection companies = typedCompanyProjection(result.getCompanies());
-    return new HostRuntimeSnapshotResultV1(
-        observation,
-        revisionKey,
-        campaignStartConfigurationSnapshot,
-        marketStateHash,
-        markets,
-        primary,
-        previousMarks,
-        recentMarks,
-        account,
-        orders,
-        risk,
-        positionValueMinorUnits,
-        availableToWithdrawMinorUnits,
-        companies.states(),
-        companies.byInstrument(),
-        companies.newsArchive(),
-        companies.industryLedger());
-  }
-
-  private static sxb.protocol.SxbOp011AccountSnapshotResultV1T asOp011AccountSnapshot(
-      sxb.protocol.SxbAccountSnapshotAccountSnapshotResultV1T source) {
-    if (source == null) {
-      return null;
-    }
-    sxb.protocol.SxbOp011AccountSnapshotResultV1T result =
-        new sxb.protocol.SxbOp011AccountSnapshotResultV1T();
-    result.setAccountId(source.getAccountId());
-    result.setCash(source.getCash());
-    result.setPositions(source.getPositions());
-    result.setOpenReservations(source.getOpenReservations());
-    result.setRecentFills(source.getRecentFills());
-    result.setRecentLedgerEvents(source.getRecentLedgerEvents());
-    result.setRealizedPnl(source.getRealizedPnl());
-    result.setUnrealizedPnlSummary(source.getUnrealizedPnlSummary());
-    result.setLifecycleTerminalStatuses(source.getLifecycleTerminalStatuses());
-    result.setEvidence(source.getEvidence());
-    return result;
-  }
-
-  private static sxb.protocol.SxbOp012OrderSnapshotResultV1T asOp012OrderSnapshot(
-      sxb.protocol.SxbOrderSnapshotOrderSnapshotResultV1T source) {
-    if (source == null) {
-      return null;
-    }
-    sxb.protocol.SxbOp012OrderSnapshotResultV1T result =
-        new sxb.protocol.SxbOp012OrderSnapshotResultV1T();
-    result.setAccountId(source.getAccountId());
-    result.setInstrumentId(source.getInstrumentId());
-    result.setOrderId(source.getOrderId());
-    result.setScope(source.getScope());
-    result.setOrders(source.getOrders());
-    return result;
-  }
-
-  private static sxb.protocol.SxbOp010ReadRiskResultV1T asOp010RiskResult(
-      sxb.protocol.SxbRiskRiskReadResultV1T source) {
-    if (source == null) {
-      return null;
-    }
-    sxb.protocol.SxbOp010ReadRiskResultV1T result = new sxb.protocol.SxbOp010ReadRiskResultV1T();
-    result.setEvaluationStatus(source.getEvaluationStatus());
-    result.setRiskStatus(source.getRiskStatus());
-    result.setReasonCode(source.getReasonCode());
-    result.setRiskPolicyId(source.getRiskPolicyId());
-    result.setRiskPolicyHash(source.getRiskPolicyHash());
-    result.setSnapshot(source.getSnapshot());
-    result.setRiskAccountProjection(source.getRiskAccountProjection());
-    result.setCircuitBreakers(source.getCircuitBreakers());
-    return result;
-  }
-
-  private static HostMarketLaneV1 typedHostMarketLane(
-      sxb.protocol.SxbHostSnapshotHostMarketLaneViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime market lane is missing");
-    }
-    String instrumentId = requireTypedText(value.getInstrumentId(), "instrumentId");
-    InstrumentStatus status =
-        InstrumentStatus.valueOf(requireTypedText(value.getInstrumentStatus(), "instrumentStatus"));
-    InstrumentAvailability availability =
-        InstrumentAvailability.valueOf(requireTypedText(value.getAvailability(), "availability"));
-    Price executablePrice =
-        Price.ofRaw(requireTypedPositive(value.getExecutablePriceRaw(), "executablePriceRaw"));
-    LiquiditySnapshot snapshot = typedLiquiditySnapshot(value.getSnapshot());
-    LiquidityDayState dayState = typedLiquidityDayState(value.getDayState());
-    ImpactState impactState = typedImpactState(value.getImpactState());
-    Optional<ParticipantMarketContextV1> participantContext = Optional.empty();
-    if (hasSnapshotPayload(value.getParticipantContextSnapshot())) {
-      try {
-        participantContext =
-            Optional.of(
-                ParticipantMarketContextBinaryCodecV1.decode(
-                    wireBytes(
-                        value.getParticipantContextSnapshot(), "participantContextSnapshot")));
-      } catch (RuntimeException failure) {
-        throw envelopeFailure("participant context binary snapshot is invalid", failure);
-      }
-    }
-    FillStagedCommitMarketStateV1 state =
-        new FillStagedCommitMarketStateV1(
-            snapshot,
-            dayState,
-            impactState,
-            status,
-            availability,
-            executablePrice,
-            participantContext);
-    return new HostMarketLaneV1(instrumentId, state);
-  }
-
-  private static LiquiditySnapshot typedLiquiditySnapshot(
-      sxb.protocol.SxbHostSnapshotHostLiquiditySnapshotViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime liquidity snapshot is missing");
-    }
-    return LiquiditySnapshot.create(
-        preciseInt(
-            requireTypedPositive(value.getSchemaVersion(), "liquidity schemaVersion"),
-            "schemaVersion"),
-        preciseInt(
-            requireTypedPositive(
-                value.getCanonicalEncodingVersion(), "liquidity canonicalEncodingVersion"),
-            "canonicalEncodingVersion"),
-        requireTypedText(value.getInstrumentId(), "liquidity instrumentId"),
-        requireTypedNonNegative(value.getTick(), "liquidity tick"),
-        requireTypedNonNegative(value.getDayId(), "liquidity dayId"),
-        requireTypedText(value.getGenerationId(), "liquidity generationId"),
-        Price.ofRaw(requireTypedPositive(value.getCleanMarkRaw(), "cleanMarkRaw")),
-        Price.ofRaw(requireTypedPositive(value.getBidRaw(), "bidRaw")),
-        Price.ofRaw(requireTypedPositive(value.getAskRaw(), "askRaw")),
-        RateBps.ofMinorUnits(requireTypedNonNegative(value.getSpreadBps(), "spreadBps")),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getEffectiveSpreadBps(), "effectiveSpreadBps")),
-        Quantity.ofUnits(requireTypedPositive(value.getLotSizeUnits(), "lotSizeUnits")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getBaseVolumeAtOpenUnits(), "baseVolumeAtOpenUnits")),
-        Quantity.ofUnits(requireTypedNonNegative(value.getTickBudgetUnits(), "tickBudgetUnits")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getDailyPlayerBudgetUnits(), "dailyPlayerBudgetUnits")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(
-                value.getDailyPlayerConsumedUnits(), "dailyPlayerConsumedUnits")),
-        RateBps.ofMinorUnits(value.getPermanentImpact()),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getTemporaryImpactCapBps(), "temporaryImpactCapBps")),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getPermanentImpactCapBps(), "permanentImpactCapBps")),
-        RateBps.ofMinorUnits(value.getInventoryPressureBps()),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getInventoryPressureCapBps(), "inventoryPressureCapBps")),
-        requireTypedNonNegative(value.getImpactStateVersion(), "impactStateVersion"),
-        requireTypedText(value.getImpactStateHash(), "impactStateHash"),
-        requireTypedNonNegative(value.getLiquidityPolicyVersion(), "liquidityPolicyVersion"),
-        requireTypedText(value.getLiquidityPolicyHash(), "liquidityPolicyHash"),
-        requireTypedText(value.getMarketBaseSnapshotHash(), "marketBaseSnapshotHash"),
-        requireTypedText(value.getParticipantOpenInputId(), "participantOpenInputId"),
-        requireTypedText(value.getParticipantOpenInputHash(), "participantOpenInputHash"),
-        requireTypedText(value.getParticipantLiquidityInputId(), "participantLiquidityInputId"),
-        requireTypedText(value.getParticipantLiquidityInputHash(), "participantLiquidityInputHash"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
-  }
-
-  private static LiquidityDayState typedLiquidityDayState(
-      sxb.protocol.SxbHostSnapshotHostLiquidityDayStateViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime liquidity day state is missing");
-    }
-    return LiquidityDayState.create(
-        preciseInt(
-            requireTypedPositive(value.getSchemaVersion(), "day state schemaVersion"),
-            "schemaVersion"),
-        preciseInt(
-            requireTypedPositive(
-                value.getCanonicalEncodingVersion(), "day state canonicalEncodingVersion"),
-            "canonicalEncodingVersion"),
-        requireTypedText(value.getInstrumentId(), "day state instrumentId"),
-        requireTypedNonNegative(value.getDayId(), "day state dayId"),
-        requireTypedText(value.getGenerationId(), "day state generationId"),
-        requireTypedNonNegative(value.getLiquidityPolicyVersion(), "liquidityPolicyVersion"),
-        requireTypedText(value.getLiquidityPolicyHash(), "liquidityPolicyHash"),
-        requireTypedText(value.getParticipantOpenInputId(), "participantOpenInputId"),
-        requireTypedText(value.getParticipantOpenInputHash(), "participantOpenInputHash"),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getBaseVolumeAtOpenUnits(), "baseVolumeAtOpenUnits")),
-        preciseInt(requireTypedPositive(value.getTicksPerDay(), "ticksPerDay"), "ticksPerDay"),
-        requireTypedNonNegative(
-            value.getTickAllocationPolicyVersion(), "tickAllocationPolicyVersion"),
-        requireTypedText(value.getTickAllocationPolicyHash(), "tickAllocationPolicyHash"),
-        typedQuantities(value.getTickCumulativeBudgetUnits(), "tickCumulativeBudgetUnits"),
-        typedQuantities(value.getTickBudgetUnits(), "tickBudgetUnits"),
-        requireTypedText(value.getTickAllocationCurveHash(), "tickAllocationCurveHash"),
-        RatePpm.ofUnitInterval(
-            requireTypedNonNegative(
-                value.getEffectivePlayerParticipationPpm(), "effectivePlayerParticipationPpm")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(value.getDailyPlayerBudgetUnits(), "dailyPlayerBudgetUnits")),
-        Quantity.ofUnits(
-            requireTypedNonNegative(
-                value.getDailyPlayerConsumedUnits(), "dailyPlayerConsumedUnits")),
-        typedQuantities(value.getTickConsumedUnits(), "tickConsumedUnits"),
-        requireTypedNonNegative(value.getTickCursor(), "tickCursor"),
-        requireTypedNonNegative(value.getLastCommittedFillSeq(), "lastCommittedFillSeq"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
-  }
-
-  private static ImpactState typedImpactState(
-      sxb.protocol.SxbHostSnapshotHostImpactStateViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime impact state is missing");
-    }
-    return ImpactState.create(
-        preciseInt(
-            requireTypedPositive(value.getSchemaVersion(), "impact schemaVersion"),
-            "schemaVersion"),
-        preciseInt(
-            requireTypedPositive(
-                value.getCanonicalEncodingVersion(), "impact canonicalEncodingVersion"),
-            "canonicalEncodingVersion"),
-        requireTypedText(value.getInstrumentId(), "impact instrumentId"),
-        RateBps.ofMinorUnits(value.getPermanentImpact()),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getPermanentImpactCapBps(), "permanentImpactCapBps")),
-        RateBps.ofMinorUnits(value.getInventoryPressureBps()),
-        RateBps.ofMinorUnits(
-            requireTypedNonNegative(value.getInventoryPressureCapBps(), "inventoryPressureCapBps")),
-        Optional.ofNullable(
-            nullableTypedNonBlank(value.getLastPressureInputHash(), "lastPressureInputHash")),
-        Optional.ofNullable(
-            nullableTypedNonBlank(value.getLastPressureFillId(), "lastPressureFillId")),
-        requireTypedNonNegative(value.getLastDecayTick(), "lastDecayTick"),
-        requireTypedNonNegative(value.getLastFillSeq(), "lastFillSeq"),
-        requireTypedText(value.getMathAlgorithmVersion(), "mathAlgorithmVersion"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
-  }
-
-  private static List<Quantity> typedQuantities(long[] values, String label) {
-    if (values == null) {
-      throw envelopeFailure(label + " are missing");
-    }
-    List<Quantity> result = new ArrayList<Quantity>(values.length);
-    for (long value : values) {
-      result.add(Quantity.ofUnits(requireTypedNonNegative(value, label)));
-    }
-    return result;
-  }
-
-  private static Map<String, Price> typedPriceMap(
-      sxb.protocol.SxbMapEntryLongV1T[] entries, String label) {
-    if (entries == null) {
-      throw envelopeFailure(label + " is missing");
-    }
-    TreeMap<String, Price> result = new TreeMap<String, Price>();
-    for (sxb.protocol.SxbMapEntryLongV1T entry : entries) {
-      if (entry == null) {
-        throw envelopeFailure(label + " contains a null entry");
-      }
-      String key = requireTypedText(entry.getKey(), label + " key");
-      Price price = Price.ofRaw(requireTypedPositive(entry.getValue(), label + " value"));
-      if (result.put(key, price) != null) {
-        throw envelopeFailure(label + " contains a duplicate key");
-      }
-    }
-    return Collections.unmodifiableMap(result);
-  }
-
-  private static Map<String, List<Price>> typedPriceListMap(
-      sxb.protocol.SxbMapEntryArrayLongV1T[] entries, String label) {
-    if (entries == null) {
-      throw envelopeFailure(label + " is missing");
-    }
-    TreeMap<String, List<Price>> result = new TreeMap<String, List<Price>>();
-    for (sxb.protocol.SxbMapEntryArrayLongV1T entry : entries) {
-      if (entry == null || entry.getValue() == null) {
-        throw envelopeFailure(label + " contains an incomplete entry");
-      }
-      String key = requireTypedText(entry.getKey(), label + " key");
-      List<Price> prices = new ArrayList<Price>(entry.getValue().length);
-      for (long value : entry.getValue()) {
-        prices.add(Price.ofRaw(requireTypedPositive(value, label + " value")));
-      }
-      if (result.put(key, Collections.unmodifiableList(prices)) != null) {
-        throw envelopeFailure(label + " contains a duplicate key");
-      }
-    }
-    return Collections.unmodifiableMap(result);
-  }
-
-  private static ParsedCompanyProjection typedCompanyProjection(
-      sxb.protocol.SxbHostSnapshotHostCompaniesViewV1T value) {
-    if (value == null || value.getStates() == null || value.getNewsEntries() == null) {
-      throw envelopeFailure("host runtime companies view is incomplete");
-    }
-    List<CompanyLifecycleStateV1> states =
-        new ArrayList<CompanyLifecycleStateV1>(value.getStates().length);
-    TreeMap<String, CompanyLifecycleStateV1> byInstrument =
-        new TreeMap<String, CompanyLifecycleStateV1>();
-    for (sxb.protocol.SxbHostSnapshotHostCompanyLifecycleStateViewV1T stateValue :
-        value.getStates()) {
-      ParsedCompanyState parsed = typedCompanyLifecycleState(stateValue);
-      states.add(parsed.state());
-      if (byInstrument.put(parsed.instrumentId(), parsed.state()) != null) {
-        throw envelopeFailure("host runtime companies contain a duplicate instrument");
-      }
-    }
-    List<CompanyNewsArchiveEntryV1> news =
-        new ArrayList<CompanyNewsArchiveEntryV1>(value.getNewsEntries().length);
-    for (sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T newsValue :
-        value.getNewsEntries()) {
-      news.add(typedCompanyNewsEntry(newsValue));
-    }
-    Optional<IndustryDisruptionLedgerSnapshotV1> ledger =
-        value.getIndustryDisruption() == null
-            ? Optional.<IndustryDisruptionLedgerSnapshotV1>empty()
-            : Optional.of(typedIndustryDisruptionLedger(value.getIndustryDisruption()));
-    return new ParsedCompanyProjection(
-        Collections.unmodifiableList(states),
-        Collections.unmodifiableMap(byInstrument),
-        value.getBound()
-            ? Optional.of(new CompanyNewsArchiveSnapshotV1(news))
-            : Optional.<CompanyNewsArchiveSnapshotV1>empty(),
-        ledger);
-  }
-
-  private static ParsedCompanyState typedCompanyLifecycleState(
-      sxb.protocol.SxbHostSnapshotHostCompanyLifecycleStateViewV1T value) {
-    if (value == null || value.getIdentity() == null) {
-      throw envelopeFailure("host runtime company lifecycle state is incomplete");
-    }
-    sxb.protocol.SxbHostSnapshotHostCompanyIdentityViewV1T identityValue = value.getIdentity();
-    Optional<CompanyCatalogOriginV1> origin = Optional.empty();
-    if (identityValue.getCatalogOrigin() != null) {
-      sxb.protocol.SxbHostSnapshotHostCompanyCatalogOriginViewV1T source =
-          identityValue.getCatalogOrigin();
-      origin =
-          Optional.of(
-              new CompanyCatalogOriginV1(
-                  requireTypedText(source.getSourceModId(), "sourceModId"),
-                  requireTypedText(source.getFactionId(), "factionId"),
-                  requireTypedText(source.getCategoryId(), "categoryId"),
-                  requireTypedText(source.getProfileId(), "profileId")));
-    }
-    CompanyIdentityV1 identity =
-        CompanyIdentityV1.fromCanonicalFields(
-            requireTypedText(identityValue.getCompanyId(), "companyId"),
-            enumFromSchemaCode(
-                CompanyAggregationKindV1.class,
-                sxb.protocol.SxbEnumCoreCompanyAggregationKindV1.names,
-                identityValue.getAggregationKind(),
-                "company aggregationKind"),
-            requireTypedText(identityValue.getFactionId(), "factionId"),
-            requireTypedText(identityValue.getNormalizedSector(), "normalizedSector"),
-            Optional.ofNullable(
-                nullableTypedNonBlank(
-                    identityValue.getIndependentMarketId(), "independentMarketId")),
-            requireTypedNonNegative(identityValue.getGeneration(), "generation"),
-            requireTypedText(identityValue.getDisplayNameKey(), "displayNameKey"),
-            origin);
-    List<String> coveredMarketIds =
-        typedStringList(value.getCoveredMarketIds(), "coveredMarketIds");
-    List<String> missingMarketIds =
-        typedStringList(value.getMissingMarketIds(), "missingMarketIds");
-    if (value.getMarketObservations() == null || value.getBlockers() == null) {
-      throw envelopeFailure("host runtime company collections are missing");
-    }
-    List<CompanyMarketObservationV1> observations =
-        new ArrayList<CompanyMarketObservationV1>(value.getMarketObservations().length);
-    for (sxb.protocol.SxbHostSnapshotHostCompanyMarketObservationViewV1T item :
-        value.getMarketObservations()) {
-      if (item == null) {
-        throw envelopeFailure("host runtime company market observation is missing");
-      }
-      observations.add(
-          new CompanyMarketObservationV1(
-              requireTypedText(item.getMarketId(), "marketId"),
-              requireTypedText(item.getMarketInstanceId(), "marketInstanceId"),
-              requireTypedText(item.getMarketFingerprintHash(), "marketFingerprintHash"),
-              Optional.ofNullable(
-                  nullableTypedNonBlank(item.getOwnerFactionId(), "ownerFactionId")),
-              enumFromSchemaCode(
-                  CompanyMarketOwnership.class,
-                  sxb.protocol.SxbEnumCoreCompanyMarketOwnershipV1.names,
-                  item.getOwnership(),
-                  "company market ownership"),
-              enumFromSchemaCode(
-                  CompanyMarketVisibility.class,
-                  sxb.protocol.SxbEnumCoreCompanyMarketVisibilityV1.names,
-                  item.getVisibility(),
-                  "company market visibility"),
-              requireTypedText(item.getNormalizedSector(), "normalizedSector"),
-              item.getSectorClassified(),
-              RatePpm.ofUnitInterval(requireTypedNonNegative(item.getCoveragePpm(), "coveragePpm")),
-              requireTypedNonNegative(item.getEconomicFlowProxy(), "economicFlowProxy"),
-              requireTypedNonNegative(item.getAssetProxy(), "assetProxy"),
-              item.getReadable(),
-              item.getActiveEconomy(),
-              requireTypedNonNegative(item.getMarketGeneration(), "marketGeneration"),
-              item.getReplacementEvidence()));
-    }
-    Set<CompanyLifecycleBlockerV1> blockers = new LinkedHashSet<CompanyLifecycleBlockerV1>();
-    for (int code : value.getBlockers()) {
-      blockers.add(
-          enumFromSchemaCode(
-              CompanyLifecycleBlockerV1.class,
-              sxb.protocol.SxbEnumCoreCompanyLifecycleBlockerV1.names,
-              code,
-              "company lifecycle blocker"));
-    }
-    CompanyLifecycleStateV1 state =
-        new CompanyLifecycleStateV1(
-            identity,
-            enumFromSchemaCode(
-                MarketExistence.class,
-                sxb.protocol.SxbEnumCoreMarketExistenceV1.names,
-                value.getMarketExistence(),
-                "company market existence"),
-            enumFromSchemaCode(
-                ObservationQuality.class,
-                sxb.protocol.SxbEnumCoreObservationQualityV1.names,
-                value.getObservationQuality(),
-                "company observation quality"),
-            enumFromSchemaCode(
-                HistoryMaturity.class,
-                sxb.protocol.SxbEnumCoreHistoryMaturityV1.names,
-                value.getHistoryMaturity(),
-                "company history maturity"),
-            enumFromSchemaCode(
-                OwnershipReview.class,
-                sxb.protocol.SxbEnumCoreOwnershipReviewV1.names,
-                value.getOwnershipReview(),
-                "company ownership review"),
-            enumFromSchemaCode(
-                InstrumentLifecycle.class,
-                sxb.protocol.SxbEnumCoreInstrumentLifecycleV1.names,
-                value.getInstrumentLifecycle(),
-                "company instrument lifecycle"),
-            value.getListed(),
-            requireTypedNonNegative(value.getLifecycleVersion(), "lifecycleVersion"),
-            preciseInt(value.getValidObservationWindows(), "validObservationWindows"),
-            preciseInt(
-                value.getConsecutiveCompletePresentScans(), "consecutiveCompletePresentScans"),
-            preciseInt(
-                value.getConsecutiveCompleteMissingScans(), "consecutiveCompleteMissingScans"),
-            preciseInt(value.getConsecutiveRebirthScans(), "consecutiveRebirthScans"),
-            preciseInt(
-                value.getConsecutiveOwnershipStableScans(), "consecutiveOwnershipStableScans"),
-            preciseInt(value.getConsecutiveBelowDelistScans(), "consecutiveBelowDelistScans"),
-            value.getLastValidObservationGameDay(),
-            Optional.ofNullable(
-                nullableTypedNonBlank(
-                    value.getLastSourceObservationHash(), "lastSourceObservationHash")),
-            requireTypedText(value.getMarketFingerprintSetHash(), "marketFingerprintSetHash"),
-            requireTypedText(value.getOwnershipEvidenceHash(), "ownershipEvidenceHash"),
-            RatePpm.ofUnitInterval(requireTypedNonNegative(value.getCoveragePpm(), "coveragePpm")),
-            requireTypedNonNegative(value.getEconomicFlowProxy(), "economicFlowProxy"),
-            requireTypedNonNegative(value.getAssetProxy(), "assetProxy"),
-            coveredMarketIds,
-            observations,
-            new TreeSet<String>(missingMarketIds),
-            blockers,
-            requireTypedText(value.getPolicyHash(), "policyHash"));
-    return new ParsedCompanyState(requireTypedText(value.getInstrumentId(), "instrumentId"), state);
-  }
-
-  private static CompanyNewsArchiveEntryV1 typedCompanyNewsEntry(
-      sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime company news entry is missing");
-    }
-    String signalKind = nullableTypedNonBlank(value.getSignalKind(), "signalKind");
-    String lifecycleReason = nullableTypedNonBlank(value.getLifecycleReason(), "lifecycleReason");
-    PublicMarketSignalKindV1 kind =
-        signalKind == null ? null : PublicMarketSignalKindV1.valueOf(signalKind);
-    org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1 reason =
-        lifecycleReason == null
-            ? null
-            : org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1.valueOf(
-                lifecycleReason);
-    OptionalLong pressure =
-        value.getHasEffectivePressureDeltaBps()
-            ? OptionalLong.of(value.getEffectivePressureDeltaBps())
-            : OptionalLong.empty();
-    return CompanyNewsArchiveEntryV1.restore(
-        requireTypedText(value.getCompanyId(), "companyId"),
-        Optional.ofNullable(nullableTypedNonBlank(value.getMarketId(), "marketId")),
-        requireTypedNonNegative(value.getGameDay(), "gameDay"),
-        requireTypedNonNegative(value.getTick(), "tick"),
-        CompanyNewsArchiveEntryV1.KindV1.valueOf(
-            requireTypedText(value.getKind(), "company news kind")),
-        requireTypedText(value.getSourceId(), "sourceId"),
-        requireTypedText(value.getSourceHash(), "sourceHash"),
-        Optional.ofNullable(kind),
-        pressure,
-        Optional.ofNullable(reason));
-  }
-
-  private static IndustryDisruptionLedgerSnapshotV1 typedIndustryDisruptionLedger(
-      sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T value) {
-    if (value == null || value.getFacilities() == null) {
-      throw envelopeFailure("host runtime industry disruption ledger is incomplete");
-    }
-    List<IndustryDisruptionFacilityEvidenceV1> facilities =
-        new ArrayList<IndustryDisruptionFacilityEvidenceV1>(value.getFacilities().length);
-    for (sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T facility :
-        value.getFacilities()) {
-      if (facility == null) {
-        throw envelopeFailure("host runtime disruption facility is missing");
-      }
-      facilities.add(
-          IndustryDisruptionFacilityEvidenceV1.of(
-              requireTypedText(facility.getFacilityId(), "facilityId"),
-              facility.getHasMonthlyIncomeMinorUnits()
-                  ? OptionalLong.of(facility.getMonthlyIncomeMinorUnits())
-                  : OptionalLong.empty(),
-              facility.getHasRemainingDisruptedDaysMilli()
-                  ? OptionalLong.of(facility.getRemainingDisruptedDaysMilli())
-                  : OptionalLong.empty(),
-              facility.getHasPermanentDamageMinorUnits()
-                  ? OptionalLong.of(facility.getPermanentDamageMinorUnits())
-                  : OptionalLong.empty(),
-              facility.getHasRestartCostMinorUnits()
-                  ? OptionalLong.of(facility.getRestartCostMinorUnits())
-                  : OptionalLong.empty(),
-              facility.getFunctional(),
-              facility.getDisrupted()));
-    }
-    return new IndustryDisruptionLedgerSnapshotV1(value.getLastGameDay(), facilities);
-  }
-
-  private static String nullableTypedNonBlank(String value, String label) {
-    if (value == null) {
-      return null;
-    }
-    if (value.trim().isEmpty()) {
-      throw envelopeFailure(label + " must not be blank");
-    }
-    return value;
-  }
-
-  private static <E extends Enum<E>> E enumFromSchemaCode(
-      Class<E> type, String[] names, int code, String label) {
-    if (names == null || code < 0 || code >= names.length) {
-      throw envelopeFailure(label + " code is unsupported: " + code);
-    }
-    String generated = names[code];
-    StringBuilder javaName = new StringBuilder(generated.length() + 4);
-    for (int index = 0; index < generated.length(); index++) {
-      char current = generated.charAt(index);
-      if (index > 0 && Character.isUpperCase(current)) {
-        javaName.append('_');
-      }
-      javaName.append(Character.toUpperCase(current));
-    }
-    try {
-      return Enum.valueOf(type, javaName.toString());
-    } catch (IllegalArgumentException failure) {
-      throw envelopeFailure(label + " code is unsupported: " + generated, failure);
-    }
-  }
-
-  private static HostRuntimePriceHistoryResultV1 typedHostRuntimePriceHistoryResult(
-      sxb.protocol.SxbOp124ReadHostRuntimePriceHistoryResultV1T result,
-      ObservationV1 observation,
-      String instrumentId,
-      int maximumSamples) {
-    if (result == null) {
-      throw envelopeFailure("host runtime price history result is missing");
-    }
-    if (!instrumentId.equals(requireTypedText(result.getInstrumentId(), "instrumentId"))) {
-      throw envelopeFailure("host runtime price history instrument differs from request");
-    }
-    sxb.protocol.SxbHostSnapshotHostPriceSampleViewV1T[] values = result.getSamples();
-    if (values == null) {
-      throw envelopeFailure("host runtime price history samples are missing");
-    }
-    List<CommittedPriceSampleV1> samples = new ArrayList<CommittedPriceSampleV1>();
-    for (sxb.protocol.SxbHostSnapshotHostPriceSampleViewV1T value : values) {
-      if (value == null) {
-        throw envelopeFailure("host runtime price sample is missing");
-      }
-      long dayId = requireTypedNonNegative(value.getDayId(), "dayId");
-      long tick = requireTypedNonNegative(value.getTick(), "tick");
-      long priceRaw = requireTypedPositive(value.getPriceRaw(), "priceRaw");
-      long volume =
-          requireTypedNonNegative(
-              value.getMarketActivityVolumeUnits(), "marketActivityVolumeUnits");
-      boolean hasHigh = value.getHasSessionHighRaw();
-      boolean hasLow = value.getHasSessionLowRaw();
-      if (hasHigh != hasLow) {
-        throw envelopeFailure(
-            "host runtime price sample session high and low must be provided together");
-      }
-      long sessionHigh = 0L;
-      long sessionLow = 0L;
-      if (hasHigh) {
-        sessionHigh = requireTypedPositive(value.getSessionHighRaw(), "sessionHighRaw");
-        sessionLow = requireTypedPositive(value.getSessionLowRaw(), "sessionLowRaw");
-      }
-      samples.add(
-          new CommittedPriceSampleV1(
-              dayId, tick, Price.ofRaw(priceRaw), volume, sessionHigh, sessionLow));
-    }
-    if (samples.size() > maximumSamples) {
-      throw envelopeFailure("host runtime price history returned more than requested");
-    }
-    return new HostRuntimePriceHistoryResultV1(observation, Collections.unmodifiableList(samples));
-  }
-
-  private static TerminationSettlementResultV1 typedNpcTerminationReceipt(
-      sxb.protocol.SxbOp123ExecuteNpcTerminationResultV1T payload,
-      int status,
-      String accountId,
-      String instrumentId,
-      String idempotencyKey) {
-    if (payload == null) {
-      throw envelopeFailure("NPC termination result is missing");
-    }
-    if (!accountId.equals(requireTypedText(payload.getAccountId(), "accountId"))
-        || !instrumentId.equals(requireTypedText(payload.getInstrumentId(), "instrumentId"))
-        || !idempotencyKey.equals(
-            requireTypedText(payload.getIdempotencyKey(), "idempotencyKey"))) {
-      throw envelopeFailure("NPC termination receipt differs from its request");
-    }
-    boolean applied = status == sxb.protocol.LiveStatus.APPLIED;
-    boolean replayed = status == sxb.protocol.LiveStatus.REPLAYED;
-    if (applied || replayed) {
-      if (!hasSnapshotPayload(payload.getPriceRecordSnapshot())
-          || !hasSnapshotPayload(payload.getPlanSnapshot())
-          || !hasSnapshotPayload(payload.getQuoteSnapshot())
-          || !hasSnapshotPayload(payload.getBatchSnapshot())
-          || !hasSnapshotPayload(payload.getCashflowSnapshot())
-          || !hasSnapshotPayload(payload.getQueueSnapshot())
-          || !hasSnapshotPayload(payload.getLedgerTransactionSnapshot())) {
-        throw envelopeFailure("NPC termination success snapshots are incomplete");
-      }
-      final TerminationPriceRecordV1 record;
-      final TerminationExecutionPlanV1 plan;
-      final TerminationLiquidityQuoteV1 quote;
-      final TerminationExecutionBatchV1 batch;
-      final SettlementCashflowV1 cashflow;
-      final TerminationExecutionQueueV1 queue;
-      final LedgerTransaction ledgerTransaction;
-      try {
-        record = TerminationBinarySnapshotsV1.decodePriceRecord(payload.getPriceRecordSnapshot());
-        plan = TerminationBinarySnapshotsV1.decodeExecutionPlan(payload.getPlanSnapshot(), record);
-        quote = TerminationBinarySnapshotsV1.decodeLiquidityQuote(payload.getQuoteSnapshot());
-        batch =
-            TerminationBinarySnapshotsV1.decodeExecutionBatch(
-                payload.getBatchSnapshot(), plan, quote);
-        cashflow =
-            TerminationBinarySnapshotsV1.decodeSettlementCashflow(
-                payload.getCashflowSnapshot(), plan, record, quote);
-        queue =
-            TerminationBinarySnapshotsV1.decodeExecutionQueue(
-                payload.getQueueSnapshot(), plan, record);
-        ledgerTransaction =
-            TerminationBinarySnapshotsV1.decodeLedgerTransaction(
-                wireBytes(payload.getLedgerTransactionSnapshot(), "ledgerTransactionSnapshot"));
-      } catch (RuntimeException failure) {
-        throw envelopeFailure("NPC termination binary snapshot is invalid", failure);
-      }
-      if (!record.instrumentId().equals(instrumentId)
-          || !batch.accountId().equals(accountId)
-          || !cashflow.accountId().equals(accountId)
-          || !queue.accountId().equals(accountId)
-          || !batch.settlementCashflowId().equals(cashflow.cashflowId())
-          || !batch.cashflowPayloadHash().equals(cashflow.cashflowPayloadHash())
-          || !batch.ledgerTransactionId().equals(ledgerTransaction.transactionId())
-          || !cashflow.ledgerTransaction().equals(ledgerTransaction)
-          || !cashflow
-              .terminationBatchIdentityHash()
-              .equals(batch.terminationBatchIdentityHash())) {
-        throw envelopeFailure("NPC termination snapshot references do not close");
-      }
-      sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1T companySettlement =
-          payload.getCompanySettlement();
-      if (companySettlement != null) {
-        if (!cashflow
-                .cashflowId()
-                .equals(requireTypedText(companySettlement.getCashflowId(), "cashflowId"))
-            || !cashflow
-                .cashflowPayloadHash()
-                .equals(
-                    requireTypedSha256(
-                        companySettlement.getCashflowPayloadHash(), "cashflowPayloadHash"))
-            || cashflow.settlementGameDay() != companySettlement.getSettlementGameDay()
-            || !isLowerHex64(
-                requireTypedSha256(
-                    companySettlement.getExpectedCompanyStateHash(), "expectedCompanyStateHash"))) {
-          throw envelopeFailure("NPC termination company settlement is inconsistent");
-        }
-      }
-      validateOptionalTypedSha256(
-          payload.getTerminationEventsStateHash(), "terminationEventsStateHash");
-      validateOptionalTypedSha256(
-          payload.getTerminationStoreStateHash(), "terminationStoreStateHash");
-      validateOptionalTypedSha256(payload.getCompanyDayStateHash(), "companyDayStateHash");
-      return applied
-          ? TerminationSettlementResultV1.applied(batch, cashflow, queue)
-          : TerminationSettlementResultV1.replayed(batch, cashflow, queue);
-    }
-    if (hasSnapshotPayload(payload.getPriceRecordSnapshot())
-        || hasSnapshotPayload(payload.getPlanSnapshot())
-        || hasSnapshotPayload(payload.getQuoteSnapshot())
-        || hasSnapshotPayload(payload.getBatchSnapshot())
-        || hasSnapshotPayload(payload.getCashflowSnapshot())
-        || hasSnapshotPayload(payload.getQueueSnapshot())
-        || hasSnapshotPayload(payload.getLedgerTransactionSnapshot())) {
-      throw envelopeFailure("NPC termination failure response contains success snapshots");
-    }
-    if (status == sxb.protocol.LiveStatus.CONFLICT) {
-      return TerminationSettlementResultV1.conflict();
-    }
-    if (status == sxb.protocol.LiveStatus.RECOVERY_REQUIRED) {
-      return TerminationSettlementResultV1.recoveryRequired(
-          requireTypedText(payload.getRecoveryEvidence(), "recoveryEvidence"));
-    }
-    org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1 reason =
-        org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1.valueOf(
-            requireTypedText(payload.getReasonCode(), "reasonCode"));
-    return status == sxb.protocol.LiveStatus.DEFERRED
-        ? TerminationSettlementResultV1.deferred(reason)
-        : TerminationSettlementResultV1.rejected(reason);
-  }
-
-  private static boolean hasSnapshotPayload(int[] value) {
-    return value != null && value.length > 0;
-  }
-
-  private static void validateOptionalTypedSha256(String value, String label) {
-    if (value != null) {
-      requireTypedSha256(value, label);
-    }
-  }
-
-  private static int preciseInt(long value, String field) {
-    try {
-      return Math.toIntExact(value);
-    } catch (ArithmeticException overflow) {
-      throw formatFailure(field + " exceeds int", overflow);
-    }
-  }
-
-  private static PublicEventRecordResultV1 typedPublicEventRecordResult(
-      sxb.protocol.SxbOp132RecordPublicEventResultV1T result,
-      ObservationV1 observation,
-      boolean recorded) {
-    if (result == null) {
-      throw envelopeFailure("public event record result is missing");
-    }
-    String outcome = requireTypedText(result.getOutcome(), "outcome");
-    boolean changedOutcome =
-        "ADDED".equals(outcome) || "UPDATED_FIRST_OBSERVED_DAY".equals(outcome);
-    boolean unchangedOutcome = "IGNORED_DIAGNOSTIC".equals(outcome) || "DUPLICATE".equals(outcome);
-    if ((!changedOutcome && !unchangedOutcome) || recorded != changedOutcome) {
-      throw formatFailure("public event record outcome conflicts with envelope status");
-    }
-    String sourceHash = requireTypedSha256(result.getSourceHash(), "sourceHash");
-    long eventCount = result.getEventCount();
-    if (eventCount < 0L || eventCount > 4_294_967_295L) {
-      throw envelopeFailure("eventCount exceeds unsigned 32-bit range");
-    }
-    if ((changedOutcome || "DUPLICATE".equals(outcome)) && eventCount == 0L) {
-      throw formatFailure("public event record count is inconsistent with outcome");
-    }
-    String stateHash =
-        requireTypedSha256(result.getPublicEventsStateHash(), "publicEventsStateHash");
-    return new PublicEventRecordResultV1(observation, outcome, sourceHash, eventCount, stateHash);
-  }
-
-  private static PublicEventsReadResultV1 typedPublicEventsReadResult(
-      sxb.protocol.SxbOp133ReadPendingPublicEventsResultV1T result,
-      ObservationV1 observation,
-      long requestedDay) {
-    if (result == null) {
-      throw envelopeFailure("public events read result is missing");
-    }
-    long currentDay = requireTypedNonNegative(result.getCurrentDay(), "currentDay");
-    if (currentDay != requestedDay) {
-      throw formatFailure("public events read currentDay differs from the request");
-    }
-    long eventCount = result.getEventCount();
-    if (eventCount < 0L || eventCount > 4_294_967_295L) {
-      throw envelopeFailure("eventCount exceeds unsigned 32-bit range");
-    }
-    String stateHash =
-        requireTypedSha256(result.getPublicEventsStateHash(), "publicEventsStateHash");
-    sxb.protocol.SxbPublicEventsPublicEventFactViewV1T[] rawEvents = result.getEvents();
-    if (rawEvents == null) {
-      throw envelopeFailure("public event facts are missing");
-    }
-    if ((long) rawEvents.length > eventCount) {
-      throw formatFailure("public event result exceeds total stored eventCount");
-    }
-    List<PublicEventFactV1> events = new ArrayList<PublicEventFactV1>(rawEvents.length);
-    Set<String> sourceHashes = new LinkedHashSet<String>();
-    long earliestDay = Math.max(0L, requestedDay - 1L);
-    for (sxb.protocol.SxbPublicEventsPublicEventFactViewV1T rawEvent : rawEvents) {
-      PublicEventFactV1 event = typedPublicEventFact(rawEvent, currentDay, earliestDay);
-      if (!sourceHashes.add(event.sourceHash())) {
-        throw formatFailure("public event result contains duplicate sourceHash");
-      }
-      events.add(event);
-    }
-    return new PublicEventsReadResultV1(
-        observation, currentDay, Collections.unmodifiableList(events), eventCount, stateHash);
-  }
-
-  private static PublicEventFactV1 typedPublicEventFact(
-      sxb.protocol.SxbPublicEventsPublicEventFactViewV1T value, long currentDay, long earliestDay) {
-    if (value == null) {
-      throw envelopeFailure("public event fact is missing");
-    }
-    String sourceHash = requireTypedSha256(value.getSourceHash(), "public event sourceHash");
-    long gameDay = requireTypedNonNegative(value.getGameDay(), "gameDay");
-    if (gameDay < earliestDay || gameDay > currentDay) {
-      throw formatFailure("public event gameDay is outside the requested signal window");
-    }
-    if (!value.getSignalEligible()) {
-      throw formatFailure("persisted public event fact must be signal eligible");
-    }
-    String eventType = requireTypedText(value.getEventType(), "eventType");
-    String eventId = requireTypedText(value.getEventId(), "eventId");
-    String stage = value.getStage();
-    String marketId = value.getMarketId();
-    String factionId = value.getFactionId();
-    if (stage == null || marketId == null || factionId == null) {
-      throw formatFailure("public event identity fields must be explicit strings");
-    }
-    String[] rawRelatedIds = value.getRelatedCommodityIds();
-    if (rawRelatedIds == null) {
-      throw envelopeFailure("relatedCommodityIds is missing");
-    }
-    List<String> relatedCommodityIds = new ArrayList<String>(rawRelatedIds.length);
-    for (String relatedId : rawRelatedIds) {
-      relatedCommodityIds.add(requireTypedText(relatedId, "relatedCommodityId"));
-    }
-    sxb.protocol.SxbPublicEventsPublicPriceUpdateFactViewV1T[] rawPriceUpdates =
-        value.getPriceUpdates();
-    if (rawPriceUpdates == null) {
-      throw envelopeFailure("public event priceUpdates is missing");
-    }
-    List<PublicPriceUpdateFactV1> priceUpdates =
-        new ArrayList<PublicPriceUpdateFactV1>(rawPriceUpdates.length);
-    for (sxb.protocol.SxbPublicEventsPublicPriceUpdateFactViewV1T rawPriceUpdate :
-        rawPriceUpdates) {
-      priceUpdates.add(typedPublicPriceUpdateFact(rawPriceUpdate));
-    }
-    return new PublicEventFactV1(
-        sourceHash,
-        gameDay,
-        eventType,
-        eventId,
-        stage,
-        marketId,
-        factionId,
-        relatedCommodityIds,
-        priceUpdates);
-  }
-
-  private static PublicPriceUpdateFactV1 typedPublicPriceUpdateFact(
-      sxb.protocol.SxbPublicEventsPublicPriceUpdateFactViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("public price update fact is missing");
-    }
-    String sourceHash = requireTypedSha256(value.getSourceHash(), "public price update sourceHash");
-    String marketId = requireTypedText(value.getMarketId(), "marketId");
-    String commodityId = requireTypedText(value.getCommodityId(), "commodityId");
-    String state = requireTypedText(value.getState(), "state");
-    if (!"CHEAP".equals(state)
-        && !"EXPENSIVE".equals(state)
-        && !"NORMAL".equals(state)
-        && !"UNKNOWN".equals(state)) {
-      throw formatFailure("public price update state is unsupported");
-    }
-    return new PublicPriceUpdateFactV1(
-        sourceHash,
-        marketId,
-        commodityId,
-        state,
-        value.getHasSupplyPriceRaw()
-            ? OptionalLong.of(requireTypedNonNegative(value.getSupplyPriceRaw(), "supplyPriceRaw"))
-            : OptionalLong.empty(),
-        value.getHasDemandPriceRaw()
-            ? OptionalLong.of(requireTypedNonNegative(value.getDemandPriceRaw(), "demandPriceRaw"))
-            : OptionalLong.empty(),
-        value.getHasDemandRaw()
-            ? OptionalLong.of(requireTypedNonNegative(value.getDemandRaw(), "demandRaw"))
-            : OptionalLong.empty(),
-        value.getHasAvailableRaw()
-            ? OptionalLong.of(requireTypedNonNegative(value.getAvailableRaw(), "availableRaw"))
-            : OptionalLong.empty(),
-        requireTypedNonNegative(value.getTimestamp(), "timestamp"));
-  }
-
-  private long currentSequence() {
+  long currentSequence() {
     requireOwnerThread();
     requireOpen();
     return observation.sequence;
   }
 
-  private void requireOwnerThread() {
+  void requireOwnerThread() {
     if (Thread.currentThread() != ownerThread) {
       throw new LiveRuntimeClientException(
           THREAD_DIAGNOSTIC,
@@ -8426,7 +486,7 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private void requireOpen() {
+  void requireOpen() {
     if (closed) {
       throw new LiveRuntimeClientException(
           CLOSED_DIAGNOSTIC,
@@ -8452,133 +512,7 @@ public final class LiveRuntimeDomainAdapterV1
     return typedCore.withOperationContext(context, action);
   }
 
-  private static Price positivePrice(long raw) {
-    try {
-      return Price.ofRaw(raw);
-    } catch (IllegalArgumentException exception) {
-      throw formatFailure("price is outside the domain range", exception);
-    }
-  }
-
-  private static long terminationHaircut(long notional, long haircutMinorUnits) {
-    if (haircutMinorUnits < 0L) {
-      throw envelopeFailure("termination haircut must be non-negative");
-    }
-    BigInteger product =
-        BigInteger.valueOf(notional).multiply(BigInteger.valueOf(haircutMinorUnits));
-    BigInteger divisor = BigInteger.valueOf(100_000_000L);
-    BigInteger quotient = product.divide(divisor);
-    if (product.remainder(divisor).shiftLeft(1).compareTo(divisor) >= 0) {
-      quotient = quotient.add(BigInteger.ONE);
-    }
-    return exactLong(quotient, "termination haircut");
-  }
-
-  private static long terminationFee(long gross, RatePpm feeRate, Money fixedFee) {
-    if (feeRate.ppm() < 0L || fixedFee.isNegative()) {
-      throw envelopeFailure("termination fee terms must be non-negative");
-    }
-    BigInteger product = BigInteger.valueOf(gross).multiply(BigInteger.valueOf(feeRate.ppm()));
-    BigInteger divisor = BigInteger.valueOf(RatePpm.RATIO_DENOMINATOR);
-    BigInteger proportional =
-        product.signum() == 0
-            ? BigInteger.ZERO
-            : product.add(divisor).subtract(BigInteger.ONE).divide(divisor);
-    return exactLong(
-        proportional.add(BigInteger.valueOf(fixedFee.minorUnits())), "termination fee");
-  }
-
-  private static long exactLong(BigInteger value, String label) {
-    if (value.bitLength() > 63) {
-      throw envelopeFailure(label + " exceeds the signed Java long range");
-    }
-    return value.longValue();
-  }
-
-  private static Quantity positiveQuantity(long units) {
-    try {
-      Quantity result = Quantity.ofUnits(units);
-      if (result.units() <= 0L) {
-        throw new IllegalArgumentException("quantity must be positive");
-      }
-      return result;
-    } catch (IllegalArgumentException exception) {
-      throw formatFailure("quantity is outside the domain range", exception);
-    }
-  }
-
-  private static Quantity nonNegativeQuantity(long units) {
-    try {
-      return Quantity.ofUnits(units);
-    } catch (IllegalArgumentException exception) {
-      throw formatFailure("quantity is outside the domain range", exception);
-    }
-  }
-
-  /** 未知原因码保留可读快照，不让单个扩展字段打断整页订单读取。 */
-  static OrderReasonCode parseOrderReasonOrRecovery(String value) {
-    try {
-      return OrderReasonCode.valueOf(Objects.requireNonNull(value, "value").trim());
-    } catch (IllegalArgumentException unknownReason) {
-      return OrderReasonCode.RECOVERY_REQUIRED;
-    }
-  }
-
-  private static <T extends Enum<T>> T enumValue(Class<T> type, String value, String label) {
-    try {
-      return Enum.valueOf(type, value);
-    } catch (IllegalArgumentException exception) {
-      throw formatFailure(label + " has unknown value " + value, exception);
-    }
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new LiveRuntimeClientException(
-          FORMAT_DIAGNOSTIC,
-          "",
-          label + " must be non-negative",
-          null,
-          null,
-          LiveRuntimeErrorContractV1.hostProtocolFailure());
-    }
-  }
-
-  private static String requireText(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.trim().isEmpty()) {
-      throw new IllegalArgumentException(label + " must not be blank");
-    }
-    return value;
-  }
-
-  private static String requireVisibleIdentifierValue(
-      String value, String label, int maximumLength, String owner) {
-    String checked = requireText(value, label);
-    if (checked.length() > maximumLength) {
-      throw formatFailure(owner + " " + label + " exceeds its character limit");
-    }
-    for (int index = 0; index < checked.length(); index++) {
-      char character = checked.charAt(index);
-      if (character < 0x21 || character > 0x7e) {
-        throw formatFailure(owner + " " + label + " must be visible ASCII without spaces");
-      }
-    }
-    return checked;
-  }
-
-  private static String requireVisibleText(String value, String label, int maximumLength) {
-    return requireVisibleIdentifierValue(value, label, maximumLength, "commodity request");
-  }
-
-  private static long requirePositive(long value, String label) {
-    if (value <= 0L) {
-      throw formatFailure(label + " must be positive");
-    }
-    return value;
-  }
-
-  private void resynchronizeCommodityMutation(RuntimeException failure) {
+  void resynchronizeCommodityMutation(RuntimeException failure) {
     try {
       resynchronizeObservationAfterUncertainMutation();
     } catch (RuntimeException resyncFailure) {
@@ -8587,7 +521,7 @@ public final class LiveRuntimeDomainAdapterV1
   }
 
   /** 将本地 observation 收敛到 typed 核心已经验证的响应状态，只允许同一状态哈希内前进一步。 */
-  private void resynchronizeObservationAfterUncertainMutation() {
+  void resynchronizeObservationAfterUncertainMutation() {
     ObservationV1 next = typedCore.observation();
     long maximumSequence =
         observation.sequence == Long.MAX_VALUE ? Long.MAX_VALUE : observation.sequence + 1L;
@@ -8602,77 +536,1240 @@ public final class LiveRuntimeDomainAdapterV1
     observation = next;
   }
 
-  private static String requireSha256Text(String value, String label) {
-    String checked = requireText(value, label);
-    if (checked.length() != 64 || !checked.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(label + " must be a lower-case SHA-256");
-    }
-    return checked;
+  static OrderReasonCode parseOrderReasonOrRecovery(String value) {
+    return LiveRuntimeDomainTypedMappingV1.parseOrderReasonOrRecovery(value);
   }
 
-  private static void requireOptionalText(String value, String label) {
-    if (value != null && value.trim().isEmpty()) {
-      throw new IllegalArgumentException(label + " must not be blank when present");
-    }
+  @Override
+  public OrderPreviewV1 preview(OrderSubmissionCommandV1 command) {
+    return ordersDomain.preview(command);
   }
 
-  private static LiveRuntimeClientException formatFailure(String message) {
-    return new LiveRuntimeClientException(
-        FORMAT_DIAGNOSTIC,
-        "",
-        message,
-        null,
-        null,
-        LiveRuntimeErrorContractV1.hostProtocolFailure());
+  /**
+   * 在不修改状态的前提下预检一个 fenced 提交。
+   *
+   * @param command 已验证订单意图
+   * @param expectedSequence 显式权威 sequence fence
+   * @return 完整强类型适配预检
+   */
+  public OrderPreviewResultV1 preview(OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.preview(command, expectedSequence);
   }
 
-  private static LiveRuntimeClientException formatFailure(String message, RuntimeException cause) {
-    return new LiveRuntimeClientException(
-        FORMAT_DIAGNOSTIC,
-        "",
-        message,
-        null,
-        cause,
-        LiveRuntimeErrorContractV1.hostProtocolFailure());
+  /**
+   * 在当前权威 sequence 下预检一笔保证金多头订单。
+   *
+   * @param command 已验证的买入订单意图
+   * @return 强类型领域预览
+   */
+  public OrderPreviewV1 previewMarginLong(OrderSubmissionCommandV1 command) {
+    return ordersDomain.previewMarginLong(command);
   }
 
-  private static LiveRuntimeClientException envelopeFailure(String message) {
-    return new LiveRuntimeClientException(
-        ENVELOPE_DIAGNOSTIC,
-        "",
-        message,
-        null,
-        null,
-        LiveRuntimeErrorContractV1.hostProtocolFailure());
+  /**
+   * 在显式 sequence fence 下预检一笔保证金多头订单。
+   *
+   * @param command 已验证的买入订单意图
+   * @param expectedSequence 显式权威 sequence fence
+   * @return 完整强类型适配预检
+   */
+  public OrderPreviewResultV1 previewMarginLong(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.previewMarginLong(command, expectedSequence);
   }
 
-  private static LiveRuntimeClientException envelopeFailure(
-      String message, RuntimeException cause) {
-    return new LiveRuntimeClientException(
-        ENVELOPE_DIAGNOSTIC,
-        "",
-        message,
-        null,
-        cause,
-        LiveRuntimeErrorContractV1.hostProtocolFailure());
+  /** 在当前权威 sequence 下预览一笔股票空头买入回补。 */
+  public OrderPreviewResultV1 previewCloseShort(OrderSubmissionCommandV1 command) {
+    return ordersDomain.previewCloseShort(command);
   }
 
-  private static LiveRuntimeClientException stateFenceFailure(String message) {
-    return new LiveRuntimeClientException(
-        STATE_FENCE_DIAGNOSTIC,
-        "",
-        message,
-        null,
-        null,
-        LiveRuntimeErrorContractV1.hostStateFence());
+  /** 在显式 sequence fence 下预览一笔股票空头买入回补。 */
+  public OrderPreviewResultV1 previewCloseShort(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.previewCloseShort(command, expectedSequence);
   }
 
-  /** 用于校验结果语义的订单操作类别。 */
-  private enum OrderOperation {
+  /** 在当前权威 sequence 下预览一笔股票空头开仓。 */
+  public StockShortPreviewV1 previewOpenShort(OrderSubmissionCommandV1 command) {
+    return ordersDomain.previewOpenShort(command);
+  }
+
+  /** 在显式 sequence fence 下预览一笔股票空头开仓。 */
+  public StockShortPreviewV1 previewOpenShort(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.previewOpenShort(command, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下提交一笔股票空头开仓委托。 */
+  public OrderResultV1 submitOpenShort(OrderSubmissionCommandV1 command) {
+    return ordersDomain.submitOpenShort(command);
+  }
+
+  /** 在显式 sequence fence 下提交一笔股票空头开仓委托。 */
+  public OrderCommandResultV1 submitOpenShort(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.submitOpenShort(command, expectedSequence);
+  }
+
+  @Override
+  public OrderResultV1 submit(OrderSubmissionCommandV1 command) {
+    return ordersDomain.submit(command);
+  }
+
+  /**
+   * 提交一个 fenced 订单。
+   *
+   * @param command 已验证订单意图
+   * @param expectedSequence 显式权威 sequence fence
+   * @return 完整强类型适配结果
+   */
+  public OrderCommandResultV1 submit(OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.submit(command, expectedSequence);
+  }
+
+  /**
+   * 在当前权威 sequence 下提交一笔保证金多头订单。
+   *
+   * @param command 已验证的买入订单意图
+   * @return 强类型领域结果
+   */
+  public OrderResultV1 submitMarginLong(OrderSubmissionCommandV1 command) {
+    return ordersDomain.submitMarginLong(command);
+  }
+
+  /**
+   * 在显式 sequence fence 下提交一笔保证金多头订单。
+   *
+   * @param command 已验证的买入订单意图
+   * @param expectedSequence 显式权威 sequence fence
+   * @return 完整强类型适配结果
+   */
+  public OrderCommandResultV1 submitMarginLong(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.submitMarginLong(command, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下提交一笔股票空头买入回补。 */
+  public OrderResultV1 submitCloseShort(OrderSubmissionCommandV1 command) {
+    return ordersDomain.submitCloseShort(command);
+  }
+
+  /** 在显式 sequence fence 下提交一笔股票空头买入回补。 */
+  public OrderCommandResultV1 submitCloseShort(
+      OrderSubmissionCommandV1 command, long expectedSequence) {
+    return ordersDomain.submitCloseShort(command, expectedSequence);
+  }
+
+  @Override
+  public OrderResultV1 cancel(OrderCancelCommandV1 command) {
+    return ordersDomain.cancel(command);
+  }
+
+  /**
+   * 撤销或过期一个 fenced 订单。
+   *
+   * @param command 已验证终止命令
+   * @param expectedSequence 显式权威 sequence fence
+   * @return 完整强类型适配结果
+   */
+  public OrderCommandResultV1 cancel(OrderCancelCommandV1 command, long expectedSequence) {
+    return ordersDomain.cancel(command, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下召回借券合同。 */
+  public BorrowRecallResultV1 recallBorrow(
+      String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
+    return riskDomain.recallBorrow(accountId, borrowId, recallTick, buyInWindowTicks);
+  }
+
+  /** 在显式 sequence fence 下召回借券合同。 */
+  public BorrowRecallResultV1 recallBorrow(
+      String accountId,
+      String borrowId,
+      long recallTick,
+      long buyInWindowTicks,
+      long expectedSequence) {
+    return riskDomain.recallBorrow(
+        accountId, borrowId, recallTick, buyInWindowTicks, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下执行强制买券。 */
+  public BuyInResultV1 executeBuyIn(
+      String accountId, String borrowId, String evidenceHash, long executionTick) {
+    return riskDomain.executeBuyIn(accountId, borrowId, evidenceHash, executionTick);
+  }
+
+  /** 在显式 sequence fence 下执行强制买券。 */
+  public BuyInResultV1 executeBuyIn(
+      String accountId,
+      String borrowId,
+      String evidenceHash,
+      long executionTick,
+      long expectedSequence) {
+    return riskDomain.executeBuyIn(
+        accountId, borrowId, evidenceHash, executionTick, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下为一个活动借券合同计提当前游戏日费用。 */
+  public BorrowFeeAccrualResultV1 accrueBorrowFee(String accountId, String borrowId, long gameDay) {
+    return riskDomain.accrueBorrowFee(accountId, borrowId, gameDay);
+  }
+
+  /** 在显式 sequence fence 下为一个活动借券合同计提当前游戏日费用。 */
+  public BorrowFeeAccrualResultV1 accrueBorrowFee(
+      String accountId, String borrowId, long gameDay, long expectedSequence) {
+    return riskDomain.accrueBorrowFee(accountId, borrowId, gameDay, expectedSequence);
+  }
+
+  /** 在当前权威 sequence 下使用自由现金偿还无担保债务。 */
+  public DebtRepaymentResultV1 repayDebt(String accountId, Money amount, String idempotencyKey) {
+    return riskDomain.repayDebt(accountId, amount, idempotencyKey);
+  }
+
+  /** 在显式 sequence fence 下使用自由现金偿还无担保债务。 */
+  public DebtRepaymentResultV1 repayDebt(
+      String accountId, Money amount, String idempotencyKey, long expectedSequence) {
+    return riskDomain.repayDebt(accountId, amount, idempotencyKey, expectedSequence);
+  }
+
+  /**
+   * 在当前 observation 下读取一个股票风险投影。
+   *
+   * @param accountId 账户身份
+   * @param riskPolicyId 风险策略身份
+   * @return 不可变强类型风险投影
+   */
+  public RiskReadResultV1 readRisk(String accountId, String riskPolicyId) {
+    return riskDomain.readRisk(accountId, riskPolicyId);
+  }
+
+  /**
+   * 在当前 generation 和显式 sequence 下读取一个股票风险投影。
+   *
+   * @param accountId 账户身份
+   * @param riskPolicyId 风险策略身份
+   * @param expectedSequence 显式 sequence fence
+   * @return 不可变强类型风险投影
+   */
+  public RiskReadResultV1 readRisk(String accountId, String riskPolicyId, long expectedSequence) {
+    return riskDomain.readRisk(accountId, riskPolicyId, expectedSequence);
+  }
+
+  /** 在当前 observation 下读取风险结果和 Rust 风险账户投影。 */
+  public RiskReadResultV1 readRiskWithAccountProjection(
+      String accountId, String riskPolicyId, String borrowInstrumentId) {
+    return riskDomain.readRiskWithAccountProjection(accountId, riskPolicyId, borrowInstrumentId);
+  }
+
+  /**
+   * 读取一个股票风险投影，不修改 handle，也不缓存新的 observation。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @param accountId 账户身份
+   * @param riskPolicyId 风险策略身份
+   * @return 不可变强类型风险投影
+   */
+  public RiskReadResultV1 readRisk(
+      GenerationId expectedGeneration,
+      long expectedSequence,
+      String accountId,
+      String riskPolicyId) {
+    return riskDomain.readRisk(expectedGeneration, expectedSequence, accountId, riskPolicyId);
+  }
+
+  /**
+   * 读取当前 observation 下的股票借券池。
+   *
+   * @param accountId 可选账户过滤，空值表示全部合同
+   * @param instrumentId 可选标的过滤，空值表示全部池
+   * @return 不可变借券池和合同视图
+   */
+  public List<StockBorrowPoolViewV1> readBorrowPools(String accountId, String instrumentId) {
+    return riskDomain.readBorrowPools(accountId, instrumentId);
+  }
+
+  /**
+   * 在显式 sequence 下读取股票借券池。
+   *
+   * @param accountId 可选账户过滤
+   * @param instrumentId 可选标的过滤
+   * @param expectedSequence 显式 sequence fence
+   * @return 不可变借券池和合同视图
+   */
+  public List<StockBorrowPoolViewV1> readBorrowPools(
+      String accountId, String instrumentId, long expectedSequence) {
+    return riskDomain.readBorrowPools(accountId, instrumentId, expectedSequence);
+  }
+
+  /**
+   * 读取股票借券池，不推进 sequence，也不缓存新的 observation。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @param accountId 可选账户过滤
+   * @param instrumentId 可选标的过滤
+   * @return 不可变借券池和合同视图
+   */
+  public List<StockBorrowPoolViewV1> readBorrowPools(
+      GenerationId expectedGeneration,
+      long expectedSequence,
+      String accountId,
+      String instrumentId) {
+    return riskDomain.readBorrowPools(
+        expectedGeneration, expectedSequence, accountId, instrumentId);
+  }
+
+  /**
+   * 在显式 sequence fence 下安装或替换 canonical 产品目录。
+   *
+   * @param catalogSnapshot Rust 版本化二进制产品目录快照
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 已安装或未变化的强类型结果
+   */
+  public ProductCatalogMutationResultV1 installProductCatalog(
+      byte[] catalogSnapshot, long expectedSequence) {
+    return marketDomain.installProductCatalog(catalogSnapshot, expectedSequence);
+  }
+
+  /** 以生成 typed ABI031 请求提交主线程产品目录观察。 */
+  public ProductCatalogMutationResultV1 observeProductCatalog(
+      sxb.protocol.SxbOp031ObserveProductCatalogRequestV1T request, long expectedSequence) {
+    return marketDomain.observeProductCatalog(request, expectedSequence);
+  }
+
+  /** 以生成 typed ABI032 请求替换产品目录全部指数定义。 */
+  public ProductCatalogMutationResultV1 replaceProductIndices(
+      sxb.protocol.SxbOp032ReplaceProductIndicesRequestV1T request, long expectedSequence) {
+    return marketDomain.replaceProductIndices(request, expectedSequence);
+  }
+
+  /**
+   * 读取当前商品主力合约派生视图，不推进 sequence。
+   *
+   * @param policy 强类型商品合约周期策略
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 产品目录存在时的强类型当前合约视图
+   */
+  public Optional<CurrentCommodityContractsViewV1> readCurrentCommodityContracts(
+      sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T policy, long expectedSequence) {
+    return marketDomain.readCurrentCommodityContracts(policy, expectedSequence);
+  }
+
+  /**
+   * 读取同一 handle 上当前已提交 product catalog 与 commodity quotes，形成后续商品命令的
+   * generation/sequence/day/tick/state-hash 引用。该引用不包含快照正文，不推进 sequence。
+   *
+   * @return 当前商品市场证据引用
+   */
+  public CommodityMarketReferenceV1 commodityMarketReference() {
+    return marketDomain.commodityMarketReference();
+  }
+
+  /** 预览商品 LONG 开仓，不修改 book、账本或 sequence。 */
+  public CommodityTradePreviewV1 previewCommodityOpen(
+      String accountId,
+      String sourceModId,
+      String commodityId,
+      long quantityUnits,
+      CommodityMarketReferenceV1 market) {
+    return marketDomain.previewCommodityOpen(
+        accountId, sourceModId, commodityId, quantityUnits, market);
+  }
+
+  /** 预览商品 LONG FIFO 平仓，不修改 book、账本或 sequence。 */
+  public CommodityTradePreviewV1 previewCommodityClose(
+      String accountId,
+      String contractInstrumentId,
+      long quantityUnits,
+      CommodityMarketReferenceV1 market) {
+    return marketDomain.previewCommodityClose(
+        accountId, contractInstrumentId, quantityUnits, market);
+  }
+
+  /** 提交商品 LONG 全额现金开仓。 */
+  public CommodityTradeResultV1 openCommodityPosition(
+      String requestId,
+      String accountId,
+      String sourceModId,
+      String commodityId,
+      long quantityUnits,
+      CommodityMarketReferenceV1 market) {
+    return marketDomain.openCommodityPosition(
+        requestId, accountId, sourceModId, commodityId, quantityUnits, market);
+  }
+
+  /** 提交商品 LONG FIFO 平仓。 */
+  public CommodityTradeResultV1 closeCommodityPosition(
+      String requestId,
+      String accountId,
+      String contractInstrumentId,
+      long quantityUnits,
+      CommodityMarketReferenceV1 market) {
+    return marketDomain.closeCommodityPosition(
+        requestId, accountId, contractInstrumentId, quantityUnits, market);
+  }
+
+  /** 使用 handle 当前认证报价标记一组已持有商品合约。 */
+  public CommodityMarkResultV1 markCommodityContracts(
+      List<String> contractInstrumentIds, CommodityMarketReferenceV1 market) {
+    return marketDomain.markCommodityContracts(contractInstrumentIds, market);
+  }
+
+  /** 使用 handle 当前认证最终报价结算一个到期商品合约的全部账户。 */
+  public CommodityExpiryResultV1 settleCommodityExpiry(
+      String requestId, String contractInstrumentId, CommodityMarketReferenceV1 market) {
+    return marketDomain.settleCommodityExpiry(requestId, contractInstrumentId, market);
+  }
+
+  /** 读取商品持仓、到期记录和公开 mark；不推进 sequence。 */
+  public CommodityBookViewV1 readCommodityBook(
+      String accountId, String contractInstrumentId, CommodityMarketReferenceV1 market) {
+    return marketDomain.readCommodityBook(accountId, contractInstrumentId, market);
+  }
+
+  /** 以生成 typed ABI034 请求提交主线程商品公开报价观测。 */
+  public ProductQuoteMutationResultV1 observeProductQuotes(
+      sxb.protocol.SxbOp034ObserveProductQuotesRequestV1T request, long expectedSequence) {
+    return marketDomain.observeProductQuotes(request, expectedSequence);
+  }
+
+  /** 从版本化二进制快照安装商品报价，catalog 哈希保持显式绑定。 */
+  public ProductQuoteMutationResultV1 installProductQuotes(
+      byte[] quoteSnapshot, String catalogStateHash, long expectedSequence) {
+    return marketDomain.installProductQuotes(quoteSnapshot, catalogStateHash, expectedSequence);
+  }
+
+  /**
+   * 读取全部商品最新报价，不推进 sequence。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 报价状态存在时的强类型视图
+   */
+  public Optional<ProductQuotesViewV1> readProductQuotes(long expectedSequence) {
+    return marketDomain.readProductQuotes(expectedSequence);
+  }
+
+  /**
+   * 读取单个商品最新报价和指定数量的日线尾部。
+   *
+   * @param sourceModId 商品来源 Mod
+   * @param commodityId 来源内商品 ID
+   * @param historyDays 返回的最近日线数量，范围 0 到 8192
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 报价状态存在时的强类型视图
+   */
+  public Optional<ProductQuotesViewV1> readProductQuotes(
+      String sourceModId, String commodityId, int historyDays, long expectedSequence) {
+    return marketDomain.readProductQuotes(sourceModId, commodityId, historyDays, expectedSequence);
+  }
+
+  /**
+   * 读取完整 canonical 商品报价快照，供 HISTORY owner 保存。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 报价状态存在时的强类型快照
+   */
+  public Optional<ProductQuoteSnapshotViewV1> readProductQuoteSnapshot(long expectedSequence) {
+    return marketDomain.readProductQuoteSnapshot(expectedSequence);
+  }
+
+  /**
+   * 使用当前已提交股票报价计算产品目录中的全部指数水平。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 指数水平视图；缺少成分时单项返回 UNAVAILABLE
+   */
+  public Optional<ProductIndexLevelsViewV1> readProductIndexLevels(long expectedSequence) {
+    return marketDomain.readProductIndexLevels(expectedSequence);
+  }
+
+  /**
+   * 读取指定标的最近一段已认证官方日收盘。
+   *
+   * @param instrumentId 稳定标的身份
+   * @param throughGameDay 包含在内的截止游戏日
+   * @param targetWindowDays 任意正整数窗口大小
+   * @return 严格排序的认证历史
+   */
+  public OfficialCloseHistoryViewV1 readOfficialCloseHistory(
+      String instrumentId, long throughGameDay, int targetWindowDays) {
+    return marketDomain.readOfficialCloseHistory(instrumentId, throughGameDay, targetWindowDays);
+  }
+
+  /**
+   * 读取各工具当前日消耗，不构造或解析 canonical snapshot。
+   *
+   * @return 工具身份到已提交日消耗单位的不可变映射
+   */
+  public Map<String, Long> dayConsumedByInstrument() {
+    return marketDomain.dayConsumedByInstrument();
+  }
+
+  /**
+   * 查询指定账户是否已提交某笔账本交易，不读取完整 canonical snapshot。
+   *
+   * @param accountId 账户身份
+   * @param transactionId 账本交易身份
+   * @return 已提交时为 {@code true}
+   */
+  public boolean hasCommittedTransaction(String accountId, String transactionId) {
+    return marketDomain.hasCommittedTransaction(accountId, transactionId);
+  }
+
+  /**
+   * 在当前 generation 和显式 sequence fence 下读取产品目录。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 目录存在时的强类型视图；不存在时为空
+   */
+  public Optional<ProductCatalogViewV1> readProductCatalog(long expectedSequence) {
+    return marketDomain.readProductCatalog(expectedSequence);
+  }
+
+  /**
+   * 在显式 generation/sequence fence 下读取产品目录。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @return 目录存在时的强类型视图；不存在时为空
+   */
+  public Optional<ProductCatalogViewV1> readProductCatalog(
+      GenerationId expectedGeneration, long expectedSequence) {
+    return marketDomain.readProductCatalog(expectedGeneration, expectedSequence);
+  }
+
+  /**
+   * 执行一条严格 canonical 的基金领域命令。
+   *
+   * @param request 不包含 generation/sequence 的强类型基金命令
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 基金命令结果
+   */
+  public FundCommandResultV1 executeFundCommand(
+      sxb.protocol.SxbOp039FundCommandRequestV1T request, long expectedSequence) {
+    return corporateDomain.executeFundCommand(request, expectedSequence);
+  }
+
+  /**
+   * 安装一个经过 Rust 校验的 canonical 基金 runtime 快照。
+   *
+   * @param runtimeSnapshot 版本化二进制基金 runtime 快照
+   * @return runtime 安装结果
+   */
+  public FundCommandResultV1 installFundRuntimeSnapshot(byte[] runtimeSnapshot) {
+    return corporateDomain.installFundRuntimeSnapshot(runtimeSnapshot);
+  }
+
+  /**
+   * 用固定双产品定义和当前服务时钟初始化基金 runtime。
+   *
+   * @param runtimeId 稳定 runtime 身份
+   * @param serviceTick 初始服务 tick
+   * @param serviceDay 初始服务日
+   * @param indexId 综合指数身份
+   * @param moneyMarketPolicyId 货币基金估值策略身份
+   * @return runtime 初始化结果
+   */
+  public FundCommandResultV1 initializeStage5FundRuntime(
+      String runtimeId,
+      long serviceTick,
+      long serviceDay,
+      String indexId,
+      String moneyMarketPolicyId) {
+    return corporateDomain.initializeStage5FundRuntime(
+        runtimeId, serviceTick, serviceDay, indexId, moneyMarketPolicyId);
+  }
+
+  /**
+   * 推进基金服务时钟并处理到期确认和结算准备。
+   *
+   * @param serviceTick 新服务 tick
+   * @param serviceDay 新服务日
+   * @return 服务推进结果
+   */
+  public FundCommandResultV1 advanceFundServiceClock(long serviceTick, long serviceDay) {
+    return corporateDomain.advanceFundServiceClock(serviceTick, serviceDay);
+  }
+
+  /**
+   * 发布认证的综合指数收盘 NAV。
+   *
+   * @param fundId 基金身份
+   * @param cutoffTick NAV 截止 tick
+   * @param publishedTick NAV 发布 tick
+   * @param navRaw 官方 NAV 原始定点值
+   * @param sourceIndexId 指数身份
+   * @param certifiedSnapshotId 认证快照身份
+   * @param sourceVersion 来源版本
+   * @return NAV 发布结果
+   */
+  public FundCommandResultV1 publishCompositeIndexFundNav(
+      String fundId,
+      long cutoffTick,
+      long publishedTick,
+      long navRaw,
+      String sourceIndexId,
+      String certifiedSnapshotId,
+      String sourceVersion) {
+    return corporateDomain.publishCompositeIndexFundNav(
+        fundId,
+        cutoffTick,
+        publishedTick,
+        navRaw,
+        sourceIndexId,
+        certifiedSnapshotId,
+        sourceVersion);
+  }
+
+  /**
+   * 发布认证的货币基金估值 NAV。
+   *
+   * @param fundId 基金身份
+   * @param cutoffTick NAV 截止 tick
+   * @param publishedTick NAV 发布 tick
+   * @param navRaw 官方 NAV 原始定点值
+   * @param sourcePolicyId 估值策略身份
+   * @param valuationId 认证估值身份
+   * @param sourceVersion 来源版本
+   * @return NAV 发布结果
+   */
+  public FundCommandResultV1 publishMoneyMarketFundNav(
+      String fundId,
+      long cutoffTick,
+      long publishedTick,
+      long navRaw,
+      String sourcePolicyId,
+      String valuationId,
+      String sourceVersion) {
+    return corporateDomain.publishMoneyMarketFundNav(
+        fundId, cutoffTick, publishedTick, navRaw, sourcePolicyId, valuationId, sourceVersion);
+  }
+
+  /**
+   * 提交基金申购订单。
+   *
+   * @param accountId 账户身份
+   * @param fundId 基金身份
+   * @param clientRequestId 稳定客户端请求身份
+   * @param amountMinorUnits 申购金额 minor units
+   * @return 订单提交结果
+   */
+  public FundCommandResultV1 submitFundSubscription(
+      String accountId, String fundId, String clientRequestId, long amountMinorUnits) {
+    return corporateDomain.submitFundSubscription(
+        accountId, fundId, clientRequestId, amountMinorUnits);
+  }
+
+  /**
+   * 提交基金赎回订单。
+   *
+   * @param accountId 账户身份
+   * @param fundId 基金身份
+   * @param clientRequestId 稳定客户端请求身份
+   * @param units 赎回份额
+   * @return 订单提交结果
+   */
+  public FundCommandResultV1 submitFundRedemption(
+      String accountId, String fundId, String clientRequestId, long units) {
+    return corporateDomain.submitFundRedemption(accountId, fundId, clientRequestId, units);
+  }
+
+  /**
+   * 取消尚未进入禁止取消状态的基金订单。
+   *
+   * @param orderId 订单身份
+   * @param reasonCode 稳定原因码
+   * @return 取消结果
+   */
+  public FundCommandResultV1 cancelFundOrder(String orderId, String reasonCode) {
+    return corporateDomain.cancelFundOrder(orderId, reasonCode);
+  }
+
+  /**
+   * 在不移动服务时钟的前提下处理已到期确认窗口。
+   *
+   * @param fundId 基金身份
+   * @param cutoffTick 当前窗口截止 tick
+   * @return 窗口确认结果
+   */
+  public FundCommandResultV1 confirmFundWindow(String fundId, long cutoffTick) {
+    return corporateDomain.confirmFundWindow(fundId, cutoffTick);
+  }
+
+  /**
+   * 准备基金订单的结算 intent；本方法不修改账本或钱包。
+   *
+   * @param orderId 已确认订单身份
+   * @return 结算 intent
+   */
+  public FundCommandResultV1 prepareFundSettlement(String orderId) {
+    return corporateDomain.prepareFundSettlement(orderId);
+  }
+
+  /**
+   * 在外部账本已提交后回报基金结算完成。
+   *
+   * @param orderId 基金订单身份
+   * @param ledgerTransactionId 已提交账本交易身份
+   * @return 结算完成结果
+   */
+  public FundCommandResultV1 markFundOrderSettled(String orderId, String ledgerTransactionId) {
+    return corporateDomain.markFundOrderSettled(orderId, ledgerTransactionId);
+  }
+
+  /**
+   * 开始基金终止等待流程。
+   *
+   * @param fundId 基金身份
+   * @param terminationId 终止流程身份
+   * @return 终止开始结果
+   */
+  public FundCommandResultV1 beginFundTermination(String fundId, String terminationId) {
+    return corporateDomain.beginFundTermination(fundId, terminationId);
+  }
+
+  /**
+   * 使用已验证最终 NAV 完成基金终止。
+   *
+   * @param fundId 基金身份
+   * @param terminationId 终止流程身份
+   * @param finalNavSnapshotId 最终 NAV 快照身份
+   * @return 终止完成结果
+   */
+  public FundCommandResultV1 completeFundTermination(
+      String fundId, String terminationId, String finalNavSnapshotId) {
+    return corporateDomain.completeFundTermination(fundId, terminationId, finalNavSnapshotId);
+  }
+
+  /**
+   * 读取 canonical 基金 runtime 快照。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 基金 runtime 快照；尚未安装时为空
+   */
+  public Optional<FundSnapshotViewV1> readFundSnapshot(long expectedSequence) {
+    return corporateDomain.readFundSnapshot(expectedSequence);
+  }
+
+  /**
+   * 读取基金定义、订单和生命周期视图。
+   *
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @param orderId 可选订单过滤
+   * @return 基金视图；尚未注册基金时为空
+   */
+  public Optional<FundViewV1> readFundView(long expectedSequence, String orderId) {
+    return corporateDomain.readFundView(expectedSequence, orderId);
+  }
+
+  /**
+   * 安装经过 Rust 校验的 canonical 分红 runtime 快照。
+   *
+   * @param runtimeSnapshot 版本化二进制分红 runtime 快照
+   * @return runtime 安装结果
+   */
+  public DividendRuntimeMutationV1 installDividendRuntimeSnapshot(byte[] runtimeSnapshot) {
+    return corporateDomain.installDividendRuntimeSnapshot(runtimeSnapshot);
+  }
+
+  /**
+   * 初始化一个空分红 runtime。
+   *
+   * @param runtimeId 稳定 runtime 身份
+   * @param serviceDay 可选初始服务日
+   * @return runtime 初始化结果
+   */
+  public DividendRuntimeMutationV1 initializeDividendRuntime(String runtimeId, Long serviceDay) {
+    return corporateDomain.initializeDividendRuntime(runtimeId, serviceDay);
+  }
+
+  /**
+   * 注册一份现金分红公告。
+   *
+   * @return 公告注册结果
+   */
+  public DividendActionMutationV1 registerDividendAction(
+      String actionId,
+      String companyId,
+      String instrumentId,
+      long announceDay,
+      long recordDay,
+      long exDay,
+      long payDay,
+      long amountPerShareMinorUnits) {
+    return corporateDomain.registerDividendAction(
+        actionId,
+        companyId,
+        instrumentId,
+        announceDay,
+        recordDay,
+        exDay,
+        payDay,
+        amountPerShareMinorUnits);
+  }
+
+  /**
+   * 在记录日前取消分红公告。
+   *
+   * @param actionId 公告身份
+   * @return 公告取消结果
+   */
+  public DividendActionMutationV1 cancelDividendAction(String actionId) {
+    return corporateDomain.cancelDividendAction(actionId);
+  }
+
+  /**
+   * 推进分红服务日。
+   *
+   * @param serviceDay 新服务日
+   * @return 服务日推进结果
+   */
+  public DividendAdvanceResultV1 advanceDividendServiceDay(long serviceDay) {
+    return corporateDomain.advanceDividendServiceDay(serviceDay);
+  }
+
+  /**
+   * 在记录日冻结持仓并生成 claim。
+   *
+   * @param actionId 公告身份
+   * @param recordDay 精确记录日
+   * @param positions 不可变记录日持仓
+   * @return 冻结结果
+   */
+  public DividendFreezeResultV1 freezeDividendRecordDay(
+      String actionId, long recordDay, DividendPositionSnapshotV1 positions) {
+    return corporateDomain.freezeDividendRecordDay(actionId, recordDay, positions);
+  }
+
+  /**
+   * 请 Rust 判定当前游戏日回调是否关闭月度周期，并在关闭时登记原版月报的唯一入账域。
+   *
+   * @param gameDay 非负宿主观察日
+   * @param monthBoundaryObserved 本次刷新是否首次观察到宿主周期或月份切换
+   * @param accountId 月报所属账户
+   * @param signedUnitsByInstrument 按标的净持仓
+   * @param cleanMarksByInstrument 按标的已提交洁净价
+   * @return Rust 已计算的周期与投影
+   */
+  public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
+      long gameDay,
+      boolean monthBoundaryObserved,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    return corporateDomain.claimMonthlyReportDividendIncome(
+        gameDay, monthBoundaryObserved, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
+  }
+
+  /**
+   * 读取当前公告的支付批次；不提交账本。
+   *
+   * @param actionId 公告身份
+   * @return 支付批次结果
+   */
+  public DividendPaymentBatchV1 prepareDividendPaymentBatch(String actionId) {
+    return corporateDomain.prepareDividendPaymentBatch(actionId);
+  }
+
+  /**
+   * 结算一个 claim。请求只携带 claimId，金额由 Rust 当前 payment item 决定。
+   *
+   * @param claimId claim 身份
+   * @return 账本结算结果
+   */
+  public DividendPaymentSettlementV1 settleDividendPayment(String claimId) {
+    return corporateDomain.settleDividendPayment(claimId);
+  }
+
+  /**
+   * 读取 canonical 分红 runtime 快照。
+   *
+   * @param expectedSequence 最后观察到的 sequence
+   * @return 尚未安装 runtime 时为空
+   */
+  public Optional<DividendSnapshotViewV1> readDividendSnapshot(long expectedSequence) {
+    return corporateDomain.readDividendSnapshot(expectedSequence);
+  }
+
+  /**
+   * 读取公告、claim、支付回执和当前 payment item。
+   *
+   * @param expectedSequence 最后观察到的 sequence
+   * @param activeScenario 可选的 UI 场景名称
+   * @return 尚未安装 runtime 时为空
+   */
+  public Optional<DividendViewV1> readDividendView(long expectedSequence, String activeScenario) {
+    return corporateDomain.readDividendView(expectedSequence, activeScenario);
+  }
+
+  /** 以生成 typed ABI100 请求执行公司生命周期命令并校验完整快照结果。 */
+  public CompanyLifecycleCommandResultV1 invokeCompanyLifecycleCommand(
+      sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T request) {
+    return corporateDomain.invokeCompanyLifecycleCommand(request);
+  }
+
+  /** 以生成 typed ABI101 请求读取公司生命周期快照。 */
+  public Optional<CompanyLifecycleSnapshotResultV1> readCompanyLifecycleSnapshotTyped(
+      long expectedSequence) {
+    return corporateDomain.readCompanyLifecycleSnapshotTyped(expectedSequence);
+  }
+
+  /**
+   * 对当前账户和标的执行一次全量 NPC 现金终止结算。
+   *
+   * <p>公司生命周期与终止计划仍由调用方在提交前完成校验；该命令负责 Rust 权威账户侧的最后一道
+   * generation、day、tick、活动订单、持仓、费用、现金和账本闭包检查。相同终止命令与相同经济条款 会返回账本重放回执，不同条款复用同一幂等键会被拒绝。
+   *
+   * @param command 已冻结的终止结算命令
+   * @param auditBatchIdentityHash Java termination-batch 合约派生的审计身份
+   * @param referencePrice 已认证终止参考价
+   * @param feeRate 比例终止费用率
+   * @param fixedFee 固定终止费用
+   * @param explicitHaircut 显式终止折价
+   * @return 已应用或重放的强类型结算回执；ledgerTransaction 为 Rust typed 对象，金额为 minor units、数量为 units
+   */
+  public TerminationSettlementReceiptV1 settleTermination(
+      TerminationSettlementCommandV1 command,
+      String auditBatchIdentityHash,
+      Price referencePrice,
+      RatePpm feeRate,
+      Money fixedFee,
+      RateBps explicitHaircut) {
+    return corporateDomain.settleTermination(
+        command, auditBatchIdentityHash, referencePrice, feeRate, fixedFee, explicitHaircut);
+  }
+
+  /**
+   * 使用显式 sequence fence 执行终止结算。
+   *
+   * <p>首次执行仍要求 sequence 精确匹配。若同一账本交易已经提交，传入较旧的 sequence 只允许精确 重放并把客户端 observation
+   * 受控追赶到原生当前值，不会再次修改账本或持仓。
+   *
+   * @param command 已冻结的终止结算命令
+   * @param auditBatchIdentityHash Java termination-batch 合约派生的审计身份
+   * @param referencePrice 已认证终止参考价
+   * @param feeRate 比例终止费用率
+   * @param fixedFee 固定终止费用
+   * @param explicitHaircut 显式终止折价
+   * @param expectedSequence 显式 sequence fence
+   * @return 已应用或重放的强类型结算回执
+   */
+  public TerminationSettlementReceiptV1 settleTermination(
+      TerminationSettlementCommandV1 command,
+      String auditBatchIdentityHash,
+      Price referencePrice,
+      RatePpm feeRate,
+      Money fixedFee,
+      RateBps explicitHaircut,
+      long expectedSequence) {
+    return corporateDomain.settleTermination(
+        command,
+        auditBatchIdentityHash,
+        referencePrice,
+        feeRate,
+        fixedFee,
+        explicitHaircut,
+        expectedSequence);
+  }
+
+  /**
+   * 按幂等键读取持久化终止回执，不推进 handle sequence。
+   *
+   * @param accountId 所属账户
+   * @param idempotencyKey 原终止命令幂等键
+   * @return 回执视图；不存在时为空
+   */
+  public Optional<TerminationReceiptViewV1> terminationReceiptByIdempotencyKey(
+      String accountId, String idempotencyKey) {
+    return corporateDomain.terminationReceiptByIdempotencyKey(accountId, idempotencyKey);
+  }
+
+  /**
+   * 使用显式 sequence fence 按幂等键读取持久化终止回执。
+   *
+   * @param accountId 所属账户
+   * @param idempotencyKey 原终止命令幂等键
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 回执视图；不存在时为空
+   */
+  public Optional<TerminationReceiptViewV1> terminationReceiptByIdempotencyKey(
+      String accountId, String idempotencyKey, long expectedSequence) {
+    return corporateDomain.terminationReceiptByIdempotencyKey(
+        accountId, idempotencyKey, expectedSequence);
+  }
+
+  /**
+   * 按交易身份读取持久化终止回执，不推进 handle sequence。
+   *
+   * @param accountId 所属账户
+   * @param transactionId 终止账本交易身份
+   * @return 回执视图；不存在时为空
+   */
+  public Optional<TerminationReceiptViewV1> terminationReceiptByTransactionId(
+      String accountId, String transactionId) {
+    return corporateDomain.terminationReceiptByTransactionId(accountId, transactionId);
+  }
+
+  /**
+   * 使用显式 sequence fence 按交易身份读取持久化终止回执。
+   *
+   * @param accountId 所属账户
+   * @param transactionId 终止账本交易身份
+   * @param expectedSequence 客户端最后观察到的 sequence
+   * @return 回执视图；不存在时为空
+   */
+  public Optional<TerminationReceiptViewV1> terminationReceiptByTransactionId(
+      String accountId, String transactionId, long expectedSequence) {
+    return corporateDomain.terminationReceiptByTransactionId(
+        accountId, transactionId, expectedSequence);
+  }
+
+  /** 将生成 typed ABI132 公开事件事实写入 Rust committed 状态。 */
+  public PublicEventRecordResultV1 recordPublicEvent(
+      sxb.protocol.SxbOp132RecordPublicEventRequestV1T request) {
+    return corporateDomain.recordPublicEvent(request);
+  }
+
+  /**
+   * 只读查询当前日与前一游戏日仍可参与市场信号的公开事件事实。
+   *
+   * @param currentDay 非负当前游戏日
+   * @return 已校验的事件窗口；调用前后 observation 必须逐字段一致
+   */
+  public PublicEventsReadResultV1 readPendingPublicEvents(long currentDay) {
+    return corporateDomain.readPendingPublicEvents(currentDay);
+  }
+
+  /** 读取生成 typed ABI133 请求对应的公开事件窗口。 */
+  public PublicEventsReadResultV1 readPendingPublicEvents(
+      sxb.protocol.SxbOp133ReadPendingPublicEventsRequestV1T request) {
+    return corporateDomain.readPendingPublicEvents(request);
+  }
+
+  /**
+   * 以单条 ABI123 命令执行 NPC 终止并映射回既有结算结果 DTO。
+   *
+   * @param accountId 玩家账户身份
+   * @param instrumentId 已退市待结算股票身份
+   * @param idempotencyKey 稳定 UI 幂等键
+   * @return 已应用、重放、延迟、拒绝、冲突或需要恢复的结算结果
+   */
+  public TerminationSettlementResultV1 executeNpcTermination(
+      String accountId, String instrumentId, String idempotencyKey) {
+    return corporateDomain.executeNpcTermination(accountId, instrumentId, idempotencyKey);
+  }
+
+  /**
+   * 在当前 observation 下读取一个账户视图。
+   *
+   * @param accountId 账户身份
+   * @param instrumentId 可选工具过滤条件
+   * @param orderId 可选订单过滤条件
+   * @return 不可变强类型账户视图
+   */
+  public ReadViewResultV1 readView(String accountId, String instrumentId, String orderId) {
+    return readDomain.readView(accountId, instrumentId, orderId);
+  }
+
+  /**
+   * 在当前 generation 和显式 sequence 下读取一个账户视图。
+   *
+   * @param accountId 账户身份
+   * @param instrumentId 可选工具过滤条件
+   * @param orderId 可选订单过滤条件
+   * @param expectedSequence 显式 sequence fence
+   * @return 不可变强类型账户视图
+   */
+  public ReadViewResultV1 readView(
+      String accountId, String instrumentId, String orderId, long expectedSequence) {
+    return readDomain.readView(accountId, instrumentId, orderId, expectedSequence);
+  }
+
+  /**
+   * 读取一个账户视图，不修改 handle，也不缓存新的 observation。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @param accountId 账户身份
+   * @param instrumentId 可选工具过滤条件
+   * @param orderId 可选订单过滤条件
+   * @return 不可变强类型账户视图
+   */
+  public ReadViewResultV1 readView(
+      GenerationId expectedGeneration,
+      long expectedSequence,
+      String accountId,
+      String instrumentId,
+      String orderId) {
+    return readDomain.readView(
+        expectedGeneration, expectedSequence, accountId, instrumentId, orderId);
+  }
+
+  /** 在当前 observation 下读取 Rust 公司财务投影与估值缺口。 */
+  public CompanyValuationReadViewV1 readCompanyValuation(CompanyValuationQueryV1 query) {
+    return readDomain.readCompanyValuation(query);
+  }
+
+  /** 在显式 generation/sequence 栅栏下读取公司财务投影与估值缺口，不推进 handle。 */
+  public CompanyValuationReadViewV1 readCompanyValuation(
+      GenerationId expectedGeneration, long expectedSequence, CompanyValuationQueryV1 query) {
+    return readDomain.readCompanyValuation(expectedGeneration, expectedSequence, query);
+  }
+
+  /**
+   * 在当前 observation 下读取一个完整账户快照。
+   *
+   * @param accountId 账户身份
+   * @return 带 canonical 证据的完整账户视图
+   */
+  public CashTradingAccountReadViewV1 accountSnapshot(String accountId) {
+    return readDomain.accountSnapshot(accountId);
+  }
+
+  /** 在当前 observation 下读取账户快照并附带 Rust 生命周期终止就绪投影。 */
+  public CashTradingAccountReadViewV1 accountSnapshot(
+      String accountId,
+      List<CashTradingAccountReadViewV1.LifecycleMarketContextV1> lifecycleMarkets) {
+    return readDomain.accountSnapshot(accountId, lifecycleMarkets);
+  }
+
+  /**
+   * 读取一个完整账户快照，不修改 handle。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @param accountId 账户身份
+   * @return 带 canonical 证据的完整账户视图
+   */
+  public CashTradingAccountReadViewV1 accountSnapshot(
+      GenerationId expectedGeneration, long expectedSequence, String accountId) {
+    return readDomain.accountSnapshot(expectedGeneration, expectedSequence, accountId);
+  }
+
+  /** 在显式 generation/sequence 栅栏下读取账户快照和生命周期终止就绪投影。 */
+  public CashTradingAccountReadViewV1 accountSnapshot(
+      GenerationId expectedGeneration,
+      long expectedSequence,
+      String accountId,
+      List<CashTradingAccountReadViewV1.LifecycleMarketContextV1> lifecycleMarkets) {
+    return readDomain.accountSnapshot(
+        expectedGeneration, expectedSequence, accountId, lifecycleMarkets);
+  }
+
+  /**
+   * 在当前 observation 下读取完整订单视图。
+   *
+   * @param accountId 账户身份
+   * @param instrumentId 可选工具过滤条件
+   * @param orderId 可选订单过滤条件
+   * @param scope ALL、ACTIVE 或 TERMINAL
+   * @return 带预占与事件历史的完整订单视图
+   */
+  public CashTradingOrderReadViewV1 orderSnapshot(
+      String accountId, String instrumentId, String orderId, CashTradingOrderScopeV1 scope) {
+    return readDomain.orderSnapshot(accountId, instrumentId, orderId, scope);
+  }
+
+  /**
+   * 读取完整订单视图，不修改 handle。
+   *
+   * @param expectedGeneration 显式 generation fence
+   * @param expectedSequence 显式 sequence fence
+   * @param accountId 账户身份
+   * @param instrumentId 可选工具过滤条件
+   * @param orderId 可选订单过滤条件
+   * @param scope ALL、ACTIVE 或 TERMINAL
+   * @return 带预占与事件历史的完整订单视图
+   */
+  public CashTradingOrderReadViewV1 orderSnapshot(
+      GenerationId expectedGeneration,
+      long expectedSequence,
+      String accountId,
+      String instrumentId,
+      String orderId,
+      CashTradingOrderScopeV1 scope) {
+    return readDomain.orderSnapshot(
+        expectedGeneration, expectedSequence, accountId, instrumentId, orderId, scope);
+  }
+
+  /**
+   * 在单一 committed 市场 owner 上以生成 typed ABI117 DTO 原子推进会话。
+   *
+   * @param request 生成 typed 市场推进请求
+   * @return 已校验的 APPLIED、REPLAYED 或 REJECTED 推进结果
+   */
+  public AdvanceMarketSessionResultV1 advanceMarketSession(
+      sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request) {
+    return readDomain.advanceMarketSession(request);
+  }
+
+  /**
+   * 在同一 committed observation 下读取闭合宿主运行时快照。
+   *
+   * @param accountId 目标账户身份
+   * @param riskPolicyId 风险策略身份
+   * @return 只读市场、账户、订单、风险与公司投影
+   */
+  public HostRuntimeSnapshotResultV1 readHostRuntimeSnapshot(
+      String accountId, String riskPolicyId) {
+    return readDomain.readHostRuntimeSnapshot(accountId, riskPolicyId);
+  }
+
+  /**
+   * 以 typed ABI122 读取当前 committed 宿主快照中的战役开局配置二进制快照。
+   *
+   * @param accountId 目标账户身份
+   * @param riskPolicyId 风险策略身份
+   * @return Rust 生成的版本化二进制配置快照
+   */
+  public byte[] readCampaignStartConfigurationSnapshot(String accountId, String riskPolicyId) {
+    return readDomain.readCampaignStartConfigurationSnapshot(accountId, riskPolicyId);
+  }
+
+  /**
+   * 分页读取 Rust 已提交价格历史。
+   *
+   * @param instrumentId 标的身份
+   * @param maximumSamples 单页样本数
+   * @param beforeDayId 可选排他游标市场日
+   * @param beforeTick 可选排他游标 tick
+   * @return 单页价格样本
+   */
+  public HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
+      String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    return readDomain.readHostRuntimePriceHistory(
+        instrumentId, maximumSamples, beforeDayId, beforeTick);
+  }
+
+  /**
+   * 读取最新一页 Rust 已提交价格历史。
+   *
+   * @param instrumentId 标的身份
+   * @param maximumSamples 单页样本数
+   * @return 最新价格样本
+   */
+  public List<CommittedPriceSampleV1> readHostRuntimePriceHistory(
+      String instrumentId, int maximumSamples) {
+    return readDomain.readHostRuntimePriceHistory(instrumentId, maximumSamples);
+  }
+
+  /**
+   * 导出完整 committed 状态的单个 sector_bourse.save 不透明快照文本。
+   *
+   * <p>该操作只读，不推进本地 observation；只有完整元数据和当前 observation 一致时才返回。
+   *
+   * @return 单 key 快照文本及其已校验元数据
+   */
+  public CommittedSnapshotExportResultV1 exportCommittedSnapshot() {
+    return readDomain.exportCommittedSnapshot();
+  }
+
+  enum OrderOperation {
     SUBMIT("submit"),
     CANCEL("cancel");
 
-    private final String label;
+    final String label;
 
     OrderOperation(String label) {
       this.label = label;
@@ -8680,7 +1777,7 @@ public final class LiveRuntimeDomainAdapterV1
   }
 
   /** 订单票据使用的现金或保证金多头融资口径。 */
-  private enum OrderFinancing {
+  enum OrderFinancing {
     CASH,
     MARGIN_LONG,
     CLOSE_SHORT
@@ -8688,13 +1785,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 一个已完整校验的不可变 observation。 */
   public static final class ObservationV1 {
-    private final long sequence;
-    private final GenerationId generation;
-    private final long dayId;
-    private final long tick;
-    private final long ledgerTick;
-    private final String stateHash;
-    private final LiveRuntimeOperationContextV1 operationContext;
+    final long sequence;
+    final GenerationId generation;
+    final long dayId;
+    final long tick;
+    final long ledgerTick;
+    final String stateHash;
+    final LiveRuntimeOperationContextV1 operationContext;
 
     ObservationV1(
         long sequence,
@@ -8807,24 +1904,24 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 带精确计划预占的完整强类型预检结果。 */
   public static final class OrderPreviewResultV1 {
-    private final ObservationV1 observation;
-    private final String orderId;
-    private final String accountId;
-    private final String instrumentId;
-    private final OrderSide side;
-    private final OrderType orderType;
-    private final Quantity requestedQuantity;
-    private final Price limitPrice;
-    private final Price referencePrice;
-    private final Price expectedFillPrice;
-    private final long estimatedNotionalMinorUnits;
-    private final long estimatedFeeMinorUnits;
-    private final long reservedCashMinorUnits;
-    private final boolean limitSatisfied;
-    private final ReservationV1 reservation;
-    private final MarginLongPreviewV1 marginLong;
+    final ObservationV1 observation;
+    final String orderId;
+    final String accountId;
+    final String instrumentId;
+    final OrderSide side;
+    final OrderType orderType;
+    final Quantity requestedQuantity;
+    final Price limitPrice;
+    final Price referencePrice;
+    final Price expectedFillPrice;
+    final long estimatedNotionalMinorUnits;
+    final long estimatedFeeMinorUnits;
+    final long reservedCashMinorUnits;
+    final boolean limitSatisfied;
+    final ReservationV1 reservation;
+    final MarginLongPreviewV1 marginLong;
 
-    private OrderPreviewResultV1(
+    OrderPreviewResultV1(
         ObservationV1 observation,
         String orderId,
         String accountId,
@@ -8967,13 +2064,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 完整的强类型订单命令结果。 */
   public static final class OrderCommandResultV1 {
-    private final ObservationV1 observation;
-    private final OrderCommandStatusV1 commandStatus;
-    private final OrderReasonCode reasonCode;
-    private final OrderReadViewV1 readView;
-    private final String recoveryEvidence;
+    final ObservationV1 observation;
+    final OrderCommandStatusV1 commandStatus;
+    final OrderReasonCode reasonCode;
+    final OrderReadViewV1 readView;
+    final String recoveryEvidence;
 
-    private OrderCommandResultV1(
+    OrderCommandResultV1(
         ObservationV1 observation,
         OrderCommandStatusV1 commandStatus,
         OrderReasonCode reasonCode,
@@ -9079,12 +2176,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 借券召回结果。 */
   public static final class BorrowRecallResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final long recallTick;
-    private final long buyInDeadlineTick;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final long recallTick;
+    final long buyInDeadlineTick;
 
-    private BorrowRecallResultV1(
+    BorrowRecallResultV1(
         ObservationV1 observation,
         MutationStatusV1 status,
         long recallTick,
@@ -9123,10 +2220,10 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 强制买券结果。 */
   public static final class BuyInResultV1 {
-    private final ObservationV1 observation;
-    private final String transactionId;
+    final ObservationV1 observation;
+    final String transactionId;
 
-    private BuyInResultV1(ObservationV1 observation, String transactionId) {
+    BuyInResultV1(ObservationV1 observation, String transactionId) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.transactionId = requireText(transactionId, "transactionId");
     }
@@ -9144,18 +2241,18 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 借券费日计提结果。 */
   public static final class BorrowFeeAccrualResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final String accountId;
-    private final String borrowId;
-    private final long gameDay;
-    private final long quantityUnits;
-    private final long riskMarkRaw;
-    private final long dailyFeeRateBps;
-    private final long feeMinorUnits;
-    private final long totalAccruedFeeMinorUnits;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final String accountId;
+    final String borrowId;
+    final long gameDay;
+    final long quantityUnits;
+    final long riskMarkRaw;
+    final long dailyFeeRateBps;
+    final long feeMinorUnits;
+    final long totalAccruedFeeMinorUnits;
 
-    private BorrowFeeAccrualResultV1(
+    BorrowFeeAccrualResultV1(
         ObservationV1 observation,
         MutationStatusV1 status,
         String accountId,
@@ -9240,14 +2337,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 无担保债务偿还结果。 */
   public static final class DebtRepaymentResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final String transactionId;
-    private final Money amount;
-    private final Money outstandingDebt;
-    private final Money cashFree;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final String transactionId;
+    final Money amount;
+    final Money outstandingDebt;
+    final Money cashFree;
 
-    private DebtRepaymentResultV1(
+    DebtRepaymentResultV1(
         ObservationV1 observation,
         MutationStatusV1 status,
         String transactionId,
@@ -9336,7 +2433,7 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 记录日按 instrument/account 分组的不可变有符号持仓。 */
   public static final class DividendPositionSnapshotV1 {
-    private final Map<String, Map<String, Long>> positions;
+    final Map<String, Map<String, Long>> positions;
 
     /**
      * 创建记录日持仓快照。
@@ -9377,12 +2474,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红 runtime 安装或初始化结果。 */
   public static final class DividendRuntimeMutationV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendRuntimeMutationV1(
+    DividendRuntimeMutationV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String runtimeStateHash,
@@ -9416,15 +2513,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红公告注册或取消结果。 */
   public static final class DividendActionMutationV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String actionId;
-    private final DividendActionStatusV1 actionStatus;
-    private final DividendOutcomeV1 outcome;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String actionId;
+    final DividendActionStatusV1 actionStatus;
+    final DividendOutcomeV1 outcome;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendActionMutationV1(
+    DividendActionMutationV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String actionId,
@@ -9479,15 +2576,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红服务日推进结果。 */
   public static final class DividendAdvanceResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final long previousDay;
-    private final long currentDay;
-    private final List<String> newlyPayableActionIds;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final long previousDay;
+    final long currentDay;
+    final List<String> newlyPayableActionIds;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendAdvanceResultV1(
+    DividendAdvanceResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         long previousDay,
@@ -9541,14 +2638,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 记录日冻结结果。 */
   public static final class DividendFreezeResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final List<String> claimIds;
-    private final DividendOutcomeV1 outcome;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final List<String> claimIds;
+    final DividendOutcomeV1 outcome;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendFreezeResultV1(
+    DividendFreezeResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         List<String> claimIds,
@@ -9595,13 +2692,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** canonical 分红 runtime 快照。 */
   public static final class DividendSnapshotViewV1 {
-    private final ObservationV1 observation;
-    private final byte[] runtimeSnapshot;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
-    private final long runtimeSchemaVersion;
+    final ObservationV1 observation;
+    final byte[] runtimeSnapshot;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
+    final long runtimeSchemaVersion;
 
-    private DividendSnapshotViewV1(
+    DividendSnapshotViewV1(
         ObservationV1 observation,
         byte[] runtimeSnapshot,
         String runtimeStateHash,
@@ -9644,17 +2741,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红公告只读视图。 */
   public static final class DividendActionViewV1 {
-    private final String actionId;
-    private final String companyId;
-    private final String instrumentId;
-    private final long announceDay;
-    private final long recordDay;
-    private final long exDay;
-    private final long payDay;
-    private final long amountPerShareMinorUnits;
-    private final DividendActionStatusV1 status;
+    final String actionId;
+    final String companyId;
+    final String instrumentId;
+    final long announceDay;
+    final long recordDay;
+    final long exDay;
+    final long payDay;
+    final long amountPerShareMinorUnits;
+    final DividendActionStatusV1 status;
 
-    private DividendActionViewV1(
+    DividendActionViewV1(
         String actionId,
         String companyId,
         String instrumentId,
@@ -9714,16 +2811,16 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红 claim 只读视图。 */
   public static final class DividendClaimViewV1 {
-    private final String claimId;
-    private final String actionId;
-    private final String accountId;
-    private final String instrumentId;
-    private final long quantityUnits;
-    private final DividendDirectionV1 direction;
-    private final long amountMinorUnits;
-    private final long recordDay;
+    final String claimId;
+    final String actionId;
+    final String accountId;
+    final String instrumentId;
+    final long quantityUnits;
+    final DividendDirectionV1 direction;
+    final long amountMinorUnits;
+    final long recordDay;
 
-    private DividendClaimViewV1(
+    DividendClaimViewV1(
         String claimId,
         String actionId,
         String accountId,
@@ -9777,17 +2874,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红支付回执只读视图。 */
   public static final class DividendPaymentReceiptViewV1 {
-    private final String claimId;
-    private final String actionId;
-    private final String ledgerTransactionId;
-    private final DividendPaymentStatusV1 status;
-    private final long previousCumulativePaidMinorUnits;
-    private final long paymentAmountMinorUnits;
-    private final long cumulativePaidMinorUnits;
-    private final long remainingAmountMinorUnits;
-    private final long observedDay;
+    final String claimId;
+    final String actionId;
+    final String ledgerTransactionId;
+    final DividendPaymentStatusV1 status;
+    final long previousCumulativePaidMinorUnits;
+    final long paymentAmountMinorUnits;
+    final long cumulativePaidMinorUnits;
+    final long remainingAmountMinorUnits;
+    final long observedDay;
 
-    private DividendPaymentReceiptViewV1(
+    DividendPaymentReceiptViewV1(
         String claimId,
         String actionId,
         String ledgerTransactionId,
@@ -9808,7 +2905,7 @@ public final class LiveRuntimeDomainAdapterV1
       this.observedDay = observedDay;
     }
 
-    private void requireClosedFor(DividendClaimViewV1 claim) {
+    void requireClosedFor(DividendClaimViewV1 claim) {
       long reconstructedClaimAmount;
       try {
         reconstructedClaimAmount =
@@ -9888,16 +2985,16 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 当前支付批次中的单项。 */
   public static final class DividendPaymentItemViewV1 {
-    private final String claimId;
-    private final String actionId;
-    private final String accountId;
-    private final String instrumentId;
-    private final DividendDirectionV1 direction;
-    private final long claimAmountMinorUnits;
-    private final long cumulativePaidMinorUnits;
-    private final long remainingAmountMinorUnits;
+    final String claimId;
+    final String actionId;
+    final String accountId;
+    final String instrumentId;
+    final DividendDirectionV1 direction;
+    final long claimAmountMinorUnits;
+    final long cumulativePaidMinorUnits;
+    final long remainingAmountMinorUnits;
 
-    private DividendPaymentItemViewV1(
+    DividendPaymentItemViewV1(
         String claimId,
         String actionId,
         String accountId,
@@ -9916,7 +3013,7 @@ public final class LiveRuntimeDomainAdapterV1
       this.remainingAmountMinorUnits = remainingAmountMinorUnits;
     }
 
-    private void requireClosedFor(DividendClaimViewV1 claim, DividendPaymentReceiptViewV1 receipt) {
+    void requireClosedFor(DividendClaimViewV1 claim, DividendPaymentReceiptViewV1 receipt) {
       long receiptCumulative = receipt == null ? 0L : receipt.cumulativePaidMinorUnits();
       long reconstructedClaimAmount;
       try {
@@ -9971,15 +3068,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 当前分红支付批次。 */
   public static final class DividendPaymentBatchV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String batchId;
-    private final String actionId;
-    private final List<DividendPaymentItemViewV1> items;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String batchId;
+    final String actionId;
+    final List<DividendPaymentItemViewV1> items;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendPaymentBatchV1(
+    DividendPaymentBatchV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String batchId,
@@ -10032,14 +3129,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 分红支付账本结算结果。 */
   public static final class DividendPaymentSettlementV1 {
-    private final ObservationV1 observation;
-    private final DividendLedgerStatusV1 ledgerStatus;
-    private final String claimId;
-    private final long paymentAmountMinorUnits;
-    private final String runtimeStateHash;
-    private final OptionalLong serviceDay;
+    final ObservationV1 observation;
+    final DividendLedgerStatusV1 ledgerStatus;
+    final String claimId;
+    final long paymentAmountMinorUnits;
+    final String runtimeStateHash;
+    final OptionalLong serviceDay;
 
-    private DividendPaymentSettlementV1(
+    DividendPaymentSettlementV1(
         ObservationV1 observation,
         DividendLedgerStatusV1 ledgerStatus,
         String claimId,
@@ -10081,16 +3178,16 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 公告、claim、支付回执和 current payment item 的只读视图。 */
   public static final class DividendViewV1 {
-    private final ObservationV1 observation;
-    private final String runtimeStateHash;
-    private final long serviceDay;
-    private final String activeScenario;
-    private final List<DividendActionViewV1> actions;
-    private final List<DividendClaimViewV1> claims;
-    private final List<DividendPaymentReceiptViewV1> paymentReceipts;
-    private final List<DividendPaymentItemViewV1> paymentItems;
+    final ObservationV1 observation;
+    final String runtimeStateHash;
+    final long serviceDay;
+    final String activeScenario;
+    final List<DividendActionViewV1> actions;
+    final List<DividendClaimViewV1> claims;
+    final List<DividendPaymentReceiptViewV1> paymentReceipts;
+    final List<DividendPaymentItemViewV1> paymentItems;
 
-    private DividendViewV1(
+    DividendViewV1(
         ObservationV1 observation,
         String runtimeStateHash,
         long serviceDay,
@@ -10166,15 +3263,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 基金命令执行结果。 */
   public static final class FundCommandResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String bookStateHash;
-    private final String runtimeStateHash;
-    private final long runtimeSchemaVersion;
-    private final long serviceTick;
-    private final long serviceDay;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String bookStateHash;
+    final String runtimeStateHash;
+    final long runtimeSchemaVersion;
+    final long serviceTick;
+    final long serviceDay;
 
-    private FundCommandResultV1(
+    FundCommandResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String bookStateHash,
@@ -10229,15 +3326,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** canonical 基金 runtime 快照。 */
   public static final class FundSnapshotViewV1 {
-    private final ObservationV1 observation;
-    private final byte[] runtimeSnapshot;
-    private final String runtimeStateHash;
-    private final String bookStateHash;
-    private final long runtimeSchemaVersion;
-    private final long serviceTick;
-    private final long serviceDay;
+    final ObservationV1 observation;
+    final byte[] runtimeSnapshot;
+    final String runtimeStateHash;
+    final String bookStateHash;
+    final long runtimeSchemaVersion;
+    final long serviceTick;
+    final long serviceDay;
 
-    private FundSnapshotViewV1(
+    FundSnapshotViewV1(
         ObservationV1 observation,
         byte[] runtimeSnapshot,
         String runtimeStateHash,
@@ -10296,14 +3393,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 基金定义、订单和生命周期只读视图。 */
   public static final class FundViewV1 {
-    private final ObservationV1 observation;
-    private final String bookStateHash;
-    private final String runtimeStateHash;
-    private final long runtimeSchemaVersion;
-    private final long serviceTick;
-    private final long serviceDay;
+    final ObservationV1 observation;
+    final String bookStateHash;
+    final String runtimeStateHash;
+    final long runtimeSchemaVersion;
+    final long serviceTick;
+    final long serviceDay;
 
-    private FundViewV1(
+    FundViewV1(
         ObservationV1 observation,
         String bookStateHash,
         String runtimeStateHash,
@@ -10351,14 +3448,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品报价安装或观测结果。 */
   public static final class ProductQuoteMutationResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String quoteStateHash;
-    private final int changedCount;
-    private final int matchedCount;
-    private final List<CommodityQuoteViewV1> quotes;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String quoteStateHash;
+    final int changedCount;
+    final int matchedCount;
+    final List<CommodityQuoteViewV1> quotes;
 
-    private ProductQuoteMutationResultV1(
+    ProductQuoteMutationResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String quoteStateHash,
@@ -10419,12 +3516,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品最新报价和有界日线视图。 */
   public static final class ProductQuotesViewV1 {
-    private final ObservationV1 observation;
-    private final String quoteStateHash;
-    private final List<CommodityQuoteViewV1> quotes;
-    private final List<CommodityDailyBarViewV1> history;
+    final ObservationV1 observation;
+    final String quoteStateHash;
+    final List<CommodityQuoteViewV1> quotes;
+    final List<CommodityDailyBarViewV1> history;
 
-    private ProductQuotesViewV1(
+    ProductQuotesViewV1(
         ObservationV1 observation,
         String quoteStateHash,
         List<CommodityQuoteViewV1> quotes,
@@ -10462,11 +3559,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 完整 canonical 商品报价快照视图。 */
   public static final class ProductQuoteSnapshotViewV1 {
-    private final ObservationV1 observation;
-    private final byte[] quoteSnapshot;
-    private final String quoteStateHash;
+    final ObservationV1 observation;
+    final byte[] quoteSnapshot;
+    final String quoteStateHash;
 
-    private ProductQuoteSnapshotViewV1(
+    ProductQuoteSnapshotViewV1(
         ObservationV1 observation, byte[] quoteSnapshot, String quoteStateHash) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.quoteSnapshot = Objects.requireNonNull(quoteSnapshot, "quoteSnapshot").clone();
@@ -10491,12 +3588,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 产品目录指数水平只读视图。 */
   public static final class ProductIndexLevelsViewV1 {
-    private final ObservationV1 observation;
-    private final String catalogStateHash;
-    private final long gameDay;
-    private final List<ProductIndexLevelViewV1> indices;
+    final ObservationV1 observation;
+    final String catalogStateHash;
+    final long gameDay;
+    final List<ProductIndexLevelViewV1> indices;
 
-    private ProductIndexLevelsViewV1(
+    ProductIndexLevelsViewV1(
         ObservationV1 observation,
         String catalogStateHash,
         long gameDay,
@@ -10535,14 +3632,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个指数水平或明确的成分缺失结果。 */
   public static final class ProductIndexLevelViewV1 {
-    private final String indexId;
-    private final String kind;
-    private final String definitionHash;
-    private final String status;
-    private final Long levelRaw;
-    private final List<String> missingComponentIds;
+    final String indexId;
+    final String kind;
+    final String definitionHash;
+    final String status;
+    final Long levelRaw;
+    final List<String> missingComponentIds;
 
-    private ProductIndexLevelViewV1(
+    ProductIndexLevelViewV1(
         String indexId,
         String kind,
         String definitionHash,
@@ -10593,13 +3690,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 官方日收盘认证的只读历史视图。 */
   public static final class OfficialCloseHistoryViewV1 {
-    private final ObservationV1 observation;
-    private final String instrumentId;
-    private final long throughGameDay;
-    private final int targetWindowDays;
-    private final List<OfficialCloseSnapshotViewV1> snapshots;
+    final ObservationV1 observation;
+    final String instrumentId;
+    final long throughGameDay;
+    final int targetWindowDays;
+    final List<OfficialCloseSnapshotViewV1> snapshots;
 
-    private OfficialCloseHistoryViewV1(
+    OfficialCloseHistoryViewV1(
         ObservationV1 observation,
         String instrumentId,
         long throughGameDay,
@@ -10649,15 +3746,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个官方日收盘认证快照。 */
   public static final class OfficialCloseSnapshotViewV1 {
-    private final String snapshotId;
-    private final long gameDay;
-    private final Price officialClose;
-    private final int observationCount;
-    private final long capturedTick;
-    private final long sourceStateVersion;
-    private final String sourceHash;
+    final String snapshotId;
+    final long gameDay;
+    final Price officialClose;
+    final int observationCount;
+    final long capturedTick;
+    final long sourceStateVersion;
+    final String sourceHash;
 
-    private OfficialCloseSnapshotViewV1(
+    OfficialCloseSnapshotViewV1(
         String snapshotId,
         long gameDay,
         Price officialClose,
@@ -10721,19 +3818,19 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个商品最新聚合报价。 */
   public static final class CommodityQuoteViewV1 {
-    private final String sourceModId;
-    private final String commodityId;
-    private final long gameDay;
-    private final long tick;
-    private final Long bidRaw;
-    private final Long askRaw;
-    private final long midRaw;
-    private final long supplyUnits;
-    private final long demandUnits;
-    private final int marketCount;
-    private final String sourceHash;
+    final String sourceModId;
+    final String commodityId;
+    final long gameDay;
+    final long tick;
+    final Long bidRaw;
+    final Long askRaw;
+    final long midRaw;
+    final long supplyUnits;
+    final long demandUnits;
+    final int marketCount;
+    final String sourceHash;
 
-    private CommodityQuoteViewV1(
+    CommodityQuoteViewV1(
         String sourceModId,
         String commodityId,
         long gameDay,
@@ -10824,16 +3921,16 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品真实报价观测派生的单日日线。 */
   public static final class CommodityDailyBarViewV1 {
-    private final long gameDay;
-    private final long openRaw;
-    private final long highRaw;
-    private final long lowRaw;
-    private final long closeRaw;
-    private final long firstTick;
-    private final long lastTick;
-    private final int observationCount;
+    final long gameDay;
+    final long openRaw;
+    final long highRaw;
+    final long lowRaw;
+    final long closeRaw;
+    final long firstTick;
+    final long lastTick;
+    final int observationCount;
 
-    private CommodityDailyBarViewV1(
+    CommodityDailyBarViewV1(
         long gameDay,
         long openRaw,
         long highRaw,
@@ -10905,11 +4002,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 产品目录安装结果。 */
   public static final class ProductCatalogMutationResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String catalogStateHash;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String catalogStateHash;
 
-    private ProductCatalogMutationResultV1(
+    ProductCatalogMutationResultV1(
         MutationStatusV1 status, ObservationV1 observation, String catalogStateHash) {
       this.status = Objects.requireNonNull(status, "status");
       this.observation = Objects.requireNonNull(observation, "observation");
@@ -10942,11 +4039,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 只读产品目录视图。 */
   public static final class ProductCatalogViewV1 {
-    private final ObservationV1 observation;
-    private final byte[] catalogSnapshot;
-    private final String catalogStateHash;
+    final ObservationV1 observation;
+    final byte[] catalogSnapshot;
+    final String catalogStateHash;
 
-    private ProductCatalogViewV1(
+    ProductCatalogViewV1(
         ObservationV1 observation, byte[] catalogSnapshot, String catalogStateHash) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.catalogSnapshot = Objects.requireNonNull(catalogSnapshot, "catalogSnapshot").clone();
@@ -10971,11 +4068,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 当前商品主力合约只读视图。 */
   public static final class CurrentCommodityContractsViewV1 {
-    private final ObservationV1 observation;
-    private final String catalogStateHash;
-    private final List<CommodityContractViewV1> contracts;
+    final ObservationV1 observation;
+    final String catalogStateHash;
+    final List<CommodityContractViewV1> contracts;
 
-    private CurrentCommodityContractsViewV1(
+    CurrentCommodityContractsViewV1(
         ObservationV1 observation,
         String catalogStateHash,
         List<CommodityContractViewV1> contracts) {
@@ -11005,16 +4102,16 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个当前商品主力合约的只读投影。 */
   public static final class CommodityContractViewV1 {
-    private final String sourceModId;
-    private final String commodityId;
-    private final String seriesId;
-    private final String contractInstrumentId;
-    private final long lastTradeGameDay;
-    private final long expiryGameDay;
-    private final Quantity multiplierUnits;
-    private final String marginPolicyId;
+    final String sourceModId;
+    final String commodityId;
+    final String seriesId;
+    final String contractInstrumentId;
+    final long lastTradeGameDay;
+    final long expiryGameDay;
+    final Quantity multiplierUnits;
+    final String marginPolicyId;
 
-    private CommodityContractViewV1(
+    CommodityContractViewV1(
         String sourceModId,
         String commodityId,
         String seriesId,
@@ -11081,11 +4178,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品命令所绑定的同代 catalog/quote 状态引用；只供 authority 构造请求。 */
   public static final class CommodityMarketReferenceV1 {
-    private final ObservationV1 observation;
-    private final String catalogStateHash;
-    private final String quoteStateHash;
+    final ObservationV1 observation;
+    final String catalogStateHash;
+    final String quoteStateHash;
 
-    private CommodityMarketReferenceV1(
+    CommodityMarketReferenceV1(
         ObservationV1 observation, String catalogStateHash, String quoteStateHash) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.catalogStateHash = requireSha256Text(catalogStateHash, "catalogStateHash");
@@ -11122,14 +4219,14 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品 ABI 响应中的公开合约投影，不包含 policy/source hash。 */
   public static final class CommodityCashContractViewV1 {
-    private final String sourceModId;
-    private final String commodityId;
-    private final String contractInstrumentId;
-    private final long lastTradeGameDay;
-    private final long expiryGameDay;
-    private final Quantity multiplierUnits;
+    final String sourceModId;
+    final String commodityId;
+    final String contractInstrumentId;
+    final long lastTradeGameDay;
+    final long expiryGameDay;
+    final Quantity multiplierUnits;
 
-    private CommodityCashContractViewV1(
+    CommodityCashContractViewV1(
         String sourceModId,
         String commodityId,
         String contractInstrumentId,
@@ -11186,22 +4283,22 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品预览的只读经济结果。 */
   public static final class CommodityTradePreviewV1 {
-    private final ObservationV1 observation;
-    private final CommodityCashflowKindV1 kind;
-    private final String accountId;
-    private final CommodityCashContractViewV1 contract;
-    private final Quantity quantity;
-    private final Price price;
-    private final Money notional;
-    private final Money fee;
-    private final Money marginDelta;
-    private final Money realizedPnl;
-    private final Money cashDelta;
-    private final Money availableCash;
-    private final Money requiredCash;
-    private final boolean sufficientCash;
+    final ObservationV1 observation;
+    final CommodityCashflowKindV1 kind;
+    final String accountId;
+    final CommodityCashContractViewV1 contract;
+    final Quantity quantity;
+    final Price price;
+    final Money notional;
+    final Money fee;
+    final Money marginDelta;
+    final Money realizedPnl;
+    final Money cashDelta;
+    final Money availableCash;
+    final Money requiredCash;
+    final boolean sufficientCash;
 
-    private CommodityTradePreviewV1(
+    CommodityTradePreviewV1(
         ObservationV1 observation,
         CommodityCashflowKindV1 kind,
         String accountId,
@@ -11305,20 +4402,20 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品开仓或平仓的已提交结果。 */
   public static final class CommodityTradeResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final CommodityCashflowKindV1 kind;
-    private final String accountId;
-    private final CommodityCashContractViewV1 contract;
-    private final Quantity quantity;
-    private final Price price;
-    private final Money notional;
-    private final Money fee;
-    private final Money marginDelta;
-    private final Money realizedPnl;
-    private final Money cashDelta;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final CommodityCashflowKindV1 kind;
+    final String accountId;
+    final CommodityCashContractViewV1 contract;
+    final Quantity quantity;
+    final Price price;
+    final Money notional;
+    final Money fee;
+    final Money marginDelta;
+    final Money realizedPnl;
+    final Money cashDelta;
 
-    private CommodityTradeResultV1(
+    CommodityTradeResultV1(
         ObservationV1 observation,
         MutationStatusV1 status,
         CommodityCashflowKindV1 kind,
@@ -11408,11 +4505,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品多合约记价结果。 */
   public static final class CommodityMarkResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final List<String> contractInstrumentIds;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final List<String> contractInstrumentIds;
 
-    private CommodityMarkResultV1(
+    CommodityMarkResultV1(
         ObservationV1 observation, MutationStatusV1 status, List<String> contractInstrumentIds) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.status = Objects.requireNonNull(status, "status");
@@ -11440,11 +4537,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品到期多账户原子结算结果。 */
   public static final class CommodityExpiryResultV1 {
-    private final ObservationV1 observation;
-    private final MutationStatusV1 status;
-    private final List<CommodityExpirySettlementV1> settlements;
+    final ObservationV1 observation;
+    final MutationStatusV1 status;
+    final List<CommodityExpirySettlementV1> settlements;
 
-    private CommodityExpiryResultV1(
+    CommodityExpiryResultV1(
         ObservationV1 observation,
         MutationStatusV1 status,
         List<CommodityExpirySettlementV1> settlements) {
@@ -11474,11 +4571,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个商品到期最终 mark。 */
   public static final class CommodityFinalMarkV1 {
-    private final long gameDay;
-    private final Price price;
-    private final long certifiedAtTick;
+    final long gameDay;
+    final Price price;
+    final long certifiedAtTick;
 
-    private CommodityFinalMarkV1(long gameDay, Price price, long certifiedAtTick) {
+    CommodityFinalMarkV1(long gameDay, Price price, long certifiedAtTick) {
       if (gameDay < 0L || certifiedAtTick < 0L) {
         throw new IllegalArgumentException("commodity final mark time is invalid");
       }
@@ -11505,17 +4602,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 一个账户的商品到期现金结算。 */
   public static final class CommodityExpirySettlementV1 {
-    private final String accountId;
-    private final CommodityCashContractViewV1 contract;
-    private final long gameDay;
-    private final Quantity longQuantity;
-    private final Quantity shortQuantity;
-    private final Money cashDelta;
-    private final Money marginRelease;
-    private final Money realizedPnl;
-    private final CommodityFinalMarkV1 finalMark;
+    final String accountId;
+    final CommodityCashContractViewV1 contract;
+    final long gameDay;
+    final Quantity longQuantity;
+    final Quantity shortQuantity;
+    final Money cashDelta;
+    final Money marginRelease;
+    final Money realizedPnl;
+    final CommodityFinalMarkV1 finalMark;
 
-    private CommodityExpirySettlementV1(
+    CommodityExpirySettlementV1(
         String accountId,
         CommodityCashContractViewV1 contract,
         long gameDay,
@@ -11590,11 +4687,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品持仓的最近一次 mark。 */
   public static final class CommodityBookPositionMarkV1 {
-    private final long gameDay;
-    private final Price price;
-    private final Money unrealizedPnl;
+    final long gameDay;
+    final Price price;
+    final Money unrealizedPnl;
 
-    private CommodityBookPositionMarkV1(long gameDay, Price price, Money unrealizedPnl) {
+    CommodityBookPositionMarkV1(long gameDay, Price price, Money unrealizedPnl) {
       if (gameDay < 0L) {
         throw new IllegalArgumentException("commodity position mark day is invalid");
       }
@@ -11621,17 +4718,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品 book 中的公开持仓投影。 */
   public static final class CommodityBookPositionV1 {
-    private final String accountId;
-    private final CommodityCashContractViewV1 contract;
-    private final CommodityPositionSideV1 side;
-    private final Quantity quantity;
-    private final Price entryPrice;
-    private final long openedGameDay;
-    private final Money initialMargin;
-    private final Money maintenanceMargin;
-    private final CommodityBookPositionMarkV1 lastMark;
+    final String accountId;
+    final CommodityCashContractViewV1 contract;
+    final CommodityPositionSideV1 side;
+    final Quantity quantity;
+    final Price entryPrice;
+    final long openedGameDay;
+    final Money initialMargin;
+    final Money maintenanceMargin;
+    final CommodityBookPositionMarkV1 lastMark;
 
-    private CommodityBookPositionV1(
+    CommodityBookPositionV1(
         String accountId,
         CommodityCashContractViewV1 contract,
         CommodityPositionSideV1 side,
@@ -11706,11 +4803,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品 book 中的公开 mark 投影。 */
   public static final class CommodityBookMarkV1 {
-    private final String contractInstrumentId;
-    private final long gameDay;
-    private final Price price;
+    final String contractInstrumentId;
+    final long gameDay;
+    final Price price;
 
-    private CommodityBookMarkV1(String contractInstrumentId, long gameDay, Price price) {
+    CommodityBookMarkV1(String contractInstrumentId, long gameDay, Price price) {
       this.contractInstrumentId =
           requireVisibleIdentifierValue(
               contractInstrumentId, "contractInstrumentId", 160, "commodity book mark");
@@ -11739,12 +4836,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 商品 book 的只读公开视图，不包含内部 intent/command/policy/source hash。 */
   public static final class CommodityBookViewV1 {
-    private final ObservationV1 observation;
-    private final List<CommodityBookPositionV1> positions;
-    private final List<CommodityExpirySettlementV1> expiries;
-    private final List<CommodityBookMarkV1> marks;
+    final ObservationV1 observation;
+    final List<CommodityBookPositionV1> positions;
+    final List<CommodityExpirySettlementV1> expiries;
+    final List<CommodityBookMarkV1> marks;
 
-    private CommodityBookViewV1(
+    CommodityBookViewV1(
         ObservationV1 observation,
         List<CommodityBookPositionV1> positions,
         List<CommodityExpirySettlementV1> expiries,
@@ -11794,15 +4891,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 强类型影子保证金容量修改结果。 */
   public static final class MarginCapacityMutationResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String accountId;
-    private final MarginCapacityMutationStatusV1 resultStatus;
-    private final MarginCapacityEntryV1 entry;
-    private final Money totalHeld;
-    private final String journalStateHash;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String accountId;
+    final MarginCapacityMutationStatusV1 resultStatus;
+    final MarginCapacityEntryV1 entry;
+    final Money totalHeld;
+    final String journalStateHash;
 
-    private MarginCapacityMutationResultV1(
+    MarginCapacityMutationResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String accountId,
@@ -11871,13 +4968,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 一笔外部钱包账本交易的强类型提交结果。 */
   public static final class LedgerCommitResultV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String transactionId;
-    private final boolean replayed;
-    private final long cashMinorUnits;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String transactionId;
+    final boolean replayed;
+    final long cashMinorUnits;
 
-    private LedgerCommitResultV1(
+    LedgerCommitResultV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String transactionId,
@@ -11922,28 +5019,28 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不依赖原命令内存的持久化终止回执只读视图；账本交易为 Rust ABI 输出的 typed 值。 */
   public static final class TerminationReceiptViewV1 {
-    private final ObservationV1 observation;
-    private final String transactionId;
-    private final String auditBatchIdentityHash;
-    private final LedgerTransaction ledgerTransaction;
-    private final long settledQuantity;
-    private final Price referencePrice;
-    private final Money grossNotional;
-    private final Money explicitHaircut;
-    private final Money grossCashflow;
-    private final Money carryingAmount;
-    private final Money terminationFee;
-    private final Money netCashflow;
-    private final Money cashIncrease;
-    private final Money cashDecrease;
-    private final Money debtIncrease;
-    private final Money realizedPnl;
-    private final long beforePositionVersion;
-    private final String beforePositionHash;
-    private final long afterPositionVersion;
-    private final String afterPositionHash;
+    final ObservationV1 observation;
+    final String transactionId;
+    final String auditBatchIdentityHash;
+    final LedgerTransaction ledgerTransaction;
+    final long settledQuantity;
+    final Price referencePrice;
+    final Money grossNotional;
+    final Money explicitHaircut;
+    final Money grossCashflow;
+    final Money carryingAmount;
+    final Money terminationFee;
+    final Money netCashflow;
+    final Money cashIncrease;
+    final Money cashDecrease;
+    final Money debtIncrease;
+    final Money realizedPnl;
+    final long beforePositionVersion;
+    final String beforePositionHash;
+    final long afterPositionVersion;
+    final String afterPositionHash;
 
-    private TerminationReceiptViewV1(
+    TerminationReceiptViewV1(
         ObservationV1 observation,
         String transactionId,
         String auditBatchIdentityHash,
@@ -12071,29 +5168,29 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 一笔 NPC 现金终止结算的强类型回执；账本交易直接来自 Rust typed 投影。 */
   public static final class TerminationSettlementReceiptV1 {
-    private final MutationStatusV1 status;
-    private final ObservationV1 observation;
-    private final String transactionId;
-    private final LedgerTransaction ledgerTransaction;
-    private final boolean replayed;
-    private final long settledQuantity;
-    private final Price referencePrice;
-    private final Money grossNotional;
-    private final Money explicitHaircut;
-    private final Money grossCashflow;
-    private final Money carryingAmount;
-    private final Money terminationFee;
-    private final Money netCashflow;
-    private final Money cashIncrease;
-    private final Money cashDecrease;
-    private final Money debtIncrease;
-    private final Money realizedPnl;
-    private final Long beforePositionVersion;
-    private final String beforePositionHash;
-    private final Long afterPositionVersion;
-    private final String afterPositionHash;
+    final MutationStatusV1 status;
+    final ObservationV1 observation;
+    final String transactionId;
+    final LedgerTransaction ledgerTransaction;
+    final boolean replayed;
+    final long settledQuantity;
+    final Price referencePrice;
+    final Money grossNotional;
+    final Money explicitHaircut;
+    final Money grossCashflow;
+    final Money carryingAmount;
+    final Money terminationFee;
+    final Money netCashflow;
+    final Money cashIncrease;
+    final Money cashDecrease;
+    final Money debtIncrease;
+    final Money realizedPnl;
+    final Long beforePositionVersion;
+    final String beforePositionHash;
+    final Long afterPositionVersion;
+    final String afterPositionHash;
 
-    private TerminationSettlementReceiptV1(
+    TerminationSettlementReceiptV1(
         MutationStatusV1 status,
         ObservationV1 observation,
         String transactionId,
@@ -12259,13 +5356,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** ABI132 公开事件事实写入结果。 */
   public static final class PublicEventRecordResultV1 {
-    private final ObservationV1 observation;
-    private final String outcome;
-    private final String sourceHash;
-    private final long eventCount;
-    private final String publicEventsStateHash;
+    final ObservationV1 observation;
+    final String outcome;
+    final String sourceHash;
+    final long eventCount;
+    final String publicEventsStateHash;
 
-    private PublicEventRecordResultV1(
+    PublicEventRecordResultV1(
         ObservationV1 observation,
         String outcome,
         String sourceHash,
@@ -12304,13 +5401,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** ABI133 当前与前一游戏日公开事件窗口。 */
   public static final class PublicEventsReadResultV1 {
-    private final ObservationV1 observation;
-    private final long currentDay;
-    private final List<PublicEventFactV1> events;
-    private final long eventCount;
-    private final String publicEventsStateHash;
+    final ObservationV1 observation;
+    final long currentDay;
+    final List<PublicEventFactV1> events;
+    final long eventCount;
+    final String publicEventsStateHash;
 
-    private PublicEventsReadResultV1(
+    PublicEventsReadResultV1(
         ObservationV1 observation,
         long currentDay,
         List<PublicEventFactV1> events,
@@ -12351,17 +5448,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 已从 Rust committed 状态还原的一条公开事件事实。 */
   public static final class PublicEventFactV1 {
-    private final String sourceHash;
-    private final long gameDay;
-    private final String eventType;
-    private final String eventId;
-    private final String stage;
-    private final String marketId;
-    private final String factionId;
-    private final List<String> relatedCommodityIds;
-    private final List<PublicPriceUpdateFactV1> priceUpdates;
+    final String sourceHash;
+    final long gameDay;
+    final String eventType;
+    final String eventId;
+    final String stage;
+    final String marketId;
+    final String factionId;
+    final List<String> relatedCommodityIds;
+    final List<PublicPriceUpdateFactV1> priceUpdates;
 
-    private PublicEventFactV1(
+    PublicEventFactV1(
         String sourceHash,
         long gameDay,
         String eventType,
@@ -12430,17 +5527,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 公开事件中持久化的单条价格更新事实。 */
   public static final class PublicPriceUpdateFactV1 {
-    private final String sourceHash;
-    private final String marketId;
-    private final String commodityId;
-    private final String state;
-    private final OptionalLong supplyPriceRaw;
-    private final OptionalLong demandPriceRaw;
-    private final OptionalLong demandRaw;
-    private final OptionalLong availableRaw;
-    private final long timestamp;
+    final String sourceHash;
+    final String marketId;
+    final String commodityId;
+    final String state;
+    final OptionalLong supplyPriceRaw;
+    final OptionalLong demandPriceRaw;
+    final OptionalLong demandRaw;
+    final OptionalLong availableRaw;
+    final long timestamp;
 
-    private PublicPriceUpdateFactV1(
+    PublicPriceUpdateFactV1(
         String sourceHash,
         String marketId,
         String commodityId,
@@ -12512,12 +5609,12 @@ public final class LiveRuntimeDomainAdapterV1
 
     /** 推进前后的市场游标。 */
     public static final class PositionV1 {
-      private final long dayId;
-      private final long localTick;
-      private final long ledgerTick;
-      private final boolean closed;
+      final long dayId;
+      final long localTick;
+      final long ledgerTick;
+      final boolean closed;
 
-      private PositionV1(long dayId, long localTick, long ledgerTick, boolean closed) {
+      PositionV1(long dayId, long localTick, long ledgerTick, boolean closed) {
         if (dayId < 0L || localTick < 0L || ledgerTick < 0L) {
           throw new IllegalArgumentException("market position counters must be non-negative");
         }
@@ -12546,13 +5643,13 @@ public final class LiveRuntimeDomainAdapterV1
 
     /** 单个已执行市场 tick 的成交与过期回执。 */
     public static final class TickV1 {
-      private final long dayId;
-      private final long localTick;
-      private final long ledgerTick;
-      private final List<String> fillIds;
-      private final List<String> expiredOrderIds;
+      final long dayId;
+      final long localTick;
+      final long ledgerTick;
+      final List<String> fillIds;
+      final List<String> expiredOrderIds;
 
-      private TickV1(
+      TickV1(
           long dayId,
           long localTick,
           long ledgerTick,
@@ -12590,21 +5687,21 @@ public final class LiveRuntimeDomainAdapterV1
       }
     }
 
-    private final ObservationV1 observation;
-    private final StatusV1 status;
-    private final String requestId;
-    private final PositionV1 from;
-    private final PositionV1 to;
-    private final List<TickV1> ticks;
-    private final List<Long> closedDays;
-    private final Long fundServiceAfterTick;
-    private final Long fundServiceAfterDay;
-    private final Long dividendServiceAfterDay;
-    private final String rejectionReasonCode;
-    private final String rejectionDiagnosticCode;
-    private final String rejectionDiagnostic;
+    final ObservationV1 observation;
+    final StatusV1 status;
+    final String requestId;
+    final PositionV1 from;
+    final PositionV1 to;
+    final List<TickV1> ticks;
+    final List<Long> closedDays;
+    final Long fundServiceAfterTick;
+    final Long fundServiceAfterDay;
+    final Long dividendServiceAfterDay;
+    final String rejectionReasonCode;
+    final String rejectionDiagnosticCode;
+    final String rejectionDiagnostic;
 
-    private AdvanceMarketSessionResultV1(
+    AdvanceMarketSessionResultV1(
         ObservationV1 observation,
         StatusV1 status,
         String requestId,
@@ -12637,7 +5734,7 @@ public final class LiveRuntimeDomainAdapterV1
       this.rejectionDiagnostic = rejectionDiagnostic;
     }
 
-    private static AdvanceMarketSessionResultV1 rejected(
+    static AdvanceMarketSessionResultV1 rejected(
         ObservationV1 observation,
         String requestId,
         String reasonCode,
@@ -12732,25 +5829,25 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** ABI118 终止工作流的信封级变更状态。 */
   public static final class HostRuntimeSnapshotResultV1 {
-    private final ObservationV1 observation;
-    private final String revisionKey;
-    private final byte[] campaignStartConfigurationSnapshot;
-    private final String marketStateHash;
-    private final Map<String, FillStagedCommitMarketStateV1> markets;
-    private final FillStagedCommitMarketStateV1 primary;
-    private final Map<String, Price> previousCleanMarks;
-    private final Map<String, List<Price>> recentCleanMarks;
-    private final CashTradingAccountReadViewV1 account;
-    private final CashTradingOrderReadViewV1 orders;
-    private final RiskReadResultV1 risk;
-    private final long positionValueMinorUnits;
-    private final long availableToWithdrawMinorUnits;
-    private final List<CompanyLifecycleStateV1> companyStates;
-    private final Map<String, CompanyLifecycleStateV1> companiesByInstrument;
-    private final Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive;
-    private final Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger;
+    final ObservationV1 observation;
+    final String revisionKey;
+    final byte[] campaignStartConfigurationSnapshot;
+    final String marketStateHash;
+    final Map<String, FillStagedCommitMarketStateV1> markets;
+    final FillStagedCommitMarketStateV1 primary;
+    final Map<String, Price> previousCleanMarks;
+    final Map<String, List<Price>> recentCleanMarks;
+    final CashTradingAccountReadViewV1 account;
+    final CashTradingOrderReadViewV1 orders;
+    final RiskReadResultV1 risk;
+    final long positionValueMinorUnits;
+    final long availableToWithdrawMinorUnits;
+    final List<CompanyLifecycleStateV1> companyStates;
+    final Map<String, CompanyLifecycleStateV1> companiesByInstrument;
+    final Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive;
+    final Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger;
 
-    private HostRuntimeSnapshotResultV1(
+    HostRuntimeSnapshotResultV1(
         ObservationV1 observation,
         String revisionKey,
         byte[] campaignStartConfigurationSnapshot,
@@ -12879,10 +5976,10 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** ABI124 单页价格历史结果。 */
   public static final class HostRuntimePriceHistoryResultV1 {
-    private final ObservationV1 observation;
-    private final List<CommittedPriceSampleV1> samples;
+    final ObservationV1 observation;
+    final List<CommittedPriceSampleV1> samples;
 
-    private HostRuntimePriceHistoryResultV1(
+    HostRuntimePriceHistoryResultV1(
         ObservationV1 observation, List<CommittedPriceSampleV1> samples) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.samples =
@@ -12899,31 +5996,31 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static final class HostMarketLaneV1 {
-    private final String instrumentId;
-    private final FillStagedCommitMarketStateV1 state;
+  static final class HostMarketLaneV1 {
+    final String instrumentId;
+    final FillStagedCommitMarketStateV1 state;
 
-    private HostMarketLaneV1(String instrumentId, FillStagedCommitMarketStateV1 state) {
+    HostMarketLaneV1(String instrumentId, FillStagedCommitMarketStateV1 state) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
       this.state = Objects.requireNonNull(state, "state");
     }
 
-    private String instrumentId() {
+    String instrumentId() {
       return instrumentId;
     }
 
-    private FillStagedCommitMarketStateV1 state() {
+    FillStagedCommitMarketStateV1 state() {
       return state;
     }
   }
 
-  private static final class ParsedCompanyProjection {
-    private final List<CompanyLifecycleStateV1> states;
-    private final Map<String, CompanyLifecycleStateV1> byInstrument;
-    private final Optional<CompanyNewsArchiveSnapshotV1> newsArchive;
-    private final Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger;
+  static final class ParsedCompanyProjection {
+    final List<CompanyLifecycleStateV1> states;
+    final Map<String, CompanyLifecycleStateV1> byInstrument;
+    final Optional<CompanyNewsArchiveSnapshotV1> newsArchive;
+    final Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger;
 
-    private ParsedCompanyProjection(
+    ParsedCompanyProjection(
         List<CompanyLifecycleStateV1> states,
         Map<String, CompanyLifecycleStateV1> byInstrument,
         Optional<CompanyNewsArchiveSnapshotV1> newsArchive,
@@ -12934,52 +6031,52 @@ public final class LiveRuntimeDomainAdapterV1
       this.industryLedger = industryLedger;
     }
 
-    private List<CompanyLifecycleStateV1> states() {
+    List<CompanyLifecycleStateV1> states() {
       return states;
     }
 
-    private Map<String, CompanyLifecycleStateV1> byInstrument() {
+    Map<String, CompanyLifecycleStateV1> byInstrument() {
       return byInstrument;
     }
 
-    private Optional<CompanyNewsArchiveSnapshotV1> newsArchive() {
+    Optional<CompanyNewsArchiveSnapshotV1> newsArchive() {
       return newsArchive;
     }
 
-    private Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger() {
+    Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger() {
       return industryLedger;
     }
   }
 
-  private static final class ParsedCompanyState {
-    private final String instrumentId;
-    private final CompanyLifecycleStateV1 state;
+  static final class ParsedCompanyState {
+    final String instrumentId;
+    final CompanyLifecycleStateV1 state;
 
-    private ParsedCompanyState(String instrumentId, CompanyLifecycleStateV1 state) {
+    ParsedCompanyState(String instrumentId, CompanyLifecycleStateV1 state) {
       this.instrumentId = instrumentId;
       this.state = state;
     }
 
-    private String instrumentId() {
+    String instrumentId() {
       return instrumentId;
     }
 
-    private CompanyLifecycleStateV1 state() {
+    CompanyLifecycleStateV1 state() {
       return state;
     }
   }
 
   /** 公司生命周期命令结果；快照字段由生成 typed 表直接映射，不保留动态 JSON。 */
   public static final class CompanyLifecycleCommandResultV1 {
-    private final ObservationV1 observation;
-    private final String status;
-    private final String reasonCode;
-    private final List<String> eventKeys;
-    private final CompanyLifecycleSnapshotV1 snapshot;
-    private final String snapshotStateHash;
-    private final Long candidateId;
+    final ObservationV1 observation;
+    final String status;
+    final String reasonCode;
+    final List<String> eventKeys;
+    final CompanyLifecycleSnapshotV1 snapshot;
+    final String snapshotStateHash;
+    final Long candidateId;
 
-    private CompanyLifecycleCommandResultV1(
+    CompanyLifecycleCommandResultV1(
         ObservationV1 observation,
         String status,
         String reasonCode,
@@ -13028,11 +6125,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 公司生命周期 typed 快照读取结果；snapshot 与 stateHash 来自同一 Rust 响应。 */
   public static final class CompanyLifecycleSnapshotResultV1 {
-    private final ObservationV1 observation;
-    private final CompanyLifecycleSnapshotV1 snapshot;
-    private final String stateHash;
+    final ObservationV1 observation;
+    final CompanyLifecycleSnapshotV1 snapshot;
+    final String stateHash;
 
-    private CompanyLifecycleSnapshotResultV1(
+    CompanyLifecycleSnapshotResultV1(
         ObservationV1 observation, CompanyLifecycleSnapshotV1 snapshot, String stateHash) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
@@ -13055,11 +6152,11 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** ABI120 单 key committed snapshot 导出结果。 */
   public static final class CommittedSnapshotExportResultV1 {
-    private final ObservationV1 observation;
-    private final byte[] snapshotEnvelope;
-    private final CommittedSnapshotMetadataV1 metadata;
+    final ObservationV1 observation;
+    final byte[] snapshotEnvelope;
+    final CommittedSnapshotMetadataV1 metadata;
 
-    private CommittedSnapshotExportResultV1(
+    CommittedSnapshotExportResultV1(
         ObservationV1 observation, byte[] snapshotEnvelope, CommittedSnapshotMetadataV1 metadata) {
       this.observation = Objects.requireNonNull(observation, "observation");
       Objects.requireNonNull(snapshotEnvelope, "snapshotEnvelope");
@@ -13123,20 +6220,20 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static final class CommittedSnapshotMetadataV1 {
-    private final String snapshotKey;
-    private final String buildId;
-    private final int stateSchemaVersion;
-    private final int envelopeSchemaVersion;
-    private final String committedStateHash;
-    private final long sequence;
-    private final long stateLen;
-    private final long compressedLen;
-    private final long envelopeLen;
-    private final String stateSha256;
-    private final String compressedSha256;
+  static final class CommittedSnapshotMetadataV1 {
+    final String snapshotKey;
+    final String buildId;
+    final int stateSchemaVersion;
+    final int envelopeSchemaVersion;
+    final String committedStateHash;
+    final long sequence;
+    final long stateLen;
+    final long compressedLen;
+    final long envelopeLen;
+    final String stateSha256;
+    final String compressedSha256;
 
-    private CommittedSnapshotMetadataV1(
+    CommittedSnapshotMetadataV1(
         String snapshotKey,
         String buildId,
         int stateSchemaVersion,
@@ -13164,13 +6261,13 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个账户的不可变现金投影。 */
   public static final class CashViewV1 {
-    private final long freeMinorUnits;
-    private final long reservedMinorUnits;
-    private final long totalMinorUnits;
-    private final long ledgerVersion;
-    private final String ledgerHash;
+    final long freeMinorUnits;
+    final long reservedMinorUnits;
+    final long totalMinorUnits;
+    final long ledgerVersion;
+    final String ledgerHash;
 
-    private CashViewV1(
+    CashViewV1(
         long freeMinorUnits,
         long reservedMinorUnits,
         long totalMinorUnits,
@@ -13211,13 +6308,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变聚合持仓视图。 */
   public static final class PositionViewV1 {
-    private final String instrumentId;
-    private final Quantity quantity;
-    private final long costMinorUnits;
-    private final long lotCount;
+    final String instrumentId;
+    final Quantity quantity;
+    final long costMinorUnits;
+    final long lotCount;
 
-    private PositionViewV1(
-        String instrumentId, Quantity quantity, long costMinorUnits, long lotCount) {
+    PositionViewV1(String instrumentId, Quantity quantity, long costMinorUnits, long lotCount) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
       this.quantity = Objects.requireNonNull(quantity, "quantity");
       this.costMinorUnits = costMinorUnits;
@@ -13247,20 +6343,20 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变窄订单摘要。 */
   public static final class OrderSummaryV1 {
-    private final String orderId;
-    private final String instrumentId;
-    private final OrderSide side;
-    private final OrderType orderType;
-    private final OrderStatus status;
-    private final Quantity requestedQuantity;
-    private final Quantity remainingQuantity;
-    private final Price limitPrice;
-    private final org.sectorbourse.contracts.order.TimeInForce timeInForce;
-    private final long version;
-    private final long globalSequenceNo;
-    private final OrderReasonCode reasonCode;
+    final String orderId;
+    final String instrumentId;
+    final OrderSide side;
+    final OrderType orderType;
+    final OrderStatus status;
+    final Quantity requestedQuantity;
+    final Quantity remainingQuantity;
+    final Price limitPrice;
+    final org.sectorbourse.contracts.order.TimeInForce timeInForce;
+    final long version;
+    final long globalSequenceNo;
+    final OrderReasonCode reasonCode;
 
-    private OrderSummaryV1(
+    OrderSummaryV1(
         String orderId,
         String instrumentId,
         OrderSide side,
@@ -13350,10 +6446,10 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变活动订单与终止订单摘要。 */
   public static final class OrdersViewV1 {
-    private final List<OrderSummaryV1> active;
-    private final List<OrderSummaryV1> terminal;
+    final List<OrderSummaryV1> active;
+    final List<OrderSummaryV1> terminal;
 
-    private OrdersViewV1(List<OrderSummaryV1> active, List<OrderSummaryV1> terminal) {
+    OrdersViewV1(List<OrderSummaryV1> active, List<OrderSummaryV1> terminal) {
       this.active =
           Collections.unmodifiableList(
               new ArrayList<OrderSummaryV1>(Objects.requireNonNull(active, "active")));
@@ -13375,19 +6471,19 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变近期成交摘要。 */
   public static final class FillSummaryV1 {
-    private final String fillId;
-    private final String orderId;
-    private final String instrumentId;
-    private final OrderSide side;
-    private final long gameDay;
-    private final long transactionTick;
-    private final Quantity quantity;
-    private final Price fillPrice;
-    private final Long feeMinorUnits;
-    private final Long realizedPnlMinorUnits;
-    private final FillPositionEffectV1 positionEffect;
+    final String fillId;
+    final String orderId;
+    final String instrumentId;
+    final OrderSide side;
+    final long gameDay;
+    final long transactionTick;
+    final Quantity quantity;
+    final Price fillPrice;
+    final Long feeMinorUnits;
+    final Long realizedPnlMinorUnits;
+    final FillPositionEffectV1 positionEffect;
 
-    private FillSummaryV1(
+    FillSummaryV1(
         String fillId,
         String orderId,
         String instrumentId,
@@ -13474,12 +6570,12 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变已实现 PnL 投影。 */
   public static final class RealizedPnlViewV1 {
-    private final boolean available;
-    private final Long valueMinorUnits;
-    private final String source;
-    private final String unavailableReason;
+    final boolean available;
+    final Long valueMinorUnits;
+    final String source;
+    final String unavailableReason;
 
-    private RealizedPnlViewV1(
+    RealizedPnlViewV1(
         boolean available, Long valueMinorUnits, String source, String unavailableReason) {
       this.available = available;
       this.valueMinorUnits = valueMinorUnits;
@@ -13510,17 +6606,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 完整且不可变的只读账户视图。 */
   public static final class ReadViewResultV1 {
-    private final ObservationV1 observation;
-    private final String accountId;
-    private final String instrumentId;
-    private final String orderId;
-    private final CashViewV1 cash;
-    private final List<PositionViewV1> positions;
-    private final OrdersViewV1 orders;
-    private final List<FillSummaryV1> recentFills;
-    private final RealizedPnlViewV1 realizedPnl;
+    final ObservationV1 observation;
+    final String accountId;
+    final String instrumentId;
+    final String orderId;
+    final CashViewV1 cash;
+    final List<PositionViewV1> positions;
+    final OrdersViewV1 orders;
+    final List<FillSummaryV1> recentFills;
+    final RealizedPnlViewV1 realizedPnl;
 
-    private ReadViewResultV1(
+    ReadViewResultV1(
         ObservationV1 observation,
         String accountId,
         String instrumentId,
@@ -13616,19 +6712,19 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 单个工具的不可变风险估值。 */
   public static final class RiskPositionViewV1 {
-    private final String instrumentId;
-    private final long signedUnits;
-    private final boolean isLong;
-    private final long riskNotionalMinorUnits;
-    private final long initialMarginMinorUnits;
-    private final long maintenanceMarginMinorUnits;
-    private final long warningMarginMinorUnits;
-    private final long liquidationMarginMinorUnits;
-    private final Price markPrice;
-    private final Long markTick;
-    private final String markEvidenceHash;
+    final String instrumentId;
+    final long signedUnits;
+    final boolean isLong;
+    final long riskNotionalMinorUnits;
+    final long initialMarginMinorUnits;
+    final long maintenanceMarginMinorUnits;
+    final long warningMarginMinorUnits;
+    final long liquidationMarginMinorUnits;
+    final Price markPrice;
+    final Long markTick;
+    final String markEvidenceHash;
 
-    private RiskPositionViewV1(
+    RiskPositionViewV1(
         String instrumentId,
         long signedUnits,
         boolean isLong,
@@ -13710,34 +6806,34 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 不可变股票风险快照。 */
   public static final class RiskSnapshotV1 {
-    private final long cashMinorUnits;
-    private final long cashFreeMinorUnits;
-    private final long cashReservedOrderMinorUnits;
-    private final long cashRestrictedShortMinorUnits;
-    private final long cashSettlementHoldbackMinorUnits;
-    private final long cashPayableReserveMinorUnits;
-    private final long loanMinorUnits;
-    private final long debtMinorUnits;
-    private final long payableMinorUnits;
-    private final long longRiskValueMinorUnits;
-    private final long shortRiskValueMinorUnits;
-    private final long grossExposureMinorUnits;
-    private final long netExposureMinorUnits;
-    private final long marginEquityMinorUnits;
-    private final long initialMarginMinorUnits;
-    private final long maintenanceMarginMinorUnits;
-    private final long warningMarginMinorUnits;
-    private final long liquidationMarginMinorUnits;
-    private final boolean explicitMarginAmounts;
-    private final long reservedMarginCapacityMinorUnits;
-    private final long availableMarginMinorUnits;
-    private final long riskBufferMinorUnits;
-    private final Long marginRatioPpm;
-    private final boolean canOpenRisk;
-    private final boolean requiresLiquidation;
-    private final List<RiskPositionViewV1> positions;
+    final long cashMinorUnits;
+    final long cashFreeMinorUnits;
+    final long cashReservedOrderMinorUnits;
+    final long cashRestrictedShortMinorUnits;
+    final long cashSettlementHoldbackMinorUnits;
+    final long cashPayableReserveMinorUnits;
+    final long loanMinorUnits;
+    final long debtMinorUnits;
+    final long payableMinorUnits;
+    final long longRiskValueMinorUnits;
+    final long shortRiskValueMinorUnits;
+    final long grossExposureMinorUnits;
+    final long netExposureMinorUnits;
+    final long marginEquityMinorUnits;
+    final long initialMarginMinorUnits;
+    final long maintenanceMarginMinorUnits;
+    final long warningMarginMinorUnits;
+    final long liquidationMarginMinorUnits;
+    final boolean explicitMarginAmounts;
+    final long reservedMarginCapacityMinorUnits;
+    final long availableMarginMinorUnits;
+    final long riskBufferMinorUnits;
+    final Long marginRatioPpm;
+    final boolean canOpenRisk;
+    final boolean requiresLiquidation;
+    final List<RiskPositionViewV1> positions;
 
-    private RiskSnapshotV1(
+    RiskSnapshotV1(
         long cashMinorUnits,
         long cashFreeMinorUnits,
         long cashReservedOrderMinorUnits,
@@ -13927,15 +7023,15 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 由 Rust READ_RISK 返回的账户风险投影原始字段。 */
   public static final class RiskAccountProjectionRawV1 {
-    private final List<String> riskPositionOrder;
-    private final List<StockBorrowPoolViewV1> borrowPools;
-    private final List<StockBorrowContractViewV1> borrowContracts;
-    private final boolean borrowDataUnavailable;
-    private final long activeRiskOrderCount;
-    private final long recalledContractCount;
-    private final long buyInRequiredContractCount;
+    final List<String> riskPositionOrder;
+    final List<StockBorrowPoolViewV1> borrowPools;
+    final List<StockBorrowContractViewV1> borrowContracts;
+    final boolean borrowDataUnavailable;
+    final long activeRiskOrderCount;
+    final long recalledContractCount;
+    final long buyInRequiredContractCount;
 
-    private RiskAccountProjectionRawV1(
+    RiskAccountProjectionRawV1(
         List<String> riskPositionOrder,
         List<StockBorrowPoolViewV1> borrowPools,
         List<StockBorrowContractViewV1> borrowContracts,
@@ -13986,17 +7082,17 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 完整且不可变的风险读取结果。 */
   public static final class RiskReadResultV1 {
-    private final ObservationV1 observation;
-    private final RiskEvaluationStatusV1 evaluationStatus;
-    private final RiskStatusV1 riskStatus;
-    private final RiskReasonCodeV1 reasonCode;
-    private final String riskPolicyId;
-    private final String riskPolicyHash;
-    private final RiskSnapshotV1 snapshot;
-    private final RiskAccountProjectionRawV1 riskAccountProjection;
-    private final List<CircuitBreakerEvidenceV1> circuitBreakers;
+    final ObservationV1 observation;
+    final RiskEvaluationStatusV1 evaluationStatus;
+    final RiskStatusV1 riskStatus;
+    final RiskReasonCodeV1 reasonCode;
+    final String riskPolicyId;
+    final String riskPolicyHash;
+    final RiskSnapshotV1 snapshot;
+    final RiskAccountProjectionRawV1 riskAccountProjection;
+    final List<CircuitBreakerEvidenceV1> circuitBreakers;
 
-    private RiskReadResultV1(
+    RiskReadResultV1(
         ObservationV1 observation,
         RiskEvaluationStatusV1 evaluationStatus,
         RiskStatusV1 riskStatus,
@@ -14072,7 +7168,7 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static boolean isLowerHex64(String value) {
+  static boolean isLowerHex64(String value) {
     if (value == null || value.length() != 64) {
       return false;
     }
@@ -14085,7 +7181,7 @@ public final class LiveRuntimeDomainAdapterV1
     return true;
   }
 
-  private static void requireLowerHex64(String value, String label) {
+  static void requireLowerHex64(String value, String label) {
     if (!isLowerHex64(value)) {
       throw new IllegalArgumentException(label + " must contain 64 lower-case hexadecimal digits");
     }

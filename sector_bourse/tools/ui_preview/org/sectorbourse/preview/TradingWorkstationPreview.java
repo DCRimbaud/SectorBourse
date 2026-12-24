@@ -196,8 +196,8 @@ public final class TradingWorkstationPreview {
       boolean showStaleInspector,
       boolean orderHistory)
       throws IOException {
-    int width = Math.round(TradingWorkstationLayoutV1.BASE_WIDTH);
-    int height = Math.round(TradingWorkstationLayoutV1.BASE_HEIGHT);
+    int width = targetWidth;
+    int height = targetHeight;
     int masterWidth = width * MASTER_SUPERSAMPLE;
     int masterHeight = height * MASTER_SUPERSAMPLE;
     BufferedImage masterImage =
@@ -211,10 +211,8 @@ public final class TradingWorkstationPreview {
             || Boolean.getBoolean("sxb.preview.hoverBrand");
     boolean hoverChart = Boolean.getBoolean("sxb.preview.chartHover");
 
-    TradingWorkstationLayoutV1.Bounds window =
-        TradingWorkstationLayoutV1.centeredWindow(width, height);
-    int insetX = Math.max(0, Math.round(window.x()));
-    int insetY = Math.max(0, Math.round(window.y()));
+    int insetX = 0;
+    int insetY = 0;
     Workspace shellWorkspace =
         workspace == Workspace.EXIT_PLAN || isCompanyMigrationWorkspace(workspace)
             ? Workspace.TRADING
@@ -223,11 +221,11 @@ public final class TradingWorkstationPreview {
     TradingWorkstationLayoutV1 layout;
     TradingWorkstationLayoutV1.Bounds inspectorBounds;
     try {
-      // 唯一母版固定为 1920x1080；其他输出尺寸只缩放这张完整渲染结果，不重新调整结构。
+      // 每个目标视口直接执行生产响应式 layout；禁止缩放 1920 母版冒充结构一致性证据。
       layout =
           TradingWorkstationLayoutV1.resolve(
-              window.width(),
-              window.height(),
+              width,
+              height,
               shellWorkspace == Workspace.ACCOUNT,
               shellWorkspace == Workspace.TRADING || shellWorkspace == Workspace.INPUT,
               shellWorkspace == Workspace.TRADING
@@ -238,7 +236,6 @@ public final class TradingWorkstationPreview {
       inspectorBounds = inspectorVisible ? layout.ticket() : null;
       Graphics2D shell = (Graphics2D) graphics.create();
       try {
-        shell.translate(window.x(), window.y());
         renderShell(
             shell,
             layout,
@@ -270,7 +267,6 @@ public final class TradingWorkstationPreview {
         baselineGraphics.scale(MASTER_SUPERSAMPLE, MASTER_SUPERSAMPLE);
         Graphics2D baselineShell = (Graphics2D) baselineGraphics.create();
         try {
-          baselineShell.translate(window.x(), window.y());
           renderShell(
               baselineShell,
               layout,
@@ -333,26 +329,14 @@ public final class TradingWorkstationPreview {
                 + String.format(java.util.Locale.ROOT, "%.4f", motion.titleAlpha()));
       }
 
-      double outputScale = Math.min(targetWidth / (double) width, targetHeight / (double) height);
-      int outputWidth = Math.max(1, (int) Math.round(width * outputScale));
-      int outputHeight = Math.max(1, (int) Math.round(height * outputScale));
-      int offsetX = (targetWidth - outputWidth) / 2;
-      int offsetY = (targetHeight - outputHeight) / 2;
       configure(targetGraphics);
-      targetGraphics.setRenderingHint(
-          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-      targetGraphics.drawImage(image, offsetX, offsetY, outputWidth, outputHeight, null);
+      targetGraphics.drawImage(image, 0, 0, null);
       System.out.println(
-          "proportional-preview master=1920x1080 target="
+          "direct-viewport-layout target="
               + targetWidth
               + "x"
               + targetHeight
-              + " drawn="
-              + outputWidth
-              + "x"
-              + outputHeight
-              + " scale="
-              + String.format(java.util.Locale.ROOT, "%.6f", outputScale));
+              + " source=shared-retained-layout");
     } finally {
       graphics.dispose();
     }

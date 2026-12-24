@@ -89,6 +89,16 @@ public final class Table extends UiNode {
   private int selectedIndex = -1;
   private int hoveredIndex = -1;
 
+  /** 只有存在行选择消费者时才属于交互控件；纯只读表格不要求动作绑定。 */
+  public boolean isInteractive() {
+    return selectionListener != null;
+  }
+
+  /** 返回该点是否命中一个可选数据行；表头、空白和越界区域不触发动作观察。 */
+  public boolean selectsRowAt(float x, float y) {
+    return selectionListener != null && rowIndexAt(x, y) >= 0;
+  }
+
   /** 创建没有行的表格；仍会测量表头。 */
   public Table(
       UiStyle style,

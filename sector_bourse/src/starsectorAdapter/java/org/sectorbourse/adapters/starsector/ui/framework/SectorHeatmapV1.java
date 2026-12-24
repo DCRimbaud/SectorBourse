@@ -34,6 +34,21 @@ public final class SectorHeatmapV1 extends UiNode {
   private int focusIndex;
   private boolean focused;
 
+  /** 无行业选择消费者时仅作装饰性热度图，不属于交互控件。 */
+  public boolean isInteractive() {
+    return listener != null;
+  }
+
+  /** 返回当前是否存在可被 Enter/Space 激活的键盘焦点 tile。 */
+  public boolean hasFocusedTile() {
+    return listener != null && focusIndex >= 0 && focusIndex < tiles.size();
+  }
+
+  /** 返回释放点是否会激活当前按下的同一 tile；取消释放不触发动作观察。 */
+  public boolean activatesAt(float x, float y) {
+    return listener != null && pressedIndex >= 0 && indexAt(x, y) == pressedIndex;
+  }
+
   /** 使用不可变 tile 列表创建热力图节点。 */
   public SectorHeatmapV1(
       UiStyle style,

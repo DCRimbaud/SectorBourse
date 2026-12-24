@@ -596,8 +596,13 @@ public final class TradingFormContentV1 {
   }
 
   private final List<BlockV1> blocks;
+  private final String dataChainSurface;
 
   public TradingFormContentV1(List<BlockV1> blocks) {
+    this(blocks, "");
+  }
+
+  private TradingFormContentV1(List<BlockV1> blocks, String dataChainSurface) {
     if (blocks == null || blocks.isEmpty()) {
       throw new IllegalArgumentException("trading form requires at least one block");
     }
@@ -606,10 +611,21 @@ public final class TradingFormContentV1 {
       copied.add(Objects.requireNonNull(block, "block"));
     }
     this.blocks = Collections.unmodifiableList(copied);
+    this.dataChainSurface = dataChainSurface == null ? "" : dataChainSurface;
   }
 
   public List<BlockV1> blocks() {
     return blocks;
+  }
+
+  /** 为共享视图的数据链绑定标注语义区域；返回共享同一不可变块的轻量副本。 */
+  public TradingFormContentV1 withDataChainSurface(String surface) {
+    return new TradingFormContentV1(blocks, surface);
+  }
+
+  /** 返回该表单在数据链契约中的稳定语义区域；空串表示由视图按动作推导。 */
+  public String dataChainSurface() {
+    return dataChainSurface;
   }
 
   public static TextBlockV1 text(TextRoleV1 role, ToneV1 tone, String text) {

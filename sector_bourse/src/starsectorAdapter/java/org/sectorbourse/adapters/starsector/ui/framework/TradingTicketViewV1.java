@@ -72,6 +72,18 @@ public final class TradingTicketViewV1 extends UiContainer {
     Content checked = Objects.requireNonNull(content, "content");
     this.width = width;
     this.height = height;
+    UiProductionDataChainV1.bindField(this, "ticket.side");
+    UiProductionDataChainV1.bindField(this, "ticket.mode");
+    UiProductionDataChainV1.bindField(this, "ticket.financing");
+    UiProductionDataChainV1.bindField(this, "ticket.leverage");
+    UiProductionDataChainV1.bindField(this, "ticket.quantity");
+    UiProductionDataChainV1.bindField(this, "ticket.price");
+    UiProductionDataChainV1.bindField(this, "ticket.execution");
+    UiProductionDataChainV1.bindField(this, "ticket.auto_batch");
+    UiProductionDataChainV1.bindField(this, "ticket.preview");
+    UiProductionDataChainV1.bindField(this, "ticket.submit.enabled");
+    UiProductionDataChainV1.bindField(this, "position.close");
+    UiProductionDataChainV1.bindField(this, "position.exit_plan");
     this.requestedCardHeight = checked.positionCardHeight;
     form =
         new TradingFormViewV1(

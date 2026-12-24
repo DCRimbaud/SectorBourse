@@ -410,13 +410,7 @@ class PreviewRuntimeParityContractTest {
 
   private static String read(String path) throws IOException {
     String source = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-    if (path.endsWith("TradingTerminalDialogPlugin.java")) {
-      String controllerPath =
-          path.replace("TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
-      source +=
-          "\n" + new String(Files.readAllBytes(Paths.get(controllerPath)), StandardCharsets.UTF_8);
-    }
-    return source;
+    return TradingTerminalSourceTestSupportV1.expand(path, source);
   }
 
   private static String methodBody(String source, String signature) {

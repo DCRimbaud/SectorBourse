@@ -79,6 +79,23 @@ public final class Tabs extends UiNode {
     return labels;
   }
 
+  /** 返回该点是否落在真实页签内容区；调用方与指针观察器共用同一命中判定。 */
+  public boolean hitsTabAt(float x, float y) {
+    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    return content.isPositive() && content.contains(x, y);
+  }
+
+  /** 返回该方向键是否会实际切换到另一个页签，避免在边界或无效键上误报动作。 */
+  public boolean willSelectionChangeForKey(int keyCode) {
+    if (keyCode == UiInputEventV1.KEY_LEFT) {
+      return selectedIndex > 0;
+    }
+    if (keyCode == UiInputEventV1.KEY_RIGHT) {
+      return selectedIndex + 1 < labels.size();
+    }
+    return false;
+  }
+
   /** 以代码方式选择页签；非法索引拒绝。 */
   public void select(int index) {
     if (index < 0 || index >= labels.size()) {

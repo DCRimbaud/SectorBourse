@@ -101,6 +101,7 @@ public final class TradingNavigationViewV1 extends UiContainer {
     }
     this.width = width;
     this.height = height;
+    UiProductionDataChainV1.bindField(this, "workspace.navigation");
     int buttonHeight = Math.max(1, Math.min(MAX_BUTTON_HEIGHT, height - VERTICAL_INSET * 2));
     UiStyle buttonStyle = UiStyle.of().height(buttonHeight).padding(4);
     List<Button> created = new ArrayList<Button>(primaryItems.size());
@@ -381,6 +382,7 @@ public final class TradingNavigationViewV1 extends UiContainer {
     button.setEnabled(item.enabled);
     button.setSelected(item.selected);
     button.setGrouped(true);
+    UiProductionDataChainV1.bindControl(button, item.id());
     if (createdById.put(item.id, button) != null) {
       throw new IllegalArgumentException("duplicate navigation id: " + item.id);
     }

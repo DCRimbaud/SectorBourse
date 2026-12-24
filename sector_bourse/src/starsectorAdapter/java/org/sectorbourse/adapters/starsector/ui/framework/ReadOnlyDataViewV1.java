@@ -47,6 +47,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   private final Button nextButton;
   private final ReadOnlyDataContentV1.PagerV1 pager;
   private final boolean portholeEnabled;
+  private final String chainSurface;
 
   public ReadOnlyDataViewV1(int width, int height, ReadOnlyDataContentV1 content) {
     this(width, height, content, false);
@@ -64,6 +65,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     this.height = height;
     this.portholeEnabled = allowPorthole;
     this.pager = checked.pager();
+    this.chainSurface = inferChainSurface(checked);
+    bindReadOnlyFields(chainSurface);
     this.actionButtons = new HashMap<String, Button>();
     if (checked.tabLabels().size() > 1) {
       tabs =
@@ -78,6 +81,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
               UiTheme.defaults().colors().mutedText(),
               checked.selectedTabIndex(),
               checked.tabListener());
+      UiProductionDataChainV1.bindControl(tabs, "@account-activity-tab");
     } else {
       tabs = null;
     }
@@ -128,6 +132,13 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
                 return true;
               });
       previousButton.setEnabled(pager.previousEnabled());
+      UiProductionDataChainV1.bindControl(
+          previousButton,
+          "orders".equals(chainSurface)
+              ? "@account-activity-previous"
+              : "account".equals(chainSurface)
+                  ? "@account-activity-previous"
+                  : "@company-news-previous");
       pagerStatus =
           new Text(
               UiStyle.of().fillWidth(true),
@@ -146,6 +157,11 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
                 return true;
               });
       nextButton.setEnabled(pager.nextEnabled());
+      UiProductionDataChainV1.bindControl(
+          nextButton,
+          "orders".equals(chainSurface)
+              ? "@account-activity-next"
+              : "account".equals(chainSurface) ? "@account-activity-next" : "@company-news-next");
       addChild(previousButton);
       addChild(pagerStatus);
       addChild(nextButton);
@@ -406,6 +422,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
             });
     button.setEnabled(action.enabled());
     button.setSelected(action.selected());
+    UiProductionDataChainV1.bindControl(
+        button, "row".equals(action.id()) ? "@order-row-select" : action.id());
     if (actionButtons.put(action.id(), button) != null) {
       throw new IllegalArgumentException("duplicate action id: " + action.id());
     }
@@ -451,6 +469,9 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
             6,
             30,
             block.selectionListener());
+    if ("orders".equals(chainSurface)) {
+      UiProductionDataChainV1.bindControl(table, "@order-row-select");
+    }
     if (!block.selectedRowId().isEmpty()) {
       table.selectRowId(block.selectedRowId());
     }
@@ -469,8 +490,68 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
               1f));
     }
     for (ReadOnlyDataContentV1.ActionV1 action : block.actions()) {
-      body.addChild(createActionButton(action, true));
+      Button button = createActionButton(action, true);
+      UiProductionDataChainV1.bindControl(button, action.id());
+      body.addChild(button);
     }
+  }
+
+  private void bindReadOnlyFields(String surface) {
+    if ("orders".equals(surface)) {
+      UiProductionDataChainV1.bindField(this, "orders.rows");
+      UiProductionDataChainV1.bindField(this, "orders.total_count");
+      UiProductionDataChainV1.bindField(this, "orders.visible_count");
+      UiProductionDataChainV1.bindField(this, "orders.selected");
+      UiProductionDataChainV1.bindField(this, "orders.history");
+      UiProductionDataChainV1.bindField(this, "orders.filter");
+    } else if ("account".equals(surface)) {
+      UiProductionDataChainV1.bindField(this, "account.summary");
+      UiProductionDataChainV1.bindField(this, "account.positions");
+      UiProductionDataChainV1.bindField(this, "account.ledger");
+      UiProductionDataChainV1.bindField(this, "account.fills");
+      UiProductionDataChainV1.bindField(this, "account.activity.rows");
+      UiProductionDataChainV1.bindField(this, "account.activity.total_count");
+      UiProductionDataChainV1.bindField(this, "account.activity.visible_count");
+      UiProductionDataChainV1.bindField(this, "account.activity.mode");
+      UiProductionDataChainV1.bindField(this, "risk.summary");
+      UiProductionDataChainV1.bindField(this, "risk.timeline");
+      UiProductionDataChainV1.bindField(this, "risk.timeline.total_count");
+      UiProductionDataChainV1.bindField(this, "risk.timeline.visible_count");
+    } else if ("market".equals(surface)) {
+      UiProductionDataChainV1.bindField(this, "market.inspector");
+      UiProductionDataChainV1.bindField(this, "watchlist.preferences");
+      UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+    } else {
+      UiProductionDataChainV1.bindField(this, "diagnostics.runtime");
+      UiProductionDataChainV1.bindField(this, "diagnostics.persistence");
+      UiProductionDataChainV1.bindField(this, "diagnostics.market_health");
+      UiProductionDataChainV1.bindField(this, "diagnostics.risk_timeline");
+    }
+  }
+
+  private static String inferChainSurface(ReadOnlyDataContentV1 content) {
+    for (ReadOnlyDataContentV1.ActionV1 action : content.toolbarActions()) {
+      if ("order-view".equals(action.id()) || "order-filter".equals(action.id())) {
+        return "orders";
+      }
+    }
+    for (ReadOnlyDataContentV1.BlockV1 block : content.blocks()) {
+      if (block instanceof ReadOnlyDataContentV1.ActionListV1) {
+        for (ReadOnlyDataContentV1.ActionV1 action :
+            ((ReadOnlyDataContentV1.ActionListV1) block).actions()) {
+          if ("market-enter-trade".equals(action.id()) || "market-watchlist".equals(action.id())) {
+            return "market";
+          }
+          if ("cancel-selected-order".equals(action.id())) {
+            return "orders";
+          }
+        }
+      }
+    }
+    if (!content.tabLabels().isEmpty()) {
+      return "account";
+    }
+    return "diagnostics";
   }
 
   private static TextRole role(ReadOnlyDataContentV1.TextRoleV1 role) {

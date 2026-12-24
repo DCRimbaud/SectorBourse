@@ -96,6 +96,8 @@ public final class NumericInputModalV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.normalPrompt = checked.prompt;
+    UiProductionDataChainV1.bindField(this, "numeric_input.state");
+    UiProductionDataChainV1.bindField(this, "numeric_input.value");
     UiTheme.Colors colors = UiTheme.defaults().colors();
 
     titleText =
@@ -118,6 +120,7 @@ public final class NumericInputModalV1 extends UiContainer {
             checked.submitted,
             checked.cancelled,
             true);
+    UiProductionDataChainV1.bindControl(input, "@numeric-input");
     promptText =
         new Text(
             UiStyle.of().fillWidth(true),
@@ -142,6 +145,7 @@ public final class NumericInputModalV1 extends UiContainer {
               input.clearText();
               return true;
             });
+    UiProductionDataChainV1.bindControl(clearButton, "@numeric-clear");
     cancelButton =
         new Button(
             UiStyle.of().height(BUTTON_HEIGHT).padding(4).fillWidth(true),
@@ -152,6 +156,7 @@ public final class NumericInputModalV1 extends UiContainer {
               checked.cancelled.run();
               return true;
             });
+    UiProductionDataChainV1.bindControl(cancelButton, "@numeric-cancel");
     confirmButton =
         new Button(
             UiStyle.of().height(BUTTON_HEIGHT).padding(4).fillWidth(true),
@@ -163,6 +168,7 @@ public final class NumericInputModalV1 extends UiContainer {
               checked.submitted.accept(input.text());
               return true;
             });
+    UiProductionDataChainV1.bindControl(confirmButton, "@numeric-confirm");
     addChild(titleText);
     addChild(input);
     addChild(promptText);

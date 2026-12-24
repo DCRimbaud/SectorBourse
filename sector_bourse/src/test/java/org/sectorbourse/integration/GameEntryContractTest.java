@@ -2206,8 +2206,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("openCompactInspector()"));
     assertTrue(dialog.contains("workstationShowInspector"));
     assertTrue(preview.contains("\"drawer-closed\".equalsIgnoreCase(args[4])"));
-    assertTrue(preview.contains("TradingWorkstationLayoutV1.BASE_WIDTH"));
-    assertTrue(preview.contains("master=1920x1080"));
+    assertTrue(preview.contains("direct-viewport-layout target="));
+    assertTrue(preview.contains("TradingWorkstationLayoutV1.resolve("));
     assertTrue(preview.contains("if (inspectorVisible && inspectorBounds != null)"));
   }
 
@@ -2799,7 +2799,7 @@ class GameEntryContractTest {
         root.contains("event.kind() == UiInputEventV1.Kind.POINTER_UP && pointerCapture != null"));
     assertTrue(root.contains("pointerCapture = null;"));
     assertFalse(root.contains("releasedCapture.notifyPointerCaptureCancelled()"));
-    assertFalse(root.contains("primaryButtonDown"));
+    assertFalse(root.contains("if (!event.primaryButtonDown())"));
   }
 
   @Test
@@ -2819,7 +2819,7 @@ class GameEntryContractTest {
     assertTrue(dispatcher.contains("event.consume();"));
     assertFalse(dispatcher.replaceAll("\\s+", " ").contains("event.consume(); return;"));
     assertTrue(dialog.contains("if (event.isMouseMoveEvent())"));
-    assertTrue(dialog.contains("private boolean modalOverlayOpen()"));
+    assertTrue(dialog.contains("boolean modalOverlayOpen()"));
     assertTrue(dialog.contains("boolean modalInputActiveAtStart = modalOverlayOpen();"));
     assertTrue(dialog.contains("if (entryTitleMotionActive() || modalOverlayOpen())"));
   }
@@ -2840,7 +2840,7 @@ class GameEntryContractTest {
     assertTrue(scroll.contains("boolean shift = chartShiftDown(event)"));
     assertTrue(scroll.contains("if (control)"));
     assertTrue(scroll.contains("} else if (shift) {"));
-    assertTrue(scroll.contains("chartPriceViewport.zoomAt("));
+    assertTrue(scroll.replaceAll("\\s+", "").contains("chartPriceViewport.zoomAt("));
     assertFalse(scroll.contains("!event.isCtrlDown()"));
     assertFalse(dialog.contains("handleChartNavigationKey("));
     assertTrue(dialog.contains("Ctrl+wheel"));
@@ -4367,7 +4367,9 @@ class GameEntryContractTest {
     String line = source.substring(lineStart, markerIndex).trim();
     return line.startsWith("private ")
         || line.startsWith("protected ")
-        || line.startsWith("public ");
+        || line.startsWith("public ")
+        || line.matches(
+            "(?:abstract\\s+)?(?:static\\s+)?(?:final\\s+)?[A-Za-z_][A-Za-z0-9_<>, ?.\\[\\]]*");
   }
 
   private static boolean hasExplicitActionToken(String action) {
@@ -4449,7 +4451,8 @@ class GameEntryContractTest {
     String panelOutline = methodBody(dialog, "private void drawWorkstationPanelOutline(");
 
     assertTrue(dialog.contains("TradingWorkstationLayoutV1.centeredWindow("));
-    assertTrue(preview.contains("TradingWorkstationLayoutV1.centeredWindow("));
+    assertTrue(preview.contains("TradingWorkstationLayoutV1.resolve("));
+    assertFalse(preview.contains("proportional-preview master=1920x1080"));
     assertFalse(preview.contains("SCREEN_INSET_RATIO"));
     assertTrue(renderBelow.contains("drawRoundedLocalOutline("));
     assertTrue(renderBelow.contains("drawWorkstationPanelOutline("));
@@ -4852,15 +4855,6 @@ class GameEntryContractTest {
   private static String read(String relativePath) throws IOException {
     String source =
         new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
-    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
-      String controllerPath =
-          relativePath.replace(
-              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
-      source +=
-          "\n"
-              + new String(
-                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
-    }
-    return source;
+    return TradingTerminalSourceTestSupportV1.expand(relativePath, source);
   }
 }

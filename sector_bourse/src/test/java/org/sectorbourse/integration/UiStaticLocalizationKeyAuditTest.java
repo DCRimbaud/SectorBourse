@@ -49,10 +49,10 @@ class UiStaticLocalizationKeyAuditTest {
             "adapters",
             "starsector",
             "ui");
+    String dialogPath = uiRoot.resolve("TradingTerminalDialogPlugin.java").toString();
     String source =
-        read(uiRoot.resolve("TradingTerminalDialogPlugin.java"))
-            + "\n"
-            + read(uiRoot.resolve("TradingTerminalSessionController.java"));
+        TradingTerminalSourceTestSupportV1.expand(
+            dialogPath, read(uiRoot.resolve("TradingTerminalDialogPlugin.java")));
     Matcher matcher = STATIC_KEY.matcher(source);
     Set<String> keys = new TreeSet<String>();
     while (matcher.find()) {

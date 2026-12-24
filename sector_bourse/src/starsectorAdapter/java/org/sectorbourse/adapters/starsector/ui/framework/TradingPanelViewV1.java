@@ -46,6 +46,7 @@ public final class TradingPanelViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.paintFrameAccents = paintFrameAccents;
+    bindSurfaceFields(content);
     form =
         new TradingFormViewV1(
             content,
@@ -132,6 +133,75 @@ public final class TradingPanelViewV1 extends UiContainer {
 
   public List<UiNode> focusTargets() {
     return focusTargets;
+  }
+
+  private void bindSurfaceFields(TradingFormContentV1 content) {
+    if ("company".equals(content.dataChainSurface())) {
+      UiProductionDataChainV1.bindField(this, "company.research.content");
+      UiProductionDataChainV1.bindField(this, "company_migration.state");
+      UiProductionDataChainV1.bindField(this, "company_migration.action");
+      UiProductionDataChainV1.bindField(this, "diagnostics.runtime");
+      UiProductionDataChainV1.bindField(this, "dividends.announcements");
+      UiProductionDataChainV1.bindField(this, "dividends.claims");
+      UiProductionDataChainV1.bindField(this, "dividends.payments");
+      UiProductionDataChainV1.bindField(this, "dividends.pending");
+      return;
+    }
+    boolean exitPlan = containsAction(content, "exit-plan-apply");
+    boolean orders = containsAction(content, "cancel-selected-order");
+    if (exitPlan) {
+      UiProductionDataChainV1.bindField(this, "exit_plan.modal");
+      UiProductionDataChainV1.bindField(this, "exit_plan.mode");
+      UiProductionDataChainV1.bindField(this, "exit_plan.basis");
+      UiProductionDataChainV1.bindField(this, "exit_plan.price");
+      UiProductionDataChainV1.bindField(this, "exit_plan.percent");
+      UiProductionDataChainV1.bindField(this, "exit_plan.distance");
+      UiProductionDataChainV1.bindField(this, "exit_plan.ratio");
+      UiProductionDataChainV1.bindField(this, "exit_plan.tif");
+      UiProductionDataChainV1.bindField(this, "exit_plan.summary");
+      UiProductionDataChainV1.bindField(this, "exit_plan.apply");
+    } else if (orders) {
+      UiProductionDataChainV1.bindField(this, "orders.selected");
+      UiProductionDataChainV1.bindField(this, "orders.rows");
+    } else if (containsAction(content, "wallet-deposit-submit")) {
+      UiProductionDataChainV1.bindField(this, "account.wallet");
+    } else {
+      UiProductionDataChainV1.bindField(this, "diagnostics.runtime");
+      UiProductionDataChainV1.bindField(this, "company_migration.state");
+      UiProductionDataChainV1.bindField(this, "company_migration.action");
+    }
+  }
+
+  private static boolean containsAction(TradingFormContentV1 content, String id) {
+    for (TradingFormContentV1.BlockV1 block : content.blocks()) {
+      if (containsAction(block, id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsAction(TradingFormContentV1.BlockV1 block, String id) {
+    if (block instanceof TradingFormContentV1.GroupBlockV1) {
+      for (TradingFormContentV1.BlockV1 child :
+          ((TradingFormContentV1.GroupBlockV1) block).blocks()) {
+        if (containsAction(child, id)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (!(block instanceof TradingFormContentV1.RowBlockV1)) {
+      return false;
+    }
+    for (TradingFormContentV1.CellV1 cell : ((TradingFormContentV1.RowBlockV1) block).cells()) {
+      if (cell.kind() == TradingFormContentV1.CellKindV1.BUTTON
+          && cell.action() != null
+          && id.equals(cell.action().id())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override

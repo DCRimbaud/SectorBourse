@@ -17,6 +17,20 @@ import java.util.Objects;
 import java.util.Set;
 import org.sectorbourse.ui.PriceChartCalculationTransportV1;
 import org.sectorbourse.ui.PriceChartProjectionTransportV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.OperationResultHigh;
+import sxb.protocol.OperationResultHighUnion;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartRequestV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartResultV1T;
+import sxb.protocol.SxbOptionalLongV1T;
+import sxb.protocol.SxbOptionalPriceChartCalculationsAxisCandleRequestV1T;
+import sxb.protocol.SxbPriceChartCalculationsAxisModelTickViewV1T;
+import sxb.protocol.SxbPriceChartCalculationsAxisTickViewV1T;
+import sxb.protocol.SxbPriceChartCalculationsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1T;
 
 /** 离线预览专用 ABI135/136 图表计算夹具入口。 */
 final class PriceChartPreviewTransportV1 {
@@ -33,8 +47,228 @@ final class PriceChartPreviewTransportV1 {
 
   /** 把预览夹具注入主源码集的无状态传输端口。 */
   static void install() {
-    PriceChartCalculationTransportV1.bind(PriceChartPreviewTransportV1::calculateJson);
-    PriceChartProjectionTransportV1.bind(PriceChartProjectionPreviewTransportV1::calculateJson);
+    PriceChartCalculationTransportV1.bind(PriceChartPreviewTransportV1::calculate);
+    PriceChartProjectionTransportV1.bind(PriceChartProjectionPreviewTransportV1::calculate);
+  }
+
+  /** 将生成 typed 请求转换为冻结的离线向量执行并重建 typed 结果。 */
+  static ResponseEnvelopeV1T calculate(SxbOp135CalculatePriceChartRequestV1T request) {
+    return toEnvelope(calculateJson(toJson(request)));
+  }
+
+  private static String toJson(SxbOp135CalculatePriceChartRequestV1T request) {
+    int tag = request.getTag();
+    StringBuilder output = new StringBuilder();
+    switch (tag) {
+      case SxbPriceChartCalculationsRequestV1KindV1.MovingAverage:
+        output.append("{\"operation\":\"MOVING_AVERAGE\",\"values\":");
+        appendOptionalLongRequests(output, request.getValues());
+        output.append(",\"period\":").append(request.getPeriod()).append('}');
+        return output.toString();
+      case SxbPriceChartCalculationsRequestV1KindV1.Macd:
+        output.append("{\"operation\":\"MACD\",\"closes\":");
+        appendOptionalLongRequests(output, request.getCloses());
+        return output.append('}').toString();
+      case SxbPriceChartCalculationsRequestV1KindV1.Kdj:
+        output.append("{\"operation\":\"KDJ\",\"closes\":");
+        appendOptionalLongRequests(output, request.getCloses());
+        return output.append('}').toString();
+      case SxbPriceChartCalculationsRequestV1KindV1.AxisNiceStep:
+        return axisJson("AXIS_NICE_STEP", request);
+      case SxbPriceChartCalculationsRequestV1KindV1.AxisTicks:
+        return axisJson("AXIS_TICKS", request);
+      case SxbPriceChartCalculationsRequestV1KindV1.AxisModel:
+        output.append("{\"operation\":\"AXIS_MODEL\",\"candles\":[");
+        SxbOptionalPriceChartCalculationsAxisCandleRequestV1T[] candles = request.getCandles();
+        if (candles == null) {
+          throw new IllegalArgumentException("axis model candles are missing");
+        }
+        for (int index = 0; index < candles.length; index++) {
+          if (index > 0) {
+            output.append(',');
+          }
+          SxbOptionalPriceChartCalculationsAxisCandleRequestV1T encoded = candles[index];
+          if (encoded == null || !encoded.getHasValue() || encoded.getValue() == null) {
+            output.append("null");
+          } else {
+            output
+                .append("{\"dayId\":")
+                .append(encoded.getValue().getDayId())
+                .append(",\"tick\":")
+                .append(encoded.getValue().getTick())
+                .append('}');
+          }
+        }
+        return output
+            .append("],\"startIndex\":")
+            .append(request.getStartIndex())
+            .append(",\"endExclusive\":")
+            .append(request.getEndExclusive())
+            .append(",\"maximumTicks\":")
+            .append(request.getMaximumTicks())
+            .append('}')
+            .toString();
+      default:
+        throw new IllegalArgumentException("unsupported price chart calculation tag: " + tag);
+    }
+  }
+
+  private static String axisJson(String operation, SxbOp135CalculatePriceChartRequestV1T request) {
+    return "{\"operation\":\""
+        + operation
+        + "\",\"minimumRaw\":"
+        + request.getMinimumRaw()
+        + ",\"maximumRaw\":"
+        + request.getMaximumRaw()
+        + ",\"maximumTicks\":"
+        + request.getMaximumTicks()
+        + "}";
+  }
+
+  private static void appendOptionalLongRequests(
+      StringBuilder output, SxbOptionalLongV1T[] values) {
+    if (values == null) {
+      throw new IllegalArgumentException("optional long array is missing");
+    }
+    output.append('[');
+    for (int index = 0; index < values.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalLongV1T value = values[index];
+      if (value == null) {
+        output.append("null");
+      } else {
+        if (!value.getHasValue()) {
+          output.append("null");
+        } else {
+          output.append(value.getValue());
+        }
+      }
+    }
+    output.append(']');
+  }
+
+  private static ResponseEnvelopeV1T toEnvelope(String responseJson) {
+    Map<String, Object> root = StrictJson.parseObject(responseJson);
+    ResponseEnvelopeV1T response = new ResponseEnvelopeV1T();
+    response.setSchemaVersion(1L);
+    response.setOperation(LiveOperation.CALCULATE_PRICE_CHART);
+    String status = (String) root.get("status");
+    if ("INVALID_INPUT".equals(status)) {
+      response.setStatus(LiveStatus.INVALID_INPUT);
+      response.setDiagnosticCode((String) root.get("diagnosticCode"));
+      return response;
+    }
+    if (!"CALCULATED".equals(status)) {
+      throw new IllegalArgumentException("unexpected preview calculation status: " + status);
+    }
+    response.setStatus(LiveStatus.CALCULATED);
+    SxbOp135CalculatePriceChartResultV1T payload = new SxbOp135CalculatePriceChartResultV1T();
+    payload.setOperation((String) root.get("operation"));
+    payload.setResult(resultView(asMap(root.get("result"))));
+    OperationResultHighUnion union = new OperationResultHighUnion();
+    union.setType(OperationResultHigh.SxbOp135CalculatePriceChartResultV1);
+    union.setValue(payload);
+    response.setHighResult(union);
+    return response;
+  }
+
+  private static SxbPriceChartCalculationsResultViewV1T resultView(Map<String, Object> result) {
+    String kind = (String) result.get("kind");
+    SxbPriceChartCalculationsResultViewV1T view = new SxbPriceChartCalculationsResultViewV1T();
+    if ("MOVING_AVERAGE".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.MovingAverage);
+      view.setValues(optionalLongs(result.get("values")));
+      return view;
+    }
+    if ("MACD".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.Macd);
+      view.setDif(optionalLongs(result.get("dif")));
+      view.setDea(optionalLongs(result.get("dea")));
+      view.setHistogram(optionalLongs(result.get("histogram")));
+      return view;
+    }
+    if ("KDJ".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.Kdj);
+      view.setK(optionalLongs(result.get("k")));
+      view.setD(optionalLongs(result.get("d")));
+      view.setJ(optionalLongs(result.get("j")));
+      return view;
+    }
+    if ("AXIS_NICE_STEP".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.AxisNiceStep);
+      view.setStepRaw(asLong(result.get("stepRaw")));
+      return view;
+    }
+    if ("AXIS_TICKS".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.AxisTicks);
+      List<Object> ticks = asList(result.get("ticks"));
+      SxbPriceChartCalculationsAxisTickViewV1T[] encoded =
+          new SxbPriceChartCalculationsAxisTickViewV1T[ticks.size()];
+      for (int index = 0; index < ticks.size(); index++) {
+        Map<String, Object> tick = asMap(ticks.get(index));
+        encoded[index] = new SxbPriceChartCalculationsAxisTickViewV1T();
+        encoded[index].setPriceRaw(asLong(tick.get("priceRaw")));
+        encoded[index].setRatioBits(asLong(tick.get("ratioBits")));
+      }
+      view.setAxisTicksTicks(encoded);
+      return view;
+    }
+    if ("AXIS_MODEL".equals(kind)) {
+      view.setKind(SxbPriceChartCalculationsResultViewV1KindV1.AxisModel);
+      List<Object> ticks = asList(result.get("ticks"));
+      SxbPriceChartCalculationsAxisModelTickViewV1T[] encoded =
+          new SxbPriceChartCalculationsAxisModelTickViewV1T[ticks.size()];
+      for (int index = 0; index < ticks.size(); index++) {
+        Map<String, Object> tick = asMap(ticks.get(index));
+        encoded[index] = new SxbPriceChartCalculationsAxisModelTickViewV1T();
+        encoded[index].setCandleIndex(asLong(tick.get("candleIndex")).intValue());
+        encoded[index].setDayId(asLong(tick.get("dayId")));
+        encoded[index].setTick(asLong(tick.get("tick")));
+      }
+      view.setAxisModelTicks(encoded);
+      return view;
+    }
+    throw new IllegalArgumentException("unsupported preview calculation kind: " + kind);
+  }
+
+  private static SxbOptionalLongV1T[] optionalLongs(Object raw) {
+    List<Object> values = asList(raw);
+    SxbOptionalLongV1T[] output = new SxbOptionalLongV1T[values.size()];
+    for (int index = 0; index < values.size(); index++) {
+      SxbOptionalLongV1T encoded = new SxbOptionalLongV1T();
+      Object value = values.get(index);
+      if (value != null) {
+        encoded.setHasValue(true);
+        encoded.setValue(asLong(value));
+      }
+      output[index] = encoded;
+    }
+    return output;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> asMap(Object value) {
+    if (!(value instanceof Map)) {
+      throw new IllegalArgumentException("expected object");
+    }
+    return (Map<String, Object>) value;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<Object> asList(Object value) {
+    if (!(value instanceof List)) {
+      throw new IllegalArgumentException("expected array");
+    }
+    return (List<Object>) value;
+  }
+
+  private static Long asLong(Object value) {
+    if (!(value instanceof Long)) {
+      throw new IllegalArgumentException("expected integer");
+    }
+    return (Long) value;
   }
 
   /** 按 ABI135 协议计算一次预览请求。 */
