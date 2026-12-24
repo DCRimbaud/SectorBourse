@@ -86,6 +86,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'delete-legacy' 'WP1/WP2' 'Legacy Java parser or compatibility import path; any old save import moves to the Rust isolated importer.'
         }
         if ($Package -match '^org\.sectorbourse\.bootstrap(\.|$)') {
+            if ($ClassName -eq 'TradingRuntimeSessionV1') {
+                return New-Decision 'host-required' 'WP1' 'Read-only session interface and immutable DTO boundary only; all state transitions, calculations, and persistence authority live in Rust.'
+            }
             return New-Decision 'delete-legacy' 'WP1/WP2' 'Java runtime bootstrap and state construction must be replaced by Rust authority initialization.'
         }
         if ($Package -eq 'org.sectorbourse.modules.participant') {
@@ -247,6 +250,17 @@ function Get-JavaBoundaryDecision {
             )
             if ($typedProtocolHostBridge -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP3' 'Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust.'
+            }
+            $runtimeHostBridge = @(
+                'LiveRuntimeClientException',
+                'LiveRuntimeErrorContractV1',
+                'RustAuthoritativeCashSessionV1',
+                'RustCashTradingReadPortV1',
+                'RustTradingAuthorityV1',
+                'RustTradingRuntimeSessionV1'
+            )
+            if ($runtimeHostBridge -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust.'
             }
             $operationContextHostBridge = @(
                 'LiveOperationProtocolV1',

@@ -180,6 +180,11 @@ $profiles = [ordered]@{
         lifecycle = 'Immutable host observation container or capture helper retaining no game API objects, handles, or persistence state.'
         failureSemantics = 'Missing or invalid captured fields fail closed or remain explicit OptionalLong empty; canonical hashes, classification, aggregation, and trading rules are owned by Rust.'
     }
+    'runtime-host-boundary' = [ordered]@{
+        threadModel = 'Campaign owner thread for live handle calls; immutable DTO containers may be read cross-thread.'
+        lifecycle = 'Owner-thread handle adapter, error contract, read port, or immutable session DTO boundary; closes with the campaign session and retains no second authority.'
+        failureSemantics = 'Missing handle, closed state, malformed wire, or native error fails closed; all fund, commodity, market, order, and ledger rules are owned by Rust.'
+    }
     'disruption-evidence-interface' = [ordered]@{
         threadModel = 'Invoked synchronously by the campaign-main-thread observation path.'
         lifecycle = 'Stateless extension contract supplied by a host adapter; implementations may not mutate industries, markets, or saves.'
@@ -324,6 +329,13 @@ $profiles = [ordered]@{
 
 $profileByClass = @{
     'TradingTerminalAbility' = 'ui-entry'
+    'TradingRuntimeSessionV1' = 'runtime-host-boundary'
+    'LiveRuntimeClientException' = 'runtime-host-boundary'
+    'LiveRuntimeErrorContractV1' = 'runtime-host-boundary'
+    'RustAuthoritativeCashSessionV1' = 'runtime-host-boundary'
+    'RustCashTradingReadPortV1' = 'runtime-host-boundary'
+    'RustTradingAuthorityV1' = 'runtime-host-boundary'
+    'RustTradingRuntimeSessionV1' = 'runtime-host-boundary'
     'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
     'StarsectorHostLogBoundaryV1' = 'host-log-boundary'
