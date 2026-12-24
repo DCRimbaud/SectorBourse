@@ -16,7 +16,6 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.StarsectorTerminalTradingSettings;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
@@ -98,10 +97,6 @@ public final class TradingTerminalLauncher {
             return SectorBourseModPlugin.ensureMarketClockAlignedForUi(timestamp);
           }
         };
-    ProductQuoteUiProvider productQuoteProvider =
-        new StarsectorProductQuoteUiProvider(sessionProvider);
-    StarsectorDividendUiProvider dividendUiProvider =
-        new StarsectorDividendUiProvider(sessionProvider);
     TradingCommandProvider commandProvider =
         new TradingCommandProvider() {
           @Override
@@ -146,51 +141,6 @@ public final class TradingTerminalLauncher {
           public Optional<OrderResultV1> submitCloseShort(
               OrderSubmissionCommandV1 command, String executionId) {
             return SectorBourseModPlugin.submitCloseShortOrder(command, executionId);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> previewCommodityOpen(
-              String sourceModId, String commodityId, long quantityUnits) {
-            return SectorBourseModPlugin.previewCommodityOpen(
-                sourceModId, commodityId, quantityUnits);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> previewCommodityClose(
-              String contractInstrumentId, long quantityUnits) {
-            return SectorBourseModPlugin.previewCommodityClose(contractInstrumentId, quantityUnits);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> openCommodityPosition(
-              String requestId, String sourceModId, String commodityId, long quantityUnits) {
-            return SectorBourseModPlugin.openCommodityPosition(
-                requestId, sourceModId, commodityId, quantityUnits);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> closeCommodityPosition(
-              String requestId, String contractInstrumentId, long quantityUnits) {
-            return SectorBourseModPlugin.closeCommodityPosition(
-                requestId, contractInstrumentId, quantityUnits);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityMarkResultV1> markCommodityContracts(
-              java.util.List<String> contractInstrumentIds) {
-            return SectorBourseModPlugin.markCommodityContracts(contractInstrumentIds);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityExpiryResultV1> settleCommodityExpiry(
-              String requestId, String contractInstrumentId) {
-            return SectorBourseModPlugin.settleCommodityExpiry(requestId, contractInstrumentId);
-          }
-
-          @Override
-          public Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> readCommodityBook(
-              String accountId, String contractInstrumentId) {
-            return SectorBourseModPlugin.readCommodityBook(accountId, contractInstrumentId);
           }
 
           @Override
@@ -241,9 +191,6 @@ public final class TradingTerminalLauncher {
             creditAmountFormatter,
             displaySettings,
             tradingSettings,
-            productQuoteProvider,
-            dividendUiProvider,
-            dividendUiProvider,
             StarsectorTerminalTestTools.load(
                 provider,
                 sessionProvider,

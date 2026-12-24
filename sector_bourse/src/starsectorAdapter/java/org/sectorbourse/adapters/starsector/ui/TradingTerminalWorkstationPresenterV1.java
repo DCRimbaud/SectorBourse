@@ -4975,26 +4975,23 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       return new TradingFormContentV1(blocks).withDataChainSurface("company");
     }
     appendSelectedCompanySideSummary(blocks, snapshot);
-    if (!session().dividendUiProvider.isPresent()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              TradingFormContentV1.ToneV1.MUTED,
-              session()
-                  .productLabel(
-                      "sxb.ui.dividend.empty.no_runtime",
-                      "No dividend runtime is active in this stock-only session.",
-                      "当前股票模式没有运行中的分红系统。")));
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              TradingFormContentV1.ToneV1.INFO,
-              session().label("sxb.ui.company.lifecycle_status", "LIFECYCLE")
-                  + " "
-                  + companyLifecycleForSelected(snapshot)));
-      return new TradingFormContentV1(blocks).withDataChainSurface("company");
-    }
-    appendDividendSideBlocks(blocks);
+    blocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.BODY,
+            TradingFormContentV1.ToneV1.MUTED,
+            session()
+                .productLabel(
+                    "sxb.ui.dividend.auto.note",
+                    "Each month, 0.10 percent of committed closing position value is paid automatically "
+                        + "in the game's monthly report.",
+                    "每月按已提交持仓与收盘价的 0.10％ 自动计入原版月度报告。")));
+    blocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.INFO,
+            session().label("sxb.ui.company.lifecycle_status", "LIFECYCLE")
+                + " "
+                + companyLifecycleForSelected(snapshot)));
     return new TradingFormContentV1(blocks).withDataChainSurface("company");
   }
 
@@ -5498,9 +5495,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   PriceChartContentV1.ActionV1 priceChartWatchlistAction() {
-    if (session().stockOnlyProductScope && session().isCommodityWorkspaceActive()) {
-      return null;
-    }
     String text =
         session().watchlistInstrumentIds.contains(session().selectedInstrumentId)
             ? session().label("sxb.ui.watchlist.remove", "移除自选")
@@ -5586,8 +5580,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         if (referenceRaw <= 0L) {
           return "-";
         }
-        return TradingTerminalSessionController.priceChangePercent(
-            Price.ofRaw(referenceRaw), Price.ofRaw(priceRaw));
+        return session().priceChangePercent(Price.ofRaw(referenceRaw), Price.ofRaw(priceRaw));
       }
 
       @Override
@@ -5597,8 +5590,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
       @Override
       public String tradeReturnLabel(long realizedPnlMinorUnits, long costMinorUnits) {
-        return TradingTerminalSessionController.signedReturnPercent(
-            realizedPnlMinorUnits, costMinorUnits);
+        return session().signedReturnPercent(realizedPnlMinorUnits, costMinorUnits);
       }
 
       @Override
@@ -5684,8 +5676,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             + " "
             + TradingTerminalSessionController.priceText(Price.ofRaw(frame.headerClose()))
             + "  "
-            + TradingTerminalSessionController.priceChangePercent(
-                Price.ofRaw(frame.headerOpen()), Price.ofRaw(frame.headerClose()));
+            + session()
+                .priceChangePercent(
+                    Price.ofRaw(frame.headerOpen()), Price.ofRaw(frame.headerClose()));
       }
 
       @Override
@@ -5777,8 +5770,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 changeTone));
         parts.add(
             new PriceChartContentV1.LabelPartV1(
-                TradingTerminalSessionController.priceChangePercent(
-                    Price.ofRaw(frame.headerOpen()), Price.ofRaw(frame.headerClose())),
+                session()
+                    .priceChangePercent(
+                        Price.ofRaw(frame.headerOpen()), Price.ofRaw(frame.headerClose())),
                 changeTone));
         return parts;
       }
@@ -6480,227 +6474,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                       : "")));
     }
     return new TradingFormContentV1(blocks);
-  }
-
-  /** 把 NPC 分红公告、权益与两阶段支付动作映射为共享面板块和稳定动作。 */
-  void appendDividendSideBlocks(List<TradingFormContentV1.BlockV1> blocks) {
-    if (!session().dividendUiProvider.isPresent()) {
-      return;
-    }
-    if (!session().dividendProjection.isPresent()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              TradingFormContentV1.ToneV1.MUTED,
-              session().dividendReadError == null
-                  ? session()
-                      .productLabel(
-                          "sxb.ui.dividend.empty.no_runtime",
-                          "No dividend runtime is active.",
-                          "当前没有运行中的分红系统。")
-                  : session().dividendReadError));
-      return;
-    }
-    DividendUiPresenterV1.ProjectionV1 projection = session().dividendProjection.get();
-    if (projection.state() != DividendUiPresenterV1.StateV1.READY) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              projection.state() == DividendUiPresenterV1.StateV1.NO_QUOTES
-                  ? TradingFormContentV1.ToneV1.WARNING
-                  : TradingFormContentV1.ToneV1.MUTED,
-              session().dividendStateText(projection.state())));
-    }
-    if (session().dividendActionMessage != null) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              session().dividendActionMessageError
-                  ? TradingFormContentV1.ToneV1.NEGATIVE
-                  : TradingFormContentV1.ToneV1.POSITIVE,
-              session().dividendActionMessage));
-    }
-    if (!projection.actions().isEmpty()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.SECTION,
-              TradingFormContentV1.ToneV1.INFO,
-              session().productLabel("sxb.ui.dividend.announcements", "ANNOUNCEMENTS", "分红公告")));
-      List<DividendUiProvider.DividendActionUiV1> actions =
-          TradingTerminalSessionController.limited(projection.actions(), 4);
-      for (DividendUiProvider.DividendActionUiV1 action : actions) {
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.CAPTION,
-                action.quoteAvailable()
-                    ? TradingFormContentV1.ToneV1.TEXT
-                    : TradingFormContentV1.ToneV1.WARNING,
-                session().instrumentDisplayName(action.instrumentId())
-                    + "  "
-                    + session().dividendActionStatusText(action.status())
-                    + "  "
-                    + session().productLabel("sxb.ui.dividend.announce_day", "ANNOUNCE", "公告日")
-                    + " "
-                    + StarsectorCampaignTime.gameDate(action.announceDay())
-                    + "  "
-                    + session().productLabel("sxb.ui.dividend.record_day", "RECORD", "记录日")
-                    + " "
-                    + StarsectorCampaignTime.gameDate(action.recordDay())
-                    + "  "
-                    + session().productLabel("sxb.ui.dividend.pay_day", "PAY", "支付日")
-                    + " "
-                    + StarsectorCampaignTime.gameDate(action.payDay())
-                    + "  "
-                    + session().productLabel("sxb.ui.dividend.per_share", "PER SHARE", "每股")
-                    + " "
-                    + session().money(action.amountPerShareMinorUnits())));
-      }
-      if (projection.actions().size() > actions.size()) {
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.CAPTION,
-                TradingFormContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.risk.more", "More")
-                    + ": "
-                    + (projection.actions().size() - actions.size())));
-      }
-    }
-    if (!projection.claims().isEmpty()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.SECTION,
-              TradingFormContentV1.ToneV1.INFO,
-              session().productLabel("sxb.ui.dividend.claims", "CLAIMS", "权益记录")));
-      List<DividendUiProvider.DividendClaimUiV1> claims =
-          TradingTerminalSessionController.limited(projection.claims(), 4);
-      for (DividendUiProvider.DividendClaimUiV1 claim : claims) {
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.CAPTION,
-                claim.direction() == DividendUiProvider.DividendDirectionUiV1.RECEIVABLE
-                    ? TradingFormContentV1.ToneV1.POSITIVE
-                    : TradingFormContentV1.ToneV1.NEGATIVE,
-                session().instrumentDisplayName(claim.instrumentId())
-                    + "  "
-                    + session().dividendDirectionText(claim.direction())
-                    + "  "
-                    + session().productLabel("sxb.ui.orders.quantity", "QTY", "数量")
-                    + " "
-                    + claim.quantityUnits()
-                    + "  "
-                    + session().money(claim.amountMinorUnits())
-                    + "  "
-                    + session().productLabel("sxb.ui.dividend.record_day", "RECORD", "记录日")
-                    + " "
-                    + StarsectorCampaignTime.gameDate(claim.recordDay())));
-      }
-      if (projection.claims().size() > claims.size()) {
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.CAPTION,
-                TradingFormContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.risk.more", "More")
-                    + ": "
-                    + (projection.claims().size() - claims.size())));
-      }
-    }
-    if (!projection.paymentItems().isEmpty()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.SECTION,
-              TradingFormContentV1.ToneV1.INFO,
-              session().productLabel("sxb.ui.dividend.payments", "CURRENT PAYMENTS", "当前支付")));
-      List<DividendUiPresenterV1.PaymentViewV1> payments =
-          TradingTerminalSessionController.limited(projection.paymentItems(), 4);
-      for (DividendUiPresenterV1.PaymentViewV1 payment : payments) {
-        DividendUiProvider.DividendPaymentItemUiV1 item = payment.item();
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.BODY,
-                payment.canPay()
-                    ? TradingFormContentV1.ToneV1.TEXT
-                    : TradingFormContentV1.ToneV1.MUTED,
-                session().instrumentDisplayName(item.instrumentId())
-                    + "  "
-                    + session().dividendDirectionText(item.direction())
-                    + "  "
-                    + session().label("sxb.ui.column.remaining", "REMAINING")
-                    + " "
-                    + session().money(item.remainingAmountMinorUnits())
-                    + "  "
-                    + session().dividendReasonText(payment.reasonCode())));
-        if (item.claimId().equals(session().pendingDividendClaimId)) {
-          blocks.add(
-              TradingFormContentV1.text(
-                  TradingFormContentV1.TextRoleV1.CAPTION,
-                  TradingFormContentV1.ToneV1.WARNING,
-                  session()
-                      .productLabel(
-                          "sxb.ui.dividend.review.payment",
-                          "Confirm this dividend payment? The ledger is authoritative.",
-                          "确认执行本次分红支付？最终结果以账本为准。")));
-          blocks.add(
-              TradingFormContentV1.row(
-                  30,
-                  4,
-                  TradingFormContentV1.buttonCell(
-                      new TradingFormContentV1.ActionV1(
-                          TradingTerminalSessionController.OPTION_DIVIDEND_CONFIRM,
-                          session().label("sxb.ui.command.submit", "CONFIRM"),
-                          true,
-                          false,
-                          TradingFormContentV1.ToneV1.ACCENT,
-                          () ->
-                              buttonPressed(
-                                  TradingTerminalSessionController.OPTION_DIVIDEND_CONFIRM)),
-                      0.56f,
-                      96),
-                  TradingFormContentV1.buttonCell(
-                      new TradingFormContentV1.ActionV1(
-                          TradingTerminalSessionController.OPTION_DIVIDEND_CANCEL,
-                          session().label("sxb.ui.command.cancel", "CANCEL"),
-                          true,
-                          false,
-                          TradingFormContentV1.ToneV1.MUTED,
-                          () ->
-                              buttonPressed(
-                                  TradingTerminalSessionController.OPTION_DIVIDEND_CANCEL)),
-                      0.44f,
-                      80)));
-        } else if (payment.canPay()) {
-          String optionId =
-              TradingTerminalSessionController.OPTION_DIVIDEND_PAY_PREFIX + item.claimId();
-          blocks.add(
-              TradingFormContentV1.row(
-                  30,
-                  4,
-                  TradingFormContentV1.buttonCell(
-                      new TradingFormContentV1.ActionV1(
-                          optionId,
-                          session().productLabel("sxb.ui.dividend.action.pay", "PAY", "支付")
-                              + " "
-                              + TradingTerminalSessionController.compactInstrumentName(
-                                  session().instrumentDisplayName(item.instrumentId()), 18)
-                              + " "
-                              + session().money(item.remainingAmountMinorUnits()),
-                          true,
-                          false,
-                          TradingFormContentV1.ToneV1.INFO,
-                          () -> buttonPressed(optionId)),
-                      1f,
-                      132)));
-        }
-      }
-      if (projection.paymentItems().size() > payments.size()) {
-        blocks.add(
-            TradingFormContentV1.text(
-                TradingFormContentV1.TextRoleV1.CAPTION,
-                TradingFormContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.risk.more", "More")
-                    + ": "
-                    + (projection.paymentItems().size() - payments.size())));
-      }
-    }
   }
 
   /** 诊断主区使用共享只读滚动态，不再按 Tooltip 高度截断技术详情和事件时间线。 */

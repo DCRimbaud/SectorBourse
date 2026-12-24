@@ -66,12 +66,7 @@ class RiskTimelineUiContractTest {
         section(
             dialog,
             "private void refreshWorkstationDataRegions()",
-            "private boolean refreshProductQuotes(");
-    String commoditySection =
-        section(
-            dialog,
-            "private void renderWorkstationCommodityQuote(",
-            "private void buildWorkstationPriceChart(");
+            "private void refreshChartDynamicLabels()");
 
     assertTrue(accountPage.contains("appendAccountRiskBlocks(blocks, snapshot)"));
     assertTrue(accountPage.contains("accountActivityContent(snapshot, viewportHeight)"));
@@ -92,7 +87,10 @@ class RiskTimelineUiContractTest {
     assertFalse(dialog.contains("private void renderRiskEventTimeline("));
     assertFalse(dialog.contains("private void renderCircuitBreakerEvidence("));
     assertTrue(refresh.contains("rebuildWorkstationRegion(WorkstationRegionId.QUOTE);"));
-    assertFalse(commoditySection.contains("renderRiskEventTimeline("));
+    assertFalse(dialog.contains("refreshProductQuotes("));
+    assertFalse(dialog.contains("renderWorkstationCommodityQuote("));
+    assertFalse(dialog.contains("OPTION_COMMODITY_PREVIEW_OPEN"));
+    assertFalse(dialog.contains("OPTION_DIVIDEND_CONFIRM"));
   }
 
   @Test
@@ -106,8 +104,9 @@ class RiskTimelineUiContractTest {
 
     assertEquals(1, count);
     assertTrue(dialog.contains("TerminalTestToolHost testTools)"));
-    assertTrue(dialog.contains("ProductQuoteUiProvider productQuoteProvider"));
-    assertTrue(dialog.contains("DividendUiProvider dividendUiProvider"));
+    assertFalse(dialog.contains("ProductQuoteUiProvider"));
+    assertFalse(dialog.contains("DividendUiProvider"));
+    assertFalse(dialog.contains("DividendPaymentUiCommandPort"));
     assertFalse(dialog.contains("FundUiProvider"));
     assertFalse(dialog.contains("IndexLevelUiProvider"));
   }

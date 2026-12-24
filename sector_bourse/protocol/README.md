@@ -72,7 +72,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 151 个操作的 Java typed 请求/结果绑定。
 4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 94 个 wire
-   binding 文件，当前覆盖 709 个可达记录。
+   binding 文件，当前覆盖 713 个可达记录。
 
 生成物：
 
@@ -100,7 +100,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
 class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
-源文件、2,167 个生成源和 1 个协议自检类，release 8/17 各生成 3,268 个 class。
+源文件、2,177 个生成源和 1 个协议自检类，release 8/17 各生成 3,283 个 class。
 
 ## 生产接线
 
@@ -125,8 +125,8 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 - ABI149 以单个 handle 栅栏批量投影工作台账户净资产、冻结资金、风险 tone 与订单上下文计数；
   Java 只做本地化、格式化和布局，缺失投影时失败关闭。
 - ABI150 以单个 handle 栅栏批量投影会话交易 Presenter 的持仓成本、有效杠杆、退出计划价格、
-  平仓数量、票据现金/保证金容量与预占摘要；句柄 0 仅保留无状态平仓数量投影，Java 只做本地化、
-  格式化和布局，缺失投影时失败关闭。
+  平仓数量、票据现金/保证金容量、预占摘要、显示百分比/成交量与公司行业供给商品；句柄 0 保留
+  无状态投影，Java 只做本地化、格式化和布局，缺失投影时失败关闭。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -143,8 +143,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；94 个 wire binding 文件、709 个可达记录、151 个操作绑定。
-- 协议指纹：`02b2ff6baba374b69215aee2746624dfcba80ad64e2dbb383f4b405cab8d55a7`。
+- `flatc 26.12.11`；94 个 wire binding 文件、713 个可达记录、151 个操作绑定。
+- 协议指纹：`2be82acd4834a4573d4453a945dd1c04d73380845623a9413ae1ebb61b190d8c`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

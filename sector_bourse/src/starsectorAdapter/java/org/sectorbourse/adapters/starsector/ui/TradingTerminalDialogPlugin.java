@@ -36,9 +36,6 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
       CreditAmountFormatterPortV1 creditAmountFormatter,
       TerminalDisplaySettingsV1 displaySettings,
       TerminalTradingSettingsV1 tradingSettings,
-      ProductQuoteUiProvider productQuoteProvider,
-      DividendUiProvider dividendUiProvider,
-      DividendPaymentUiCommandPort dividendCommandPort,
       TerminalTestToolHost testTools) {
     this.session =
         new TradingTerminalSessionController(
@@ -52,9 +49,6 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
             creditAmountFormatter,
             displaySettings,
             tradingSettings,
-            productQuoteProvider,
-            dividendUiProvider,
-            dividendCommandPort,
             testTools);
     this.session.attachUiHooks(
         new TradingTerminalSessionController.UiHooks() {
@@ -139,11 +133,6 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
           @Override
           public void openCustomCreditsDialog(boolean deposit) {
             TradingTerminalDialogPlugin.this.openCustomCreditsDialog(deposit);
-          }
-
-          @Override
-          public void openCommodityQuantityEditor() {
-            TradingTerminalDialogPlugin.this.openCommodityQuantityEditor();
           }
 
           @Override

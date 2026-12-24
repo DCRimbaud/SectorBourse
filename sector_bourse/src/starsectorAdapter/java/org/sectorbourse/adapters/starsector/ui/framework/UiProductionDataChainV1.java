@@ -28,8 +28,6 @@ public final class UiProductionDataChainV1 {
       "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult";
   private static final String PARSER_HISTORY =
       "LiveRuntimeDomainTypedMappingV1.typedHostRuntimePriceHistoryResult";
-  private static final String PARSER_DIVIDEND =
-      "LiveRuntimeDomainTypedMappingV1.typedDividendPaymentItem";
 
   private static final Map<String, FieldSpec> FIELDS = fields();
   private static final Map<String, ControlSpec> CONTROLS = controls();
@@ -668,34 +666,6 @@ public final class UiProductionDataChainV1 {
         "RustCommittedSnapshot.risk.timeline",
         "snapshot.risk",
         PARSER_RISK);
-    addField(
-        result,
-        "dividends.announcements",
-        "company",
-        "RustCommittedSnapshot.dividends",
-        "snapshot.dividends",
-        PARSER_DIVIDEND);
-    addField(
-        result,
-        "dividends.claims",
-        "company",
-        "RustCommittedSnapshot.dividends",
-        "snapshot.dividends",
-        PARSER_DIVIDEND);
-    addField(
-        result,
-        "dividends.payments",
-        "company",
-        "RustCommittedSnapshot.dividends",
-        "snapshot.dividends",
-        PARSER_DIVIDEND);
-    addField(
-        result,
-        "dividends.pending",
-        "company",
-        "RustCommittedSnapshot.dividends",
-        "snapshot.dividends",
-        PARSER_DIVIDEND);
     addField(
         result,
         "diagnostics.runtime",
@@ -1603,21 +1573,6 @@ public final class UiProductionDataChainV1 {
         "diagnostics.runtime",
         "sxb.diagnostic.export",
         "diagnostics.runtime");
-    addControl(
-        result,
-        "sxb.dividend.confirm",
-        "company",
-        "dividends.pending",
-        "sxb.dividend.confirm",
-        "dividends.pending",
-        "dividends.payments");
-    addControl(
-        result,
-        "sxb.dividend.cancel",
-        "company",
-        "dividends.pending",
-        "sxb.dividend.cancel",
-        "dividends.pending");
     return Collections.unmodifiableMap(result);
   }
 
@@ -1668,14 +1623,6 @@ public final class UiProductionDataChainV1 {
             "exit_plan.distance",
             "sxb.exit.plan.distance.*",
             "exit_plan.distance"));
-    result.add(
-        controlSpec(
-            "sxb.dividend.pay:",
-            "company",
-            "dividends.pending",
-            "sxb.dividend.pay:*",
-            "dividends.pending",
-            "dividends.payments"));
     result.add(
         controlSpec(
             "sxb.cancel:",

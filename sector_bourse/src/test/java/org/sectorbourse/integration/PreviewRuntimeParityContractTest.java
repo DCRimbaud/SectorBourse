@@ -312,7 +312,7 @@ class PreviewRuntimeParityContractTest {
         methodBody(dialog, "private TradingFormContentV1 companySidePanelContent("),
         "selectedCatalogCompanyEntry()",
         "appendSelectedCompanySideSummary(blocks, snapshot)",
-        "appendDividendSideBlocks(blocks)");
+        "sxb.ui.dividend.auto.note");
     assertContainsAll(
         "ticket submission",
         methodBody(dialog, "private void submitCurrentTicket()"),
@@ -340,10 +340,9 @@ class PreviewRuntimeParityContractTest {
         "wallet withdraw",
         methodBody(dialog, "private void withdrawCredits("),
         "commandProvider.executeWalletTransaction(");
-    assertContainsAll(
-        "dividend payment",
-        methodBody(dialog, "private void confirmDividendPayment("),
-        "dividendCommandPort.get().settle(claimId)");
+    assertFalse(dialog.contains("appendDividendSideBlocks("));
+    assertFalse(dialog.contains("confirmDividendPayment("));
+    assertFalse(dialog.contains("dividendCommandPort"));
     assertContainsAll(
         "company migration",
         methodBody(dialog, "private void confirmCompanyCatalogMigration("),

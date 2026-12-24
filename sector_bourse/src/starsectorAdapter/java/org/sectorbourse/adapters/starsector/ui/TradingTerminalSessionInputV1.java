@@ -14,11 +14,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.UUID;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
@@ -109,22 +105,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (OPTION_EXPORT_DIAGNOSTICS.equals(optionData)) {
       exportDiagnostics();
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_DIVIDEND_PAY_PREFIX)) {
-      selectDividendPayment(((String) optionData).substring(OPTION_DIVIDEND_PAY_PREFIX.length()));
-      return;
-    }
-    if (OPTION_DIVIDEND_CONFIRM.equals(optionData)) {
-      confirmDividendPayment();
-      return;
-    }
-    if (OPTION_DIVIDEND_CANCEL.equals(optionData)) {
-      pendingDividendClaimId = null;
-      dividendActionMessage = null;
-      dividendActionMessageError = false;
-      ui().renderLocal();
       return;
     }
     if (OPTION_TICKET_BUY.equals(optionData)) {
@@ -367,10 +347,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_CHART_PERIOD_CYCLE.equals(optionData)) {
-      PriceChartPeriodV1 nextPeriod =
-          isCommodityWorkspaceActive()
-              ? nextCommodityChartPeriod(chartPeriod)
-              : nextChartPeriod(chartPeriod);
+      PriceChartPeriodV1 nextPeriod = nextChartPeriod(chartPeriod);
       recordChartPeriodChange(nextPeriod);
       chartPeriod = nextPeriod;
       chartViewport = PriceChartViewportV1.initial(0);
@@ -396,10 +373,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_CHART_INDICATOR_CYCLE.equals(optionData)) {
-      chartIndicator =
-          isCommodityWorkspaceActive()
-              ? PriceChartIndicatorV1.NONE
-              : nextChartIndicator(chartIndicator);
+      chartIndicator = nextChartIndicator(chartIndicator);
       clearChartHover();
       ui().rebuildChartRegion();
       return;
@@ -407,11 +381,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (OPTION_CHART_VOLUME.equals(optionData)
         || OPTION_CHART_MACD.equals(optionData)
         || OPTION_CHART_KDJ.equals(optionData)) {
-      if (isCommodityWorkspaceActive()) {
-        chartIndicator = PriceChartIndicatorV1.NONE;
-        ui().rebuildChartRegion();
-        return;
-      }
       if (OPTION_CHART_VOLUME.equals(optionData)) {
         chartVolumeVisible = !chartVolumeVisible;
         clearChartHover();
@@ -445,14 +414,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       AssetFilter requested =
           AssetFilter.valueOf(((String) optionData).substring(OPTION_ASSET_FILTER_PREFIX.length()));
       requested = stockOnlyAssetFilter(requested);
-      if (requested != AssetFilter.FUTURES) {
-        selectedCommodityKey = null;
-        commodityPreview = Optional.empty();
-        commodityActionMessage = null;
-        commodityBook = Optional.empty();
-        commodityBookIdentity = null;
-        commodityBookAuthoritySequence = -1L;
-      }
       if (requested != assetFilter) {
         assetFilterSlideFrom = assetFilter;
         assetFilterSlideStartNanos = System.nanoTime();
@@ -462,7 +423,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         marketSectorFilter = null;
       }
       assetFilter = requested;
-      productQuoteRefreshRequested = requested == AssetFilter.FUTURES;
       ui().renderLocal();
       return;
     }
@@ -528,7 +488,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_MARKET_SCREENER_SELECT_PREFIX)) {
-      selectedCommodityKey = null;
       selectInstrument(
           ((String) optionData).substring(OPTION_MARKET_SCREENER_SELECT_PREFIX.length()));
       ui().renderLocal();
@@ -645,16 +604,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       String workspaceId = ((String) optionData).substring(OPTION_WORKSPACE_PREFIX.length());
       WorkspaceId target = parseWorkspace(workspaceId);
       if (displaySettings.canNavigateTo(target)) {
-        if (target != WorkspaceId.INSTRUMENT && target != WorkspaceId.MARKETS) {
-          selectedCommodityKey = null;
-        }
-        if (assetFilter == AssetFilter.FUTURES
-            && (target == WorkspaceId.MARKETS || target == WorkspaceId.INSTRUMENT)) {
-          productQuoteRefreshRequested = true;
-        }
-        if (target == WorkspaceId.COMPANY_RESEARCH && dividendUiProvider.isPresent()) {
-          dividendRefreshRequested = true;
-        }
         boolean changed = navigation.current() != target;
         navigation = navigation.select(target);
         if (changed) {
@@ -675,13 +624,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_REFRESH.equals(optionData)) {
-      if (isProductQuoteVisible()) {
-        productQuoteRefreshRequested = true;
-        commodityBookRefreshRequested = true;
-      }
-      if (navigation.current() == WorkspaceId.COMPANY_RESEARCH) {
-        dividendRefreshRequested = true;
-      }
       refreshEconomySnapshot(true);
       ui().render();
       return;
@@ -828,57 +770,11 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_SELECT_MARKET_PREFIX)) {
-      selectedCommodityKey = null;
       selectInstrument(((String) optionData).substring(OPTION_SELECT_MARKET_PREFIX.length()));
       openCompactInspector();
       if (navigation.current() == WorkspaceId.MARKETS) {
         navigation = navigation.select(WorkspaceId.INSTRUMENT);
       }
-      ui().renderLocal();
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_SELECT_COMMODITY_PREFIX)) {
-      selectedCommodityKey =
-          ProductQuoteUiProvider.ProductQuoteKeyV1.fromOptionToken(
-              ((String) optionData).substring(OPTION_SELECT_COMMODITY_PREFIX.length()));
-      recordChartPeriodChange(PriceChartPeriodV1.DAY);
-      chartPeriod = PriceChartPeriodV1.DAY;
-      chartIndicator = PriceChartIndicatorV1.NONE;
-      chartViewport = PriceChartViewportV1.initial(0);
-      chartPriceViewport = PriceChartPriceViewportV1.initial();
-      chartViewportPreset = null;
-      clearChartHover();
-      productQuoteRefreshRequested = true;
-      commodityBookRefreshRequested = true;
-      commodityPreview = Optional.empty();
-      commodityActionMessage = null;
-      if (navigation.current() == WorkspaceId.MARKETS) {
-        navigation = navigation.select(WorkspaceId.INSTRUMENT);
-      }
-      ui().render();
-      return;
-    }
-    if (OPTION_COMMODITY_QUANTITY_EDIT.equals(optionData)) {
-      ui().openCommodityQuantityEditor();
-      return;
-    }
-    if (OPTION_COMMODITY_PREVIEW_OPEN.equals(optionData)) {
-      previewCommodityOpen();
-      return;
-    }
-    if (OPTION_COMMODITY_PREVIEW_CLOSE.equals(optionData)) {
-      previewCommodityClose();
-      return;
-    }
-    if (OPTION_COMMODITY_CONFIRM.equals(optionData)) {
-      confirmCommodityPreview();
-      return;
-    }
-    if (OPTION_COMMODITY_CANCEL_DRAFT.equals(optionData)) {
-      commodityPreview = Optional.empty();
-      commodityActionMessage = null;
-      commodityActionMessageError = false;
       ui().renderLocal();
       return;
     }
@@ -1091,444 +987,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     return current.snapshot().dayId() == targetDay && current.snapshot().tick() < targetTick;
   }
 
-  /**
-   * 在既有 250ms 刷新节拍内读取一次商品报价。
-   *
-   * <p>筛选、选择、刷新按钮和绘制事件只设置请求位；native owner-thread 调用只发生在这里，避免每个 UI 事件访问运行时。
-   */
-  boolean refreshProductQuotes(boolean force) {
-    if (!productQuoteProvider.isPresent()) {
-      return false;
-    }
-    if (!force && !productQuoteRefreshRequested && !isProductQuoteVisible()) {
-      return false;
-    }
-    ProductQuoteUiProvider.ProductQuoteKeyV1 requestedKey =
-        isCommodityDetailActive() ? selectedCommodityKey : null;
-    long previousAuthoritySequence =
-        productQuoteView
-            .map(ProductQuoteUiProvider.ProductQuoteUiViewV1::authoritySequence)
-            .orElse(-1L);
-    ProductQuoteUiProvider.ProductQuoteUiViewV1 previousView = productQuoteView.orElse(null);
-    String before = productQuoteFingerprint();
-    Optional<ProductQuoteUiProvider.ProductQuoteUiViewV1> next =
-        productQuoteProvider
-            .get()
-            .read(requestedKey, requestedKey == null ? 0 : PRODUCT_QUOTE_HISTORY_DAYS);
-    productQuoteView = next;
-    ProductQuoteUiProvider.ProductQuoteUiViewV1 nextView = next.orElse(null);
-    if (nextView != previousView) {
-      selectedCommodityQuoteView = null;
-      selectedCommodityQuoteKey = null;
-      selectedCommodityQuoteValue = null;
-      selectedCommodityQuoteResolved = false;
-      commodityLegendView = null;
-      commodityLegendTextCache = null;
-    }
-    productQuoteReadError =
-        next.isPresent()
-            ? null
-            : productLabel(
-                "sxb.ui.commodity.read_unavailable",
-                "No committed commodity quote view is available.",
-                "当前没有已提交商品报价视图。");
-    productQuoteRefreshRequested = false;
-    commodityBookRefreshRequested = true;
-    if (commodityPreview.isPresent()
-        && (!next.isPresent() || next.get().authoritySequence() != previousAuthoritySequence)) {
-      commodityPreview = Optional.empty();
-      commodityActionMessage =
-          productLabel(
-              "sxb.ui.commodity.preview_stale",
-              "The committed commodity state changed. Review the action again.",
-              "已提交商品状态发生变化，请重新复核操作。");
-      commodityActionMessageError = true;
-    }
-    if (next.isPresent() && requestedKey != null && !containsCommodity(next.get(), requestedKey)) {
-      selectedCommodityKey = null;
-      productQuoteView = Optional.empty();
-      commodityPreview = Optional.empty();
-      productQuoteReadError =
-          productLabel(
-              "sxb.ui.commodity.selection_missing",
-              "The selected commodity is no longer present in the committed quote view.",
-              "已选商品不在当前已提交报价视图中。");
-    }
-    productQuoteViewHistoryKey = productQuoteView.isPresent() ? requestedKey : null;
-    return !Objects.equals(before, productQuoteFingerprint());
-  }
-
-  /** 在既有刷新节拍内读取选中商品的 book；空 book 是合法状态，不伪造持仓。 */
-  boolean refreshCommodityBook(boolean force) {
-    if (!isCommodityDetailActive()) {
-      commodityBook = Optional.empty();
-      commodityBookIdentity = null;
-      commodityBookAuthoritySequence = -1L;
-      commodityBookReadError = null;
-      commodityBookRefreshRequested = false;
-      return false;
-    }
-    long sequence =
-        productQuoteView
-            .map(ProductQuoteUiProvider.ProductQuoteUiViewV1::authoritySequence)
-            .orElse(-1L);
-    String identity = selectedCommodityKey.identity();
-    if (!force
-        && !commodityBookRefreshRequested
-        && identity.equals(commodityBookIdentity)
-        && sequence == commodityBookAuthoritySequence) {
-      return false;
-    }
-    long previousBookSequence =
-        commodityBook.map(value -> value.observation().sequence()).orElse(-1L);
-    Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> next =
-        commandProvider.readCommodityBook(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID, null);
-    if (commodityPreview.isPresent()
-        && commodityPreviewClose
-        && next.isPresent()
-        && next.get().observation().sequence() != previousBookSequence) {
-      commodityPreview = Optional.empty();
-      commodityActionMessage =
-          productLabel(
-              "sxb.ui.commodity.preview_stale",
-              "The committed commodity state changed. Review the action again.",
-              "已提交商品状态发生变化，请重新复核操作。");
-      commodityActionMessageError = true;
-    }
-    commodityBook = next;
-    commodityBookIdentity = identity;
-    commodityBookAuthoritySequence = sequence;
-    commodityBookReadError =
-        next.isPresent()
-            ? null
-            : productLabel(
-                "sxb.ui.commodity.book_unavailable",
-                "No committed commodity book is available.",
-                "当前没有已提交的商品持仓视图。");
-    commodityBookRefreshRequested = false;
-    return true;
-  }
-
-  void previewCommodityOpen() {
-    if (commodityCommandInFlight) {
-      return;
-    }
-    Optional<ProductQuoteUiProvider.ProductQuoteV1> selected = selectedCommodityQuote();
-    if (!selected.isPresent()) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.select_required",
-              "Select a commodity before opening a position.",
-              "请先选择商品再开仓。"),
-          true);
-      return;
-    }
-    long quantity = commodityQuantityOrZero();
-    if (quantity <= 0L) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.invalid_quantity",
-              "Enter a positive whole-number commodity quantity.",
-              "请输入正整数商品数量。"),
-          true);
-      return;
-    }
-    commodityCommandInFlight = true;
-    try {
-      Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview =
-          commandProvider.previewCommodityOpen(
-              selected.get().sourceModId(), selected.get().commodityId(), quantity);
-      commodityPreview = preview;
-      commodityPreviewClose = false;
-      if (preview.isPresent()) {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.preview_open_ready",
-                "Review the LONG open preview, then confirm.",
-                "请复核商品多头开仓预览后确认。"),
-            false);
-      } else {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.preview_unavailable",
-                "The commodity preview is unavailable. No order was submitted.",
-                "商品预览不可用，未提交订单。"),
-            true);
-      }
-    } catch (RuntimeException | LinkageError failure) {
-      commodityPreview = Optional.empty();
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.preview_failed",
-              "The commodity preview failed closed.",
-              "商品预览失败并已关闭。"),
-          true);
-      logUiWarning("commodity open preview failed", failure);
-    } finally {
-      commodityCommandInFlight = false;
-    }
-    ui().render();
-  }
-
-  void previewCommodityClose() {
-    if (commodityCommandInFlight) {
-      return;
-    }
-    Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> position =
-        selectedCommodityPosition();
-    if (!position.isPresent() || selectedCommodityKey == null) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.no_position",
-              "No committed LONG commodity position is available to close.",
-              "当前没有可平仓的商品多头持仓。"),
-          true);
-      return;
-    }
-    long quantity = commodityQuantityOrZero();
-    if (quantity <= 0L || quantity > position.get().quantity().units()) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.invalid_close_quantity",
-              "The close quantity must be positive and no larger than the position.",
-              "平仓数量必须为正且不能超过当前持仓。"),
-          true);
-      return;
-    }
-    commodityCommandInFlight = true;
-    try {
-      Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview =
-          commandProvider.previewCommodityClose(
-              position.get().contract().contractInstrumentId(), quantity);
-      commodityPreview = preview;
-      commodityPreviewClose = true;
-      if (preview.isPresent()) {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.preview_close_ready",
-                "Review the FIFO LONG close preview, then confirm.",
-                "请复核商品多头 FIFO 平仓预览后确认。"),
-            false);
-      } else {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.preview_unavailable",
-                "The commodity preview is unavailable. No order was submitted.",
-                "商品预览不可用，未提交订单。"),
-            true);
-      }
-    } catch (RuntimeException | LinkageError failure) {
-      commodityPreview = Optional.empty();
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.preview_failed",
-              "The commodity preview failed closed.",
-              "商品预览失败并已关闭。"),
-          true);
-      logUiWarning("commodity close preview failed", failure);
-    } finally {
-      commodityCommandInFlight = false;
-    }
-    ui().render();
-  }
-
-  void confirmCommodityPreview() {
-    if (commodityCommandInFlight) {
-      return;
-    }
-    Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview = commodityPreview;
-    if (!preview.isPresent()) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.confirm_without_preview",
-              "Review a commodity action before confirming.",
-              "请先复核商品操作再确认。"),
-          true);
-      return;
-    }
-    LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 checked = preview.get();
-    if (!commodityPreviewClose && selectedCommodityKey == null) {
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.select_required",
-              "Select a commodity before opening a position.",
-              "请先选择商品再开仓。"),
-          true);
-      return;
-    }
-    String requestId =
-        "sxb-commodity-" + (commodityPreviewClose ? "close" : "open") + "-" + UUID.randomUUID();
-    commodityCommandInFlight = true;
-    try {
-      Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> result =
-          commodityPreviewClose
-              ? commandProvider.closeCommodityPosition(
-                  requestId, checked.contract().contractInstrumentId(), checked.quantity().units())
-              : commandProvider.openCommodityPosition(
-                  requestId,
-                  selectedCommodityKey.sourceModId(),
-                  selectedCommodityKey.commodityId(),
-                  checked.quantity().units());
-      commodityPreview = Optional.empty();
-      commodityBookRefreshRequested = true;
-      productQuoteRefreshRequested = true;
-      if (result.isPresent()) {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.confirmed",
-                "The commodity action was committed by Rust.",
-                "Rust 已提交商品操作。"),
-            false);
-      } else {
-        setCommodityFeedback(
-            productLabel(
-                "sxb.ui.commodity.confirm_failed",
-                "The commodity action was rejected or the authority failed closed.",
-                "商品操作被拒绝或交易权威已关闭。"),
-            true);
-      }
-    } catch (RuntimeException | LinkageError failure) {
-      commodityPreview = Optional.empty();
-      setCommodityFeedback(
-          productLabel(
-              "sxb.ui.commodity.confirm_failed",
-              "The commodity action was rejected or the authority failed closed.",
-              "商品操作被拒绝或交易权威已关闭。"),
-          true);
-      logUiWarning("commodity action failed", failure);
-    } finally {
-      commodityCommandInFlight = false;
-    }
-    ui().render();
-  }
-
-  void setCommodityFeedback(String message, boolean error) {
-    commodityActionMessage = message;
-    commodityActionMessageError = error;
-    if (error) {
-      setFeedback(message, true);
-    }
-  }
-
-  /** 在既有刷新节拍内读取一次 NPC 分红视图，点击事件只设置请求位。 */
-  boolean refreshDividendView(boolean force) {
-    if (!dividendUiProvider.isPresent()) {
-      return false;
-    }
-    if (!force && !dividendRefreshRequested && !isDividendWorkspaceActive()) {
-      return false;
-    }
-    String before = dividendUiFingerprint();
-    if (stockOnlyProductScope) {
-      dividendProjection = Optional.empty();
-      dividendReadError =
-          productLabel(
-              "sxb.ui.dividend.auto.note",
-              "Each month, 0.10 percent of committed closing position value is paid automatically "
-                  + "in the game's monthly report.",
-              "每月按已提交持仓与收盘价的 0.10％ 自动计入原版月度报告。");
-      dividendRefreshRequested = false;
-      pendingDividendClaimId = null;
-      return !before.equals(dividendUiFingerprint());
-    }
-    Set<String> quotedInstrumentIds = new TreeSet<String>();
-    if (displaySnapshot().isPresent()) {
-      quotedInstrumentIds.addAll(displaySnapshot().get().markets().keySet());
-    }
-    Optional<DividendUiProvider.DividendUiViewV1> next =
-        dividendUiProvider
-            .get()
-            .read(
-                StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-                quotedInstrumentIds,
-                testTools.activeScenarioSummary().orElse(null));
-    dividendProjection = Optional.of(DividendUiPresenterV1.project(next, null));
-    dividendReadError =
-        next.isPresent()
-            ? null
-            : productLabel(
-                "sxb.ui.dividend.empty.no_runtime",
-                "No dividend runtime is active.",
-                "当前没有运行中的分红系统。");
-    dividendRefreshRequested = false;
-    if (pendingDividendClaimId != null
-        && !dividendPaymentView(pendingDividendClaimId).isPresent()) {
-      pendingDividendClaimId = null;
-      dividendActionMessage =
-          productLabel(
-              "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。");
-      dividendActionMessageError = true;
-    }
-    return !before.equals(dividendUiFingerprint());
-  }
-
-  void selectDividendPayment(String claimId) {
-    if (!dividendPaymentView(claimId).isPresent()) {
-      setFeedback(
-          productLabel(
-              "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。"),
-          true);
-      ui().render();
-      return;
-    }
-    pendingDividendClaimId = claimId;
-    dividendActionMessage = null;
-    dividendActionMessageError = false;
-    ui().renderLocal();
-  }
-
-  void confirmDividendPayment() {
-    if (pendingDividendClaimId == null) {
-      setFeedback(
-          productLabel(
-              "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。"),
-          true);
-      ui().render();
-      return;
-    }
-    if (!dividendCommandPort.isPresent()
-        || !dividendPaymentView(pendingDividendClaimId).isPresent()) {
-      pendingDividendClaimId = null;
-      dividendActionMessage =
-          productLabel(
-              "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。");
-      dividendActionMessageError = true;
-      ui().render();
-      return;
-    }
-    String claimId = pendingDividendClaimId;
-    DividendPaymentUiCommandPort.DividendPaymentUiResultV1 result;
-    try {
-      result = dividendCommandPort.get().settle(claimId);
-    } catch (RuntimeException | LinkageError failure) {
-      logUiWarning("dividend payment failed", failure);
-      result =
-          DividendPaymentUiCommandPort.DividendPaymentUiResultV1.rejected(
-              claimId, "DIVIDEND_SETTLE_FAILED");
-    }
-    pendingDividendClaimId = null;
-    if (result.ledgerConfirmed()) {
-      dividendActionMessage =
-          (result.status() == DividendPaymentUiCommandPort.StatusV1.REPLAYED
-                  ? productLabel(
-                      "sxb.ui.dividend.payment_replayed",
-                      "Dividend payment safely replayed.",
-                      "分红支付已安全重放。")
-                  : productLabel(
-                      "sxb.ui.dividend.payment_committed",
-                      "Dividend payment committed.",
-                      "分红支付已提交。"))
-              + " "
-              + money(result.paymentAmountMinorUnits());
-      dividendActionMessageError = false;
-      dividendRefreshRequested = true;
-    } else {
-      dividendActionMessage = dividendRejectedText(result.reasonCode());
-      dividendActionMessageError = true;
-    }
-    ui().render();
-  }
-
   void toggleCampaignPause() {
     if (Global.getSector() == null) {
       return;
@@ -1708,16 +1166,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
   }
 
   void toggleSelectedWatchlistInstrument() {
-    if (isCommodityWorkspaceActive()) {
-      setFeedback(
-          productLabel(
-              "sxb.ui.commodity.watchlist_unavailable",
-              "Commodity contracts are not part of the equity watchlist.",
-              "商品合约不属于股票自选列表。"),
-          true);
-      ui().render();
-      return;
-    }
     if (selectedInstrumentId == null) {
       setFeedback(label("sxb.ui.order.no_market", "No committed market is available."), true);
       ui().render();
@@ -2459,9 +1907,9 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (!allowsEquityOrderActions()) {
       setFeedback(
           productLabel(
-              "sxb.ui.commodity.order_blocked",
-              "Equity orders cannot be submitted while the commodity view is active.",
-              "商品视图激活时不能提交股票订单。"),
+              "sxb.ui.order.filter_blocked",
+              "Equity orders cannot be submitted under the current asset filter.",
+              "当前资产筛选下不能提交股票订单。"),
           true);
       ui().render();
       return;

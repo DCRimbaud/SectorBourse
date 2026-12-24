@@ -10229,6 +10229,34 @@ table SxbSessionPresenterOrderFactV1 {
   filled_units: long;
 }
 
+table SxbSessionPresenterSupplyCommodityV1 {
+  commodity_id: string;
+  display_name: string;
+  available_units: long;
+  max_supply_units: long;
+  illegal: bool;
+  supply_legal: bool;
+}
+
+table SxbSessionPresenterSupplyIndustryV1 {
+  industry_id: string;
+  supply_commodity_ids: [string];
+}
+
+table SxbSessionPresenterSupplyMarketV1 {
+  market_id: string;
+  industries: [SxbSessionPresenterSupplyIndustryV1];
+  commodities: [SxbSessionPresenterSupplyCommodityV1];
+}
+
+table SxbSessionPresenterSupplyClassificationV1 {
+  classified: bool;
+  sector_id: string;
+  market_id: string;
+  normalized_faction_id: string;
+  industry_id: string;
+}
+
 table SxbOp150ProjectSessionPresenterRequestV1 {
   schema_version: uint;
   expected_generation: string;
@@ -10257,6 +10285,22 @@ table SxbOp150ProjectSessionPresenterRequestV1 {
   close_percentage: int;
   close_step: long;
   selected_order_id: string;
+  has_display_price_change: bool;
+  display_price_reference_raw: long;
+  display_price_current_raw: long;
+  has_display_return: bool;
+  display_return_pnl_minor_units: long;
+  display_return_cost_minor_units: long;
+  has_display_order_quantity: bool;
+  display_order_requested_units: long;
+  display_order_remaining_units: long;
+  has_display_company_supply: bool;
+  display_company_sector_id: string;
+  display_company_faction_id: string;
+  display_company_covered_market_ids: [string];
+  display_company_maximum_commodities: int;
+  display_company_markets: [SxbSessionPresenterSupplyMarketV1];
+  display_company_classifications: [SxbSessionPresenterSupplyClassificationV1];
 }
 
 table SxbOp150ProjectSessionPresenterResultV1 {
@@ -10351,6 +10395,15 @@ table SxbOp150ProjectSessionPresenterResultV1 {
   ticket_cash_reservation_shortfall_minor_units: long;
   order_facts: [SxbSessionPresenterOrderFactV1];
   selected_active_order_ids: [string];
+  has_display_price_change_percent: bool;
+  display_price_change_percent_hundredths: long;
+  has_display_return_percent: bool;
+  display_return_percent_hundredths: long;
+  has_display_order_filled_units: bool;
+  display_order_filled_units: long;
+  has_display_company_supply: bool;
+  display_company_supply_labels: [string];
+  display_company_supply_omitted_count: uint;
 }
 
 union OperationRequestLow {

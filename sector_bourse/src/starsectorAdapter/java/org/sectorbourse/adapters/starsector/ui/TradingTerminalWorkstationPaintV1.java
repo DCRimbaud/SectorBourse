@@ -44,7 +44,6 @@ import org.sectorbourse.ui.PriceChartPriceViewportV1;
 import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
 import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartTechnicalIndicatorsV1;
-import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
@@ -1181,149 +1180,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   void drawWorkstationChart(float alphaMult) {
-    if (!session().isCommodityWorkspaceActive()
-        || !session().workstationChartVisible
-        || workstationPosition == null
-        || (!session().displaySnapshot().isPresent() && !session().isCommodityWorkspaceActive())
-        || session().workstationChartInstrumentId == null) {
-      workstationChartDrawCache.clear();
-      return;
-    }
-    List<PriceChartProjectedSeriesV1.CandleV1> allCandles = session().currentChartCandles();
-    if (allCandles.isEmpty()) {
-      workstationChartDrawCache.clear();
-      return;
-    }
-    session().ensureChartViewport(session().workstationChartInstrumentId, allCandles.size());
-    List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        session().visibleChartCandles(allCandles);
-    if (visibleCandles.isEmpty()) {
-      workstationChartDrawCache.clear();
-      return;
-    }
-    ProductQuoteUiProvider.ProductQuoteV1 selectedQuote = session().selectedCommodityQuoteOrNull();
-    long chartTick = selectedQuote == null ? -1L : selectedQuote.tick();
-    if (allCandles.size() != lastLoggedChartPointCount
-        || chartTick != lastLoggedChartTick
-        || !session().workstationChartInstrumentId.equals(lastLoggedChartInstrumentId)) {
-      lastLoggedChartPointCount = allCandles.size();
-      lastLoggedChartTick = chartTick;
-      lastLoggedChartInstrumentId = session().workstationChartInstrumentId;
-      session()
-          .logUiDetailed(
-              "chart instrument="
-                  + session().instrumentSectorCode(session().workstationChartInstrumentId)
-                  + " tick="
-                  + chartTick
-                  + " points="
-                  + allCandles.size()
-                  + " mode="
-                  + session().chartMode);
-    }
-    ChartFrameGeometryV1 geometry =
-        workstationChartDrawCache.frameGeometry(
-            workstationPosition.getX(),
-            workstationPosition.getY(),
-            workstationPosition.getWidth(),
-            workstationPosition.getHeight(),
-            workstationChartX,
-            workstationChartY,
-            session().workstationChartWidth,
-            workstationChartHeight,
-            !session().isCommodityWorkspaceActive()
-                && session().chartIndicator != PriceChartIndicatorV1.NONE,
-            !session().isCommodityWorkspaceActive() && session().chartVolumeVisible);
-    if (geometry == null) {
-      return;
-    }
-    lastChartDrawX = geometry.absoluteX;
-    lastChartDrawBottom = geometry.chartPlotBottom;
-    lastChartDrawWidth = geometry.chartWidth;
-    lastChartDrawHeight = geometry.chartTop - geometry.chartPlotBottom;
-    PriceChartRenderSeriesV1 renderSeries = session().chartRenderSeries(allCandles);
-    PriceChartPriceViewportV1.RangeV1 priceRange = session().chartPriceRange(renderSeries);
-    WorkstationChartPlanV1 plan =
-        workstationChartDrawCache.plan(
-            allCandles,
-            visibleCandles,
-            session().chartViewport,
-            renderSeries,
-            session().chartPriceViewport,
-            priceRange,
-            session().workstationChartInstrumentId,
-            session().chartMode,
-            session().chartIndicator,
-            geometry,
-            session().directionUp.getRGB(),
-            session().directionDown.getRGB());
-    if (plan == null) {
-      return;
-    }
-    GL11.glPushAttrib(
-        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_SCISSOR_BIT);
-    GL11.glEnable(GL11.GL_SCISSOR_TEST);
-    GL11.glScissor(
-        geometry.scissorX, geometry.scissorY, geometry.scissorWidth, geometry.scissorHeight);
-    plan.paint(GL_WORKSTATION_CHART_PAINT_TARGET, alphaMult);
-    if (!session().isCommodityWorkspaceActive() && session().displaySnapshot().isPresent()) {
-      drawChartEventMarkers(
-          session().displaySnapshot().get(),
-          session().workstationChartInstrumentId,
-          session().chartViewport.startIndex(),
-          session().chartViewport.endExclusive(),
-          visibleCandles,
-          geometry.absoluteX,
-          geometry.chartPlotBottom,
-          geometry.chartTop,
-          geometry.chartWidth,
-          plan.rangeMinimum,
-          plan.rangeSpan,
-          alphaMult);
-      drawChartOverlays(
-          session().displaySnapshot().get(),
-          session().workstationChartInstrumentId,
-          chartTick,
-          visibleCandles,
-          geometry.absoluteX,
-          geometry.chartPlotBottom,
-          geometry.chartWidth,
-          geometry.chartTop - geometry.chartPlotBottom,
-          plan.rangeMinimum,
-          plan.rangeSpan,
-          alphaMult);
-    }
-    WorkstationChartCursorPlanV1 cursor =
-        workstationChartDrawCache.cursor(
-            plan,
-            session().chartCrosshairVisible,
-            session().chartCrosshairX,
-            session().chartCrosshairY);
-    if (cursor != null) {
-      cursor.paint(GL_WORKSTATION_CHART_PAINT_TARGET, alphaMult);
-    }
-    if (geometry.indicatorHeight > 0f) {
-      drawTechnicalIndicator(
-          renderSeries,
-          session().chartIndicator,
-          geometry.absoluteX,
-          geometry.chartBottom,
-          geometry.chartWidth,
-          geometry.indicatorHeight,
-          session().chartViewport.startIndex(),
-          session().chartViewport.visiblePointCount(),
-          alphaMult);
-    }
-    if (geometry.volumeHeight > 0f) {
-      drawMarketActivityVolume(
-          visibleCandles,
-          geometry.absoluteX,
-          geometry.volumeBottom,
-          geometry.chartWidth,
-          geometry.volumeHeight,
-          alphaMult);
-    }
-    GL11.glDisable(GL11.GL_SCISSOR_TEST);
-    GL11.glPopAttrib();
+    workstationChartDrawCache.clear();
   }
 
   static void drawCandleChart(
@@ -1717,82 +1574,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   void pollChartPointerInput() {
-    if (!session().isCommodityWorkspaceActive()) {
-      session().chartDragActive = false;
-      session().chartCrosshairVisible = false;
-      return;
-    }
-    if (!session().workstationChartVisible
-        || (!session().displaySnapshot().isPresent() && !session().isCommodityWorkspaceActive())
-        || session().workstationChartInstrumentId == null
-        || lastChartDrawWidth <= 0f
-        || lastChartDrawHeight <= 0f) {
-      session().chartDragActive = false;
-      session().clearChartHover();
-      return;
-    }
-    List<PriceChartProjectedSeriesV1.CandleV1> candles = session().currentChartCandles();
-    if (candles.isEmpty()) {
-      session().chartDragActive = false;
-      session().clearChartHover();
-      return;
-    }
-    session().ensureChartViewport(session().workstationChartInstrumentId, candles.size());
-    float mouseX = Mouse.getX();
-    float mouseY = Mouse.getY();
-    boolean hovered =
-        mouseX >= lastChartDrawX
-            && mouseX <= lastChartDrawX + lastChartDrawWidth
-            && mouseY >= lastChartDrawBottom
-            && mouseY <= lastChartDrawBottom + lastChartDrawHeight;
-    session().chartCrosshairVisible = hovered;
-    if (hovered) {
-      session().chartCrosshairX =
-          Math.max(lastChartDrawX, Math.min(lastChartDrawX + lastChartDrawWidth, mouseX));
-      session().chartCrosshairY =
-          Math.max(
-              lastChartDrawBottom, Math.min(lastChartDrawBottom + lastChartDrawHeight, mouseY));
-      updateChartHoverData(candles, session().chartCrosshairX, session().chartCrosshairY);
-      refreshChartReadoutLabel();
-    } else if (!session().chartDragActive) {
-      session().chartHoveredCandleIndex = -1;
-      refreshChartReadoutLabel();
-    }
-    boolean leftDown = Mouse.isButtonDown(0);
-    if (hovered && leftDown && !session().chartDragActive) {
-      session().chartDragActive = true;
-      session().chartDragLastPointerX = mouseX;
-    } else if (!leftDown) {
-      if (session().chartDragActive) {
-        session().chartDragActive = false;
-        rebuildWorkstationRegion(WorkstationRegionId.CHART);
-      }
-    }
-    if (!session().chartDragActive) {
-      return;
-    }
-    float deltaX = mouseX - session().chartDragLastPointerX;
-    session().chartDragLastPointerX = mouseX;
-    if (deltaX == 0) {
-      return;
-    }
-    float pixelsPerPoint =
-        lastChartDrawWidth / Math.max(1f, session().chartViewport.visiblePointCount() - 1f);
-    int points = Math.max(1, Math.round(Math.abs(deltaX) / pixelsPerPoint));
-    PriceChartViewportV1 next =
-        deltaX > 0
-            ? session().chartViewport.panOlder(points)
-            : session().chartViewport.panNewer(points);
-    if (!next.equals(session().chartViewport)) {
-      session().chartViewport = next;
-      if (hovered) {
-        updateChartHoverData(candles, session().chartCrosshairX, session().chartCrosshairY);
-      }
-      refreshChartReadoutLabel();
-      refreshChartAxisLabels();
-      refreshChartPriceAxisLabels();
-      refreshChartIndicatorLegendLabel();
-    }
+    session().chartDragActive = false;
+    session().chartCrosshairVisible = false;
   }
 
   void updateChartHoverData(
@@ -2115,8 +1898,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   void refreshChartReadoutLabel() {
-    if (chartReadoutLabel == null
-        || (!session().displaySnapshot().isPresent() && !session().isCommodityWorkspaceActive())) {
+    if (chartReadoutLabel == null || !session().displaySnapshot().isPresent()) {
       return;
     }
     String text = session().chartReadoutText();
@@ -2127,7 +1909,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
 
   void refreshChartAxisLabels() {
     if (chartAxisLabels.isEmpty()
-        || (!session().displaySnapshot().isPresent() && !session().isCommodityWorkspaceActive())
+        || !session().displaySnapshot().isPresent()
         || session().workstationChartInstrumentId == null) {
       return;
     }
@@ -2152,7 +1934,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   /** 可见窗口或缩放变化时同步右侧价格锚点，避免网格已经变化而文字仍停在旧范围。 */
   void refreshChartPriceAxisLabels() {
     if (chartPriceAxisLabels.size() != 3
-        || (!session().displaySnapshot().isPresent() && !session().isCommodityWorkspaceActive())
+        || !session().displaySnapshot().isPresent()
         || session().workstationChartInstrumentId == null) {
       return;
     }

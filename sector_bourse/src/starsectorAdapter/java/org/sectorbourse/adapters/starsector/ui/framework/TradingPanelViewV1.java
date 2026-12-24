@@ -141,10 +141,6 @@ public final class TradingPanelViewV1 extends UiContainer {
       UiProductionDataChainV1.bindField(this, "company_migration.state");
       UiProductionDataChainV1.bindField(this, "company_migration.action");
       UiProductionDataChainV1.bindField(this, "diagnostics.runtime");
-      UiProductionDataChainV1.bindField(this, "dividends.announcements");
-      UiProductionDataChainV1.bindField(this, "dividends.claims");
-      UiProductionDataChainV1.bindField(this, "dividends.payments");
-      UiProductionDataChainV1.bindField(this, "dividends.pending");
       return;
     }
     boolean exitPlan = containsAction(content, "exit-plan-apply");

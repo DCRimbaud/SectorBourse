@@ -110,6 +110,15 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
   private long ticketCashReservationShortfallMinorUnits;
   private sxb.protocol.SxbSessionPresenterOrderFactV1T[] orderFacts;
   private String[] selectedActiveOrderIds;
+  private boolean hasDisplayPriceChangePercent;
+  private long displayPriceChangePercentHundredths;
+  private boolean hasDisplayReturnPercent;
+  private long displayReturnPercentHundredths;
+  private boolean hasDisplayOrderFilledUnits;
+  private long displayOrderFilledUnits;
+  private boolean hasDisplayCompanySupply;
+  private String[] displayCompanySupplyLabels;
+  private long displayCompanySupplyOmittedCount;
 
   public sxb.protocol.SxbSessionPresenterPositionAggregateV1T[] getPositionAggregates() { return positionAggregates; }
 
@@ -475,6 +484,42 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
 
   public void setSelectedActiveOrderIds(String[] selectedActiveOrderIds) { this.selectedActiveOrderIds = selectedActiveOrderIds; }
 
+  public boolean getHasDisplayPriceChangePercent() { return hasDisplayPriceChangePercent; }
+
+  public void setHasDisplayPriceChangePercent(boolean hasDisplayPriceChangePercent) { this.hasDisplayPriceChangePercent = hasDisplayPriceChangePercent; }
+
+  public long getDisplayPriceChangePercentHundredths() { return displayPriceChangePercentHundredths; }
+
+  public void setDisplayPriceChangePercentHundredths(long displayPriceChangePercentHundredths) { this.displayPriceChangePercentHundredths = displayPriceChangePercentHundredths; }
+
+  public boolean getHasDisplayReturnPercent() { return hasDisplayReturnPercent; }
+
+  public void setHasDisplayReturnPercent(boolean hasDisplayReturnPercent) { this.hasDisplayReturnPercent = hasDisplayReturnPercent; }
+
+  public long getDisplayReturnPercentHundredths() { return displayReturnPercentHundredths; }
+
+  public void setDisplayReturnPercentHundredths(long displayReturnPercentHundredths) { this.displayReturnPercentHundredths = displayReturnPercentHundredths; }
+
+  public boolean getHasDisplayOrderFilledUnits() { return hasDisplayOrderFilledUnits; }
+
+  public void setHasDisplayOrderFilledUnits(boolean hasDisplayOrderFilledUnits) { this.hasDisplayOrderFilledUnits = hasDisplayOrderFilledUnits; }
+
+  public long getDisplayOrderFilledUnits() { return displayOrderFilledUnits; }
+
+  public void setDisplayOrderFilledUnits(long displayOrderFilledUnits) { this.displayOrderFilledUnits = displayOrderFilledUnits; }
+
+  public boolean getHasDisplayCompanySupply() { return hasDisplayCompanySupply; }
+
+  public void setHasDisplayCompanySupply(boolean hasDisplayCompanySupply) { this.hasDisplayCompanySupply = hasDisplayCompanySupply; }
+
+  public String[] getDisplayCompanySupplyLabels() { return displayCompanySupplyLabels; }
+
+  public void setDisplayCompanySupplyLabels(String[] displayCompanySupplyLabels) { this.displayCompanySupplyLabels = displayCompanySupplyLabels; }
+
+  public long getDisplayCompanySupplyOmittedCount() { return displayCompanySupplyOmittedCount; }
+
+  public void setDisplayCompanySupplyOmittedCount(long displayCompanySupplyOmittedCount) { this.displayCompanySupplyOmittedCount = displayCompanySupplyOmittedCount; }
+
 
   public SxbOp150ProjectSessionPresenterResultV1T() {
     this.positionAggregates = null;
@@ -568,5 +613,14 @@ public class SxbOp150ProjectSessionPresenterResultV1T {
     this.ticketCashReservationShortfallMinorUnits = 0L;
     this.orderFacts = null;
     this.selectedActiveOrderIds = null;
+    this.hasDisplayPriceChangePercent = false;
+    this.displayPriceChangePercentHundredths = 0L;
+    this.hasDisplayReturnPercent = false;
+    this.displayReturnPercentHundredths = 0L;
+    this.hasDisplayOrderFilledUnits = false;
+    this.displayOrderFilledUnits = 0L;
+    this.hasDisplayCompanySupply = false;
+    this.displayCompanySupplyLabels = null;
+    this.displayCompanySupplyOmittedCount = 0L;
   }
 }

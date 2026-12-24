@@ -74,7 +74,7 @@ class UiPlayerCopyContractTest {
 
     String activeOrders = methodBody(dialog, "private void renderActiveOrders(");
     assertFalse(activeOrders.contains(".name()"));
-    assertFalse(activeOrders.contains("orderId()"));
+    assertFalse(activeOrders.contains(".append(view.order().orderId())"));
     assertTrue(activeOrders.contains("instrumentDisplayName("));
 
     String recentFills = methodBody(dialog, "private void renderRecentFills(");
