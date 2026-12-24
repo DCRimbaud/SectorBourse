@@ -269,9 +269,7 @@ function Get-JavaBoundaryDecision {
                 return New-Decision 'host-required' 'WP1/WP3' 'Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust.'
             }
             $handwrittenBinarySnapshotCodec = @(
-                'BinarySnapshotReaderV1',
-                'CompanyLifecycleWireCodecV1',
-                'TerminationBinarySnapshotsV1'
+                'CompanyLifecycleWireCodecV1'
             )
             if ($handwrittenBinarySnapshotCodec -contains $ClassName) {
                 return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten Java binary snapshot codec must be replaced by generated protocol types or Rust-side encoding; it is transitional debt, not the generated live protocol.'
