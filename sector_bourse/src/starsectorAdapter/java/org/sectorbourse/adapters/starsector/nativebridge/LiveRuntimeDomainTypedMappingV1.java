@@ -93,12 +93,25 @@ import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.FillPositionEffectV1;
 import org.sectorbourse.contracts.settlement.SettlementCashflowV1;
+import org.sectorbourse.contracts.settlement.TerminationExecutionBatchStatusV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionBatchV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionPlanV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionQueueV1;
+import org.sectorbourse.contracts.settlement.TerminationFeePolicyV1;
+import org.sectorbourse.contracts.settlement.TerminationKindV1;
+import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteStatusV1;
 import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
+import org.sectorbourse.contracts.settlement.TerminationMedianRuleV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceReasonCodeV1;
 import org.sectorbourse.contracts.settlement.TerminationPriceRecordV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceSampleStatusV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceSampleV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceStatusV1;
+import org.sectorbourse.contracts.settlement.TerminationQueueStatusV1;
+import org.sectorbourse.contracts.settlement.TerminationReferenceBasisV1;
+import org.sectorbourse.contracts.settlement.TerminationSettlementModeV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
+import org.sectorbourse.contracts.settlement.TerminationValueKindV1;
 import org.sectorbourse.modules.participant.ParticipantMarketContextTypedMappingV1;
 
 final class LiveRuntimeDomainTypedMappingV1 {
@@ -2456,10 +2469,24 @@ final class LiveRuntimeDomainTypedMappingV1 {
         if (posting == null) {
           throw formatFailure(label + " posting is missing");
         }
+        if (!posting.getHasQuantityUnits() && posting.getQuantityUnits() != 0L) {
+          throw formatFailure(label + " posting quantity must be zero when absent");
+        }
+        if (posting.getHasQuantityUnits() && posting.getQuantityUnits() <= 0L) {
+          throw formatFailure(label + " posting quantity must be positive when present");
+        }
+        if (!posting.getHasSettlementCashflowVersion()
+            && posting.getSettlementCashflowVersion() != 0L) {
+          throw formatFailure(
+              label + " posting settlementCashflowVersion must be zero when absent");
+        }
         int postingVersion =
             posting.getHasSettlementCashflowVersion()
                 ? Math.toIntExact(posting.getSettlementCashflowVersion())
                 : 0;
+        if (posting.getHasSettlementCashflowVersion() && postingVersion <= 0) {
+          throw formatFailure(label + " posting settlementCashflowVersion must be positive");
+        }
         postings.add(
             new LedgerPosting(
                 enumValue(
@@ -2474,28 +2501,45 @@ final class LiveRuntimeDomainTypedMappingV1 {
                 postingVersion,
                 posting.getMemoKey()));
       }
+      if (!value.getHasSettlementCashflowVersion() && value.getSettlementCashflowVersion() != 0L) {
+        throw formatFailure(label + " settlementCashflowVersion must be zero when absent");
+      }
       int version =
           value.getHasSettlementCashflowVersion()
               ? Math.toIntExact(value.getSettlementCashflowVersion())
               : 0;
-      return new LedgerTransaction(
-          requireTypedText(value.getTransactionId(), label + " transactionId"),
-          requireTypedText(value.getAccountId(), label + " accountId"),
-          requireTypedText(value.getIdempotencyKey(), label + " idempotencyKey"),
-          requireTypedNonNegative(value.getTick(), label + " tick"),
-          enumValue(
-              LedgerTransactionKind.class,
-              requireTypedText(value.getKind(), label + " kind"),
-              label + " kind"),
-          enumValue(
-              LedgerStatus.class,
-              requireTypedText(value.getStatus(), label + " status"),
-              label + " status"),
-          value.getSourceEventId(),
-          value.getSourceBusinessKey(),
-          value.getTerminationBatchIdentityHash(),
-          version,
-          postings);
+      if (value.getHasSettlementCashflowVersion() && version <= 0) {
+        throw formatFailure(label + " settlementCashflowVersion must be positive");
+      }
+      LedgerTransaction transaction =
+          new LedgerTransaction(
+              requireTypedText(value.getTransactionId(), label + " transactionId"),
+              requireTypedText(value.getAccountId(), label + " accountId"),
+              requireTypedText(value.getIdempotencyKey(), label + " idempotencyKey"),
+              requireTypedNonNegative(value.getTick(), label + " tick"),
+              enumValue(
+                  LedgerTransactionKind.class,
+                  requireTypedText(value.getKind(), label + " kind"),
+                  label + " kind"),
+              enumValue(
+                  LedgerStatus.class,
+                  requireTypedText(value.getStatus(), label + " status"),
+                  label + " status"),
+              value.getSourceEventId(),
+              value.getSourceBusinessKey(),
+              value.getTerminationBatchIdentityHash(),
+              version,
+              postings);
+      List<LedgerPosting> canonical = transaction.postings();
+      if (canonical.size() != postings.size()) {
+        throw formatFailure(label + " posting count changed during canonicalization");
+      }
+      for (int index = 0; index < postings.size(); index++) {
+        if (!canonical.get(index).equals(postings.get(index))) {
+          throw formatFailure(label + " postings are not in canonical order");
+        }
+      }
+      return transaction;
     } catch (RuntimeException failure) {
       throw formatFailure(label + " is not a valid ledger transaction", failure);
     }
@@ -3368,13 +3412,13 @@ final class LiveRuntimeDomainTypedMappingV1 {
     boolean applied = status == sxb.protocol.LiveStatus.APPLIED;
     boolean replayed = status == sxb.protocol.LiveStatus.REPLAYED;
     if (applied || replayed) {
-      if (!hasSnapshotPayload(payload.getPriceRecordSnapshot())
-          || !hasSnapshotPayload(payload.getPlanSnapshot())
-          || !hasSnapshotPayload(payload.getQuoteSnapshot())
-          || !hasSnapshotPayload(payload.getBatchSnapshot())
-          || !hasSnapshotPayload(payload.getCashflowSnapshot())
-          || !hasSnapshotPayload(payload.getQueueSnapshot())
-          || !hasSnapshotPayload(payload.getLedgerTransactionSnapshot())) {
+      if (payload.getPriceRecordSnapshot() == null
+          || payload.getPlanSnapshot() == null
+          || payload.getQuoteSnapshot() == null
+          || payload.getBatchSnapshot() == null
+          || payload.getCashflowSnapshot() == null
+          || payload.getQueueSnapshot() == null
+          || payload.getLedgerTransactionSnapshot() == null) {
         throw envelopeFailure("NPC termination success snapshots are incomplete");
       }
       final TerminationPriceRecordV1 record;
@@ -3385,23 +3429,20 @@ final class LiveRuntimeDomainTypedMappingV1 {
       final TerminationExecutionQueueV1 queue;
       final LedgerTransaction ledgerTransaction;
       try {
-        record = TerminationBinarySnapshotsV1.decodePriceRecord(payload.getPriceRecordSnapshot());
-        plan = TerminationBinarySnapshotsV1.decodeExecutionPlan(payload.getPlanSnapshot(), record);
-        quote = TerminationBinarySnapshotsV1.decodeLiquidityQuote(payload.getQuoteSnapshot());
-        batch =
-            TerminationBinarySnapshotsV1.decodeExecutionBatch(
-                payload.getBatchSnapshot(), plan, quote);
+        record = typedTerminationPriceRecordSnapshot(payload.getPriceRecordSnapshot());
+        plan = typedTerminationExecutionPlanSnapshot(payload.getPlanSnapshot(), record);
+        quote = typedTerminationLiquidityQuoteSnapshot(payload.getQuoteSnapshot(), plan, record);
+        batch = typedTerminationExecutionBatchSnapshot(payload.getBatchSnapshot(), plan, quote);
         cashflow =
-            TerminationBinarySnapshotsV1.decodeSettlementCashflow(
+            typedTerminationSettlementCashflowSnapshot(
                 payload.getCashflowSnapshot(), plan, record, quote);
-        queue =
-            TerminationBinarySnapshotsV1.decodeExecutionQueue(
-                payload.getQueueSnapshot(), plan, record);
+        queue = typedTerminationExecutionQueueSnapshot(payload.getQueueSnapshot(), plan, record);
         ledgerTransaction =
-            TerminationBinarySnapshotsV1.decodeLedgerTransaction(
-                wireBytes(payload.getLedgerTransactionSnapshot(), "ledgerTransactionSnapshot"));
+            typedLedgerTransactionWireV1(
+                payload.getLedgerTransactionSnapshot(),
+                "termination receipt ledgerTransactionSnapshot");
       } catch (RuntimeException failure) {
-        throw envelopeFailure("NPC termination binary snapshot is invalid", failure);
+        throw envelopeFailure("NPC termination typed snapshot is invalid", failure);
       }
       if (!record.instrumentId().equals(instrumentId)
           || !batch.accountId().equals(accountId)
@@ -3443,13 +3484,13 @@ final class LiveRuntimeDomainTypedMappingV1 {
           ? TerminationSettlementResultV1.applied(batch, cashflow, queue)
           : TerminationSettlementResultV1.replayed(batch, cashflow, queue);
     }
-    if (hasSnapshotPayload(payload.getPriceRecordSnapshot())
-        || hasSnapshotPayload(payload.getPlanSnapshot())
-        || hasSnapshotPayload(payload.getQuoteSnapshot())
-        || hasSnapshotPayload(payload.getBatchSnapshot())
-        || hasSnapshotPayload(payload.getCashflowSnapshot())
-        || hasSnapshotPayload(payload.getQueueSnapshot())
-        || hasSnapshotPayload(payload.getLedgerTransactionSnapshot())) {
+    if (payload.getPriceRecordSnapshot() != null
+        || payload.getPlanSnapshot() != null
+        || payload.getQuoteSnapshot() != null
+        || payload.getBatchSnapshot() != null
+        || payload.getCashflowSnapshot() != null
+        || payload.getQueueSnapshot() != null
+        || payload.getLedgerTransactionSnapshot() != null) {
       throw envelopeFailure("NPC termination failure response contains success snapshots");
     }
     if (status == sxb.protocol.LiveStatus.CONFLICT) {
@@ -3465,6 +3506,461 @@ final class LiveRuntimeDomainTypedMappingV1 {
     return status == sxb.protocol.LiveStatus.DEFERRED
         ? TerminationSettlementResultV1.deferred(reason)
         : TerminationSettlementResultV1.rejected(reason);
+  }
+
+  private static TerminationPriceSampleV1 typedTerminationPriceSampleSnapshot(
+      sxb.protocol.SxbTerminationPriceSampleSnapshotV1T value, int index) {
+    if (value == null) {
+      throw envelopeFailure("termination price sample[" + index + "] is missing");
+    }
+    String label = "termination price sample[" + index + "]";
+    try {
+      return new TerminationPriceSampleV1(
+          requireTypedText(value.getSnapshotId(), label + ".snapshotId"),
+          requireTypedNonNegative(value.getGameDay(), label + ".gameDay"),
+          Price.ofRaw(value.getRawValueRaw()),
+          Price.ofRaw(value.getAdjustedValueRaw()),
+          RatePpm.ofUnitInterval(value.getEffectiveWeightPpm()),
+          requireTypedSha256(value.getSourceHash(), label + ".sourceHash"),
+          TerminationPriceSampleStatusV1.valueOf(
+              requireTypedText(value.getCertificationStatus(), label + ".certificationStatus")));
+    } catch (RuntimeException failure) {
+      throw envelopeFailure(label + " is invalid", failure);
+    }
+  }
+
+  private static TerminationPriceRecordV1 typedTerminationPriceRecordSnapshot(
+      sxb.protocol.SxbTerminationPriceRecordSnapshotV1T value) {
+    if (value == null) {
+      throw envelopeFailure("termination price record snapshot is missing");
+    }
+    try {
+      sxb.protocol.SxbTerminationPriceSampleSnapshotV1T[] sampleViews = value.getSamples();
+      if (sampleViews == null) {
+        throw envelopeFailure("termination price record samples are missing");
+      }
+      List<TerminationPriceSampleV1> samples =
+          new ArrayList<TerminationPriceSampleV1>(sampleViews.length);
+      for (int index = 0; index < sampleViews.length; index++) {
+        TerminationPriceSampleV1 sample =
+            typedTerminationPriceSampleSnapshot(sampleViews[index], index);
+        if (!samples.isEmpty()) {
+          TerminationPriceSampleV1 previous = samples.get(samples.size() - 1);
+          int dayOrder = Long.compare(previous.gameDay(), sample.gameDay());
+          if (dayOrder > 0
+              || (dayOrder == 0 && previous.snapshotId().compareTo(sample.snapshotId()) >= 0)) {
+            throw envelopeFailure("termination price samples are not strictly sorted and unique");
+          }
+        }
+        samples.add(sample);
+      }
+      if (!value.getHasCertifiedMedianRaw() && value.getCertifiedMedianRaw() != 0L) {
+        throw envelopeFailure("termination price certifiedMedianRaw must be zero when absent");
+      }
+      Price certifiedMedian =
+          value.getHasCertifiedMedianRaw() ? Price.ofRaw(value.getCertifiedMedianRaw()) : null;
+      String referenceBasisText =
+          nullableTypedNonBlank(value.getReferenceBasis(), "termination price referenceBasis");
+      TerminationReferenceBasisV1 referenceBasis =
+          referenceBasisText == null
+              ? null
+              : TerminationReferenceBasisV1.valueOf(referenceBasisText);
+      if (!value.getHasCertifiedTick() && value.getCertifiedTick() != 0L) {
+        throw envelopeFailure("termination price certifiedTick must be zero when absent");
+      }
+      long certifiedTick =
+          value.getHasCertifiedTick()
+              ? requireTypedNonNegative(value.getCertifiedTick(), "termination price certifiedTick")
+              : -1L;
+      TerminationPriceRecordV1 record =
+          new TerminationPriceRecordV1(
+              requireTypedText(value.getRecordSeriesId(), "termination price recordSeriesId"),
+              preciseInt(value.getRecordVersion(), "termination price recordVersion"),
+              requireTypedText(value.getRecordId(), "termination price recordId"),
+              requireTypedText(value.getIdempotencyKey(), "termination price idempotencyKey"),
+              requireTypedText(value.getInstrumentId(), "termination price instrumentId"),
+              requireTypedText(
+                  value.getTerminationEventId(), "termination price terminationEventId"),
+              TerminationKindV1.valueOf(
+                  requireTypedText(
+                      value.getTerminationKind(), "termination price terminationKind")),
+              TerminationValueKindV1.valueOf(
+                  requireTypedText(value.getValueKind(), "termination price valueKind")),
+              requireTypedNonNegative(value.getGameDay(), "termination price gameDay"),
+              requireTypedNonNegative(
+                  value.getCollectionEndGameDay(), "termination price collectionEndGameDay"),
+              preciseInt(value.getTargetWindowDays(), "termination price targetWindowDays"),
+              preciseInt(value.getMinimumCertifiedDays(), "termination price minimumCertifiedDays"),
+              preciseInt(
+                  value.getMaxLatestSnapshotAgeDays(),
+                  "termination price maxLatestSnapshotAgeDays"),
+              preciseInt(
+                  value.getMaxDeferredCollectionDays(),
+                  "termination price maxDeferredCollectionDays"),
+              Price.ofRaw(value.getPriceQuantumRaw()),
+              requireTypedText(value.getPolicyId(), "termination price policyId"),
+              preciseInt(value.getPolicyVersion(), "termination price policyVersion"),
+              requireTypedSha256(value.getPolicyHash(), "termination price policyHash"),
+              requireTypedText(value.getAlgorithmVersion(), "termination price algorithmVersion"),
+              TerminationMedianRuleV1.valueOf(
+                  requireTypedText(value.getMedianRule(), "termination price medianRule")),
+              samples,
+              requireTypedSha256(value.getSampleWindowHash(), "termination price sampleWindowHash"),
+              certifiedMedian,
+              referenceBasis,
+              requireTypedNonNegative(
+                  value.getStateGeneration(), "termination price stateGeneration"),
+              TerminationPriceStatusV1.valueOf(
+                  requireTypedText(value.getStatus(), "termination price status")),
+              TerminationPriceReasonCodeV1.valueOf(
+                  requireTypedText(value.getReasonCode(), "termination price reasonCode")),
+              nullableTypedNonBlank(
+                  value.getSupersedesRecordId(), "termination price supersedesRecordId"),
+              requireTypedNonNegative(value.getCreatedTick(), "termination price createdTick"),
+              certifiedTick);
+      if (!record
+          .recordHash()
+          .equals(requireTypedSha256(value.getRecordHash(), "termination price recordHash"))) {
+        throw envelopeFailure("termination price record hash is inconsistent");
+      }
+      return record;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination price record snapshot is invalid", failure);
+    }
+  }
+
+  private static TerminationFeePolicyV1 typedTerminationFeePolicySnapshot(
+      sxb.protocol.SxbTerminationFeePolicySnapshotV1T value) {
+    if (value == null) {
+      throw envelopeFailure("termination fee policy snapshot is missing");
+    }
+    try {
+      TerminationFeePolicyV1 policy =
+          new TerminationFeePolicyV1(
+              requireTypedText(value.getFeePolicyId(), "termination feePolicyId"),
+              preciseInt(value.getFeePolicyVersion(), "termination feePolicyVersion"),
+              RatePpm.ofUnitInterval(value.getSettlementFeeRatePpm()),
+              Money.ofMinorUnits(value.getFixedFeeMinorUnits()),
+              RateBps.ofMinorUnits(value.getExplicitHaircutMinorUnits()));
+      if (!policy
+          .feePolicyHash()
+          .equals(requireTypedSha256(value.getFeePolicyHash(), "termination feePolicyHash"))) {
+        throw envelopeFailure("termination fee policy hash is inconsistent");
+      }
+      return policy;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination fee policy snapshot is invalid", failure);
+    }
+  }
+
+  private static TerminationExecutionPlanV1 typedTerminationExecutionPlanSnapshot(
+      sxb.protocol.SxbTerminationExecutionPlanSnapshotV1T value, TerminationPriceRecordV1 record) {
+    if (value == null) {
+      throw envelopeFailure("termination execution plan snapshot is missing");
+    }
+    try {
+      TerminationFeePolicyV1 feePolicy = typedTerminationFeePolicySnapshot(value.getFeePolicy());
+      TerminationExecutionPlanV1 plan =
+          new TerminationExecutionPlanV1(
+              requireTypedText(value.getPlanId(), "termination planId"),
+              requireTypedText(value.getIdempotencyKey(), "termination plan idempotencyKey"),
+              preciseInt(value.getPlanPolicyVersion(), "termination planPolicyVersion"),
+              record,
+              feePolicy,
+              requireTypedText(
+                  value.getSettlementBudgetPolicyId(), "termination settlementBudgetPolicyId"),
+              preciseInt(
+                  value.getSettlementQueuePolicyVersion(),
+                  "termination settlementQueuePolicyVersion"),
+              requireTypedSha256(
+                  value.getSettlementBudgetPolicyHash(), "termination settlementBudgetPolicyHash"),
+              requireTypedNonNegative(value.getIssuedTick(), "termination plan issuedTick"),
+              requireTypedNonNegative(
+                  value.getStateGeneration(), "termination plan stateGeneration"));
+      if (!plan.terminationPriceRecordId()
+              .equals(
+                  requireTypedText(
+                      value.getTerminationPriceRecordId(), "termination plan priceRecordId"))
+          || !plan.planHash()
+              .equals(requireTypedSha256(value.getPlanHash(), "termination planHash"))) {
+        throw envelopeFailure(
+            "termination execution plan hash or record reference is inconsistent");
+      }
+      return plan;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination execution plan snapshot is invalid", failure);
+    }
+  }
+
+  private static TerminationLiquidityQuoteV1 typedTerminationLiquidityQuoteSnapshot(
+      sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1T value,
+      TerminationExecutionPlanV1 plan,
+      TerminationPriceRecordV1 record) {
+    if (value == null) {
+      throw envelopeFailure("termination liquidity quote snapshot is missing");
+    }
+    try {
+      TerminationLiquidityQuoteV1 quote =
+          new TerminationLiquidityQuoteV1(
+              requireTypedText(value.getQuoteId(), "termination quoteId"),
+              requireTypedText(value.getIdempotencyKey(), "termination quote idempotencyKey"),
+              requireTypedText(value.getPlanId(), "termination quote planId"),
+              requireTypedSha256(value.getPlanHash(), "termination quote planHash"),
+              requireTypedText(value.getAccountId(), "termination quote accountId"),
+              requireTypedText(value.getInstrumentId(), "termination quote instrumentId"),
+              requireTypedText(
+                  value.getTerminationEventId(), "termination quote terminationEventId"),
+              requireTypedSha256(
+                  value.getTerminationEventHash(), "termination quote terminationEventHash"),
+              requireTypedText(
+                  value.getTerminationPriceRecordId(), "termination quote priceRecordId"),
+              requireTypedText(value.getRecordSeriesId(), "termination quote recordSeriesId"),
+              preciseInt(value.getRecordVersion(), "termination quote recordVersion"),
+              requireTypedSha256(value.getRecordHash(), "termination quote recordHash"),
+              requireTypedNonNegative(value.getGameDay(), "termination quote gameDay"),
+              requireTypedNonNegative(
+                  value.getCollectionEndGameDay(), "termination quote collectionEndGameDay"),
+              requireTypedSha256(value.getSampleWindowHash(), "termination quote sampleWindowHash"),
+              requireTypedNonNegative(
+                  value.getRecordStateGeneration(), "termination quote recordStateGeneration"),
+              requireTypedNonNegative(
+                  value.getSettlementGameDay(), "termination quote settlementGameDay"),
+              requireTypedNonNegative(
+                  value.getStateGeneration(), "termination quote stateGeneration"),
+              requireTypedSha256(
+                  value.getMarketEvidenceHash(), "termination quote marketEvidenceHash"),
+              Money.ofMinorUnits(value.getNotionalBudgetMinorUnits()),
+              Money.ofMinorUnits(value.getRemainingDailyNotionalMinorUnits()),
+              requireTypedSha256(value.getFeePolicyHash(), "termination quote feePolicyHash"),
+              preciseInt(value.getFeePolicyVersion(), "termination quote feePolicyVersion"),
+              RatePpm.ofUnitInterval(value.getSettlementFeeRatePpm()),
+              Money.ofMinorUnits(value.getFixedFeeMinorUnits()),
+              RateBps.ofMinorUnits(value.getExplicitHaircutMinorUnits()),
+              TerminationSettlementModeV1.valueOf(
+                  requireTypedText(value.getSettlementMode(), "termination quote settlementMode")),
+              preciseInt(value.getBudgetPolicyVersion(), "termination quote budgetPolicyVersion"),
+              requireTypedSha256(value.getBudgetPolicyHash(), "termination quote budgetPolicyHash"),
+              preciseInt(
+                  value.getLiquidityPolicyVersion(), "termination quote liquidityPolicyVersion"),
+              requireTypedSha256(
+                  value.getLiquidityPolicyHash(), "termination quote liquidityPolicyHash"),
+              requireTypedNonNegative(value.getExpiresAtTick(), "termination quote expiresAtTick"),
+              TerminationLiquidityQuoteStatusV1.valueOf(
+                  requireTypedText(value.getStatus(), "termination quote status")),
+              requireTypedText(value.getReasonCode(), "termination quote reasonCode"));
+      if (!quote
+              .quoteHash()
+              .equals(requireTypedSha256(value.getQuoteHash(), "termination quoteHash"))
+          || !quote.planId().equals(plan.planId())
+          || !quote.planHash().equals(plan.planHash())
+          || !quote.instrumentId().equals(plan.instrumentId())
+          || !quote.terminationEventId().equals(plan.terminationEventId())
+          || !quote.terminationPriceRecordId().equals(record.recordId())
+          || !quote.recordSeriesId().equals(record.recordSeriesId())
+          || quote.recordVersion() != record.recordVersion()
+          || !quote.recordHash().equals(record.recordHash())
+          || quote.gameDay() != record.gameDay()
+          || quote.collectionEndGameDay() != record.collectionEndGameDay()
+          || !quote.sampleWindowHash().equals(record.sampleWindowHash())
+          || quote.recordStateGeneration() != record.stateGeneration()
+          || !quote.feePolicyHash().equals(plan.feePolicyHash())
+          || quote.feePolicyVersion() != plan.feePolicyVersion()
+          || !quote.settlementFeeRate().equals(plan.settlementFeeRate())
+          || !quote.fixedFee().equals(plan.fixedFee())
+          || !quote.explicitTerminationHaircut().equals(plan.explicitTerminationHaircut())
+          || quote.settlementMode() != plan.settlementMode()
+          || quote.budgetPolicyVersion() != plan.settlementQueuePolicyVersion()
+          || !quote.budgetPolicyHash().equals(plan.settlementBudgetPolicyHash())) {
+        throw envelopeFailure("termination liquidity quote references do not close");
+      }
+      return quote;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination liquidity quote snapshot is invalid", failure);
+    }
+  }
+
+  private static TerminationExecutionBatchV1 typedTerminationExecutionBatchSnapshot(
+      sxb.protocol.SxbTerminationExecutionBatchSnapshotV1T value,
+      TerminationExecutionPlanV1 plan,
+      TerminationLiquidityQuoteV1 quote) {
+    if (value == null) {
+      throw envelopeFailure("termination execution batch snapshot is missing");
+    }
+    try {
+      TerminationExecutionBatchV1 batch =
+          new TerminationExecutionBatchV1(
+              requireTypedText(value.getBatchId(), "termination batchId"),
+              plan.reference(),
+              quote,
+              requireTypedText(value.getAccountId(), "termination batch accountId"),
+              preciseInt(value.getBatchSequence(), "termination batchSequence"),
+              requireTypedNonNegative(
+                  value.getSettlementGameDay(), "termination batch settlementGameDay"),
+              requireTypedNonNegative(
+                  value.getStateGeneration(), "termination batch stateGeneration"),
+              requireTypedSha256(
+                  value.getMarketEvidenceHash(), "termination batch marketEvidenceHash"),
+              requireTypedSha256(
+                  value.getTerminationBatchIdentityHash(),
+                  "termination batch terminationBatchIdentityHash"),
+              Quantity.ofUnits(value.getBatchQuantityUnits()),
+              Money.ofMinorUnits(value.getBatchNotionalMinorUnits()),
+              Price.ofRaw(value.getReferencePriceRaw()),
+              preciseInt(value.getCashflowVersion(), "termination batch cashflowVersion"),
+              requireTypedSha256(
+                  value.getCashflowPayloadHash(), "termination batch cashflowPayloadHash"),
+              requireTypedText(
+                  value.getSettlementCashflowId(), "termination batch settlementCashflowId"),
+              requireTypedText(
+                  value.getLedgerTransactionId(), "termination batch ledgerTransactionId"),
+              requireTypedText(value.getIdempotencyKey(), "termination batch idempotencyKey"),
+              TerminationExecutionBatchStatusV1.valueOf(
+                  requireTypedText(value.getStatus(), "termination batch status")));
+      if (!batch
+              .batchHash()
+              .equals(requireTypedSha256(value.getBatchHash(), "termination batchHash"))
+          || !batch
+              .plan()
+              .planId()
+              .equals(requireTypedText(value.getPlanId(), "termination batch planId"))
+          || !batch
+              .quoteId()
+              .equals(requireTypedText(value.getQuoteId(), "termination batch quoteId"))
+          || !batch
+              .quoteHash()
+              .equals(requireTypedSha256(value.getQuoteHash(), "termination batch quoteHash"))) {
+        throw envelopeFailure("termination execution batch references or hash do not close");
+      }
+      return batch;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination execution batch snapshot is invalid", failure);
+    }
+  }
+
+  private static SettlementCashflowV1 typedTerminationSettlementCashflowSnapshot(
+      sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1T value,
+      TerminationExecutionPlanV1 plan,
+      TerminationPriceRecordV1 record,
+      TerminationLiquidityQuoteV1 quote) {
+    if (value == null) {
+      throw envelopeFailure("termination settlement cashflow snapshot is missing");
+    }
+    try {
+      LedgerTransaction ledgerTransaction =
+          typedLedgerTransactionWireV1(
+              value.getLedgerTransaction(), "termination cashflow ledgerTransaction");
+      SettlementCashflowV1 cashflow =
+          new SettlementCashflowV1(
+              requireTypedText(value.getCashflowId(), "termination cashflowId"),
+              requireTypedText(value.getIdempotencyKey(), "termination cashflow idempotencyKey"),
+              requireTypedSha256(
+                  value.getTerminationBatchIdentityHash(),
+                  "termination cashflow terminationBatchIdentityHash"),
+              plan.reference(),
+              record,
+              quote,
+              requireTypedText(value.getAccountId(), "termination cashflow accountId"),
+              preciseInt(value.getBatchSequence(), "termination cashflow batchSequence"),
+              preciseInt(value.getCashflowVersion(), "termination cashflow cashflowVersion"),
+              requireTypedNonNegative(
+                  value.getSettlementGameDay(), "termination cashflow settlementGameDay"),
+              requireTypedNonNegative(
+                  value.getStateGeneration(), "termination cashflow stateGeneration"),
+              Quantity.ofUnits(value.getSettledQuantityUnits()),
+              Price.ofRaw(value.getReferencePriceRaw()),
+              Money.ofMinorUnits(value.getGrossNotionalMinorUnits()),
+              Money.ofMinorUnits(value.getExplicitHaircutMinorUnits()),
+              Money.ofMinorUnits(value.getGrossCashflowMinorUnits()),
+              Money.ofMinorUnits(value.getCarryingAmountMinorUnits()),
+              Money.ofMinorUnits(value.getTerminationFeeMinorUnits()),
+              Money.ofMinorUnits(value.getCashDecreaseMinorUnits()),
+              Money.ofMinorUnits(value.getDebtIncreaseMinorUnits()),
+              requireTypedNonNegative(
+                  value.getBeforePositionVersion(), "termination cashflow beforePositionVersion"),
+              requireTypedSha256(
+                  value.getBeforePositionHash(), "termination cashflow beforePositionHash"),
+              requireTypedNonNegative(
+                  value.getAfterPositionVersion(), "termination cashflow afterPositionVersion"),
+              requireTypedSha256(
+                  value.getAfterPositionHash(), "termination cashflow afterPositionHash"),
+              ledgerTransaction);
+      if (!cashflow
+              .cashflowPayloadHash()
+              .equals(
+                  requireTypedSha256(
+                      value.getCashflowPayloadHash(), "termination cashflowPayloadHash"))
+          || !cashflow
+              .planId()
+              .equals(requireTypedText(value.getPlanId(), "termination cashflow planId"))
+          || !cashflow
+              .planHash()
+              .equals(requireTypedSha256(value.getPlanHash(), "termination cashflow planHash"))
+          || !cashflow
+              .quoteId()
+              .equals(requireTypedText(value.getQuoteId(), "termination cashflow quoteId"))
+          || !cashflow
+              .quoteHash()
+              .equals(requireTypedSha256(value.getQuoteHash(), "termination cashflow quoteHash"))
+          || !cashflow
+              .terminationPriceRecordId()
+              .equals(
+                  requireTypedText(
+                      value.getTerminationPriceRecordId(), "termination cashflow priceRecordId"))) {
+        throw envelopeFailure("termination settlement cashflow references or hash do not close");
+      }
+      return cashflow;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination settlement cashflow snapshot is invalid", failure);
+    }
+  }
+
+  private static TerminationExecutionQueueV1 typedTerminationExecutionQueueSnapshot(
+      sxb.protocol.SxbTerminationExecutionQueueSnapshotV1T value,
+      TerminationExecutionPlanV1 plan,
+      TerminationPriceRecordV1 record) {
+    if (value == null) {
+      throw envelopeFailure("termination execution queue snapshot is missing");
+    }
+    try {
+      TerminationExecutionQueueV1 queue =
+          new TerminationExecutionQueueV1(
+              requireTypedText(value.getQueueId(), "termination queueId"),
+              plan.reference(),
+              requireTypedText(value.getAccountId(), "termination queue accountId"),
+              record,
+              requireTypedNonNegative(
+                  value.getLastQuoteStateGeneration(),
+                  "termination queue lastQuoteStateGeneration"),
+              requireTypedNonNegative(
+                  value.getLastCommittedStateGeneration(),
+                  "termination queue lastCommittedStateGeneration"),
+              Quantity.ofUnits(value.getPreSettlementRemainingUnits()),
+              Quantity.ofUnits(value.getSettledQuantityUnits()),
+              Quantity.ofUnits(value.getRemainingQuantityUnits()),
+              preciseInt(value.getNextBatchSequence(), "termination queue nextBatchSequence"),
+              preciseInt(
+                  value.getLastCommittedBatchSequence(),
+                  "termination queue lastCommittedBatchSequence"),
+              nullableTypedNonBlank(value.getLastQuoteId(), "termination queue lastQuoteId"),
+              TerminationQueueStatusV1.valueOf(
+                  requireTypedText(value.getStatus(), "termination queue status")));
+      if (!queue
+              .queueHash()
+              .equals(requireTypedSha256(value.getQueueHash(), "termination queueHash"))
+          || !queue
+              .plan()
+              .planId()
+              .equals(requireTypedText(value.getPlanId(), "termination queue planId"))
+          || !queue
+              .priceRecordId()
+              .equals(
+                  requireTypedText(value.getPriceRecordId(), "termination queue priceRecordId"))) {
+        throw envelopeFailure("termination execution queue references or hash do not close");
+      }
+      return queue;
+    } catch (RuntimeException failure) {
+      throw envelopeFailure("termination execution queue snapshot is invalid", failure);
+    }
   }
 
   static boolean hasSnapshotPayload(int[] value) {

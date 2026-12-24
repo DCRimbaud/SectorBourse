@@ -6984,6 +6984,184 @@ table SxbTerminationExecuteNpcTerminationRequestV1 {
   idempotency_key: string;
 }
 
+table SxbTerminationPriceSampleSnapshotV1 {
+  snapshot_id: string;
+  game_day: ulong;
+  raw_value_raw: long;
+  adjusted_value_raw: long;
+  effective_weight_ppm: long;
+  source_hash: string;
+  certification_status: string;
+}
+
+table SxbTerminationPriceRecordSnapshotV1 {
+  record_series_id: string;
+  record_version: uint;
+  record_id: string;
+  idempotency_key: string;
+  instrument_id: string;
+  termination_event_id: string;
+  termination_kind: string;
+  value_kind: string;
+  game_day: ulong;
+  collection_end_game_day: ulong;
+  target_window_days: uint;
+  minimum_certified_days: uint;
+  max_latest_snapshot_age_days: uint;
+  max_deferred_collection_days: uint;
+  price_quantum_raw: long;
+  policy_id: string;
+  policy_version: uint;
+  policy_hash: string;
+  algorithm_version: string;
+  median_rule: string;
+  samples: [SxbTerminationPriceSampleSnapshotV1];
+  sample_window_hash: string;
+  has_certified_median_raw: bool;
+  certified_median_raw: long;
+  reference_basis: string;
+  state_generation: ulong;
+  status: string;
+  reason_code: string;
+  supersedes_record_id: string;
+  created_tick: ulong;
+  has_certified_tick: bool;
+  certified_tick: ulong;
+  record_hash: string;
+}
+
+table SxbTerminationFeePolicySnapshotV1 {
+  fee_policy_id: string;
+  fee_policy_version: uint;
+  settlement_fee_rate_ppm: long;
+  fixed_fee_minor_units: long;
+  explicit_haircut_minor_units: long;
+  fee_policy_hash: string;
+}
+
+table SxbTerminationExecutionPlanSnapshotV1 {
+  plan_id: string;
+  idempotency_key: string;
+  plan_policy_version: uint;
+  termination_price_record_id: string;
+  fee_policy: SxbTerminationFeePolicySnapshotV1;
+  settlement_budget_policy_id: string;
+  settlement_queue_policy_version: uint;
+  settlement_budget_policy_hash: string;
+  issued_tick: ulong;
+  state_generation: ulong;
+  plan_hash: string;
+}
+
+table SxbTerminationLiquidityQuoteSnapshotV1 {
+  quote_id: string;
+  idempotency_key: string;
+  plan_id: string;
+  plan_hash: string;
+  account_id: string;
+  instrument_id: string;
+  termination_event_id: string;
+  termination_event_hash: string;
+  termination_price_record_id: string;
+  record_series_id: string;
+  record_version: uint;
+  record_hash: string;
+  game_day: ulong;
+  collection_end_game_day: ulong;
+  sample_window_hash: string;
+  record_state_generation: ulong;
+  settlement_game_day: ulong;
+  state_generation: ulong;
+  market_evidence_hash: string;
+  notional_budget_minor_units: long;
+  remaining_daily_notional_minor_units: long;
+  fee_policy_hash: string;
+  fee_policy_version: uint;
+  settlement_fee_rate_ppm: long;
+  fixed_fee_minor_units: long;
+  explicit_haircut_minor_units: long;
+  settlement_mode: string;
+  budget_policy_version: uint;
+  budget_policy_hash: string;
+  liquidity_policy_version: uint;
+  liquidity_policy_hash: string;
+  expires_at_tick: ulong;
+  status: string;
+  reason_code: string;
+  quote_hash: string;
+}
+
+table SxbTerminationExecutionBatchSnapshotV1 {
+  batch_id: string;
+  plan_id: string;
+  quote_id: string;
+  quote_hash: string;
+  account_id: string;
+  batch_sequence: uint;
+  settlement_game_day: ulong;
+  state_generation: ulong;
+  market_evidence_hash: string;
+  termination_batch_identity_hash: string;
+  batch_quantity_units: long;
+  batch_notional_minor_units: long;
+  reference_price_raw: long;
+  cashflow_version: uint;
+  cashflow_payload_hash: string;
+  settlement_cashflow_id: string;
+  ledger_transaction_id: string;
+  idempotency_key: string;
+  status: string;
+  batch_hash: string;
+}
+
+table SxbTerminationSettlementCashflowSnapshotV1 {
+  cashflow_id: string;
+  idempotency_key: string;
+  plan_id: string;
+  quote_id: string;
+  account_id: string;
+  termination_price_record_id: string;
+  plan_hash: string;
+  quote_hash: string;
+  termination_batch_identity_hash: string;
+  batch_sequence: uint;
+  cashflow_version: uint;
+  settlement_game_day: ulong;
+  state_generation: ulong;
+  settled_quantity_units: long;
+  reference_price_raw: long;
+  gross_notional_minor_units: long;
+  explicit_haircut_minor_units: long;
+  gross_cashflow_minor_units: long;
+  carrying_amount_minor_units: long;
+  termination_fee_minor_units: long;
+  cash_decrease_minor_units: long;
+  debt_increase_minor_units: long;
+  before_position_version: ulong;
+  before_position_hash: string;
+  after_position_version: ulong;
+  after_position_hash: string;
+  ledger_transaction: SxbLedgerWireLedgerTransactionWireV1;
+  cashflow_payload_hash: string;
+}
+
+table SxbTerminationExecutionQueueSnapshotV1 {
+  queue_id: string;
+  plan_id: string;
+  account_id: string;
+  price_record_id: string;
+  last_quote_state_generation: ulong;
+  last_committed_state_generation: ulong;
+  pre_settlement_remaining_units: long;
+  settled_quantity_units: long;
+  remaining_quantity_units: long;
+  next_batch_sequence: uint;
+  last_committed_batch_sequence: uint;
+  last_quote_id: string;
+  status: string;
+  queue_hash: string;
+}
+
 table SxbTerminationExecuteNpcTerminationResultV1 {
   schema_version: uint;
   status: string;
@@ -6993,13 +7171,13 @@ table SxbTerminationExecuteNpcTerminationResultV1 {
   instrument_id: string;
   idempotency_key: string;
   settlement_result_snapshot: [ubyte];
-  price_record_snapshot: [ubyte];
-  plan_snapshot: [ubyte];
-  quote_snapshot: [ubyte];
-  batch_snapshot: [ubyte];
-  cashflow_snapshot: [ubyte];
-  ledger_transaction_snapshot: [ubyte];
-  queue_snapshot: [ubyte];
+  price_record_snapshot: SxbTerminationPriceRecordSnapshotV1;
+  plan_snapshot: SxbTerminationExecutionPlanSnapshotV1;
+  quote_snapshot: SxbTerminationLiquidityQuoteSnapshotV1;
+  batch_snapshot: SxbTerminationExecutionBatchSnapshotV1;
+  cashflow_snapshot: SxbTerminationSettlementCashflowSnapshotV1;
+  ledger_transaction_snapshot: SxbLedgerWireLedgerTransactionWireV1;
+  queue_snapshot: SxbTerminationExecutionQueueSnapshotV1;
   company_settlement: SxbTerminationTerminationCompanySettlementViewV1;
   termination_events_state_hash: string;
   termination_store_state_hash: string;
@@ -9331,13 +9509,13 @@ table SxbOp123ExecuteNpcTerminationResultV1 {
   instrument_id: string;
   idempotency_key: string;
   settlement_result_snapshot: [ubyte];
-  price_record_snapshot: [ubyte];
-  plan_snapshot: [ubyte];
-  quote_snapshot: [ubyte];
-  batch_snapshot: [ubyte];
-  cashflow_snapshot: [ubyte];
-  ledger_transaction_snapshot: [ubyte];
-  queue_snapshot: [ubyte];
+  price_record_snapshot: SxbTerminationPriceRecordSnapshotV1;
+  plan_snapshot: SxbTerminationExecutionPlanSnapshotV1;
+  quote_snapshot: SxbTerminationLiquidityQuoteSnapshotV1;
+  batch_snapshot: SxbTerminationExecutionBatchSnapshotV1;
+  cashflow_snapshot: SxbTerminationSettlementCashflowSnapshotV1;
+  ledger_transaction_snapshot: SxbLedgerWireLedgerTransactionWireV1;
+  queue_snapshot: SxbTerminationExecutionQueueSnapshotV1;
   company_settlement: SxbTerminationTerminationCompanySettlementViewV1;
   termination_events_state_hash: string;
   termination_store_state_hash: string;

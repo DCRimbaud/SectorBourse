@@ -235769,6 +235769,5076 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbTerminationPriceSampleSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationPriceSampleSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationPriceSampleSnapshotV1<'a> {
+            type Inner = SxbTerminationPriceSampleSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationPriceSampleSnapshotV1<'a> {
+            pub const VT_SNAPSHOT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_RAW_VALUE_RAW: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ADJUSTED_VALUE_RAW: ::flatbuffers::VOffsetT = 10;
+            pub const VT_EFFECTIVE_WEIGHT_PPM: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CERTIFICATION_STATUS: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationPriceSampleSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationPriceSampleSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationPriceSampleSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationPriceSampleSnapshotV1Builder::new(_fbb);
+                builder.add_effective_weight_ppm(args.effective_weight_ppm);
+                builder.add_adjusted_value_raw(args.adjusted_value_raw);
+                builder.add_raw_value_raw(args.raw_value_raw);
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.certification_status { builder.add_certification_status(x); }
+                if let Some(x) = args.source_hash { builder.add_source_hash(x); }
+                if let Some(x) = args.snapshot_id { builder.add_snapshot_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationPriceSampleSnapshotV1T {
+                let snapshot_id = self.snapshot_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let raw_value_raw = self.raw_value_raw();
+                let adjusted_value_raw = self.adjusted_value_raw();
+                let effective_weight_ppm = self.effective_weight_ppm();
+                let source_hash = self.source_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let certification_status = self.certification_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationPriceSampleSnapshotV1T {
+                    snapshot_id,
+                    game_day,
+                    raw_value_raw,
+                    adjusted_value_raw,
+                    effective_weight_ppm,
+                    source_hash,
+                    certification_status,
+                }
+            }
+
+            #[inline]
+            pub fn snapshot_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceSampleSnapshotV1::VT_SNAPSHOT_ID, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceSampleSnapshotV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn raw_value_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_RAW_VALUE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn adjusted_value_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_ADJUSTED_VALUE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn effective_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_EFFECTIVE_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn source_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceSampleSnapshotV1::VT_SOURCE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn certification_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceSampleSnapshotV1::VT_CERTIFICATION_STATUS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationPriceSampleSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("snapshot_id", Self::VT_SNAPSHOT_ID, false)?
+                    .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<i64>("raw_value_raw", Self::VT_RAW_VALUE_RAW, false)?
+                    .visit_field::<i64>("adjusted_value_raw", Self::VT_ADJUSTED_VALUE_RAW, false)?
+                    .visit_field::<i64>("effective_weight_ppm", Self::VT_EFFECTIVE_WEIGHT_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("certification_status", Self::VT_CERTIFICATION_STATUS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationPriceSampleSnapshotV1Args<'a> {
+            pub snapshot_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: u64,
+            pub raw_value_raw: i64,
+            pub adjusted_value_raw: i64,
+            pub effective_weight_ppm: i64,
+            pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub certification_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationPriceSampleSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationPriceSampleSnapshotV1Args {
+                    snapshot_id: None,
+                    game_day: 0,
+                    raw_value_raw: 0,
+                    adjusted_value_raw: 0,
+                    effective_weight_ppm: 0,
+                    source_hash: None,
+                    certification_status: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationPriceSampleSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationPriceSampleSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_snapshot_id(&mut self, snapshot_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceSampleSnapshotV1::VT_SNAPSHOT_ID, snapshot_id);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceSampleSnapshotV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_raw_value_raw(&mut self, raw_value_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_RAW_VALUE_RAW, raw_value_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_adjusted_value_raw(&mut self, adjusted_value_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_ADJUSTED_VALUE_RAW, adjusted_value_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_effective_weight_ppm(&mut self, effective_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationPriceSampleSnapshotV1::VT_EFFECTIVE_WEIGHT_PPM, effective_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_source_hash(&mut self, source_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceSampleSnapshotV1::VT_SOURCE_HASH, source_hash);
+            }
+
+            #[inline]
+            pub fn add_certification_status(&mut self, certification_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceSampleSnapshotV1::VT_CERTIFICATION_STATUS, certification_status);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationPriceSampleSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationPriceSampleSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationPriceSampleSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationPriceSampleSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationPriceSampleSnapshotV1");
+                ds.field("snapshot_id", &self.snapshot_id());
+                ds.field("game_day", &self.game_day());
+                ds.field("raw_value_raw", &self.raw_value_raw());
+                ds.field("adjusted_value_raw", &self.adjusted_value_raw());
+                ds.field("effective_weight_ppm", &self.effective_weight_ppm());
+                ds.field("source_hash", &self.source_hash());
+                ds.field("certification_status", &self.certification_status());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationPriceSampleSnapshotV1T {
+            pub snapshot_id: Option<alloc::string::String>,
+            pub game_day: u64,
+            pub raw_value_raw: i64,
+            pub adjusted_value_raw: i64,
+            pub effective_weight_ppm: i64,
+            pub source_hash: Option<alloc::string::String>,
+            pub certification_status: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationPriceSampleSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    snapshot_id: None,
+                    game_day: 0,
+                    raw_value_raw: 0,
+                    adjusted_value_raw: 0,
+                    effective_weight_ppm: 0,
+                    source_hash: None,
+                    certification_status: None,
+                }
+            }
+        }
+
+        impl SxbTerminationPriceSampleSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationPriceSampleSnapshotV1<'b>> {
+                let snapshot_id = self.snapshot_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let raw_value_raw = self.raw_value_raw;
+                let adjusted_value_raw = self.adjusted_value_raw;
+                let effective_weight_ppm = self.effective_weight_ppm;
+                let source_hash = self.source_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let certification_status = self.certification_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationPriceSampleSnapshotV1::create(_fbb, &SxbTerminationPriceSampleSnapshotV1Args{
+                    snapshot_id,
+                    game_day,
+                    raw_value_raw,
+                    adjusted_value_raw,
+                    effective_weight_ppm,
+                    source_hash,
+                    certification_status,
+                })
+            }
+        }
+
+        pub enum SxbTerminationPriceRecordSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationPriceRecordSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationPriceRecordSnapshotV1<'a> {
+            type Inner = SxbTerminationPriceRecordSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationPriceRecordSnapshotV1<'a> {
+            pub const VT_RECORD_SERIES_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_RECORD_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_RECORD_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_TERMINATION_EVENT_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TERMINATION_KIND: ::flatbuffers::VOffsetT = 16;
+            pub const VT_VALUE_KIND: ::flatbuffers::VOffsetT = 18;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 20;
+            pub const VT_COLLECTION_END_GAME_DAY: ::flatbuffers::VOffsetT = 22;
+            pub const VT_TARGET_WINDOW_DAYS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_MINIMUM_CERTIFIED_DAYS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_MAX_LATEST_SNAPSHOT_AGE_DAYS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MAX_DEFERRED_COLLECTION_DAYS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_PRICE_QUANTUM_RAW: ::flatbuffers::VOffsetT = 32;
+            pub const VT_POLICY_ID: ::flatbuffers::VOffsetT = 34;
+            pub const VT_POLICY_VERSION: ::flatbuffers::VOffsetT = 36;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 38;
+            pub const VT_ALGORITHM_VERSION: ::flatbuffers::VOffsetT = 40;
+            pub const VT_MEDIAN_RULE: ::flatbuffers::VOffsetT = 42;
+            pub const VT_SAMPLES: ::flatbuffers::VOffsetT = 44;
+            pub const VT_SAMPLE_WINDOW_HASH: ::flatbuffers::VOffsetT = 46;
+            pub const VT_HAS_CERTIFIED_MEDIAN_RAW: ::flatbuffers::VOffsetT = 48;
+            pub const VT_CERTIFIED_MEDIAN_RAW: ::flatbuffers::VOffsetT = 50;
+            pub const VT_REFERENCE_BASIS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 54;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 56;
+            pub const VT_REASON_CODE: ::flatbuffers::VOffsetT = 58;
+            pub const VT_SUPERSEDES_RECORD_ID: ::flatbuffers::VOffsetT = 60;
+            pub const VT_CREATED_TICK: ::flatbuffers::VOffsetT = 62;
+            pub const VT_HAS_CERTIFIED_TICK: ::flatbuffers::VOffsetT = 64;
+            pub const VT_CERTIFIED_TICK: ::flatbuffers::VOffsetT = 66;
+            pub const VT_RECORD_HASH: ::flatbuffers::VOffsetT = 68;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationPriceRecordSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationPriceRecordSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationPriceRecordSnapshotV1Builder::new(_fbb);
+                builder.add_certified_tick(args.certified_tick);
+                builder.add_created_tick(args.created_tick);
+                builder.add_state_generation(args.state_generation);
+                builder.add_certified_median_raw(args.certified_median_raw);
+                builder.add_price_quantum_raw(args.price_quantum_raw);
+                builder.add_collection_end_game_day(args.collection_end_game_day);
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.record_hash { builder.add_record_hash(x); }
+                if let Some(x) = args.supersedes_record_id { builder.add_supersedes_record_id(x); }
+                if let Some(x) = args.reason_code { builder.add_reason_code(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.reference_basis { builder.add_reference_basis(x); }
+                if let Some(x) = args.sample_window_hash { builder.add_sample_window_hash(x); }
+                if let Some(x) = args.samples { builder.add_samples(x); }
+                if let Some(x) = args.median_rule { builder.add_median_rule(x); }
+                if let Some(x) = args.algorithm_version { builder.add_algorithm_version(x); }
+                if let Some(x) = args.policy_hash { builder.add_policy_hash(x); }
+                builder.add_policy_version(args.policy_version);
+                if let Some(x) = args.policy_id { builder.add_policy_id(x); }
+                builder.add_max_deferred_collection_days(args.max_deferred_collection_days);
+                builder.add_max_latest_snapshot_age_days(args.max_latest_snapshot_age_days);
+                builder.add_minimum_certified_days(args.minimum_certified_days);
+                builder.add_target_window_days(args.target_window_days);
+                if let Some(x) = args.value_kind { builder.add_value_kind(x); }
+                if let Some(x) = args.termination_kind { builder.add_termination_kind(x); }
+                if let Some(x) = args.termination_event_id { builder.add_termination_event_id(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.idempotency_key { builder.add_idempotency_key(x); }
+                if let Some(x) = args.record_id { builder.add_record_id(x); }
+                builder.add_record_version(args.record_version);
+                if let Some(x) = args.record_series_id { builder.add_record_series_id(x); }
+                builder.add_has_certified_tick(args.has_certified_tick);
+                builder.add_has_certified_median_raw(args.has_certified_median_raw);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationPriceRecordSnapshotV1T {
+                let record_series_id = self.record_series_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let record_version = self.record_version();
+                let record_id = self.record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let idempotency_key = self.idempotency_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_event_id = self.termination_event_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_kind = self.termination_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let value_kind = self.value_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let collection_end_game_day = self.collection_end_game_day();
+                let target_window_days = self.target_window_days();
+                let minimum_certified_days = self.minimum_certified_days();
+                let max_latest_snapshot_age_days = self.max_latest_snapshot_age_days();
+                let max_deferred_collection_days = self.max_deferred_collection_days();
+                let price_quantum_raw = self.price_quantum_raw();
+                let policy_id = self.policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let policy_version = self.policy_version();
+                let policy_hash = self.policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let algorithm_version = self.algorithm_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let median_rule = self.median_rule().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let samples = self.samples().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let sample_window_hash = self.sample_window_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_certified_median_raw = self.has_certified_median_raw();
+                let certified_median_raw = self.certified_median_raw();
+                let reference_basis = self.reference_basis().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let state_generation = self.state_generation();
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let reason_code = self.reason_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let supersedes_record_id = self.supersedes_record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let created_tick = self.created_tick();
+                let has_certified_tick = self.has_certified_tick();
+                let certified_tick = self.certified_tick();
+                let record_hash = self.record_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationPriceRecordSnapshotV1T {
+                    record_series_id,
+                    record_version,
+                    record_id,
+                    idempotency_key,
+                    instrument_id,
+                    termination_event_id,
+                    termination_kind,
+                    value_kind,
+                    game_day,
+                    collection_end_game_day,
+                    target_window_days,
+                    minimum_certified_days,
+                    max_latest_snapshot_age_days,
+                    max_deferred_collection_days,
+                    price_quantum_raw,
+                    policy_id,
+                    policy_version,
+                    policy_hash,
+                    algorithm_version,
+                    median_rule,
+                    samples,
+                    sample_window_hash,
+                    has_certified_median_raw,
+                    certified_median_raw,
+                    reference_basis,
+                    state_generation,
+                    status,
+                    reason_code,
+                    supersedes_record_id,
+                    created_tick,
+                    has_certified_tick,
+                    certified_tick,
+                    record_hash,
+                }
+            }
+
+            #[inline]
+            pub fn record_series_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_SERIES_ID, None)}
+            }
+
+            #[inline]
+            pub fn record_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn idempotency_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_IDEMPOTENCY_KEY, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn termination_event_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_TERMINATION_EVENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn termination_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_TERMINATION_KIND, None)}
+            }
+
+            #[inline]
+            pub fn value_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_VALUE_KIND, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn collection_end_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_COLLECTION_END_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn target_window_days(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_TARGET_WINDOW_DAYS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn minimum_certified_days(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MINIMUM_CERTIFIED_DAYS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn max_latest_snapshot_age_days(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MAX_LATEST_SNAPSHOT_AGE_DAYS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn max_deferred_collection_days(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MAX_DEFERRED_COLLECTION_DAYS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn price_quantum_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationPriceRecordSnapshotV1::VT_PRICE_QUANTUM_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn algorithm_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_ALGORITHM_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn median_rule(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_MEDIAN_RULE, None)}
+            }
+
+            #[inline]
+            pub fn samples(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbTerminationPriceSampleSnapshotV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbTerminationPriceSampleSnapshotV1>>>>(SxbTerminationPriceRecordSnapshotV1::VT_SAMPLES, None)}
+            }
+
+            #[inline]
+            pub fn sample_window_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_SAMPLE_WINDOW_HASH, None)}
+            }
+
+            #[inline]
+            pub fn has_certified_median_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbTerminationPriceRecordSnapshotV1::VT_HAS_CERTIFIED_MEDIAN_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn certified_median_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationPriceRecordSnapshotV1::VT_CERTIFIED_MEDIAN_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn reference_basis(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_REFERENCE_BASIS, None)}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn reason_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_REASON_CODE, None)}
+            }
+
+            #[inline]
+            pub fn supersedes_record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_SUPERSEDES_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn created_tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_CREATED_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_certified_tick(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbTerminationPriceRecordSnapshotV1::VT_HAS_CERTIFIED_TICK, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn certified_tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_CERTIFIED_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn record_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationPriceRecordSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("record_series_id", Self::VT_RECORD_SERIES_ID, false)?
+                    .visit_field::<u32>("record_version", Self::VT_RECORD_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("record_id", Self::VT_RECORD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_event_id", Self::VT_TERMINATION_EVENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_kind", Self::VT_TERMINATION_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("value_kind", Self::VT_VALUE_KIND, false)?
+                    .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<u64>("collection_end_game_day", Self::VT_COLLECTION_END_GAME_DAY, false)?
+                    .visit_field::<u32>("target_window_days", Self::VT_TARGET_WINDOW_DAYS, false)?
+                    .visit_field::<u32>("minimum_certified_days", Self::VT_MINIMUM_CERTIFIED_DAYS, false)?
+                    .visit_field::<u32>("max_latest_snapshot_age_days", Self::VT_MAX_LATEST_SNAPSHOT_AGE_DAYS, false)?
+                    .visit_field::<u32>("max_deferred_collection_days", Self::VT_MAX_DEFERRED_COLLECTION_DAYS, false)?
+                    .visit_field::<i64>("price_quantum_raw", Self::VT_PRICE_QUANTUM_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_id", Self::VT_POLICY_ID, false)?
+                    .visit_field::<u32>("policy_version", Self::VT_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_hash", Self::VT_POLICY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("algorithm_version", Self::VT_ALGORITHM_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("median_rule", Self::VT_MEDIAN_RULE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbTerminationPriceSampleSnapshotV1>>>>("samples", Self::VT_SAMPLES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sample_window_hash", Self::VT_SAMPLE_WINDOW_HASH, false)?
+                    .visit_field::<bool>("has_certified_median_raw", Self::VT_HAS_CERTIFIED_MEDIAN_RAW, false)?
+                    .visit_field::<i64>("certified_median_raw", Self::VT_CERTIFIED_MEDIAN_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("reference_basis", Self::VT_REFERENCE_BASIS, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("reason_code", Self::VT_REASON_CODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("supersedes_record_id", Self::VT_SUPERSEDES_RECORD_ID, false)?
+                    .visit_field::<u64>("created_tick", Self::VT_CREATED_TICK, false)?
+                    .visit_field::<bool>("has_certified_tick", Self::VT_HAS_CERTIFIED_TICK, false)?
+                    .visit_field::<u64>("certified_tick", Self::VT_CERTIFIED_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("record_hash", Self::VT_RECORD_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationPriceRecordSnapshotV1Args<'a> {
+            pub record_series_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub record_version: u32,
+            pub record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_event_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub value_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: u64,
+            pub collection_end_game_day: u64,
+            pub target_window_days: u32,
+            pub minimum_certified_days: u32,
+            pub max_latest_snapshot_age_days: u32,
+            pub max_deferred_collection_days: u32,
+            pub price_quantum_raw: i64,
+            pub policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub policy_version: u32,
+            pub policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub algorithm_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub median_rule: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub samples: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbTerminationPriceSampleSnapshotV1<'a>>>>>,
+            pub sample_window_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_certified_median_raw: bool,
+            pub certified_median_raw: i64,
+            pub reference_basis: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub state_generation: u64,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub reason_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub supersedes_record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub created_tick: u64,
+            pub has_certified_tick: bool,
+            pub certified_tick: u64,
+            pub record_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationPriceRecordSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationPriceRecordSnapshotV1Args {
+                    record_series_id: None,
+                    record_version: 0,
+                    record_id: None,
+                    idempotency_key: None,
+                    instrument_id: None,
+                    termination_event_id: None,
+                    termination_kind: None,
+                    value_kind: None,
+                    game_day: 0,
+                    collection_end_game_day: 0,
+                    target_window_days: 0,
+                    minimum_certified_days: 0,
+                    max_latest_snapshot_age_days: 0,
+                    max_deferred_collection_days: 0,
+                    price_quantum_raw: 0,
+                    policy_id: None,
+                    policy_version: 0,
+                    policy_hash: None,
+                    algorithm_version: None,
+                    median_rule: None,
+                    samples: None,
+                    sample_window_hash: None,
+                    has_certified_median_raw: false,
+                    certified_median_raw: 0,
+                    reference_basis: None,
+                    state_generation: 0,
+                    status: None,
+                    reason_code: None,
+                    supersedes_record_id: None,
+                    created_tick: 0,
+                    has_certified_tick: false,
+                    certified_tick: 0,
+                    record_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationPriceRecordSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationPriceRecordSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_record_series_id(&mut self, record_series_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_SERIES_ID, record_series_id);
+            }
+
+            #[inline]
+            pub fn add_record_version(&mut self, record_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_VERSION, record_version, 0);
+            }
+
+            #[inline]
+            pub fn add_record_id(&mut self, record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_ID, record_id);
+            }
+
+            #[inline]
+            pub fn add_idempotency_key(&mut self, idempotency_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_IDEMPOTENCY_KEY, idempotency_key);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_termination_event_id(&mut self, termination_event_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_TERMINATION_EVENT_ID, termination_event_id);
+            }
+
+            #[inline]
+            pub fn add_termination_kind(&mut self, termination_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_TERMINATION_KIND, termination_kind);
+            }
+
+            #[inline]
+            pub fn add_value_kind(&mut self, value_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_VALUE_KIND, value_kind);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_collection_end_game_day(&mut self, collection_end_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_COLLECTION_END_GAME_DAY, collection_end_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_target_window_days(&mut self, target_window_days: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_TARGET_WINDOW_DAYS, target_window_days, 0);
+            }
+
+            #[inline]
+            pub fn add_minimum_certified_days(&mut self, minimum_certified_days: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MINIMUM_CERTIFIED_DAYS, minimum_certified_days, 0);
+            }
+
+            #[inline]
+            pub fn add_max_latest_snapshot_age_days(&mut self, max_latest_snapshot_age_days: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MAX_LATEST_SNAPSHOT_AGE_DAYS, max_latest_snapshot_age_days, 0);
+            }
+
+            #[inline]
+            pub fn add_max_deferred_collection_days(&mut self, max_deferred_collection_days: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_MAX_DEFERRED_COLLECTION_DAYS, max_deferred_collection_days, 0);
+            }
+
+            #[inline]
+            pub fn add_price_quantum_raw(&mut self, price_quantum_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationPriceRecordSnapshotV1::VT_PRICE_QUANTUM_RAW, price_quantum_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_policy_id(&mut self, policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_ID, policy_id);
+            }
+
+            #[inline]
+            pub fn add_policy_version(&mut self, policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_VERSION, policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_policy_hash(&mut self, policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_POLICY_HASH, policy_hash);
+            }
+
+            #[inline]
+            pub fn add_algorithm_version(&mut self, algorithm_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_ALGORITHM_VERSION, algorithm_version);
+            }
+
+            #[inline]
+            pub fn add_median_rule(&mut self, median_rule: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_MEDIAN_RULE, median_rule);
+            }
+
+            #[inline]
+            pub fn add_samples(&mut self, samples: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbTerminationPriceSampleSnapshotV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_SAMPLES, samples);
+            }
+
+            #[inline]
+            pub fn add_sample_window_hash(&mut self, sample_window_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_SAMPLE_WINDOW_HASH, sample_window_hash);
+            }
+
+            #[inline]
+            pub fn add_has_certified_median_raw(&mut self, has_certified_median_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbTerminationPriceRecordSnapshotV1::VT_HAS_CERTIFIED_MEDIAN_RAW, has_certified_median_raw, false);
+            }
+
+            #[inline]
+            pub fn add_certified_median_raw(&mut self, certified_median_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationPriceRecordSnapshotV1::VT_CERTIFIED_MEDIAN_RAW, certified_median_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_reference_basis(&mut self, reference_basis: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_REFERENCE_BASIS, reference_basis);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_reason_code(&mut self, reason_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_REASON_CODE, reason_code);
+            }
+
+            #[inline]
+            pub fn add_supersedes_record_id(&mut self, supersedes_record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_SUPERSEDES_RECORD_ID, supersedes_record_id);
+            }
+
+            #[inline]
+            pub fn add_created_tick(&mut self, created_tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_CREATED_TICK, created_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_has_certified_tick(&mut self, has_certified_tick: bool) {
+                self.fbb_.push_slot::<bool>(SxbTerminationPriceRecordSnapshotV1::VT_HAS_CERTIFIED_TICK, has_certified_tick, false);
+            }
+
+            #[inline]
+            pub fn add_certified_tick(&mut self, certified_tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationPriceRecordSnapshotV1::VT_CERTIFIED_TICK, certified_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_record_hash(&mut self, record_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationPriceRecordSnapshotV1::VT_RECORD_HASH, record_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationPriceRecordSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationPriceRecordSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationPriceRecordSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationPriceRecordSnapshotV1");
+                ds.field("record_series_id", &self.record_series_id());
+                ds.field("record_version", &self.record_version());
+                ds.field("record_id", &self.record_id());
+                ds.field("idempotency_key", &self.idempotency_key());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("termination_event_id", &self.termination_event_id());
+                ds.field("termination_kind", &self.termination_kind());
+                ds.field("value_kind", &self.value_kind());
+                ds.field("game_day", &self.game_day());
+                ds.field("collection_end_game_day", &self.collection_end_game_day());
+                ds.field("target_window_days", &self.target_window_days());
+                ds.field("minimum_certified_days", &self.minimum_certified_days());
+                ds.field("max_latest_snapshot_age_days", &self.max_latest_snapshot_age_days());
+                ds.field("max_deferred_collection_days", &self.max_deferred_collection_days());
+                ds.field("price_quantum_raw", &self.price_quantum_raw());
+                ds.field("policy_id", &self.policy_id());
+                ds.field("policy_version", &self.policy_version());
+                ds.field("policy_hash", &self.policy_hash());
+                ds.field("algorithm_version", &self.algorithm_version());
+                ds.field("median_rule", &self.median_rule());
+                ds.field("samples", &self.samples());
+                ds.field("sample_window_hash", &self.sample_window_hash());
+                ds.field("has_certified_median_raw", &self.has_certified_median_raw());
+                ds.field("certified_median_raw", &self.certified_median_raw());
+                ds.field("reference_basis", &self.reference_basis());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("status", &self.status());
+                ds.field("reason_code", &self.reason_code());
+                ds.field("supersedes_record_id", &self.supersedes_record_id());
+                ds.field("created_tick", &self.created_tick());
+                ds.field("has_certified_tick", &self.has_certified_tick());
+                ds.field("certified_tick", &self.certified_tick());
+                ds.field("record_hash", &self.record_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationPriceRecordSnapshotV1T {
+            pub record_series_id: Option<alloc::string::String>,
+            pub record_version: u32,
+            pub record_id: Option<alloc::string::String>,
+            pub idempotency_key: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub termination_event_id: Option<alloc::string::String>,
+            pub termination_kind: Option<alloc::string::String>,
+            pub value_kind: Option<alloc::string::String>,
+            pub game_day: u64,
+            pub collection_end_game_day: u64,
+            pub target_window_days: u32,
+            pub minimum_certified_days: u32,
+            pub max_latest_snapshot_age_days: u32,
+            pub max_deferred_collection_days: u32,
+            pub price_quantum_raw: i64,
+            pub policy_id: Option<alloc::string::String>,
+            pub policy_version: u32,
+            pub policy_hash: Option<alloc::string::String>,
+            pub algorithm_version: Option<alloc::string::String>,
+            pub median_rule: Option<alloc::string::String>,
+            pub samples: Option<alloc::vec::Vec<SxbTerminationPriceSampleSnapshotV1T>>,
+            pub sample_window_hash: Option<alloc::string::String>,
+            pub has_certified_median_raw: bool,
+            pub certified_median_raw: i64,
+            pub reference_basis: Option<alloc::string::String>,
+            pub state_generation: u64,
+            pub status: Option<alloc::string::String>,
+            pub reason_code: Option<alloc::string::String>,
+            pub supersedes_record_id: Option<alloc::string::String>,
+            pub created_tick: u64,
+            pub has_certified_tick: bool,
+            pub certified_tick: u64,
+            pub record_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationPriceRecordSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    record_series_id: None,
+                    record_version: 0,
+                    record_id: None,
+                    idempotency_key: None,
+                    instrument_id: None,
+                    termination_event_id: None,
+                    termination_kind: None,
+                    value_kind: None,
+                    game_day: 0,
+                    collection_end_game_day: 0,
+                    target_window_days: 0,
+                    minimum_certified_days: 0,
+                    max_latest_snapshot_age_days: 0,
+                    max_deferred_collection_days: 0,
+                    price_quantum_raw: 0,
+                    policy_id: None,
+                    policy_version: 0,
+                    policy_hash: None,
+                    algorithm_version: None,
+                    median_rule: None,
+                    samples: None,
+                    sample_window_hash: None,
+                    has_certified_median_raw: false,
+                    certified_median_raw: 0,
+                    reference_basis: None,
+                    state_generation: 0,
+                    status: None,
+                    reason_code: None,
+                    supersedes_record_id: None,
+                    created_tick: 0,
+                    has_certified_tick: false,
+                    certified_tick: 0,
+                    record_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationPriceRecordSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'b>> {
+                let record_series_id = self.record_series_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let record_version = self.record_version;
+                let record_id = self.record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let idempotency_key = self.idempotency_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_event_id = self.termination_event_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_kind = self.termination_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let value_kind = self.value_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let collection_end_game_day = self.collection_end_game_day;
+                let target_window_days = self.target_window_days;
+                let minimum_certified_days = self.minimum_certified_days;
+                let max_latest_snapshot_age_days = self.max_latest_snapshot_age_days;
+                let max_deferred_collection_days = self.max_deferred_collection_days;
+                let price_quantum_raw = self.price_quantum_raw;
+                let policy_id = self.policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let policy_version = self.policy_version;
+                let policy_hash = self.policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let algorithm_version = self.algorithm_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let median_rule = self.median_rule.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let samples = self.samples.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let sample_window_hash = self.sample_window_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_certified_median_raw = self.has_certified_median_raw;
+                let certified_median_raw = self.certified_median_raw;
+                let reference_basis = self.reference_basis.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let state_generation = self.state_generation;
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let reason_code = self.reason_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let supersedes_record_id = self.supersedes_record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let created_tick = self.created_tick;
+                let has_certified_tick = self.has_certified_tick;
+                let certified_tick = self.certified_tick;
+                let record_hash = self.record_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationPriceRecordSnapshotV1::create(_fbb, &SxbTerminationPriceRecordSnapshotV1Args{
+                    record_series_id,
+                    record_version,
+                    record_id,
+                    idempotency_key,
+                    instrument_id,
+                    termination_event_id,
+                    termination_kind,
+                    value_kind,
+                    game_day,
+                    collection_end_game_day,
+                    target_window_days,
+                    minimum_certified_days,
+                    max_latest_snapshot_age_days,
+                    max_deferred_collection_days,
+                    price_quantum_raw,
+                    policy_id,
+                    policy_version,
+                    policy_hash,
+                    algorithm_version,
+                    median_rule,
+                    samples,
+                    sample_window_hash,
+                    has_certified_median_raw,
+                    certified_median_raw,
+                    reference_basis,
+                    state_generation,
+                    status,
+                    reason_code,
+                    supersedes_record_id,
+                    created_tick,
+                    has_certified_tick,
+                    certified_tick,
+                    record_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationFeePolicySnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationFeePolicySnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationFeePolicySnapshotV1<'a> {
+            type Inner = SxbTerminationFeePolicySnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationFeePolicySnapshotV1<'a> {
+            pub const VT_FEE_POLICY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_FEE_POLICY_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SETTLEMENT_FEE_RATE_PPM: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FIXED_FEE_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_EXPLICIT_HAIRCUT_MINOR_UNITS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_FEE_POLICY_HASH: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationFeePolicySnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationFeePolicySnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationFeePolicySnapshotV1Builder::new(_fbb);
+                builder.add_explicit_haircut_minor_units(args.explicit_haircut_minor_units);
+                builder.add_fixed_fee_minor_units(args.fixed_fee_minor_units);
+                builder.add_settlement_fee_rate_ppm(args.settlement_fee_rate_ppm);
+                if let Some(x) = args.fee_policy_hash { builder.add_fee_policy_hash(x); }
+                builder.add_fee_policy_version(args.fee_policy_version);
+                if let Some(x) = args.fee_policy_id { builder.add_fee_policy_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationFeePolicySnapshotV1T {
+                let fee_policy_id = self.fee_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let fee_policy_version = self.fee_policy_version();
+                let settlement_fee_rate_ppm = self.settlement_fee_rate_ppm();
+                let fixed_fee_minor_units = self.fixed_fee_minor_units();
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units();
+                let fee_policy_hash = self.fee_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationFeePolicySnapshotV1T {
+                    fee_policy_id,
+                    fee_policy_version,
+                    settlement_fee_rate_ppm,
+                    fixed_fee_minor_units,
+                    explicit_haircut_minor_units,
+                    fee_policy_hash,
+                }
+            }
+
+            #[inline]
+            pub fn fee_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn fee_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_fee_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationFeePolicySnapshotV1::VT_SETTLEMENT_FEE_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fixed_fee_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationFeePolicySnapshotV1::VT_FIXED_FEE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn explicit_haircut_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationFeePolicySnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fee_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationFeePolicySnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("fee_policy_id", Self::VT_FEE_POLICY_ID, false)?
+                    .visit_field::<u32>("fee_policy_version", Self::VT_FEE_POLICY_VERSION, false)?
+                    .visit_field::<i64>("settlement_fee_rate_ppm", Self::VT_SETTLEMENT_FEE_RATE_PPM, false)?
+                    .visit_field::<i64>("fixed_fee_minor_units", Self::VT_FIXED_FEE_MINOR_UNITS, false)?
+                    .visit_field::<i64>("explicit_haircut_minor_units", Self::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("fee_policy_hash", Self::VT_FEE_POLICY_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationFeePolicySnapshotV1Args<'a> {
+            pub fee_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub fee_policy_version: u32,
+            pub settlement_fee_rate_ppm: i64,
+            pub fixed_fee_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub fee_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationFeePolicySnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationFeePolicySnapshotV1Args {
+                    fee_policy_id: None,
+                    fee_policy_version: 0,
+                    settlement_fee_rate_ppm: 0,
+                    fixed_fee_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    fee_policy_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationFeePolicySnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationFeePolicySnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_fee_policy_id(&mut self, fee_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_ID, fee_policy_id);
+            }
+
+            #[inline]
+            pub fn add_fee_policy_version(&mut self, fee_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_VERSION, fee_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_fee_rate_ppm(&mut self, settlement_fee_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationFeePolicySnapshotV1::VT_SETTLEMENT_FEE_RATE_PPM, settlement_fee_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_fixed_fee_minor_units(&mut self, fixed_fee_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationFeePolicySnapshotV1::VT_FIXED_FEE_MINOR_UNITS, fixed_fee_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_explicit_haircut_minor_units(&mut self, explicit_haircut_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationFeePolicySnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, explicit_haircut_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_fee_policy_hash(&mut self, fee_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationFeePolicySnapshotV1::VT_FEE_POLICY_HASH, fee_policy_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationFeePolicySnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationFeePolicySnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationFeePolicySnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationFeePolicySnapshotV1");
+                ds.field("fee_policy_id", &self.fee_policy_id());
+                ds.field("fee_policy_version", &self.fee_policy_version());
+                ds.field("settlement_fee_rate_ppm", &self.settlement_fee_rate_ppm());
+                ds.field("fixed_fee_minor_units", &self.fixed_fee_minor_units());
+                ds.field("explicit_haircut_minor_units", &self.explicit_haircut_minor_units());
+                ds.field("fee_policy_hash", &self.fee_policy_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationFeePolicySnapshotV1T {
+            pub fee_policy_id: Option<alloc::string::String>,
+            pub fee_policy_version: u32,
+            pub settlement_fee_rate_ppm: i64,
+            pub fixed_fee_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub fee_policy_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationFeePolicySnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    fee_policy_id: None,
+                    fee_policy_version: 0,
+                    settlement_fee_rate_ppm: 0,
+                    fixed_fee_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    fee_policy_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationFeePolicySnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1<'b>> {
+                let fee_policy_id = self.fee_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let fee_policy_version = self.fee_policy_version;
+                let settlement_fee_rate_ppm = self.settlement_fee_rate_ppm;
+                let fixed_fee_minor_units = self.fixed_fee_minor_units;
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units;
+                let fee_policy_hash = self.fee_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationFeePolicySnapshotV1::create(_fbb, &SxbTerminationFeePolicySnapshotV1Args{
+                    fee_policy_id,
+                    fee_policy_version,
+                    settlement_fee_rate_ppm,
+                    fixed_fee_minor_units,
+                    explicit_haircut_minor_units,
+                    fee_policy_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationExecutionPlanSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionPlanSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationExecutionPlanSnapshotV1<'a> {
+            type Inner = SxbTerminationExecutionPlanSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationExecutionPlanSnapshotV1<'a> {
+            pub const VT_PLAN_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PLAN_POLICY_VERSION: ::flatbuffers::VOffsetT = 8;
+            pub const VT_TERMINATION_PRICE_RECORD_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FEE_POLICY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SETTLEMENT_BUDGET_POLICY_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SETTLEMENT_QUEUE_POLICY_VERSION: ::flatbuffers::VOffsetT = 16;
+            pub const VT_SETTLEMENT_BUDGET_POLICY_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_ISSUED_TICK: ::flatbuffers::VOffsetT = 20;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 22;
+            pub const VT_PLAN_HASH: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationExecutionPlanSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationExecutionPlanSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationExecutionPlanSnapshotV1Builder::new(_fbb);
+                builder.add_state_generation(args.state_generation);
+                builder.add_issued_tick(args.issued_tick);
+                if let Some(x) = args.plan_hash { builder.add_plan_hash(x); }
+                if let Some(x) = args.settlement_budget_policy_hash { builder.add_settlement_budget_policy_hash(x); }
+                builder.add_settlement_queue_policy_version(args.settlement_queue_policy_version);
+                if let Some(x) = args.settlement_budget_policy_id { builder.add_settlement_budget_policy_id(x); }
+                if let Some(x) = args.fee_policy { builder.add_fee_policy(x); }
+                if let Some(x) = args.termination_price_record_id { builder.add_termination_price_record_id(x); }
+                builder.add_plan_policy_version(args.plan_policy_version);
+                if let Some(x) = args.idempotency_key { builder.add_idempotency_key(x); }
+                if let Some(x) = args.plan_id { builder.add_plan_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationExecutionPlanSnapshotV1T {
+                let plan_id = self.plan_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let idempotency_key = self.idempotency_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_policy_version = self.plan_policy_version();
+                let termination_price_record_id = self.termination_price_record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let fee_policy = self.fee_policy().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let settlement_budget_policy_id = self.settlement_budget_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let settlement_queue_policy_version = self.settlement_queue_policy_version();
+                let settlement_budget_policy_hash = self.settlement_budget_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let issued_tick = self.issued_tick();
+                let state_generation = self.state_generation();
+                let plan_hash = self.plan_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationExecutionPlanSnapshotV1T {
+                    plan_id,
+                    idempotency_key,
+                    plan_policy_version,
+                    termination_price_record_id,
+                    fee_policy,
+                    settlement_budget_policy_id,
+                    settlement_queue_policy_version,
+                    settlement_budget_policy_hash,
+                    issued_tick,
+                    state_generation,
+                    plan_hash,
+                }
+            }
+
+            #[inline]
+            pub fn plan_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_ID, None)}
+            }
+
+            #[inline]
+            pub fn idempotency_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_IDEMPOTENCY_KEY, None)}
+            }
+
+            #[inline]
+            pub fn plan_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn termination_price_record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn fee_policy(&self) -> Option<SxbTerminationFeePolicySnapshotV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationFeePolicySnapshotV1>>(SxbTerminationExecutionPlanSnapshotV1::VT_FEE_POLICY, None)}
+            }
+
+            #[inline]
+            pub fn settlement_budget_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_BUDGET_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn settlement_queue_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_QUEUE_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_budget_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_BUDGET_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn issued_tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionPlanSnapshotV1::VT_ISSUED_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionPlanSnapshotV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn plan_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationExecutionPlanSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_id", Self::VT_PLAN_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
+                    .visit_field::<u32>("plan_policy_version", Self::VT_PLAN_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_price_record_id", Self::VT_TERMINATION_PRICE_RECORD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationFeePolicySnapshotV1>>("fee_policy", Self::VT_FEE_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("settlement_budget_policy_id", Self::VT_SETTLEMENT_BUDGET_POLICY_ID, false)?
+                    .visit_field::<u32>("settlement_queue_policy_version", Self::VT_SETTLEMENT_QUEUE_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("settlement_budget_policy_hash", Self::VT_SETTLEMENT_BUDGET_POLICY_HASH, false)?
+                    .visit_field::<u64>("issued_tick", Self::VT_ISSUED_TICK, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_hash", Self::VT_PLAN_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationExecutionPlanSnapshotV1Args<'a> {
+            pub plan_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_policy_version: u32,
+            pub termination_price_record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub fee_policy: Option<::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1<'a>>>,
+            pub settlement_budget_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub settlement_queue_policy_version: u32,
+            pub settlement_budget_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub issued_tick: u64,
+            pub state_generation: u64,
+            pub plan_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationExecutionPlanSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationExecutionPlanSnapshotV1Args {
+                    plan_id: None,
+                    idempotency_key: None,
+                    plan_policy_version: 0,
+                    termination_price_record_id: None,
+                    fee_policy: None,
+                    settlement_budget_policy_id: None,
+                    settlement_queue_policy_version: 0,
+                    settlement_budget_policy_hash: None,
+                    issued_tick: 0,
+                    state_generation: 0,
+                    plan_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationExecutionPlanSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationExecutionPlanSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_plan_id(&mut self, plan_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_ID, plan_id);
+            }
+
+            #[inline]
+            pub fn add_idempotency_key(&mut self, idempotency_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_IDEMPOTENCY_KEY, idempotency_key);
+            }
+
+            #[inline]
+            pub fn add_plan_policy_version(&mut self, plan_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_POLICY_VERSION, plan_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_termination_price_record_id(&mut self, termination_price_record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, termination_price_record_id);
+            }
+
+            #[inline]
+            pub fn add_fee_policy(&mut self, fee_policy: ::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationFeePolicySnapshotV1>>(SxbTerminationExecutionPlanSnapshotV1::VT_FEE_POLICY, fee_policy);
+            }
+
+            #[inline]
+            pub fn add_settlement_budget_policy_id(&mut self, settlement_budget_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_BUDGET_POLICY_ID, settlement_budget_policy_id);
+            }
+
+            #[inline]
+            pub fn add_settlement_queue_policy_version(&mut self, settlement_queue_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_QUEUE_POLICY_VERSION, settlement_queue_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_budget_policy_hash(&mut self, settlement_budget_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_SETTLEMENT_BUDGET_POLICY_HASH, settlement_budget_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_issued_tick(&mut self, issued_tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionPlanSnapshotV1::VT_ISSUED_TICK, issued_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionPlanSnapshotV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_plan_hash(&mut self, plan_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionPlanSnapshotV1::VT_PLAN_HASH, plan_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationExecutionPlanSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationExecutionPlanSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationExecutionPlanSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationExecutionPlanSnapshotV1");
+                ds.field("plan_id", &self.plan_id());
+                ds.field("idempotency_key", &self.idempotency_key());
+                ds.field("plan_policy_version", &self.plan_policy_version());
+                ds.field("termination_price_record_id", &self.termination_price_record_id());
+                ds.field("fee_policy", &self.fee_policy());
+                ds.field("settlement_budget_policy_id", &self.settlement_budget_policy_id());
+                ds.field("settlement_queue_policy_version", &self.settlement_queue_policy_version());
+                ds.field("settlement_budget_policy_hash", &self.settlement_budget_policy_hash());
+                ds.field("issued_tick", &self.issued_tick());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("plan_hash", &self.plan_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionPlanSnapshotV1T {
+            pub plan_id: Option<alloc::string::String>,
+            pub idempotency_key: Option<alloc::string::String>,
+            pub plan_policy_version: u32,
+            pub termination_price_record_id: Option<alloc::string::String>,
+            pub fee_policy: Option<alloc::boxed::Box<SxbTerminationFeePolicySnapshotV1T>>,
+            pub settlement_budget_policy_id: Option<alloc::string::String>,
+            pub settlement_queue_policy_version: u32,
+            pub settlement_budget_policy_hash: Option<alloc::string::String>,
+            pub issued_tick: u64,
+            pub state_generation: u64,
+            pub plan_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationExecutionPlanSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    plan_id: None,
+                    idempotency_key: None,
+                    plan_policy_version: 0,
+                    termination_price_record_id: None,
+                    fee_policy: None,
+                    settlement_budget_policy_id: None,
+                    settlement_queue_policy_version: 0,
+                    settlement_budget_policy_hash: None,
+                    issued_tick: 0,
+                    state_generation: 0,
+                    plan_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationExecutionPlanSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'b>> {
+                let plan_id = self.plan_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let idempotency_key = self.idempotency_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_policy_version = self.plan_policy_version;
+                let termination_price_record_id = self.termination_price_record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let fee_policy = self.fee_policy.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let settlement_budget_policy_id = self.settlement_budget_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let settlement_queue_policy_version = self.settlement_queue_policy_version;
+                let settlement_budget_policy_hash = self.settlement_budget_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let issued_tick = self.issued_tick;
+                let state_generation = self.state_generation;
+                let plan_hash = self.plan_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationExecutionPlanSnapshotV1::create(_fbb, &SxbTerminationExecutionPlanSnapshotV1Args{
+                    plan_id,
+                    idempotency_key,
+                    plan_policy_version,
+                    termination_price_record_id,
+                    fee_policy,
+                    settlement_budget_policy_id,
+                    settlement_queue_policy_version,
+                    settlement_budget_policy_hash,
+                    issued_tick,
+                    state_generation,
+                    plan_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationLiquidityQuoteSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationLiquidityQuoteSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationLiquidityQuoteSnapshotV1<'a> {
+            type Inner = SxbTerminationLiquidityQuoteSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationLiquidityQuoteSnapshotV1<'a> {
+            pub const VT_QUOTE_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PLAN_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PLAN_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TERMINATION_EVENT_ID: ::flatbuffers::VOffsetT = 16;
+            pub const VT_TERMINATION_EVENT_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_TERMINATION_PRICE_RECORD_ID: ::flatbuffers::VOffsetT = 20;
+            pub const VT_RECORD_SERIES_ID: ::flatbuffers::VOffsetT = 22;
+            pub const VT_RECORD_VERSION: ::flatbuffers::VOffsetT = 24;
+            pub const VT_RECORD_HASH: ::flatbuffers::VOffsetT = 26;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 28;
+            pub const VT_COLLECTION_END_GAME_DAY: ::flatbuffers::VOffsetT = 30;
+            pub const VT_SAMPLE_WINDOW_HASH: ::flatbuffers::VOffsetT = 32;
+            pub const VT_RECORD_STATE_GENERATION: ::flatbuffers::VOffsetT = 34;
+            pub const VT_SETTLEMENT_GAME_DAY: ::flatbuffers::VOffsetT = 36;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 38;
+            pub const VT_MARKET_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 40;
+            pub const VT_NOTIONAL_BUDGET_MINOR_UNITS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_REMAINING_DAILY_NOTIONAL_MINOR_UNITS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_FEE_POLICY_HASH: ::flatbuffers::VOffsetT = 46;
+            pub const VT_FEE_POLICY_VERSION: ::flatbuffers::VOffsetT = 48;
+            pub const VT_SETTLEMENT_FEE_RATE_PPM: ::flatbuffers::VOffsetT = 50;
+            pub const VT_FIXED_FEE_MINOR_UNITS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_EXPLICIT_HAIRCUT_MINOR_UNITS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_SETTLEMENT_MODE: ::flatbuffers::VOffsetT = 56;
+            pub const VT_BUDGET_POLICY_VERSION: ::flatbuffers::VOffsetT = 58;
+            pub const VT_BUDGET_POLICY_HASH: ::flatbuffers::VOffsetT = 60;
+            pub const VT_LIQUIDITY_POLICY_VERSION: ::flatbuffers::VOffsetT = 62;
+            pub const VT_LIQUIDITY_POLICY_HASH: ::flatbuffers::VOffsetT = 64;
+            pub const VT_EXPIRES_AT_TICK: ::flatbuffers::VOffsetT = 66;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 68;
+            pub const VT_REASON_CODE: ::flatbuffers::VOffsetT = 70;
+            pub const VT_QUOTE_HASH: ::flatbuffers::VOffsetT = 72;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationLiquidityQuoteSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationLiquidityQuoteSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationLiquidityQuoteSnapshotV1Builder::new(_fbb);
+                builder.add_expires_at_tick(args.expires_at_tick);
+                builder.add_explicit_haircut_minor_units(args.explicit_haircut_minor_units);
+                builder.add_fixed_fee_minor_units(args.fixed_fee_minor_units);
+                builder.add_settlement_fee_rate_ppm(args.settlement_fee_rate_ppm);
+                builder.add_remaining_daily_notional_minor_units(args.remaining_daily_notional_minor_units);
+                builder.add_notional_budget_minor_units(args.notional_budget_minor_units);
+                builder.add_state_generation(args.state_generation);
+                builder.add_settlement_game_day(args.settlement_game_day);
+                builder.add_record_state_generation(args.record_state_generation);
+                builder.add_collection_end_game_day(args.collection_end_game_day);
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.quote_hash { builder.add_quote_hash(x); }
+                if let Some(x) = args.reason_code { builder.add_reason_code(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.liquidity_policy_hash { builder.add_liquidity_policy_hash(x); }
+                builder.add_liquidity_policy_version(args.liquidity_policy_version);
+                if let Some(x) = args.budget_policy_hash { builder.add_budget_policy_hash(x); }
+                builder.add_budget_policy_version(args.budget_policy_version);
+                if let Some(x) = args.settlement_mode { builder.add_settlement_mode(x); }
+                builder.add_fee_policy_version(args.fee_policy_version);
+                if let Some(x) = args.fee_policy_hash { builder.add_fee_policy_hash(x); }
+                if let Some(x) = args.market_evidence_hash { builder.add_market_evidence_hash(x); }
+                if let Some(x) = args.sample_window_hash { builder.add_sample_window_hash(x); }
+                if let Some(x) = args.record_hash { builder.add_record_hash(x); }
+                builder.add_record_version(args.record_version);
+                if let Some(x) = args.record_series_id { builder.add_record_series_id(x); }
+                if let Some(x) = args.termination_price_record_id { builder.add_termination_price_record_id(x); }
+                if let Some(x) = args.termination_event_hash { builder.add_termination_event_hash(x); }
+                if let Some(x) = args.termination_event_id { builder.add_termination_event_id(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.plan_hash { builder.add_plan_hash(x); }
+                if let Some(x) = args.plan_id { builder.add_plan_id(x); }
+                if let Some(x) = args.idempotency_key { builder.add_idempotency_key(x); }
+                if let Some(x) = args.quote_id { builder.add_quote_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationLiquidityQuoteSnapshotV1T {
+                let quote_id = self.quote_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let idempotency_key = self.idempotency_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_id = self.plan_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_hash = self.plan_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_event_id = self.termination_event_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_event_hash = self.termination_event_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_price_record_id = self.termination_price_record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let record_series_id = self.record_series_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let record_version = self.record_version();
+                let record_hash = self.record_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let collection_end_game_day = self.collection_end_game_day();
+                let sample_window_hash = self.sample_window_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let record_state_generation = self.record_state_generation();
+                let settlement_game_day = self.settlement_game_day();
+                let state_generation = self.state_generation();
+                let market_evidence_hash = self.market_evidence_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let notional_budget_minor_units = self.notional_budget_minor_units();
+                let remaining_daily_notional_minor_units = self.remaining_daily_notional_minor_units();
+                let fee_policy_hash = self.fee_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let fee_policy_version = self.fee_policy_version();
+                let settlement_fee_rate_ppm = self.settlement_fee_rate_ppm();
+                let fixed_fee_minor_units = self.fixed_fee_minor_units();
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units();
+                let settlement_mode = self.settlement_mode().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let budget_policy_version = self.budget_policy_version();
+                let budget_policy_hash = self.budget_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version();
+                let liquidity_policy_hash = self.liquidity_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expires_at_tick = self.expires_at_tick();
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let reason_code = self.reason_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quote_hash = self.quote_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationLiquidityQuoteSnapshotV1T {
+                    quote_id,
+                    idempotency_key,
+                    plan_id,
+                    plan_hash,
+                    account_id,
+                    instrument_id,
+                    termination_event_id,
+                    termination_event_hash,
+                    termination_price_record_id,
+                    record_series_id,
+                    record_version,
+                    record_hash,
+                    game_day,
+                    collection_end_game_day,
+                    sample_window_hash,
+                    record_state_generation,
+                    settlement_game_day,
+                    state_generation,
+                    market_evidence_hash,
+                    notional_budget_minor_units,
+                    remaining_daily_notional_minor_units,
+                    fee_policy_hash,
+                    fee_policy_version,
+                    settlement_fee_rate_ppm,
+                    fixed_fee_minor_units,
+                    explicit_haircut_minor_units,
+                    settlement_mode,
+                    budget_policy_version,
+                    budget_policy_hash,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    expires_at_tick,
+                    status,
+                    reason_code,
+                    quote_hash,
+                }
+            }
+
+            #[inline]
+            pub fn quote_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_QUOTE_ID, None)}
+            }
+
+            #[inline]
+            pub fn idempotency_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_IDEMPOTENCY_KEY, None)}
+            }
+
+            #[inline]
+            pub fn plan_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_PLAN_ID, None)}
+            }
+
+            #[inline]
+            pub fn plan_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_PLAN_HASH, None)}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn termination_event_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_EVENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn termination_event_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_EVENT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn termination_price_record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn record_series_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_SERIES_ID, None)}
+            }
+
+            #[inline]
+            pub fn record_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn record_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_HASH, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn collection_end_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_COLLECTION_END_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn sample_window_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SAMPLE_WINDOW_HASH, None)}
+            }
+
+            #[inline]
+            pub fn record_state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_evidence_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_MARKET_EVIDENCE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn notional_budget_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_NOTIONAL_BUDGET_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn remaining_daily_notional_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_REMAINING_DAILY_NOTIONAL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fee_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FEE_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn fee_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FEE_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_fee_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_FEE_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fixed_fee_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FIXED_FEE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn explicit_haircut_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_mode(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_MODE, None)}
+            }
+
+            #[inline]
+            pub fn budget_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_BUDGET_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn budget_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_BUDGET_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_LIQUIDITY_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_LIQUIDITY_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn expires_at_tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_EXPIRES_AT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn reason_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_REASON_CODE, None)}
+            }
+
+            #[inline]
+            pub fn quote_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_QUOTE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationLiquidityQuoteSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_id", Self::VT_QUOTE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_id", Self::VT_PLAN_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_hash", Self::VT_PLAN_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_event_id", Self::VT_TERMINATION_EVENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_event_hash", Self::VT_TERMINATION_EVENT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_price_record_id", Self::VT_TERMINATION_PRICE_RECORD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("record_series_id", Self::VT_RECORD_SERIES_ID, false)?
+                    .visit_field::<u32>("record_version", Self::VT_RECORD_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("record_hash", Self::VT_RECORD_HASH, false)?
+                    .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<u64>("collection_end_game_day", Self::VT_COLLECTION_END_GAME_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sample_window_hash", Self::VT_SAMPLE_WINDOW_HASH, false)?
+                    .visit_field::<u64>("record_state_generation", Self::VT_RECORD_STATE_GENERATION, false)?
+                    .visit_field::<u64>("settlement_game_day", Self::VT_SETTLEMENT_GAME_DAY, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_evidence_hash", Self::VT_MARKET_EVIDENCE_HASH, false)?
+                    .visit_field::<i64>("notional_budget_minor_units", Self::VT_NOTIONAL_BUDGET_MINOR_UNITS, false)?
+                    .visit_field::<i64>("remaining_daily_notional_minor_units", Self::VT_REMAINING_DAILY_NOTIONAL_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("fee_policy_hash", Self::VT_FEE_POLICY_HASH, false)?
+                    .visit_field::<u32>("fee_policy_version", Self::VT_FEE_POLICY_VERSION, false)?
+                    .visit_field::<i64>("settlement_fee_rate_ppm", Self::VT_SETTLEMENT_FEE_RATE_PPM, false)?
+                    .visit_field::<i64>("fixed_fee_minor_units", Self::VT_FIXED_FEE_MINOR_UNITS, false)?
+                    .visit_field::<i64>("explicit_haircut_minor_units", Self::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("settlement_mode", Self::VT_SETTLEMENT_MODE, false)?
+                    .visit_field::<u32>("budget_policy_version", Self::VT_BUDGET_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("budget_policy_hash", Self::VT_BUDGET_POLICY_HASH, false)?
+                    .visit_field::<u32>("liquidity_policy_version", Self::VT_LIQUIDITY_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("liquidity_policy_hash", Self::VT_LIQUIDITY_POLICY_HASH, false)?
+                    .visit_field::<u64>("expires_at_tick", Self::VT_EXPIRES_AT_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("reason_code", Self::VT_REASON_CODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_hash", Self::VT_QUOTE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationLiquidityQuoteSnapshotV1Args<'a> {
+            pub quote_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_event_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_event_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_price_record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub record_series_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub record_version: u32,
+            pub record_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: u64,
+            pub collection_end_game_day: u64,
+            pub sample_window_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub record_state_generation: u64,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub market_evidence_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub notional_budget_minor_units: i64,
+            pub remaining_daily_notional_minor_units: i64,
+            pub fee_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub fee_policy_version: u32,
+            pub settlement_fee_rate_ppm: i64,
+            pub fixed_fee_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub settlement_mode: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub budget_policy_version: u32,
+            pub budget_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub liquidity_policy_version: u32,
+            pub liquidity_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expires_at_tick: u64,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub reason_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quote_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationLiquidityQuoteSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationLiquidityQuoteSnapshotV1Args {
+                    quote_id: None,
+                    idempotency_key: None,
+                    plan_id: None,
+                    plan_hash: None,
+                    account_id: None,
+                    instrument_id: None,
+                    termination_event_id: None,
+                    termination_event_hash: None,
+                    termination_price_record_id: None,
+                    record_series_id: None,
+                    record_version: 0,
+                    record_hash: None,
+                    game_day: 0,
+                    collection_end_game_day: 0,
+                    sample_window_hash: None,
+                    record_state_generation: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    market_evidence_hash: None,
+                    notional_budget_minor_units: 0,
+                    remaining_daily_notional_minor_units: 0,
+                    fee_policy_hash: None,
+                    fee_policy_version: 0,
+                    settlement_fee_rate_ppm: 0,
+                    fixed_fee_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    settlement_mode: None,
+                    budget_policy_version: 0,
+                    budget_policy_hash: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    expires_at_tick: 0,
+                    status: None,
+                    reason_code: None,
+                    quote_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationLiquidityQuoteSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationLiquidityQuoteSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_quote_id(&mut self, quote_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_QUOTE_ID, quote_id);
+            }
+
+            #[inline]
+            pub fn add_idempotency_key(&mut self, idempotency_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_IDEMPOTENCY_KEY, idempotency_key);
+            }
+
+            #[inline]
+            pub fn add_plan_id(&mut self, plan_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_PLAN_ID, plan_id);
+            }
+
+            #[inline]
+            pub fn add_plan_hash(&mut self, plan_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_PLAN_HASH, plan_hash);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_termination_event_id(&mut self, termination_event_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_EVENT_ID, termination_event_id);
+            }
+
+            #[inline]
+            pub fn add_termination_event_hash(&mut self, termination_event_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_EVENT_HASH, termination_event_hash);
+            }
+
+            #[inline]
+            pub fn add_termination_price_record_id(&mut self, termination_price_record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, termination_price_record_id);
+            }
+
+            #[inline]
+            pub fn add_record_series_id(&mut self, record_series_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_SERIES_ID, record_series_id);
+            }
+
+            #[inline]
+            pub fn add_record_version(&mut self, record_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_VERSION, record_version, 0);
+            }
+
+            #[inline]
+            pub fn add_record_hash(&mut self, record_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_HASH, record_hash);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_collection_end_game_day(&mut self, collection_end_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_COLLECTION_END_GAME_DAY, collection_end_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_sample_window_hash(&mut self, sample_window_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SAMPLE_WINDOW_HASH, sample_window_hash);
+            }
+
+            #[inline]
+            pub fn add_record_state_generation(&mut self, record_state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_RECORD_STATE_GENERATION, record_state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_game_day(&mut self, settlement_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_GAME_DAY, settlement_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_market_evidence_hash(&mut self, market_evidence_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_MARKET_EVIDENCE_HASH, market_evidence_hash);
+            }
+
+            #[inline]
+            pub fn add_notional_budget_minor_units(&mut self, notional_budget_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_NOTIONAL_BUDGET_MINOR_UNITS, notional_budget_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_remaining_daily_notional_minor_units(&mut self, remaining_daily_notional_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_REMAINING_DAILY_NOTIONAL_MINOR_UNITS, remaining_daily_notional_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_fee_policy_hash(&mut self, fee_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FEE_POLICY_HASH, fee_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_fee_policy_version(&mut self, fee_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FEE_POLICY_VERSION, fee_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_fee_rate_ppm(&mut self, settlement_fee_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_FEE_RATE_PPM, settlement_fee_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_fixed_fee_minor_units(&mut self, fixed_fee_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_FIXED_FEE_MINOR_UNITS, fixed_fee_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_explicit_haircut_minor_units(&mut self, explicit_haircut_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, explicit_haircut_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_mode(&mut self, settlement_mode: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_SETTLEMENT_MODE, settlement_mode);
+            }
+
+            #[inline]
+            pub fn add_budget_policy_version(&mut self, budget_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_BUDGET_POLICY_VERSION, budget_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_budget_policy_hash(&mut self, budget_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_BUDGET_POLICY_HASH, budget_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_version(&mut self, liquidity_policy_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationLiquidityQuoteSnapshotV1::VT_LIQUIDITY_POLICY_VERSION, liquidity_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_hash(&mut self, liquidity_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_LIQUIDITY_POLICY_HASH, liquidity_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_expires_at_tick(&mut self, expires_at_tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationLiquidityQuoteSnapshotV1::VT_EXPIRES_AT_TICK, expires_at_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_reason_code(&mut self, reason_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_REASON_CODE, reason_code);
+            }
+
+            #[inline]
+            pub fn add_quote_hash(&mut self, quote_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationLiquidityQuoteSnapshotV1::VT_QUOTE_HASH, quote_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationLiquidityQuoteSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationLiquidityQuoteSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationLiquidityQuoteSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationLiquidityQuoteSnapshotV1");
+                ds.field("quote_id", &self.quote_id());
+                ds.field("idempotency_key", &self.idempotency_key());
+                ds.field("plan_id", &self.plan_id());
+                ds.field("plan_hash", &self.plan_hash());
+                ds.field("account_id", &self.account_id());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("termination_event_id", &self.termination_event_id());
+                ds.field("termination_event_hash", &self.termination_event_hash());
+                ds.field("termination_price_record_id", &self.termination_price_record_id());
+                ds.field("record_series_id", &self.record_series_id());
+                ds.field("record_version", &self.record_version());
+                ds.field("record_hash", &self.record_hash());
+                ds.field("game_day", &self.game_day());
+                ds.field("collection_end_game_day", &self.collection_end_game_day());
+                ds.field("sample_window_hash", &self.sample_window_hash());
+                ds.field("record_state_generation", &self.record_state_generation());
+                ds.field("settlement_game_day", &self.settlement_game_day());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("market_evidence_hash", &self.market_evidence_hash());
+                ds.field("notional_budget_minor_units", &self.notional_budget_minor_units());
+                ds.field("remaining_daily_notional_minor_units", &self.remaining_daily_notional_minor_units());
+                ds.field("fee_policy_hash", &self.fee_policy_hash());
+                ds.field("fee_policy_version", &self.fee_policy_version());
+                ds.field("settlement_fee_rate_ppm", &self.settlement_fee_rate_ppm());
+                ds.field("fixed_fee_minor_units", &self.fixed_fee_minor_units());
+                ds.field("explicit_haircut_minor_units", &self.explicit_haircut_minor_units());
+                ds.field("settlement_mode", &self.settlement_mode());
+                ds.field("budget_policy_version", &self.budget_policy_version());
+                ds.field("budget_policy_hash", &self.budget_policy_hash());
+                ds.field("liquidity_policy_version", &self.liquidity_policy_version());
+                ds.field("liquidity_policy_hash", &self.liquidity_policy_hash());
+                ds.field("expires_at_tick", &self.expires_at_tick());
+                ds.field("status", &self.status());
+                ds.field("reason_code", &self.reason_code());
+                ds.field("quote_hash", &self.quote_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationLiquidityQuoteSnapshotV1T {
+            pub quote_id: Option<alloc::string::String>,
+            pub idempotency_key: Option<alloc::string::String>,
+            pub plan_id: Option<alloc::string::String>,
+            pub plan_hash: Option<alloc::string::String>,
+            pub account_id: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub termination_event_id: Option<alloc::string::String>,
+            pub termination_event_hash: Option<alloc::string::String>,
+            pub termination_price_record_id: Option<alloc::string::String>,
+            pub record_series_id: Option<alloc::string::String>,
+            pub record_version: u32,
+            pub record_hash: Option<alloc::string::String>,
+            pub game_day: u64,
+            pub collection_end_game_day: u64,
+            pub sample_window_hash: Option<alloc::string::String>,
+            pub record_state_generation: u64,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub market_evidence_hash: Option<alloc::string::String>,
+            pub notional_budget_minor_units: i64,
+            pub remaining_daily_notional_minor_units: i64,
+            pub fee_policy_hash: Option<alloc::string::String>,
+            pub fee_policy_version: u32,
+            pub settlement_fee_rate_ppm: i64,
+            pub fixed_fee_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub settlement_mode: Option<alloc::string::String>,
+            pub budget_policy_version: u32,
+            pub budget_policy_hash: Option<alloc::string::String>,
+            pub liquidity_policy_version: u32,
+            pub liquidity_policy_hash: Option<alloc::string::String>,
+            pub expires_at_tick: u64,
+            pub status: Option<alloc::string::String>,
+            pub reason_code: Option<alloc::string::String>,
+            pub quote_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationLiquidityQuoteSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    quote_id: None,
+                    idempotency_key: None,
+                    plan_id: None,
+                    plan_hash: None,
+                    account_id: None,
+                    instrument_id: None,
+                    termination_event_id: None,
+                    termination_event_hash: None,
+                    termination_price_record_id: None,
+                    record_series_id: None,
+                    record_version: 0,
+                    record_hash: None,
+                    game_day: 0,
+                    collection_end_game_day: 0,
+                    sample_window_hash: None,
+                    record_state_generation: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    market_evidence_hash: None,
+                    notional_budget_minor_units: 0,
+                    remaining_daily_notional_minor_units: 0,
+                    fee_policy_hash: None,
+                    fee_policy_version: 0,
+                    settlement_fee_rate_ppm: 0,
+                    fixed_fee_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    settlement_mode: None,
+                    budget_policy_version: 0,
+                    budget_policy_hash: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    expires_at_tick: 0,
+                    status: None,
+                    reason_code: None,
+                    quote_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationLiquidityQuoteSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'b>> {
+                let quote_id = self.quote_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let idempotency_key = self.idempotency_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_id = self.plan_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_hash = self.plan_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_event_id = self.termination_event_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_event_hash = self.termination_event_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_price_record_id = self.termination_price_record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let record_series_id = self.record_series_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let record_version = self.record_version;
+                let record_hash = self.record_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let collection_end_game_day = self.collection_end_game_day;
+                let sample_window_hash = self.sample_window_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let record_state_generation = self.record_state_generation;
+                let settlement_game_day = self.settlement_game_day;
+                let state_generation = self.state_generation;
+                let market_evidence_hash = self.market_evidence_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let notional_budget_minor_units = self.notional_budget_minor_units;
+                let remaining_daily_notional_minor_units = self.remaining_daily_notional_minor_units;
+                let fee_policy_hash = self.fee_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let fee_policy_version = self.fee_policy_version;
+                let settlement_fee_rate_ppm = self.settlement_fee_rate_ppm;
+                let fixed_fee_minor_units = self.fixed_fee_minor_units;
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units;
+                let settlement_mode = self.settlement_mode.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let budget_policy_version = self.budget_policy_version;
+                let budget_policy_hash = self.budget_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version;
+                let liquidity_policy_hash = self.liquidity_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expires_at_tick = self.expires_at_tick;
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let reason_code = self.reason_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quote_hash = self.quote_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationLiquidityQuoteSnapshotV1::create(_fbb, &SxbTerminationLiquidityQuoteSnapshotV1Args{
+                    quote_id,
+                    idempotency_key,
+                    plan_id,
+                    plan_hash,
+                    account_id,
+                    instrument_id,
+                    termination_event_id,
+                    termination_event_hash,
+                    termination_price_record_id,
+                    record_series_id,
+                    record_version,
+                    record_hash,
+                    game_day,
+                    collection_end_game_day,
+                    sample_window_hash,
+                    record_state_generation,
+                    settlement_game_day,
+                    state_generation,
+                    market_evidence_hash,
+                    notional_budget_minor_units,
+                    remaining_daily_notional_minor_units,
+                    fee_policy_hash,
+                    fee_policy_version,
+                    settlement_fee_rate_ppm,
+                    fixed_fee_minor_units,
+                    explicit_haircut_minor_units,
+                    settlement_mode,
+                    budget_policy_version,
+                    budget_policy_hash,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    expires_at_tick,
+                    status,
+                    reason_code,
+                    quote_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationExecutionBatchSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionBatchSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationExecutionBatchSnapshotV1<'a> {
+            type Inner = SxbTerminationExecutionBatchSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationExecutionBatchSnapshotV1<'a> {
+            pub const VT_BATCH_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_PLAN_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_QUOTE_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_QUOTE_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_BATCH_SEQUENCE: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SETTLEMENT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MARKET_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 20;
+            pub const VT_TERMINATION_BATCH_IDENTITY_HASH: ::flatbuffers::VOffsetT = 22;
+            pub const VT_BATCH_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_BATCH_NOTIONAL_MINOR_UNITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 28;
+            pub const VT_CASHFLOW_VERSION: ::flatbuffers::VOffsetT = 30;
+            pub const VT_CASHFLOW_PAYLOAD_HASH: ::flatbuffers::VOffsetT = 32;
+            pub const VT_SETTLEMENT_CASHFLOW_ID: ::flatbuffers::VOffsetT = 34;
+            pub const VT_LEDGER_TRANSACTION_ID: ::flatbuffers::VOffsetT = 36;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 38;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_BATCH_HASH: ::flatbuffers::VOffsetT = 42;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationExecutionBatchSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationExecutionBatchSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationExecutionBatchSnapshotV1Builder::new(_fbb);
+                builder.add_reference_price_raw(args.reference_price_raw);
+                builder.add_batch_notional_minor_units(args.batch_notional_minor_units);
+                builder.add_batch_quantity_units(args.batch_quantity_units);
+                builder.add_state_generation(args.state_generation);
+                builder.add_settlement_game_day(args.settlement_game_day);
+                if let Some(x) = args.batch_hash { builder.add_batch_hash(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.idempotency_key { builder.add_idempotency_key(x); }
+                if let Some(x) = args.ledger_transaction_id { builder.add_ledger_transaction_id(x); }
+                if let Some(x) = args.settlement_cashflow_id { builder.add_settlement_cashflow_id(x); }
+                if let Some(x) = args.cashflow_payload_hash { builder.add_cashflow_payload_hash(x); }
+                builder.add_cashflow_version(args.cashflow_version);
+                if let Some(x) = args.termination_batch_identity_hash { builder.add_termination_batch_identity_hash(x); }
+                if let Some(x) = args.market_evidence_hash { builder.add_market_evidence_hash(x); }
+                builder.add_batch_sequence(args.batch_sequence);
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.quote_hash { builder.add_quote_hash(x); }
+                if let Some(x) = args.quote_id { builder.add_quote_id(x); }
+                if let Some(x) = args.plan_id { builder.add_plan_id(x); }
+                if let Some(x) = args.batch_id { builder.add_batch_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationExecutionBatchSnapshotV1T {
+                let batch_id = self.batch_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_id = self.plan_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quote_id = self.quote_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quote_hash = self.quote_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let batch_sequence = self.batch_sequence();
+                let settlement_game_day = self.settlement_game_day();
+                let state_generation = self.state_generation();
+                let market_evidence_hash = self.market_evidence_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_batch_identity_hash = self.termination_batch_identity_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let batch_quantity_units = self.batch_quantity_units();
+                let batch_notional_minor_units = self.batch_notional_minor_units();
+                let reference_price_raw = self.reference_price_raw();
+                let cashflow_version = self.cashflow_version();
+                let cashflow_payload_hash = self.cashflow_payload_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let settlement_cashflow_id = self.settlement_cashflow_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ledger_transaction_id = self.ledger_transaction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let idempotency_key = self.idempotency_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let batch_hash = self.batch_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationExecutionBatchSnapshotV1T {
+                    batch_id,
+                    plan_id,
+                    quote_id,
+                    quote_hash,
+                    account_id,
+                    batch_sequence,
+                    settlement_game_day,
+                    state_generation,
+                    market_evidence_hash,
+                    termination_batch_identity_hash,
+                    batch_quantity_units,
+                    batch_notional_minor_units,
+                    reference_price_raw,
+                    cashflow_version,
+                    cashflow_payload_hash,
+                    settlement_cashflow_id,
+                    ledger_transaction_id,
+                    idempotency_key,
+                    status,
+                    batch_hash,
+                }
+            }
+
+            #[inline]
+            pub fn batch_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_ID, None)}
+            }
+
+            #[inline]
+            pub fn plan_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_PLAN_ID, None)}
+            }
+
+            #[inline]
+            pub fn quote_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_QUOTE_ID, None)}
+            }
+
+            #[inline]
+            pub fn quote_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_QUOTE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn batch_sequence(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionBatchSnapshotV1::VT_SETTLEMENT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionBatchSnapshotV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_evidence_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_MARKET_EVIDENCE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn termination_batch_identity_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_TERMINATION_BATCH_IDENTITY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn batch_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn batch_notional_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_NOTIONAL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn reference_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_REFERENCE_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cashflow_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionBatchSnapshotV1::VT_CASHFLOW_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cashflow_payload_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_CASHFLOW_PAYLOAD_HASH, None)}
+            }
+
+            #[inline]
+            pub fn settlement_cashflow_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_SETTLEMENT_CASHFLOW_ID, None)}
+            }
+
+            #[inline]
+            pub fn ledger_transaction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_LEDGER_TRANSACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn idempotency_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_IDEMPOTENCY_KEY, None)}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn batch_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationExecutionBatchSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("batch_id", Self::VT_BATCH_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_id", Self::VT_PLAN_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_id", Self::VT_QUOTE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_hash", Self::VT_QUOTE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<u32>("batch_sequence", Self::VT_BATCH_SEQUENCE, false)?
+                    .visit_field::<u64>("settlement_game_day", Self::VT_SETTLEMENT_GAME_DAY, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_evidence_hash", Self::VT_MARKET_EVIDENCE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_batch_identity_hash", Self::VT_TERMINATION_BATCH_IDENTITY_HASH, false)?
+                    .visit_field::<i64>("batch_quantity_units", Self::VT_BATCH_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("batch_notional_minor_units", Self::VT_BATCH_NOTIONAL_MINOR_UNITS, false)?
+                    .visit_field::<i64>("reference_price_raw", Self::VT_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<u32>("cashflow_version", Self::VT_CASHFLOW_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("cashflow_payload_hash", Self::VT_CASHFLOW_PAYLOAD_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("settlement_cashflow_id", Self::VT_SETTLEMENT_CASHFLOW_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("ledger_transaction_id", Self::VT_LEDGER_TRANSACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("batch_hash", Self::VT_BATCH_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationExecutionBatchSnapshotV1Args<'a> {
+            pub batch_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quote_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quote_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub batch_sequence: u32,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub market_evidence_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_batch_identity_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub batch_quantity_units: i64,
+            pub batch_notional_minor_units: i64,
+            pub reference_price_raw: i64,
+            pub cashflow_version: u32,
+            pub cashflow_payload_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub settlement_cashflow_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ledger_transaction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub batch_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationExecutionBatchSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationExecutionBatchSnapshotV1Args {
+                    batch_id: None,
+                    plan_id: None,
+                    quote_id: None,
+                    quote_hash: None,
+                    account_id: None,
+                    batch_sequence: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    market_evidence_hash: None,
+                    termination_batch_identity_hash: None,
+                    batch_quantity_units: 0,
+                    batch_notional_minor_units: 0,
+                    reference_price_raw: 0,
+                    cashflow_version: 0,
+                    cashflow_payload_hash: None,
+                    settlement_cashflow_id: None,
+                    ledger_transaction_id: None,
+                    idempotency_key: None,
+                    status: None,
+                    batch_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationExecutionBatchSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationExecutionBatchSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_batch_id(&mut self, batch_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_ID, batch_id);
+            }
+
+            #[inline]
+            pub fn add_plan_id(&mut self, plan_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_PLAN_ID, plan_id);
+            }
+
+            #[inline]
+            pub fn add_quote_id(&mut self, quote_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_QUOTE_ID, quote_id);
+            }
+
+            #[inline]
+            pub fn add_quote_hash(&mut self, quote_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_QUOTE_HASH, quote_hash);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_batch_sequence(&mut self, batch_sequence: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_SEQUENCE, batch_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_game_day(&mut self, settlement_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionBatchSnapshotV1::VT_SETTLEMENT_GAME_DAY, settlement_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionBatchSnapshotV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_market_evidence_hash(&mut self, market_evidence_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_MARKET_EVIDENCE_HASH, market_evidence_hash);
+            }
+
+            #[inline]
+            pub fn add_termination_batch_identity_hash(&mut self, termination_batch_identity_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_TERMINATION_BATCH_IDENTITY_HASH, termination_batch_identity_hash);
+            }
+
+            #[inline]
+            pub fn add_batch_quantity_units(&mut self, batch_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_QUANTITY_UNITS, batch_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_batch_notional_minor_units(&mut self, batch_notional_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_NOTIONAL_MINOR_UNITS, batch_notional_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_reference_price_raw(&mut self, reference_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionBatchSnapshotV1::VT_REFERENCE_PRICE_RAW, reference_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_cashflow_version(&mut self, cashflow_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionBatchSnapshotV1::VT_CASHFLOW_VERSION, cashflow_version, 0);
+            }
+
+            #[inline]
+            pub fn add_cashflow_payload_hash(&mut self, cashflow_payload_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_CASHFLOW_PAYLOAD_HASH, cashflow_payload_hash);
+            }
+
+            #[inline]
+            pub fn add_settlement_cashflow_id(&mut self, settlement_cashflow_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_SETTLEMENT_CASHFLOW_ID, settlement_cashflow_id);
+            }
+
+            #[inline]
+            pub fn add_ledger_transaction_id(&mut self, ledger_transaction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_LEDGER_TRANSACTION_ID, ledger_transaction_id);
+            }
+
+            #[inline]
+            pub fn add_idempotency_key(&mut self, idempotency_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_IDEMPOTENCY_KEY, idempotency_key);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_batch_hash(&mut self, batch_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionBatchSnapshotV1::VT_BATCH_HASH, batch_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationExecutionBatchSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationExecutionBatchSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationExecutionBatchSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationExecutionBatchSnapshotV1");
+                ds.field("batch_id", &self.batch_id());
+                ds.field("plan_id", &self.plan_id());
+                ds.field("quote_id", &self.quote_id());
+                ds.field("quote_hash", &self.quote_hash());
+                ds.field("account_id", &self.account_id());
+                ds.field("batch_sequence", &self.batch_sequence());
+                ds.field("settlement_game_day", &self.settlement_game_day());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("market_evidence_hash", &self.market_evidence_hash());
+                ds.field("termination_batch_identity_hash", &self.termination_batch_identity_hash());
+                ds.field("batch_quantity_units", &self.batch_quantity_units());
+                ds.field("batch_notional_minor_units", &self.batch_notional_minor_units());
+                ds.field("reference_price_raw", &self.reference_price_raw());
+                ds.field("cashflow_version", &self.cashflow_version());
+                ds.field("cashflow_payload_hash", &self.cashflow_payload_hash());
+                ds.field("settlement_cashflow_id", &self.settlement_cashflow_id());
+                ds.field("ledger_transaction_id", &self.ledger_transaction_id());
+                ds.field("idempotency_key", &self.idempotency_key());
+                ds.field("status", &self.status());
+                ds.field("batch_hash", &self.batch_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionBatchSnapshotV1T {
+            pub batch_id: Option<alloc::string::String>,
+            pub plan_id: Option<alloc::string::String>,
+            pub quote_id: Option<alloc::string::String>,
+            pub quote_hash: Option<alloc::string::String>,
+            pub account_id: Option<alloc::string::String>,
+            pub batch_sequence: u32,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub market_evidence_hash: Option<alloc::string::String>,
+            pub termination_batch_identity_hash: Option<alloc::string::String>,
+            pub batch_quantity_units: i64,
+            pub batch_notional_minor_units: i64,
+            pub reference_price_raw: i64,
+            pub cashflow_version: u32,
+            pub cashflow_payload_hash: Option<alloc::string::String>,
+            pub settlement_cashflow_id: Option<alloc::string::String>,
+            pub ledger_transaction_id: Option<alloc::string::String>,
+            pub idempotency_key: Option<alloc::string::String>,
+            pub status: Option<alloc::string::String>,
+            pub batch_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationExecutionBatchSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    batch_id: None,
+                    plan_id: None,
+                    quote_id: None,
+                    quote_hash: None,
+                    account_id: None,
+                    batch_sequence: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    market_evidence_hash: None,
+                    termination_batch_identity_hash: None,
+                    batch_quantity_units: 0,
+                    batch_notional_minor_units: 0,
+                    reference_price_raw: 0,
+                    cashflow_version: 0,
+                    cashflow_payload_hash: None,
+                    settlement_cashflow_id: None,
+                    ledger_transaction_id: None,
+                    idempotency_key: None,
+                    status: None,
+                    batch_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationExecutionBatchSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'b>> {
+                let batch_id = self.batch_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_id = self.plan_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quote_id = self.quote_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quote_hash = self.quote_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let batch_sequence = self.batch_sequence;
+                let settlement_game_day = self.settlement_game_day;
+                let state_generation = self.state_generation;
+                let market_evidence_hash = self.market_evidence_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_batch_identity_hash = self.termination_batch_identity_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let batch_quantity_units = self.batch_quantity_units;
+                let batch_notional_minor_units = self.batch_notional_minor_units;
+                let reference_price_raw = self.reference_price_raw;
+                let cashflow_version = self.cashflow_version;
+                let cashflow_payload_hash = self.cashflow_payload_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let settlement_cashflow_id = self.settlement_cashflow_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ledger_transaction_id = self.ledger_transaction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let idempotency_key = self.idempotency_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let batch_hash = self.batch_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationExecutionBatchSnapshotV1::create(_fbb, &SxbTerminationExecutionBatchSnapshotV1Args{
+                    batch_id,
+                    plan_id,
+                    quote_id,
+                    quote_hash,
+                    account_id,
+                    batch_sequence,
+                    settlement_game_day,
+                    state_generation,
+                    market_evidence_hash,
+                    termination_batch_identity_hash,
+                    batch_quantity_units,
+                    batch_notional_minor_units,
+                    reference_price_raw,
+                    cashflow_version,
+                    cashflow_payload_hash,
+                    settlement_cashflow_id,
+                    ledger_transaction_id,
+                    idempotency_key,
+                    status,
+                    batch_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationSettlementCashflowSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationSettlementCashflowSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationSettlementCashflowSnapshotV1<'a> {
+            type Inner = SxbTerminationSettlementCashflowSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationSettlementCashflowSnapshotV1<'a> {
+            pub const VT_CASHFLOW_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PLAN_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_QUOTE_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_TERMINATION_PRICE_RECORD_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_PLAN_HASH: ::flatbuffers::VOffsetT = 16;
+            pub const VT_QUOTE_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_TERMINATION_BATCH_IDENTITY_HASH: ::flatbuffers::VOffsetT = 20;
+            pub const VT_BATCH_SEQUENCE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_CASHFLOW_VERSION: ::flatbuffers::VOffsetT = 24;
+            pub const VT_SETTLEMENT_GAME_DAY: ::flatbuffers::VOffsetT = 26;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 28;
+            pub const VT_SETTLED_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 32;
+            pub const VT_GROSS_NOTIONAL_MINOR_UNITS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_EXPLICIT_HAIRCUT_MINOR_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_GROSS_CASHFLOW_MINOR_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_CARRYING_AMOUNT_MINOR_UNITS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_TERMINATION_FEE_MINOR_UNITS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_CASH_DECREASE_MINOR_UNITS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_DEBT_INCREASE_MINOR_UNITS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_BEFORE_POSITION_VERSION: ::flatbuffers::VOffsetT = 48;
+            pub const VT_BEFORE_POSITION_HASH: ::flatbuffers::VOffsetT = 50;
+            pub const VT_AFTER_POSITION_VERSION: ::flatbuffers::VOffsetT = 52;
+            pub const VT_AFTER_POSITION_HASH: ::flatbuffers::VOffsetT = 54;
+            pub const VT_LEDGER_TRANSACTION: ::flatbuffers::VOffsetT = 56;
+            pub const VT_CASHFLOW_PAYLOAD_HASH: ::flatbuffers::VOffsetT = 58;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationSettlementCashflowSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationSettlementCashflowSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationSettlementCashflowSnapshotV1Builder::new(_fbb);
+                builder.add_after_position_version(args.after_position_version);
+                builder.add_before_position_version(args.before_position_version);
+                builder.add_debt_increase_minor_units(args.debt_increase_minor_units);
+                builder.add_cash_decrease_minor_units(args.cash_decrease_minor_units);
+                builder.add_termination_fee_minor_units(args.termination_fee_minor_units);
+                builder.add_carrying_amount_minor_units(args.carrying_amount_minor_units);
+                builder.add_gross_cashflow_minor_units(args.gross_cashflow_minor_units);
+                builder.add_explicit_haircut_minor_units(args.explicit_haircut_minor_units);
+                builder.add_gross_notional_minor_units(args.gross_notional_minor_units);
+                builder.add_reference_price_raw(args.reference_price_raw);
+                builder.add_settled_quantity_units(args.settled_quantity_units);
+                builder.add_state_generation(args.state_generation);
+                builder.add_settlement_game_day(args.settlement_game_day);
+                if let Some(x) = args.cashflow_payload_hash { builder.add_cashflow_payload_hash(x); }
+                if let Some(x) = args.ledger_transaction { builder.add_ledger_transaction(x); }
+                if let Some(x) = args.after_position_hash { builder.add_after_position_hash(x); }
+                if let Some(x) = args.before_position_hash { builder.add_before_position_hash(x); }
+                builder.add_cashflow_version(args.cashflow_version);
+                builder.add_batch_sequence(args.batch_sequence);
+                if let Some(x) = args.termination_batch_identity_hash { builder.add_termination_batch_identity_hash(x); }
+                if let Some(x) = args.quote_hash { builder.add_quote_hash(x); }
+                if let Some(x) = args.plan_hash { builder.add_plan_hash(x); }
+                if let Some(x) = args.termination_price_record_id { builder.add_termination_price_record_id(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.quote_id { builder.add_quote_id(x); }
+                if let Some(x) = args.plan_id { builder.add_plan_id(x); }
+                if let Some(x) = args.idempotency_key { builder.add_idempotency_key(x); }
+                if let Some(x) = args.cashflow_id { builder.add_cashflow_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationSettlementCashflowSnapshotV1T {
+                let cashflow_id = self.cashflow_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let idempotency_key = self.idempotency_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_id = self.plan_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quote_id = self.quote_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_price_record_id = self.termination_price_record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_hash = self.plan_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quote_hash = self.quote_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_batch_identity_hash = self.termination_batch_identity_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let batch_sequence = self.batch_sequence();
+                let cashflow_version = self.cashflow_version();
+                let settlement_game_day = self.settlement_game_day();
+                let state_generation = self.state_generation();
+                let settled_quantity_units = self.settled_quantity_units();
+                let reference_price_raw = self.reference_price_raw();
+                let gross_notional_minor_units = self.gross_notional_minor_units();
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units();
+                let gross_cashflow_minor_units = self.gross_cashflow_minor_units();
+                let carrying_amount_minor_units = self.carrying_amount_minor_units();
+                let termination_fee_minor_units = self.termination_fee_minor_units();
+                let cash_decrease_minor_units = self.cash_decrease_minor_units();
+                let debt_increase_minor_units = self.debt_increase_minor_units();
+                let before_position_version = self.before_position_version();
+                let before_position_hash = self.before_position_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let after_position_version = self.after_position_version();
+                let after_position_hash = self.after_position_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ledger_transaction = self.ledger_transaction().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let cashflow_payload_hash = self.cashflow_payload_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationSettlementCashflowSnapshotV1T {
+                    cashflow_id,
+                    idempotency_key,
+                    plan_id,
+                    quote_id,
+                    account_id,
+                    termination_price_record_id,
+                    plan_hash,
+                    quote_hash,
+                    termination_batch_identity_hash,
+                    batch_sequence,
+                    cashflow_version,
+                    settlement_game_day,
+                    state_generation,
+                    settled_quantity_units,
+                    reference_price_raw,
+                    gross_notional_minor_units,
+                    explicit_haircut_minor_units,
+                    gross_cashflow_minor_units,
+                    carrying_amount_minor_units,
+                    termination_fee_minor_units,
+                    cash_decrease_minor_units,
+                    debt_increase_minor_units,
+                    before_position_version,
+                    before_position_hash,
+                    after_position_version,
+                    after_position_hash,
+                    ledger_transaction,
+                    cashflow_payload_hash,
+                }
+            }
+
+            #[inline]
+            pub fn cashflow_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_ID, None)}
+            }
+
+            #[inline]
+            pub fn idempotency_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_IDEMPOTENCY_KEY, None)}
+            }
+
+            #[inline]
+            pub fn plan_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_PLAN_ID, None)}
+            }
+
+            #[inline]
+            pub fn quote_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_QUOTE_ID, None)}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn termination_price_record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn plan_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_PLAN_HASH, None)}
+            }
+
+            #[inline]
+            pub fn quote_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_QUOTE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn termination_batch_identity_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_BATCH_IDENTITY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn batch_sequence(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationSettlementCashflowSnapshotV1::VT_BATCH_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cashflow_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_SETTLEMENT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settled_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_SETTLED_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn reference_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_REFERENCE_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn gross_notional_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_GROSS_NOTIONAL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn explicit_haircut_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn gross_cashflow_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_GROSS_CASHFLOW_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn carrying_amount_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_CARRYING_AMOUNT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn termination_fee_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_FEE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cash_decrease_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASH_DECREASE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn debt_increase_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_DEBT_INCREASE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn before_position_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_BEFORE_POSITION_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn before_position_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_BEFORE_POSITION_HASH, None)}
+            }
+
+            #[inline]
+            pub fn after_position_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_AFTER_POSITION_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn after_position_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_AFTER_POSITION_HASH, None)}
+            }
+
+            #[inline]
+            pub fn ledger_transaction(&self) -> Option<SxbLedgerWireLedgerTransactionWireV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbTerminationSettlementCashflowSnapshotV1::VT_LEDGER_TRANSACTION, None)}
+            }
+
+            #[inline]
+            pub fn cashflow_payload_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_PAYLOAD_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationSettlementCashflowSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("cashflow_id", Self::VT_CASHFLOW_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_id", Self::VT_PLAN_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_id", Self::VT_QUOTE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_price_record_id", Self::VT_TERMINATION_PRICE_RECORD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_hash", Self::VT_PLAN_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("quote_hash", Self::VT_QUOTE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_batch_identity_hash", Self::VT_TERMINATION_BATCH_IDENTITY_HASH, false)?
+                    .visit_field::<u32>("batch_sequence", Self::VT_BATCH_SEQUENCE, false)?
+                    .visit_field::<u32>("cashflow_version", Self::VT_CASHFLOW_VERSION, false)?
+                    .visit_field::<u64>("settlement_game_day", Self::VT_SETTLEMENT_GAME_DAY, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<i64>("settled_quantity_units", Self::VT_SETTLED_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("reference_price_raw", Self::VT_REFERENCE_PRICE_RAW, false)?
+                    .visit_field::<i64>("gross_notional_minor_units", Self::VT_GROSS_NOTIONAL_MINOR_UNITS, false)?
+                    .visit_field::<i64>("explicit_haircut_minor_units", Self::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, false)?
+                    .visit_field::<i64>("gross_cashflow_minor_units", Self::VT_GROSS_CASHFLOW_MINOR_UNITS, false)?
+                    .visit_field::<i64>("carrying_amount_minor_units", Self::VT_CARRYING_AMOUNT_MINOR_UNITS, false)?
+                    .visit_field::<i64>("termination_fee_minor_units", Self::VT_TERMINATION_FEE_MINOR_UNITS, false)?
+                    .visit_field::<i64>("cash_decrease_minor_units", Self::VT_CASH_DECREASE_MINOR_UNITS, false)?
+                    .visit_field::<i64>("debt_increase_minor_units", Self::VT_DEBT_INCREASE_MINOR_UNITS, false)?
+                    .visit_field::<u64>("before_position_version", Self::VT_BEFORE_POSITION_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("before_position_hash", Self::VT_BEFORE_POSITION_HASH, false)?
+                    .visit_field::<u64>("after_position_version", Self::VT_AFTER_POSITION_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("after_position_hash", Self::VT_AFTER_POSITION_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>("ledger_transaction", Self::VT_LEDGER_TRANSACTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("cashflow_payload_hash", Self::VT_CASHFLOW_PAYLOAD_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationSettlementCashflowSnapshotV1Args<'a> {
+            pub cashflow_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quote_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_price_record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quote_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_batch_identity_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub batch_sequence: u32,
+            pub cashflow_version: u32,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub settled_quantity_units: i64,
+            pub reference_price_raw: i64,
+            pub gross_notional_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub gross_cashflow_minor_units: i64,
+            pub carrying_amount_minor_units: i64,
+            pub termination_fee_minor_units: i64,
+            pub cash_decrease_minor_units: i64,
+            pub debt_increase_minor_units: i64,
+            pub before_position_version: u64,
+            pub before_position_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub after_position_version: u64,
+            pub after_position_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ledger_transaction: Option<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'a>>>,
+            pub cashflow_payload_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationSettlementCashflowSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationSettlementCashflowSnapshotV1Args {
+                    cashflow_id: None,
+                    idempotency_key: None,
+                    plan_id: None,
+                    quote_id: None,
+                    account_id: None,
+                    termination_price_record_id: None,
+                    plan_hash: None,
+                    quote_hash: None,
+                    termination_batch_identity_hash: None,
+                    batch_sequence: 0,
+                    cashflow_version: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    settled_quantity_units: 0,
+                    reference_price_raw: 0,
+                    gross_notional_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    gross_cashflow_minor_units: 0,
+                    carrying_amount_minor_units: 0,
+                    termination_fee_minor_units: 0,
+                    cash_decrease_minor_units: 0,
+                    debt_increase_minor_units: 0,
+                    before_position_version: 0,
+                    before_position_hash: None,
+                    after_position_version: 0,
+                    after_position_hash: None,
+                    ledger_transaction: None,
+                    cashflow_payload_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationSettlementCashflowSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationSettlementCashflowSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_cashflow_id(&mut self, cashflow_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_ID, cashflow_id);
+            }
+
+            #[inline]
+            pub fn add_idempotency_key(&mut self, idempotency_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_IDEMPOTENCY_KEY, idempotency_key);
+            }
+
+            #[inline]
+            pub fn add_plan_id(&mut self, plan_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_PLAN_ID, plan_id);
+            }
+
+            #[inline]
+            pub fn add_quote_id(&mut self, quote_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_QUOTE_ID, quote_id);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_termination_price_record_id(&mut self, termination_price_record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_PRICE_RECORD_ID, termination_price_record_id);
+            }
+
+            #[inline]
+            pub fn add_plan_hash(&mut self, plan_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_PLAN_HASH, plan_hash);
+            }
+
+            #[inline]
+            pub fn add_quote_hash(&mut self, quote_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_QUOTE_HASH, quote_hash);
+            }
+
+            #[inline]
+            pub fn add_termination_batch_identity_hash(&mut self, termination_batch_identity_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_BATCH_IDENTITY_HASH, termination_batch_identity_hash);
+            }
+
+            #[inline]
+            pub fn add_batch_sequence(&mut self, batch_sequence: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationSettlementCashflowSnapshotV1::VT_BATCH_SEQUENCE, batch_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_cashflow_version(&mut self, cashflow_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_VERSION, cashflow_version, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_game_day(&mut self, settlement_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_SETTLEMENT_GAME_DAY, settlement_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_settled_quantity_units(&mut self, settled_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_SETTLED_QUANTITY_UNITS, settled_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_reference_price_raw(&mut self, reference_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_REFERENCE_PRICE_RAW, reference_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_gross_notional_minor_units(&mut self, gross_notional_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_GROSS_NOTIONAL_MINOR_UNITS, gross_notional_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_explicit_haircut_minor_units(&mut self, explicit_haircut_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_EXPLICIT_HAIRCUT_MINOR_UNITS, explicit_haircut_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_gross_cashflow_minor_units(&mut self, gross_cashflow_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_GROSS_CASHFLOW_MINOR_UNITS, gross_cashflow_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_carrying_amount_minor_units(&mut self, carrying_amount_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_CARRYING_AMOUNT_MINOR_UNITS, carrying_amount_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_termination_fee_minor_units(&mut self, termination_fee_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_TERMINATION_FEE_MINOR_UNITS, termination_fee_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_cash_decrease_minor_units(&mut self, cash_decrease_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASH_DECREASE_MINOR_UNITS, cash_decrease_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_debt_increase_minor_units(&mut self, debt_increase_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationSettlementCashflowSnapshotV1::VT_DEBT_INCREASE_MINOR_UNITS, debt_increase_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_before_position_version(&mut self, before_position_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_BEFORE_POSITION_VERSION, before_position_version, 0);
+            }
+
+            #[inline]
+            pub fn add_before_position_hash(&mut self, before_position_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_BEFORE_POSITION_HASH, before_position_hash);
+            }
+
+            #[inline]
+            pub fn add_after_position_version(&mut self, after_position_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationSettlementCashflowSnapshotV1::VT_AFTER_POSITION_VERSION, after_position_version, 0);
+            }
+
+            #[inline]
+            pub fn add_after_position_hash(&mut self, after_position_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_AFTER_POSITION_HASH, after_position_hash);
+            }
+
+            #[inline]
+            pub fn add_ledger_transaction(&mut self, ledger_transaction: ::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbTerminationSettlementCashflowSnapshotV1::VT_LEDGER_TRANSACTION, ledger_transaction);
+            }
+
+            #[inline]
+            pub fn add_cashflow_payload_hash(&mut self, cashflow_payload_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationSettlementCashflowSnapshotV1::VT_CASHFLOW_PAYLOAD_HASH, cashflow_payload_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationSettlementCashflowSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationSettlementCashflowSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationSettlementCashflowSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationSettlementCashflowSnapshotV1");
+                ds.field("cashflow_id", &self.cashflow_id());
+                ds.field("idempotency_key", &self.idempotency_key());
+                ds.field("plan_id", &self.plan_id());
+                ds.field("quote_id", &self.quote_id());
+                ds.field("account_id", &self.account_id());
+                ds.field("termination_price_record_id", &self.termination_price_record_id());
+                ds.field("plan_hash", &self.plan_hash());
+                ds.field("quote_hash", &self.quote_hash());
+                ds.field("termination_batch_identity_hash", &self.termination_batch_identity_hash());
+                ds.field("batch_sequence", &self.batch_sequence());
+                ds.field("cashflow_version", &self.cashflow_version());
+                ds.field("settlement_game_day", &self.settlement_game_day());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("settled_quantity_units", &self.settled_quantity_units());
+                ds.field("reference_price_raw", &self.reference_price_raw());
+                ds.field("gross_notional_minor_units", &self.gross_notional_minor_units());
+                ds.field("explicit_haircut_minor_units", &self.explicit_haircut_minor_units());
+                ds.field("gross_cashflow_minor_units", &self.gross_cashflow_minor_units());
+                ds.field("carrying_amount_minor_units", &self.carrying_amount_minor_units());
+                ds.field("termination_fee_minor_units", &self.termination_fee_minor_units());
+                ds.field("cash_decrease_minor_units", &self.cash_decrease_minor_units());
+                ds.field("debt_increase_minor_units", &self.debt_increase_minor_units());
+                ds.field("before_position_version", &self.before_position_version());
+                ds.field("before_position_hash", &self.before_position_hash());
+                ds.field("after_position_version", &self.after_position_version());
+                ds.field("after_position_hash", &self.after_position_hash());
+                ds.field("ledger_transaction", &self.ledger_transaction());
+                ds.field("cashflow_payload_hash", &self.cashflow_payload_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationSettlementCashflowSnapshotV1T {
+            pub cashflow_id: Option<alloc::string::String>,
+            pub idempotency_key: Option<alloc::string::String>,
+            pub plan_id: Option<alloc::string::String>,
+            pub quote_id: Option<alloc::string::String>,
+            pub account_id: Option<alloc::string::String>,
+            pub termination_price_record_id: Option<alloc::string::String>,
+            pub plan_hash: Option<alloc::string::String>,
+            pub quote_hash: Option<alloc::string::String>,
+            pub termination_batch_identity_hash: Option<alloc::string::String>,
+            pub batch_sequence: u32,
+            pub cashflow_version: u32,
+            pub settlement_game_day: u64,
+            pub state_generation: u64,
+            pub settled_quantity_units: i64,
+            pub reference_price_raw: i64,
+            pub gross_notional_minor_units: i64,
+            pub explicit_haircut_minor_units: i64,
+            pub gross_cashflow_minor_units: i64,
+            pub carrying_amount_minor_units: i64,
+            pub termination_fee_minor_units: i64,
+            pub cash_decrease_minor_units: i64,
+            pub debt_increase_minor_units: i64,
+            pub before_position_version: u64,
+            pub before_position_hash: Option<alloc::string::String>,
+            pub after_position_version: u64,
+            pub after_position_hash: Option<alloc::string::String>,
+            pub ledger_transaction: Option<alloc::boxed::Box<SxbLedgerWireLedgerTransactionWireV1T>>,
+            pub cashflow_payload_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationSettlementCashflowSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    cashflow_id: None,
+                    idempotency_key: None,
+                    plan_id: None,
+                    quote_id: None,
+                    account_id: None,
+                    termination_price_record_id: None,
+                    plan_hash: None,
+                    quote_hash: None,
+                    termination_batch_identity_hash: None,
+                    batch_sequence: 0,
+                    cashflow_version: 0,
+                    settlement_game_day: 0,
+                    state_generation: 0,
+                    settled_quantity_units: 0,
+                    reference_price_raw: 0,
+                    gross_notional_minor_units: 0,
+                    explicit_haircut_minor_units: 0,
+                    gross_cashflow_minor_units: 0,
+                    carrying_amount_minor_units: 0,
+                    termination_fee_minor_units: 0,
+                    cash_decrease_minor_units: 0,
+                    debt_increase_minor_units: 0,
+                    before_position_version: 0,
+                    before_position_hash: None,
+                    after_position_version: 0,
+                    after_position_hash: None,
+                    ledger_transaction: None,
+                    cashflow_payload_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationSettlementCashflowSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'b>> {
+                let cashflow_id = self.cashflow_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let idempotency_key = self.idempotency_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_id = self.plan_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quote_id = self.quote_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_price_record_id = self.termination_price_record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_hash = self.plan_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quote_hash = self.quote_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_batch_identity_hash = self.termination_batch_identity_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let batch_sequence = self.batch_sequence;
+                let cashflow_version = self.cashflow_version;
+                let settlement_game_day = self.settlement_game_day;
+                let state_generation = self.state_generation;
+                let settled_quantity_units = self.settled_quantity_units;
+                let reference_price_raw = self.reference_price_raw;
+                let gross_notional_minor_units = self.gross_notional_minor_units;
+                let explicit_haircut_minor_units = self.explicit_haircut_minor_units;
+                let gross_cashflow_minor_units = self.gross_cashflow_minor_units;
+                let carrying_amount_minor_units = self.carrying_amount_minor_units;
+                let termination_fee_minor_units = self.termination_fee_minor_units;
+                let cash_decrease_minor_units = self.cash_decrease_minor_units;
+                let debt_increase_minor_units = self.debt_increase_minor_units;
+                let before_position_version = self.before_position_version;
+                let before_position_hash = self.before_position_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let after_position_version = self.after_position_version;
+                let after_position_hash = self.after_position_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ledger_transaction = self.ledger_transaction.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let cashflow_payload_hash = self.cashflow_payload_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationSettlementCashflowSnapshotV1::create(_fbb, &SxbTerminationSettlementCashflowSnapshotV1Args{
+                    cashflow_id,
+                    idempotency_key,
+                    plan_id,
+                    quote_id,
+                    account_id,
+                    termination_price_record_id,
+                    plan_hash,
+                    quote_hash,
+                    termination_batch_identity_hash,
+                    batch_sequence,
+                    cashflow_version,
+                    settlement_game_day,
+                    state_generation,
+                    settled_quantity_units,
+                    reference_price_raw,
+                    gross_notional_minor_units,
+                    explicit_haircut_minor_units,
+                    gross_cashflow_minor_units,
+                    carrying_amount_minor_units,
+                    termination_fee_minor_units,
+                    cash_decrease_minor_units,
+                    debt_increase_minor_units,
+                    before_position_version,
+                    before_position_hash,
+                    after_position_version,
+                    after_position_hash,
+                    ledger_transaction,
+                    cashflow_payload_hash,
+                })
+            }
+        }
+
+        pub enum SxbTerminationExecutionQueueSnapshotV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionQueueSnapshotV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbTerminationExecutionQueueSnapshotV1<'a> {
+            type Inner = SxbTerminationExecutionQueueSnapshotV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbTerminationExecutionQueueSnapshotV1<'a> {
+            pub const VT_QUEUE_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_PLAN_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PRICE_RECORD_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_LAST_QUOTE_STATE_GENERATION: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LAST_COMMITTED_STATE_GENERATION: ::flatbuffers::VOffsetT = 14;
+            pub const VT_PRE_SETTLEMENT_REMAINING_UNITS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_SETTLED_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_REMAINING_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_NEXT_BATCH_SEQUENCE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_LAST_COMMITTED_BATCH_SEQUENCE: ::flatbuffers::VOffsetT = 24;
+            pub const VT_LAST_QUOTE_ID: ::flatbuffers::VOffsetT = 26;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_QUEUE_HASH: ::flatbuffers::VOffsetT = 30;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbTerminationExecutionQueueSnapshotV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbTerminationExecutionQueueSnapshotV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'bldr>> {
+                let mut builder = SxbTerminationExecutionQueueSnapshotV1Builder::new(_fbb);
+                builder.add_remaining_quantity_units(args.remaining_quantity_units);
+                builder.add_settled_quantity_units(args.settled_quantity_units);
+                builder.add_pre_settlement_remaining_units(args.pre_settlement_remaining_units);
+                builder.add_last_committed_state_generation(args.last_committed_state_generation);
+                builder.add_last_quote_state_generation(args.last_quote_state_generation);
+                if let Some(x) = args.queue_hash { builder.add_queue_hash(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.last_quote_id { builder.add_last_quote_id(x); }
+                builder.add_last_committed_batch_sequence(args.last_committed_batch_sequence);
+                builder.add_next_batch_sequence(args.next_batch_sequence);
+                if let Some(x) = args.price_record_id { builder.add_price_record_id(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.plan_id { builder.add_plan_id(x); }
+                if let Some(x) = args.queue_id { builder.add_queue_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbTerminationExecutionQueueSnapshotV1T {
+                let queue_id = self.queue_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let plan_id = self.plan_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let price_record_id = self.price_record_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let last_quote_state_generation = self.last_quote_state_generation();
+                let last_committed_state_generation = self.last_committed_state_generation();
+                let pre_settlement_remaining_units = self.pre_settlement_remaining_units();
+                let settled_quantity_units = self.settled_quantity_units();
+                let remaining_quantity_units = self.remaining_quantity_units();
+                let next_batch_sequence = self.next_batch_sequence();
+                let last_committed_batch_sequence = self.last_committed_batch_sequence();
+                let last_quote_id = self.last_quote_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let queue_hash = self.queue_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbTerminationExecutionQueueSnapshotV1T {
+                    queue_id,
+                    plan_id,
+                    account_id,
+                    price_record_id,
+                    last_quote_state_generation,
+                    last_committed_state_generation,
+                    pre_settlement_remaining_units,
+                    settled_quantity_units,
+                    remaining_quantity_units,
+                    next_batch_sequence,
+                    last_committed_batch_sequence,
+                    last_quote_id,
+                    status,
+                    queue_hash,
+                }
+            }
+
+            #[inline]
+            pub fn queue_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_QUEUE_ID, None)}
+            }
+
+            #[inline]
+            pub fn plan_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_PLAN_ID, None)}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn price_record_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_PRICE_RECORD_ID, None)}
+            }
+
+            #[inline]
+            pub fn last_quote_state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_QUOTE_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_committed_state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_COMMITTED_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn pre_settlement_remaining_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_PRE_SETTLEMENT_REMAINING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settled_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_SETTLED_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn remaining_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_REMAINING_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn next_batch_sequence(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionQueueSnapshotV1::VT_NEXT_BATCH_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_committed_batch_sequence(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_COMMITTED_BATCH_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_quote_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_QUOTE_ID, None)}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn queue_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminationExecutionQueueSnapshotV1::VT_QUEUE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbTerminationExecutionQueueSnapshotV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("queue_id", Self::VT_QUEUE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("plan_id", Self::VT_PLAN_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("price_record_id", Self::VT_PRICE_RECORD_ID, false)?
+                    .visit_field::<u64>("last_quote_state_generation", Self::VT_LAST_QUOTE_STATE_GENERATION, false)?
+                    .visit_field::<u64>("last_committed_state_generation", Self::VT_LAST_COMMITTED_STATE_GENERATION, false)?
+                    .visit_field::<i64>("pre_settlement_remaining_units", Self::VT_PRE_SETTLEMENT_REMAINING_UNITS, false)?
+                    .visit_field::<i64>("settled_quantity_units", Self::VT_SETTLED_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("remaining_quantity_units", Self::VT_REMAINING_QUANTITY_UNITS, false)?
+                    .visit_field::<u32>("next_batch_sequence", Self::VT_NEXT_BATCH_SEQUENCE, false)?
+                    .visit_field::<u32>("last_committed_batch_sequence", Self::VT_LAST_COMMITTED_BATCH_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("last_quote_id", Self::VT_LAST_QUOTE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("queue_hash", Self::VT_QUEUE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbTerminationExecutionQueueSnapshotV1Args<'a> {
+            pub queue_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub plan_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub price_record_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub last_quote_state_generation: u64,
+            pub last_committed_state_generation: u64,
+            pub pre_settlement_remaining_units: i64,
+            pub settled_quantity_units: i64,
+            pub remaining_quantity_units: i64,
+            pub next_batch_sequence: u32,
+            pub last_committed_batch_sequence: u32,
+            pub last_quote_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub queue_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbTerminationExecutionQueueSnapshotV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbTerminationExecutionQueueSnapshotV1Args {
+                    queue_id: None,
+                    plan_id: None,
+                    account_id: None,
+                    price_record_id: None,
+                    last_quote_state_generation: 0,
+                    last_committed_state_generation: 0,
+                    pre_settlement_remaining_units: 0,
+                    settled_quantity_units: 0,
+                    remaining_quantity_units: 0,
+                    next_batch_sequence: 0,
+                    last_committed_batch_sequence: 0,
+                    last_quote_id: None,
+                    status: None,
+                    queue_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbTerminationExecutionQueueSnapshotV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbTerminationExecutionQueueSnapshotV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_queue_id(&mut self, queue_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_QUEUE_ID, queue_id);
+            }
+
+            #[inline]
+            pub fn add_plan_id(&mut self, plan_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_PLAN_ID, plan_id);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_price_record_id(&mut self, price_record_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_PRICE_RECORD_ID, price_record_id);
+            }
+
+            #[inline]
+            pub fn add_last_quote_state_generation(&mut self, last_quote_state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_QUOTE_STATE_GENERATION, last_quote_state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_last_committed_state_generation(&mut self, last_committed_state_generation: u64) {
+                self.fbb_.push_slot::<u64>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_COMMITTED_STATE_GENERATION, last_committed_state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_pre_settlement_remaining_units(&mut self, pre_settlement_remaining_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_PRE_SETTLEMENT_REMAINING_UNITS, pre_settlement_remaining_units, 0);
+            }
+
+            #[inline]
+            pub fn add_settled_quantity_units(&mut self, settled_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_SETTLED_QUANTITY_UNITS, settled_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_remaining_quantity_units(&mut self, remaining_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbTerminationExecutionQueueSnapshotV1::VT_REMAINING_QUANTITY_UNITS, remaining_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_next_batch_sequence(&mut self, next_batch_sequence: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionQueueSnapshotV1::VT_NEXT_BATCH_SEQUENCE, next_batch_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_last_committed_batch_sequence(&mut self, last_committed_batch_sequence: u32) {
+                self.fbb_.push_slot::<u32>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_COMMITTED_BATCH_SEQUENCE, last_committed_batch_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_last_quote_id(&mut self, last_quote_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_LAST_QUOTE_ID, last_quote_id);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_queue_hash(&mut self, queue_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecutionQueueSnapshotV1::VT_QUEUE_HASH, queue_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminationExecutionQueueSnapshotV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbTerminationExecutionQueueSnapshotV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbTerminationExecutionQueueSnapshotV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbTerminationExecutionQueueSnapshotV1");
+                ds.field("queue_id", &self.queue_id());
+                ds.field("plan_id", &self.plan_id());
+                ds.field("account_id", &self.account_id());
+                ds.field("price_record_id", &self.price_record_id());
+                ds.field("last_quote_state_generation", &self.last_quote_state_generation());
+                ds.field("last_committed_state_generation", &self.last_committed_state_generation());
+                ds.field("pre_settlement_remaining_units", &self.pre_settlement_remaining_units());
+                ds.field("settled_quantity_units", &self.settled_quantity_units());
+                ds.field("remaining_quantity_units", &self.remaining_quantity_units());
+                ds.field("next_batch_sequence", &self.next_batch_sequence());
+                ds.field("last_committed_batch_sequence", &self.last_committed_batch_sequence());
+                ds.field("last_quote_id", &self.last_quote_id());
+                ds.field("status", &self.status());
+                ds.field("queue_hash", &self.queue_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbTerminationExecutionQueueSnapshotV1T {
+            pub queue_id: Option<alloc::string::String>,
+            pub plan_id: Option<alloc::string::String>,
+            pub account_id: Option<alloc::string::String>,
+            pub price_record_id: Option<alloc::string::String>,
+            pub last_quote_state_generation: u64,
+            pub last_committed_state_generation: u64,
+            pub pre_settlement_remaining_units: i64,
+            pub settled_quantity_units: i64,
+            pub remaining_quantity_units: i64,
+            pub next_batch_sequence: u32,
+            pub last_committed_batch_sequence: u32,
+            pub last_quote_id: Option<alloc::string::String>,
+            pub status: Option<alloc::string::String>,
+            pub queue_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbTerminationExecutionQueueSnapshotV1T {
+            fn default() -> Self {
+                Self {
+                    queue_id: None,
+                    plan_id: None,
+                    account_id: None,
+                    price_record_id: None,
+                    last_quote_state_generation: 0,
+                    last_committed_state_generation: 0,
+                    pre_settlement_remaining_units: 0,
+                    settled_quantity_units: 0,
+                    remaining_quantity_units: 0,
+                    next_batch_sequence: 0,
+                    last_committed_batch_sequence: 0,
+                    last_quote_id: None,
+                    status: None,
+                    queue_hash: None,
+                }
+            }
+        }
+
+        impl SxbTerminationExecutionQueueSnapshotV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'b>> {
+                let queue_id = self.queue_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let plan_id = self.plan_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let price_record_id = self.price_record_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let last_quote_state_generation = self.last_quote_state_generation;
+                let last_committed_state_generation = self.last_committed_state_generation;
+                let pre_settlement_remaining_units = self.pre_settlement_remaining_units;
+                let settled_quantity_units = self.settled_quantity_units;
+                let remaining_quantity_units = self.remaining_quantity_units;
+                let next_batch_sequence = self.next_batch_sequence;
+                let last_committed_batch_sequence = self.last_committed_batch_sequence;
+                let last_quote_id = self.last_quote_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let queue_hash = self.queue_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbTerminationExecutionQueueSnapshotV1::create(_fbb, &SxbTerminationExecutionQueueSnapshotV1Args{
+                    queue_id,
+                    plan_id,
+                    account_id,
+                    price_record_id,
+                    last_quote_state_generation,
+                    last_committed_state_generation,
+                    pre_settlement_remaining_units,
+                    settled_quantity_units,
+                    remaining_quantity_units,
+                    next_batch_sequence,
+                    last_committed_batch_sequence,
+                    last_quote_id,
+                    status,
+                    queue_hash,
+                })
+            }
+        }
+
         pub enum SxbTerminationExecuteNpcTerminationResultV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -235863,25 +240933,25 @@ pub mod sxb {
                     x.into_iter().collect()
                 });
                 let price_record_snapshot = self.price_record_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let plan_snapshot = self.plan_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let quote_snapshot = self.quote_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let batch_snapshot = self.batch_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let cashflow_snapshot = self.cashflow_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let ledger_transaction_snapshot = self.ledger_transaction_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let queue_snapshot = self.queue_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let company_settlement = self.company_settlement().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
@@ -235983,59 +241053,59 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn price_record_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn price_record_snapshot(&self) -> Option<SxbTerminationPriceRecordSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationPriceRecordSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn plan_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn plan_snapshot(&self) -> Option<SxbTerminationExecutionPlanSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionPlanSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn quote_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn quote_snapshot(&self) -> Option<SxbTerminationLiquidityQuoteSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationLiquidityQuoteSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn batch_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn batch_snapshot(&self) -> Option<SxbTerminationExecutionBatchSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionBatchSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn cashflow_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn cashflow_snapshot(&self) -> Option<SxbTerminationSettlementCashflowSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationSettlementCashflowSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn ledger_transaction_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn ledger_transaction_snapshot(&self) -> Option<SxbLedgerWireLedgerTransactionWireV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn queue_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn queue_snapshot(&self) -> Option<SxbTerminationExecutionQueueSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionQueueSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, None)}
             }
 
             #[inline]
@@ -236085,13 +241155,13 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("settlement_result_snapshot", Self::VT_SETTLEMENT_RESULT_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("price_record_snapshot", Self::VT_PRICE_RECORD_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("plan_snapshot", Self::VT_PLAN_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("quote_snapshot", Self::VT_QUOTE_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("batch_snapshot", Self::VT_BATCH_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("cashflow_snapshot", Self::VT_CASHFLOW_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("ledger_transaction_snapshot", Self::VT_LEDGER_TRANSACTION_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("queue_snapshot", Self::VT_QUEUE_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationPriceRecordSnapshotV1>>("price_record_snapshot", Self::VT_PRICE_RECORD_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionPlanSnapshotV1>>("plan_snapshot", Self::VT_PLAN_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationLiquidityQuoteSnapshotV1>>("quote_snapshot", Self::VT_QUOTE_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionBatchSnapshotV1>>("batch_snapshot", Self::VT_BATCH_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationSettlementCashflowSnapshotV1>>("cashflow_snapshot", Self::VT_CASHFLOW_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>("ledger_transaction_snapshot", Self::VT_LEDGER_TRANSACTION_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionQueueSnapshotV1>>("queue_snapshot", Self::VT_QUEUE_SNAPSHOT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationTerminationCompanySettlementViewV1>>("company_settlement", Self::VT_COMPANY_SETTLEMENT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_events_state_hash", Self::VT_TERMINATION_EVENTS_STATE_HASH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_store_state_hash", Self::VT_TERMINATION_STORE_STATE_HASH, false)?
@@ -236110,13 +241180,13 @@ pub mod sxb {
             pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub settlement_result_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub price_record_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub plan_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub quote_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub batch_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub cashflow_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub ledger_transaction_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub queue_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+            pub price_record_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'a>>>,
+            pub plan_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'a>>>,
+            pub quote_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'a>>>,
+            pub batch_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'a>>>,
+            pub cashflow_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'a>>>,
+            pub ledger_transaction_snapshot: Option<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'a>>>,
+            pub queue_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'a>>>,
             pub company_settlement: Option<::flatbuffers::WIPOffset<SxbTerminationTerminationCompanySettlementViewV1<'a>>>,
             pub termination_events_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub termination_store_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
@@ -236197,38 +241267,38 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn add_price_record_snapshot(&mut self, price_record_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, price_record_snapshot);
+            pub fn add_price_record_snapshot(&mut self, price_record_snapshot: ::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, price_record_snapshot);
             }
 
             #[inline]
-            pub fn add_plan_snapshot(&mut self, plan_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, plan_snapshot);
+            pub fn add_plan_snapshot(&mut self, plan_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, plan_snapshot);
             }
 
             #[inline]
-            pub fn add_quote_snapshot(&mut self, quote_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, quote_snapshot);
+            pub fn add_quote_snapshot(&mut self, quote_snapshot: ::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, quote_snapshot);
             }
 
             #[inline]
-            pub fn add_batch_snapshot(&mut self, batch_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, batch_snapshot);
+            pub fn add_batch_snapshot(&mut self, batch_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, batch_snapshot);
             }
 
             #[inline]
-            pub fn add_cashflow_snapshot(&mut self, cashflow_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, cashflow_snapshot);
+            pub fn add_cashflow_snapshot(&mut self, cashflow_snapshot: ::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, cashflow_snapshot);
             }
 
             #[inline]
-            pub fn add_ledger_transaction_snapshot(&mut self, ledger_transaction_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, ledger_transaction_snapshot);
+            pub fn add_ledger_transaction_snapshot(&mut self, ledger_transaction_snapshot: ::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, ledger_transaction_snapshot);
             }
 
             #[inline]
-            pub fn add_queue_snapshot(&mut self, queue_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, queue_snapshot);
+            pub fn add_queue_snapshot(&mut self, queue_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1>>(SxbTerminationExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, queue_snapshot);
             }
 
             #[inline]
@@ -236304,13 +241374,13 @@ pub mod sxb {
             pub instrument_id: Option<alloc::string::String>,
             pub idempotency_key: Option<alloc::string::String>,
             pub settlement_result_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub price_record_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub plan_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub quote_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub batch_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub cashflow_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub ledger_transaction_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub queue_snapshot: Option<alloc::vec::Vec<u8>>,
+            pub price_record_snapshot: Option<alloc::boxed::Box<SxbTerminationPriceRecordSnapshotV1T>>,
+            pub plan_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionPlanSnapshotV1T>>,
+            pub quote_snapshot: Option<alloc::boxed::Box<SxbTerminationLiquidityQuoteSnapshotV1T>>,
+            pub batch_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionBatchSnapshotV1T>>,
+            pub cashflow_snapshot: Option<alloc::boxed::Box<SxbTerminationSettlementCashflowSnapshotV1T>>,
+            pub ledger_transaction_snapshot: Option<alloc::boxed::Box<SxbLedgerWireLedgerTransactionWireV1T>>,
+            pub queue_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionQueueSnapshotV1T>>,
             pub company_settlement: Option<alloc::boxed::Box<SxbTerminationTerminationCompanySettlementViewV1T>>,
             pub termination_events_state_hash: Option<alloc::string::String>,
             pub termination_store_state_hash: Option<alloc::string::String>,
@@ -236371,25 +241441,25 @@ pub mod sxb {
                     _fbb.create_vector(x)
                 });
                 let price_record_snapshot = self.price_record_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let plan_snapshot = self.plan_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let quote_snapshot = self.quote_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let batch_snapshot = self.batch_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let cashflow_snapshot = self.cashflow_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let ledger_transaction_snapshot = self.ledger_transaction_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let queue_snapshot = self.queue_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let company_settlement = self.company_settlement.as_ref().map(|x|{
                     x.pack(_fbb)
@@ -311941,25 +317011,25 @@ pub mod sxb {
                     x.into_iter().collect()
                 });
                 let price_record_snapshot = self.price_record_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let plan_snapshot = self.plan_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let quote_snapshot = self.quote_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let batch_snapshot = self.batch_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let cashflow_snapshot = self.cashflow_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let ledger_transaction_snapshot = self.ledger_transaction_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let queue_snapshot = self.queue_snapshot().map(|x| {
-                    x.into_iter().collect()
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 let company_settlement = self.company_settlement().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
@@ -312043,59 +317113,59 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn price_record_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn price_record_snapshot(&self) -> Option<SxbTerminationPriceRecordSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationPriceRecordSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn plan_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn plan_snapshot(&self) -> Option<SxbTerminationExecutionPlanSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionPlanSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn quote_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn quote_snapshot(&self) -> Option<SxbTerminationLiquidityQuoteSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationLiquidityQuoteSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn batch_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn batch_snapshot(&self) -> Option<SxbTerminationExecutionBatchSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionBatchSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn cashflow_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn cashflow_snapshot(&self) -> Option<SxbTerminationSettlementCashflowSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationSettlementCashflowSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn ledger_transaction_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn ledger_transaction_snapshot(&self) -> Option<SxbLedgerWireLedgerTransactionWireV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, None)}
             }
 
             #[inline]
-            pub fn queue_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn queue_snapshot(&self) -> Option<SxbTerminationExecutionQueueSnapshotV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionQueueSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, None)}
             }
 
             #[inline]
@@ -312143,13 +317213,13 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("idempotency_key", Self::VT_IDEMPOTENCY_KEY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("settlement_result_snapshot", Self::VT_SETTLEMENT_RESULT_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("price_record_snapshot", Self::VT_PRICE_RECORD_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("plan_snapshot", Self::VT_PLAN_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("quote_snapshot", Self::VT_QUOTE_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("batch_snapshot", Self::VT_BATCH_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("cashflow_snapshot", Self::VT_CASHFLOW_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("ledger_transaction_snapshot", Self::VT_LEDGER_TRANSACTION_SNAPSHOT, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("queue_snapshot", Self::VT_QUEUE_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationPriceRecordSnapshotV1>>("price_record_snapshot", Self::VT_PRICE_RECORD_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionPlanSnapshotV1>>("plan_snapshot", Self::VT_PLAN_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationLiquidityQuoteSnapshotV1>>("quote_snapshot", Self::VT_QUOTE_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionBatchSnapshotV1>>("batch_snapshot", Self::VT_BATCH_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationSettlementCashflowSnapshotV1>>("cashflow_snapshot", Self::VT_CASHFLOW_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbLedgerWireLedgerTransactionWireV1>>("ledger_transaction_snapshot", Self::VT_LEDGER_TRANSACTION_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationExecutionQueueSnapshotV1>>("queue_snapshot", Self::VT_QUEUE_SNAPSHOT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbTerminationTerminationCompanySettlementViewV1>>("company_settlement", Self::VT_COMPANY_SETTLEMENT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_events_state_hash", Self::VT_TERMINATION_EVENTS_STATE_HASH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_store_state_hash", Self::VT_TERMINATION_STORE_STATE_HASH, false)?
@@ -312166,13 +317236,13 @@ pub mod sxb {
             pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub idempotency_key: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub settlement_result_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub price_record_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub plan_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub quote_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub batch_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub cashflow_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub ledger_transaction_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
-            pub queue_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+            pub price_record_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'a>>>,
+            pub plan_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'a>>>,
+            pub quote_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'a>>>,
+            pub batch_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'a>>>,
+            pub cashflow_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'a>>>,
+            pub ledger_transaction_snapshot: Option<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'a>>>,
+            pub queue_snapshot: Option<::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'a>>>,
             pub company_settlement: Option<::flatbuffers::WIPOffset<SxbTerminationTerminationCompanySettlementViewV1<'a>>>,
             pub termination_events_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub termination_store_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
@@ -312241,38 +317311,38 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn add_price_record_snapshot(&mut self, price_record_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, price_record_snapshot);
+            pub fn add_price_record_snapshot(&mut self, price_record_snapshot: ::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationPriceRecordSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PRICE_RECORD_SNAPSHOT, price_record_snapshot);
             }
 
             #[inline]
-            pub fn add_plan_snapshot(&mut self, plan_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, plan_snapshot);
+            pub fn add_plan_snapshot(&mut self, plan_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionPlanSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_PLAN_SNAPSHOT, plan_snapshot);
             }
 
             #[inline]
-            pub fn add_quote_snapshot(&mut self, quote_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, quote_snapshot);
+            pub fn add_quote_snapshot(&mut self, quote_snapshot: ::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationLiquidityQuoteSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUOTE_SNAPSHOT, quote_snapshot);
             }
 
             #[inline]
-            pub fn add_batch_snapshot(&mut self, batch_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, batch_snapshot);
+            pub fn add_batch_snapshot(&mut self, batch_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionBatchSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_BATCH_SNAPSHOT, batch_snapshot);
             }
 
             #[inline]
-            pub fn add_cashflow_snapshot(&mut self, cashflow_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, cashflow_snapshot);
+            pub fn add_cashflow_snapshot(&mut self, cashflow_snapshot: ::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationSettlementCashflowSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_CASHFLOW_SNAPSHOT, cashflow_snapshot);
             }
 
             #[inline]
-            pub fn add_ledger_transaction_snapshot(&mut self, ledger_transaction_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, ledger_transaction_snapshot);
+            pub fn add_ledger_transaction_snapshot(&mut self, ledger_transaction_snapshot: ::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbLedgerWireLedgerTransactionWireV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_LEDGER_TRANSACTION_SNAPSHOT, ledger_transaction_snapshot);
             }
 
             #[inline]
-            pub fn add_queue_snapshot(&mut self, queue_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, queue_snapshot);
+            pub fn add_queue_snapshot(&mut self, queue_snapshot: ::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbTerminationExecutionQueueSnapshotV1>>(SxbOp123ExecuteNpcTerminationResultV1::VT_QUEUE_SNAPSHOT, queue_snapshot);
             }
 
             #[inline]
@@ -312344,13 +317414,13 @@ pub mod sxb {
             pub instrument_id: Option<alloc::string::String>,
             pub idempotency_key: Option<alloc::string::String>,
             pub settlement_result_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub price_record_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub plan_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub quote_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub batch_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub cashflow_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub ledger_transaction_snapshot: Option<alloc::vec::Vec<u8>>,
-            pub queue_snapshot: Option<alloc::vec::Vec<u8>>,
+            pub price_record_snapshot: Option<alloc::boxed::Box<SxbTerminationPriceRecordSnapshotV1T>>,
+            pub plan_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionPlanSnapshotV1T>>,
+            pub quote_snapshot: Option<alloc::boxed::Box<SxbTerminationLiquidityQuoteSnapshotV1T>>,
+            pub batch_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionBatchSnapshotV1T>>,
+            pub cashflow_snapshot: Option<alloc::boxed::Box<SxbTerminationSettlementCashflowSnapshotV1T>>,
+            pub ledger_transaction_snapshot: Option<alloc::boxed::Box<SxbLedgerWireLedgerTransactionWireV1T>>,
+            pub queue_snapshot: Option<alloc::boxed::Box<SxbTerminationExecutionQueueSnapshotV1T>>,
             pub company_settlement: Option<alloc::boxed::Box<SxbTerminationTerminationCompanySettlementViewV1T>>,
             pub termination_events_state_hash: Option<alloc::string::String>,
             pub termination_store_state_hash: Option<alloc::string::String>,
@@ -312405,25 +317475,25 @@ pub mod sxb {
                     _fbb.create_vector(x)
                 });
                 let price_record_snapshot = self.price_record_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let plan_snapshot = self.plan_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let quote_snapshot = self.quote_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let batch_snapshot = self.batch_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let cashflow_snapshot = self.cashflow_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let ledger_transaction_snapshot = self.ledger_transaction_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let queue_snapshot = self.queue_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                    x.pack(_fbb)
                 });
                 let company_settlement = self.company_settlement.as_ref().map(|x|{
                     x.pack(_fbb)
