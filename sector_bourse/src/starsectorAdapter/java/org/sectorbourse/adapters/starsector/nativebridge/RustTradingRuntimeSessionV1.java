@@ -16,7 +16,6 @@ import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
@@ -24,6 +23,7 @@ import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
+import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
@@ -41,7 +41,7 @@ public final class RustTradingRuntimeSessionV1
   private final RustAuthoritativeCashSessionV1 cashSession;
   private final LiveRuntimeDomainAdapterV1 client;
   private final String accountId;
-  private final SessionRuntimeIdentityV1 identity;
+  private final GenerationId generationId;
   private final String riskPolicyId;
 
   private LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 cachedHostSnapshot;
@@ -54,18 +54,18 @@ public final class RustTradingRuntimeSessionV1
    *
    * @param cashSession Rust 权威现金会话
    * @param accountId 终端账户身份
-   * @param identity 调用方已绑定的会话身份
+   * @param generationId Rust committed observation 的 generation 围栏
    * @param riskPolicyId Rust 风险策略身份
    */
   public RustTradingRuntimeSessionV1(
       RustAuthoritativeCashSessionV1 cashSession,
       String accountId,
-      SessionRuntimeIdentityV1 identity,
+      GenerationId generationId,
       String riskPolicyId) {
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
     this.client = cashSession.liveRuntimeClient();
     this.accountId = requireText(accountId, "accountId");
-    this.identity = Objects.requireNonNull(identity, "identity");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.riskPolicyId = requireText(riskPolicyId, "riskPolicyId");
   }
 
@@ -237,9 +237,9 @@ public final class RustTradingRuntimeSessionV1
     }
     LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 host =
         readStage("OBS", () -> client.readHostRuntimeSnapshot(requestedAccountId, riskPolicyId));
-    if (!identity.generationId().equals(host.observation().generation())) {
+    if (!generationId.equals(host.observation().generation())) {
       throw new IllegalStateException(
-          "committed host generation differs from the session identity");
+          "committed host generation differs from the session generation");
     }
     cachedHostSnapshot = host;
     cachedHostSnapshotAccountId = requestedAccountId;

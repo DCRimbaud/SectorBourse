@@ -17,7 +17,6 @@ import java.util.TreeSet;
 import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
-import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.ledger.Money;
@@ -26,6 +25,7 @@ import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
+import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
@@ -74,8 +74,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** Rust 配置与宿主输入使用的稳定账户身份。 */
   private final String accountId;
 
-  /** 显式提取的不可变运行时代际与组合身份。 */
-  private final SessionRuntimeIdentityV1 identity;
+  /** 创建时从 Rust committed observation 固定的 generation 围栏。 */
+  private final GenerationId generationId;
 
   /** Rust 权威现金会话。 */
   private final RustAuthoritativeCashSessionV1 cashSession;
@@ -105,18 +105,18 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private final FundNavSchedulerV1 fundNavScheduler = new FundNavSchedulerV1();
 
   private RustTradingAuthorityV1(
-      SessionRuntimeIdentityV1 identity,
+      GenerationId generationId,
       String accountId,
       String riskPolicyId,
       RustAuthoritativeCashSessionV1 cashSession,
       MarketDayOpenSourceV1 dayOpenSource) {
-    this.identity = Objects.requireNonNull(identity, "identity");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.accountId = requireText(accountId, "accountId");
     this.riskPolicyId = requireText(riskPolicyId, "riskPolicyId");
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
     this.dayOpenSource = dayOpenSource;
     this.tradingSession =
-        new RustTradingRuntimeSessionV1(cashSession, this.accountId, identity, riskPolicyId);
+        new RustTradingRuntimeSessionV1(cashSession, this.accountId, generationId, riskPolicyId);
     this.ownerThread = Thread.currentThread();
   }
 
@@ -128,11 +128,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       MarketDayOpenSourceV1 dayOpenSource) {
     Objects.requireNonNull(client, "client");
     LiveRuntimeDomainAdapterV1.ObservationV1 observation = client.observation();
-    SessionRuntimeIdentityV1 identity =
-        SessionRuntimeIdentityV1.committedHost(observation.generation(), observation.stateHash());
     RustAuthoritativeCashSessionV1 cashSession =
         RustAuthoritativeCashSessionV1.wrapLiveRuntimeClient(client);
-    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+    return createValidated(
+        cashSession, accountId, observation.generation(), riskPolicyId, dayOpenSource);
   }
 
   /** 包装调用方已创建 live client 且暂不绑定日开源的权威。 */
@@ -144,13 +143,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private static RustTradingAuthorityV1 createValidated(
       RustAuthoritativeCashSessionV1 cashSession,
       String accountId,
-      SessionRuntimeIdentityV1 identity,
+      GenerationId generationId,
       String riskPolicyId,
       MarketDayOpenSourceV1 dayOpenSource) {
     RustTradingAuthorityV1 authority = null;
     try {
       authority =
-          new RustTradingAuthorityV1(identity, accountId, riskPolicyId, cashSession, dayOpenSource);
+          new RustTradingAuthorityV1(
+              generationId, accountId, riskPolicyId, cashSession, dayOpenSource);
       authority.requireCurrentFence();
       return authority;
     } catch (RuntimeException | LinkageError failure) {
@@ -1335,13 +1335,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     cashSession.close();
   }
 
-  /** 校验 live handle 与宿主逻辑身份仍属于同一 generation。 */
+  /** 校验 live handle 与创建时 Rust committed generation 仍一致。 */
   private void requireCurrentFence() {
     requireOpen();
     requireOwnerThread();
     tradingSession.readSnapshot(accountId);
-    if (!identity.generationId().equals(cashSession.observation().generationId())) {
-      throw new IllegalStateException("live market owner generation differs from host identity");
+    if (!generationId.equals(cashSession.observation().generationId())) {
+      throw new IllegalStateException(
+          "live market owner generation differs from committed host generation");
     }
   }
 
