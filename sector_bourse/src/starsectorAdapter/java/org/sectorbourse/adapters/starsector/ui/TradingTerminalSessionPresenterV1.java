@@ -29,11 +29,13 @@ import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
-import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.adapters.starsector.observation.GameCommodityObservation;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
@@ -51,8 +53,11 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CatalogMetadataV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.InstrumentMetadataV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.PositionAggregateV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketProjectionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketRequestV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterProjectionV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterRequestV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionWorkstationContextV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
@@ -79,18 +84,15 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.OrderCommandStatusV1;
-import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
-import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.OrderV2;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceSaveEventV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
-import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
 import org.sectorbourse.contracts.risk.StockRiskReasonCodeV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.risk.StockRiskStatusV1;
@@ -124,7 +126,12 @@ import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.RuntimeSnapshotDisplayPolicyV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
+import sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T;
 
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
   static boolean isExitPlanAction(Object optionData) {
@@ -861,6 +868,124 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     sessionWorkstationContextRuntime = runtime;
     sessionWorkstationContext = projected;
     return projected;
+  }
+
+  /** 一次构造 ABI150 交易 Presenter 请求；所有业务规则由 Rust committed handle 计算。 */
+  SessionPresenterRequestV1 sessionPresenterRequest(CommittedSnapshotV1 snapshot) {
+    SessionPresenterRequestV1 request = new SessionPresenterRequestV1();
+    request.selectedInstrumentId = selectedInstrumentId;
+    request.ticketSide = ticketSide == null ? "BUY" : ticketSide.name();
+    request.ticketMode = ticketMode == null ? "MARKET" : ticketMode.name();
+    request.ticketFinancing = ticketFinancing == null ? "CASH" : ticketFinancing.name();
+    request.ticketMarginLeverageHalfUnits = ticketMarginLeverage.halfUnits();
+    request.maximumMarginLeverageHalfUnits = tradingSettings.maximumMarginLeverageHalfUnits();
+    try {
+      request.ticketQuantityUnits = PLAYER_NUMERIC_INPUT.parseQuantity(orderQuantityDraft);
+      request.hasTicketQuantity = true;
+    } catch (IllegalArgumentException invalidQuantity) {
+      request.ticketQuantityUnits = 0L;
+      request.hasTicketQuantity = false;
+    }
+    try {
+      request.conditionalPriceRaw = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft).raw();
+      request.hasConditionalPrice = true;
+    } catch (IllegalArgumentException invalidPrice) {
+      request.conditionalPriceRaw = 0L;
+      request.hasConditionalPrice = false;
+    }
+    request.orderTimeInForce = orderTimeInForce == null ? "GTC" : orderTimeInForce.name();
+    request.positionClosePercentage = positionClosePercentageDraft;
+    request.exitPlanMode = exitPlanMode == null ? "TAKE_PROFIT" : exitPlanMode.name();
+    request.exitPlanTriggerBasis =
+        exitPlanTriggerBasis == null ? "RETURN_PERCENT" : exitPlanTriggerBasis.name();
+    try {
+      request.exitPlanPercentBps = PLAYER_NUMERIC_INPUT.parsePercentBps(exitPlanPercentDraft);
+    } catch (IllegalArgumentException invalidPercent) {
+      request.exitPlanPercentBps = 0;
+    }
+    request.exitPlanTrailingDistanceBps = exitPlanTrailingDistanceBps;
+    request.exitPlanDistanceBps = 0;
+    request.exitPlanQuantityPercentage = exitPlanQuantityPercentage;
+    request.stopTriggerDiscountBps = tradingSettings.stopTriggerDiscountBps().minorUnits();
+    return request;
+  }
+
+  String sessionPresenterProjectionKey(CommittedSnapshotV1 snapshot) {
+    SessionPresenterRequestV1 request = sessionPresenterRequest(snapshot);
+    return snapshot.revisionKey()
+        + "/"
+        + snapshot.observation().sequence()
+        + "/"
+        + request.selectedInstrumentId
+        + "/"
+        + request.ticketSide
+        + "/"
+        + request.ticketMode
+        + "/"
+        + request.ticketFinancing
+        + "/"
+        + request.ticketMarginLeverageHalfUnits
+        + "/"
+        + request.maximumMarginLeverageHalfUnits
+        + "/"
+        + request.hasTicketQuantity
+        + ":"
+        + request.ticketQuantityUnits
+        + "/"
+        + request.hasConditionalPrice
+        + ":"
+        + request.conditionalPriceRaw
+        + "/"
+        + request.orderTimeInForce
+        + "/"
+        + request.positionClosePercentage
+        + "/"
+        + request.exitPlanMode
+        + "/"
+        + request.exitPlanTriggerBasis
+        + "/"
+        + request.exitPlanPercentBps
+        + "/"
+        + request.exitPlanTrailingDistanceBps
+        + "/"
+        + request.exitPlanQuantityPercentage
+        + "/"
+        + request.stopTriggerDiscountBps;
+  }
+
+  SessionPresenterProjectionV1 sessionPresenterProjection(CommittedSnapshotV1 snapshot) {
+    TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
+    String key = sessionPresenterProjectionKey(snapshot);
+    if (sessionPresenterProjection != null
+        && sessionPresenterProjectionSnapshot == snapshot
+        && sessionPresenterProjectionRuntime == runtime
+        && key.equals(sessionPresenterProjectionKey)) {
+      return sessionPresenterProjection;
+    }
+    SessionPresenterProjectionV1 projected =
+        invokeSessionPresenter(snapshot, sessionPresenterRequest(snapshot));
+    if (projected == null) {
+      projected = new SessionPresenterProjectionV1();
+    }
+    sessionPresenterProjectionSnapshot = snapshot;
+    sessionPresenterProjectionRuntime = runtime;
+    sessionPresenterProjectionKey = key;
+    sessionPresenterProjection = projected;
+    return projected;
+  }
+
+  SessionPresenterProjectionV1 invokeSessionPresenter(
+      CommittedSnapshotV1 snapshot, SessionPresenterRequestV1 request) {
+    TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
+    if (runtime == null) {
+      return null;
+    }
+    try {
+      return runtime.projectSessionPresenter(snapshot, request).orElse(null);
+    } catch (RuntimeException | LinkageError failure) {
+      logUiWarning("session presenter projection unavailable", failure);
+      return null;
+    }
   }
 
   List<CommittedPriceSampleV1> readPriceHistoryDirect(String instrumentId) {
@@ -1749,95 +1874,11 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   /**
    * 查询不受当前输入草稿影响的最大可买整手数。
    *
-   * <p>保证金预览协议的最大数量与请求数量无关，但业务预览会校验当前数量；当前草稿失效时 用最小整手探针仍应能取得真实容量。
+   * <p>容量由 Rust ABI150 在同一 committed handle 内按当前票据与风险快照计算。
    */
   long marginMaximumBuyQuantity(CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
-    if (ticketFinancing != TicketFinancing.MARGIN_LONG
-        || ticketSide != TicketSide.BUY
-        || ticketMode == TicketMode.STOP) {
-      return 0L;
-    }
-    long lotSize = Math.max(1L, market.snapshot().lotSizeUnits().units());
-    if (ticketMarginPreview != null) {
-      return boundedMaximumBuyQuantity(ticketMarginPreview.maxBuyQuantity().units(), lotSize);
-    }
-    MarginLeverageV1 leverage = effectiveTicketMarginLeverage();
-    Price conditionalPrice = null;
-    if (ticketMode == TicketMode.LIMIT) {
-      try {
-        conditionalPrice = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
-      } catch (IllegalArgumentException invalidDraft) {
-        conditionalPrice = defaultConditionalPrice(market);
-      }
-    }
-    String key =
-        current.observation().generationId()
-            + ":"
-            + market.snapshot().dayId()
-            + ":"
-            + market.snapshot().tick()
-            + ":"
-            + market.snapshot().instrumentId()
-            + ":"
-            + ticketMode.name()
-            + ":"
-            + (conditionalPrice == null ? "-" : conditionalPrice.raw())
-            + ":"
-            + leverage.halfUnits();
-    if (key.equals(ticketMarginMaximumBuyQuantityKey) && ticketMarginMaximumBuyQuantity > 0L) {
-      return ticketMarginMaximumBuyQuantity;
-    }
-    ticketMarginMaximumBuyQuantityKey = key;
-    ticketMarginMaximumBuyQuantity = 0L;
-    try {
-      long probeQuantity =
-          ORDER_TICKET_QUANTITY_PROJECTION
-              .project(OrderSide.BUY, lotSize, 0L, null, null)
-              .minimumQuantityUnits();
-      OrderSubmissionCommandV1 command;
-      if (ticketMode == TicketMode.MARKET) {
-        command =
-            CashOrderTicketFactoryV1.create(
-                StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-                market.snapshot().instrumentId(),
-                current.observation().generationId(),
-                market.snapshot().tick(),
-                market.snapshot().bid(),
-                market.snapshot().ask(),
-                CashOrderTicketFactoryV1.TicketType.MARKET_BUY,
-                probeQuantity,
-                "sxb-ui-margin-capacity",
-                orderTimeInForce,
-                tradingSettings,
-                leverage);
-      } else {
-        command =
-            CashOrderTicketFactoryV1.createCustom(
-                StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-                market.snapshot().instrumentId(),
-                current.observation().generationId(),
-                market.snapshot().tick(),
-                CashOrderTicketFactoryV1.TicketType.LIMIT_BUY,
-                probeQuantity,
-                conditionalPrice,
-                null,
-                orderTimeInForce,
-                "sxb-ui-margin-capacity",
-                leverage);
-      }
-      Optional<OrderPreviewV1> preview = commandProvider.previewMarginLong(command);
-      if (preview.isPresent()
-          && preview.get().available()
-          && preview.get().marginLong().isPresent()) {
-        ticketMarginMaximumBuyQuantity =
-            boundedMaximumBuyQuantity(
-                preview.get().marginLong().get().maxBuyQuantity().units(), lotSize);
-      }
-    } catch (RuntimeException failure) {
-      ticketMarginMaximumBuyQuantity = 0L;
-      logUiSummary("marginCapacity=failed reason=" + failure.getClass().getSimpleName());
-    }
-    return ticketMarginMaximumBuyQuantity;
+    Objects.requireNonNull(market, "market");
+    return sessionPresenterProjection(current).ticketMaximumMarginBuyQuantityUnits;
   }
 
   /** “全部”结果必须先夹到可输入上限再向下对齐整手，确保写入草稿后不会被输入解析器重置。 */
@@ -1891,14 +1932,14 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (!runtimeSnapshot.isPresent() || selectedInstrumentId == null) {
       return 0L;
     }
-    OptionalLong longUnits = sellableQuantity(runtimeSnapshot);
-    if (longUnits.isPresent() && longUnits.getAsLong() > 0L) {
-      return closeQuantity(longUnits.getAsLong(), percentage, 1L);
+    CommittedSnapshotV1 snapshot = runtimeSnapshot.get();
+    if (percentage == positionClosePercentageDraft) {
+      return sessionPresenterProjection(snapshot).positionCloseQuantityUnits;
     }
-    OptionalLong shortQuantity = shortUnits(runtimeSnapshot.get(), selectedInstrumentId);
-    return shortQuantity.isPresent()
-        ? closeQuantity(shortQuantity.getAsLong(), percentage, Math.max(1L, activeLotSize()))
-        : 0L;
+    SessionPresenterRequestV1 request = sessionPresenterRequest(snapshot);
+    request.positionClosePercentage = percentage;
+    SessionPresenterProjectionV1 projected = invokeSessionPresenter(snapshot, request);
+    return projected == null ? 0L : projected.positionCloseQuantityUnits;
   }
 
   static String marginLeverageText(MarginLeverageV1 leverage) {
@@ -1906,8 +1947,16 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   MarginLeverageV1 effectiveTicketMarginLeverage() {
-    return MarginLeverageV1.clampToMaximum(
-        ticketMarginLeverage.halfUnits(), tradingSettings.maximumMarginLeverageHalfUnits());
+    long halfUnits =
+        runtimeSnapshot.isPresent()
+            ? sessionPresenterProjection(runtimeSnapshot.get())
+                .ticketEffectiveMarginLeverageHalfUnits
+            : 0L;
+    if (halfUnits < MarginLeverageV1.MIN_HALF_UNITS
+        || halfUnits > MarginLeverageV1.MAX_HALF_UNITS) {
+      return MarginLeverageV1.cash();
+    }
+    return MarginLeverageV1.ofHalfUnits((int) halfUnits);
   }
 
   String signedPercent(long ppm) {
@@ -3038,32 +3087,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
-  static OptionalLong averagePositionCostRaw(CommittedSnapshotV1 snapshot, String instrumentId) {
-    long units = 0L;
-    BigDecimal totalCost = BigDecimal.ZERO;
-    try {
-      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
-        if (!instrumentId.equals(position.instrumentId())) {
-          continue;
-        }
-        units = Math.addExact(units, position.signedQuantityUnits());
-        totalCost =
-            totalCost.add(
-                position
-                    .costPerUnit()
-                    .toBigDecimal()
-                    .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
-      }
-      if (units <= 0L) {
-        return OptionalLong.empty();
-      }
-      BigDecimal average =
-          totalCost.divide(BigDecimal.valueOf(units), Money.DECIMAL_SCALE, RoundingMode.HALF_UP);
-      long raw = average.movePointRight(4).setScale(0, RoundingMode.HALF_UP).longValueExact();
-      return raw > 0L && raw <= Price.MAX_RAW ? OptionalLong.of(raw) : OptionalLong.empty();
-    } catch (ArithmeticException failure) {
-      return OptionalLong.empty();
-    }
+  OptionalLong averagePositionCostRaw(CommittedSnapshotV1 snapshot, String instrumentId) {
+    PositionAggregateV1 aggregate =
+        sessionPresenterProjection(snapshot).positionAggregatesById.get(instrumentId);
+    return aggregate != null && aggregate.hasAverageCostRaw
+        ? OptionalLong.of(aggregate.averageCostRaw)
+        : OptionalLong.empty();
   }
 
   void clearChartHover() {
@@ -3838,87 +3867,48 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String defaultExitPlanPriceText() {
-    if (exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT) {
-      return exitPlanPriceFromPercent(PLAYER_NUMERIC_INPUT.parsePercentBps(exitPlanPercentDraft));
+    if (!runtimeSnapshot.isPresent()) {
+      return "";
     }
-    return exitPlanPriceFromDistance(
-        exitPlanMode == ExitPlanMode.STOP_LOSS
-            ? (int)
-                Math.min(
-                    9_999L, Math.max(1L, tradingSettings.stopTriggerDiscountBps().minorUnits()))
-            : 500);
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    return projected.hasExitPlanDefaultPrice
+        ? priceText(Price.ofRaw(projected.exitPlanDefaultPriceRaw))
+        : "";
   }
 
   String exitPlanPriceFromPercent(int bps) {
-    OptionalLong entryRaw = selectedAverageEntryRaw();
-    if (!entryRaw.isPresent()) {
+    if (!runtimeSnapshot.isPresent()) {
       return "";
     }
-    java.math.BigDecimal leverage = selectedEffectiveLeverage();
-    java.math.BigDecimal priceMoveBps =
-        java.math.BigDecimal.valueOf(bps).divide(leverage, 8, RoundingMode.HALF_UP);
-    long basis = 10_000L;
-    java.math.BigDecimal factor;
-    if (exitPlanMode == ExitPlanMode.STOP_LOSS) {
-      if (priceMoveBps.compareTo(java.math.BigDecimal.valueOf(basis)) >= 0) {
-        return "";
-      }
-      factor = java.math.BigDecimal.valueOf(basis).subtract(priceMoveBps);
-    } else {
-      factor = java.math.BigDecimal.valueOf(basis).add(priceMoveBps);
-    }
-    long raw =
-        java.math.BigDecimal.valueOf(entryRaw.getAsLong())
-            .multiply(factor)
-            .divide(java.math.BigDecimal.valueOf(basis), 0, RoundingMode.HALF_UP)
-            .max(java.math.BigDecimal.ONE)
-            .min(java.math.BigDecimal.valueOf(Price.MAX_RAW))
-            .longValueExact();
-    return priceText(Price.ofRaw(raw));
+    CommittedSnapshotV1 snapshot = runtimeSnapshot.get();
+    SessionPresenterRequestV1 request = sessionPresenterRequest(snapshot);
+    request.exitPlanPercentBps = bps;
+    SessionPresenterProjectionV1 projected = invokeSessionPresenter(snapshot, request);
+    return projected != null && projected.hasExitPlanPriceFromPercent
+        ? priceText(Price.ofRaw(projected.exitPlanPriceFromPercentRaw))
+        : "";
   }
 
   /** 返回保证金持仓的有效杠杆；现金仓位按 1x 处理。 */
   java.math.BigDecimal selectedEffectiveLeverage() {
-    if (!runtimeSnapshot.isPresent() || selectedInstrumentId == null) {
+    if (!runtimeSnapshot.isPresent()) {
       return java.math.BigDecimal.ONE;
     }
-    Optional<StockRiskSnapshotV1> riskSnapshot =
-        runtimeSnapshot.get().riskResult().flatMap(result -> result.snapshot());
-    if (!riskSnapshot.isPresent()) {
-      return java.math.BigDecimal.ONE;
-    }
-    for (StockRiskPositionValuationV1 position : riskSnapshot.get().positions()) {
-      if (!selectedInstrumentId.equals(position.instrumentId())
-          || position.initialMargin().minorUnits() <= 0L) {
-        continue;
-      }
-      java.math.BigDecimal leverage =
-          java.math.BigDecimal.valueOf(position.riskNotional().minorUnits())
-              .divide(
-                  java.math.BigDecimal.valueOf(position.initialMargin().minorUnits()),
-                  8,
-                  RoundingMode.HALF_UP);
-      return leverage.max(java.math.BigDecimal.ONE);
-    }
-    return java.math.BigDecimal.ONE;
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    return java.math.BigDecimal.valueOf(projected.selectedEffectiveLeverageScaled8, 8);
   }
 
   OptionalLong selectedAverageEntryRaw() {
     if (!runtimeSnapshot.isPresent() || selectedInstrumentId == null) {
       return OptionalLong.empty();
     }
-    PositionAggregate position =
-        aggregatePositions(runtimeSnapshot.get().positionLots()).get(selectedInstrumentId);
-    if (position == null
-        || position.units <= 0L
-        || position.overflow
-        || position.costMinor == Long.MIN_VALUE) {
-      return OptionalLong.empty();
-    }
-    long absoluteCost =
-        position.costMinor == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(position.costMinor);
-    long raw = absoluteCost / position.units;
-    return raw > 0L ? OptionalLong.of(raw) : OptionalLong.empty();
+    PositionAggregateV1 aggregate =
+        sessionPresenterProjection(runtimeSnapshot.get())
+            .positionAggregatesById
+            .get(selectedInstrumentId);
+    return aggregate != null && aggregate.hasAverageEntryRaw
+        ? OptionalLong.of(aggregate.averageEntryRaw)
+        : OptionalLong.empty();
   }
 
   Optional<Price> selectedEstimatedLiquidationPrice() {
@@ -3935,88 +3925,54 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String exitPlanPriceFromDistance(int distanceBps) {
-    OptionalLong markRaw = selectedCleanMarkRaw();
-    if (!markRaw.isPresent()) {
+    if (!runtimeSnapshot.isPresent()) {
       return "";
     }
-    long basis = 10_000L;
-    long factor =
-        exitPlanMode == ExitPlanMode.STOP_LOSS
-            ? Math.max(1L, basis - Math.min(9_999L, distanceBps))
-            : basis + Math.max(1L, distanceBps);
-    long raw =
-        java.math.BigDecimal.valueOf(markRaw.getAsLong())
-            .multiply(java.math.BigDecimal.valueOf(factor))
-            .divide(java.math.BigDecimal.valueOf(basis), 0, RoundingMode.HALF_UP)
-            .longValueExact();
-    return priceText(Price.ofRaw(Math.max(1L, Math.min(Price.MAX_RAW, raw))));
+    CommittedSnapshotV1 snapshot = runtimeSnapshot.get();
+    SessionPresenterRequestV1 request = sessionPresenterRequest(snapshot);
+    request.exitPlanDistanceBps = distanceBps;
+    SessionPresenterProjectionV1 projected = invokeSessionPresenter(snapshot, request);
+    return projected != null && projected.hasExitPlanPriceFromDistance
+        ? priceText(Price.ofRaw(projected.exitPlanPriceFromDistanceRaw))
+        : "";
   }
 
   OptionalLong selectedCleanMarkRaw() {
     if (!runtimeSnapshot.isPresent()) {
       return OptionalLong.empty();
     }
-    Optional<FillStagedCommitMarketStateV1> market = selectedMarket(runtimeSnapshot.get());
-    return market.isPresent()
-        ? OptionalLong.of(market.get().snapshot().cleanMark().raw())
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    return projected.hasSelectedCleanMark
+        ? OptionalLong.of(projected.selectedCleanMarkRaw)
         : OptionalLong.empty();
   }
 
   static long closeQuantity(long totalUnits, int percentage, long step) {
-    if (totalUnits <= 0L || percentage <= 0 || percentage > 100 || step <= 0L) {
+    SxbOp150ProjectSessionPresenterRequestV1T request =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setCloseTotalUnits(totalUnits);
+    request.setClosePercentage(percentage);
+    request.setCloseStep(step);
+    try {
+      ResponseEnvelopeV1T response =
+          LiveRuntimeTypedInvocationV1.invoke(
+              LiveOperation.PROJECT_SESSION_PRESENTER,
+              request,
+              LiveRuntimeOperationContextV1.Origin.OBSERVER,
+              "session-presenter-close-quantity");
+      LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+      return GeneratedLiveOperationBindingsV1.requireResultOp150(response).getCloseQuantityUnits();
+    } catch (RuntimeException | LinkageError failure) {
       return 0L;
     }
-    long requested =
-        java.math.BigInteger.valueOf(totalUnits)
-            .multiply(java.math.BigInteger.valueOf(percentage))
-            .divide(java.math.BigInteger.valueOf(100L))
-            .longValue();
-    if (percentage == 100) {
-      requested = totalUnits;
-    }
-    return requested / step * step;
   }
 
   /** 使用后端同一预占公式反推包含费用、冲击和价格缓冲后的最大可买整手数量。 */
   long maximumAffordableCashBuyQuantity(
       CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
-    if (ticketSide != TicketSide.BUY || ticketFinancing != TicketFinancing.CASH) {
-      return 0L;
-    }
-    Price reservationBasePrice;
-    try {
-      Price ask = market.snapshot().ask();
-      if (ticketMode == TicketMode.MARKET) {
-        reservationBasePrice = ask;
-      } else {
-        Price limit = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
-        reservationBasePrice = limit.compareTo(ask) > 0 ? limit : ask;
-      }
-    } catch (IllegalArgumentException failure) {
-      return 0L;
-    }
-    long lotSize = Math.max(1L, activeLotSize());
-    long spendableCash = ticketSpendableCashMinorUnits(current);
-    try {
-      if (cashReservationPolicy == null) {
-        cashReservationPolicy = StarsectorOrderSettings.load();
-      }
-      OrderTicketQuantityProjectionV1.CashReservationInputV1 financing =
-          new OrderTicketQuantityProjectionV1.CashReservationInputV1(
-              reservationBasePrice,
-              market.snapshot().baseVolumeAtOpen().units(),
-              market.impactState().inventoryPressureBps(),
-              cashReservationPolicy,
-              market.snapshot().temporaryImpactCapBps(),
-              Long.valueOf(spendableCash));
-      Long maximum =
-          ORDER_TICKET_QUANTITY_PROJECTION
-              .project(OrderSide.BUY, lotSize, 0L, null, financing)
-              .maximumAffordableCashBuyQuantityUnits();
-      return maximum == null ? 0L : maximum.longValue();
-    } catch (RuntimeException | LinkageError failure) {
-      return 0L;
-    }
+    Objects.requireNonNull(market, "market");
+    return sessionPresenterProjection(current).ticketMaximumAffordableCashQuantityUnits;
   }
 
   Price defaultConditionalPrice(FillStagedCommitMarketStateV1 market) {
@@ -4027,37 +3983,27 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String estimatedTicketValue(FillStagedCommitMarketStateV1 market) {
-    try {
-      long quantity = PLAYER_NUMERIC_INPUT.parseQuantity(orderQuantityDraft);
-      Price price;
-      if (ticketMode == TicketMode.MARKET) {
-        price = ticketSide == TicketSide.BUY ? market.snapshot().ask() : market.snapshot().bid();
-      } else {
-        price = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
-      }
-      return money(Math.multiplyExact(price.raw(), quantity));
-    } catch (ArithmeticException | IllegalArgumentException failure) {
+    Objects.requireNonNull(market, "market");
+    if (!runtimeSnapshot.isPresent()) {
       return "-";
     }
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    return projected.hasTicketEstimatedValue
+        ? money(projected.ticketEstimatedValueMinorUnits)
+        : "-";
   }
 
   /** 保证金票据使用风险快照中的可用保证金，现金余额不能再当作购买力展示。 */
   String ticketAvailableMarginText(CommittedSnapshotV1 current) {
-    return current
-        .riskResult()
-        .flatMap(result -> result.snapshot())
-        .map(risk -> money(risk.availableMargin().minorUnits()))
-        .orElse("-");
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(current);
+    return projected.hasTicketAvailableMargin
+        ? money(projected.ticketAvailableMarginMinorUnits)
+        : "-";
   }
 
   /** 现金提单最多只能动用未被保证金质押的部分，避免同一笔现金重复使用。 */
   long ticketSpendableCashMinorUnits(CommittedSnapshotV1 current) {
-    long cashFree = current.account().cashFree().minorUnits();
-    if (!current.riskResult().isPresent() || !current.riskResult().get().snapshot().isPresent()) {
-      return 0L;
-    }
-    long available = current.riskResult().get().snapshot().get().availableMargin().minorUnits();
-    return available <= 0L ? 0L : Math.min(Math.max(0L, cashFree), available);
+    return sessionPresenterProjection(current).ticketSpendableCashMinorUnits;
   }
 
   String ticketSpendableCashText(CommittedSnapshotV1 current) {
@@ -4066,77 +4012,51 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   Optional<OrderTicketQuantityProjectionV1.EstimateV1> cashReservationEstimate(
       FillStagedCommitMarketStateV1 market, long quantity) {
-    if (quantity <= 0L || ticketSide != TicketSide.BUY || ticketFinancing != TicketFinancing.CASH) {
+    Objects.requireNonNull(market, "market");
+    if (quantity <= 0L || !runtimeSnapshot.isPresent()) {
       return Optional.empty();
     }
-    try {
-      Price basePrice = market.snapshot().ask();
-      if (ticketMode == TicketMode.LIMIT) {
-        Price limit = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
-        if (limit.compareTo(basePrice) > 0) {
-          basePrice = limit;
-        }
-      }
-      if (cashReservationPolicy == null) {
-        cashReservationPolicy = StarsectorOrderSettings.load();
-      }
-      OrderTicketQuantityProjectionV1.CashReservationInputV1 financing =
-          new OrderTicketQuantityProjectionV1.CashReservationInputV1(
-              basePrice,
-              market.snapshot().baseVolumeAtOpen().units(),
-              market.impactState().inventoryPressureBps(),
-              cashReservationPolicy,
-              market.snapshot().temporaryImpactCapBps(),
-              null);
-      return Optional.ofNullable(
-          ORDER_TICKET_QUANTITY_PROJECTION
-              .project(OrderSide.BUY, Math.max(1L, activeLotSize()), quantity, null, financing)
-              .cashReservation());
-    } catch (RuntimeException | LinkageError failure) {
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    if (!projected.hasTicketCashReservation) {
       return Optional.empty();
     }
+    return Optional.of(
+        OrderTicketQuantityProjectionV1.EstimateV1.projected(
+            projected.ticketCashReservationPrincipalMinorUnits,
+            projected.ticketCashReservationFeeMinorUnits,
+            projected.ticketCashReservationImpactMinorUnits,
+            projected.ticketCashReservationTotalMinorUnits));
   }
 
   String ticketPositionLine(CommittedSnapshotV1 snapshot, String instrumentId) {
-    long units = 0L;
-    long shortPositionUnits = shortUnits(snapshot, instrumentId).orElse(0L);
-    BigDecimal totalCost = BigDecimal.ZERO;
-    try {
-      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
-        if (!instrumentId.equals(position.instrumentId())) {
-          continue;
-        }
-        units = Math.addExact(units, position.signedQuantityUnits());
-        totalCost =
-            totalCost.add(
-                position
-                    .costPerUnit()
-                    .toBigDecimal()
-                    .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
-      }
-      if (units <= 0L && shortPositionUnits <= 0L) {
-        return label("sxb.ui.company.position_units", "POSITION") + " 0";
-      }
-      if (units <= 0L) {
-        return label("sxb.ui.runtime.short_positions", "SHORT") + " " + shortPositionUnits;
-      }
-      String shortLine =
-          shortPositionUnits > 0L
-              ? "   " + label("sxb.ui.runtime.short_positions", "SHORT") + " " + shortPositionUnits
-              : "";
-      BigDecimal average =
-          totalCost.divide(BigDecimal.valueOf(units), Money.DECIMAL_SCALE, RoundingMode.HALF_UP);
-      return label("sxb.ui.company.position_units", "POSITION")
-          + " "
-          + units
-          + "   "
-          + label("sxb.ui.workstation.average_cost", "AVG")
-          + " "
-          + average.stripTrailingZeros().toPlainString()
-          + shortLine;
-    } catch (ArithmeticException failure) {
+    PositionAggregateV1 aggregate =
+        sessionPresenterProjection(snapshot).positionAggregatesById.get(instrumentId);
+    if (aggregate == null) {
+      return label("sxb.ui.company.position_units", "POSITION") + " 0";
+    }
+    if (aggregate.overflow || aggregate.signedCostMinor == Long.MIN_VALUE) {
       return label("sxb.ui.company.position_units", "POSITION") + " -";
     }
+    long units = aggregate.signedUnits;
+    long shortPositionUnits = aggregate.shortUnits;
+    if (units <= 0L && shortPositionUnits <= 0L) {
+      return label("sxb.ui.company.position_units", "POSITION") + " 0";
+    }
+    if (units <= 0L) {
+      return label("sxb.ui.runtime.short_positions", "SHORT") + " " + shortPositionUnits;
+    }
+    String shortLine =
+        shortPositionUnits > 0L
+            ? "   " + label("sxb.ui.runtime.short_positions", "SHORT") + " " + shortPositionUnits
+            : "";
+    return label("sxb.ui.company.position_units", "POSITION")
+        + " "
+        + units
+        + "   "
+        + label("sxb.ui.workstation.average_cost", "AVG")
+        + " "
+        + aggregate.averageCostText
+        + shortLine;
   }
 
   /** 同一标的存在智能委托时禁止再次提交，避免重复点击叠加完整资金预占。 */
@@ -4217,13 +4137,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (!current.isPresent() || !selectedMarket(current.get()).isPresent()) {
       return OptionalLong.empty();
     }
-    try {
-      return CASH_SELLABLE_QUANTITY_PROJECTION.sellableLongUnits(
-          current.get().positionLots(),
-          selectedMarket(current.get()).get().snapshot().instrumentId());
-    } catch (ArithmeticException | IllegalArgumentException exception) {
-      return OptionalLong.empty();
-    }
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(current.get());
+    return projected.hasSellableLongUnits
+        ? OptionalLong.of(projected.sellableLongUnits)
+        : OptionalLong.empty();
   }
 
   /** 从同一已提交风险视图汇总当前标的的空头单位，供回补 MAX 使用。 */
@@ -4231,22 +4148,11 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (instrumentId == null || instrumentId.isEmpty()) {
       return OptionalLong.empty();
     }
-    Optional<RiskAccountProjectionReadViewV1> projection = riskAccountProjection(snapshot);
-    if (!projection.isPresent()) {
-      return OptionalLong.empty();
-    }
-    try {
-      long total = 0L;
-      for (StockRiskPositionValuationV1 position : projection.get().riskPositions()) {
-        if (!position.instrumentId().equals(instrumentId) || position.signedUnits() >= 0L) {
-          continue;
-        }
-        total = Math.addExact(total, Math.negateExact(position.signedUnits()));
-      }
-      return total > 0L ? OptionalLong.of(total) : OptionalLong.empty();
-    } catch (RuntimeException failure) {
-      return OptionalLong.empty();
-    }
+    PositionAggregateV1 aggregate =
+        sessionPresenterProjection(snapshot).positionAggregatesById.get(instrumentId);
+    return aggregate != null && aggregate.shortUnits > 0L
+        ? OptionalLong.of(aggregate.shortUnits)
+        : OptionalLong.empty();
   }
 
   String terminationResultText(TerminationSettlementResultV1 result) {

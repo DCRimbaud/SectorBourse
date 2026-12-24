@@ -150,6 +150,12 @@ pub struct LiveCashStockRuntimeV1 {
 }
 
 impl LiveCashStockRuntimeV1 {
+    /// 返回现金订单预占策略。
+    #[must_use]
+    pub const fn reservation_policy(&self) -> &OrderReservationPolicyV1 {
+        &self.reservation_policy
+    }
+
     /// 从账户引导值和唯一 committed 市场视图初始化执行运行时。
     pub fn initialize(
         config: LiveCashStockConfigV1,

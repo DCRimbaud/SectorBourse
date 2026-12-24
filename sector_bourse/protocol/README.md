@@ -10,7 +10,7 @@ Java 类型；生产命令、只读模型、握手和大载荷分片不再经过
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
-- 操作族：`LiveOperation` 0–149 共 150 个操作；`OperationRequestLow/High` 与
+- 操作族：`LiveOperation` 0–150 共 151 个操作；`OperationRequestLow/High` 与
   `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
 外层帧头固定为 16 字节小端格式：
@@ -70,9 +70,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
-3. `generate_java_operation_bindings.py` 生成 150 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 93 个 wire
-   binding 文件，当前覆盖 705 个可达记录。
+3. `generate_java_operation_bindings.py` 生成 151 个操作的 Java typed 请求/结果绑定。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 94 个 wire
+   binding 文件，当前覆盖 708 个可达记录。
 
 生成物：
 
@@ -100,13 +100,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
 class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
-源文件、2,161 个生成源和 1 个协议自检类，release 8/17 各生成 3,259 个 class。
+源文件、2,167 个生成源和 1 个协议自检类，release 8/17 各生成 3,268 个 class。
 
 ## 生产接线
 
 - Rust `sxb-protocol` 负责握手、小帧、分片、严格校验和协议指纹。
 - Rust `sxb-abi` 的 `live_protocol_jni`、`live_protocol_dispatch` 与
-  `live_protocol_typed_arms` 执行 150 个操作的二进制分派，保留 operationContext、诊断会话
+  `live_protocol_typed_arms` 执行 151 个操作的二进制分派，保留 operationContext、诊断会话
   句柄、generation/sequence 栅栏、错误契约和旧 ABI fail-closed。
 - Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
   `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
@@ -124,6 +124,9 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
   状态计算。
 - ABI149 以单个 handle 栅栏批量投影工作台账户净资产、冻结资金、风险 tone 与订单上下文计数；
   Java 只做本地化、格式化和布局，缺失投影时失败关闭。
+- ABI150 以单个 handle 栅栏批量投影会话交易 Presenter 的持仓成本、有效杠杆、退出计划价格、
+  平仓数量、票据现金/保证金容量与预占摘要；句柄 0 仅保留无状态平仓数量投影，Java 只做本地化、
+  格式化和布局，缺失投影时失败关闭。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -140,8 +143,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；93 个 wire binding 文件、705 个可达记录、150 个操作绑定。
-- 协议指纹：`50408c488cd09bb1e27650a7c09dc0c6644b5a0993b676928cbd2c5fdf617e2d`。
+- `flatc 26.12.11`；94 个 wire binding 文件、708 个可达记录、151 个操作绑定。
+- 协议指纹：`b83ade6f531677a55568d943b8d636dbbbf66cb7d962aa02a478bc70f96fa78e`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

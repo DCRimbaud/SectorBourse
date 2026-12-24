@@ -42,6 +42,7 @@ import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbOp148ProjectSessionMarketViewRequestV1T;
 import sxb.protocol.SxbOp149ProjectSessionWorkstationContextRequestV1T;
+import sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T;
 import sxb.protocol.SxbSessionMarketBreadthViewV1T;
 import sxb.protocol.SxbSessionMarketCatalogMetadataV1T;
 import sxb.protocol.SxbSessionMarketFilterSummaryPartV1T;
@@ -50,6 +51,7 @@ import sxb.protocol.SxbSessionMarketMarketReturnViewV1T;
 import sxb.protocol.SxbSessionMarketScreenerRowV1T;
 import sxb.protocol.SxbSessionMarketSectorAggregateViewV1T;
 import sxb.protocol.SxbSessionMarketSectorBreadthRowV1T;
+import sxb.protocol.SxbSessionPresenterPositionAggregateV1T;
 
 /** Rust ABI122/124 驱动的终端只读会话。 */
 public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV1, AutoCloseable {
@@ -239,6 +241,62 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
         workstationContext(GeneratedLiveOperationBindingsV1.requireResultOp149(response)));
   }
 
+  /**
+   * 通过 ABI150 在同一 handle 栅栏内批量投影会话交易 Presenter 只读事实。
+   *
+   * <p>请求只携带 committed observation 栅栏、账户/标的身份和票据/退出计划 UI 输入；成本、杠杆、容量与平仓数量全部由 Rust 计算。
+   */
+  @Override
+  public Optional<TradingRuntimeSessionV1.SessionPresenterProjectionV1> projectSessionPresenter(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.SessionPresenterRequestV1 request) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    Objects.requireNonNull(request, "request");
+    SxbOp150ProjectSessionPresenterRequestV1T wire =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    wire.setSchemaVersion(1L);
+    wire.setExpectedGeneration(snapshot.observation().generationId().value());
+    wire.setExpectedSequence(snapshot.observation().sequence());
+    wire.setAccountId(snapshot.account().accountId());
+    if (request.selectedInstrumentId != null) {
+      wire.setSelectedInstrumentId(request.selectedInstrumentId);
+    }
+    wire.setTicketSide(requireText(request.ticketSide, "ticketSide"));
+    wire.setTicketMode(requireText(request.ticketMode, "ticketMode"));
+    wire.setTicketFinancing(requireText(request.ticketFinancing, "ticketFinancing"));
+    wire.setTicketMarginLeverageHalfUnits(request.ticketMarginLeverageHalfUnits);
+    wire.setMaximumMarginLeverageHalfUnits(request.maximumMarginLeverageHalfUnits);
+    wire.setHasTicketQuantity(request.hasTicketQuantity);
+    wire.setTicketQuantityUnits(request.ticketQuantityUnits);
+    wire.setHasConditionalPrice(request.hasConditionalPrice);
+    wire.setConditionalPriceRaw(request.conditionalPriceRaw);
+    wire.setOrderTimeInForce(requireText(request.orderTimeInForce, "orderTimeInForce"));
+    wire.setPositionClosePercentage(request.positionClosePercentage);
+    wire.setExitPlanMode(requireText(request.exitPlanMode, "exitPlanMode"));
+    wire.setExitPlanTriggerBasis(requireText(request.exitPlanTriggerBasis, "exitPlanTriggerBasis"));
+    wire.setExitPlanPercentBps(request.exitPlanPercentBps);
+    wire.setExitPlanTrailingDistanceBps(request.exitPlanTrailingDistanceBps);
+    wire.setExitPlanDistanceBps(request.exitPlanDistanceBps);
+    wire.setExitPlanQuantityPercentage(request.exitPlanQuantityPercentage);
+    wire.setStopTriggerDiscountBps(request.stopTriggerDiscountBps);
+    ResponseEnvelopeV1T response =
+        readStage(
+            "OBS",
+            () ->
+                LiveRuntimeTypedInvocationV1.invokeWithHandle(
+                    cashSession.handleId(),
+                    LiveOperation.PROJECT_SESSION_PRESENTER,
+                    wire,
+                    LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                    "session-presenter:"
+                        + snapshot.observation().sequence()
+                        + ":"
+                        + Objects.toString(request.selectedInstrumentId, "")));
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return Optional.of(
+        sessionPresenterProjection(GeneratedLiveOperationBindingsV1.requireResultOp150(response)));
+  }
+
   private static TradingRuntimeSessionV1.SessionMarketProjectionV1 projection(
       sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1T source) {
     if (source == null) {
@@ -424,6 +482,97 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
         nonNegativeInt(source.getActiveBuyOrderCount(), "activeBuyOrderCount");
     result.activeSellOrderCount =
         nonNegativeInt(source.getActiveSellOrderCount(), "activeSellOrderCount");
+    return result;
+  }
+
+  private static TradingRuntimeSessionV1.SessionPresenterProjectionV1 sessionPresenterProjection(
+      sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T source) {
+    if (source == null) {
+      throw new IllegalStateException("session presenter projection is null");
+    }
+    TradingRuntimeSessionV1.SessionPresenterProjectionV1 result =
+        new TradingRuntimeSessionV1.SessionPresenterProjectionV1();
+    SxbSessionPresenterPositionAggregateV1T[] aggregates =
+        requireArray(source.getPositionAggregates(), "positionAggregates");
+    List<TradingRuntimeSessionV1.PositionAggregateV1> aggregateList =
+        new ArrayList<TradingRuntimeSessionV1.PositionAggregateV1>(aggregates.length);
+    Map<String, TradingRuntimeSessionV1.PositionAggregateV1> aggregateMap =
+        new LinkedHashMap<String, TradingRuntimeSessionV1.PositionAggregateV1>();
+    for (SxbSessionPresenterPositionAggregateV1T value : aggregates) {
+      if (value == null) {
+        throw new IllegalStateException("positionAggregates contains null");
+      }
+      TradingRuntimeSessionV1.PositionAggregateV1 aggregate =
+          new TradingRuntimeSessionV1.PositionAggregateV1();
+      aggregate.instrumentId =
+          requireText(value.getInstrumentId(), "positionAggregate.instrumentId");
+      aggregate.overflow = value.getOverflow();
+      aggregate.signedUnits = value.getSignedUnits();
+      aggregate.signedCostMinor = value.getSignedCostMinor();
+      aggregate.hasAverageCostRaw = value.getHasAverageCostRaw();
+      aggregate.averageCostRaw = value.getAverageCostRaw();
+      aggregate.hasAverageEntryRaw = value.getHasAverageEntryRaw();
+      aggregate.averageEntryRaw = value.getAverageEntryRaw();
+      aggregate.averageCostText =
+          value.getAverageCostText() == null ? "-" : value.getAverageCostText();
+      aggregate.shortUnits = value.getShortUnits();
+      if (aggregateMap.put(aggregate.instrumentId, aggregate) != null) {
+        throw new IllegalStateException("positionAggregates contains duplicate instrumentId");
+      }
+      aggregateList.add(aggregate);
+    }
+    result.positionAggregates = Collections.unmodifiableList(aggregateList);
+    result.positionAggregatesById = Collections.unmodifiableMap(aggregateMap);
+    result.hasSelectedCleanMark = source.getHasSelectedCleanMark();
+    result.selectedCleanMarkRaw = source.getSelectedCleanMarkRaw();
+    result.selectedEffectiveLeverageScaled8 = source.getSelectedEffectiveLeverageScaled8();
+    if (result.selectedEffectiveLeverageScaled8 <= 0L) {
+      throw new IllegalStateException("selectedEffectiveLeverageScaled8 must be positive");
+    }
+    result.hasExitPlanPriceFromPercent = source.getHasExitPlanPriceFromPercent();
+    result.exitPlanPriceFromPercentRaw = source.getExitPlanPriceFromPercentRaw();
+    result.hasExitPlanPriceFromDistance = source.getHasExitPlanPriceFromDistance();
+    result.exitPlanPriceFromDistanceRaw = source.getExitPlanPriceFromDistanceRaw();
+    result.hasExitPlanDefaultPrice = source.getHasExitPlanDefaultPrice();
+    result.exitPlanDefaultPriceRaw = source.getExitPlanDefaultPriceRaw();
+    result.hasPositionCloseQuantity = source.getHasPositionCloseQuantity();
+    result.positionCloseQuantityUnits = source.getPositionCloseQuantityUnits();
+    result.hasExitPlanCloseQuantity = source.getHasExitPlanCloseQuantity();
+    result.exitPlanCloseQuantityUnits = source.getExitPlanCloseQuantityUnits();
+    result.closeQuantityUnits = source.getCloseQuantityUnits();
+    result.hasSellableLongUnits = source.getHasSellableLongUnits();
+    result.sellableLongUnits = source.getSellableLongUnits();
+    result.ticketSpendableCashMinorUnits = source.getTicketSpendableCashMinorUnits();
+    result.hasTicketAvailableMargin = source.getHasTicketAvailableMargin();
+    result.ticketAvailableMarginMinorUnits = source.getTicketAvailableMarginMinorUnits();
+    result.hasTicketEstimatedValue = source.getHasTicketEstimatedValue();
+    result.ticketEstimatedValueMinorUnits = source.getTicketEstimatedValueMinorUnits();
+    result.hasTicketCashReservation = source.getHasTicketCashReservation();
+    result.ticketCashReservationPrincipalMinorUnits =
+        source.getTicketCashReservationPrincipalMinorUnits();
+    result.ticketCashReservationFeeMinorUnits = source.getTicketCashReservationFeeMinorUnits();
+    result.ticketCashReservationImpactMinorUnits =
+        source.getTicketCashReservationImpactMinorUnits();
+    result.ticketCashReservationTotalMinorUnits = source.getTicketCashReservationTotalMinorUnits();
+    result.hasTicketMaximumAffordableCashQuantity =
+        source.getHasTicketMaximumAffordableCashQuantity();
+    result.ticketMaximumAffordableCashQuantityUnits =
+        source.getTicketMaximumAffordableCashQuantityUnits();
+    result.ticketMaximumMarginBuyQuantityUnits = source.getTicketMaximumMarginBuyQuantityUnits();
+    result.ticketEffectiveMarginLeverageHalfUnits =
+        source.getTicketEffectiveMarginLeverageHalfUnits();
+    result.hasTicketMarginPreview = source.getHasTicketMarginPreview();
+    result.ticketMarginPreviewInitialMarginMinorUnits =
+        source.getTicketMarginPreviewInitialMarginMinorUnits();
+    result.ticketMarginPreviewMaintenanceMarginMinorUnits =
+        source.getTicketMarginPreviewMaintenanceMarginMinorUnits();
+    result.ticketMarginPreviewMaxBuyUnits = source.getTicketMarginPreviewMaxBuyUnits();
+    result.ticketMarginPreviewBoundedMaxBuyUnits =
+        source.getTicketMarginPreviewBoundedMaxBuyUnits();
+    result.hasTicketMarginPreviewLiquidationPrice =
+        source.getHasTicketMarginPreviewLiquidationPrice();
+    result.ticketMarginPreviewLiquidationPriceRaw =
+        source.getTicketMarginPreviewLiquidationPriceRaw();
     return result;
   }
 

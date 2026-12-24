@@ -170,6 +170,18 @@ public interface TradingRuntimeSessionV1
     return Optional.empty();
   }
 
+  /**
+   * 批量投影会话交易 Presenter 的持仓、票据与退出计划只读事实。
+   *
+   * <p>实现必须在同一 handle 栅栏内完成成本、杠杆、现金/保证金容量与平仓数量计算；默认空实现仅用于非 Rust 测试会话，调用方必须失败关闭。
+   */
+  default Optional<SessionPresenterProjectionV1> projectSessionPresenter(
+      CommittedSnapshotV1 snapshot, SessionPresenterRequestV1 request) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    Objects.requireNonNull(request, "request");
+    return Optional.empty();
+  }
+
   /** 返回会话是否已关闭。 */
   boolean isClosed();
 
@@ -261,6 +273,86 @@ public interface TradingRuntimeSessionV1
     public int rejectedOrderCount;
     public int activeBuyOrderCount;
     public int activeSellOrderCount;
+  }
+
+  /** ABI150 会话交易 Presenter 聚合请求。 */
+  final class SessionPresenterRequestV1 {
+    public String selectedInstrumentId;
+    public String ticketSide = "";
+    public String ticketMode = "";
+    public String ticketFinancing = "";
+    public long ticketMarginLeverageHalfUnits;
+    public long maximumMarginLeverageHalfUnits;
+    public boolean hasTicketQuantity;
+    public long ticketQuantityUnits;
+    public boolean hasConditionalPrice;
+    public long conditionalPriceRaw;
+    public String orderTimeInForce = "";
+    public int positionClosePercentage;
+    public String exitPlanMode = "";
+    public String exitPlanTriggerBasis = "";
+    public int exitPlanPercentBps;
+    public int exitPlanTrailingDistanceBps;
+    public int exitPlanDistanceBps;
+    public int exitPlanQuantityPercentage;
+    public long stopTriggerDiscountBps;
+  }
+
+  /** 单个标的的已提交持仓聚合与平均成本投影。 */
+  final class PositionAggregateV1 {
+    public String instrumentId = "";
+    public boolean overflow;
+    public long signedUnits;
+    public long signedCostMinor;
+    public boolean hasAverageCostRaw;
+    public long averageCostRaw;
+    public boolean hasAverageEntryRaw;
+    public long averageEntryRaw;
+    public String averageCostText = "";
+    public long shortUnits;
+  }
+
+  /** ABI150 一次返回的会话交易 Presenter 只读投影。 */
+  final class SessionPresenterProjectionV1 {
+    public List<PositionAggregateV1> positionAggregates = Collections.emptyList();
+    public Map<String, PositionAggregateV1> positionAggregatesById = Collections.emptyMap();
+    public boolean hasSelectedCleanMark;
+    public long selectedCleanMarkRaw;
+    public long selectedEffectiveLeverageScaled8 = 100_000_000L;
+    public boolean hasExitPlanPriceFromPercent;
+    public long exitPlanPriceFromPercentRaw;
+    public boolean hasExitPlanPriceFromDistance;
+    public long exitPlanPriceFromDistanceRaw;
+    public boolean hasExitPlanDefaultPrice;
+    public long exitPlanDefaultPriceRaw;
+    public boolean hasPositionCloseQuantity;
+    public long positionCloseQuantityUnits;
+    public boolean hasExitPlanCloseQuantity;
+    public long exitPlanCloseQuantityUnits;
+    public long closeQuantityUnits;
+    public boolean hasSellableLongUnits;
+    public long sellableLongUnits;
+    public long ticketSpendableCashMinorUnits;
+    public boolean hasTicketAvailableMargin;
+    public long ticketAvailableMarginMinorUnits;
+    public boolean hasTicketEstimatedValue;
+    public long ticketEstimatedValueMinorUnits;
+    public boolean hasTicketCashReservation;
+    public long ticketCashReservationPrincipalMinorUnits;
+    public long ticketCashReservationFeeMinorUnits;
+    public long ticketCashReservationImpactMinorUnits;
+    public long ticketCashReservationTotalMinorUnits;
+    public boolean hasTicketMaximumAffordableCashQuantity;
+    public long ticketMaximumAffordableCashQuantityUnits;
+    public long ticketMaximumMarginBuyQuantityUnits;
+    public long ticketEffectiveMarginLeverageHalfUnits;
+    public boolean hasTicketMarginPreview;
+    public long ticketMarginPreviewInitialMarginMinorUnits;
+    public long ticketMarginPreviewMaintenanceMarginMinorUnits;
+    public long ticketMarginPreviewMaxBuyUnits;
+    public long ticketMarginPreviewBoundedMaxBuyUnits;
+    public boolean hasTicketMarginPreviewLiquidationPrice;
+    public long ticketMarginPreviewLiquidationPriceRaw;
   }
 
   /** 单个市场的周期与当日收益、语义色及市值投影。 */

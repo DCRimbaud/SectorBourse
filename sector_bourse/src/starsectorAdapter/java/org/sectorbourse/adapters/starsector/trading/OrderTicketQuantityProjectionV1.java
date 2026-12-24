@@ -298,6 +298,12 @@ public final class OrderTicketQuantityProjectionV1 {
       this.totalMinorUnits = totalMinorUnits;
     }
 
+    /** 由 ABI150 聚合结果构造只读预占摘要，不在 Java 重新计算费用或总额。 */
+    public static EstimateV1 projected(
+        long principalMinorUnits, long feeMinorUnits, long impactMinorUnits, long totalMinorUnits) {
+      return new EstimateV1(principalMinorUnits, feeMinorUnits, impactMinorUnits, totalMinorUnits);
+    }
+
     public long principalMinorUnits() {
       return principalMinorUnits;
     }
