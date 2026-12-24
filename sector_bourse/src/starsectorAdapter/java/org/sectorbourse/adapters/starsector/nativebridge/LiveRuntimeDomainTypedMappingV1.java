@@ -99,7 +99,7 @@ import org.sectorbourse.contracts.settlement.TerminationExecutionQueueV1;
 import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
 import org.sectorbourse.contracts.settlement.TerminationPriceRecordV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
-import org.sectorbourse.modules.participant.ParticipantMarketContextBinaryCodecV1;
+import org.sectorbourse.modules.participant.ParticipantMarketContextTypedMappingV1;
 
 final class LiveRuntimeDomainTypedMappingV1 {
   private LiveRuntimeDomainTypedMappingV1() {}
@@ -2834,15 +2834,13 @@ final class LiveRuntimeDomainTypedMappingV1 {
     LiquidityDayState dayState = typedLiquidityDayState(value.getDayState());
     ImpactState impactState = typedImpactState(value.getImpactState());
     Optional<ParticipantMarketContextV1> participantContext = Optional.empty();
-    if (hasSnapshotPayload(value.getParticipantContextSnapshot())) {
+    if (value.getParticipantContext() != null) {
       try {
         participantContext =
             Optional.of(
-                ParticipantMarketContextBinaryCodecV1.decode(
-                    wireBytes(
-                        value.getParticipantContextSnapshot(), "participantContextSnapshot")));
+                ParticipantMarketContextTypedMappingV1.fromTyped(value.getParticipantContext()));
       } catch (RuntimeException failure) {
-        throw envelopeFailure("participant context binary snapshot is invalid", failure);
+        throw envelopeFailure("participant context typed snapshot is invalid", failure);
       }
     }
     FillStagedCommitMarketStateV1 state =

@@ -71,6 +71,8 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
   public String contextPayload() { int o = __offset(34); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer contextPayloadAsByteBuffer() { return __vector_as_bytebuffer(34, 1); }
   public ByteBuffer contextPayloadInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 34, 1); }
+  public sxb.protocol.SxbParticipantMarketContextViewV1 context() { return context(new sxb.protocol.SxbParticipantMarketContextViewV1()); }
+  public sxb.protocol.SxbParticipantMarketContextViewV1 context(sxb.protocol.SxbParticipantMarketContextViewV1 obj) { int o = __offset(36); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
 
   public static int createSxbParticipantMarketBootstrapBootstrapResultViewV1(FlatBufferBuilder builder,
       int kindOffset,
@@ -88,8 +90,10 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
       int liquidityInputHashOffset,
       int conflictStateHashOffset,
       int contextHashOffset,
-      int contextPayloadOffset) {
-    builder.startTable(16);
+      int contextPayloadOffset,
+      int contextOffset) {
+    builder.startTable(17);
+    SxbParticipantMarketBootstrapBootstrapResultViewV1.addContext(builder, contextOffset);
     SxbParticipantMarketBootstrapBootstrapResultViewV1.addContextPayload(builder, contextPayloadOffset);
     SxbParticipantMarketBootstrapBootstrapResultViewV1.addContextHash(builder, contextHashOffset);
     SxbParticipantMarketBootstrapBootstrapResultViewV1.addConflictStateHash(builder, conflictStateHashOffset);
@@ -109,7 +113,7 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
     return SxbParticipantMarketBootstrapBootstrapResultViewV1.endSxbParticipantMarketBootstrapBootstrapResultViewV1(builder);
   }
 
-  public static void startSxbParticipantMarketBootstrapBootstrapResultViewV1(FlatBufferBuilder builder) { builder.startTable(16); }
+  public static void startSxbParticipantMarketBootstrapBootstrapResultViewV1(FlatBufferBuilder builder) { builder.startTable(17); }
   public static void addKind(FlatBufferBuilder builder, int kindOffset) { builder.addOffset(0, kindOffset, 0); }
   public static void addFlowPolicy(FlatBufferBuilder builder, int flowPolicyOffset) { builder.addOffset(1, flowPolicyOffset, 0); }
   public static void addPlan(FlatBufferBuilder builder, int planOffset) { builder.addOffset(2, planOffset, 0); }
@@ -128,6 +132,7 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
   public static void addConflictStateHash(FlatBufferBuilder builder, int conflictStateHashOffset) { builder.addOffset(13, conflictStateHashOffset, 0); }
   public static void addContextHash(FlatBufferBuilder builder, int contextHashOffset) { builder.addOffset(14, contextHashOffset, 0); }
   public static void addContextPayload(FlatBufferBuilder builder, int contextPayloadOffset) { builder.addOffset(15, contextPayloadOffset, 0); }
+  public static void addContext(FlatBufferBuilder builder, int contextOffset) { builder.addOffset(16, contextOffset, 0); }
   public static int endSxbParticipantMarketBootstrapBootstrapResultViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -178,6 +183,8 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
     _o.setContextHash(_oContextHash);
     String _oContextPayload = contextPayload();
     _o.setContextPayload(_oContextPayload);
+    if (context() != null) _o.setContext(context().unpack());
+    else _o.setContext(null);
   }
   public static int pack(FlatBufferBuilder builder, SxbParticipantMarketBootstrapBootstrapResultViewV1T _o) {
     if (_o == null) return 0;
@@ -203,6 +210,7 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
     int _conflictStateHash = _o.getConflictStateHash() == null ? 0 : builder.createString(_o.getConflictStateHash());
     int _contextHash = _o.getContextHash() == null ? 0 : builder.createString(_o.getContextHash());
     int _contextPayload = _o.getContextPayload() == null ? 0 : builder.createString(_o.getContextPayload());
+    int _context = _o.getContext() == null ? 0 : sxb.protocol.SxbParticipantMarketContextViewV1.pack(builder, _o.getContext());
     return createSxbParticipantMarketBootstrapBootstrapResultViewV1(
       builder,
       _kind,
@@ -220,6 +228,7 @@ public final class SxbParticipantMarketBootstrapBootstrapResultViewV1 extends co
       _liquidityInputHash,
       _conflictStateHash,
       _contextHash,
-      _contextPayload);
+      _contextPayload,
+      _context);
   }
 }

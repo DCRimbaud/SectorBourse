@@ -4,6 +4,7 @@
 //! 边界：只接受 handle 0；不读取 live handle、游戏 API、账户、订单或持久化状态。
 //! 失败语义：缺失、未知、重复、错误类型或显式空值违反协议时统一返回稳定诊断，不返回部分结果。
 
+use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
     bootstrap_participant_market_day, ParticipantConflictStateSnapshotV1,
@@ -23,6 +24,7 @@ const CAPACITY_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-CAPACITY";
 #[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-SERIALIZE";
 const PREVIOUS_CONTEXT_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-PREVIOUS-CONTEXT";
+const CONTEXT_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-CONTEXT";
 
 #[derive(Clone, Copy, Debug)]
 struct PresentNullable<T>(Option<T>);
@@ -185,6 +187,7 @@ struct BootstrapResultView {
     conflict_state_hash: String,
     context_hash: String,
     context_payload: String,
+    context: ContextView,
 }
 
 #[derive(Debug, Serialize)]
@@ -317,7 +320,10 @@ fn bootstrap_typed(request: BootstrapRequest) -> BootstrapResponse {
         Err(diagnostic) => return serialize(BootstrapResponse::invalid(diagnostic)),
     };
     match bootstrap_participant_market_day(&fact) {
-        Ok(projection) => serialize(BootstrapResponse::calculated(result_view(projection))),
+        Ok(projection) => match result_view(projection) {
+            Ok(result) => serialize(BootstrapResponse::calculated(result)),
+            Err(diagnostic) => serialize(BootstrapResponse::invalid(diagnostic)),
+        },
         Err(error) => serialize(BootstrapResponse::invalid(error_diagnostic(error))),
     }
 }
@@ -336,7 +342,10 @@ pub(crate) fn bootstrap_json(source: &str) -> String {
         Err(diagnostic) => return serialize(BootstrapResponse::invalid(diagnostic)),
     };
     match bootstrap_participant_market_day(&fact) {
-        Ok(projection) => serialize(BootstrapResponse::calculated(result_view(projection))),
+        Ok(projection) => match result_view(projection) {
+            Ok(result) => serialize(BootstrapResponse::calculated(result)),
+            Err(diagnostic) => serialize(BootstrapResponse::invalid(diagnostic)),
+        },
         Err(error) => serialize(BootstrapResponse::invalid(error_diagnostic(error))),
     }
 }
@@ -538,12 +547,14 @@ fn error_diagnostic(error: ParticipantMarketBootstrapErrorV1) -> &'static str {
 
 fn result_view(
     projection: sxb_application::ParticipantMarketBootstrapProjectionV1,
-) -> BootstrapResultView {
+) -> Result<BootstrapResultView, &'static str> {
     let context_payload = projection
         .participant_context
         .canonical_payload()
         .to_owned();
-    BootstrapResultView {
+    let context = ContextView::from_domain(&projection.participant_context)
+        .map_err(|_| CONTEXT_DIAGNOSTIC)?;
+    Ok(BootstrapResultView {
         kind: "PARTICIPANT_MARKET_BOOTSTRAP",
         flow_policy: policy_view(projection.flow_policy),
         plan: plan_view(projection.plan),
@@ -564,7 +575,8 @@ fn result_view(
         conflict_state_hash: projection.conflict_state_hash,
         context_hash: projection.context_hash,
         context_payload,
-    }
+        context,
+    })
 }
 
 fn policy_view(value: ParticipantFlowPolicyProjectionV1) -> FlowPolicyView {
@@ -807,6 +819,18 @@ mod tests {
         assert_eq!(
             response["result"]["contextHash"].as_str().map(str::len),
             Some(64)
+        );
+        assert_eq!(
+            response["result"]["context"]["contextHash"],
+            response["result"]["contextHash"]
+        );
+        assert_eq!(
+            response["result"]["context"]["canonicalPayload"],
+            response["result"]["contextPayload"]
+        );
+        assert_eq!(
+            response["result"]["context"]["openInput"]["instrumentId"],
+            "equity:a"
         );
     }
 

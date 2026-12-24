@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.flatbuffers.FlatBufferBuilder;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,6 +37,7 @@ import org.sectorbourse.contracts.participant.ParticipantTickObservationV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextWireFactoryV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 import sxb.protocol.LiveOperation;
@@ -52,6 +55,8 @@ import sxb.protocol.SxbParticipantMarketBootstrapFlowMetricsViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapFlowPolicyViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapSignalRequestV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapSignalViewV1T;
+import sxb.protocol.SxbParticipantMarketContextViewV1;
+import sxb.protocol.SxbParticipantMarketContextViewV1T;
 
 class ParticipantMarketBootstrapServiceV1Test {
   private static final String GENERATION_ID = "0000000001";
@@ -175,6 +180,38 @@ class ParticipantMarketBootstrapServiceV1Test {
   }
 
   @Test
+  void rejectsDuplicateOrUnsortedTypedSignals() {
+    ParticipantMarketContextV1 context =
+        context(10L, Optional.empty(), batch("event-a", -1_000_000L).signals());
+    sxb.protocol.SxbParticipantMarketContextViewV1T typed =
+        ParticipantTestContextWireFactoryV1.toTyped(context);
+    sxb.protocol.SxbParticipantMarketContextSignalViewV1T[] original = typed.getSourceSignals();
+    sxb.protocol.SxbParticipantMarketContextSignalViewV1T[] duplicate =
+        new sxb.protocol.SxbParticipantMarketContextSignalViewV1T[2];
+    duplicate[0] = original[0];
+    duplicate[1] = original[0];
+    typed.setSourceSignals(duplicate);
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> ParticipantMarketContextTypedMappingV1.fromTyped(typed));
+  }
+
+  @Test
+  void typedParticipantContextRoundTripsThroughFlatBuffers() {
+    ParticipantMarketContextV1 context =
+        context(10L, Optional.empty(), batch("event-a", -1_000_000L).signals());
+    SxbParticipantMarketContextViewV1T typed = ParticipantTestContextWireFactoryV1.toTyped(context);
+    FlatBufferBuilder builder = new FlatBufferBuilder(512);
+    int offset = SxbParticipantMarketContextViewV1.pack(builder, typed);
+    builder.finish(offset);
+    SxbParticipantMarketContextViewV1T unpacked =
+        SxbParticipantMarketContextViewV1.getRootAsSxbParticipantMarketContextViewV1(
+                ByteBuffer.wrap(builder.sizedByteArray()))
+            .unpack();
+    assertEquals(context, ParticipantMarketContextTypedMappingV1.fromTyped(unpacked));
+  }
+
+  @Test
   void mapsStableDiagnosticsAndFailsClosedOnMalformedResponses() {
     assertFailure("SXB-PARTICIPANT-BOOTSTRAP-QUANTITIES", IllegalArgumentException.class);
     assertFailure("SXB-PARTICIPANT-DAY-OVERFLOW", ArithmeticException.class);
@@ -227,6 +264,19 @@ class ParticipantMarketBootstrapServiceV1Test {
     ResponseEnvelopeV1T tamperedPayload =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(tamperedPayload).getResult().setContextPayload("SXB-PMC-1:AA==");
+    ResponseEnvelopeV1T missingContext =
+        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
+    payload(missingContext).getResult().setContext(null);
+    ResponseEnvelopeV1T tamperedTypedContextHash =
+        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
+    payload(tamperedTypedContextHash).getResult().getContext().setContextHash(repeat('8'));
+    ResponseEnvelopeV1T tamperedTypedOpenHash =
+        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
+    payload(tamperedTypedOpenHash)
+        .getResult()
+        .getContext()
+        .getOpenInput()
+        .setInputHash(repeat('9'));
     ResponseEnvelopeV1T wrongEventHash =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(wrongEventHash).getResult().setEventInputHash(repeat('7'));
@@ -248,6 +298,9 @@ class ParticipantMarketBootstrapServiceV1Test {
       tamperedConflict,
       tamperedContextHash,
       tamperedPayload,
+      missingContext,
+      tamperedTypedContextHash,
+      tamperedTypedOpenHash,
       wrongEventHash,
       missingDiagnostic
     };
@@ -503,6 +556,7 @@ class ParticipantMarketBootstrapServiceV1Test {
     view.setConflictStateHash(conflict.stateHash());
     view.setContextHash(context.contextHash());
     view.setContextPayload(context.canonicalPayload());
+    view.setContext(ParticipantTestContextWireFactoryV1.toTyped(context));
     SxbOp137BootstrapParticipantMarketDayResultV1T payload =
         new SxbOp137BootstrapParticipantMarketDayResultV1T();
     payload.setResult(view);

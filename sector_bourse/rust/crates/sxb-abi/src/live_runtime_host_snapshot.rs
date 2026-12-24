@@ -11,6 +11,7 @@ use super::risk::RiskReadResult;
 use super::{fence, host_view, run_handle, LiveFailure, Observation};
 #[cfg(test)]
 use super::{guarded, parse_request, LiveHandleResponse};
+use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
@@ -804,7 +805,7 @@ pub(super) struct HostMarketLaneView {
     day_state: HostLiquidityDayStateView,
     impact_state: HostImpactStateView,
     #[serde(skip_serializing_if = "Option::is_none")]
-    participant_context_snapshot: Option<Vec<u8>>,
+    participant_context: Option<ContextView>,
 }
 
 impl HostMarketLaneView {
@@ -812,6 +813,13 @@ impl HostMarketLaneView {
         instrument_id: &str,
         lane: &FillStagedCommitMarketStateV1,
     ) -> Result<Self, LiveFailure> {
+        let participant_context = lane
+            .participant_context()
+            .map(ContextView::from_domain)
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic("SXB-LIVE-HOST-SNAPSHOT", error.to_string())
+            })?;
         Ok(Self {
             instrument_id: instrument_id.to_owned(),
             instrument_status: instrument_status_name(lane.instrument_status()),
@@ -820,13 +828,7 @@ impl HostMarketLaneView {
             snapshot: HostLiquiditySnapshotView::from(lane.snapshot()),
             day_state: HostLiquidityDayStateView::from(lane.day_state()),
             impact_state: HostImpactStateView::from(lane.impact_state()),
-            participant_context_snapshot: lane
-                .participant_context()
-                .map(sxb_market::encode_participant_market_context_v1_binary)
-                .transpose()
-                .map_err(|error| {
-                    LiveFailure::diagnostic("SXB-LIVE-HOST-SNAPSHOT", error.to_string())
-                })?,
+            participant_context,
         })
     }
 }

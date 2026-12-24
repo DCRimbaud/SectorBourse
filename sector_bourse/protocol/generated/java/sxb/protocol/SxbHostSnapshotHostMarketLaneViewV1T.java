@@ -26,7 +26,7 @@ public class SxbHostSnapshotHostMarketLaneViewV1T {
   private sxb.protocol.SxbHostSnapshotHostLiquiditySnapshotViewV1T snapshot;
   private sxb.protocol.SxbHostSnapshotHostLiquidityDayStateViewV1T dayState;
   private sxb.protocol.SxbHostSnapshotHostImpactStateViewV1T impactState;
-  private int[] participantContextSnapshot;
+  private sxb.protocol.SxbParticipantMarketContextViewV1T participantContext;
 
   public String getInstrumentId() { return instrumentId; }
 
@@ -56,9 +56,9 @@ public class SxbHostSnapshotHostMarketLaneViewV1T {
 
   public void setImpactState(sxb.protocol.SxbHostSnapshotHostImpactStateViewV1T impactState) { this.impactState = impactState; }
 
-  public int[] getParticipantContextSnapshot() { return participantContextSnapshot; }
+  public sxb.protocol.SxbParticipantMarketContextViewV1T getParticipantContext() { return participantContext; }
 
-  public void setParticipantContextSnapshot(int[] participantContextSnapshot) { this.participantContextSnapshot = participantContextSnapshot; }
+  public void setParticipantContext(sxb.protocol.SxbParticipantMarketContextViewV1T participantContext) { this.participantContext = participantContext; }
 
 
   public SxbHostSnapshotHostMarketLaneViewV1T() {
@@ -69,6 +69,6 @@ public class SxbHostSnapshotHostMarketLaneViewV1T {
     this.snapshot = null;
     this.dayState = null;
     this.impactState = null;
-    this.participantContextSnapshot = null;
+    this.participantContext = null;
   }
 }

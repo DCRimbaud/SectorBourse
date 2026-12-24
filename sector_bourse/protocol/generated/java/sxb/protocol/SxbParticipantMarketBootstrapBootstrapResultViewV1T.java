@@ -35,6 +35,7 @@ public class SxbParticipantMarketBootstrapBootstrapResultViewV1T {
   private String conflictStateHash;
   private String contextHash;
   private String contextPayload;
+  private sxb.protocol.SxbParticipantMarketContextViewV1T context;
 
   public String getKind() { return kind; }
 
@@ -100,6 +101,10 @@ public class SxbParticipantMarketBootstrapBootstrapResultViewV1T {
 
   public void setContextPayload(String contextPayload) { this.contextPayload = contextPayload; }
 
+  public sxb.protocol.SxbParticipantMarketContextViewV1T getContext() { return context; }
+
+  public void setContext(sxb.protocol.SxbParticipantMarketContextViewV1T context) { this.context = context; }
+
 
   public SxbParticipantMarketBootstrapBootstrapResultViewV1T() {
     this.kind = null;
@@ -118,5 +123,6 @@ public class SxbParticipantMarketBootstrapBootstrapResultViewV1T {
     this.conflictStateHash = null;
     this.contextHash = null;
     this.contextPayload = null;
+    this.context = null;
   }
 }
