@@ -24,7 +24,6 @@ import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.OrderCapacityPolicyV1;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.TimeInForce;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
@@ -43,6 +42,7 @@ import sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T;
 import sxb.protocol.SxbMarketRuntimePolicyResultV1T;
 import sxb.protocol.SxbMarketSettingsInputV1T;
 import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyRequestV1T;
 import sxb.protocol.SxbOrderCapacityPolicyResultV1T;
 import sxb.protocol.SxbOrderPolicyResultV1T;
@@ -134,15 +134,18 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
                     projection.getAllowBuilding(),
                     projection.getAllowUpgrading(),
                     requireSha256(projection.getPolicyHash(), "policyHash")));
-    NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy =
         construct(
             "valuationPolicy",
-            () ->
-                new NpcEquityBootstrapValuationPolicyV1(
-                    requireText(valuation.getPolicyVersion(), "policyVersion"),
-                    valuation.getMinimumMarketCapCredits(),
-                    valuation.getMaximumMarketCapCredits(),
-                    requireSha256(valuation.getPolicyHash(), "policyHash")));
+            () -> {
+              SxbNpcEquityBootstrapPlanValuationPolicyViewV1T copy =
+                  new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
+              copy.setPolicyVersion(requireText(valuation.getPolicyVersion(), "policyVersion"));
+              copy.setMinimumMarketCapCredits(valuation.getMinimumMarketCapCredits());
+              copy.setMaximumMarketCapCredits(valuation.getMaximumMarketCapCredits());
+              copy.setPolicyHash(requireSha256(valuation.getPolicyHash(), "policyHash"));
+              return copy;
+            });
     Price fallbackPrice =
         construct(
             "bootstrapFallbackPriceRaw",
@@ -944,14 +947,14 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   public static final class CompanyPolicyV1 {
     private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
     private final long bootstrapSharesOutstandingUnits;
-    private final NpcEquityBootstrapValuationPolicyV1 valuationPolicy;
+    private final SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy;
     private final Price bootstrapFallbackPrice;
     private final List<String> warnings;
 
     private CompanyPolicyV1(
         EconomyCompanyProjectionPolicyV1 projectionPolicy,
         long bootstrapSharesOutstandingUnits,
-        NpcEquityBootstrapValuationPolicyV1 valuationPolicy,
+        SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
         Price bootstrapFallbackPrice,
         List<String> warnings) {
       this.projectionPolicy = projectionPolicy;
@@ -969,7 +972,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
       return bootstrapSharesOutstandingUnits;
     }
 
-    public NpcEquityBootstrapValuationPolicyV1 valuationPolicy() {
+    public SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy() {
       return valuationPolicy;
     }
 

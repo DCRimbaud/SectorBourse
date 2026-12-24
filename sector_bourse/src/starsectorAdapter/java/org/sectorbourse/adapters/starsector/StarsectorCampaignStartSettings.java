@@ -10,7 +10,7 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.StarsectorCampaignStartConfigurationProjectionV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 
 /** Starsector 当前设置到 Rust 冻结开局配置的窄适配器。 */
 public final class StarsectorCampaignStartSettings {
@@ -33,7 +33,7 @@ public final class StarsectorCampaignStartSettings {
    * @return Rust 核对后的估值策略
    * @throws IllegalArgumentException 模型版本不支持或哈希不匹配时抛出
    */
-  public static NpcEquityBootstrapValuationPolicyV1 resolveValuationPolicy(
+  public static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T resolveValuationPolicy(
       CampaignStartConfigurationV1 configuration) {
     return resolveValuationPolicy(configuration, PROJECTION);
   }
@@ -71,7 +71,7 @@ public final class StarsectorCampaignStartSettings {
     return result.configuration();
   }
 
-  static NpcEquityBootstrapValuationPolicyV1 resolveValuationPolicy(
+  static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T resolveValuationPolicy(
       CampaignStartConfigurationV1 configuration,
       StarsectorCampaignStartConfigurationProjectionV1 projection) {
     return Objects.requireNonNull(projection, "projection").resolveValuationPolicy(configuration);

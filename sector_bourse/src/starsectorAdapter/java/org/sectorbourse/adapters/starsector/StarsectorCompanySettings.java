@@ -12,7 +12,7 @@ import org.sectorbourse.adapters.starsector.settings.StarsectorPlayerSettingsPol
 import org.sectorbourse.adapters.starsector.settings.StarsectorPlayerSettingsPolicyProjectionV1.CompanyPolicyV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 
 /** 公司纳入、bootstrap 与估值设置的 Starsector 宿主投影。 */
 public final class StarsectorCompanySettings {
@@ -32,7 +32,7 @@ public final class StarsectorCompanySettings {
   }
 
   /** 读取 fresh bootstrap 与下一日规划共用的模型市值政策。 */
-  public static NpcEquityBootstrapValuationPolicyV1 loadBootstrapValuationPolicy() {
+  public static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T loadBootstrapValuationPolicy() {
     return resolvePolicy().valuationPolicy();
   }
 

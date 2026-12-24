@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,10 +27,10 @@ import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
+import sxb.protocol.SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanRequestV1KindV1;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp126PlanNpcEquityBootstrapRequestV1T;
@@ -53,12 +54,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
                   null,
                   new SxbOp126PlanNpcEquityBootstrapResultV1T());
             });
-    NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
-        new NpcEquityBootstrapValuationPolicyV1(
-            "npc-equity-market-cap-anchor-v4",
-            6_300_000_000L,
-            20_000_000_000L,
-            "3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy = valuationPolicy();
     EconomyCompanyProjectionPolicyV1 projectionPolicy =
         EconomyCompanyProjectionPolicyV1.defaultPolicy();
 
@@ -168,12 +164,12 @@ class StarsectorNpcEquityBootstrapClientV1Test {
                   result);
             });
 
-    NpcEquityBootstrapValuationPolicyV1 decoded =
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T decoded =
         client.valuationPolicy(6_300_000_000L, 20_000_000_000L);
 
-    assertEquals("npc-equity-market-cap-anchor-v4", decoded.policyVersion());
-    assertEquals(policy.getPolicyHash(), decoded.policyHash());
-    assertFalse(decoded.minimumMarketCapCredits() <= 0L);
+    assertEquals("npc-equity-market-cap-anchor-v4", decoded.getPolicyVersion());
+    assertEquals(policy.getPolicyHash(), decoded.getPolicyHash());
+    assertFalse(decoded.getMinimumMarketCapCredits() <= 0L);
 
     SxbOp126PlanNpcEquityBootstrapResultV1T closed = result;
     closed.setValuationPolicy(null);
@@ -186,6 +182,46 @@ class StarsectorNpcEquityBootstrapClientV1Test {
                     LiveStatus.VALUATION_POLICY_READY,
                     null,
                     closed)));
+  }
+
+  @Test
+  void lifecyclePolicyReturnsGeneratedTypedRustPolicyAndRejectsMalformedPayload() {
+    SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T policy = lifecyclePolicy();
+    SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
+    result.setLifecyclePolicy(policy);
+    StarsectorNpcEquityBootstrapClientV1 client =
+        new StarsectorNpcEquityBootstrapClientV1(
+            request -> {
+              assertEquals(
+                  SxbNpcEquityBootstrapPlanRequestV1KindV1.LifecyclePolicy, request.getTag());
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  LiveStatus.LIFECYCLE_POLICY_READY,
+                  null,
+                  result);
+            });
+
+    SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T decoded = client.lifecyclePolicy();
+
+    assertNotSame(policy, decoded);
+    assertEquals(1L, decoded.getSchemaVersion());
+    assertEquals(1L, decoded.getCanonicalEncodingVersion());
+    assertEquals("npc-equity-lifecycle-v1", decoded.getPolicyVersion());
+    assertEquals(2L, decoded.getCompanyListingMinCompleteScans());
+    assertTrue(decoded.getIndependentMarketSplitEnabled());
+    assertEquals(12L, decoded.getDelistReviewConsecutiveCompleteScans());
+    assertEquals(HASH_D, decoded.getPolicyHash());
+
+    result.setLifecyclePolicy(null);
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorNpcEquityBootstrapClientV1.decodeLifecyclePolicyResponse(
+                GeneratedLiveOperationBindingsV1.response(
+                    LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                    LiveStatus.LIFECYCLE_POLICY_READY,
+                    null,
+                    result)));
   }
 
   private static EconomySectorClassificationBatchV1 classificationBatch() {
@@ -217,7 +253,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
   }
 
   private static CampaignStartConfigurationV1 campaignConfiguration(
-      NpcEquityBootstrapValuationPolicyV1 valuationPolicy) {
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy) {
     return CampaignStartConfigurationV1.fromRustValidated(
         1,
         100L,
@@ -226,11 +262,49 @@ class StarsectorNpcEquityBootstrapClientV1Test {
         true,
         4,
         EconomyCompanyProjectionPolicyV1.defaultPolicy(),
-        valuationPolicy.policyVersion(),
-        valuationPolicy.minimumMarketCapCredits(),
-        valuationPolicy.maximumMarketCapCredits(),
-        valuationPolicy.policyHash(),
+        valuationPolicy.getPolicyVersion(),
+        valuationPolicy.getMinimumMarketCapCredits(),
+        valuationPolicy.getMaximumMarketCapCredits(),
+        valuationPolicy.getPolicyHash(),
         HASH_D,
         new byte[] {1, 0, 0, 0});
+  }
+
+  private static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy() {
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T policy =
+        new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
+    policy.setPolicyVersion("npc-equity-market-cap-anchor-v4");
+    policy.setMinimumMarketCapCredits(6_300_000_000L);
+    policy.setMaximumMarketCapCredits(20_000_000_000L);
+    policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
+    return policy;
+  }
+
+  private static SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {
+    SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T policy =
+        new SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T();
+    policy.setSchemaVersion(1L);
+    policy.setCanonicalEncodingVersion(1L);
+    policy.setPolicyVersion("npc-equity-lifecycle-v1");
+    policy.setCompanyListingMinCompleteScans(2L);
+    policy.setCompanyListingMinEconomicFlowProxy(100L);
+    policy.setCompanyListingMinAssetProxy(200L);
+    policy.setCompanyListingMinSectorCoveragePpm(300L);
+    policy.setIndependentMarketSplitEnabled(true);
+    policy.setIndependentMarketSplitMinMarketCount(3L);
+    policy.setIndependentMarketSplitMinCoveragePpm(400L);
+    policy.setIndependentMarketSplitMinEconomicFlowProxy(500L);
+    policy.setIndependentMarketSplitMinAssetProxy(600L);
+    policy.setTombstoneConsecutiveCompleteMissingScans(4L);
+    policy.setOwnershipResolutionStableScans(5L);
+    policy.setRebirthConsecutiveCompleteScans(6L);
+    policy.setPartialHistoryMinValidScans(7L);
+    policy.setMatureHistoryMinValidScans(8L);
+    policy.setStaleAfterGameDays(9L);
+    policy.setSuspensionCoverageThresholdPpm(10L);
+    policy.setDelistReviewCoverageThresholdPpm(11L);
+    policy.setDelistReviewConsecutiveCompleteScans(12L);
+    policy.setPolicyHash(HASH_D);
+    return policy;
   }
 }

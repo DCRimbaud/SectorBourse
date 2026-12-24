@@ -3611,7 +3611,7 @@ class GameEntryContractTest {
     assertTrue(
         loader.contains("StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveCompany"));
     assertTrue(loader.contains("EconomyCompanyProjectionPolicyV1"));
-    assertTrue(loader.contains("NpcEquityBootstrapValuationPolicyV1"));
+    assertTrue(loader.contains("SxbNpcEquityBootstrapPlanValuationPolicyViewV1T"));
     assertTrue(adapter.contains("LunaSettingsBridge.load"));
     assertTrue(adapter.contains("projection.freezeCurrent(mergedSettingsJson)"));
     assertFalse(adapter.contains("StarsectorCompanySettings"));

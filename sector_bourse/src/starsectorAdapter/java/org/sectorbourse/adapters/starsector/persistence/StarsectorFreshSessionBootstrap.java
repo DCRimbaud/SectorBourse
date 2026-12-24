@@ -44,7 +44,6 @@ import org.sectorbourse.contracts.risk.StockRiskPolicyV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import sxb.protocol.SxbHostRuntimeBootstrapAccountSeedDtoV1T;
 import sxb.protocol.SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T;
@@ -54,6 +53,7 @@ import sxb.protocol.SxbHostRuntimeBootstrapMarketMetadataDtoV1T;
 import sxb.protocol.SxbHostRuntimeBootstrapPositionSeedDtoV1T;
 import sxb.protocol.SxbHostRuntimeBootstrapReservationPolicyDtoV1T;
 import sxb.protocol.SxbHostRuntimeBootstrapSideDomainsDtoV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T;
 
 /** 使用活动 Starsector observation 准备唯一 ABI114 原始首日 bootstrap 请求。 */
@@ -92,7 +92,7 @@ public final class StarsectorFreshSessionBootstrap {
     CampaignStartConfigurationV1 campaignStartConfiguration =
         StarsectorCampaignStartSettings.loadCurrent();
     long boardLotSize = campaignStartConfiguration.boardLotSize();
-    NpcEquityBootstrapValuationPolicyV1 bootstrapValuationPolicy =
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T bootstrapValuationPolicy =
         StarsectorCampaignStartSettings.resolveValuationPolicy(campaignStartConfiguration);
     CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load();
     EconomyCompanyProjectionPolicyV1 companyPolicy =
@@ -330,7 +330,7 @@ public final class StarsectorFreshSessionBootstrap {
   private static void logEquityPlan(
       NpcEquityBootstrapPlanV1 plan,
       long boardLotSize,
-      NpcEquityBootstrapValuationPolicyV1 valuationPolicy,
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
       Price fallbackPrice) {
     int fundamentalSelections = 0;
     long minimumReferencePriceRaw = Long.MAX_VALUE;
@@ -358,7 +358,7 @@ public final class StarsectorFreshSessionBootstrap {
             + "] boardLot="
             + boardLotSize
             + " valuationPolicy="
-            + valuationPolicy.policyHash()
+            + valuationPolicy.getPolicyHash()
             + " fallbackPriceRaw="
             + fallbackPrice.raw());
   }

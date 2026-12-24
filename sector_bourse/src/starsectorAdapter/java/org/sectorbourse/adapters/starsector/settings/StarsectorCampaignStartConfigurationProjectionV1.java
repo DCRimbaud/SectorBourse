@@ -19,7 +19,6 @@ import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T;
@@ -28,6 +27,7 @@ import sxb.protocol.SxbCampaignStartConfigurationCampaignStartSettingsInputV1T;
 import sxb.protocol.SxbCampaignStartConfigurationConfigurationViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationProjectionPolicyViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationValuationPolicyViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationRequestV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationResultV1T;
 
@@ -97,7 +97,7 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
   }
 
   /** 核对冻结配置中的估值政策版本与哈希，并返回 Rust 重建的只读政策。 */
-  public NpcEquityBootstrapValuationPolicyV1 resolveValuationPolicy(
+  public SxbNpcEquityBootstrapPlanValuationPolicyViewV1T resolveValuationPolicy(
       CampaignStartConfigurationV1 configuration) {
     Objects.requireNonNull(configuration, "configuration");
     ResultV1 result =
@@ -302,19 +302,16 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
     }
   }
 
-  private static NpcEquityBootstrapValuationPolicyV1 parseValuationPolicy(
+  private static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T parseValuationPolicy(
       SxbCampaignStartConfigurationValuationPolicyViewV1T source) {
     Objects.requireNonNull(source, "valuationPolicy");
-    try {
-      return new NpcEquityBootstrapValuationPolicyV1(
-          requireText(source.getPolicyVersion(), "policyVersion"),
-          source.getMinimumMarketCapCredits(),
-          source.getMaximumMarketCapCredits(),
-          requireHash(source.getPolicyHash(), "policyHash"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException(
-          "campaign start valuation policy violates DTO contract", failure);
-    }
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T output =
+        new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
+    output.setPolicyVersion(requireText(source.getPolicyVersion(), "policyVersion"));
+    output.setMinimumMarketCapCredits(source.getMinimumMarketCapCredits());
+    output.setMaximumMarketCapCredits(source.getMaximumMarketCapCredits());
+    output.setPolicyHash(requireHash(source.getPolicyHash(), "policyHash"));
+    return output;
   }
 
   private static <E extends Enum<E>> EnumSet<E> parseEnumSet(

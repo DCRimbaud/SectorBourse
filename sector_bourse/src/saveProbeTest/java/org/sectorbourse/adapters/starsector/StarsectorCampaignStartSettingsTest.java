@@ -16,7 +16,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.settings.StarsectorCampaignStartConfigurationProjectionV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -24,6 +23,7 @@ import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbCampaignStartConfigurationConfigurationViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationProjectionPolicyViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationValuationPolicyViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationRequestV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationResultV1T;
 
@@ -91,11 +91,12 @@ class StarsectorCampaignStartSettingsTest {
     assertArrayEquals(new byte[] {1, 2, 3, -1}, decoded.canonicalSnapshot());
     assertArrayEquals(new byte[] {1, 2, 3, -1}, projection.encodeFrozen(decoded));
 
-    NpcEquityBootstrapValuationPolicyV1 valuation = projection.resolveValuationPolicy(decoded);
-    assertEquals("valuation-v1", valuation.policyVersion());
-    assertEquals(100L, valuation.minimumMarketCapCredits());
-    assertEquals(1_000_000L, valuation.maximumMarketCapCredits());
-    assertEquals(VALUATION_HASH, valuation.policyHash());
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuation =
+        projection.resolveValuationPolicy(decoded);
+    assertEquals("valuation-v1", valuation.getPolicyVersion());
+    assertEquals(100L, valuation.getMinimumMarketCapCredits());
+    assertEquals(1_000_000L, valuation.getMaximumMarketCapCredits());
+    assertEquals(VALUATION_HASH, valuation.getPolicyHash());
 
     assertEquals(
         Arrays.asList("DECODE", "ENCODE", "RESOLVE_VALUATION_POLICY"), operations(requests));
