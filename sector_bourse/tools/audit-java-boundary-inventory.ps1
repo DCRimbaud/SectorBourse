@@ -112,6 +112,7 @@ function Get-JavaBoundaryDecision {
         }
         if ($Package -eq 'org.sectorbourse.modules.participant') {
             $abi137Protocol = @(
+                'ParticipantMarketContextTypedMappingV1',
                 'ParticipantMarketBootstrapProtocolV1',
                 'ParticipantMarketBootstrapServiceV1',
                 'ParticipantMarketBootstrapTransportV1'
