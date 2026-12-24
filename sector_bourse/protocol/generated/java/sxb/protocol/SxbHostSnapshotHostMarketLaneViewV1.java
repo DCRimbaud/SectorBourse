@@ -42,12 +42,8 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
   public sxb.protocol.SxbHostSnapshotHostLiquidityDayStateViewV1 dayState(sxb.protocol.SxbHostSnapshotHostLiquidityDayStateViewV1 obj) { int o = __offset(14); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbHostSnapshotHostImpactStateViewV1 impactState() { return impactState(new sxb.protocol.SxbHostSnapshotHostImpactStateViewV1()); }
   public sxb.protocol.SxbHostSnapshotHostImpactStateViewV1 impactState(sxb.protocol.SxbHostSnapshotHostImpactStateViewV1 obj) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
-  public int participantContextSnapshot(int j) { int o = __offset(18); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int participantContextSnapshotLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector participantContextSnapshotVector() { return participantContextSnapshotVector(new ByteVector()); }
-  public ByteVector participantContextSnapshotVector(ByteVector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer participantContextSnapshotAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
-  public ByteBuffer participantContextSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
+  public sxb.protocol.SxbParticipantMarketContextViewV1 participantContext() { return participantContext(new sxb.protocol.SxbParticipantMarketContextViewV1()); }
+  public sxb.protocol.SxbParticipantMarketContextViewV1 participantContext(sxb.protocol.SxbParticipantMarketContextViewV1 obj) { int o = __offset(18); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
 
   public static int createSxbHostSnapshotHostMarketLaneViewV1(FlatBufferBuilder builder,
       int instrumentIdOffset,
@@ -57,10 +53,10 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
       int snapshotOffset,
       int dayStateOffset,
       int impactStateOffset,
-      int participantContextSnapshotOffset) {
+      int participantContextOffset) {
     builder.startTable(8);
     SxbHostSnapshotHostMarketLaneViewV1.addExecutablePriceRaw(builder, executablePriceRaw);
-    SxbHostSnapshotHostMarketLaneViewV1.addParticipantContextSnapshot(builder, participantContextSnapshotOffset);
+    SxbHostSnapshotHostMarketLaneViewV1.addParticipantContext(builder, participantContextOffset);
     SxbHostSnapshotHostMarketLaneViewV1.addImpactState(builder, impactStateOffset);
     SxbHostSnapshotHostMarketLaneViewV1.addDayState(builder, dayStateOffset);
     SxbHostSnapshotHostMarketLaneViewV1.addSnapshot(builder, snapshotOffset);
@@ -78,10 +74,7 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
   public static void addSnapshot(FlatBufferBuilder builder, int snapshotOffset) { builder.addOffset(4, snapshotOffset, 0); }
   public static void addDayState(FlatBufferBuilder builder, int dayStateOffset) { builder.addOffset(5, dayStateOffset, 0); }
   public static void addImpactState(FlatBufferBuilder builder, int impactStateOffset) { builder.addOffset(6, impactStateOffset, 0); }
-  public static void addParticipantContextSnapshot(FlatBufferBuilder builder, int participantContextSnapshotOffset) { builder.addOffset(7, participantContextSnapshotOffset, 0); }
-  public static int createParticipantContextSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createParticipantContextSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startParticipantContextSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
+  public static void addParticipantContext(FlatBufferBuilder builder, int participantContextOffset) { builder.addOffset(7, participantContextOffset, 0); }
   public static int endSxbHostSnapshotHostMarketLaneViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -113,9 +106,8 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
     else _o.setDayState(null);
     if (impactState() != null) _o.setImpactState(impactState().unpack());
     else _o.setImpactState(null);
-    int[] _oParticipantContextSnapshot = new int[participantContextSnapshotLength()];
-    for (int _j = 0; _j < participantContextSnapshotLength(); ++_j) {_oParticipantContextSnapshot[_j] = participantContextSnapshot(_j);}
-    _o.setParticipantContextSnapshot(_oParticipantContextSnapshot);
+    if (participantContext() != null) _o.setParticipantContext(participantContext().unpack());
+    else _o.setParticipantContext(null);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostMarketLaneViewV1T _o) {
     if (_o == null) return 0;
@@ -125,13 +117,7 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
     int _snapshot = _o.getSnapshot() == null ? 0 : sxb.protocol.SxbHostSnapshotHostLiquiditySnapshotViewV1.pack(builder, _o.getSnapshot());
     int _dayState = _o.getDayState() == null ? 0 : sxb.protocol.SxbHostSnapshotHostLiquidityDayStateViewV1.pack(builder, _o.getDayState());
     int _impactState = _o.getImpactState() == null ? 0 : sxb.protocol.SxbHostSnapshotHostImpactStateViewV1.pack(builder, _o.getImpactState());
-    int _participantContextSnapshot = 0;
-    if (_o.getParticipantContextSnapshot() != null) {
-      byte[] __participantContextSnapshot = new byte[_o.getParticipantContextSnapshot().length];
-      int _j = 0;
-      for (int _e : _o.getParticipantContextSnapshot()) { __participantContextSnapshot[_j] = (byte) _e; _j++;}
-      _participantContextSnapshot = createParticipantContextSnapshotVector(builder, __participantContextSnapshot);
-    }
+    int _participantContext = _o.getParticipantContext() == null ? 0 : sxb.protocol.SxbParticipantMarketContextViewV1.pack(builder, _o.getParticipantContext());
     return createSxbHostSnapshotHostMarketLaneViewV1(
       builder,
       _instrumentId,
@@ -141,6 +127,6 @@ public final class SxbHostSnapshotHostMarketLaneViewV1 extends com.google.flatbu
       _snapshot,
       _dayState,
       _impactState,
-      _participantContextSnapshot);
+      _participantContext);
   }
 }

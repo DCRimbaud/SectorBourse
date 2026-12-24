@@ -71,8 +71,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 148 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 90 个 wire
-   binding 文件，当前覆盖 679 个可达记录。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 91 个 wire
+   binding 文件，当前覆盖 685 个可达记录。
 
 生成物：
 
@@ -100,7 +100,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
 class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
-源文件、2,103 个生成源和 1 个协议自检类，release 8/17 各生成 3,172 个 class。
+源文件、2,117 个生成源和 1 个协议自检类，release 8/17 各生成 3,193 个 class。
 
 ## 生产接线
 
@@ -111,6 +111,9 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 - Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
   `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
   `LiveRuntimeDomainAdapterV1` 构成生产 typed 客户端。
+- ABI122 host market lane 与 ABI137 participant bootstrap 使用
+  `SxbParticipantMarketContextViewV1` 及其子表传递完整参与者上下文；规范
+  `SXB-PMC-1:` 字符串保留在 typed 表内供 ABI141 派生 tick 链路使用，Java 不再解析其二进制正文。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -127,8 +130,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；90 个 wire binding 文件、679 个可达记录、148 个操作绑定。
-- 协议指纹：`e9dbf38a4872a74deaf72b6a2ac455cf93949b16d44dc5601397b48d268b72c1`。
+- `flatc 26.12.11`；91 个 wire binding 文件、685 个可达记录、148 个操作绑定。
+- 协议指纹：`dd0f2903b91f932f6100d686d7c6b47b89903009c30d24c50c74d168febad637`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

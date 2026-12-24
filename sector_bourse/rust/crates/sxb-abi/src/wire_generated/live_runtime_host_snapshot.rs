@@ -246,9 +246,9 @@ mod _wire_generated_bindings {
         output.day_state = Some(value_day_state);
         let value_impact_state = Box::new(encode_sxb_host_snapshot_host_impact_state_view(source.impact_state)?);
         output.impact_state = Some(value_impact_state);
-        if let Some(encoded_participant_context_snapshot_value) = source.participant_context_snapshot {
-            let value_participant_context_snapshot = encoded_participant_context_snapshot_value;
-            output.participant_context_snapshot = Some(value_participant_context_snapshot);
+        if let Some(encoded_participant_context_value) = source.participant_context {
+            let value_participant_context = Box::new(crate::live_runtime_participant_market::encode_sxb_participant_market_context_view(encoded_participant_context_value)?);
+            output.participant_context = Some(value_participant_context);
         }
         Ok(output)
     }

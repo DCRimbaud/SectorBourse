@@ -64,6 +64,30 @@ public final class ParticipantMarketContextV1 {
         canonicalPayload);
   }
 
+  /**
+   * 从生成式 typed 字段重建只读镜像，并核对 Rust 返回的上下文哈希。
+   *
+   * <p>子字段已由各自构造器复算哈希；这里再复算上下文哈希，拒绝任何字段或哈希漂移。
+   */
+  public static ParticipantMarketContextV1 fromRustTypedProjection(
+      ParticipantOpenInput openInput,
+      ParticipantFlowStateV1 flowState,
+      ParticipantFlowPolicyV1 flowPolicy,
+      ConflictAdaptationStateV1 conflictState,
+      List<PublicMarketSignalV1> sourceSignals,
+      String expectedContextHash,
+      String canonicalPayload) {
+    String expected = ParticipantContractText.requireHashRef(expectedContextHash, "contextHash");
+    String computed =
+        CanonicalParticipantHash.context(
+            openInput, flowState, flowPolicy, conflictState, sourceSignals);
+    if (!computed.equals(expected)) {
+      throw new IllegalArgumentException("participant context hash is inconsistent");
+    }
+    return fromRustProjection(
+        openInput, flowState, flowPolicy, conflictState, sourceSignals, computed, canonicalPayload);
+  }
+
   /** 从已校验的版本化二进制载荷重建只读镜像并计算上下文哈希。 */
   public static ParticipantMarketContextV1 fromRustBinaryProjection(
       ParticipantOpenInput openInput,

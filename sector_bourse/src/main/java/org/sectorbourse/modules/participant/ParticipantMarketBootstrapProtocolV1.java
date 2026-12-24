@@ -1,15 +1,14 @@
 /*
  * 文件职责：在领域 DTO 与 ABI137 生成 typed 请求/结果之间做零动态字段解释的薄映射。
- * 边界与不变量：请求、响应与上下文均只消费生成 DTO 和 SXB-PMC-1 版本化二进制快照；
- * 哈希闭合、排序与业务推导由 Rust owner 持有，本类只核对响应身份和字段关系。
- * 失败语义：协议缺字段、上下文载荷损坏或哈希不闭合立即抛出，不返回部分投影。
+ * 边界与不变量：请求、响应与上下文均只消费生成 DTO；上下文从 typed 表严格重建，规范
+ * SXB-PMC-1 字符串只作为 Rust 已校验载荷透传，本类不再解析其二进制正文。
+ * 失败语义：协议缺字段、typed 上下文不一致或哈希不闭合立即抛出，不返回部分投影。
  * 线程与生命周期：静态无状态映射入口，不持有句柄、缓存或宿主持久化状态。
  */
 package org.sectorbourse.modules.participant;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -47,7 +46,6 @@ import sxb.protocol.SxbParticipantMarketBootstrapSignalViewV1T;
 
 /** ABI137 typed 请求/结果与领域 DTO 的薄映射器。 */
 public final class ParticipantMarketBootstrapProtocolV1 {
-  private static final String CONTEXT_PAYLOAD_PREFIX = "SXB-PMC-1:";
   private static final List<ParticipantClassV1> COVERED_CLASSES =
       Collections.unmodifiableList(
           Arrays.asList(
@@ -188,7 +186,18 @@ public final class ParticipantMarketBootstrapProtocolV1 {
   private static ParticipantMarketBootstrapServiceV1.ResultV1 reconstruct(
       RequestContext context, SxbParticipantMarketBootstrapBootstrapResultViewV1T values) {
     String contextPayload = requireText(values.getContextPayload(), "contextPayload");
-    ParticipantMarketContextV1 participantContext = decodeContextPayload(contextPayload);
+    if (values.getContext() == null) {
+      throw new IllegalStateException("participant typed context is missing");
+    }
+    final ParticipantMarketContextV1 participantContext;
+    try {
+      participantContext = ParticipantMarketContextTypedMappingV1.fromTyped(values.getContext());
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException("participant typed context is invalid", failure);
+    }
+    if (!contextPayload.equals(participantContext.canonicalPayload())) {
+      throw new IllegalStateException("participant typed context payload is inconsistent");
+    }
     String contextHash = requireHash(values.getContextHash(), "contextHash");
     if (!contextHash.equals(participantContext.contextHash())) {
       throw new IllegalStateException("participant context hash is inconsistent");
@@ -426,28 +435,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         throw new IllegalStateException("participant source signal view is inconsistent");
       }
     }
-  }
-
-  private static ParticipantMarketContextV1 decodeContextPayload(String payload) {
-    if (!payload.startsWith(CONTEXT_PAYLOAD_PREFIX)) {
-      throw new IllegalStateException("participant context payload prefix is inconsistent");
-    }
-    byte[] binary;
-    try {
-      binary = Base64.getDecoder().decode(payload.substring(CONTEXT_PAYLOAD_PREFIX.length()));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException("participant context payload is not valid base64", failure);
-    }
-    ParticipantMarketContextV1 context;
-    try {
-      context = ParticipantMarketContextBinaryCodecV1.decode(binary);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("participant context binary payload is invalid", failure);
-    }
-    if (!payload.equals(context.canonicalPayload())) {
-      throw new IllegalStateException("participant context payload is not canonical");
-    }
-    return context;
   }
 
   private static SxbParticipantMarketBootstrapSignalBatchRequestV1T toSignalBatch(

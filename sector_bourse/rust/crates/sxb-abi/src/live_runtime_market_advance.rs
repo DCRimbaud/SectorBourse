@@ -2329,22 +2329,16 @@ mod tests {
         let host_lanes = host_snapshot["result"]["market"]["lanes"]
             .as_array()
             .ok_or("host snapshot lanes are missing")?;
-        let host_context_bytes = host_lanes
+        let host_context = host_lanes
             .iter()
             .find(|lane| lane["instrumentId"] == "equity:aaa")
-            .and_then(|lane| lane.get("participantContextSnapshot"))
-            .and_then(Value::as_array)
-            .ok_or("host snapshot participant context snapshot is missing")?
-            .iter()
-            .map(|value| {
-                value
-                    .as_u64()
-                    .and_then(|byte| u8::try_from(byte).ok())
-                    .ok_or_else(|| "participant context snapshot byte is invalid".to_owned())
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let host_context =
-            sxb_market::decode_participant_market_context_v1_binary(&host_context_bytes)?;
+            .and_then(|lane| lane.get("participantContext"))
+            .ok_or("host snapshot participant context is missing")?;
+        assert_eq!(host_context["contextHash"], expected_hash.as_str());
+        let canonical_payload = host_context["canonicalPayload"]
+            .as_str()
+            .ok_or("host snapshot participant canonicalPayload is missing")?;
+        let host_context = sxb_market::decode_participant_market_context_v1(canonical_payload)?;
         assert_eq!(host_context.context_hash(), expected_hash.as_str());
         assert!(host_context.canonical_payload().starts_with("SXB-PMC-1:"));
 

@@ -358,6 +358,8 @@ mod _wire_generated_bindings {
         output.context_hash = Some(value_context_hash);
         let value_context_payload = source.context_payload.to_owned();
         output.context_payload = Some(value_context_payload);
+        let value_context = Box::new(crate::live_runtime_participant_market::encode_sxb_participant_market_context_view(source.context)?);
+        output.context = Some(value_context);
         Ok(output)
     }
 

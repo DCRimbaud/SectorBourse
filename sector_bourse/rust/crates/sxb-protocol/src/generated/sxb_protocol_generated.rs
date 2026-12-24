@@ -145613,6 +145613,3608 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbParticipantMarketContextOpenInputViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextOpenInputViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextOpenInputViewV1<'a> {
+            type Inner = SxbParticipantMarketContextOpenInputViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextOpenInputViewV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INPUT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_INSTRUMENT_SPEC_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SEED: ::flatbuffers::VOffsetT = 16;
+            pub const VT_CONFIG_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_PARTICIPANT_POLICY_VERSION: ::flatbuffers::VOffsetT = 20;
+            pub const VT_INSTRUMENT_STATE_VERSION: ::flatbuffers::VOffsetT = 22;
+            pub const VT_PARTICIPANT_STATE_HASH: ::flatbuffers::VOffsetT = 24;
+            pub const VT_PREVIOUS_DAY_SUMMARY_HASH: ::flatbuffers::VOffsetT = 26;
+            pub const VT_MARKET_OPEN_BASE_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 28;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 30;
+            pub const VT_RETAIL_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 32;
+            pub const VT_INSTITUTION_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 34;
+            pub const VT_FACTION_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_RETAIL_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 38;
+            pub const VT_INSTITUTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 40;
+            pub const VT_FACTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 42;
+            pub const VT_EXTERNAL_FLOW_PRESSURE_BPS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_ATTENTION_PPM: ::flatbuffers::VOffsetT = 46;
+            pub const VT_LIQUIDITY_STRESS_PPM: ::flatbuffers::VOffsetT = 48;
+            pub const VT_BORROW_SUPPLY_HINT_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_DATA_QUALITY: ::flatbuffers::VOffsetT = 52;
+            pub const VT_INPUT_HASH: ::flatbuffers::VOffsetT = 54;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextOpenInputViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextOpenInputViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextOpenInputViewV1Builder::new(_fbb);
+                builder.add_borrow_supply_hint_units(args.borrow_supply_hint_units);
+                builder.add_liquidity_stress_ppm(args.liquidity_stress_ppm);
+                builder.add_attention_ppm(args.attention_ppm);
+                builder.add_external_flow_pressure_bps(args.external_flow_pressure_bps);
+                builder.add_faction_participation_ppm(args.faction_participation_ppm);
+                builder.add_institution_participation_ppm(args.institution_participation_ppm);
+                builder.add_retail_participation_ppm(args.retail_participation_ppm);
+                builder.add_faction_activity_delta_ppm(args.faction_activity_delta_ppm);
+                builder.add_institution_activity_delta_ppm(args.institution_activity_delta_ppm);
+                builder.add_retail_activity_delta_ppm(args.retail_activity_delta_ppm);
+                builder.add_instrument_state_version(args.instrument_state_version);
+                builder.add_participant_policy_version(args.participant_policy_version);
+                builder.add_seed(args.seed);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.input_hash { builder.add_input_hash(x); }
+                if let Some(x) = args.data_quality { builder.add_data_quality(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                if let Some(x) = args.market_open_base_snapshot_hash { builder.add_market_open_base_snapshot_hash(x); }
+                if let Some(x) = args.previous_day_summary_hash { builder.add_previous_day_summary_hash(x); }
+                if let Some(x) = args.participant_state_hash { builder.add_participant_state_hash(x); }
+                if let Some(x) = args.config_hash { builder.add_config_hash(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_spec_hash { builder.add_instrument_spec_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.input_id { builder.add_input_id(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextOpenInputViewV1T {
+                let schema_version = self.schema_version();
+                let input_id = self.input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let seed = self.seed();
+                let config_hash = self.config_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version();
+                let instrument_state_version = self.instrument_state_version();
+                let participant_state_hash = self.participant_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let previous_day_summary_hash = self.previous_day_summary_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_open_base_snapshot_hash = self.market_open_base_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let retail_activity_delta_ppm = self.retail_activity_delta_ppm();
+                let institution_activity_delta_ppm = self.institution_activity_delta_ppm();
+                let faction_activity_delta_ppm = self.faction_activity_delta_ppm();
+                let retail_participation_ppm = self.retail_participation_ppm();
+                let institution_participation_ppm = self.institution_participation_ppm();
+                let faction_participation_ppm = self.faction_participation_ppm();
+                let external_flow_pressure_bps = self.external_flow_pressure_bps();
+                let attention_ppm = self.attention_ppm();
+                let liquidity_stress_ppm = self.liquidity_stress_ppm();
+                let borrow_supply_hint_units = self.borrow_supply_hint_units();
+                let data_quality = self.data_quality().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let input_hash = self.input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextOpenInputViewV1T {
+                    schema_version,
+                    input_id,
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    previous_day_summary_hash,
+                    market_open_base_snapshot_hash,
+                    canonical_encoding_version,
+                    retail_activity_delta_ppm,
+                    institution_activity_delta_ppm,
+                    faction_activity_delta_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    external_flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    borrow_supply_hint_units,
+                    data_quality,
+                    input_hash,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextOpenInputViewV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_spec_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_SPEC_HASH, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn seed(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_SEED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn config_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_CONFIG_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_policy_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_PARTICIPANT_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_state_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn participant_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_PARTICIPANT_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn previous_day_summary_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_PREVIOUS_DAY_SUMMARY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn market_open_base_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextOpenInputViewV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_RETAIL_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTITUTION_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_FACTION_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_RETAIL_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTITUTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_FACTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn external_flow_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_EXTERNAL_FLOW_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn attention_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_ATTENTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_stress_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_LIQUIDITY_STRESS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn borrow_supply_hint_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_BORROW_SUPPLY_HINT_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn data_quality(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_DATA_QUALITY, None)}
+            }
+
+            #[inline]
+            pub fn input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextOpenInputViewV1::VT_INPUT_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextOpenInputViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_id", Self::VT_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_spec_hash", Self::VT_INSTRUMENT_SPEC_HASH, false)?
+                    .visit_field::<u64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("seed", Self::VT_SEED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("config_hash", Self::VT_CONFIG_HASH, false)?
+                    .visit_field::<u64>("participant_policy_version", Self::VT_PARTICIPANT_POLICY_VERSION, false)?
+                    .visit_field::<u64>("instrument_state_version", Self::VT_INSTRUMENT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_state_hash", Self::VT_PARTICIPANT_STATE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("previous_day_summary_hash", Self::VT_PREVIOUS_DAY_SUMMARY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_open_base_snapshot_hash", Self::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<i64>("retail_activity_delta_ppm", Self::VT_RETAIL_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("institution_activity_delta_ppm", Self::VT_INSTITUTION_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("faction_activity_delta_ppm", Self::VT_FACTION_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("retail_participation_ppm", Self::VT_RETAIL_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("institution_participation_ppm", Self::VT_INSTITUTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("faction_participation_ppm", Self::VT_FACTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("external_flow_pressure_bps", Self::VT_EXTERNAL_FLOW_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("attention_ppm", Self::VT_ATTENTION_PPM, false)?
+                    .visit_field::<i64>("liquidity_stress_ppm", Self::VT_LIQUIDITY_STRESS_PPM, false)?
+                    .visit_field::<i64>("borrow_supply_hint_units", Self::VT_BORROW_SUPPLY_HINT_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("data_quality", Self::VT_DATA_QUALITY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_hash", Self::VT_INPUT_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextOpenInputViewV1Args<'a> {
+            pub schema_version: u32,
+            pub input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_spec_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: u64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub seed: i64,
+            pub config_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_policy_version: u64,
+            pub instrument_state_version: u64,
+            pub participant_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub previous_day_summary_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_open_base_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub canonical_encoding_version: u32,
+            pub retail_activity_delta_ppm: i64,
+            pub institution_activity_delta_ppm: i64,
+            pub faction_activity_delta_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub external_flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub data_quality: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextOpenInputViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextOpenInputViewV1Args {
+                    schema_version: 0,
+                    input_id: None,
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    previous_day_summary_hash: None,
+                    market_open_base_snapshot_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_activity_delta_ppm: 0,
+                    institution_activity_delta_ppm: 0,
+                    faction_activity_delta_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    external_flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    data_quality: None,
+                    input_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextOpenInputViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextOpenInputViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextOpenInputViewV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_input_id(&mut self, input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_INPUT_ID, input_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_spec_hash(&mut self, instrument_spec_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_SPEC_HASH, instrument_spec_hash);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_seed(&mut self, seed: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_SEED, seed, 0);
+            }
+
+            #[inline]
+            pub fn add_config_hash(&mut self, config_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_CONFIG_HASH, config_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_policy_version(&mut self, participant_policy_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_PARTICIPANT_POLICY_VERSION, participant_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_state_version(&mut self, instrument_state_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTRUMENT_STATE_VERSION, instrument_state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_participant_state_hash(&mut self, participant_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_PARTICIPANT_STATE_HASH, participant_state_hash);
+            }
+
+            #[inline]
+            pub fn add_previous_day_summary_hash(&mut self, previous_day_summary_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_PREVIOUS_DAY_SUMMARY_HASH, previous_day_summary_hash);
+            }
+
+            #[inline]
+            pub fn add_market_open_base_snapshot_hash(&mut self, market_open_base_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, market_open_base_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextOpenInputViewV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_activity_delta_ppm(&mut self, retail_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_RETAIL_ACTIVITY_DELTA_PPM, retail_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_activity_delta_ppm(&mut self, institution_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTITUTION_ACTIVITY_DELTA_PPM, institution_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_activity_delta_ppm(&mut self, faction_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_FACTION_ACTIVITY_DELTA_PPM, faction_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_participation_ppm(&mut self, retail_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_RETAIL_PARTICIPATION_PPM, retail_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_participation_ppm(&mut self, institution_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_INSTITUTION_PARTICIPATION_PPM, institution_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_participation_ppm(&mut self, faction_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_FACTION_PARTICIPATION_PPM, faction_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_external_flow_pressure_bps(&mut self, external_flow_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_EXTERNAL_FLOW_PRESSURE_BPS, external_flow_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_attention_ppm(&mut self, attention_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_ATTENTION_PPM, attention_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_stress_ppm(&mut self, liquidity_stress_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_LIQUIDITY_STRESS_PPM, liquidity_stress_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_borrow_supply_hint_units(&mut self, borrow_supply_hint_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextOpenInputViewV1::VT_BORROW_SUPPLY_HINT_UNITS, borrow_supply_hint_units, 0);
+            }
+
+            #[inline]
+            pub fn add_data_quality(&mut self, data_quality: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_DATA_QUALITY, data_quality);
+            }
+
+            #[inline]
+            pub fn add_input_hash(&mut self, input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextOpenInputViewV1::VT_INPUT_HASH, input_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextOpenInputViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextOpenInputViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextOpenInputViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextOpenInputViewV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("input_id", &self.input_id());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("instrument_spec_hash", &self.instrument_spec_hash());
+                ds.field("day_id", &self.day_id());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("seed", &self.seed());
+                ds.field("config_hash", &self.config_hash());
+                ds.field("participant_policy_version", &self.participant_policy_version());
+                ds.field("instrument_state_version", &self.instrument_state_version());
+                ds.field("participant_state_hash", &self.participant_state_hash());
+                ds.field("previous_day_summary_hash", &self.previous_day_summary_hash());
+                ds.field("market_open_base_snapshot_hash", &self.market_open_base_snapshot_hash());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("retail_activity_delta_ppm", &self.retail_activity_delta_ppm());
+                ds.field("institution_activity_delta_ppm", &self.institution_activity_delta_ppm());
+                ds.field("faction_activity_delta_ppm", &self.faction_activity_delta_ppm());
+                ds.field("retail_participation_ppm", &self.retail_participation_ppm());
+                ds.field("institution_participation_ppm", &self.institution_participation_ppm());
+                ds.field("faction_participation_ppm", &self.faction_participation_ppm());
+                ds.field("external_flow_pressure_bps", &self.external_flow_pressure_bps());
+                ds.field("attention_ppm", &self.attention_ppm());
+                ds.field("liquidity_stress_ppm", &self.liquidity_stress_ppm());
+                ds.field("borrow_supply_hint_units", &self.borrow_supply_hint_units());
+                ds.field("data_quality", &self.data_quality());
+                ds.field("input_hash", &self.input_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextOpenInputViewV1T {
+            pub schema_version: u32,
+            pub input_id: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub instrument_spec_hash: Option<alloc::string::String>,
+            pub day_id: u64,
+            pub generation_id: Option<alloc::string::String>,
+            pub seed: i64,
+            pub config_hash: Option<alloc::string::String>,
+            pub participant_policy_version: u64,
+            pub instrument_state_version: u64,
+            pub participant_state_hash: Option<alloc::string::String>,
+            pub previous_day_summary_hash: Option<alloc::string::String>,
+            pub market_open_base_snapshot_hash: Option<alloc::string::String>,
+            pub canonical_encoding_version: u32,
+            pub retail_activity_delta_ppm: i64,
+            pub institution_activity_delta_ppm: i64,
+            pub faction_activity_delta_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub external_flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub data_quality: Option<alloc::string::String>,
+            pub input_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextOpenInputViewV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    input_id: None,
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    previous_day_summary_hash: None,
+                    market_open_base_snapshot_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_activity_delta_ppm: 0,
+                    institution_activity_delta_ppm: 0,
+                    faction_activity_delta_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    external_flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    data_quality: None,
+                    input_hash: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextOpenInputViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1<'b>> {
+                let schema_version = self.schema_version;
+                let input_id = self.input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let seed = self.seed;
+                let config_hash = self.config_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version;
+                let instrument_state_version = self.instrument_state_version;
+                let participant_state_hash = self.participant_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let previous_day_summary_hash = self.previous_day_summary_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_open_base_snapshot_hash = self.market_open_base_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let retail_activity_delta_ppm = self.retail_activity_delta_ppm;
+                let institution_activity_delta_ppm = self.institution_activity_delta_ppm;
+                let faction_activity_delta_ppm = self.faction_activity_delta_ppm;
+                let retail_participation_ppm = self.retail_participation_ppm;
+                let institution_participation_ppm = self.institution_participation_ppm;
+                let faction_participation_ppm = self.faction_participation_ppm;
+                let external_flow_pressure_bps = self.external_flow_pressure_bps;
+                let attention_ppm = self.attention_ppm;
+                let liquidity_stress_ppm = self.liquidity_stress_ppm;
+                let borrow_supply_hint_units = self.borrow_supply_hint_units;
+                let data_quality = self.data_quality.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let input_hash = self.input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextOpenInputViewV1::create(_fbb, &SxbParticipantMarketContextOpenInputViewV1Args{
+                    schema_version,
+                    input_id,
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    previous_day_summary_hash,
+                    market_open_base_snapshot_hash,
+                    canonical_encoding_version,
+                    retail_activity_delta_ppm,
+                    institution_activity_delta_ppm,
+                    faction_activity_delta_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    external_flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    borrow_supply_hint_units,
+                    data_quality,
+                    input_hash,
+                })
+            }
+        }
+
+        pub enum SxbParticipantMarketContextFlowStateViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextFlowStateViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextFlowStateViewV1<'a> {
+            type Inner = SxbParticipantMarketContextFlowStateViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextFlowStateViewV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 12;
+            pub const VT_PARTICIPANT_MODEL_VERSION: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SOURCE_GENERATION: ::flatbuffers::VOffsetT = 16;
+            pub const VT_RETAIL_ATTENTION_PPM: ::flatbuffers::VOffsetT = 18;
+            pub const VT_RETAIL_SENTIMENT_PPM: ::flatbuffers::VOffsetT = 20;
+            pub const VT_INSTITUTION_VALUATION_GAP_PPM: ::flatbuffers::VOffsetT = 22;
+            pub const VT_INSTITUTION_TARGET_EXPOSURE_PPM: ::flatbuffers::VOffsetT = 24;
+            pub const VT_INSTITUTION_REBALANCE_RATE_PPM: ::flatbuffers::VOffsetT = 26;
+            pub const VT_FACTION_BUDGET_UNITS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_FACTION_STRATEGIC_TARGET_PPM: ::flatbuffers::VOffsetT = 30;
+            pub const VT_FACTION_STRATEGIC_PRESSURE_BPS: ::flatbuffers::VOffsetT = 32;
+            pub const VT_EXTERNAL_SAVINGS_RATE_PPM: ::flatbuffers::VOffsetT = 34;
+            pub const VT_EXTERNAL_WITHDRAWAL_RATE_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_LAST_POLICY_HASH: ::flatbuffers::VOffsetT = 38;
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 40;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextFlowStateViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextFlowStateViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextFlowStateViewV1Builder::new(_fbb);
+                builder.add_external_withdrawal_rate_ppm(args.external_withdrawal_rate_ppm);
+                builder.add_external_savings_rate_ppm(args.external_savings_rate_ppm);
+                builder.add_faction_strategic_pressure_bps(args.faction_strategic_pressure_bps);
+                builder.add_faction_strategic_target_ppm(args.faction_strategic_target_ppm);
+                builder.add_faction_budget_units(args.faction_budget_units);
+                builder.add_institution_rebalance_rate_ppm(args.institution_rebalance_rate_ppm);
+                builder.add_institution_target_exposure_ppm(args.institution_target_exposure_ppm);
+                builder.add_institution_valuation_gap_ppm(args.institution_valuation_gap_ppm);
+                builder.add_retail_sentiment_ppm(args.retail_sentiment_ppm);
+                builder.add_retail_attention_ppm(args.retail_attention_ppm);
+                builder.add_state_version(args.state_version);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.state_hash { builder.add_state_hash(x); }
+                if let Some(x) = args.last_policy_hash { builder.add_last_policy_hash(x); }
+                if let Some(x) = args.source_generation { builder.add_source_generation(x); }
+                if let Some(x) = args.participant_model_version { builder.add_participant_model_version(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextFlowStateViewV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let state_version = self.state_version();
+                let participant_model_version = self.participant_model_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_generation = self.source_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let retail_attention_ppm = self.retail_attention_ppm();
+                let retail_sentiment_ppm = self.retail_sentiment_ppm();
+                let institution_valuation_gap_ppm = self.institution_valuation_gap_ppm();
+                let institution_target_exposure_ppm = self.institution_target_exposure_ppm();
+                let institution_rebalance_rate_ppm = self.institution_rebalance_rate_ppm();
+                let faction_budget_units = self.faction_budget_units();
+                let faction_strategic_target_ppm = self.faction_strategic_target_ppm();
+                let faction_strategic_pressure_bps = self.faction_strategic_pressure_bps();
+                let external_savings_rate_ppm = self.external_savings_rate_ppm();
+                let external_withdrawal_rate_ppm = self.external_withdrawal_rate_ppm();
+                let last_policy_hash = self.last_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let state_hash = self.state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextFlowStateViewV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    state_version,
+                    participant_model_version,
+                    source_generation,
+                    retail_attention_ppm,
+                    retail_sentiment_ppm,
+                    institution_valuation_gap_ppm,
+                    institution_target_exposure_ppm,
+                    institution_rebalance_rate_ppm,
+                    faction_budget_units,
+                    faction_strategic_target_ppm,
+                    faction_strategic_pressure_bps,
+                    external_savings_rate_ppm,
+                    external_withdrawal_rate_ppm,
+                    last_policy_hash,
+                    state_hash,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextFlowStateViewV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextFlowStateViewV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextFlowStateViewV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextFlowStateViewV1::VT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn participant_model_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowStateViewV1::VT_PARTICIPANT_MODEL_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn source_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowStateViewV1::VT_SOURCE_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn retail_attention_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_RETAIL_ATTENTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_sentiment_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_RETAIL_SENTIMENT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_valuation_gap_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_VALUATION_GAP_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_target_exposure_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_TARGET_EXPOSURE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_rebalance_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_REBALANCE_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_budget_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_BUDGET_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_strategic_target_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_STRATEGIC_TARGET_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_strategic_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_STRATEGIC_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn external_savings_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_EXTERNAL_SAVINGS_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn external_withdrawal_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_EXTERNAL_WITHDRAWAL_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowStateViewV1::VT_LAST_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowStateViewV1::VT_STATE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextFlowStateViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<u64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<u64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_model_version", Self::VT_PARTICIPANT_MODEL_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_generation", Self::VT_SOURCE_GENERATION, false)?
+                    .visit_field::<i64>("retail_attention_ppm", Self::VT_RETAIL_ATTENTION_PPM, false)?
+                    .visit_field::<i64>("retail_sentiment_ppm", Self::VT_RETAIL_SENTIMENT_PPM, false)?
+                    .visit_field::<i64>("institution_valuation_gap_ppm", Self::VT_INSTITUTION_VALUATION_GAP_PPM, false)?
+                    .visit_field::<i64>("institution_target_exposure_ppm", Self::VT_INSTITUTION_TARGET_EXPOSURE_PPM, false)?
+                    .visit_field::<i64>("institution_rebalance_rate_ppm", Self::VT_INSTITUTION_REBALANCE_RATE_PPM, false)?
+                    .visit_field::<i64>("faction_budget_units", Self::VT_FACTION_BUDGET_UNITS, false)?
+                    .visit_field::<i64>("faction_strategic_target_ppm", Self::VT_FACTION_STRATEGIC_TARGET_PPM, false)?
+                    .visit_field::<i64>("faction_strategic_pressure_bps", Self::VT_FACTION_STRATEGIC_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("external_savings_rate_ppm", Self::VT_EXTERNAL_SAVINGS_RATE_PPM, false)?
+                    .visit_field::<i64>("external_withdrawal_rate_ppm", Self::VT_EXTERNAL_WITHDRAWAL_RATE_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("last_policy_hash", Self::VT_LAST_POLICY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("state_hash", Self::VT_STATE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextFlowStateViewV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: u64,
+            pub state_version: u64,
+            pub participant_model_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub retail_attention_ppm: i64,
+            pub retail_sentiment_ppm: i64,
+            pub institution_valuation_gap_ppm: i64,
+            pub institution_target_exposure_ppm: i64,
+            pub institution_rebalance_rate_ppm: i64,
+            pub faction_budget_units: i64,
+            pub faction_strategic_target_ppm: i64,
+            pub faction_strategic_pressure_bps: i64,
+            pub external_savings_rate_ppm: i64,
+            pub external_withdrawal_rate_ppm: i64,
+            pub last_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextFlowStateViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextFlowStateViewV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    state_version: 0,
+                    participant_model_version: None,
+                    source_generation: None,
+                    retail_attention_ppm: 0,
+                    retail_sentiment_ppm: 0,
+                    institution_valuation_gap_ppm: 0,
+                    institution_target_exposure_ppm: 0,
+                    institution_rebalance_rate_ppm: 0,
+                    faction_budget_units: 0,
+                    faction_strategic_target_ppm: 0,
+                    faction_strategic_pressure_bps: 0,
+                    external_savings_rate_ppm: 0,
+                    external_withdrawal_rate_ppm: 0,
+                    last_policy_hash: None,
+                    state_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextFlowStateViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextFlowStateViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextFlowStateViewV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextFlowStateViewV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextFlowStateViewV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_state_version(&mut self, state_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextFlowStateViewV1::VT_STATE_VERSION, state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_participant_model_version(&mut self, participant_model_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowStateViewV1::VT_PARTICIPANT_MODEL_VERSION, participant_model_version);
+            }
+
+            #[inline]
+            pub fn add_source_generation(&mut self, source_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowStateViewV1::VT_SOURCE_GENERATION, source_generation);
+            }
+
+            #[inline]
+            pub fn add_retail_attention_ppm(&mut self, retail_attention_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_RETAIL_ATTENTION_PPM, retail_attention_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_sentiment_ppm(&mut self, retail_sentiment_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_RETAIL_SENTIMENT_PPM, retail_sentiment_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_valuation_gap_ppm(&mut self, institution_valuation_gap_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_VALUATION_GAP_PPM, institution_valuation_gap_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_target_exposure_ppm(&mut self, institution_target_exposure_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_TARGET_EXPOSURE_PPM, institution_target_exposure_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_rebalance_rate_ppm(&mut self, institution_rebalance_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_INSTITUTION_REBALANCE_RATE_PPM, institution_rebalance_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_budget_units(&mut self, faction_budget_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_BUDGET_UNITS, faction_budget_units, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_strategic_target_ppm(&mut self, faction_strategic_target_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_STRATEGIC_TARGET_PPM, faction_strategic_target_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_strategic_pressure_bps(&mut self, faction_strategic_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_FACTION_STRATEGIC_PRESSURE_BPS, faction_strategic_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_external_savings_rate_ppm(&mut self, external_savings_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_EXTERNAL_SAVINGS_RATE_PPM, external_savings_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_external_withdrawal_rate_ppm(&mut self, external_withdrawal_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowStateViewV1::VT_EXTERNAL_WITHDRAWAL_RATE_PPM, external_withdrawal_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_last_policy_hash(&mut self, last_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowStateViewV1::VT_LAST_POLICY_HASH, last_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_state_hash(&mut self, state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowStateViewV1::VT_STATE_HASH, state_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextFlowStateViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextFlowStateViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextFlowStateViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextFlowStateViewV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("day_id", &self.day_id());
+                ds.field("state_version", &self.state_version());
+                ds.field("participant_model_version", &self.participant_model_version());
+                ds.field("source_generation", &self.source_generation());
+                ds.field("retail_attention_ppm", &self.retail_attention_ppm());
+                ds.field("retail_sentiment_ppm", &self.retail_sentiment_ppm());
+                ds.field("institution_valuation_gap_ppm", &self.institution_valuation_gap_ppm());
+                ds.field("institution_target_exposure_ppm", &self.institution_target_exposure_ppm());
+                ds.field("institution_rebalance_rate_ppm", &self.institution_rebalance_rate_ppm());
+                ds.field("faction_budget_units", &self.faction_budget_units());
+                ds.field("faction_strategic_target_ppm", &self.faction_strategic_target_ppm());
+                ds.field("faction_strategic_pressure_bps", &self.faction_strategic_pressure_bps());
+                ds.field("external_savings_rate_ppm", &self.external_savings_rate_ppm());
+                ds.field("external_withdrawal_rate_ppm", &self.external_withdrawal_rate_ppm());
+                ds.field("last_policy_hash", &self.last_policy_hash());
+                ds.field("state_hash", &self.state_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextFlowStateViewV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub day_id: u64,
+            pub state_version: u64,
+            pub participant_model_version: Option<alloc::string::String>,
+            pub source_generation: Option<alloc::string::String>,
+            pub retail_attention_ppm: i64,
+            pub retail_sentiment_ppm: i64,
+            pub institution_valuation_gap_ppm: i64,
+            pub institution_target_exposure_ppm: i64,
+            pub institution_rebalance_rate_ppm: i64,
+            pub faction_budget_units: i64,
+            pub faction_strategic_target_ppm: i64,
+            pub faction_strategic_pressure_bps: i64,
+            pub external_savings_rate_ppm: i64,
+            pub external_withdrawal_rate_ppm: i64,
+            pub last_policy_hash: Option<alloc::string::String>,
+            pub state_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextFlowStateViewV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    state_version: 0,
+                    participant_model_version: None,
+                    source_generation: None,
+                    retail_attention_ppm: 0,
+                    retail_sentiment_ppm: 0,
+                    institution_valuation_gap_ppm: 0,
+                    institution_target_exposure_ppm: 0,
+                    institution_rebalance_rate_ppm: 0,
+                    faction_budget_units: 0,
+                    faction_strategic_target_ppm: 0,
+                    faction_strategic_pressure_bps: 0,
+                    external_savings_rate_ppm: 0,
+                    external_withdrawal_rate_ppm: 0,
+                    last_policy_hash: None,
+                    state_hash: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextFlowStateViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let state_version = self.state_version;
+                let participant_model_version = self.participant_model_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_generation = self.source_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let retail_attention_ppm = self.retail_attention_ppm;
+                let retail_sentiment_ppm = self.retail_sentiment_ppm;
+                let institution_valuation_gap_ppm = self.institution_valuation_gap_ppm;
+                let institution_target_exposure_ppm = self.institution_target_exposure_ppm;
+                let institution_rebalance_rate_ppm = self.institution_rebalance_rate_ppm;
+                let faction_budget_units = self.faction_budget_units;
+                let faction_strategic_target_ppm = self.faction_strategic_target_ppm;
+                let faction_strategic_pressure_bps = self.faction_strategic_pressure_bps;
+                let external_savings_rate_ppm = self.external_savings_rate_ppm;
+                let external_withdrawal_rate_ppm = self.external_withdrawal_rate_ppm;
+                let last_policy_hash = self.last_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let state_hash = self.state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextFlowStateViewV1::create(_fbb, &SxbParticipantMarketContextFlowStateViewV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    state_version,
+                    participant_model_version,
+                    source_generation,
+                    retail_attention_ppm,
+                    retail_sentiment_ppm,
+                    institution_valuation_gap_ppm,
+                    institution_target_exposure_ppm,
+                    institution_rebalance_rate_ppm,
+                    faction_budget_units,
+                    faction_strategic_target_ppm,
+                    faction_strategic_pressure_bps,
+                    external_savings_rate_ppm,
+                    external_withdrawal_rate_ppm,
+                    last_policy_hash,
+                    state_hash,
+                })
+            }
+        }
+
+        pub enum SxbParticipantMarketContextFlowPolicyViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextFlowPolicyViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextFlowPolicyViewV1<'a> {
+            type Inner = SxbParticipantMarketContextFlowPolicyViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextFlowPolicyViewV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PARTICIPANT_POLICY_VERSION: ::flatbuffers::VOffsetT = 8;
+            pub const VT_MODEL_VERSION: ::flatbuffers::VOffsetT = 10;
+            pub const VT_RETAIL_SENTIMENT_WEIGHT_PPM: ::flatbuffers::VOffsetT = 12;
+            pub const VT_INSTITUTION_REBALANCE_WEIGHT_PPM: ::flatbuffers::VOffsetT = 14;
+            pub const VT_FACTION_ACTIVATION_WEIGHT_PPM: ::flatbuffers::VOffsetT = 16;
+            pub const VT_RETAIL_PRESSURE_WEIGHT_BPS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_INSTITUTION_PRESSURE_WEIGHT_BPS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_FACTION_PRESSURE_WEIGHT_BPS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_PRESSURE_CAP_BPS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_BASE_LIQUIDITY_STRESS_PPM: ::flatbuffers::VOffsetT = 26;
+            pub const VT_RETAIL_STRESS_WEIGHT_PPM: ::flatbuffers::VOffsetT = 28;
+            pub const VT_INSTITUTION_STRESS_WEIGHT_PPM: ::flatbuffers::VOffsetT = 30;
+            pub const VT_FACTION_STRESS_WEIGHT_PPM: ::flatbuffers::VOffsetT = 32;
+            pub const VT_STRESS_CAP_PPM: ::flatbuffers::VOffsetT = 34;
+            pub const VT_INSTITUTION_REBALANCE_RATE_CAP_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_FACTION_BUDGET_CAP_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_EXTERNAL_FLOW_INFLUENCE_PPM: ::flatbuffers::VOffsetT = 40;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 42;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextFlowPolicyViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextFlowPolicyViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextFlowPolicyViewV1Builder::new(_fbb);
+                builder.add_external_flow_influence_ppm(args.external_flow_influence_ppm);
+                builder.add_faction_budget_cap_units(args.faction_budget_cap_units);
+                builder.add_institution_rebalance_rate_cap_ppm(args.institution_rebalance_rate_cap_ppm);
+                builder.add_stress_cap_ppm(args.stress_cap_ppm);
+                builder.add_faction_stress_weight_ppm(args.faction_stress_weight_ppm);
+                builder.add_institution_stress_weight_ppm(args.institution_stress_weight_ppm);
+                builder.add_retail_stress_weight_ppm(args.retail_stress_weight_ppm);
+                builder.add_base_liquidity_stress_ppm(args.base_liquidity_stress_ppm);
+                builder.add_pressure_cap_bps(args.pressure_cap_bps);
+                builder.add_faction_pressure_weight_bps(args.faction_pressure_weight_bps);
+                builder.add_institution_pressure_weight_bps(args.institution_pressure_weight_bps);
+                builder.add_retail_pressure_weight_bps(args.retail_pressure_weight_bps);
+                builder.add_faction_activation_weight_ppm(args.faction_activation_weight_ppm);
+                builder.add_institution_rebalance_weight_ppm(args.institution_rebalance_weight_ppm);
+                builder.add_retail_sentiment_weight_ppm(args.retail_sentiment_weight_ppm);
+                builder.add_participant_policy_version(args.participant_policy_version);
+                if let Some(x) = args.policy_hash { builder.add_policy_hash(x); }
+                if let Some(x) = args.model_version { builder.add_model_version(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextFlowPolicyViewV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let participant_policy_version = self.participant_policy_version();
+                let model_version = self.model_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let retail_sentiment_weight_ppm = self.retail_sentiment_weight_ppm();
+                let institution_rebalance_weight_ppm = self.institution_rebalance_weight_ppm();
+                let faction_activation_weight_ppm = self.faction_activation_weight_ppm();
+                let retail_pressure_weight_bps = self.retail_pressure_weight_bps();
+                let institution_pressure_weight_bps = self.institution_pressure_weight_bps();
+                let faction_pressure_weight_bps = self.faction_pressure_weight_bps();
+                let pressure_cap_bps = self.pressure_cap_bps();
+                let base_liquidity_stress_ppm = self.base_liquidity_stress_ppm();
+                let retail_stress_weight_ppm = self.retail_stress_weight_ppm();
+                let institution_stress_weight_ppm = self.institution_stress_weight_ppm();
+                let faction_stress_weight_ppm = self.faction_stress_weight_ppm();
+                let stress_cap_ppm = self.stress_cap_ppm();
+                let institution_rebalance_rate_cap_ppm = self.institution_rebalance_rate_cap_ppm();
+                let faction_budget_cap_units = self.faction_budget_cap_units();
+                let external_flow_influence_ppm = self.external_flow_influence_ppm();
+                let policy_hash = self.policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextFlowPolicyViewV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    participant_policy_version,
+                    model_version,
+                    retail_sentiment_weight_ppm,
+                    institution_rebalance_weight_ppm,
+                    faction_activation_weight_ppm,
+                    retail_pressure_weight_bps,
+                    institution_pressure_weight_bps,
+                    faction_pressure_weight_bps,
+                    pressure_cap_bps,
+                    base_liquidity_stress_ppm,
+                    retail_stress_weight_ppm,
+                    institution_stress_weight_ppm,
+                    faction_stress_weight_ppm,
+                    stress_cap_ppm,
+                    institution_rebalance_rate_cap_ppm,
+                    faction_budget_cap_units,
+                    external_flow_influence_ppm,
+                    policy_hash,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextFlowPolicyViewV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextFlowPolicyViewV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn participant_policy_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_PARTICIPANT_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn model_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowPolicyViewV1::VT_MODEL_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn retail_sentiment_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_SENTIMENT_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_rebalance_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_REBALANCE_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_activation_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_ACTIVATION_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_pressure_weight_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_PRESSURE_WEIGHT_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_pressure_weight_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_PRESSURE_WEIGHT_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_pressure_weight_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_PRESSURE_WEIGHT_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn pressure_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_PRESSURE_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn base_liquidity_stress_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_BASE_LIQUIDITY_STRESS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_stress_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_STRESS_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_stress_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_STRESS_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_stress_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_STRESS_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn stress_cap_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_STRESS_CAP_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_rebalance_rate_cap_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_REBALANCE_RATE_CAP_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_budget_cap_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_BUDGET_CAP_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn external_flow_influence_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_EXTERNAL_FLOW_INFLUENCE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextFlowPolicyViewV1::VT_POLICY_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextFlowPolicyViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<u64>("participant_policy_version", Self::VT_PARTICIPANT_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("model_version", Self::VT_MODEL_VERSION, false)?
+                    .visit_field::<i64>("retail_sentiment_weight_ppm", Self::VT_RETAIL_SENTIMENT_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("institution_rebalance_weight_ppm", Self::VT_INSTITUTION_REBALANCE_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("faction_activation_weight_ppm", Self::VT_FACTION_ACTIVATION_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("retail_pressure_weight_bps", Self::VT_RETAIL_PRESSURE_WEIGHT_BPS, false)?
+                    .visit_field::<i64>("institution_pressure_weight_bps", Self::VT_INSTITUTION_PRESSURE_WEIGHT_BPS, false)?
+                    .visit_field::<i64>("faction_pressure_weight_bps", Self::VT_FACTION_PRESSURE_WEIGHT_BPS, false)?
+                    .visit_field::<i64>("pressure_cap_bps", Self::VT_PRESSURE_CAP_BPS, false)?
+                    .visit_field::<i64>("base_liquidity_stress_ppm", Self::VT_BASE_LIQUIDITY_STRESS_PPM, false)?
+                    .visit_field::<i64>("retail_stress_weight_ppm", Self::VT_RETAIL_STRESS_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("institution_stress_weight_ppm", Self::VT_INSTITUTION_STRESS_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("faction_stress_weight_ppm", Self::VT_FACTION_STRESS_WEIGHT_PPM, false)?
+                    .visit_field::<i64>("stress_cap_ppm", Self::VT_STRESS_CAP_PPM, false)?
+                    .visit_field::<i64>("institution_rebalance_rate_cap_ppm", Self::VT_INSTITUTION_REBALANCE_RATE_CAP_PPM, false)?
+                    .visit_field::<i64>("faction_budget_cap_units", Self::VT_FACTION_BUDGET_CAP_UNITS, false)?
+                    .visit_field::<i64>("external_flow_influence_ppm", Self::VT_EXTERNAL_FLOW_INFLUENCE_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_hash", Self::VT_POLICY_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextFlowPolicyViewV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub participant_policy_version: u64,
+            pub model_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub retail_sentiment_weight_ppm: i64,
+            pub institution_rebalance_weight_ppm: i64,
+            pub faction_activation_weight_ppm: i64,
+            pub retail_pressure_weight_bps: i64,
+            pub institution_pressure_weight_bps: i64,
+            pub faction_pressure_weight_bps: i64,
+            pub pressure_cap_bps: i64,
+            pub base_liquidity_stress_ppm: i64,
+            pub retail_stress_weight_ppm: i64,
+            pub institution_stress_weight_ppm: i64,
+            pub faction_stress_weight_ppm: i64,
+            pub stress_cap_ppm: i64,
+            pub institution_rebalance_rate_cap_ppm: i64,
+            pub faction_budget_cap_units: i64,
+            pub external_flow_influence_ppm: i64,
+            pub policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextFlowPolicyViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextFlowPolicyViewV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    participant_policy_version: 0,
+                    model_version: None,
+                    retail_sentiment_weight_ppm: 0,
+                    institution_rebalance_weight_ppm: 0,
+                    faction_activation_weight_ppm: 0,
+                    retail_pressure_weight_bps: 0,
+                    institution_pressure_weight_bps: 0,
+                    faction_pressure_weight_bps: 0,
+                    pressure_cap_bps: 0,
+                    base_liquidity_stress_ppm: 0,
+                    retail_stress_weight_ppm: 0,
+                    institution_stress_weight_ppm: 0,
+                    faction_stress_weight_ppm: 0,
+                    stress_cap_ppm: 0,
+                    institution_rebalance_rate_cap_ppm: 0,
+                    faction_budget_cap_units: 0,
+                    external_flow_influence_ppm: 0,
+                    policy_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextFlowPolicyViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextFlowPolicyViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextFlowPolicyViewV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextFlowPolicyViewV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_participant_policy_version(&mut self, participant_policy_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_PARTICIPANT_POLICY_VERSION, participant_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_model_version(&mut self, model_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowPolicyViewV1::VT_MODEL_VERSION, model_version);
+            }
+
+            #[inline]
+            pub fn add_retail_sentiment_weight_ppm(&mut self, retail_sentiment_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_SENTIMENT_WEIGHT_PPM, retail_sentiment_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_rebalance_weight_ppm(&mut self, institution_rebalance_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_REBALANCE_WEIGHT_PPM, institution_rebalance_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_activation_weight_ppm(&mut self, faction_activation_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_ACTIVATION_WEIGHT_PPM, faction_activation_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_pressure_weight_bps(&mut self, retail_pressure_weight_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_PRESSURE_WEIGHT_BPS, retail_pressure_weight_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_pressure_weight_bps(&mut self, institution_pressure_weight_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_PRESSURE_WEIGHT_BPS, institution_pressure_weight_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_pressure_weight_bps(&mut self, faction_pressure_weight_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_PRESSURE_WEIGHT_BPS, faction_pressure_weight_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_pressure_cap_bps(&mut self, pressure_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_PRESSURE_CAP_BPS, pressure_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_base_liquidity_stress_ppm(&mut self, base_liquidity_stress_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_BASE_LIQUIDITY_STRESS_PPM, base_liquidity_stress_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_stress_weight_ppm(&mut self, retail_stress_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_RETAIL_STRESS_WEIGHT_PPM, retail_stress_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_stress_weight_ppm(&mut self, institution_stress_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_STRESS_WEIGHT_PPM, institution_stress_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_stress_weight_ppm(&mut self, faction_stress_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_STRESS_WEIGHT_PPM, faction_stress_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_stress_cap_ppm(&mut self, stress_cap_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_STRESS_CAP_PPM, stress_cap_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_rebalance_rate_cap_ppm(&mut self, institution_rebalance_rate_cap_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_INSTITUTION_REBALANCE_RATE_CAP_PPM, institution_rebalance_rate_cap_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_budget_cap_units(&mut self, faction_budget_cap_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_FACTION_BUDGET_CAP_UNITS, faction_budget_cap_units, 0);
+            }
+
+            #[inline]
+            pub fn add_external_flow_influence_ppm(&mut self, external_flow_influence_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextFlowPolicyViewV1::VT_EXTERNAL_FLOW_INFLUENCE_PPM, external_flow_influence_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_policy_hash(&mut self, policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextFlowPolicyViewV1::VT_POLICY_HASH, policy_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextFlowPolicyViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextFlowPolicyViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextFlowPolicyViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextFlowPolicyViewV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("participant_policy_version", &self.participant_policy_version());
+                ds.field("model_version", &self.model_version());
+                ds.field("retail_sentiment_weight_ppm", &self.retail_sentiment_weight_ppm());
+                ds.field("institution_rebalance_weight_ppm", &self.institution_rebalance_weight_ppm());
+                ds.field("faction_activation_weight_ppm", &self.faction_activation_weight_ppm());
+                ds.field("retail_pressure_weight_bps", &self.retail_pressure_weight_bps());
+                ds.field("institution_pressure_weight_bps", &self.institution_pressure_weight_bps());
+                ds.field("faction_pressure_weight_bps", &self.faction_pressure_weight_bps());
+                ds.field("pressure_cap_bps", &self.pressure_cap_bps());
+                ds.field("base_liquidity_stress_ppm", &self.base_liquidity_stress_ppm());
+                ds.field("retail_stress_weight_ppm", &self.retail_stress_weight_ppm());
+                ds.field("institution_stress_weight_ppm", &self.institution_stress_weight_ppm());
+                ds.field("faction_stress_weight_ppm", &self.faction_stress_weight_ppm());
+                ds.field("stress_cap_ppm", &self.stress_cap_ppm());
+                ds.field("institution_rebalance_rate_cap_ppm", &self.institution_rebalance_rate_cap_ppm());
+                ds.field("faction_budget_cap_units", &self.faction_budget_cap_units());
+                ds.field("external_flow_influence_ppm", &self.external_flow_influence_ppm());
+                ds.field("policy_hash", &self.policy_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextFlowPolicyViewV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub participant_policy_version: u64,
+            pub model_version: Option<alloc::string::String>,
+            pub retail_sentiment_weight_ppm: i64,
+            pub institution_rebalance_weight_ppm: i64,
+            pub faction_activation_weight_ppm: i64,
+            pub retail_pressure_weight_bps: i64,
+            pub institution_pressure_weight_bps: i64,
+            pub faction_pressure_weight_bps: i64,
+            pub pressure_cap_bps: i64,
+            pub base_liquidity_stress_ppm: i64,
+            pub retail_stress_weight_ppm: i64,
+            pub institution_stress_weight_ppm: i64,
+            pub faction_stress_weight_ppm: i64,
+            pub stress_cap_ppm: i64,
+            pub institution_rebalance_rate_cap_ppm: i64,
+            pub faction_budget_cap_units: i64,
+            pub external_flow_influence_ppm: i64,
+            pub policy_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextFlowPolicyViewV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    participant_policy_version: 0,
+                    model_version: None,
+                    retail_sentiment_weight_ppm: 0,
+                    institution_rebalance_weight_ppm: 0,
+                    faction_activation_weight_ppm: 0,
+                    retail_pressure_weight_bps: 0,
+                    institution_pressure_weight_bps: 0,
+                    faction_pressure_weight_bps: 0,
+                    pressure_cap_bps: 0,
+                    base_liquidity_stress_ppm: 0,
+                    retail_stress_weight_ppm: 0,
+                    institution_stress_weight_ppm: 0,
+                    faction_stress_weight_ppm: 0,
+                    stress_cap_ppm: 0,
+                    institution_rebalance_rate_cap_ppm: 0,
+                    faction_budget_cap_units: 0,
+                    external_flow_influence_ppm: 0,
+                    policy_hash: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextFlowPolicyViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let participant_policy_version = self.participant_policy_version;
+                let model_version = self.model_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let retail_sentiment_weight_ppm = self.retail_sentiment_weight_ppm;
+                let institution_rebalance_weight_ppm = self.institution_rebalance_weight_ppm;
+                let faction_activation_weight_ppm = self.faction_activation_weight_ppm;
+                let retail_pressure_weight_bps = self.retail_pressure_weight_bps;
+                let institution_pressure_weight_bps = self.institution_pressure_weight_bps;
+                let faction_pressure_weight_bps = self.faction_pressure_weight_bps;
+                let pressure_cap_bps = self.pressure_cap_bps;
+                let base_liquidity_stress_ppm = self.base_liquidity_stress_ppm;
+                let retail_stress_weight_ppm = self.retail_stress_weight_ppm;
+                let institution_stress_weight_ppm = self.institution_stress_weight_ppm;
+                let faction_stress_weight_ppm = self.faction_stress_weight_ppm;
+                let stress_cap_ppm = self.stress_cap_ppm;
+                let institution_rebalance_rate_cap_ppm = self.institution_rebalance_rate_cap_ppm;
+                let faction_budget_cap_units = self.faction_budget_cap_units;
+                let external_flow_influence_ppm = self.external_flow_influence_ppm;
+                let policy_hash = self.policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextFlowPolicyViewV1::create(_fbb, &SxbParticipantMarketContextFlowPolicyViewV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    participant_policy_version,
+                    model_version,
+                    retail_sentiment_weight_ppm,
+                    institution_rebalance_weight_ppm,
+                    faction_activation_weight_ppm,
+                    retail_pressure_weight_bps,
+                    institution_pressure_weight_bps,
+                    faction_pressure_weight_bps,
+                    pressure_cap_bps,
+                    base_liquidity_stress_ppm,
+                    retail_stress_weight_ppm,
+                    institution_stress_weight_ppm,
+                    faction_stress_weight_ppm,
+                    stress_cap_ppm,
+                    institution_rebalance_rate_cap_ppm,
+                    faction_budget_cap_units,
+                    external_flow_influence_ppm,
+                    policy_hash,
+                })
+            }
+        }
+
+        pub enum SxbParticipantMarketContextConflictStateViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextConflictStateViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextConflictStateViewV1<'a> {
+            type Inner = SxbParticipantMarketContextConflictStateViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextConflictStateViewV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 12;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 14;
+            pub const VT_WAR_INTENSITY_PPM: ::flatbuffers::VOffsetT = 16;
+            pub const VT_EXPECTED_WAR_RISK_BPS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_WAR_ADAPTATION_PPM: ::flatbuffers::VOffsetT = 20;
+            pub const VT_WAR_FATIGUE_PPM: ::flatbuffers::VOffsetT = 22;
+            pub const VT_MATERIAL_DAMAGE_SURPRISE_BPS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_APPLIED_DAMAGE_SOURCE_HASHES: ::flatbuffers::VOffsetT = 26;
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 28;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextConflictStateViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextConflictStateViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextConflictStateViewV1Builder::new(_fbb);
+                builder.add_material_damage_surprise_bps(args.material_damage_surprise_bps);
+                builder.add_war_fatigue_ppm(args.war_fatigue_ppm);
+                builder.add_war_adaptation_ppm(args.war_adaptation_ppm);
+                builder.add_expected_war_risk_bps(args.expected_war_risk_bps);
+                builder.add_war_intensity_ppm(args.war_intensity_ppm);
+                builder.add_state_version(args.state_version);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.state_hash { builder.add_state_hash(x); }
+                if let Some(x) = args.applied_damage_source_hashes { builder.add_applied_damage_source_hashes(x); }
+                if let Some(x) = args.policy_hash { builder.add_policy_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextConflictStateViewV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let state_version = self.state_version();
+                let policy_hash = self.policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let war_intensity_ppm = self.war_intensity_ppm();
+                let expected_war_risk_bps = self.expected_war_risk_bps();
+                let war_adaptation_ppm = self.war_adaptation_ppm();
+                let war_fatigue_ppm = self.war_fatigue_ppm();
+                let material_damage_surprise_bps = self.material_damage_surprise_bps();
+                let applied_damage_source_hashes = self.applied_damage_source_hashes().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let state_hash = self.state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextConflictStateViewV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    state_version,
+                    policy_hash,
+                    war_intensity_ppm,
+                    expected_war_risk_bps,
+                    war_adaptation_ppm,
+                    war_fatigue_ppm,
+                    material_damage_surprise_bps,
+                    applied_damage_source_hashes,
+                    state_hash,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextConflictStateViewV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextConflictStateViewV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextConflictStateViewV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextConflictStateViewV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_version(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextConflictStateViewV1::VT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextConflictStateViewV1::VT_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn war_intensity_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_INTENSITY_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_war_risk_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_EXPECTED_WAR_RISK_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn war_adaptation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_ADAPTATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn war_fatigue_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_FATIGUE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn material_damage_surprise_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_MATERIAL_DAMAGE_SURPRISE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn applied_damage_source_hashes(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbParticipantMarketContextConflictStateViewV1::VT_APPLIED_DAMAGE_SOURCE_HASHES, None)}
+            }
+
+            #[inline]
+            pub fn state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextConflictStateViewV1::VT_STATE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextConflictStateViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<u64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<u64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_hash", Self::VT_POLICY_HASH, false)?
+                    .visit_field::<i64>("war_intensity_ppm", Self::VT_WAR_INTENSITY_PPM, false)?
+                    .visit_field::<i64>("expected_war_risk_bps", Self::VT_EXPECTED_WAR_RISK_BPS, false)?
+                    .visit_field::<i64>("war_adaptation_ppm", Self::VT_WAR_ADAPTATION_PPM, false)?
+                    .visit_field::<i64>("war_fatigue_ppm", Self::VT_WAR_FATIGUE_PPM, false)?
+                    .visit_field::<i64>("material_damage_surprise_bps", Self::VT_MATERIAL_DAMAGE_SURPRISE_BPS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("applied_damage_source_hashes", Self::VT_APPLIED_DAMAGE_SOURCE_HASHES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("state_hash", Self::VT_STATE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextConflictStateViewV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: u64,
+            pub state_version: u64,
+            pub policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub war_intensity_ppm: i64,
+            pub expected_war_risk_bps: i64,
+            pub war_adaptation_ppm: i64,
+            pub war_fatigue_ppm: i64,
+            pub material_damage_surprise_bps: i64,
+            pub applied_damage_source_hashes: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextConflictStateViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextConflictStateViewV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    state_version: 0,
+                    policy_hash: None,
+                    war_intensity_ppm: 0,
+                    expected_war_risk_bps: 0,
+                    war_adaptation_ppm: 0,
+                    war_fatigue_ppm: 0,
+                    material_damage_surprise_bps: 0,
+                    applied_damage_source_hashes: None,
+                    state_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextConflictStateViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextConflictStateViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextConflictStateViewV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextConflictStateViewV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextConflictStateViewV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextConflictStateViewV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_state_version(&mut self, state_version: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextConflictStateViewV1::VT_STATE_VERSION, state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_policy_hash(&mut self, policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextConflictStateViewV1::VT_POLICY_HASH, policy_hash);
+            }
+
+            #[inline]
+            pub fn add_war_intensity_ppm(&mut self, war_intensity_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_INTENSITY_PPM, war_intensity_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_war_risk_bps(&mut self, expected_war_risk_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_EXPECTED_WAR_RISK_BPS, expected_war_risk_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_war_adaptation_ppm(&mut self, war_adaptation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_ADAPTATION_PPM, war_adaptation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_war_fatigue_ppm(&mut self, war_fatigue_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_WAR_FATIGUE_PPM, war_fatigue_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_material_damage_surprise_bps(&mut self, material_damage_surprise_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextConflictStateViewV1::VT_MATERIAL_DAMAGE_SURPRISE_BPS, material_damage_surprise_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_applied_damage_source_hashes(&mut self, applied_damage_source_hashes: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextConflictStateViewV1::VT_APPLIED_DAMAGE_SOURCE_HASHES, applied_damage_source_hashes);
+            }
+
+            #[inline]
+            pub fn add_state_hash(&mut self, state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextConflictStateViewV1::VT_STATE_HASH, state_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextConflictStateViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextConflictStateViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextConflictStateViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextConflictStateViewV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("day_id", &self.day_id());
+                ds.field("state_version", &self.state_version());
+                ds.field("policy_hash", &self.policy_hash());
+                ds.field("war_intensity_ppm", &self.war_intensity_ppm());
+                ds.field("expected_war_risk_bps", &self.expected_war_risk_bps());
+                ds.field("war_adaptation_ppm", &self.war_adaptation_ppm());
+                ds.field("war_fatigue_ppm", &self.war_fatigue_ppm());
+                ds.field("material_damage_surprise_bps", &self.material_damage_surprise_bps());
+                ds.field("applied_damage_source_hashes", &self.applied_damage_source_hashes());
+                ds.field("state_hash", &self.state_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextConflictStateViewV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub day_id: u64,
+            pub state_version: u64,
+            pub policy_hash: Option<alloc::string::String>,
+            pub war_intensity_ppm: i64,
+            pub expected_war_risk_bps: i64,
+            pub war_adaptation_ppm: i64,
+            pub war_fatigue_ppm: i64,
+            pub material_damage_surprise_bps: i64,
+            pub applied_damage_source_hashes: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub state_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextConflictStateViewV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    state_version: 0,
+                    policy_hash: None,
+                    war_intensity_ppm: 0,
+                    expected_war_risk_bps: 0,
+                    war_adaptation_ppm: 0,
+                    war_fatigue_ppm: 0,
+                    material_damage_surprise_bps: 0,
+                    applied_damage_source_hashes: None,
+                    state_hash: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextConflictStateViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let state_version = self.state_version;
+                let policy_hash = self.policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let war_intensity_ppm = self.war_intensity_ppm;
+                let expected_war_risk_bps = self.expected_war_risk_bps;
+                let war_adaptation_ppm = self.war_adaptation_ppm;
+                let war_fatigue_ppm = self.war_fatigue_ppm;
+                let material_damage_surprise_bps = self.material_damage_surprise_bps;
+                let applied_damage_source_hashes = self.applied_damage_source_hashes.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let state_hash = self.state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextConflictStateViewV1::create(_fbb, &SxbParticipantMarketContextConflictStateViewV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    state_version,
+                    policy_hash,
+                    war_intensity_ppm,
+                    expected_war_risk_bps,
+                    war_adaptation_ppm,
+                    war_fatigue_ppm,
+                    material_damage_surprise_bps,
+                    applied_damage_source_hashes,
+                    state_hash,
+                })
+            }
+        }
+
+        pub enum SxbParticipantMarketContextSignalViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextSignalViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextSignalViewV1<'a> {
+            type Inner = SxbParticipantMarketContextSignalViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextSignalViewV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SOURCE_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_SOURCE_DAY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 16;
+            pub const VT_RELATED_COMMODITY_ID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_ATTENTION_DELTA_PPM: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_FACTION_ACTIVATION_PPM: ::flatbuffers::VOffsetT = 24;
+            pub const VT_LIQUIDITY_REDUCTION_PPM: ::flatbuffers::VOffsetT = 26;
+            pub const VT_SOURCE_WEIGHT_PPM: ::flatbuffers::VOffsetT = 28;
+            pub const VT_HAS_CAPACITY_LOSS_PPM: ::flatbuffers::VOffsetT = 30;
+            pub const VT_CAPACITY_LOSS_PPM: ::flatbuffers::VOffsetT = 32;
+            pub const VT_HAS_OUTPUT_LOSS_PPM: ::flatbuffers::VOffsetT = 34;
+            pub const VT_OUTPUT_LOSS_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_HAS_ROUTE_DISRUPTION_PPM: ::flatbuffers::VOffsetT = 38;
+            pub const VT_ROUTE_DISRUPTION_PPM: ::flatbuffers::VOffsetT = 40;
+            pub const VT_HAS_MARKET_ACCESS_LOSS_PPM: ::flatbuffers::VOffsetT = 42;
+            pub const VT_MARKET_ACCESS_LOSS_PPM: ::flatbuffers::VOffsetT = 44;
+            pub const VT_HAS_EXPECTED_DAMAGE_BPS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_EXPECTED_DAMAGE_BPS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_HAS_WAR_INTENSITY_PPM: ::flatbuffers::VOffsetT = 50;
+            pub const VT_WAR_INTENSITY_PPM: ::flatbuffers::VOffsetT = 52;
+            pub const VT_EXPIRES_AFTER_DAYS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 56;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextSignalViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextSignalViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextSignalViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextSignalViewV1Builder::new(_fbb);
+                builder.add_war_intensity_ppm(args.war_intensity_ppm);
+                builder.add_expected_damage_bps(args.expected_damage_bps);
+                builder.add_market_access_loss_ppm(args.market_access_loss_ppm);
+                builder.add_route_disruption_ppm(args.route_disruption_ppm);
+                builder.add_output_loss_ppm(args.output_loss_ppm);
+                builder.add_capacity_loss_ppm(args.capacity_loss_ppm);
+                builder.add_source_weight_ppm(args.source_weight_ppm);
+                builder.add_liquidity_reduction_ppm(args.liquidity_reduction_ppm);
+                builder.add_faction_activation_ppm(args.faction_activation_ppm);
+                builder.add_pressure_delta_bps(args.pressure_delta_bps);
+                builder.add_attention_delta_ppm(args.attention_delta_ppm);
+                builder.add_source_day(args.source_day);
+                if let Some(x) = args.source_hash { builder.add_source_hash(x); }
+                builder.add_expires_after_days(args.expires_after_days);
+                if let Some(x) = args.related_commodity_id { builder.add_related_commodity_id(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                if let Some(x) = args.source_id { builder.add_source_id(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_war_intensity_ppm(args.has_war_intensity_ppm);
+                builder.add_has_expected_damage_bps(args.has_expected_damage_bps);
+                builder.add_has_market_access_loss_ppm(args.has_market_access_loss_ppm);
+                builder.add_has_route_disruption_ppm(args.has_route_disruption_ppm);
+                builder.add_has_output_loss_ppm(args.has_output_loss_ppm);
+                builder.add_has_capacity_loss_ppm(args.has_capacity_loss_ppm);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextSignalViewV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_id = self.source_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_day = self.source_day();
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let related_commodity_id = self.related_commodity_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let attention_delta_ppm = self.attention_delta_ppm();
+                let pressure_delta_bps = self.pressure_delta_bps();
+                let faction_activation_ppm = self.faction_activation_ppm();
+                let liquidity_reduction_ppm = self.liquidity_reduction_ppm();
+                let source_weight_ppm = self.source_weight_ppm();
+                let has_capacity_loss_ppm = self.has_capacity_loss_ppm();
+                let capacity_loss_ppm = self.capacity_loss_ppm();
+                let has_output_loss_ppm = self.has_output_loss_ppm();
+                let output_loss_ppm = self.output_loss_ppm();
+                let has_route_disruption_ppm = self.has_route_disruption_ppm();
+                let route_disruption_ppm = self.route_disruption_ppm();
+                let has_market_access_loss_ppm = self.has_market_access_loss_ppm();
+                let market_access_loss_ppm = self.market_access_loss_ppm();
+                let has_expected_damage_bps = self.has_expected_damage_bps();
+                let expected_damage_bps = self.expected_damage_bps();
+                let has_war_intensity_ppm = self.has_war_intensity_ppm();
+                let war_intensity_ppm = self.war_intensity_ppm();
+                let expires_after_days = self.expires_after_days();
+                let source_hash = self.source_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextSignalViewV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    kind,
+                    source_id,
+                    source_day,
+                    market_id,
+                    faction_id,
+                    related_commodity_id,
+                    attention_delta_ppm,
+                    pressure_delta_bps,
+                    faction_activation_ppm,
+                    liquidity_reduction_ppm,
+                    source_weight_ppm,
+                    has_capacity_loss_ppm,
+                    capacity_loss_ppm,
+                    has_output_loss_ppm,
+                    output_loss_ppm,
+                    has_route_disruption_ppm,
+                    route_disruption_ppm,
+                    has_market_access_loss_ppm,
+                    market_access_loss_ppm,
+                    has_expected_damage_bps,
+                    expected_damage_bps,
+                    has_war_intensity_ppm,
+                    war_intensity_ppm,
+                    expires_after_days,
+                    source_hash,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextSignalViewV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbParticipantMarketContextSignalViewV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn source_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn related_commodity_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_RELATED_COMMODITY_ID, None)}
+            }
+
+            #[inline]
+            pub fn attention_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_ATTENTION_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn pressure_delta_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_PRESSURE_DELTA_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_activation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_FACTION_ACTIVATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_reduction_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_LIQUIDITY_REDUCTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn source_weight_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_WEIGHT_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_capacity_loss_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_CAPACITY_LOSS_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn capacity_loss_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_CAPACITY_LOSS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_output_loss_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_OUTPUT_LOSS_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn output_loss_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_OUTPUT_LOSS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_route_disruption_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_ROUTE_DISRUPTION_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn route_disruption_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_ROUTE_DISRUPTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_market_access_loss_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_MARKET_ACCESS_LOSS_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn market_access_loss_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_MARKET_ACCESS_LOSS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_expected_damage_bps(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_EXPECTED_DAMAGE_BPS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_damage_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_EXPECTED_DAMAGE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_war_intensity_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_WAR_INTENSITY_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn war_intensity_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_WAR_INTENSITY_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expires_after_days(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbParticipantMarketContextSignalViewV1::VT_EXPIRES_AFTER_DAYS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn source_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextSignalViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_id", Self::VT_SOURCE_ID, false)?
+                    .visit_field::<u64>("source_day", Self::VT_SOURCE_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("related_commodity_id", Self::VT_RELATED_COMMODITY_ID, false)?
+                    .visit_field::<i64>("attention_delta_ppm", Self::VT_ATTENTION_DELTA_PPM, false)?
+                    .visit_field::<i64>("pressure_delta_bps", Self::VT_PRESSURE_DELTA_BPS, false)?
+                    .visit_field::<i64>("faction_activation_ppm", Self::VT_FACTION_ACTIVATION_PPM, false)?
+                    .visit_field::<i64>("liquidity_reduction_ppm", Self::VT_LIQUIDITY_REDUCTION_PPM, false)?
+                    .visit_field::<i64>("source_weight_ppm", Self::VT_SOURCE_WEIGHT_PPM, false)?
+                    .visit_field::<bool>("has_capacity_loss_ppm", Self::VT_HAS_CAPACITY_LOSS_PPM, false)?
+                    .visit_field::<i64>("capacity_loss_ppm", Self::VT_CAPACITY_LOSS_PPM, false)?
+                    .visit_field::<bool>("has_output_loss_ppm", Self::VT_HAS_OUTPUT_LOSS_PPM, false)?
+                    .visit_field::<i64>("output_loss_ppm", Self::VT_OUTPUT_LOSS_PPM, false)?
+                    .visit_field::<bool>("has_route_disruption_ppm", Self::VT_HAS_ROUTE_DISRUPTION_PPM, false)?
+                    .visit_field::<i64>("route_disruption_ppm", Self::VT_ROUTE_DISRUPTION_PPM, false)?
+                    .visit_field::<bool>("has_market_access_loss_ppm", Self::VT_HAS_MARKET_ACCESS_LOSS_PPM, false)?
+                    .visit_field::<i64>("market_access_loss_ppm", Self::VT_MARKET_ACCESS_LOSS_PPM, false)?
+                    .visit_field::<bool>("has_expected_damage_bps", Self::VT_HAS_EXPECTED_DAMAGE_BPS, false)?
+                    .visit_field::<i64>("expected_damage_bps", Self::VT_EXPECTED_DAMAGE_BPS, false)?
+                    .visit_field::<bool>("has_war_intensity_ppm", Self::VT_HAS_WAR_INTENSITY_PPM, false)?
+                    .visit_field::<i64>("war_intensity_ppm", Self::VT_WAR_INTENSITY_PPM, false)?
+                    .visit_field::<i32>("expires_after_days", Self::VT_EXPIRES_AFTER_DAYS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextSignalViewV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_day: u64,
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub related_commodity_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub attention_delta_ppm: i64,
+            pub pressure_delta_bps: i64,
+            pub faction_activation_ppm: i64,
+            pub liquidity_reduction_ppm: i64,
+            pub source_weight_ppm: i64,
+            pub has_capacity_loss_ppm: bool,
+            pub capacity_loss_ppm: i64,
+            pub has_output_loss_ppm: bool,
+            pub output_loss_ppm: i64,
+            pub has_route_disruption_ppm: bool,
+            pub route_disruption_ppm: i64,
+            pub has_market_access_loss_ppm: bool,
+            pub market_access_loss_ppm: i64,
+            pub has_expected_damage_bps: bool,
+            pub expected_damage_bps: i64,
+            pub has_war_intensity_ppm: bool,
+            pub war_intensity_ppm: i64,
+            pub expires_after_days: i32,
+            pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextSignalViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextSignalViewV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    kind: None,
+                    source_id: None,
+                    source_day: 0,
+                    market_id: None,
+                    faction_id: None,
+                    related_commodity_id: None,
+                    attention_delta_ppm: 0,
+                    pressure_delta_bps: 0,
+                    faction_activation_ppm: 0,
+                    liquidity_reduction_ppm: 0,
+                    source_weight_ppm: 0,
+                    has_capacity_loss_ppm: false,
+                    capacity_loss_ppm: 0,
+                    has_output_loss_ppm: false,
+                    output_loss_ppm: 0,
+                    has_route_disruption_ppm: false,
+                    route_disruption_ppm: 0,
+                    has_market_access_loss_ppm: false,
+                    market_access_loss_ppm: 0,
+                    has_expected_damage_bps: false,
+                    expected_damage_bps: 0,
+                    has_war_intensity_ppm: false,
+                    war_intensity_ppm: 0,
+                    expires_after_days: 0,
+                    source_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextSignalViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextSignalViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextSignalViewV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbParticipantMarketContextSignalViewV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_source_id(&mut self, source_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_ID, source_id);
+            }
+
+            #[inline]
+            pub fn add_source_day(&mut self, source_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_DAY, source_day, 0);
+            }
+
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_related_commodity_id(&mut self, related_commodity_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_RELATED_COMMODITY_ID, related_commodity_id);
+            }
+
+            #[inline]
+            pub fn add_attention_delta_ppm(&mut self, attention_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_ATTENTION_DELTA_PPM, attention_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_pressure_delta_bps(&mut self, pressure_delta_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_PRESSURE_DELTA_BPS, pressure_delta_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_activation_ppm(&mut self, faction_activation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_FACTION_ACTIVATION_PPM, faction_activation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_reduction_ppm(&mut self, liquidity_reduction_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_LIQUIDITY_REDUCTION_PPM, liquidity_reduction_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_source_weight_ppm(&mut self, source_weight_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_WEIGHT_PPM, source_weight_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_capacity_loss_ppm(&mut self, has_capacity_loss_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_CAPACITY_LOSS_PPM, has_capacity_loss_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_capacity_loss_ppm(&mut self, capacity_loss_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_CAPACITY_LOSS_PPM, capacity_loss_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_output_loss_ppm(&mut self, has_output_loss_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_OUTPUT_LOSS_PPM, has_output_loss_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_output_loss_ppm(&mut self, output_loss_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_OUTPUT_LOSS_PPM, output_loss_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_route_disruption_ppm(&mut self, has_route_disruption_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_ROUTE_DISRUPTION_PPM, has_route_disruption_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_route_disruption_ppm(&mut self, route_disruption_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_ROUTE_DISRUPTION_PPM, route_disruption_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_market_access_loss_ppm(&mut self, has_market_access_loss_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_MARKET_ACCESS_LOSS_PPM, has_market_access_loss_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_market_access_loss_ppm(&mut self, market_access_loss_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_MARKET_ACCESS_LOSS_PPM, market_access_loss_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_expected_damage_bps(&mut self, has_expected_damage_bps: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_EXPECTED_DAMAGE_BPS, has_expected_damage_bps, false);
+            }
+
+            #[inline]
+            pub fn add_expected_damage_bps(&mut self, expected_damage_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_EXPECTED_DAMAGE_BPS, expected_damage_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_has_war_intensity_ppm(&mut self, has_war_intensity_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbParticipantMarketContextSignalViewV1::VT_HAS_WAR_INTENSITY_PPM, has_war_intensity_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_war_intensity_ppm(&mut self, war_intensity_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_WAR_INTENSITY_PPM, war_intensity_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_expires_after_days(&mut self, expires_after_days: i32) {
+                self.fbb_.push_slot::<i32>(SxbParticipantMarketContextSignalViewV1::VT_EXPIRES_AFTER_DAYS, expires_after_days, 0);
+            }
+
+            #[inline]
+            pub fn add_source_hash(&mut self, source_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_HASH, source_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextSignalViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextSignalViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextSignalViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextSignalViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextSignalViewV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("kind", &self.kind());
+                ds.field("source_id", &self.source_id());
+                ds.field("source_day", &self.source_day());
+                ds.field("market_id", &self.market_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("related_commodity_id", &self.related_commodity_id());
+                ds.field("attention_delta_ppm", &self.attention_delta_ppm());
+                ds.field("pressure_delta_bps", &self.pressure_delta_bps());
+                ds.field("faction_activation_ppm", &self.faction_activation_ppm());
+                ds.field("liquidity_reduction_ppm", &self.liquidity_reduction_ppm());
+                ds.field("source_weight_ppm", &self.source_weight_ppm());
+                ds.field("has_capacity_loss_ppm", &self.has_capacity_loss_ppm());
+                ds.field("capacity_loss_ppm", &self.capacity_loss_ppm());
+                ds.field("has_output_loss_ppm", &self.has_output_loss_ppm());
+                ds.field("output_loss_ppm", &self.output_loss_ppm());
+                ds.field("has_route_disruption_ppm", &self.has_route_disruption_ppm());
+                ds.field("route_disruption_ppm", &self.route_disruption_ppm());
+                ds.field("has_market_access_loss_ppm", &self.has_market_access_loss_ppm());
+                ds.field("market_access_loss_ppm", &self.market_access_loss_ppm());
+                ds.field("has_expected_damage_bps", &self.has_expected_damage_bps());
+                ds.field("expected_damage_bps", &self.expected_damage_bps());
+                ds.field("has_war_intensity_ppm", &self.has_war_intensity_ppm());
+                ds.field("war_intensity_ppm", &self.war_intensity_ppm());
+                ds.field("expires_after_days", &self.expires_after_days());
+                ds.field("source_hash", &self.source_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextSignalViewV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub kind: Option<alloc::string::String>,
+            pub source_id: Option<alloc::string::String>,
+            pub source_day: u64,
+            pub market_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub related_commodity_id: Option<alloc::string::String>,
+            pub attention_delta_ppm: i64,
+            pub pressure_delta_bps: i64,
+            pub faction_activation_ppm: i64,
+            pub liquidity_reduction_ppm: i64,
+            pub source_weight_ppm: i64,
+            pub has_capacity_loss_ppm: bool,
+            pub capacity_loss_ppm: i64,
+            pub has_output_loss_ppm: bool,
+            pub output_loss_ppm: i64,
+            pub has_route_disruption_ppm: bool,
+            pub route_disruption_ppm: i64,
+            pub has_market_access_loss_ppm: bool,
+            pub market_access_loss_ppm: i64,
+            pub has_expected_damage_bps: bool,
+            pub expected_damage_bps: i64,
+            pub has_war_intensity_ppm: bool,
+            pub war_intensity_ppm: i64,
+            pub expires_after_days: i32,
+            pub source_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextSignalViewV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    kind: None,
+                    source_id: None,
+                    source_day: 0,
+                    market_id: None,
+                    faction_id: None,
+                    related_commodity_id: None,
+                    attention_delta_ppm: 0,
+                    pressure_delta_bps: 0,
+                    faction_activation_ppm: 0,
+                    liquidity_reduction_ppm: 0,
+                    source_weight_ppm: 0,
+                    has_capacity_loss_ppm: false,
+                    capacity_loss_ppm: 0,
+                    has_output_loss_ppm: false,
+                    output_loss_ppm: 0,
+                    has_route_disruption_ppm: false,
+                    route_disruption_ppm: 0,
+                    has_market_access_loss_ppm: false,
+                    market_access_loss_ppm: 0,
+                    has_expected_damage_bps: false,
+                    expected_damage_bps: 0,
+                    has_war_intensity_ppm: false,
+                    war_intensity_ppm: 0,
+                    expires_after_days: 0,
+                    source_hash: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextSignalViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextSignalViewV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_id = self.source_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_day = self.source_day;
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let related_commodity_id = self.related_commodity_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let attention_delta_ppm = self.attention_delta_ppm;
+                let pressure_delta_bps = self.pressure_delta_bps;
+                let faction_activation_ppm = self.faction_activation_ppm;
+                let liquidity_reduction_ppm = self.liquidity_reduction_ppm;
+                let source_weight_ppm = self.source_weight_ppm;
+                let has_capacity_loss_ppm = self.has_capacity_loss_ppm;
+                let capacity_loss_ppm = self.capacity_loss_ppm;
+                let has_output_loss_ppm = self.has_output_loss_ppm;
+                let output_loss_ppm = self.output_loss_ppm;
+                let has_route_disruption_ppm = self.has_route_disruption_ppm;
+                let route_disruption_ppm = self.route_disruption_ppm;
+                let has_market_access_loss_ppm = self.has_market_access_loss_ppm;
+                let market_access_loss_ppm = self.market_access_loss_ppm;
+                let has_expected_damage_bps = self.has_expected_damage_bps;
+                let expected_damage_bps = self.expected_damage_bps;
+                let has_war_intensity_ppm = self.has_war_intensity_ppm;
+                let war_intensity_ppm = self.war_intensity_ppm;
+                let expires_after_days = self.expires_after_days;
+                let source_hash = self.source_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextSignalViewV1::create(_fbb, &SxbParticipantMarketContextSignalViewV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    kind,
+                    source_id,
+                    source_day,
+                    market_id,
+                    faction_id,
+                    related_commodity_id,
+                    attention_delta_ppm,
+                    pressure_delta_bps,
+                    faction_activation_ppm,
+                    liquidity_reduction_ppm,
+                    source_weight_ppm,
+                    has_capacity_loss_ppm,
+                    capacity_loss_ppm,
+                    has_output_loss_ppm,
+                    output_loss_ppm,
+                    has_route_disruption_ppm,
+                    route_disruption_ppm,
+                    has_market_access_loss_ppm,
+                    market_access_loss_ppm,
+                    has_expected_damage_bps,
+                    expected_damage_bps,
+                    has_war_intensity_ppm,
+                    war_intensity_ppm,
+                    expires_after_days,
+                    source_hash,
+                })
+            }
+        }
+
+        pub enum SxbParticipantMarketContextViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbParticipantMarketContextViewV1<'a> {
+            type Inner = SxbParticipantMarketContextViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbParticipantMarketContextViewV1<'a> {
+            pub const VT_OPEN_INPUT: ::flatbuffers::VOffsetT = 4;
+            pub const VT_FLOW_STATE: ::flatbuffers::VOffsetT = 6;
+            pub const VT_FLOW_POLICY: ::flatbuffers::VOffsetT = 8;
+            pub const VT_CONFLICT_STATE: ::flatbuffers::VOffsetT = 10;
+            pub const VT_SOURCE_SIGNALS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_CONTEXT_HASH: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CANONICAL_PAYLOAD: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbParticipantMarketContextViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbParticipantMarketContextViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'bldr>> {
+                let mut builder = SxbParticipantMarketContextViewV1Builder::new(_fbb);
+                if let Some(x) = args.canonical_payload { builder.add_canonical_payload(x); }
+                if let Some(x) = args.context_hash { builder.add_context_hash(x); }
+                if let Some(x) = args.source_signals { builder.add_source_signals(x); }
+                if let Some(x) = args.conflict_state { builder.add_conflict_state(x); }
+                if let Some(x) = args.flow_policy { builder.add_flow_policy(x); }
+                if let Some(x) = args.flow_state { builder.add_flow_state(x); }
+                if let Some(x) = args.open_input { builder.add_open_input(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbParticipantMarketContextViewV1T {
+                let open_input = self.open_input().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let flow_state = self.flow_state().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let flow_policy = self.flow_policy().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let conflict_state = self.conflict_state().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let source_signals = self.source_signals().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let context_hash = self.context_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let canonical_payload = self.canonical_payload().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbParticipantMarketContextViewV1T {
+                    open_input,
+                    flow_state,
+                    flow_policy,
+                    conflict_state,
+                    source_signals,
+                    context_hash,
+                    canonical_payload,
+                }
+            }
+
+            #[inline]
+            pub fn open_input(&self) -> Option<SxbParticipantMarketContextOpenInputViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextOpenInputViewV1>>(SxbParticipantMarketContextViewV1::VT_OPEN_INPUT, None)}
+            }
+
+            #[inline]
+            pub fn flow_state(&self) -> Option<SxbParticipantMarketContextFlowStateViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextFlowStateViewV1>>(SxbParticipantMarketContextViewV1::VT_FLOW_STATE, None)}
+            }
+
+            #[inline]
+            pub fn flow_policy(&self) -> Option<SxbParticipantMarketContextFlowPolicyViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextFlowPolicyViewV1>>(SxbParticipantMarketContextViewV1::VT_FLOW_POLICY, None)}
+            }
+
+            #[inline]
+            pub fn conflict_state(&self) -> Option<SxbParticipantMarketContextConflictStateViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextConflictStateViewV1>>(SxbParticipantMarketContextViewV1::VT_CONFLICT_STATE, None)}
+            }
+
+            #[inline]
+            pub fn source_signals(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextSignalViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextSignalViewV1>>>>(SxbParticipantMarketContextViewV1::VT_SOURCE_SIGNALS, None)}
+            }
+
+            #[inline]
+            pub fn context_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextViewV1::VT_CONTEXT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn canonical_payload(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextViewV1::VT_CANONICAL_PAYLOAD, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbParticipantMarketContextViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextOpenInputViewV1>>("open_input", Self::VT_OPEN_INPUT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextFlowStateViewV1>>("flow_state", Self::VT_FLOW_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextFlowPolicyViewV1>>("flow_policy", Self::VT_FLOW_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextConflictStateViewV1>>("conflict_state", Self::VT_CONFLICT_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextSignalViewV1>>>>("source_signals", Self::VT_SOURCE_SIGNALS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("context_hash", Self::VT_CONTEXT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("canonical_payload", Self::VT_CANONICAL_PAYLOAD, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbParticipantMarketContextViewV1Args<'a> {
+            pub open_input: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1<'a>>>,
+            pub flow_state: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1<'a>>>,
+            pub flow_policy: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1<'a>>>,
+            pub conflict_state: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1<'a>>>,
+            pub source_signals: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextSignalViewV1<'a>>>>>,
+            pub context_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub canonical_payload: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbParticipantMarketContextViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbParticipantMarketContextViewV1Args {
+                    open_input: None,
+                    flow_state: None,
+                    flow_policy: None,
+                    conflict_state: None,
+                    source_signals: None,
+                    context_hash: None,
+                    canonical_payload: None,
+                }
+            }
+        }
+
+        pub struct SxbParticipantMarketContextViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbParticipantMarketContextViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_open_input(&mut self, open_input: ::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextOpenInputViewV1>>(SxbParticipantMarketContextViewV1::VT_OPEN_INPUT, open_input);
+            }
+
+            #[inline]
+            pub fn add_flow_state(&mut self, flow_state: ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowStateViewV1>>(SxbParticipantMarketContextViewV1::VT_FLOW_STATE, flow_state);
+            }
+
+            #[inline]
+            pub fn add_flow_policy(&mut self, flow_policy: ::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextFlowPolicyViewV1>>(SxbParticipantMarketContextViewV1::VT_FLOW_POLICY, flow_policy);
+            }
+
+            #[inline]
+            pub fn add_conflict_state(&mut self, conflict_state: ::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextConflictStateViewV1>>(SxbParticipantMarketContextViewV1::VT_CONFLICT_STATE, conflict_state);
+            }
+
+            #[inline]
+            pub fn add_source_signals(&mut self, source_signals: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextSignalViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextViewV1::VT_SOURCE_SIGNALS, source_signals);
+            }
+
+            #[inline]
+            pub fn add_context_hash(&mut self, context_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextViewV1::VT_CONTEXT_HASH, context_hash);
+            }
+
+            #[inline]
+            pub fn add_canonical_payload(&mut self, canonical_payload: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketContextViewV1::VT_CANONICAL_PAYLOAD, canonical_payload);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbParticipantMarketContextViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbParticipantMarketContextViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbParticipantMarketContextViewV1");
+                ds.field("open_input", &self.open_input());
+                ds.field("flow_state", &self.flow_state());
+                ds.field("flow_policy", &self.flow_policy());
+                ds.field("conflict_state", &self.conflict_state());
+                ds.field("source_signals", &self.source_signals());
+                ds.field("context_hash", &self.context_hash());
+                ds.field("canonical_payload", &self.canonical_payload());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbParticipantMarketContextViewV1T {
+            pub open_input: Option<alloc::boxed::Box<SxbParticipantMarketContextOpenInputViewV1T>>,
+            pub flow_state: Option<alloc::boxed::Box<SxbParticipantMarketContextFlowStateViewV1T>>,
+            pub flow_policy: Option<alloc::boxed::Box<SxbParticipantMarketContextFlowPolicyViewV1T>>,
+            pub conflict_state: Option<alloc::boxed::Box<SxbParticipantMarketContextConflictStateViewV1T>>,
+            pub source_signals: Option<alloc::vec::Vec<SxbParticipantMarketContextSignalViewV1T>>,
+            pub context_hash: Option<alloc::string::String>,
+            pub canonical_payload: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbParticipantMarketContextViewV1T {
+            fn default() -> Self {
+                Self {
+                    open_input: None,
+                    flow_state: None,
+                    flow_policy: None,
+                    conflict_state: None,
+                    source_signals: None,
+                    context_hash: None,
+                    canonical_payload: None,
+                }
+            }
+        }
+
+        impl SxbParticipantMarketContextViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'b>> {
+                let open_input = self.open_input.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let flow_state = self.flow_state.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let flow_policy = self.flow_policy.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let conflict_state = self.conflict_state.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let source_signals = self.source_signals.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let context_hash = self.context_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let canonical_payload = self.canonical_payload.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbParticipantMarketContextViewV1::create(_fbb, &SxbParticipantMarketContextViewV1Args{
+                    open_input,
+                    flow_state,
+                    flow_policy,
+                    conflict_state,
+                    source_signals,
+                    context_hash,
+                    canonical_payload,
+                })
+            }
+        }
+
         pub enum SxbHostSnapshotHostMarketLaneViewV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -145637,7 +149239,7 @@ pub mod sxb {
             pub const VT_SNAPSHOT: ::flatbuffers::VOffsetT = 12;
             pub const VT_DAY_STATE: ::flatbuffers::VOffsetT = 14;
             pub const VT_IMPACT_STATE: ::flatbuffers::VOffsetT = 16;
-            pub const VT_PARTICIPANT_CONTEXT_SNAPSHOT: ::flatbuffers::VOffsetT = 18;
+            pub const VT_PARTICIPANT_CONTEXT: ::flatbuffers::VOffsetT = 18;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -145651,7 +149253,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotHostMarketLaneViewV1<'bldr>> {
                 let mut builder = SxbHostSnapshotHostMarketLaneViewV1Builder::new(_fbb);
                 builder.add_executable_price_raw(args.executable_price_raw);
-                if let Some(x) = args.participant_context_snapshot { builder.add_participant_context_snapshot(x); }
+                if let Some(x) = args.participant_context { builder.add_participant_context(x); }
                 if let Some(x) = args.impact_state { builder.add_impact_state(x); }
                 if let Some(x) = args.day_state { builder.add_day_state(x); }
                 if let Some(x) = args.snapshot { builder.add_snapshot(x); }
@@ -145681,8 +149283,8 @@ pub mod sxb {
                 let impact_state = self.impact_state().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
-                let participant_context_snapshot = self.participant_context_snapshot().map(|x| {
-                    x.into_iter().collect()
+                let participant_context = self.participant_context().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
                 });
                 SxbHostSnapshotHostMarketLaneViewV1T {
                     instrument_id,
@@ -145692,7 +149294,7 @@ pub mod sxb {
                     snapshot,
                     day_state,
                     impact_state,
-                    participant_context_snapshot,
+                    participant_context,
                 }
             }
 
@@ -145753,11 +149355,11 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn participant_context_snapshot(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+            pub fn participant_context(&self) -> Option<SxbParticipantMarketContextViewV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
-                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbHostSnapshotHostMarketLaneViewV1::VT_PARTICIPANT_CONTEXT_SNAPSHOT, None)}
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>(SxbHostSnapshotHostMarketLaneViewV1::VT_PARTICIPANT_CONTEXT, None)}
             }
         }
 
@@ -145774,7 +149376,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostLiquiditySnapshotViewV1>>("snapshot", Self::VT_SNAPSHOT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostLiquidityDayStateViewV1>>("day_state", Self::VT_DAY_STATE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostImpactStateViewV1>>("impact_state", Self::VT_IMPACT_STATE, false)?
-                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("participant_context_snapshot", Self::VT_PARTICIPANT_CONTEXT_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>("participant_context", Self::VT_PARTICIPANT_CONTEXT, false)?
                     .finish();
                 Ok(())
             }
@@ -145788,7 +149390,7 @@ pub mod sxb {
             pub snapshot: Option<::flatbuffers::WIPOffset<SxbHostSnapshotHostLiquiditySnapshotViewV1<'a>>>,
             pub day_state: Option<::flatbuffers::WIPOffset<SxbHostSnapshotHostLiquidityDayStateViewV1<'a>>>,
             pub impact_state: Option<::flatbuffers::WIPOffset<SxbHostSnapshotHostImpactStateViewV1<'a>>>,
-            pub participant_context_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+            pub participant_context: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'a>>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostMarketLaneViewV1Args<'a> {
@@ -145802,7 +149404,7 @@ pub mod sxb {
                     snapshot: None,
                     day_state: None,
                     impact_state: None,
-                    participant_context_snapshot: None,
+                    participant_context: None,
                 }
             }
         }
@@ -145849,8 +149451,8 @@ pub mod sxb {
             }
 
             #[inline]
-            pub fn add_participant_context_snapshot(&mut self, participant_context_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
-                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostMarketLaneViewV1::VT_PARTICIPANT_CONTEXT_SNAPSHOT, participant_context_snapshot);
+            pub fn add_participant_context(&mut self, participant_context: ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1>>(SxbHostSnapshotHostMarketLaneViewV1::VT_PARTICIPANT_CONTEXT, participant_context);
             }
 
             #[inline]
@@ -145879,7 +149481,7 @@ pub mod sxb {
                 ds.field("snapshot", &self.snapshot());
                 ds.field("day_state", &self.day_state());
                 ds.field("impact_state", &self.impact_state());
-                ds.field("participant_context_snapshot", &self.participant_context_snapshot());
+                ds.field("participant_context", &self.participant_context());
                 ds.finish()
             }
         }
@@ -145894,7 +149496,7 @@ pub mod sxb {
             pub snapshot: Option<alloc::boxed::Box<SxbHostSnapshotHostLiquiditySnapshotViewV1T>>,
             pub day_state: Option<alloc::boxed::Box<SxbHostSnapshotHostLiquidityDayStateViewV1T>>,
             pub impact_state: Option<alloc::boxed::Box<SxbHostSnapshotHostImpactStateViewV1T>>,
-            pub participant_context_snapshot: Option<alloc::vec::Vec<u8>>,
+            pub participant_context: Option<alloc::boxed::Box<SxbParticipantMarketContextViewV1T>>,
         }
 
         impl Default for SxbHostSnapshotHostMarketLaneViewV1T {
@@ -145907,7 +149509,7 @@ pub mod sxb {
                     snapshot: None,
                     day_state: None,
                     impact_state: None,
-                    participant_context_snapshot: None,
+                    participant_context: None,
                 }
             }
         }
@@ -145936,8 +149538,8 @@ pub mod sxb {
                 let impact_state = self.impact_state.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
-                let participant_context_snapshot = self.participant_context_snapshot.as_ref().map(|x|{
-                    _fbb.create_vector(x)
+                let participant_context = self.participant_context.as_ref().map(|x|{
+                    x.pack(_fbb)
                 });
                 SxbHostSnapshotHostMarketLaneViewV1::create(_fbb, &SxbHostSnapshotHostMarketLaneViewV1Args{
                     instrument_id,
@@ -145947,7 +149549,7 @@ pub mod sxb {
                     snapshot,
                     day_state,
                     impact_state,
-                    participant_context_snapshot,
+                    participant_context,
                 })
             }
         }
@@ -188336,6 +191938,7 @@ pub mod sxb {
             pub const VT_CONFLICT_STATE_HASH: ::flatbuffers::VOffsetT = 30;
             pub const VT_CONTEXT_HASH: ::flatbuffers::VOffsetT = 32;
             pub const VT_CONTEXT_PAYLOAD: ::flatbuffers::VOffsetT = 34;
+            pub const VT_CONTEXT: ::flatbuffers::VOffsetT = 36;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -188348,6 +191951,7 @@ pub mod sxb {
                 args: &'args SxbParticipantMarketBootstrapBootstrapResultViewV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketBootstrapBootstrapResultViewV1<'bldr>> {
                 let mut builder = SxbParticipantMarketBootstrapBootstrapResultViewV1Builder::new(_fbb);
+                if let Some(x) = args.context { builder.add_context(x); }
                 if let Some(x) = args.context_payload { builder.add_context_payload(x); }
                 if let Some(x) = args.context_hash { builder.add_context_hash(x); }
                 if let Some(x) = args.conflict_state_hash { builder.add_conflict_state_hash(x); }
@@ -188416,6 +192020,9 @@ pub mod sxb {
                 let context_payload = self.context_payload().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let context = self.context().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbParticipantMarketBootstrapBootstrapResultViewV1T {
                     kind,
                     flow_policy,
@@ -188433,6 +192040,7 @@ pub mod sxb {
                     conflict_state_hash,
                     context_hash,
                     context_payload,
+                    context,
                 }
             }
 
@@ -188563,6 +192171,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketBootstrapBootstrapResultViewV1::VT_CONTEXT_PAYLOAD, None)}
             }
+
+            #[inline]
+            pub fn context(&self) -> Option<SxbParticipantMarketContextViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>(SxbParticipantMarketBootstrapBootstrapResultViewV1::VT_CONTEXT, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbParticipantMarketBootstrapBootstrapResultViewV1<'_> {
@@ -188587,6 +192203,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("conflict_state_hash", Self::VT_CONFLICT_STATE_HASH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("context_hash", Self::VT_CONTEXT_HASH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("context_payload", Self::VT_CONTEXT_PAYLOAD, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>("context", Self::VT_CONTEXT, false)?
                     .finish();
                 Ok(())
             }
@@ -188609,6 +192226,7 @@ pub mod sxb {
             pub conflict_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub context_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub context_payload: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub context: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'a>>>,
         }
 
         impl<'a> Default for SxbParticipantMarketBootstrapBootstrapResultViewV1Args<'a> {
@@ -188631,6 +192249,7 @@ pub mod sxb {
                     conflict_state_hash: None,
                     context_hash: None,
                     context_payload: None,
+                    context: None,
                 }
             }
         }
@@ -188722,6 +192341,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_context(&mut self, context: ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1>>(SxbParticipantMarketBootstrapBootstrapResultViewV1::VT_CONTEXT, context);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketBootstrapBootstrapResultViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbParticipantMarketBootstrapBootstrapResultViewV1Builder {
@@ -188756,6 +192380,7 @@ pub mod sxb {
                 ds.field("conflict_state_hash", &self.conflict_state_hash());
                 ds.field("context_hash", &self.context_hash());
                 ds.field("context_payload", &self.context_payload());
+                ds.field("context", &self.context());
                 ds.finish()
             }
         }
@@ -188779,6 +192404,7 @@ pub mod sxb {
             pub conflict_state_hash: Option<alloc::string::String>,
             pub context_hash: Option<alloc::string::String>,
             pub context_payload: Option<alloc::string::String>,
+            pub context: Option<alloc::boxed::Box<SxbParticipantMarketContextViewV1T>>,
         }
 
         impl Default for SxbParticipantMarketBootstrapBootstrapResultViewV1T {
@@ -188800,6 +192426,7 @@ pub mod sxb {
                     conflict_state_hash: None,
                     context_hash: None,
                     context_payload: None,
+                    context: None,
                 }
             }
         }
@@ -188857,6 +192484,9 @@ pub mod sxb {
                 let context_payload = self.context_payload.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let context = self.context.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbParticipantMarketBootstrapBootstrapResultViewV1::create(_fbb, &SxbParticipantMarketBootstrapBootstrapResultViewV1Args{
                     kind,
                     flow_policy,
@@ -188874,6 +192504,7 @@ pub mod sxb {
                     conflict_state_hash,
                     context_hash,
                     context_payload,
+                    context,
                 })
             }
         }

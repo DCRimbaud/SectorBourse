@@ -71,6 +71,7 @@ mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
 mod live_runtime_operation_context;
 mod live_runtime_participant_derived_tick;
+mod live_runtime_participant_market;
 mod live_runtime_participant_market_bootstrap;
 mod live_runtime_player_settings_policy;
 mod live_runtime_price_chart_calculations;

@@ -3893,6 +3893,136 @@ table SxbHostSnapshotHostLiquiditySnapshotViewV1 {
   state_version: ulong;
 }
 
+table SxbParticipantMarketContextOpenInputViewV1 {
+  schema_version: uint;
+  input_id: string;
+  instrument_id: string;
+  instrument_spec_hash: string;
+  day_id: ulong;
+  generation_id: string;
+  seed: long;
+  config_hash: string;
+  participant_policy_version: ulong;
+  instrument_state_version: ulong;
+  participant_state_hash: string;
+  previous_day_summary_hash: string;
+  market_open_base_snapshot_hash: string;
+  canonical_encoding_version: uint;
+  retail_activity_delta_ppm: long;
+  institution_activity_delta_ppm: long;
+  faction_activity_delta_ppm: long;
+  retail_participation_ppm: long;
+  institution_participation_ppm: long;
+  faction_participation_ppm: long;
+  external_flow_pressure_bps: long;
+  attention_ppm: long;
+  liquidity_stress_ppm: long;
+  borrow_supply_hint_units: long;
+  data_quality: string;
+  input_hash: string;
+}
+
+table SxbParticipantMarketContextFlowStateViewV1 {
+  schema_version: uint;
+  canonical_encoding_version: uint;
+  instrument_id: string;
+  day_id: ulong;
+  state_version: ulong;
+  participant_model_version: string;
+  source_generation: string;
+  retail_attention_ppm: long;
+  retail_sentiment_ppm: long;
+  institution_valuation_gap_ppm: long;
+  institution_target_exposure_ppm: long;
+  institution_rebalance_rate_ppm: long;
+  faction_budget_units: long;
+  faction_strategic_target_ppm: long;
+  faction_strategic_pressure_bps: long;
+  external_savings_rate_ppm: long;
+  external_withdrawal_rate_ppm: long;
+  last_policy_hash: string;
+  state_hash: string;
+}
+
+table SxbParticipantMarketContextFlowPolicyViewV1 {
+  schema_version: uint;
+  canonical_encoding_version: uint;
+  participant_policy_version: ulong;
+  model_version: string;
+  retail_sentiment_weight_ppm: long;
+  institution_rebalance_weight_ppm: long;
+  faction_activation_weight_ppm: long;
+  retail_pressure_weight_bps: long;
+  institution_pressure_weight_bps: long;
+  faction_pressure_weight_bps: long;
+  pressure_cap_bps: long;
+  base_liquidity_stress_ppm: long;
+  retail_stress_weight_ppm: long;
+  institution_stress_weight_ppm: long;
+  faction_stress_weight_ppm: long;
+  stress_cap_ppm: long;
+  institution_rebalance_rate_cap_ppm: long;
+  faction_budget_cap_units: long;
+  external_flow_influence_ppm: long;
+  policy_hash: string;
+}
+
+table SxbParticipantMarketContextConflictStateViewV1 {
+  schema_version: uint;
+  canonical_encoding_version: uint;
+  instrument_id: string;
+  day_id: ulong;
+  state_version: ulong;
+  policy_hash: string;
+  war_intensity_ppm: long;
+  expected_war_risk_bps: long;
+  war_adaptation_ppm: long;
+  war_fatigue_ppm: long;
+  material_damage_surprise_bps: long;
+  applied_damage_source_hashes: [string];
+  state_hash: string;
+}
+
+table SxbParticipantMarketContextSignalViewV1 {
+  schema_version: uint;
+  canonical_encoding_version: uint;
+  kind: string;
+  source_id: string;
+  source_day: ulong;
+  market_id: string;
+  faction_id: string;
+  related_commodity_id: string;
+  attention_delta_ppm: long;
+  pressure_delta_bps: long;
+  faction_activation_ppm: long;
+  liquidity_reduction_ppm: long;
+  source_weight_ppm: long;
+  has_capacity_loss_ppm: bool;
+  capacity_loss_ppm: long;
+  has_output_loss_ppm: bool;
+  output_loss_ppm: long;
+  has_route_disruption_ppm: bool;
+  route_disruption_ppm: long;
+  has_market_access_loss_ppm: bool;
+  market_access_loss_ppm: long;
+  has_expected_damage_bps: bool;
+  expected_damage_bps: long;
+  has_war_intensity_ppm: bool;
+  war_intensity_ppm: long;
+  expires_after_days: int;
+  source_hash: string;
+}
+
+table SxbParticipantMarketContextViewV1 {
+  open_input: SxbParticipantMarketContextOpenInputViewV1;
+  flow_state: SxbParticipantMarketContextFlowStateViewV1;
+  flow_policy: SxbParticipantMarketContextFlowPolicyViewV1;
+  conflict_state: SxbParticipantMarketContextConflictStateViewV1;
+  source_signals: [SxbParticipantMarketContextSignalViewV1];
+  context_hash: string;
+  canonical_payload: string;
+}
+
 table SxbHostSnapshotHostMarketLaneViewV1 {
   instrument_id: string;
   instrument_status: string;
@@ -3901,7 +4031,7 @@ table SxbHostSnapshotHostMarketLaneViewV1 {
   snapshot: SxbHostSnapshotHostLiquiditySnapshotViewV1;
   day_state: SxbHostSnapshotHostLiquidityDayStateViewV1;
   impact_state: SxbHostSnapshotHostImpactStateViewV1;
-  participant_context_snapshot: [ubyte];
+  participant_context: SxbParticipantMarketContextViewV1;
 }
 
 table SxbHostSnapshotHostMarketSnapshotViewV1 {
@@ -5374,6 +5504,7 @@ table SxbParticipantMarketBootstrapBootstrapResultViewV1 {
   conflict_state_hash: string;
   context_hash: string;
   context_payload: string;
+  context: SxbParticipantMarketContextViewV1;
 }
 
 table SxbParticipantMarketBootstrapConflictStateRequestV1 {
