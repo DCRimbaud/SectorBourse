@@ -1028,6 +1028,9 @@ pub(crate) fn dispatch_typed_arms(
         (149, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp149ProjectSessionWorkstationContextRequestV1(request)) => {
             super::super::session_workstation::invoke_op_149_live(handle_id, &request)
         }
+        (150, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp150ProjectSessionPresenterRequestV1(request)) => {
+            super::super::session_presenter::invoke_op_150_live(handle_id, &request)
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

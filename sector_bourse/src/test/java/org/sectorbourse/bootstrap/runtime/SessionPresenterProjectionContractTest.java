@@ -1,0 +1,65 @@
+/*
+ * 测试职责：锁定 ABI150 交易 Presenter 聚合投影的默认值、单 handle 接线和旧 Java 计算删除闭包。
+ * 边界：只读取 DTO 与源码契约，不启动游戏、不加载原生库，也不修改正式存档。
+ */
+package org.sectorbourse.bootstrap.runtime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import org.junit.jupiter.api.Test;
+
+/** ABI150 会话交易 Presenter 投影的离线契约测试。 */
+class SessionPresenterProjectionContractTest {
+  @Test
+  void requestAndProjectionDefaultsAreClosed() {
+    TradingRuntimeSessionV1.SessionPresenterRequestV1 request =
+        new TradingRuntimeSessionV1.SessionPresenterRequestV1();
+    assertFalse(request.hasTicketQuantity);
+    assertFalse(request.hasConditionalPrice);
+    assertTrue(request.ticketSide.isEmpty());
+
+    TradingRuntimeSessionV1.SessionPresenterProjectionV1 projection =
+        new TradingRuntimeSessionV1.SessionPresenterProjectionV1();
+    assertTrue(projection.positionAggregates.isEmpty());
+    assertTrue(projection.positionAggregatesById.isEmpty());
+    assertEquals(100_000_000L, projection.selectedEffectiveLeverageScaled8);
+    assertFalse(projection.hasSelectedCleanMark);
+    assertFalse(projection.hasExitPlanDefaultPrice);
+    assertFalse(projection.hasTicketMarginPreview);
+  }
+
+  @Test
+  void rustSessionUsesSingleAbi150CallAndPresenterDropsLegacyCalculations() throws Exception {
+    String nativeSession =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "RustTradingRuntimeSessionV1.java");
+    assertTrue(nativeSession.contains("PROJECT_SESSION_PRESENTER"));
+    assertTrue(nativeSession.contains("invokeWithHandle("));
+    assertTrue(nativeSession.contains("requireResultOp150("));
+    assertTrue(nativeSession.contains("SxbOp150ProjectSessionPresenterRequestV1T"));
+
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalSessionPresenterV1.java");
+    assertTrue(presenter.contains("sessionPresenterProjection(current)"));
+    assertTrue(presenter.contains("sessionPresenterProjection(snapshot)"));
+    assertTrue(presenter.contains("PROJECT_SESSION_PRESENTER"));
+    assertFalse(presenter.contains("Math.min(Math.max(0L, cashFree), available)"));
+    assertFalse(presenter.contains("position.costMinor / units"));
+    assertFalse(presenter.contains("BigDecimal totalCost = BigDecimal.ZERO"));
+    assertFalse(presenter.contains("priceMoveBps"));
+    assertFalse(presenter.contains("ticketMarginPreview.maxBuyQuantity"));
+    assertFalse(presenter.contains("Math.multiplyExact(price.raw(), quantity)"));
+  }
+
+  private static String read(String relativePath) throws Exception {
+    return new String(Files.readAllBytes(Paths.get(relativePath)), StandardCharsets.UTF_8);
+  }
+}

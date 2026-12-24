@@ -26,14 +26,17 @@ import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectio
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterProjectionV1;
 import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.AdvancedOrderSpecV1;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
+import org.sectorbourse.contracts.order.MarginLongPreviewV1;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
@@ -1786,86 +1789,22 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
    */
   void ensureMarginPreviewForTicket(
       CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
-    if (ticketFinancing != TicketFinancing.MARGIN_LONG
-        || ticketSide != TicketSide.BUY
-        || ticketMode == TicketMode.STOP) {
+    Objects.requireNonNull(current, "current");
+    Objects.requireNonNull(market, "market");
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(current);
+    if (!projected.hasTicketMarginPreview) {
       ticketMarginPreview = null;
-      ticketMarginPreviewKey = null;
       return;
     }
-    MarginLeverageV1 effectiveLeverage = effectiveTicketMarginLeverage();
-    long quantity;
-    Price conditionalPrice = null;
-    try {
-      quantity = PLAYER_NUMERIC_INPUT.parseQuantity(orderQuantityDraft);
-      if (ticketMode == TicketMode.LIMIT) {
-        conditionalPrice = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
-      }
-    } catch (IllegalArgumentException failure) {
-      ticketMarginPreview = null;
-      ticketMarginPreviewKey = null;
-      return;
-    }
-    String key =
-        current.observation().generationId()
-            + ":"
-            + market.snapshot().dayId()
-            + ":"
-            + market.snapshot().tick()
-            + ":"
-            + market.snapshot().instrumentId()
-            + ":"
-            + ticketMode.name()
-            + ":"
-            + quantity
-            + ":"
-            + (conditionalPrice == null ? "-" : conditionalPrice.raw())
-            + ":"
-            + effectiveLeverage.halfUnits();
-    if (key.equals(ticketMarginPreviewKey)) {
-      return;
-    }
-    ticketMarginPreviewKey = key;
-    ticketMarginPreview = null;
-    try {
-      OrderSubmissionCommandV1 command;
-      if (ticketMode == TicketMode.MARKET) {
-        command =
-            CashOrderTicketFactoryV1.create(
-                StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-                market.snapshot().instrumentId(),
-                current.observation().generationId(),
-                market.snapshot().tick(),
-                market.snapshot().bid(),
-                market.snapshot().ask(),
-                CashOrderTicketFactoryV1.TicketType.MARKET_BUY,
-                quantity,
-                "sxb-ui-margin-preview",
-                orderTimeInForce,
-                tradingSettings,
-                effectiveLeverage);
-      } else {
-        command =
-            CashOrderTicketFactoryV1.createCustom(
-                StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-                market.snapshot().instrumentId(),
-                current.observation().generationId(),
-                market.snapshot().tick(),
-                CashOrderTicketFactoryV1.TicketType.LIMIT_BUY,
-                quantity,
-                conditionalPrice,
-                null,
-                orderTimeInForce,
-                "sxb-ui-margin-preview",
-                effectiveLeverage);
-      }
-      commandProvider
-          .previewMarginLong(command)
-          .flatMap(OrderPreviewV1::marginLong)
-          .ifPresent(preview -> ticketMarginPreview = preview);
-    } catch (RuntimeException failure) {
-      logUiSummary("marginPreviewCache=failed reason=" + failure.getClass().getSimpleName());
-    }
+    ticketMarginPreview =
+        new MarginLongPreviewV1(
+            effectiveTicketMarginLeverage(),
+            Money.ofMinorUnits(projected.ticketMarginPreviewInitialMarginMinorUnits),
+            Money.ofMinorUnits(projected.ticketMarginPreviewMaintenanceMarginMinorUnits),
+            Quantity.ofUnits(projected.ticketMarginPreviewMaxBuyUnits),
+            projected.hasTicketMarginPreviewLiquidationPrice
+                ? Price.ofRaw(projected.ticketMarginPreviewLiquidationPriceRaw)
+                : null);
   }
 
   void applyDirectionColorConvention(
@@ -2068,7 +2007,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     orderPriceDraft = priceText(market.get().snapshot().cleanMark());
     ticketMarginPreview = null;
-    ticketMarginPreviewKey = null;
   }
 
   void refreshCompanyCatalogMigrationPreview() {
@@ -2349,7 +2287,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     ticketCloseMode = true;
     orderPriceDraft = "";
     ticketMarginPreview = null;
-    ticketMarginPreviewKey = null;
     ui().renderLocal();
   }
 

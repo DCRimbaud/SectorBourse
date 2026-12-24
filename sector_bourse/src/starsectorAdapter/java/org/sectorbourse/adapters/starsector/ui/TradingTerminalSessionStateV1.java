@@ -36,7 +36,6 @@ import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.MarginLongPreviewV1;
-import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
@@ -604,18 +603,6 @@ abstract class TradingTerminalSessionStateV1 {
   /** 仓位卡平仓比例草稿；拖动只更新本地展示，松开后才生成订单草稿。 */
   int positionClosePercentageDraft = POSITION_CLOSE_MAX_PERCENT;
 
-  /** 保证金预览缓存键；只包含票据输入、已提交市场证据和杠杆。 */
-  String ticketMarginPreviewKey;
-
-  /** “全部”最大可买缓存；与当前输入数量无关，避免无效草稿阻断容量查询。 */
-  long ticketMarginMaximumBuyQuantity = -1L;
-
-  /** “全部”最大可买缓存键；覆盖代际、市场 tick、票据类型、参考价和杠杆。 */
-  String ticketMarginMaximumBuyQuantityKey;
-
-  /** 订单预占策略在终端生命周期内稳定；避免每次绘制重新解析设置。 */
-  OrderReservationPolicyV1 cashReservationPolicy;
-
   /** 当前已提交价格图表模式。 */
   ChartMode chartMode = ChartMode.CANDLE;
 
@@ -755,6 +742,15 @@ abstract class TradingTerminalSessionStateV1 {
   TradingRuntimeSessionV1 sessionWorkstationContextRuntime;
 
   TradingRuntimeSessionV1.SessionWorkstationContextV1 sessionWorkstationContext;
+
+  /** ABI150 会话交易 Presenter 聚合投影缓存；输入或 committed 快照变化时重建。 */
+  CommittedSnapshotV1 sessionPresenterProjectionSnapshot;
+
+  TradingRuntimeSessionV1 sessionPresenterProjectionRuntime;
+
+  String sessionPresenterProjectionKey;
+
+  TradingRuntimeSessionV1.SessionPresenterProjectionV1 sessionPresenterProjection;
 
   String chartProjectionInstrumentId;
 

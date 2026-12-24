@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 149;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 150;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 150] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 151] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1255,6 +1255,7 @@ pub mod sxb {
             LiveOperation::CLOSE_DIAGNOSTIC_SESSION,
             LiveOperation::PROJECT_SESSION_MARKET_VIEW,
             LiveOperation::PROJECT_SESSION_WORKSTATION_CONTEXT,
+            LiveOperation::PROJECT_SESSION_PRESENTER,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1413,9 +1414,10 @@ pub mod sxb {
             pub const CLOSE_DIAGNOSTIC_SESSION: Self = Self(147);
             pub const PROJECT_SESSION_MARKET_VIEW: Self = Self(148);
             pub const PROJECT_SESSION_WORKSTATION_CONTEXT: Self = Self(149);
+            pub const PROJECT_SESSION_PRESENTER: Self = Self(150);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 149;
+            pub const ENUM_MAX: u16 = 150;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1567,6 +1569,7 @@ pub mod sxb {
                 Self::CLOSE_DIAGNOSTIC_SESSION,
                 Self::PROJECT_SESSION_MARKET_VIEW,
                 Self::PROJECT_SESSION_WORKSTATION_CONTEXT,
+                Self::PROJECT_SESSION_PRESENTER,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1722,6 +1725,7 @@ pub mod sxb {
                     Self::CLOSE_DIAGNOSTIC_SESSION => Some("CLOSE_DIAGNOSTIC_SESSION"),
                     Self::PROJECT_SESSION_MARKET_VIEW => Some("PROJECT_SESSION_MARKET_VIEW"),
                     Self::PROJECT_SESSION_WORKSTATION_CONTEXT => Some("PROJECT_SESSION_WORKSTATION_CONTEXT"),
+                    Self::PROJECT_SESSION_PRESENTER => Some("PROJECT_SESSION_PRESENTER"),
                     _ => None,
                 }
             }
@@ -9657,11 +9661,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 40;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 41;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 41] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 42] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9703,6 +9707,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
+            OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9752,9 +9757,10 @@ pub mod sxb {
             pub const SxbOp147CloseDiagnosticSessionRequestV1: Self = Self(38);
             pub const SxbOp148ProjectSessionMarketViewRequestV1: Self = Self(39);
             pub const SxbOp149ProjectSessionWorkstationContextRequestV1: Self = Self(40);
+            pub const SxbOp150ProjectSessionPresenterRequestV1: Self = Self(41);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 40;
+            pub const ENUM_MAX: u8 = 41;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9797,6 +9803,7 @@ pub mod sxb {
                 Self::SxbOp147CloseDiagnosticSessionRequestV1,
                 Self::SxbOp148ProjectSessionMarketViewRequestV1,
                 Self::SxbOp149ProjectSessionWorkstationContextRequestV1,
+                Self::SxbOp150ProjectSessionPresenterRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9843,6 +9850,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionRequestV1 => Some("SxbOp147CloseDiagnosticSessionRequestV1"),
                     Self::SxbOp148ProjectSessionMarketViewRequestV1 => Some("SxbOp148ProjectSessionMarketViewRequestV1"),
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1 => Some("SxbOp149ProjectSessionWorkstationContextRequestV1"),
+                    Self::SxbOp150ProjectSessionPresenterRequestV1 => Some("SxbOp150ProjectSessionPresenterRequestV1"),
                     _ => None,
                 }
             }
@@ -9951,6 +9959,7 @@ pub mod sxb {
             SxbOp147CloseDiagnosticSessionRequestV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionRequestV1T>),
             SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewRequestV1T>),
             SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextRequestV1T>),
+            SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10003,6 +10012,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(_) => OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(_) => OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(_) => OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
+                    Self::SxbOp150ProjectSessionPresenterRequestV1(_) => OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
                 }
             }
 
@@ -10049,6 +10059,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp150ProjectSessionPresenterRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11010,6 +11021,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp149ProjectSessionWorkstationContextRequestV1T.
             pub fn as_sxb_op_149_project_session_workstation_context_request_v1_mut(&mut self) -> Option<&mut SxbOp149ProjectSessionWorkstationContextRequestV1T> {
                 if let Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp150ProjectSessionPresenterRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_150_project_session_presenter_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp150ProjectSessionPresenterRequestV1T>> {
+                if let Self::SxbOp150ProjectSessionPresenterRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp150ProjectSessionPresenterRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp150ProjectSessionPresenterRequestV1T.
+            pub fn as_sxb_op_150_project_session_presenter_request_v1(&self) -> Option<&SxbOp150ProjectSessionPresenterRequestV1T> {
+                if let Self::SxbOp150ProjectSessionPresenterRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp150ProjectSessionPresenterRequestV1T.
+            pub fn as_sxb_op_150_project_session_presenter_request_v1_mut(&mut self) -> Option<&mut SxbOp150ProjectSessionPresenterRequestV1T> {
+                if let Self::SxbOp150ProjectSessionPresenterRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14549,11 +14584,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 40;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 41;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 41] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 42] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14595,6 +14630,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
+            OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14644,9 +14680,10 @@ pub mod sxb {
             pub const SxbOp147CloseDiagnosticSessionResultV1: Self = Self(38);
             pub const SxbOp148ProjectSessionMarketViewResultV1: Self = Self(39);
             pub const SxbOp149ProjectSessionWorkstationContextResultV1: Self = Self(40);
+            pub const SxbOp150ProjectSessionPresenterResultV1: Self = Self(41);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 40;
+            pub const ENUM_MAX: u8 = 41;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14689,6 +14726,7 @@ pub mod sxb {
                 Self::SxbOp147CloseDiagnosticSessionResultV1,
                 Self::SxbOp148ProjectSessionMarketViewResultV1,
                 Self::SxbOp149ProjectSessionWorkstationContextResultV1,
+                Self::SxbOp150ProjectSessionPresenterResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14735,6 +14773,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionResultV1 => Some("SxbOp147CloseDiagnosticSessionResultV1"),
                     Self::SxbOp148ProjectSessionMarketViewResultV1 => Some("SxbOp148ProjectSessionMarketViewResultV1"),
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1 => Some("SxbOp149ProjectSessionWorkstationContextResultV1"),
+                    Self::SxbOp150ProjectSessionPresenterResultV1 => Some("SxbOp150ProjectSessionPresenterResultV1"),
                     _ => None,
                 }
             }
@@ -14843,6 +14882,7 @@ pub mod sxb {
             SxbOp147CloseDiagnosticSessionResultV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionResultV1T>),
             SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewResultV1T>),
             SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextResultV1T>),
+            SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -14895,6 +14935,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionResultV1(_) => OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
                     Self::SxbOp148ProjectSessionMarketViewResultV1(_) => OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(_) => OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
+                    Self::SxbOp150ProjectSessionPresenterResultV1(_) => OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
                 }
             }
 
@@ -14941,6 +14982,7 @@ pub mod sxb {
                     Self::SxbOp147CloseDiagnosticSessionResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp148ProjectSessionMarketViewResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp150ProjectSessionPresenterResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -15902,6 +15944,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp149ProjectSessionWorkstationContextResultV1T.
             pub fn as_sxb_op_149_project_session_workstation_context_result_v1_mut(&mut self) -> Option<&mut SxbOp149ProjectSessionWorkstationContextResultV1T> {
                 if let Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp150ProjectSessionPresenterResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_150_project_session_presenter_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp150ProjectSessionPresenterResultV1T>> {
+                if let Self::SxbOp150ProjectSessionPresenterResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp150ProjectSessionPresenterResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp150ProjectSessionPresenterResultV1T.
+            pub fn as_sxb_op_150_project_session_presenter_result_v1(&self) -> Option<&SxbOp150ProjectSessionPresenterResultV1T> {
+                if let Self::SxbOp150ProjectSessionPresenterResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp150ProjectSessionPresenterResultV1T.
+            pub fn as_sxb_op_150_project_session_presenter_result_v1_mut(&mut self) -> Option<&mut SxbOp150ProjectSessionPresenterResultV1T> {
+                if let Self::SxbOp150ProjectSessionPresenterResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -338099,6 +338165,2237 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbSessionPresenterPositionAggregateV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterPositionAggregateV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterPositionAggregateV1<'a> {
+            type Inner = SxbSessionPresenterPositionAggregateV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterPositionAggregateV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_OVERFLOW: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SIGNED_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SIGNED_COST_MINOR: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HAS_AVERAGE_COST_RAW: ::flatbuffers::VOffsetT = 12;
+            pub const VT_AVERAGE_COST_RAW: ::flatbuffers::VOffsetT = 14;
+            pub const VT_HAS_AVERAGE_ENTRY_RAW: ::flatbuffers::VOffsetT = 16;
+            pub const VT_AVERAGE_ENTRY_RAW: ::flatbuffers::VOffsetT = 18;
+            pub const VT_AVERAGE_COST_TEXT: ::flatbuffers::VOffsetT = 20;
+            pub const VT_SHORT_UNITS: ::flatbuffers::VOffsetT = 22;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterPositionAggregateV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterPositionAggregateV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterPositionAggregateV1<'bldr>> {
+                let mut builder = SxbSessionPresenterPositionAggregateV1Builder::new(_fbb);
+                builder.add_short_units(args.short_units);
+                builder.add_average_entry_raw(args.average_entry_raw);
+                builder.add_average_cost_raw(args.average_cost_raw);
+                builder.add_signed_cost_minor(args.signed_cost_minor);
+                builder.add_signed_units(args.signed_units);
+                if let Some(x) = args.average_cost_text { builder.add_average_cost_text(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_has_average_entry_raw(args.has_average_entry_raw);
+                builder.add_has_average_cost_raw(args.has_average_cost_raw);
+                builder.add_overflow(args.overflow);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterPositionAggregateV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let overflow = self.overflow();
+                let signed_units = self.signed_units();
+                let signed_cost_minor = self.signed_cost_minor();
+                let has_average_cost_raw = self.has_average_cost_raw();
+                let average_cost_raw = self.average_cost_raw();
+                let has_average_entry_raw = self.has_average_entry_raw();
+                let average_entry_raw = self.average_entry_raw();
+                let average_cost_text = self.average_cost_text().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let short_units = self.short_units();
+                SxbSessionPresenterPositionAggregateV1T {
+                    instrument_id,
+                    overflow,
+                    signed_units,
+                    signed_cost_minor,
+                    has_average_cost_raw,
+                    average_cost_raw,
+                    has_average_entry_raw,
+                    average_entry_raw,
+                    average_cost_text,
+                    short_units,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterPositionAggregateV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn overflow(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterPositionAggregateV1::VT_OVERFLOW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn signed_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SIGNED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn signed_cost_minor(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SIGNED_COST_MINOR, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_average_cost_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterPositionAggregateV1::VT_HAS_AVERAGE_COST_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn average_cost_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_COST_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_average_entry_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterPositionAggregateV1::VT_HAS_AVERAGE_ENTRY_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn average_entry_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_ENTRY_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn average_cost_text(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_COST_TEXT, None)}
+            }
+
+            #[inline]
+            pub fn short_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SHORT_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterPositionAggregateV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<bool>("overflow", Self::VT_OVERFLOW, false)?
+                    .visit_field::<i64>("signed_units", Self::VT_SIGNED_UNITS, false)?
+                    .visit_field::<i64>("signed_cost_minor", Self::VT_SIGNED_COST_MINOR, false)?
+                    .visit_field::<bool>("has_average_cost_raw", Self::VT_HAS_AVERAGE_COST_RAW, false)?
+                    .visit_field::<i64>("average_cost_raw", Self::VT_AVERAGE_COST_RAW, false)?
+                    .visit_field::<bool>("has_average_entry_raw", Self::VT_HAS_AVERAGE_ENTRY_RAW, false)?
+                    .visit_field::<i64>("average_entry_raw", Self::VT_AVERAGE_ENTRY_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("average_cost_text", Self::VT_AVERAGE_COST_TEXT, false)?
+                    .visit_field::<i64>("short_units", Self::VT_SHORT_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterPositionAggregateV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub overflow: bool,
+            pub signed_units: i64,
+            pub signed_cost_minor: i64,
+            pub has_average_cost_raw: bool,
+            pub average_cost_raw: i64,
+            pub has_average_entry_raw: bool,
+            pub average_entry_raw: i64,
+            pub average_cost_text: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub short_units: i64,
+        }
+
+        impl<'a> Default for SxbSessionPresenterPositionAggregateV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterPositionAggregateV1Args {
+                    instrument_id: None,
+                    overflow: false,
+                    signed_units: 0,
+                    signed_cost_minor: 0,
+                    has_average_cost_raw: false,
+                    average_cost_raw: 0,
+                    has_average_entry_raw: false,
+                    average_entry_raw: 0,
+                    average_cost_text: None,
+                    short_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterPositionAggregateV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterPositionAggregateV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterPositionAggregateV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_overflow(&mut self, overflow: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterPositionAggregateV1::VT_OVERFLOW, overflow, false);
+            }
+
+            #[inline]
+            pub fn add_signed_units(&mut self, signed_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SIGNED_UNITS, signed_units, 0);
+            }
+
+            #[inline]
+            pub fn add_signed_cost_minor(&mut self, signed_cost_minor: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SIGNED_COST_MINOR, signed_cost_minor, 0);
+            }
+
+            #[inline]
+            pub fn add_has_average_cost_raw(&mut self, has_average_cost_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterPositionAggregateV1::VT_HAS_AVERAGE_COST_RAW, has_average_cost_raw, false);
+            }
+
+            #[inline]
+            pub fn add_average_cost_raw(&mut self, average_cost_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_COST_RAW, average_cost_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_average_entry_raw(&mut self, has_average_entry_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterPositionAggregateV1::VT_HAS_AVERAGE_ENTRY_RAW, has_average_entry_raw, false);
+            }
+
+            #[inline]
+            pub fn add_average_entry_raw(&mut self, average_entry_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_ENTRY_RAW, average_entry_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_average_cost_text(&mut self, average_cost_text: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterPositionAggregateV1::VT_AVERAGE_COST_TEXT, average_cost_text);
+            }
+
+            #[inline]
+            pub fn add_short_units(&mut self, short_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterPositionAggregateV1::VT_SHORT_UNITS, short_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterPositionAggregateV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterPositionAggregateV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterPositionAggregateV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterPositionAggregateV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterPositionAggregateV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("overflow", &self.overflow());
+                ds.field("signed_units", &self.signed_units());
+                ds.field("signed_cost_minor", &self.signed_cost_minor());
+                ds.field("has_average_cost_raw", &self.has_average_cost_raw());
+                ds.field("average_cost_raw", &self.average_cost_raw());
+                ds.field("has_average_entry_raw", &self.has_average_entry_raw());
+                ds.field("average_entry_raw", &self.average_entry_raw());
+                ds.field("average_cost_text", &self.average_cost_text());
+                ds.field("short_units", &self.short_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterPositionAggregateV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub overflow: bool,
+            pub signed_units: i64,
+            pub signed_cost_minor: i64,
+            pub has_average_cost_raw: bool,
+            pub average_cost_raw: i64,
+            pub has_average_entry_raw: bool,
+            pub average_entry_raw: i64,
+            pub average_cost_text: Option<alloc::string::String>,
+            pub short_units: i64,
+        }
+
+        impl Default for SxbSessionPresenterPositionAggregateV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    overflow: false,
+                    signed_units: 0,
+                    signed_cost_minor: 0,
+                    has_average_cost_raw: false,
+                    average_cost_raw: 0,
+                    has_average_entry_raw: false,
+                    average_entry_raw: 0,
+                    average_cost_text: None,
+                    short_units: 0,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterPositionAggregateV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterPositionAggregateV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let overflow = self.overflow;
+                let signed_units = self.signed_units;
+                let signed_cost_minor = self.signed_cost_minor;
+                let has_average_cost_raw = self.has_average_cost_raw;
+                let average_cost_raw = self.average_cost_raw;
+                let has_average_entry_raw = self.has_average_entry_raw;
+                let average_entry_raw = self.average_entry_raw;
+                let average_cost_text = self.average_cost_text.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let short_units = self.short_units;
+                SxbSessionPresenterPositionAggregateV1::create(_fbb, &SxbSessionPresenterPositionAggregateV1Args{
+                    instrument_id,
+                    overflow,
+                    signed_units,
+                    signed_cost_minor,
+                    has_average_cost_raw,
+                    average_cost_raw,
+                    has_average_entry_raw,
+                    average_entry_raw,
+                    average_cost_text,
+                    short_units,
+                })
+            }
+        }
+
+        pub enum SxbOp150ProjectSessionPresenterRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp150ProjectSessionPresenterRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp150ProjectSessionPresenterRequestV1<'a> {
+            type Inner = SxbOp150ProjectSessionPresenterRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp150ProjectSessionPresenterRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_SELECTED_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_TICKET_SIDE: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TICKET_MODE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_TICKET_FINANCING: ::flatbuffers::VOffsetT = 18;
+            pub const VT_TICKET_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_MAXIMUM_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_HAS_TICKET_QUANTITY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_TICKET_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_HAS_CONDITIONAL_PRICE: ::flatbuffers::VOffsetT = 28;
+            pub const VT_CONDITIONAL_PRICE_RAW: ::flatbuffers::VOffsetT = 30;
+            pub const VT_ORDER_TIME_IN_FORCE: ::flatbuffers::VOffsetT = 32;
+            pub const VT_POSITION_CLOSE_PERCENTAGE: ::flatbuffers::VOffsetT = 34;
+            pub const VT_EXIT_PLAN_MODE: ::flatbuffers::VOffsetT = 36;
+            pub const VT_EXIT_PLAN_TRIGGER_BASIS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_EXIT_PLAN_PERCENT_BPS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_EXIT_PLAN_TRAILING_DISTANCE_BPS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_EXIT_PLAN_DISTANCE_BPS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_EXIT_PLAN_QUANTITY_PERCENTAGE: ::flatbuffers::VOffsetT = 46;
+            pub const VT_STOP_TRIGGER_DISCOUNT_BPS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_CLOSE_TOTAL_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_CLOSE_PERCENTAGE: ::flatbuffers::VOffsetT = 52;
+            pub const VT_CLOSE_STEP: ::flatbuffers::VOffsetT = 54;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp150ProjectSessionPresenterRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp150ProjectSessionPresenterRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterRequestV1<'bldr>> {
+                let mut builder = SxbOp150ProjectSessionPresenterRequestV1Builder::new(_fbb);
+                builder.add_close_step(args.close_step);
+                builder.add_close_total_units(args.close_total_units);
+                builder.add_stop_trigger_discount_bps(args.stop_trigger_discount_bps);
+                builder.add_conditional_price_raw(args.conditional_price_raw);
+                builder.add_ticket_quantity_units(args.ticket_quantity_units);
+                builder.add_maximum_margin_leverage_half_units(args.maximum_margin_leverage_half_units);
+                builder.add_ticket_margin_leverage_half_units(args.ticket_margin_leverage_half_units);
+                builder.add_expected_sequence(args.expected_sequence);
+                builder.add_close_percentage(args.close_percentage);
+                builder.add_exit_plan_quantity_percentage(args.exit_plan_quantity_percentage);
+                builder.add_exit_plan_distance_bps(args.exit_plan_distance_bps);
+                builder.add_exit_plan_trailing_distance_bps(args.exit_plan_trailing_distance_bps);
+                builder.add_exit_plan_percent_bps(args.exit_plan_percent_bps);
+                if let Some(x) = args.exit_plan_trigger_basis { builder.add_exit_plan_trigger_basis(x); }
+                if let Some(x) = args.exit_plan_mode { builder.add_exit_plan_mode(x); }
+                builder.add_position_close_percentage(args.position_close_percentage);
+                if let Some(x) = args.order_time_in_force { builder.add_order_time_in_force(x); }
+                if let Some(x) = args.ticket_financing { builder.add_ticket_financing(x); }
+                if let Some(x) = args.ticket_mode { builder.add_ticket_mode(x); }
+                if let Some(x) = args.ticket_side { builder.add_ticket_side(x); }
+                if let Some(x) = args.selected_instrument_id { builder.add_selected_instrument_id(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_conditional_price(args.has_conditional_price);
+                builder.add_has_ticket_quantity(args.has_ticket_quantity);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp150ProjectSessionPresenterRequestV1T {
+                let schema_version = self.schema_version();
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let selected_instrument_id = self.selected_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ticket_side = self.ticket_side().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ticket_mode = self.ticket_mode().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ticket_financing = self.ticket_financing().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ticket_margin_leverage_half_units = self.ticket_margin_leverage_half_units();
+                let maximum_margin_leverage_half_units = self.maximum_margin_leverage_half_units();
+                let has_ticket_quantity = self.has_ticket_quantity();
+                let ticket_quantity_units = self.ticket_quantity_units();
+                let has_conditional_price = self.has_conditional_price();
+                let conditional_price_raw = self.conditional_price_raw();
+                let order_time_in_force = self.order_time_in_force().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let position_close_percentage = self.position_close_percentage();
+                let exit_plan_mode = self.exit_plan_mode().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let exit_plan_trigger_basis = self.exit_plan_trigger_basis().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let exit_plan_percent_bps = self.exit_plan_percent_bps();
+                let exit_plan_trailing_distance_bps = self.exit_plan_trailing_distance_bps();
+                let exit_plan_distance_bps = self.exit_plan_distance_bps();
+                let exit_plan_quantity_percentage = self.exit_plan_quantity_percentage();
+                let stop_trigger_discount_bps = self.stop_trigger_discount_bps();
+                let close_total_units = self.close_total_units();
+                let close_percentage = self.close_percentage();
+                let close_step = self.close_step();
+                SxbOp150ProjectSessionPresenterRequestV1T {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    selected_instrument_id,
+                    ticket_side,
+                    ticket_mode,
+                    ticket_financing,
+                    ticket_margin_leverage_half_units,
+                    maximum_margin_leverage_half_units,
+                    has_ticket_quantity,
+                    ticket_quantity_units,
+                    has_conditional_price,
+                    conditional_price_raw,
+                    order_time_in_force,
+                    position_close_percentage,
+                    exit_plan_mode,
+                    exit_plan_trigger_basis,
+                    exit_plan_percent_bps,
+                    exit_plan_trailing_distance_bps,
+                    exit_plan_distance_bps,
+                    exit_plan_quantity_percentage,
+                    stop_trigger_discount_bps,
+                    close_total_units,
+                    close_percentage,
+                    close_step,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn selected_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_SELECTED_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn ticket_side(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_SIDE, None)}
+            }
+
+            #[inline]
+            pub fn ticket_mode(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_MODE, None)}
+            }
+
+            #[inline]
+            pub fn ticket_financing(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_FINANCING, None)}
+            }
+
+            #[inline]
+            pub fn ticket_margin_leverage_half_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_MARGIN_LEVERAGE_HALF_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn maximum_margin_leverage_half_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_MAXIMUM_MARGIN_LEVERAGE_HALF_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_quantity(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_TICKET_QUANTITY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_conditional_price(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_CONDITIONAL_PRICE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn conditional_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CONDITIONAL_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn order_time_in_force(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_ORDER_TIME_IN_FORCE, None)}
+            }
+
+            #[inline]
+            pub fn position_close_percentage(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_POSITION_CLOSE_PERCENTAGE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_mode(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_MODE, None)}
+            }
+
+            #[inline]
+            pub fn exit_plan_trigger_basis(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_TRIGGER_BASIS, None)}
+            }
+
+            #[inline]
+            pub fn exit_plan_percent_bps(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_PERCENT_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_trailing_distance_bps(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_TRAILING_DISTANCE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_distance_bps(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_DISTANCE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_quantity_percentage(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_QUANTITY_PERCENTAGE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn stop_trigger_discount_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_STOP_TRIGGER_DISCOUNT_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn close_total_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_TOTAL_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn close_percentage(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_PERCENTAGE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn close_step(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_STEP, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_instrument_id", Self::VT_SELECTED_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("ticket_side", Self::VT_TICKET_SIDE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("ticket_mode", Self::VT_TICKET_MODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("ticket_financing", Self::VT_TICKET_FINANCING, false)?
+                    .visit_field::<i64>("ticket_margin_leverage_half_units", Self::VT_TICKET_MARGIN_LEVERAGE_HALF_UNITS, false)?
+                    .visit_field::<i64>("maximum_margin_leverage_half_units", Self::VT_MAXIMUM_MARGIN_LEVERAGE_HALF_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_quantity", Self::VT_HAS_TICKET_QUANTITY, false)?
+                    .visit_field::<i64>("ticket_quantity_units", Self::VT_TICKET_QUANTITY_UNITS, false)?
+                    .visit_field::<bool>("has_conditional_price", Self::VT_HAS_CONDITIONAL_PRICE, false)?
+                    .visit_field::<i64>("conditional_price_raw", Self::VT_CONDITIONAL_PRICE_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("order_time_in_force", Self::VT_ORDER_TIME_IN_FORCE, false)?
+                    .visit_field::<i32>("position_close_percentage", Self::VT_POSITION_CLOSE_PERCENTAGE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("exit_plan_mode", Self::VT_EXIT_PLAN_MODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("exit_plan_trigger_basis", Self::VT_EXIT_PLAN_TRIGGER_BASIS, false)?
+                    .visit_field::<i32>("exit_plan_percent_bps", Self::VT_EXIT_PLAN_PERCENT_BPS, false)?
+                    .visit_field::<i32>("exit_plan_trailing_distance_bps", Self::VT_EXIT_PLAN_TRAILING_DISTANCE_BPS, false)?
+                    .visit_field::<i32>("exit_plan_distance_bps", Self::VT_EXIT_PLAN_DISTANCE_BPS, false)?
+                    .visit_field::<i32>("exit_plan_quantity_percentage", Self::VT_EXIT_PLAN_QUANTITY_PERCENTAGE, false)?
+                    .visit_field::<i64>("stop_trigger_discount_bps", Self::VT_STOP_TRIGGER_DISCOUNT_BPS, false)?
+                    .visit_field::<i64>("close_total_units", Self::VT_CLOSE_TOTAL_UNITS, false)?
+                    .visit_field::<i32>("close_percentage", Self::VT_CLOSE_PERCENTAGE, false)?
+                    .visit_field::<i64>("close_step", Self::VT_CLOSE_STEP, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp150ProjectSessionPresenterRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub selected_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ticket_side: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ticket_mode: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ticket_financing: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ticket_margin_leverage_half_units: i64,
+            pub maximum_margin_leverage_half_units: i64,
+            pub has_ticket_quantity: bool,
+            pub ticket_quantity_units: i64,
+            pub has_conditional_price: bool,
+            pub conditional_price_raw: i64,
+            pub order_time_in_force: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub position_close_percentage: i32,
+            pub exit_plan_mode: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub exit_plan_trigger_basis: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub exit_plan_percent_bps: i32,
+            pub exit_plan_trailing_distance_bps: i32,
+            pub exit_plan_distance_bps: i32,
+            pub exit_plan_quantity_percentage: i32,
+            pub stop_trigger_discount_bps: i64,
+            pub close_total_units: i64,
+            pub close_percentage: i32,
+            pub close_step: i64,
+        }
+
+        impl<'a> Default for SxbOp150ProjectSessionPresenterRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp150ProjectSessionPresenterRequestV1Args {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    selected_instrument_id: None,
+                    ticket_side: None,
+                    ticket_mode: None,
+                    ticket_financing: None,
+                    ticket_margin_leverage_half_units: 0,
+                    maximum_margin_leverage_half_units: 0,
+                    has_ticket_quantity: false,
+                    ticket_quantity_units: 0,
+                    has_conditional_price: false,
+                    conditional_price_raw: 0,
+                    order_time_in_force: None,
+                    position_close_percentage: 0,
+                    exit_plan_mode: None,
+                    exit_plan_trigger_basis: None,
+                    exit_plan_percent_bps: 0,
+                    exit_plan_trailing_distance_bps: 0,
+                    exit_plan_distance_bps: 0,
+                    exit_plan_quantity_percentage: 0,
+                    stop_trigger_discount_bps: 0,
+                    close_total_units: 0,
+                    close_percentage: 0,
+                    close_step: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp150ProjectSessionPresenterRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp150ProjectSessionPresenterRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_selected_instrument_id(&mut self, selected_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_SELECTED_INSTRUMENT_ID, selected_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_ticket_side(&mut self, ticket_side: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_SIDE, ticket_side);
+            }
+
+            #[inline]
+            pub fn add_ticket_mode(&mut self, ticket_mode: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_MODE, ticket_mode);
+            }
+
+            #[inline]
+            pub fn add_ticket_financing(&mut self, ticket_financing: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_FINANCING, ticket_financing);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_leverage_half_units(&mut self, ticket_margin_leverage_half_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_MARGIN_LEVERAGE_HALF_UNITS, ticket_margin_leverage_half_units, 0);
+            }
+
+            #[inline]
+            pub fn add_maximum_margin_leverage_half_units(&mut self, maximum_margin_leverage_half_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_MAXIMUM_MARGIN_LEVERAGE_HALF_UNITS, maximum_margin_leverage_half_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_quantity(&mut self, has_ticket_quantity: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_TICKET_QUANTITY, has_ticket_quantity, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_quantity_units(&mut self, ticket_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_TICKET_QUANTITY_UNITS, ticket_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_conditional_price(&mut self, has_conditional_price: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_CONDITIONAL_PRICE, has_conditional_price, false);
+            }
+
+            #[inline]
+            pub fn add_conditional_price_raw(&mut self, conditional_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CONDITIONAL_PRICE_RAW, conditional_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_order_time_in_force(&mut self, order_time_in_force: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_ORDER_TIME_IN_FORCE, order_time_in_force);
+            }
+
+            #[inline]
+            pub fn add_position_close_percentage(&mut self, position_close_percentage: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_POSITION_CLOSE_PERCENTAGE, position_close_percentage, 0);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_mode(&mut self, exit_plan_mode: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_MODE, exit_plan_mode);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_trigger_basis(&mut self, exit_plan_trigger_basis: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_TRIGGER_BASIS, exit_plan_trigger_basis);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_percent_bps(&mut self, exit_plan_percent_bps: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_PERCENT_BPS, exit_plan_percent_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_trailing_distance_bps(&mut self, exit_plan_trailing_distance_bps: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_TRAILING_DISTANCE_BPS, exit_plan_trailing_distance_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_distance_bps(&mut self, exit_plan_distance_bps: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_DISTANCE_BPS, exit_plan_distance_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_quantity_percentage(&mut self, exit_plan_quantity_percentage: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_EXIT_PLAN_QUANTITY_PERCENTAGE, exit_plan_quantity_percentage, 0);
+            }
+
+            #[inline]
+            pub fn add_stop_trigger_discount_bps(&mut self, stop_trigger_discount_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_STOP_TRIGGER_DISCOUNT_BPS, stop_trigger_discount_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_close_total_units(&mut self, close_total_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_TOTAL_UNITS, close_total_units, 0);
+            }
+
+            #[inline]
+            pub fn add_close_percentage(&mut self, close_percentage: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_PERCENTAGE, close_percentage, 0);
+            }
+
+            #[inline]
+            pub fn add_close_step(&mut self, close_step: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_STEP, close_step, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp150ProjectSessionPresenterRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp150ProjectSessionPresenterRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp150ProjectSessionPresenterRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("account_id", &self.account_id());
+                ds.field("selected_instrument_id", &self.selected_instrument_id());
+                ds.field("ticket_side", &self.ticket_side());
+                ds.field("ticket_mode", &self.ticket_mode());
+                ds.field("ticket_financing", &self.ticket_financing());
+                ds.field("ticket_margin_leverage_half_units", &self.ticket_margin_leverage_half_units());
+                ds.field("maximum_margin_leverage_half_units", &self.maximum_margin_leverage_half_units());
+                ds.field("has_ticket_quantity", &self.has_ticket_quantity());
+                ds.field("ticket_quantity_units", &self.ticket_quantity_units());
+                ds.field("has_conditional_price", &self.has_conditional_price());
+                ds.field("conditional_price_raw", &self.conditional_price_raw());
+                ds.field("order_time_in_force", &self.order_time_in_force());
+                ds.field("position_close_percentage", &self.position_close_percentage());
+                ds.field("exit_plan_mode", &self.exit_plan_mode());
+                ds.field("exit_plan_trigger_basis", &self.exit_plan_trigger_basis());
+                ds.field("exit_plan_percent_bps", &self.exit_plan_percent_bps());
+                ds.field("exit_plan_trailing_distance_bps", &self.exit_plan_trailing_distance_bps());
+                ds.field("exit_plan_distance_bps", &self.exit_plan_distance_bps());
+                ds.field("exit_plan_quantity_percentage", &self.exit_plan_quantity_percentage());
+                ds.field("stop_trigger_discount_bps", &self.stop_trigger_discount_bps());
+                ds.field("close_total_units", &self.close_total_units());
+                ds.field("close_percentage", &self.close_percentage());
+                ds.field("close_step", &self.close_step());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp150ProjectSessionPresenterRequestV1T {
+            pub schema_version: u32,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub account_id: Option<alloc::string::String>,
+            pub selected_instrument_id: Option<alloc::string::String>,
+            pub ticket_side: Option<alloc::string::String>,
+            pub ticket_mode: Option<alloc::string::String>,
+            pub ticket_financing: Option<alloc::string::String>,
+            pub ticket_margin_leverage_half_units: i64,
+            pub maximum_margin_leverage_half_units: i64,
+            pub has_ticket_quantity: bool,
+            pub ticket_quantity_units: i64,
+            pub has_conditional_price: bool,
+            pub conditional_price_raw: i64,
+            pub order_time_in_force: Option<alloc::string::String>,
+            pub position_close_percentage: i32,
+            pub exit_plan_mode: Option<alloc::string::String>,
+            pub exit_plan_trigger_basis: Option<alloc::string::String>,
+            pub exit_plan_percent_bps: i32,
+            pub exit_plan_trailing_distance_bps: i32,
+            pub exit_plan_distance_bps: i32,
+            pub exit_plan_quantity_percentage: i32,
+            pub stop_trigger_discount_bps: i64,
+            pub close_total_units: i64,
+            pub close_percentage: i32,
+            pub close_step: i64,
+        }
+
+        impl Default for SxbOp150ProjectSessionPresenterRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                    selected_instrument_id: None,
+                    ticket_side: None,
+                    ticket_mode: None,
+                    ticket_financing: None,
+                    ticket_margin_leverage_half_units: 0,
+                    maximum_margin_leverage_half_units: 0,
+                    has_ticket_quantity: false,
+                    ticket_quantity_units: 0,
+                    has_conditional_price: false,
+                    conditional_price_raw: 0,
+                    order_time_in_force: None,
+                    position_close_percentage: 0,
+                    exit_plan_mode: None,
+                    exit_plan_trigger_basis: None,
+                    exit_plan_percent_bps: 0,
+                    exit_plan_trailing_distance_bps: 0,
+                    exit_plan_distance_bps: 0,
+                    exit_plan_quantity_percentage: 0,
+                    stop_trigger_discount_bps: 0,
+                    close_total_units: 0,
+                    close_percentage: 0,
+                    close_step: 0,
+                }
+            }
+        }
+
+        impl SxbOp150ProjectSessionPresenterRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let selected_instrument_id = self.selected_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ticket_side = self.ticket_side.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ticket_mode = self.ticket_mode.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ticket_financing = self.ticket_financing.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ticket_margin_leverage_half_units = self.ticket_margin_leverage_half_units;
+                let maximum_margin_leverage_half_units = self.maximum_margin_leverage_half_units;
+                let has_ticket_quantity = self.has_ticket_quantity;
+                let ticket_quantity_units = self.ticket_quantity_units;
+                let has_conditional_price = self.has_conditional_price;
+                let conditional_price_raw = self.conditional_price_raw;
+                let order_time_in_force = self.order_time_in_force.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let position_close_percentage = self.position_close_percentage;
+                let exit_plan_mode = self.exit_plan_mode.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let exit_plan_trigger_basis = self.exit_plan_trigger_basis.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let exit_plan_percent_bps = self.exit_plan_percent_bps;
+                let exit_plan_trailing_distance_bps = self.exit_plan_trailing_distance_bps;
+                let exit_plan_distance_bps = self.exit_plan_distance_bps;
+                let exit_plan_quantity_percentage = self.exit_plan_quantity_percentage;
+                let stop_trigger_discount_bps = self.stop_trigger_discount_bps;
+                let close_total_units = self.close_total_units;
+                let close_percentage = self.close_percentage;
+                let close_step = self.close_step;
+                SxbOp150ProjectSessionPresenterRequestV1::create(_fbb, &SxbOp150ProjectSessionPresenterRequestV1Args{
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                    selected_instrument_id,
+                    ticket_side,
+                    ticket_mode,
+                    ticket_financing,
+                    ticket_margin_leverage_half_units,
+                    maximum_margin_leverage_half_units,
+                    has_ticket_quantity,
+                    ticket_quantity_units,
+                    has_conditional_price,
+                    conditional_price_raw,
+                    order_time_in_force,
+                    position_close_percentage,
+                    exit_plan_mode,
+                    exit_plan_trigger_basis,
+                    exit_plan_percent_bps,
+                    exit_plan_trailing_distance_bps,
+                    exit_plan_distance_bps,
+                    exit_plan_quantity_percentage,
+                    stop_trigger_discount_bps,
+                    close_total_units,
+                    close_percentage,
+                    close_step,
+                })
+            }
+        }
+
+        pub enum SxbOp150ProjectSessionPresenterResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp150ProjectSessionPresenterResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp150ProjectSessionPresenterResultV1<'a> {
+            type Inner = SxbOp150ProjectSessionPresenterResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp150ProjectSessionPresenterResultV1<'a> {
+            pub const VT_POSITION_AGGREGATES: ::flatbuffers::VOffsetT = 4;
+            pub const VT_HAS_SELECTED_CLEAN_MARK: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SELECTED_CLEAN_MARK_RAW: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SELECTED_EFFECTIVE_LEVERAGE_SCALED_8: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HAS_EXIT_PLAN_PRICE_FROM_PERCENT: ::flatbuffers::VOffsetT = 12;
+            pub const VT_EXIT_PLAN_PRICE_FROM_PERCENT_RAW: ::flatbuffers::VOffsetT = 14;
+            pub const VT_HAS_EXIT_PLAN_PRICE_FROM_DISTANCE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_EXIT_PLAN_PRICE_FROM_DISTANCE_RAW: ::flatbuffers::VOffsetT = 18;
+            pub const VT_HAS_EXIT_PLAN_DEFAULT_PRICE: ::flatbuffers::VOffsetT = 20;
+            pub const VT_EXIT_PLAN_DEFAULT_PRICE_RAW: ::flatbuffers::VOffsetT = 22;
+            pub const VT_HAS_POSITION_CLOSE_QUANTITY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_POSITION_CLOSE_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_HAS_EXIT_PLAN_CLOSE_QUANTITY: ::flatbuffers::VOffsetT = 28;
+            pub const VT_EXIT_PLAN_CLOSE_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_CLOSE_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 32;
+            pub const VT_HAS_SELLABLE_LONG_UNITS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_SELLABLE_LONG_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_TICKET_SPENDABLE_CASH_MINOR_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_HAS_TICKET_AVAILABLE_MARGIN: ::flatbuffers::VOffsetT = 40;
+            pub const VT_TICKET_AVAILABLE_MARGIN_MINOR_UNITS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_HAS_TICKET_ESTIMATED_VALUE: ::flatbuffers::VOffsetT = 44;
+            pub const VT_TICKET_ESTIMATED_VALUE_MINOR_UNITS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_HAS_TICKET_CASH_RESERVATION: ::flatbuffers::VOffsetT = 48;
+            pub const VT_TICKET_CASH_RESERVATION_PRINCIPAL_MINOR_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_TICKET_CASH_RESERVATION_FEE_MINOR_UNITS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_TICKET_CASH_RESERVATION_IMPACT_MINOR_UNITS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_TICKET_CASH_RESERVATION_TOTAL_MINOR_UNITS: ::flatbuffers::VOffsetT = 56;
+            pub const VT_HAS_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY: ::flatbuffers::VOffsetT = 58;
+            pub const VT_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 60;
+            pub const VT_TICKET_MAXIMUM_MARGIN_BUY_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 62;
+            pub const VT_TICKET_EFFECTIVE_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 64;
+            pub const VT_HAS_TICKET_MARGIN_PREVIEW: ::flatbuffers::VOffsetT = 66;
+            pub const VT_TICKET_MARGIN_PREVIEW_INITIAL_MARGIN_MINOR_UNITS: ::flatbuffers::VOffsetT = 68;
+            pub const VT_TICKET_MARGIN_PREVIEW_MAINTENANCE_MARGIN_MINOR_UNITS: ::flatbuffers::VOffsetT = 70;
+            pub const VT_TICKET_MARGIN_PREVIEW_MAX_BUY_UNITS: ::flatbuffers::VOffsetT = 72;
+            pub const VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS: ::flatbuffers::VOffsetT = 74;
+            pub const VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE: ::flatbuffers::VOffsetT = 76;
+            pub const VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW: ::flatbuffers::VOffsetT = 78;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp150ProjectSessionPresenterResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp150ProjectSessionPresenterResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterResultV1<'bldr>> {
+                let mut builder = SxbOp150ProjectSessionPresenterResultV1Builder::new(_fbb);
+                builder.add_ticket_margin_preview_liquidation_price_raw(args.ticket_margin_preview_liquidation_price_raw);
+                builder.add_ticket_margin_preview_bounded_max_buy_units(args.ticket_margin_preview_bounded_max_buy_units);
+                builder.add_ticket_margin_preview_max_buy_units(args.ticket_margin_preview_max_buy_units);
+                builder.add_ticket_margin_preview_maintenance_margin_minor_units(args.ticket_margin_preview_maintenance_margin_minor_units);
+                builder.add_ticket_margin_preview_initial_margin_minor_units(args.ticket_margin_preview_initial_margin_minor_units);
+                builder.add_ticket_effective_margin_leverage_half_units(args.ticket_effective_margin_leverage_half_units);
+                builder.add_ticket_maximum_margin_buy_quantity_units(args.ticket_maximum_margin_buy_quantity_units);
+                builder.add_ticket_maximum_affordable_cash_quantity_units(args.ticket_maximum_affordable_cash_quantity_units);
+                builder.add_ticket_cash_reservation_total_minor_units(args.ticket_cash_reservation_total_minor_units);
+                builder.add_ticket_cash_reservation_impact_minor_units(args.ticket_cash_reservation_impact_minor_units);
+                builder.add_ticket_cash_reservation_fee_minor_units(args.ticket_cash_reservation_fee_minor_units);
+                builder.add_ticket_cash_reservation_principal_minor_units(args.ticket_cash_reservation_principal_minor_units);
+                builder.add_ticket_estimated_value_minor_units(args.ticket_estimated_value_minor_units);
+                builder.add_ticket_available_margin_minor_units(args.ticket_available_margin_minor_units);
+                builder.add_ticket_spendable_cash_minor_units(args.ticket_spendable_cash_minor_units);
+                builder.add_sellable_long_units(args.sellable_long_units);
+                builder.add_close_quantity_units(args.close_quantity_units);
+                builder.add_exit_plan_close_quantity_units(args.exit_plan_close_quantity_units);
+                builder.add_position_close_quantity_units(args.position_close_quantity_units);
+                builder.add_exit_plan_default_price_raw(args.exit_plan_default_price_raw);
+                builder.add_exit_plan_price_from_distance_raw(args.exit_plan_price_from_distance_raw);
+                builder.add_exit_plan_price_from_percent_raw(args.exit_plan_price_from_percent_raw);
+                builder.add_selected_effective_leverage_scaled_8(args.selected_effective_leverage_scaled_8);
+                builder.add_selected_clean_mark_raw(args.selected_clean_mark_raw);
+                if let Some(x) = args.position_aggregates { builder.add_position_aggregates(x); }
+                builder.add_has_ticket_margin_preview_liquidation_price(args.has_ticket_margin_preview_liquidation_price);
+                builder.add_has_ticket_margin_preview(args.has_ticket_margin_preview);
+                builder.add_has_ticket_maximum_affordable_cash_quantity(args.has_ticket_maximum_affordable_cash_quantity);
+                builder.add_has_ticket_cash_reservation(args.has_ticket_cash_reservation);
+                builder.add_has_ticket_estimated_value(args.has_ticket_estimated_value);
+                builder.add_has_ticket_available_margin(args.has_ticket_available_margin);
+                builder.add_has_sellable_long_units(args.has_sellable_long_units);
+                builder.add_has_exit_plan_close_quantity(args.has_exit_plan_close_quantity);
+                builder.add_has_position_close_quantity(args.has_position_close_quantity);
+                builder.add_has_exit_plan_default_price(args.has_exit_plan_default_price);
+                builder.add_has_exit_plan_price_from_distance(args.has_exit_plan_price_from_distance);
+                builder.add_has_exit_plan_price_from_percent(args.has_exit_plan_price_from_percent);
+                builder.add_has_selected_clean_mark(args.has_selected_clean_mark);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp150ProjectSessionPresenterResultV1T {
+                let position_aggregates = self.position_aggregates().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let has_selected_clean_mark = self.has_selected_clean_mark();
+                let selected_clean_mark_raw = self.selected_clean_mark_raw();
+                let selected_effective_leverage_scaled_8 = self.selected_effective_leverage_scaled_8();
+                let has_exit_plan_price_from_percent = self.has_exit_plan_price_from_percent();
+                let exit_plan_price_from_percent_raw = self.exit_plan_price_from_percent_raw();
+                let has_exit_plan_price_from_distance = self.has_exit_plan_price_from_distance();
+                let exit_plan_price_from_distance_raw = self.exit_plan_price_from_distance_raw();
+                let has_exit_plan_default_price = self.has_exit_plan_default_price();
+                let exit_plan_default_price_raw = self.exit_plan_default_price_raw();
+                let has_position_close_quantity = self.has_position_close_quantity();
+                let position_close_quantity_units = self.position_close_quantity_units();
+                let has_exit_plan_close_quantity = self.has_exit_plan_close_quantity();
+                let exit_plan_close_quantity_units = self.exit_plan_close_quantity_units();
+                let close_quantity_units = self.close_quantity_units();
+                let has_sellable_long_units = self.has_sellable_long_units();
+                let sellable_long_units = self.sellable_long_units();
+                let ticket_spendable_cash_minor_units = self.ticket_spendable_cash_minor_units();
+                let has_ticket_available_margin = self.has_ticket_available_margin();
+                let ticket_available_margin_minor_units = self.ticket_available_margin_minor_units();
+                let has_ticket_estimated_value = self.has_ticket_estimated_value();
+                let ticket_estimated_value_minor_units = self.ticket_estimated_value_minor_units();
+                let has_ticket_cash_reservation = self.has_ticket_cash_reservation();
+                let ticket_cash_reservation_principal_minor_units = self.ticket_cash_reservation_principal_minor_units();
+                let ticket_cash_reservation_fee_minor_units = self.ticket_cash_reservation_fee_minor_units();
+                let ticket_cash_reservation_impact_minor_units = self.ticket_cash_reservation_impact_minor_units();
+                let ticket_cash_reservation_total_minor_units = self.ticket_cash_reservation_total_minor_units();
+                let has_ticket_maximum_affordable_cash_quantity = self.has_ticket_maximum_affordable_cash_quantity();
+                let ticket_maximum_affordable_cash_quantity_units = self.ticket_maximum_affordable_cash_quantity_units();
+                let ticket_maximum_margin_buy_quantity_units = self.ticket_maximum_margin_buy_quantity_units();
+                let ticket_effective_margin_leverage_half_units = self.ticket_effective_margin_leverage_half_units();
+                let has_ticket_margin_preview = self.has_ticket_margin_preview();
+                let ticket_margin_preview_initial_margin_minor_units = self.ticket_margin_preview_initial_margin_minor_units();
+                let ticket_margin_preview_maintenance_margin_minor_units = self.ticket_margin_preview_maintenance_margin_minor_units();
+                let ticket_margin_preview_max_buy_units = self.ticket_margin_preview_max_buy_units();
+                let ticket_margin_preview_bounded_max_buy_units = self.ticket_margin_preview_bounded_max_buy_units();
+                let has_ticket_margin_preview_liquidation_price = self.has_ticket_margin_preview_liquidation_price();
+                let ticket_margin_preview_liquidation_price_raw = self.ticket_margin_preview_liquidation_price_raw();
+                SxbOp150ProjectSessionPresenterResultV1T {
+                    position_aggregates,
+                    has_selected_clean_mark,
+                    selected_clean_mark_raw,
+                    selected_effective_leverage_scaled_8,
+                    has_exit_plan_price_from_percent,
+                    exit_plan_price_from_percent_raw,
+                    has_exit_plan_price_from_distance,
+                    exit_plan_price_from_distance_raw,
+                    has_exit_plan_default_price,
+                    exit_plan_default_price_raw,
+                    has_position_close_quantity,
+                    position_close_quantity_units,
+                    has_exit_plan_close_quantity,
+                    exit_plan_close_quantity_units,
+                    close_quantity_units,
+                    has_sellable_long_units,
+                    sellable_long_units,
+                    ticket_spendable_cash_minor_units,
+                    has_ticket_available_margin,
+                    ticket_available_margin_minor_units,
+                    has_ticket_estimated_value,
+                    ticket_estimated_value_minor_units,
+                    has_ticket_cash_reservation,
+                    ticket_cash_reservation_principal_minor_units,
+                    ticket_cash_reservation_fee_minor_units,
+                    ticket_cash_reservation_impact_minor_units,
+                    ticket_cash_reservation_total_minor_units,
+                    has_ticket_maximum_affordable_cash_quantity,
+                    ticket_maximum_affordable_cash_quantity_units,
+                    ticket_maximum_margin_buy_quantity_units,
+                    ticket_effective_margin_leverage_half_units,
+                    has_ticket_margin_preview,
+                    ticket_margin_preview_initial_margin_minor_units,
+                    ticket_margin_preview_maintenance_margin_minor_units,
+                    ticket_margin_preview_max_buy_units,
+                    ticket_margin_preview_bounded_max_buy_units,
+                    has_ticket_margin_preview_liquidation_price,
+                    ticket_margin_preview_liquidation_price_raw,
+                }
+            }
+
+            #[inline]
+            pub fn position_aggregates(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterPositionAggregateV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterPositionAggregateV1>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_POSITION_AGGREGATES, None)}
+            }
+
+            #[inline]
+            pub fn has_selected_clean_mark(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_clean_mark_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_effective_leverage_scaled_8(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_EFFECTIVE_LEVERAGE_SCALED_8, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_exit_plan_price_from_percent(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_PRICE_FROM_PERCENT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_price_from_percent_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_PRICE_FROM_PERCENT_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_exit_plan_price_from_distance(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_PRICE_FROM_DISTANCE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_price_from_distance_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_PRICE_FROM_DISTANCE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_exit_plan_default_price(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_DEFAULT_PRICE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_default_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_DEFAULT_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_position_close_quantity(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_POSITION_CLOSE_QUANTITY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn position_close_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_POSITION_CLOSE_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_exit_plan_close_quantity(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_CLOSE_QUANTITY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn exit_plan_close_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_CLOSE_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn close_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_CLOSE_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_sellable_long_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELLABLE_LONG_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn sellable_long_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELLABLE_LONG_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_spendable_cash_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_SPENDABLE_CASH_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_available_margin(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_AVAILABLE_MARGIN, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_available_margin_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_AVAILABLE_MARGIN_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_estimated_value(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_ESTIMATED_VALUE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_estimated_value_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_ESTIMATED_VALUE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_cash_reservation(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_CASH_RESERVATION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_cash_reservation_principal_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_PRINCIPAL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_cash_reservation_fee_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_FEE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_cash_reservation_impact_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_IMPACT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_cash_reservation_total_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_TOTAL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_maximum_affordable_cash_quantity(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_maximum_affordable_cash_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_maximum_margin_buy_quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MAXIMUM_MARGIN_BUY_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_effective_margin_leverage_half_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_EFFECTIVE_MARGIN_LEVERAGE_HALF_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_margin_preview(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MARGIN_PREVIEW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_margin_preview_initial_margin_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_INITIAL_MARGIN_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_margin_preview_maintenance_margin_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_MAINTENANCE_MARGIN_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_margin_preview_max_buy_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_MAX_BUY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_margin_preview_bounded_max_buy_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_ticket_margin_preview_liquidation_price(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticket_margin_preview_liquidation_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterPositionAggregateV1>>>>("position_aggregates", Self::VT_POSITION_AGGREGATES, false)?
+                    .visit_field::<bool>("has_selected_clean_mark", Self::VT_HAS_SELECTED_CLEAN_MARK, false)?
+                    .visit_field::<i64>("selected_clean_mark_raw", Self::VT_SELECTED_CLEAN_MARK_RAW, false)?
+                    .visit_field::<i64>("selected_effective_leverage_scaled_8", Self::VT_SELECTED_EFFECTIVE_LEVERAGE_SCALED_8, false)?
+                    .visit_field::<bool>("has_exit_plan_price_from_percent", Self::VT_HAS_EXIT_PLAN_PRICE_FROM_PERCENT, false)?
+                    .visit_field::<i64>("exit_plan_price_from_percent_raw", Self::VT_EXIT_PLAN_PRICE_FROM_PERCENT_RAW, false)?
+                    .visit_field::<bool>("has_exit_plan_price_from_distance", Self::VT_HAS_EXIT_PLAN_PRICE_FROM_DISTANCE, false)?
+                    .visit_field::<i64>("exit_plan_price_from_distance_raw", Self::VT_EXIT_PLAN_PRICE_FROM_DISTANCE_RAW, false)?
+                    .visit_field::<bool>("has_exit_plan_default_price", Self::VT_HAS_EXIT_PLAN_DEFAULT_PRICE, false)?
+                    .visit_field::<i64>("exit_plan_default_price_raw", Self::VT_EXIT_PLAN_DEFAULT_PRICE_RAW, false)?
+                    .visit_field::<bool>("has_position_close_quantity", Self::VT_HAS_POSITION_CLOSE_QUANTITY, false)?
+                    .visit_field::<i64>("position_close_quantity_units", Self::VT_POSITION_CLOSE_QUANTITY_UNITS, false)?
+                    .visit_field::<bool>("has_exit_plan_close_quantity", Self::VT_HAS_EXIT_PLAN_CLOSE_QUANTITY, false)?
+                    .visit_field::<i64>("exit_plan_close_quantity_units", Self::VT_EXIT_PLAN_CLOSE_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("close_quantity_units", Self::VT_CLOSE_QUANTITY_UNITS, false)?
+                    .visit_field::<bool>("has_sellable_long_units", Self::VT_HAS_SELLABLE_LONG_UNITS, false)?
+                    .visit_field::<i64>("sellable_long_units", Self::VT_SELLABLE_LONG_UNITS, false)?
+                    .visit_field::<i64>("ticket_spendable_cash_minor_units", Self::VT_TICKET_SPENDABLE_CASH_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_available_margin", Self::VT_HAS_TICKET_AVAILABLE_MARGIN, false)?
+                    .visit_field::<i64>("ticket_available_margin_minor_units", Self::VT_TICKET_AVAILABLE_MARGIN_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_estimated_value", Self::VT_HAS_TICKET_ESTIMATED_VALUE, false)?
+                    .visit_field::<i64>("ticket_estimated_value_minor_units", Self::VT_TICKET_ESTIMATED_VALUE_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_cash_reservation", Self::VT_HAS_TICKET_CASH_RESERVATION, false)?
+                    .visit_field::<i64>("ticket_cash_reservation_principal_minor_units", Self::VT_TICKET_CASH_RESERVATION_PRINCIPAL_MINOR_UNITS, false)?
+                    .visit_field::<i64>("ticket_cash_reservation_fee_minor_units", Self::VT_TICKET_CASH_RESERVATION_FEE_MINOR_UNITS, false)?
+                    .visit_field::<i64>("ticket_cash_reservation_impact_minor_units", Self::VT_TICKET_CASH_RESERVATION_IMPACT_MINOR_UNITS, false)?
+                    .visit_field::<i64>("ticket_cash_reservation_total_minor_units", Self::VT_TICKET_CASH_RESERVATION_TOTAL_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_maximum_affordable_cash_quantity", Self::VT_HAS_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY, false)?
+                    .visit_field::<i64>("ticket_maximum_affordable_cash_quantity_units", Self::VT_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("ticket_maximum_margin_buy_quantity_units", Self::VT_TICKET_MAXIMUM_MARGIN_BUY_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("ticket_effective_margin_leverage_half_units", Self::VT_TICKET_EFFECTIVE_MARGIN_LEVERAGE_HALF_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_margin_preview", Self::VT_HAS_TICKET_MARGIN_PREVIEW, false)?
+                    .visit_field::<i64>("ticket_margin_preview_initial_margin_minor_units", Self::VT_TICKET_MARGIN_PREVIEW_INITIAL_MARGIN_MINOR_UNITS, false)?
+                    .visit_field::<i64>("ticket_margin_preview_maintenance_margin_minor_units", Self::VT_TICKET_MARGIN_PREVIEW_MAINTENANCE_MARGIN_MINOR_UNITS, false)?
+                    .visit_field::<i64>("ticket_margin_preview_max_buy_units", Self::VT_TICKET_MARGIN_PREVIEW_MAX_BUY_UNITS, false)?
+                    .visit_field::<i64>("ticket_margin_preview_bounded_max_buy_units", Self::VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS, false)?
+                    .visit_field::<bool>("has_ticket_margin_preview_liquidation_price", Self::VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE, false)?
+                    .visit_field::<i64>("ticket_margin_preview_liquidation_price_raw", Self::VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp150ProjectSessionPresenterResultV1Args<'a> {
+            pub position_aggregates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterPositionAggregateV1<'a>>>>>,
+            pub has_selected_clean_mark: bool,
+            pub selected_clean_mark_raw: i64,
+            pub selected_effective_leverage_scaled_8: i64,
+            pub has_exit_plan_price_from_percent: bool,
+            pub exit_plan_price_from_percent_raw: i64,
+            pub has_exit_plan_price_from_distance: bool,
+            pub exit_plan_price_from_distance_raw: i64,
+            pub has_exit_plan_default_price: bool,
+            pub exit_plan_default_price_raw: i64,
+            pub has_position_close_quantity: bool,
+            pub position_close_quantity_units: i64,
+            pub has_exit_plan_close_quantity: bool,
+            pub exit_plan_close_quantity_units: i64,
+            pub close_quantity_units: i64,
+            pub has_sellable_long_units: bool,
+            pub sellable_long_units: i64,
+            pub ticket_spendable_cash_minor_units: i64,
+            pub has_ticket_available_margin: bool,
+            pub ticket_available_margin_minor_units: i64,
+            pub has_ticket_estimated_value: bool,
+            pub ticket_estimated_value_minor_units: i64,
+            pub has_ticket_cash_reservation: bool,
+            pub ticket_cash_reservation_principal_minor_units: i64,
+            pub ticket_cash_reservation_fee_minor_units: i64,
+            pub ticket_cash_reservation_impact_minor_units: i64,
+            pub ticket_cash_reservation_total_minor_units: i64,
+            pub has_ticket_maximum_affordable_cash_quantity: bool,
+            pub ticket_maximum_affordable_cash_quantity_units: i64,
+            pub ticket_maximum_margin_buy_quantity_units: i64,
+            pub ticket_effective_margin_leverage_half_units: i64,
+            pub has_ticket_margin_preview: bool,
+            pub ticket_margin_preview_initial_margin_minor_units: i64,
+            pub ticket_margin_preview_maintenance_margin_minor_units: i64,
+            pub ticket_margin_preview_max_buy_units: i64,
+            pub ticket_margin_preview_bounded_max_buy_units: i64,
+            pub has_ticket_margin_preview_liquidation_price: bool,
+            pub ticket_margin_preview_liquidation_price_raw: i64,
+        }
+
+        impl<'a> Default for SxbOp150ProjectSessionPresenterResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp150ProjectSessionPresenterResultV1Args {
+                    position_aggregates: None,
+                    has_selected_clean_mark: false,
+                    selected_clean_mark_raw: 0,
+                    selected_effective_leverage_scaled_8: 0,
+                    has_exit_plan_price_from_percent: false,
+                    exit_plan_price_from_percent_raw: 0,
+                    has_exit_plan_price_from_distance: false,
+                    exit_plan_price_from_distance_raw: 0,
+                    has_exit_plan_default_price: false,
+                    exit_plan_default_price_raw: 0,
+                    has_position_close_quantity: false,
+                    position_close_quantity_units: 0,
+                    has_exit_plan_close_quantity: false,
+                    exit_plan_close_quantity_units: 0,
+                    close_quantity_units: 0,
+                    has_sellable_long_units: false,
+                    sellable_long_units: 0,
+                    ticket_spendable_cash_minor_units: 0,
+                    has_ticket_available_margin: false,
+                    ticket_available_margin_minor_units: 0,
+                    has_ticket_estimated_value: false,
+                    ticket_estimated_value_minor_units: 0,
+                    has_ticket_cash_reservation: false,
+                    ticket_cash_reservation_principal_minor_units: 0,
+                    ticket_cash_reservation_fee_minor_units: 0,
+                    ticket_cash_reservation_impact_minor_units: 0,
+                    ticket_cash_reservation_total_minor_units: 0,
+                    has_ticket_maximum_affordable_cash_quantity: false,
+                    ticket_maximum_affordable_cash_quantity_units: 0,
+                    ticket_maximum_margin_buy_quantity_units: 0,
+                    ticket_effective_margin_leverage_half_units: 0,
+                    has_ticket_margin_preview: false,
+                    ticket_margin_preview_initial_margin_minor_units: 0,
+                    ticket_margin_preview_maintenance_margin_minor_units: 0,
+                    ticket_margin_preview_max_buy_units: 0,
+                    ticket_margin_preview_bounded_max_buy_units: 0,
+                    has_ticket_margin_preview_liquidation_price: false,
+                    ticket_margin_preview_liquidation_price_raw: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp150ProjectSessionPresenterResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp150ProjectSessionPresenterResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_position_aggregates(&mut self, position_aggregates: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterPositionAggregateV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_POSITION_AGGREGATES, position_aggregates);
+            }
+
+            #[inline]
+            pub fn add_has_selected_clean_mark(&mut self, has_selected_clean_mark: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK, has_selected_clean_mark, false);
+            }
+
+            #[inline]
+            pub fn add_selected_clean_mark_raw(&mut self, selected_clean_mark_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_RAW, selected_clean_mark_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_effective_leverage_scaled_8(&mut self, selected_effective_leverage_scaled_8: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_EFFECTIVE_LEVERAGE_SCALED_8, selected_effective_leverage_scaled_8, 0);
+            }
+
+            #[inline]
+            pub fn add_has_exit_plan_price_from_percent(&mut self, has_exit_plan_price_from_percent: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_PRICE_FROM_PERCENT, has_exit_plan_price_from_percent, false);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_price_from_percent_raw(&mut self, exit_plan_price_from_percent_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_PRICE_FROM_PERCENT_RAW, exit_plan_price_from_percent_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_exit_plan_price_from_distance(&mut self, has_exit_plan_price_from_distance: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_PRICE_FROM_DISTANCE, has_exit_plan_price_from_distance, false);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_price_from_distance_raw(&mut self, exit_plan_price_from_distance_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_PRICE_FROM_DISTANCE_RAW, exit_plan_price_from_distance_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_exit_plan_default_price(&mut self, has_exit_plan_default_price: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_DEFAULT_PRICE, has_exit_plan_default_price, false);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_default_price_raw(&mut self, exit_plan_default_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_DEFAULT_PRICE_RAW, exit_plan_default_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_position_close_quantity(&mut self, has_position_close_quantity: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_POSITION_CLOSE_QUANTITY, has_position_close_quantity, false);
+            }
+
+            #[inline]
+            pub fn add_position_close_quantity_units(&mut self, position_close_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_POSITION_CLOSE_QUANTITY_UNITS, position_close_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_exit_plan_close_quantity(&mut self, has_exit_plan_close_quantity: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_EXIT_PLAN_CLOSE_QUANTITY, has_exit_plan_close_quantity, false);
+            }
+
+            #[inline]
+            pub fn add_exit_plan_close_quantity_units(&mut self, exit_plan_close_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_EXIT_PLAN_CLOSE_QUANTITY_UNITS, exit_plan_close_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_close_quantity_units(&mut self, close_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_CLOSE_QUANTITY_UNITS, close_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_sellable_long_units(&mut self, has_sellable_long_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELLABLE_LONG_UNITS, has_sellable_long_units, false);
+            }
+
+            #[inline]
+            pub fn add_sellable_long_units(&mut self, sellable_long_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELLABLE_LONG_UNITS, sellable_long_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_spendable_cash_minor_units(&mut self, ticket_spendable_cash_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_SPENDABLE_CASH_MINOR_UNITS, ticket_spendable_cash_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_available_margin(&mut self, has_ticket_available_margin: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_AVAILABLE_MARGIN, has_ticket_available_margin, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_available_margin_minor_units(&mut self, ticket_available_margin_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_AVAILABLE_MARGIN_MINOR_UNITS, ticket_available_margin_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_estimated_value(&mut self, has_ticket_estimated_value: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_ESTIMATED_VALUE, has_ticket_estimated_value, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_estimated_value_minor_units(&mut self, ticket_estimated_value_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_ESTIMATED_VALUE_MINOR_UNITS, ticket_estimated_value_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_cash_reservation(&mut self, has_ticket_cash_reservation: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_CASH_RESERVATION, has_ticket_cash_reservation, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_cash_reservation_principal_minor_units(&mut self, ticket_cash_reservation_principal_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_PRINCIPAL_MINOR_UNITS, ticket_cash_reservation_principal_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_cash_reservation_fee_minor_units(&mut self, ticket_cash_reservation_fee_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_FEE_MINOR_UNITS, ticket_cash_reservation_fee_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_cash_reservation_impact_minor_units(&mut self, ticket_cash_reservation_impact_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_IMPACT_MINOR_UNITS, ticket_cash_reservation_impact_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_cash_reservation_total_minor_units(&mut self, ticket_cash_reservation_total_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_TOTAL_MINOR_UNITS, ticket_cash_reservation_total_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_maximum_affordable_cash_quantity(&mut self, has_ticket_maximum_affordable_cash_quantity: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY, has_ticket_maximum_affordable_cash_quantity, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_maximum_affordable_cash_quantity_units(&mut self, ticket_maximum_affordable_cash_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MAXIMUM_AFFORDABLE_CASH_QUANTITY_UNITS, ticket_maximum_affordable_cash_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_maximum_margin_buy_quantity_units(&mut self, ticket_maximum_margin_buy_quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MAXIMUM_MARGIN_BUY_QUANTITY_UNITS, ticket_maximum_margin_buy_quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_effective_margin_leverage_half_units(&mut self, ticket_effective_margin_leverage_half_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_EFFECTIVE_MARGIN_LEVERAGE_HALF_UNITS, ticket_effective_margin_leverage_half_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_margin_preview(&mut self, has_ticket_margin_preview: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MARGIN_PREVIEW, has_ticket_margin_preview, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_preview_initial_margin_minor_units(&mut self, ticket_margin_preview_initial_margin_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_INITIAL_MARGIN_MINOR_UNITS, ticket_margin_preview_initial_margin_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_preview_maintenance_margin_minor_units(&mut self, ticket_margin_preview_maintenance_margin_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_MAINTENANCE_MARGIN_MINOR_UNITS, ticket_margin_preview_maintenance_margin_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_preview_max_buy_units(&mut self, ticket_margin_preview_max_buy_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_MAX_BUY_UNITS, ticket_margin_preview_max_buy_units, 0);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_preview_bounded_max_buy_units(&mut self, ticket_margin_preview_bounded_max_buy_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS, ticket_margin_preview_bounded_max_buy_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_ticket_margin_preview_liquidation_price(&mut self, has_ticket_margin_preview_liquidation_price: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE, has_ticket_margin_preview_liquidation_price, false);
+            }
+
+            #[inline]
+            pub fn add_ticket_margin_preview_liquidation_price_raw(&mut self, ticket_margin_preview_liquidation_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW, ticket_margin_preview_liquidation_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp150ProjectSessionPresenterResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp150ProjectSessionPresenterResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp150ProjectSessionPresenterResultV1");
+                ds.field("position_aggregates", &self.position_aggregates());
+                ds.field("has_selected_clean_mark", &self.has_selected_clean_mark());
+                ds.field("selected_clean_mark_raw", &self.selected_clean_mark_raw());
+                ds.field("selected_effective_leverage_scaled_8", &self.selected_effective_leverage_scaled_8());
+                ds.field("has_exit_plan_price_from_percent", &self.has_exit_plan_price_from_percent());
+                ds.field("exit_plan_price_from_percent_raw", &self.exit_plan_price_from_percent_raw());
+                ds.field("has_exit_plan_price_from_distance", &self.has_exit_plan_price_from_distance());
+                ds.field("exit_plan_price_from_distance_raw", &self.exit_plan_price_from_distance_raw());
+                ds.field("has_exit_plan_default_price", &self.has_exit_plan_default_price());
+                ds.field("exit_plan_default_price_raw", &self.exit_plan_default_price_raw());
+                ds.field("has_position_close_quantity", &self.has_position_close_quantity());
+                ds.field("position_close_quantity_units", &self.position_close_quantity_units());
+                ds.field("has_exit_plan_close_quantity", &self.has_exit_plan_close_quantity());
+                ds.field("exit_plan_close_quantity_units", &self.exit_plan_close_quantity_units());
+                ds.field("close_quantity_units", &self.close_quantity_units());
+                ds.field("has_sellable_long_units", &self.has_sellable_long_units());
+                ds.field("sellable_long_units", &self.sellable_long_units());
+                ds.field("ticket_spendable_cash_minor_units", &self.ticket_spendable_cash_minor_units());
+                ds.field("has_ticket_available_margin", &self.has_ticket_available_margin());
+                ds.field("ticket_available_margin_minor_units", &self.ticket_available_margin_minor_units());
+                ds.field("has_ticket_estimated_value", &self.has_ticket_estimated_value());
+                ds.field("ticket_estimated_value_minor_units", &self.ticket_estimated_value_minor_units());
+                ds.field("has_ticket_cash_reservation", &self.has_ticket_cash_reservation());
+                ds.field("ticket_cash_reservation_principal_minor_units", &self.ticket_cash_reservation_principal_minor_units());
+                ds.field("ticket_cash_reservation_fee_minor_units", &self.ticket_cash_reservation_fee_minor_units());
+                ds.field("ticket_cash_reservation_impact_minor_units", &self.ticket_cash_reservation_impact_minor_units());
+                ds.field("ticket_cash_reservation_total_minor_units", &self.ticket_cash_reservation_total_minor_units());
+                ds.field("has_ticket_maximum_affordable_cash_quantity", &self.has_ticket_maximum_affordable_cash_quantity());
+                ds.field("ticket_maximum_affordable_cash_quantity_units", &self.ticket_maximum_affordable_cash_quantity_units());
+                ds.field("ticket_maximum_margin_buy_quantity_units", &self.ticket_maximum_margin_buy_quantity_units());
+                ds.field("ticket_effective_margin_leverage_half_units", &self.ticket_effective_margin_leverage_half_units());
+                ds.field("has_ticket_margin_preview", &self.has_ticket_margin_preview());
+                ds.field("ticket_margin_preview_initial_margin_minor_units", &self.ticket_margin_preview_initial_margin_minor_units());
+                ds.field("ticket_margin_preview_maintenance_margin_minor_units", &self.ticket_margin_preview_maintenance_margin_minor_units());
+                ds.field("ticket_margin_preview_max_buy_units", &self.ticket_margin_preview_max_buy_units());
+                ds.field("ticket_margin_preview_bounded_max_buy_units", &self.ticket_margin_preview_bounded_max_buy_units());
+                ds.field("has_ticket_margin_preview_liquidation_price", &self.has_ticket_margin_preview_liquidation_price());
+                ds.field("ticket_margin_preview_liquidation_price_raw", &self.ticket_margin_preview_liquidation_price_raw());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp150ProjectSessionPresenterResultV1T {
+            pub position_aggregates: Option<alloc::vec::Vec<SxbSessionPresenterPositionAggregateV1T>>,
+            pub has_selected_clean_mark: bool,
+            pub selected_clean_mark_raw: i64,
+            pub selected_effective_leverage_scaled_8: i64,
+            pub has_exit_plan_price_from_percent: bool,
+            pub exit_plan_price_from_percent_raw: i64,
+            pub has_exit_plan_price_from_distance: bool,
+            pub exit_plan_price_from_distance_raw: i64,
+            pub has_exit_plan_default_price: bool,
+            pub exit_plan_default_price_raw: i64,
+            pub has_position_close_quantity: bool,
+            pub position_close_quantity_units: i64,
+            pub has_exit_plan_close_quantity: bool,
+            pub exit_plan_close_quantity_units: i64,
+            pub close_quantity_units: i64,
+            pub has_sellable_long_units: bool,
+            pub sellable_long_units: i64,
+            pub ticket_spendable_cash_minor_units: i64,
+            pub has_ticket_available_margin: bool,
+            pub ticket_available_margin_minor_units: i64,
+            pub has_ticket_estimated_value: bool,
+            pub ticket_estimated_value_minor_units: i64,
+            pub has_ticket_cash_reservation: bool,
+            pub ticket_cash_reservation_principal_minor_units: i64,
+            pub ticket_cash_reservation_fee_minor_units: i64,
+            pub ticket_cash_reservation_impact_minor_units: i64,
+            pub ticket_cash_reservation_total_minor_units: i64,
+            pub has_ticket_maximum_affordable_cash_quantity: bool,
+            pub ticket_maximum_affordable_cash_quantity_units: i64,
+            pub ticket_maximum_margin_buy_quantity_units: i64,
+            pub ticket_effective_margin_leverage_half_units: i64,
+            pub has_ticket_margin_preview: bool,
+            pub ticket_margin_preview_initial_margin_minor_units: i64,
+            pub ticket_margin_preview_maintenance_margin_minor_units: i64,
+            pub ticket_margin_preview_max_buy_units: i64,
+            pub ticket_margin_preview_bounded_max_buy_units: i64,
+            pub has_ticket_margin_preview_liquidation_price: bool,
+            pub ticket_margin_preview_liquidation_price_raw: i64,
+        }
+
+        impl Default for SxbOp150ProjectSessionPresenterResultV1T {
+            fn default() -> Self {
+                Self {
+                    position_aggregates: None,
+                    has_selected_clean_mark: false,
+                    selected_clean_mark_raw: 0,
+                    selected_effective_leverage_scaled_8: 0,
+                    has_exit_plan_price_from_percent: false,
+                    exit_plan_price_from_percent_raw: 0,
+                    has_exit_plan_price_from_distance: false,
+                    exit_plan_price_from_distance_raw: 0,
+                    has_exit_plan_default_price: false,
+                    exit_plan_default_price_raw: 0,
+                    has_position_close_quantity: false,
+                    position_close_quantity_units: 0,
+                    has_exit_plan_close_quantity: false,
+                    exit_plan_close_quantity_units: 0,
+                    close_quantity_units: 0,
+                    has_sellable_long_units: false,
+                    sellable_long_units: 0,
+                    ticket_spendable_cash_minor_units: 0,
+                    has_ticket_available_margin: false,
+                    ticket_available_margin_minor_units: 0,
+                    has_ticket_estimated_value: false,
+                    ticket_estimated_value_minor_units: 0,
+                    has_ticket_cash_reservation: false,
+                    ticket_cash_reservation_principal_minor_units: 0,
+                    ticket_cash_reservation_fee_minor_units: 0,
+                    ticket_cash_reservation_impact_minor_units: 0,
+                    ticket_cash_reservation_total_minor_units: 0,
+                    has_ticket_maximum_affordable_cash_quantity: false,
+                    ticket_maximum_affordable_cash_quantity_units: 0,
+                    ticket_maximum_margin_buy_quantity_units: 0,
+                    ticket_effective_margin_leverage_half_units: 0,
+                    has_ticket_margin_preview: false,
+                    ticket_margin_preview_initial_margin_minor_units: 0,
+                    ticket_margin_preview_maintenance_margin_minor_units: 0,
+                    ticket_margin_preview_max_buy_units: 0,
+                    ticket_margin_preview_bounded_max_buy_units: 0,
+                    has_ticket_margin_preview_liquidation_price: false,
+                    ticket_margin_preview_liquidation_price_raw: 0,
+                }
+            }
+        }
+
+        impl SxbOp150ProjectSessionPresenterResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterResultV1<'b>> {
+                let position_aggregates = self.position_aggregates.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let has_selected_clean_mark = self.has_selected_clean_mark;
+                let selected_clean_mark_raw = self.selected_clean_mark_raw;
+                let selected_effective_leverage_scaled_8 = self.selected_effective_leverage_scaled_8;
+                let has_exit_plan_price_from_percent = self.has_exit_plan_price_from_percent;
+                let exit_plan_price_from_percent_raw = self.exit_plan_price_from_percent_raw;
+                let has_exit_plan_price_from_distance = self.has_exit_plan_price_from_distance;
+                let exit_plan_price_from_distance_raw = self.exit_plan_price_from_distance_raw;
+                let has_exit_plan_default_price = self.has_exit_plan_default_price;
+                let exit_plan_default_price_raw = self.exit_plan_default_price_raw;
+                let has_position_close_quantity = self.has_position_close_quantity;
+                let position_close_quantity_units = self.position_close_quantity_units;
+                let has_exit_plan_close_quantity = self.has_exit_plan_close_quantity;
+                let exit_plan_close_quantity_units = self.exit_plan_close_quantity_units;
+                let close_quantity_units = self.close_quantity_units;
+                let has_sellable_long_units = self.has_sellable_long_units;
+                let sellable_long_units = self.sellable_long_units;
+                let ticket_spendable_cash_minor_units = self.ticket_spendable_cash_minor_units;
+                let has_ticket_available_margin = self.has_ticket_available_margin;
+                let ticket_available_margin_minor_units = self.ticket_available_margin_minor_units;
+                let has_ticket_estimated_value = self.has_ticket_estimated_value;
+                let ticket_estimated_value_minor_units = self.ticket_estimated_value_minor_units;
+                let has_ticket_cash_reservation = self.has_ticket_cash_reservation;
+                let ticket_cash_reservation_principal_minor_units = self.ticket_cash_reservation_principal_minor_units;
+                let ticket_cash_reservation_fee_minor_units = self.ticket_cash_reservation_fee_minor_units;
+                let ticket_cash_reservation_impact_minor_units = self.ticket_cash_reservation_impact_minor_units;
+                let ticket_cash_reservation_total_minor_units = self.ticket_cash_reservation_total_minor_units;
+                let has_ticket_maximum_affordable_cash_quantity = self.has_ticket_maximum_affordable_cash_quantity;
+                let ticket_maximum_affordable_cash_quantity_units = self.ticket_maximum_affordable_cash_quantity_units;
+                let ticket_maximum_margin_buy_quantity_units = self.ticket_maximum_margin_buy_quantity_units;
+                let ticket_effective_margin_leverage_half_units = self.ticket_effective_margin_leverage_half_units;
+                let has_ticket_margin_preview = self.has_ticket_margin_preview;
+                let ticket_margin_preview_initial_margin_minor_units = self.ticket_margin_preview_initial_margin_minor_units;
+                let ticket_margin_preview_maintenance_margin_minor_units = self.ticket_margin_preview_maintenance_margin_minor_units;
+                let ticket_margin_preview_max_buy_units = self.ticket_margin_preview_max_buy_units;
+                let ticket_margin_preview_bounded_max_buy_units = self.ticket_margin_preview_bounded_max_buy_units;
+                let has_ticket_margin_preview_liquidation_price = self.has_ticket_margin_preview_liquidation_price;
+                let ticket_margin_preview_liquidation_price_raw = self.ticket_margin_preview_liquidation_price_raw;
+                SxbOp150ProjectSessionPresenterResultV1::create(_fbb, &SxbOp150ProjectSessionPresenterResultV1Args{
+                    position_aggregates,
+                    has_selected_clean_mark,
+                    selected_clean_mark_raw,
+                    selected_effective_leverage_scaled_8,
+                    has_exit_plan_price_from_percent,
+                    exit_plan_price_from_percent_raw,
+                    has_exit_plan_price_from_distance,
+                    exit_plan_price_from_distance_raw,
+                    has_exit_plan_default_price,
+                    exit_plan_default_price_raw,
+                    has_position_close_quantity,
+                    position_close_quantity_units,
+                    has_exit_plan_close_quantity,
+                    exit_plan_close_quantity_units,
+                    close_quantity_units,
+                    has_sellable_long_units,
+                    sellable_long_units,
+                    ticket_spendable_cash_minor_units,
+                    has_ticket_available_margin,
+                    ticket_available_margin_minor_units,
+                    has_ticket_estimated_value,
+                    ticket_estimated_value_minor_units,
+                    has_ticket_cash_reservation,
+                    ticket_cash_reservation_principal_minor_units,
+                    ticket_cash_reservation_fee_minor_units,
+                    ticket_cash_reservation_impact_minor_units,
+                    ticket_cash_reservation_total_minor_units,
+                    has_ticket_maximum_affordable_cash_quantity,
+                    ticket_maximum_affordable_cash_quantity_units,
+                    ticket_maximum_margin_buy_quantity_units,
+                    ticket_effective_margin_leverage_half_units,
+                    has_ticket_margin_preview,
+                    ticket_margin_preview_initial_margin_minor_units,
+                    ticket_margin_preview_maintenance_margin_minor_units,
+                    ticket_margin_preview_max_buy_units,
+                    ticket_margin_preview_bounded_max_buy_units,
+                    has_ticket_margin_preview_liquidation_price,
+                    ticket_margin_preview_liquidation_price_raw,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -339723,6 +342020,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => OperationRequestHighT::SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_149_project_session_workstation_context_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => OperationRequestHighT::SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_150_project_session_presenter_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -342050,6 +344352,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_150_project_session_presenter_request_v1(&self) -> Option<SxbOp150ProjectSessionPresenterRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp150ProjectSessionPresenterRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -342219,6 +344536,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionRequestV1>>("OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1", pos),
                             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewRequestV1>>("OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1", pos),
                             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextRequestV1>>("OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1", pos),
+                            OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterRequestV1>>("OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -343382,6 +345700,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_150_project_session_presenter_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -344272,6 +346597,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => OperationResultHighT::SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_149_project_session_workstation_context_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => OperationResultHighT::SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_150_project_session_presenter_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -346659,6 +348989,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_150_project_session_presenter_result_v1(&self) -> Option<SxbOp150ProjectSessionPresenterResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp150ProjectSessionPresenterResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -346832,6 +349177,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionResultV1>>("OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1", pos),
                             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewResultV1>>("OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1", pos),
                             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextResultV1>>("OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1", pos),
+                            OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterResultV1>>("OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -348038,6 +350384,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_149_project_session_workstation_context_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_150_project_session_presenter_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

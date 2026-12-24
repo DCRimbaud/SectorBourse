@@ -742,6 +742,10 @@ public final class ResponseEnvelopeV1 extends com.google.flatbuffers.Table {
         _oHighResultValue = highResult(new sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1());
         _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1) _oHighResultValue).unpack() : null);
         break;
+      case sxb.protocol.OperationResultHigh.SxbOp150ProjectSessionPresenterResultV1:
+        _oHighResultValue = highResult(new sxb.protocol.SxbOp150ProjectSessionPresenterResultV1());
+        _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp150ProjectSessionPresenterResultV1) _oHighResultValue).unpack() : null);
+        break;
       default: break;
     }
     _o.setHighResult(_oHighResult);

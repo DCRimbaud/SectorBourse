@@ -1258,7 +1258,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("commandProvider.previewCloseShort(command)"));
     assertTrue(dialog.contains("commandProvider.submitOpenShort("));
     assertTrue(dialog.contains("commandProvider.submitCloseShort("));
-    assertTrue(dialog.contains("shortUnits(snapshot, instrumentId)"));
+    assertTrue(dialog.contains("positionAggregatesById.get(instrumentId)"));
     assertTrue(english.contains("\"sxb.ui.ticket.open_short\""));
     assertTrue(english.contains("\"sxb.ui.ticket.no_short_position\""));
     assertTrue(chinese.contains("\"sxb.ui.ticket.cover_short\""));
@@ -1872,8 +1872,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("OPTION_SELL_ALL_MARKET"));
     assertTrue(dialog.contains("OPTION_SELL_ALL_LIMIT"));
     assertTrue(dialog.contains("OPTION_STOP_ALL"));
-    assertTrue(dialog.contains("CASH_SELLABLE_QUANTITY_PROJECTION.sellableLongUnits("));
-    assertTrue(dialog.contains("current.get().positionLots()"));
+    assertTrue(dialog.contains("sessionPresenterProjection(current.get())"));
+    assertTrue(dialog.contains("sellableLongUnits"));
     assertTrue(dialog.contains("submitSellAll("));
   }
 
@@ -3540,9 +3540,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("tradingSettings.secondaryOrderQuantity()"));
     assertTrue(dialog.contains("tradingSettings.stopTriggerDiscountBps()"));
     assertTrue(ticketFactory.contains("settings.stopProtectionBps()"));
-    assertTrue(
-        dialog.contains("MarginLeverageV1 effectiveLeverage = effectiveTicketMarginLeverage();"));
-    assertTrue(dialog.contains("effectiveLeverage.halfUnits()"));
+    assertTrue(dialog.contains("ticketEffectiveMarginLeverageHalfUnits"));
     assertTrue(dialog.contains("? effectiveTicketMarginLeverage()"));
     assertFalse(dialog.contains("? ticketMarginLeverage"));
   }

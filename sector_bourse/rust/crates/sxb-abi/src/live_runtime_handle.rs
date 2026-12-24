@@ -159,6 +159,8 @@ mod risk;
 mod risk_event_timeline_projection;
 #[path = "live_runtime_session_market.rs"]
 mod session_market;
+#[path = "live_runtime_session_presenter.rs"]
+mod session_presenter;
 #[path = "live_runtime_session_workstation.rs"]
 mod session_workstation;
 #[path = "live_runtime_short.rs"]
