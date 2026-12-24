@@ -11,6 +11,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignUIAPI;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.StarsectorTerminalTradingSettings;
@@ -25,6 +26,7 @@ import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
+import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
@@ -59,7 +61,7 @@ public final class TradingTerminalLauncher {
 
     // SXB-DESIGN: 经济读取、已提交运行时读取和交易命令分别装配为独立适配器。对话框不会获得
     // MarketAPI、账本、订单仓库或存档句柄。
-    TerminalSnapshotProvider provider =
+    Supplier<Optional<GameEconomySnapshot>> provider =
         () -> {
           try {
             return Optional.of(OBSERVER.observe(sector));
@@ -69,7 +71,7 @@ public final class TradingTerminalLauncher {
             return Optional.empty();
           }
         };
-    Optional<GameEconomySnapshot> initialSnapshot = provider.read();
+    Optional<GameEconomySnapshot> initialSnapshot = provider.get();
 
     // 每次刷新都会重新调用观察器；lambda 复用上方已校验的战役 API，并把失败转换为空的事实快照。
     LunaSettingsBridge.invalidate();
@@ -214,6 +216,8 @@ public final class TradingTerminalLauncher {
                 accountId, instrumentId, idempotencyKey);
           }
         };
+    Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider =
+        SectorBourseModPlugin::persistenceStatus;
     TradingTerminalDialogPlugin plugin =
         new TradingTerminalDialogPlugin(
             provider,
@@ -221,7 +225,7 @@ public final class TradingTerminalLauncher {
             sessionProvider,
             // 适配桥让对话框只依赖 UI 端口，而不依赖游戏插件的可变静态字段。
             commandProvider,
-            SectorBourseModPlugin::persistenceStatus,
+            persistenceStatusProvider,
             new CompanyCatalogMigrationUiPort() {
               @Override
               public PreviewV1 preview(String locale) {
@@ -244,7 +248,7 @@ public final class TradingTerminalLauncher {
                 provider,
                 sessionProvider,
                 commandProvider,
-                SectorBourseModPlugin::persistenceStatus,
+                persistenceStatusProvider,
                 localization));
     try {
       // 调用后对话框插件归游戏所有；异常转换为打开失败，使战役能力可自行禁用而不留下半初始化 UI。

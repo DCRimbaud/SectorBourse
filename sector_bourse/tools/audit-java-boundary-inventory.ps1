@@ -401,7 +401,7 @@ function Get-JavaBoundaryDecision {
             if ($hostUi -contains $ClassName) {
                 return New-Decision 'ui-host-required' 'WP6' 'Starsector UI launch, input, clipboard, focus, hit dispatch, localization lookup, or host runtime logging is UI-host infrastructure.'
             }
-            if ($ClassName -in @('PersistenceStatusProvider', 'RustClosingPriceHistoryPort', 'TerminalSnapshotProvider')) {
+            if ($ClassName -eq 'RustClosingPriceHistoryPort') {
                 return New-Decision 'delete-legacy' 'WP6' 'Java provider/port interface is replaced by generated committed view-model transport.'
             }
             $uiDiagnosticExport = @(

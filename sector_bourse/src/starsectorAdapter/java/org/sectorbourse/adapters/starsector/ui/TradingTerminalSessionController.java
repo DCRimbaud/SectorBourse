@@ -8,12 +8,14 @@ package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
 import org.sectorbourse.adapters.starsector.settings.StockOnlyProductScopeV1;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
+import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.ui.CreditAmountFormatterPortV1;
 import org.sectorbourse.ui.NavigationState;
@@ -24,11 +26,11 @@ import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 /** 交易终端会话的薄组合根；构造并校验会话依赖，状态、presenter 与 input 由父类分域持有。 */
 final class TradingTerminalSessionController extends TradingTerminalSessionInputV1 {
   TradingTerminalSessionController(
-      TerminalSnapshotProvider snapshotProvider,
+      Supplier<Optional<GameEconomySnapshot>> snapshotProvider,
       Optional<GameEconomySnapshot> initialSnapshot,
       TradingSessionProvider runtimeProvider,
       TradingCommandProvider commandProvider,
-      PersistenceStatusProvider persistenceStatusProvider,
+      Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
       CompanyCatalogMigrationUiPort companyCatalogMigrationPort,
       TerminalLocalization localization,
       CreditAmountFormatterPortV1 creditAmountFormatter,
