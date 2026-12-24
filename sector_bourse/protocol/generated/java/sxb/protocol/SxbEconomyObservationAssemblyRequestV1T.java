@@ -40,6 +40,7 @@ public class SxbEconomyObservationAssemblyRequestV1T {
   private sxb.protocol.SxbEconomyObservationAssemblyObservationCommodityRequestV1T[] commodities;
   private sxb.protocol.SxbEconomyObservationAssemblyObservationConditionRequestV1T[] conditions;
   private sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[] priceUpdates;
+  private sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[] events;
   private sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] projectObservationSourcesMarkets;
 
   public int getKind() { return kind; }
@@ -126,6 +127,10 @@ public class SxbEconomyObservationAssemblyRequestV1T {
 
   public void setPriceUpdates(sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[] priceUpdates) { this.priceUpdates = priceUpdates; }
 
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[] getEvents() { return events; }
+
+  public void setEvents(sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[] events) { this.events = events; }
+
   public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] getProjectObservationSourcesMarkets() { return projectObservationSourcesMarkets; }
 
   public void setProjectObservationSourcesMarkets(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] projectObservationSourcesMarkets) { this.projectObservationSourcesMarkets = projectObservationSourcesMarkets; }
@@ -153,6 +158,7 @@ public class SxbEconomyObservationAssemblyRequestV1T {
     this.commodities = null;
     this.conditions = null;
     this.priceUpdates = null;
+    this.events = null;
     this.projectObservationSourcesMarkets = null;
   }
 }

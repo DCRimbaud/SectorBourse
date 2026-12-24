@@ -33,12 +33,14 @@ class StarsectorPublicMarketSignalAdapterTest {
     Fixture fixture = fixture();
     GamePublicEventObservation event =
         new GamePublicEventObservation(
-            "listener.player_battle_finished",
-            "event-a",
-            "signal_attention",
-            "market-a",
-            "hegemony",
-            Collections.singletonList("food"));
+                "listener.player_battle_finished",
+                "event-a",
+                "signal_attention",
+                "market-a",
+                "hegemony",
+                Collections.singletonList("food"))
+            .withProjectedSourceHash(
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
     SxbOp131AdaptPublicMarketSignalSourcesRequestV1T source =
         StarsectorPublicMarketSignalAdapter.encodeSourceRequest(

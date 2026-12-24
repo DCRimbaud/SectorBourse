@@ -1,7 +1,7 @@
 //! 经济分类、游戏观察来源哈希/停产证据合并与公司日观察装配的无状态 ABI138。
 //!
 //! 职责：严格解析原始市场、已分类批次、完整性计数、公司覆盖、目录、投影政策与可选启动 fallback，
-//! 并批量投影五类游戏观察来源哈希与逐工业停产证据；调用 `sxb-application` 单入口，返回分类批次、
+//! 并批量投影六类游戏观察来源哈希与逐工业停产证据；调用 `sxb-application` 单入口，返回分类批次、
 //! 来源投影或 ABI117/ABI114 可直接消费的公司日观察对象。
 //! 边界：只接受 handle 0，不读取 live handle、游戏 API、文件或持久化状态。
 //! 失败语义：未知、重复、缺失、错误类型或显式空值违反协议时返回稳定诊断，不返回半成品。
@@ -26,7 +26,7 @@ use sxb_application::{
     GameCommodityObservationSourceV1, GameIndustryObservationSourceV1,
     GameMarketConditionObservationSourceV1, GameMarketObservationSourceV1,
     GameObservationSourcesProjectionV1, GameObservationSourcesV1,
-    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1,
+    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1, GamePublicEventObservationSourceV1,
     IndustryDisruptionEvidenceSourceOutcomeV1, IndustryDisruptionEvidenceSourceV1,
 };
 use sxb_corporate::{
@@ -93,6 +93,7 @@ enum Request {
         commodities: Vec<ObservationCommodityRequest>,
         conditions: Vec<ObservationConditionRequest>,
         price_updates: Vec<ObservationPriceUpdateRequest>,
+        events: Vec<ObservationEventRequest>,
         markets: Vec<ObservationMarketRequest>,
     },
 }
@@ -344,6 +345,18 @@ struct ObservationPriceUpdateRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationEventRequest {
+    event_type: String,
+    event_id: String,
+    stage: String,
+    market_id: String,
+    faction_id: String,
+    related_commodity_ids: Vec<String>,
+    price_updates: Vec<ObservationPriceUpdateRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ObservationMarketRequest {
     market_id: String,
     faction_id: String,
@@ -444,6 +457,7 @@ struct SourceProjectionView {
     commodities: Vec<ProjectedHashView>,
     conditions: Vec<ProjectedHashView>,
     price_updates: Vec<ProjectedHashView>,
+    events: Vec<ProjectedHashView>,
     markets: Vec<ProjectedHashView>,
 }
 
@@ -475,6 +489,13 @@ impl SourceProjectionView {
                 .collect(),
             price_updates: projection
                 .price_updates
+                .into_iter()
+                .map(|item| ProjectedHashView {
+                    source_hash: item.source_hash,
+                })
+                .collect(),
+            events: projection
+                .events
                 .into_iter()
                 .map(|item| ProjectedHashView {
                     source_hash: item.source_hash,
@@ -1028,6 +1049,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             commodities,
             conditions,
             price_updates,
+            events,
             markets,
         } => {
             let input = GameObservationSourcesV1 {
@@ -1046,6 +1068,10 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 price_updates: price_updates
                     .into_iter()
                     .map(prepare_observation_price_update)
+                    .collect::<Result<Vec<_>, _>>()?,
+                events: events
+                    .into_iter()
+                    .map(prepare_observation_event)
                     .collect::<Result<Vec<_>, _>>()?,
                 markets: markets
                     .into_iter()
@@ -1170,6 +1196,24 @@ fn prepare_observation_price_update(
         demand_raw: required_nullable(request.demand_raw)?,
         available_raw: required_nullable(request.available_raw)?,
         timestamp: request.timestamp,
+    })
+}
+
+fn prepare_observation_event(
+    request: ObservationEventRequest,
+) -> Result<GamePublicEventObservationSourceV1, &'static str> {
+    Ok(GamePublicEventObservationSourceV1 {
+        event_type: request.event_type,
+        event_id: request.event_id,
+        stage: request.stage,
+        market_id: request.market_id,
+        faction_id: request.faction_id,
+        related_commodity_ids: request.related_commodity_ids,
+        price_updates: request
+            .price_updates
+            .into_iter()
+            .map(prepare_observation_price_update)
+            .collect::<Result<Vec<_>, _>>()?,
     })
 }
 
@@ -2020,6 +2064,17 @@ mod tests {
                     "timestamp": 44
                 }
             ],
+            "events": [
+                {
+                    "eventType": "listener.player_market_transaction",
+                    "eventId": "event-a",
+                    "stage": "signal_attention",
+                    "marketId": "market-a",
+                    "factionId": "hegemony",
+                    "relatedCommodityIds": ["food"],
+                    "priceUpdates": []
+                }
+            ],
             "markets": [
                 {
                     "marketId": "market-a",
@@ -2089,6 +2144,10 @@ mod tests {
         assert_eq!(
             projection["priceUpdates"][0]["sourceHash"],
             "683fc14d0f89dd292fc46d341fe5808b1b103dacc520c28e13c22c39c48f8e58"
+        );
+        assert_eq!(
+            projection["events"][0]["sourceHash"],
+            "29062315c6bc266cf7ad5e4c75b8f5be13ed4be81c67f248ff2a5a437ff8e4e6"
         );
         assert_eq!(
             projection["markets"][0]["sourceHash"],

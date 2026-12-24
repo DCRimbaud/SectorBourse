@@ -23,6 +23,7 @@ public class SxbEconomyObservationAssemblySourceProjectionViewV1T {
   private sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] commodities;
   private sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] conditions;
   private sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] priceUpdates;
+  private sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] events;
   private sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] markets;
 
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedIndustryViewV1T[] getIndustries() { return industries; }
@@ -41,6 +42,10 @@ public class SxbEconomyObservationAssemblySourceProjectionViewV1T {
 
   public void setPriceUpdates(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] priceUpdates) { this.priceUpdates = priceUpdates; }
 
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] getEvents() { return events; }
+
+  public void setEvents(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] events) { this.events = events; }
+
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] getMarkets() { return markets; }
 
   public void setMarkets(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] markets) { this.markets = markets; }
@@ -51,6 +56,7 @@ public class SxbEconomyObservationAssemblySourceProjectionViewV1T {
     this.commodities = null;
     this.conditions = null;
     this.priceUpdates = null;
+    this.events = null;
     this.markets = null;
   }
 }

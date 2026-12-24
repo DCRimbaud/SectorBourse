@@ -105943,6 +105943,320 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbEconomyObservationAssemblyObservationEventRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbEconomyObservationAssemblyObservationEventRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbEconomyObservationAssemblyObservationEventRequestV1<'a> {
+            type Inner = SxbEconomyObservationAssemblyObservationEventRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbEconomyObservationAssemblyObservationEventRequestV1<'a> {
+            pub const VT_EVENT_TYPE: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EVENT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_STAGE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_RELATED_COMMODITY_IDS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbEconomyObservationAssemblyObservationEventRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbEconomyObservationAssemblyObservationEventRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'bldr>> {
+                let mut builder = SxbEconomyObservationAssemblyObservationEventRequestV1Builder::new(_fbb);
+                if let Some(x) = args.price_updates { builder.add_price_updates(x); }
+                if let Some(x) = args.related_commodity_ids { builder.add_related_commodity_ids(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                if let Some(x) = args.stage { builder.add_stage(x); }
+                if let Some(x) = args.event_id { builder.add_event_id(x); }
+                if let Some(x) = args.event_type { builder.add_event_type(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbEconomyObservationAssemblyObservationEventRequestV1T {
+                let event_type = self.event_type().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let event_id = self.event_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let stage = self.stage().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let related_commodity_ids = self.related_commodity_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let price_updates = self.price_updates().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbEconomyObservationAssemblyObservationEventRequestV1T {
+                    event_type,
+                    event_id,
+                    stage,
+                    market_id,
+                    faction_id,
+                    related_commodity_ids,
+                    price_updates,
+                }
+            }
+
+            #[inline]
+            pub fn event_type(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_EVENT_TYPE, None)}
+            }
+
+            #[inline]
+            pub fn event_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_EVENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn stage(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_STAGE, None)}
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn related_commodity_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_RELATED_COMMODITY_IDS, None)}
+            }
+
+            #[inline]
+            pub fn price_updates(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_PRICE_UPDATES, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbEconomyObservationAssemblyObservationEventRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("event_type", Self::VT_EVENT_TYPE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("event_id", Self::VT_EVENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("stage", Self::VT_STAGE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("related_commodity_ids", Self::VT_RELATED_COMMODITY_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbEconomyObservationAssemblyObservationEventRequestV1Args<'a> {
+            pub event_type: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub event_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub stage: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub related_commodity_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbEconomyObservationAssemblyObservationEventRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbEconomyObservationAssemblyObservationEventRequestV1Args {
+                    event_type: None,
+                    event_id: None,
+                    stage: None,
+                    market_id: None,
+                    faction_id: None,
+                    related_commodity_ids: None,
+                    price_updates: None,
+                }
+            }
+        }
+
+        pub struct SxbEconomyObservationAssemblyObservationEventRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbEconomyObservationAssemblyObservationEventRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_event_type(&mut self, event_type: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_EVENT_TYPE, event_type);
+            }
+
+            #[inline]
+            pub fn add_event_id(&mut self, event_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_EVENT_ID, event_id);
+            }
+
+            #[inline]
+            pub fn add_stage(&mut self, stage: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_STAGE, stage);
+            }
+
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_related_commodity_ids(&mut self, related_commodity_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_RELATED_COMMODITY_IDS, related_commodity_ids);
+            }
+
+            #[inline]
+            pub fn add_price_updates(&mut self, price_updates: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyObservationEventRequestV1::VT_PRICE_UPDATES, price_updates);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbEconomyObservationAssemblyObservationEventRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbEconomyObservationAssemblyObservationEventRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbEconomyObservationAssemblyObservationEventRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbEconomyObservationAssemblyObservationEventRequestV1");
+                ds.field("event_type", &self.event_type());
+                ds.field("event_id", &self.event_id());
+                ds.field("stage", &self.stage());
+                ds.field("market_id", &self.market_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("related_commodity_ids", &self.related_commodity_ids());
+                ds.field("price_updates", &self.price_updates());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbEconomyObservationAssemblyObservationEventRequestV1T {
+            pub event_type: Option<alloc::string::String>,
+            pub event_id: Option<alloc::string::String>,
+            pub stage: Option<alloc::string::String>,
+            pub market_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub related_commodity_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>>,
+        }
+
+        impl Default for SxbEconomyObservationAssemblyObservationEventRequestV1T {
+            fn default() -> Self {
+                Self {
+                    event_type: None,
+                    event_id: None,
+                    stage: None,
+                    market_id: None,
+                    faction_id: None,
+                    related_commodity_ids: None,
+                    price_updates: None,
+                }
+            }
+        }
+
+        impl SxbEconomyObservationAssemblyObservationEventRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'b>> {
+                let event_type = self.event_type.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let event_id = self.event_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let stage = self.stage.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let related_commodity_ids = self.related_commodity_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let price_updates = self.price_updates.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbEconomyObservationAssemblyObservationEventRequestV1::create(_fbb, &SxbEconomyObservationAssemblyObservationEventRequestV1Args{
+                    event_type,
+                    event_id,
+                    stage,
+                    market_id,
+                    faction_id,
+                    related_commodity_ids,
+                    price_updates,
+                })
+            }
+        }
+
         pub enum SxbEconomyObservationAssemblyObservationRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -106899,7 +107213,8 @@ pub mod sxb {
             pub const VT_COMMODITIES: ::flatbuffers::VOffsetT = 40;
             pub const VT_CONDITIONS: ::flatbuffers::VOffsetT = 42;
             pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 44;
-            pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_EVENTS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 48;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -106915,6 +107230,7 @@ pub mod sxb {
                 builder.add_shutdown_ledger_last_game_day(args.shutdown_ledger_last_game_day);
                 builder.add_game_day(args.game_day);
                 if let Some(x) = args.project_observation_sources_markets { builder.add_project_observation_sources_markets(x); }
+                if let Some(x) = args.events { builder.add_events(x); }
                 if let Some(x) = args.price_updates { builder.add_price_updates(x); }
                 if let Some(x) = args.conditions { builder.add_conditions(x); }
                 if let Some(x) = args.commodities { builder.add_commodities(x); }
@@ -106987,6 +107303,9 @@ pub mod sxb {
                 let price_updates = self.price_updates().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let events = self.events().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 let project_observation_sources_markets = self.project_observation_sources_markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
@@ -107012,6 +107331,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     project_observation_sources_markets,
                 }
             }
@@ -107185,6 +107505,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn events(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>(SxbEconomyObservationAssemblyRequestV1::VT_EVENTS, None)}
+            }
+
+            #[inline]
             pub fn project_observation_sources_markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -107220,6 +107548,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationCommodityRequestV1>>>>("commodities", Self::VT_COMMODITIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationConditionRequestV1>>>>("conditions", Self::VT_CONDITIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>("events", Self::VT_EVENTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>("project_observation_sources_markets", Self::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, false)?
                     .finish();
                 Ok(())
@@ -107248,6 +107577,7 @@ pub mod sxb {
             pub commodities: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationCommodityRequestV1<'a>>>>>,
             pub conditions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationConditionRequestV1<'a>>>>>,
             pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>>>,
+            pub events: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>>>,
             pub project_observation_sources_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>>>,
         }
 
@@ -107276,6 +107606,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     project_observation_sources_markets: None,
                 }
             }
@@ -107393,6 +107724,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_events(&mut self, events: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyRequestV1::VT_EVENTS, events);
+            }
+
+            #[inline]
             pub fn add_project_observation_sources_markets(&mut self, project_observation_sources_markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'b >>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyRequestV1::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, project_observation_sources_markets);
             }
@@ -107437,6 +107773,7 @@ pub mod sxb {
                 ds.field("commodities", &self.commodities());
                 ds.field("conditions", &self.conditions());
                 ds.field("price_updates", &self.price_updates());
+                ds.field("events", &self.events());
                 ds.field("project_observation_sources_markets", &self.project_observation_sources_markets());
                 ds.finish()
             }
@@ -107466,6 +107803,7 @@ pub mod sxb {
             pub commodities: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>>,
             pub conditions: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationConditionRequestV1T>>,
             pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>>,
+            pub events: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationEventRequestV1T>>,
             pub project_observation_sources_markets: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationMarketRequestV1T>>,
         }
 
@@ -107493,6 +107831,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     project_observation_sources_markets: None,
                 }
             }
@@ -107552,6 +107891,9 @@ pub mod sxb {
                 let price_updates = self.price_updates.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let events = self.events.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 let project_observation_sources_markets = self.project_observation_sources_markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
@@ -107577,6 +107919,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     project_observation_sources_markets,
                 })
             }
@@ -108443,7 +108786,8 @@ pub mod sxb {
             pub const VT_COMMODITIES: ::flatbuffers::VOffsetT = 6;
             pub const VT_CONDITIONS: ::flatbuffers::VOffsetT = 8;
             pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 10;
-            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_EVENTS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 14;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -108457,6 +108801,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblySourceProjectionViewV1<'bldr>> {
                 let mut builder = SxbEconomyObservationAssemblySourceProjectionViewV1Builder::new(_fbb);
                 if let Some(x) = args.markets { builder.add_markets(x); }
+                if let Some(x) = args.events { builder.add_events(x); }
                 if let Some(x) = args.price_updates { builder.add_price_updates(x); }
                 if let Some(x) = args.conditions { builder.add_conditions(x); }
                 if let Some(x) = args.commodities { builder.add_commodities(x); }
@@ -108477,6 +108822,9 @@ pub mod sxb {
                 let price_updates = self.price_updates().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let events = self.events().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 let markets = self.markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
@@ -108485,6 +108833,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     markets,
                 }
             }
@@ -108522,6 +108871,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn events(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>(SxbEconomyObservationAssemblySourceProjectionViewV1::VT_EVENTS, None)}
+            }
+
+            #[inline]
             pub fn markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -108540,6 +108897,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>("commodities", Self::VT_COMMODITIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>("conditions", Self::VT_CONDITIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>("events", Self::VT_EVENTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1>>>>("markets", Self::VT_MARKETS, false)?
                     .finish();
                 Ok(())
@@ -108551,6 +108909,7 @@ pub mod sxb {
             pub commodities: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>>>,
             pub conditions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>>>,
             pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>>>,
+            pub events: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>>>,
             pub markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'a>>>>>,
         }
 
@@ -108562,6 +108921,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     markets: None,
                 }
             }
@@ -108594,6 +108954,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_events(&mut self, events: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblySourceProjectionViewV1::VT_EVENTS, events);
+            }
+
+            #[inline]
             pub fn add_markets(&mut self, markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyProjectedHashViewV1<'b >>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblySourceProjectionViewV1::VT_MARKETS, markets);
             }
@@ -108621,6 +108986,7 @@ pub mod sxb {
                 ds.field("commodities", &self.commodities());
                 ds.field("conditions", &self.conditions());
                 ds.field("price_updates", &self.price_updates());
+                ds.field("events", &self.events());
                 ds.field("markets", &self.markets());
                 ds.finish()
             }
@@ -108633,6 +108999,7 @@ pub mod sxb {
             pub commodities: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyProjectedHashViewV1T>>,
             pub conditions: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyProjectedHashViewV1T>>,
             pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyProjectedHashViewV1T>>,
+            pub events: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyProjectedHashViewV1T>>,
             pub markets: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyProjectedHashViewV1T>>,
         }
 
@@ -108643,6 +109010,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     markets: None,
                 }
             }
@@ -108665,6 +109033,9 @@ pub mod sxb {
                 let price_updates = self.price_updates.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let events = self.events.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 let markets = self.markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
@@ -108673,6 +109044,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     markets,
                 })
             }
@@ -326121,7 +326493,8 @@ pub mod sxb {
             pub const VT_COMMODITIES: ::flatbuffers::VOffsetT = 40;
             pub const VT_CONDITIONS: ::flatbuffers::VOffsetT = 42;
             pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 44;
-            pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_EVENTS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 48;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -326137,6 +326510,7 @@ pub mod sxb {
                 builder.add_shutdown_ledger_last_game_day(args.shutdown_ledger_last_game_day);
                 builder.add_game_day(args.game_day);
                 if let Some(x) = args.project_observation_sources_markets { builder.add_project_observation_sources_markets(x); }
+                if let Some(x) = args.events { builder.add_events(x); }
                 if let Some(x) = args.price_updates { builder.add_price_updates(x); }
                 if let Some(x) = args.conditions { builder.add_conditions(x); }
                 if let Some(x) = args.commodities { builder.add_commodities(x); }
@@ -326209,6 +326583,9 @@ pub mod sxb {
                 let price_updates = self.price_updates().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let events = self.events().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 let project_observation_sources_markets = self.project_observation_sources_markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
@@ -326234,6 +326611,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     project_observation_sources_markets,
                 }
             }
@@ -326407,6 +326785,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn events(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>(SxbOp138AssembleEconomyObservationRequestV1::VT_EVENTS, None)}
+            }
+
+            #[inline]
             pub fn project_observation_sources_markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -326442,6 +326828,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationCommodityRequestV1>>>>("commodities", Self::VT_COMMODITIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationConditionRequestV1>>>>("conditions", Self::VT_CONDITIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>("events", Self::VT_EVENTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>("project_observation_sources_markets", Self::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, false)?
                     .finish();
                 Ok(())
@@ -326470,6 +326857,7 @@ pub mod sxb {
             pub commodities: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationCommodityRequestV1<'a>>>>>,
             pub conditions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationConditionRequestV1<'a>>>>>,
             pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>>>,
+            pub events: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>>>,
             pub project_observation_sources_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>>>,
         }
 
@@ -326498,6 +326886,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     project_observation_sources_markets: None,
                 }
             }
@@ -326615,6 +327004,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_events(&mut self, events: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp138AssembleEconomyObservationRequestV1::VT_EVENTS, events);
+            }
+
+            #[inline]
             pub fn add_project_observation_sources_markets(&mut self, project_observation_sources_markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'b >>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp138AssembleEconomyObservationRequestV1::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, project_observation_sources_markets);
             }
@@ -326659,6 +327053,7 @@ pub mod sxb {
                 ds.field("commodities", &self.commodities());
                 ds.field("conditions", &self.conditions());
                 ds.field("price_updates", &self.price_updates());
+                ds.field("events", &self.events());
                 ds.field("project_observation_sources_markets", &self.project_observation_sources_markets());
                 ds.finish()
             }
@@ -326688,6 +327083,7 @@ pub mod sxb {
             pub commodities: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>>,
             pub conditions: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationConditionRequestV1T>>,
             pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>>,
+            pub events: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationEventRequestV1T>>,
             pub project_observation_sources_markets: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationMarketRequestV1T>>,
         }
 
@@ -326715,6 +327111,7 @@ pub mod sxb {
                     commodities: None,
                     conditions: None,
                     price_updates: None,
+                    events: None,
                     project_observation_sources_markets: None,
                 }
             }
@@ -326774,6 +327171,9 @@ pub mod sxb {
                 let price_updates = self.price_updates.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let events = self.events.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 let project_observation_sources_markets = self.project_observation_sources_markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
@@ -326799,6 +327199,7 @@ pub mod sxb {
                     commodities,
                     conditions,
                     price_updates,
+                    events,
                     project_observation_sources_markets,
                 })
             }

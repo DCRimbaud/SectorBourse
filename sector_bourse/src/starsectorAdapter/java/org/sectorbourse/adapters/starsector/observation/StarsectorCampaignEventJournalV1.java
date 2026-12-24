@@ -79,10 +79,6 @@ public final class StarsectorCampaignEventJournalV1 {
     if (result == null) {
       return false;
     }
-    if (!result.sourceHash().equals(observation.sourceHash())) {
-      throw new IllegalStateException(
-          "Rust public event sourceHash differs from the host observation");
-    }
     return "ADDED".equals(result.outcome())
         || "UPDATED_FIRST_OBSERVED_DAY".equals(result.outcome());
   }
@@ -143,20 +139,15 @@ public final class StarsectorCampaignEventJournalV1 {
                   update.timestamp())
               .withProjectedSourceHash(update.sourceHash()));
     }
-    GamePublicEventObservation observation =
-        new GamePublicEventObservation(
+    return new GamePublicEventObservation(
             fact.eventType(),
             fact.eventId(),
             fact.stage(),
             fact.marketId(),
             fact.factionId(),
             fact.relatedCommodityIds(),
-            priceUpdates);
-    if (!observation.sourceHash().equals(fact.sourceHash())) {
-      throw new IllegalStateException(
-          "Rust persisted public event sourceHash differs from canonical observation");
-    }
-    return observation;
+            priceUpdates)
+        .withProjectedSourceHash(fact.sourceHash());
   }
 
   private static SxbOp132RecordPublicEventRequestV1T request(

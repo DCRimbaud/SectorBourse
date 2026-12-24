@@ -85,11 +85,16 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
   public int priceUpdatesLength() { int o = __offset(44); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1.Vector priceUpdatesVector() { return priceUpdatesVector(new sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1.Vector()); }
   public sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1.Vector priceUpdatesVector(sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1.Vector obj) { int o = __offset(44); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1 events(int j) { return events(new sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1(), j); }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1 events(sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1 obj, int j) { int o = __offset(46); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int eventsLength() { int o = __offset(46); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1.Vector eventsVector() { return eventsVector(new sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1.Vector()); }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1.Vector eventsVector(sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1.Vector obj) { int o = __offset(46); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1 projectObservationSourcesMarkets(int j) { return projectObservationSourcesMarkets(new sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1(), j); }
-  public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1 projectObservationSourcesMarkets(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1 obj, int j) { int o = __offset(46); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
-  public int projectObservationSourcesMarketsLength() { int o = __offset(46); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1 projectObservationSourcesMarkets(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1 obj, int j) { int o = __offset(48); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int projectObservationSourcesMarketsLength() { int o = __offset(48); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector projectObservationSourcesMarketsVector() { return projectObservationSourcesMarketsVector(new sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector()); }
-  public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector projectObservationSourcesMarketsVector(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector obj) { int o = __offset(46); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector projectObservationSourcesMarketsVector(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.Vector obj) { int o = __offset(48); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp138AssembleEconomyObservationRequestV1(FlatBufferBuilder builder,
       int tag,
@@ -113,11 +118,13 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
       int commoditiesOffset,
       int conditionsOffset,
       int priceUpdatesOffset,
+      int eventsOffset,
       int projectObservationSourcesMarketsOffset) {
-    builder.startTable(22);
+    builder.startTable(23);
     SxbOp138AssembleEconomyObservationRequestV1.addShutdownLedgerLastGameDay(builder, shutdownLedgerLastGameDay);
     SxbOp138AssembleEconomyObservationRequestV1.addGameDay(builder, gameDay);
     SxbOp138AssembleEconomyObservationRequestV1.addProjectObservationSourcesMarkets(builder, projectObservationSourcesMarketsOffset);
+    SxbOp138AssembleEconomyObservationRequestV1.addEvents(builder, eventsOffset);
     SxbOp138AssembleEconomyObservationRequestV1.addPriceUpdates(builder, priceUpdatesOffset);
     SxbOp138AssembleEconomyObservationRequestV1.addConditions(builder, conditionsOffset);
     SxbOp138AssembleEconomyObservationRequestV1.addCommodities(builder, commoditiesOffset);
@@ -140,7 +147,7 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
     return SxbOp138AssembleEconomyObservationRequestV1.endSxbOp138AssembleEconomyObservationRequestV1(builder);
   }
 
-  public static void startSxbOp138AssembleEconomyObservationRequestV1(FlatBufferBuilder builder) { builder.startTable(22); }
+  public static void startSxbOp138AssembleEconomyObservationRequestV1(FlatBufferBuilder builder) { builder.startTable(23); }
   public static void addTag(FlatBufferBuilder builder, int tag) { builder.addByte(0, (byte) tag, (byte) 0); }
   public static void addClassifyMarketsMarkets(FlatBufferBuilder builder, int classifyMarketsMarketsOffset) { builder.addOffset(1, classifyMarketsMarketsOffset, 0); }
   public static int createClassifyMarketsMarketsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
@@ -178,7 +185,10 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
   public static void addPriceUpdates(FlatBufferBuilder builder, int priceUpdatesOffset) { builder.addOffset(20, priceUpdatesOffset, 0); }
   public static int createPriceUpdatesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startPriceUpdatesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addProjectObservationSourcesMarkets(FlatBufferBuilder builder, int projectObservationSourcesMarketsOffset) { builder.addOffset(21, projectObservationSourcesMarketsOffset, 0); }
+  public static void addEvents(FlatBufferBuilder builder, int eventsOffset) { builder.addOffset(21, eventsOffset, 0); }
+  public static int createEventsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startEventsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addProjectObservationSourcesMarkets(FlatBufferBuilder builder, int projectObservationSourcesMarketsOffset) { builder.addOffset(22, projectObservationSourcesMarketsOffset, 0); }
   public static int createProjectObservationSourcesMarketsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startProjectObservationSourcesMarketsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp138AssembleEconomyObservationRequestV1(FlatBufferBuilder builder) {
@@ -248,6 +258,9 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
     sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[] _oPriceUpdates = new sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[priceUpdatesLength()];
     for (int _j = 0; _j < priceUpdatesLength(); ++_j) {_oPriceUpdates[_j] = (priceUpdates(_j) != null ? priceUpdates(_j).unpack() : null);}
     _o.setPriceUpdates(_oPriceUpdates);
+    sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[] _oEvents = new sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[eventsLength()];
+    for (int _j = 0; _j < eventsLength(); ++_j) {_oEvents[_j] = (events(_j) != null ? events(_j).unpack() : null);}
+    _o.setEvents(_oEvents);
     sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] _oProjectObservationSourcesMarkets = new sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[projectObservationSourcesMarketsLength()];
     for (int _j = 0; _j < projectObservationSourcesMarketsLength(); ++_j) {_oProjectObservationSourcesMarkets[_j] = (projectObservationSourcesMarkets(_j) != null ? projectObservationSourcesMarkets(_j).unpack() : null);}
     _o.setProjectObservationSourcesMarkets(_oProjectObservationSourcesMarkets);
@@ -316,11 +329,18 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
       for (sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T _e : _o.getPriceUpdates()) { __priceUpdates[_j_loop8] = sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1.pack(builder, _e); _j_loop8++;}
       _priceUpdates = createPriceUpdatesVector(builder, __priceUpdates);
     }
+    int _events = 0;
+    if (_o.getEvents() != null) {
+      int[] __events = new int[_o.getEvents().length];
+      int _j_loop9 = 0;
+      for (sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T _e : _o.getEvents()) { __events[_j_loop9] = sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1.pack(builder, _e); _j_loop9++;}
+      _events = createEventsVector(builder, __events);
+    }
     int _projectObservationSourcesMarkets = 0;
     if (_o.getProjectObservationSourcesMarkets() != null) {
       int[] __projectObservationSourcesMarkets = new int[_o.getProjectObservationSourcesMarkets().length];
-      int _j_loop9 = 0;
-      for (sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T _e : _o.getProjectObservationSourcesMarkets()) { __projectObservationSourcesMarkets[_j_loop9] = sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.pack(builder, _e); _j_loop9++;}
+      int _j_loop10 = 0;
+      for (sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T _e : _o.getProjectObservationSourcesMarkets()) { __projectObservationSourcesMarkets[_j_loop10] = sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1.pack(builder, _e); _j_loop10++;}
       _projectObservationSourcesMarkets = createProjectObservationSourcesMarketsVector(builder, __projectObservationSourcesMarkets);
     }
     return createSxbOp138AssembleEconomyObservationRequestV1(
@@ -346,6 +366,7 @@ public final class SxbOp138AssembleEconomyObservationRequestV1 extends com.googl
       _commodities,
       _conditions,
       _priceUpdates,
+      _events,
       _projectObservationSourcesMarkets);
   }
 }

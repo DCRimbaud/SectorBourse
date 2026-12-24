@@ -312,7 +312,7 @@ pub use game_observation_source_projection::{
     GameIndustryObservationSourceV1, GameMarketConditionObservationSourceV1,
     GameMarketObservationSourceV1, GameObservationSourceProjectionErrorV1,
     GameObservationSourcesProjectionV1, GameObservationSourcesV1,
-    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1,
+    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1, GamePublicEventObservationSourceV1,
     IndustryDisruptionEvidenceProjectionV1, IndustryDisruptionEvidenceSourceOutcomeV1,
     IndustryDisruptionEvidenceSourceV1, ProjectedIndustryObservationV1,
     ProjectedObservationSourceHashV1,

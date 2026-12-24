@@ -1,6 +1,6 @@
 //! 游戏经济观察来源的规范哈希与停产证据合并。
 //!
-//! 职责：按固定域与字段顺序计算工业、商品、市场条件、价格更新和市场来源哈希，
+//! 职责：按固定域与字段顺序计算工业、商品、市场条件、价格更新、公开事件和市场来源哈希，
 //! 并在 Rust 内完成结构化停产证据的来源校验、冲突消解与失败关闭。
 //! 边界：不读取游戏对象、JNI、文件或存档；只消费不可变原始字段并返回确定性投影。
 //! 失败语义：非法来源标识、重复来源、负证据值、非法标识或越界引用整体拒绝，不发布半成品。
@@ -9,6 +9,10 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use sha2::{Digest, Sha256};
+
+use crate::pending_public_events::{
+    PublicEventFactV1, PublicPriceUpdateFactV1, PublicPriceUpdateStateV1,
+};
 
 const INDUSTRY_OBSERVATION_HASH_DOMAIN_V1: &str = "SXB_GAME_INDUSTRY_V1";
 const COMMODITY_OBSERVATION_HASH_DOMAIN_V1: &str = "SXB_GAME_COMMODITY_V1";
@@ -239,6 +243,25 @@ pub struct GamePriceUpdateObservationSourceV1 {
     pub timestamp: i64,
 }
 
+/// 宿主捕获的公开事件观察字段及其嵌套价格更新。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GamePublicEventObservationSourceV1 {
+    /// 公开事件类型。
+    pub event_type: String,
+    /// 事件实例身份。
+    pub event_id: String,
+    /// 可选阶段线索。
+    pub stage: String,
+    /// 可选目标市场身份。
+    pub market_id: String,
+    /// 可选目标势力身份。
+    pub faction_id: String,
+    /// 相关商品身份集合。
+    pub related_commodity_ids: Vec<String>,
+    /// 事件携带的公开价格更新。
+    pub price_updates: Vec<GamePriceUpdateObservationSourceV1>,
+}
+
 /// 宿主捕获的市场原始字段与顶层子观察引用。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GameMarketObservationSourceV1 {
@@ -285,6 +308,8 @@ pub struct GameObservationSourcesV1 {
     pub conditions: Vec<GameMarketConditionObservationSourceV1>,
     /// 顶层公开价格更新观察。
     pub price_updates: Vec<GamePriceUpdateObservationSourceV1>,
+    /// 顶层公开事件观察。
+    pub events: Vec<GamePublicEventObservationSourceV1>,
     /// 通过索引引用上述子观察的市场观察。
     pub markets: Vec<GameMarketObservationSourceV1>,
 }
@@ -316,11 +341,13 @@ pub struct GameObservationSourcesProjectionV1 {
     pub conditions: Vec<ProjectedObservationSourceHashV1>,
     /// 价格更新来源投影。
     pub price_updates: Vec<ProjectedObservationSourceHashV1>,
+    /// 公开事件来源投影。
+    pub events: Vec<ProjectedObservationSourceHashV1>,
     /// 市场来源投影。
     pub markets: Vec<ProjectedObservationSourceHashV1>,
 }
 
-/// 批量计算五类游戏观察来源哈希并合并逐工业停产证据。
+/// 批量计算六类游戏观察来源哈希并合并逐工业停产证据。
 pub fn project_game_observation_sources_v1(
     input: &GameObservationSourcesV1,
 ) -> Result<GameObservationSourcesProjectionV1, GameObservationSourceProjectionErrorV1> {
@@ -353,6 +380,11 @@ pub fn project_game_observation_sources_v1(
                 .map(|source_hash| ProjectedObservationSourceHashV1 { source_hash })
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let events = input
+        .events
+        .iter()
+        .map(project_public_event)
+        .collect::<Result<Vec<_>, _>>()?;
     let markets = input
         .markets
         .iter()
@@ -371,7 +403,45 @@ pub fn project_game_observation_sources_v1(
         commodities,
         conditions,
         price_updates,
+        events,
         markets,
+    })
+}
+
+fn project_public_event(
+    event: &GamePublicEventObservationSourceV1,
+) -> Result<ProjectedObservationSourceHashV1, GameObservationSourceProjectionErrorV1> {
+    let mut price_updates = Vec::with_capacity(event.price_updates.len());
+    for update in &event.price_updates {
+        let state = PublicPriceUpdateStateV1::parse(update.state.as_str())
+            .map_err(|_| GameObservationSourceProjectionErrorV1::InvalidInput)?;
+        let fact = PublicPriceUpdateFactV1::new(
+            &update.market_id,
+            &update.commodity_id,
+            state,
+            update.supply_price_raw,
+            update.demand_price_raw,
+            update.demand_raw,
+            update.available_raw,
+            update.timestamp,
+        )
+        .map_err(|_| GameObservationSourceProjectionErrorV1::InvalidInput)?;
+        price_updates.push(fact);
+    }
+    let fact = PublicEventFactV1::new(
+        0,
+        true,
+        &event.event_type,
+        &event.event_id,
+        &event.stage,
+        &event.market_id,
+        &event.faction_id,
+        &event.related_commodity_ids,
+        price_updates,
+    )
+    .map_err(|_| GameObservationSourceProjectionErrorV1::InvalidInput)?;
+    Ok(ProjectedObservationSourceHashV1 {
+        source_hash: fact.source_hash().to_owned(),
     })
 }
 
@@ -1090,8 +1160,34 @@ mod tests {
                 available_raw: optional_i64(&values, "PriceUpdate1.AvailableRaw"),
                 timestamp: required_i64(&values, "PriceUpdate1.Timestamp"),
             }],
+            events: Vec::new(),
             markets: vec![market],
         }
+    }
+
+    #[test]
+    fn public_event_projection_reuses_pending_event_canonical_hash() {
+        let input = GameObservationSourcesV1 {
+            industries: Vec::new(),
+            commodities: Vec::new(),
+            conditions: Vec::new(),
+            price_updates: Vec::new(),
+            events: vec![super::GamePublicEventObservationSourceV1 {
+                event_type: "listener.player_market_transaction".to_owned(),
+                event_id: "event-a".to_owned(),
+                stage: "signal_attention".to_owned(),
+                market_id: "market-a".to_owned(),
+                faction_id: "hegemony".to_owned(),
+                related_commodity_ids: vec!["food".to_owned()],
+                price_updates: Vec::new(),
+            }],
+            markets: Vec::new(),
+        };
+        let projected = project_game_observation_sources_v1(&input).expect("event projection");
+        assert_eq!(
+            projected.events[0].source_hash,
+            "29062315c6bc266cf7ad5e4c75b8f5be13ed4be81c67f248ff2a5a437ff8e4e6"
+        );
     }
 
     #[test]
