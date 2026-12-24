@@ -526,7 +526,7 @@ tasks.register('verifySaveProbeBoundary') {
 
 tasks.register('auditSourceComments', Exec) {
   group = 'verification'
-  description = 'Audits first-party Java and Rust comments for Chinese-only contracts.'
+  description = 'Audits comment provenance and requires Chinese file headers and macro/constant comments; local comments may be Chinese or English.'
   workingDir layout.projectDirectory
   commandLine(
     'pwsh.exe',

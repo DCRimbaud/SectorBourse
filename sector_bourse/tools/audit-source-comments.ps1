@@ -1,4 +1,5 @@
-# 审计第一方 Java/Rust 注释的语言和模板质量。
+# 审计第一方 Java/Rust 注释的模板与来源口径。
+# 文件头与宏/常量定义注释要求中文；局部注释允许中文或英文，不因语言本身拒绝。
 #
 # 扫描器区分字符串、字符字面量、Rust 原始字符串、行注释和块注释，只分析真实注释 token。
 # 默认只报告，不改文件；发现问题时以非零状态退出，便于接入 CI。
@@ -59,13 +60,6 @@ $LicensePattern = (
 )
 $UrlPattern = "https?://\S+|mailto:\S+|file://\S+"
 $InlineCodePattern = '`[^`]+`'
-$WordPattern = "\b[A-Za-z][A-Za-z'_-]{1,}\b"
-$MixedEnglishSignal = (
-  "\b(?:This|The|A|An|Returns|Creates|Validates|Rejects|Stores|Loads|" +
-  "Publishes|Coordinates|Converts|Checks|Ensures|Represents|Contains|" +
-  "Caller|Implementation|Thread|File|Module|Purpose|Boundary|Risk|" +
-  "Limitation|Design|Input|Output|Runtime|Source|Layer)\b"
-)
 
 function Get-RepositoryRelativePath {
   param([string] $FullPath)
@@ -164,29 +158,6 @@ function Test-CommentLine {
     }
   }
 
-  $Text = [regex]::Replace($RawComment, $UrlPattern, " ")
-  $Text = [regex]::Replace($Text, $InlineCodePattern, " ")
-  $Text = $Text.Trim(" ", "`t", "/", "*", "!", "<", ">", "-", "=")
-  if ($Text.Length -eq 0) {
-    return
-  }
-
-  $Words = [regex]::Matches($Text, $WordPattern)
-  $WordCount = $Words.Count
-  $LetterCount = 0
-  foreach ($Word in $Words) {
-    $LetterCount += $Word.Value.Length
-  }
-  $HasChinese = $Text -match "[\u4e00-\u9fff]"
-
-  if (-not $HasChinese -and $WordCount -ge 3 -and $LetterCount -ge 12) {
-    Add-Finding $Findings $RelativePath $Line "english-prose" $RawComment
-    return
-  }
-
-  if ($HasChinese -and $WordCount -ge 7 -and $Text -match $MixedEnglishSignal) {
-    Add-Finding $Findings $RelativePath $Line "mixed-language-prose" $RawComment
-  }
 }
 
 function Get-CommentFindings {
