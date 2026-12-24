@@ -269,7 +269,6 @@ function Get-JavaBoundaryDecision {
             }
             $handwrittenBinarySnapshotCodec = @(
                 'BinarySnapshotReaderV1',
-                'CompanyCatalogBinarySnapshotV1',
                 'CompanyLifecycleWireCodecV1',
                 'TerminationBinarySnapshotsV1'
             )

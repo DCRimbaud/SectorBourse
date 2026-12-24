@@ -29,6 +29,14 @@ mod _wire_generated_bindings {
             let field_catalog_snapshot_value = field_catalog_snapshot_wire.clone();
             Some(field_catalog_snapshot_value)
         } else { None };
+        let field_catalog_entries = if let Some(field_catalog_entries_wire) = source.catalog_entries.as_ref() {
+            let mut field_catalog_entries_value = Vec::with_capacity(field_catalog_entries_wire.len());
+            for field_catalog_entries_value_item in field_catalog_entries_wire {
+                let field_catalog_entries_value_value = decode_sxb_company_lifecycle_company_catalog_entry_request(field_catalog_entries_value_item)?;
+                field_catalog_entries_value.push(field_catalog_entries_value_value);
+            }
+            Some(field_catalog_entries_value)
+        } else { None };
         let field_snapshot = if let Some(field_snapshot_wire) = source.snapshot.as_ref() {
             let field_snapshot_value = crate::live_runtime_company_lifecycle_wire::decode_sxb_company_lifecycle_wire_company_lifecycle_snapshot_wire(field_snapshot_wire.as_ref())?;
             Some(field_snapshot_value)
@@ -78,6 +86,7 @@ mod _wire_generated_bindings {
             expected_sequence: field_expected_sequence,
             kind: field_kind,
             catalog_snapshot: field_catalog_snapshot,
+            catalog_entries: field_catalog_entries,
             snapshot: field_snapshot,
             batch: field_batch,
             policy: field_policy,
@@ -101,6 +110,48 @@ mod _wire_generated_bindings {
         Ok(FencedCompanyLifecycleReadRequest {
             expected_generation: field_expected_generation,
             expected_sequence: field_expected_sequence,
+        })
+    }
+
+    pub(crate) fn decode_sxb_company_lifecycle_company_catalog_entry_request(
+        source: &wire::SxbCompanyLifecycleCompanyCatalogEntryRequestV1T,
+    ) -> Result<CompanyCatalogEntryRequest, String> {
+        let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
+        let field_company_id = field_company_id_wire.clone();
+        let field_profile_id_wire = source.profile_id.as_ref().ok_or_else(|| "missing required field profile_id".to_owned())?;
+        let field_profile_id = field_profile_id_wire.clone();
+        let field_source_mod_id_wire = source.source_mod_id.as_ref().ok_or_else(|| "missing required field source_mod_id".to_owned())?;
+        let field_source_mod_id = field_source_mod_id_wire.clone();
+        let field_faction_id_wire = source.faction_id.as_ref().ok_or_else(|| "missing required field faction_id".to_owned())?;
+        let field_faction_id = field_faction_id_wire.clone();
+        let field_category_id_wire = source.category_id.as_ref().ok_or_else(|| "missing required field category_id".to_owned())?;
+        let field_category_id = field_category_id_wire.clone();
+        let field_chinese_name_wire = source.chinese_name.as_ref().ok_or_else(|| "missing required field chinese_name".to_owned())?;
+        let field_chinese_name = field_chinese_name_wire.clone();
+        let field_english_name_wire = source.english_name.as_ref().ok_or_else(|| "missing required field english_name".to_owned())?;
+        let field_english_name = field_english_name_wire.clone();
+        let field_ticker_wire = source.ticker.as_ref().ok_or_else(|| "missing required field ticker".to_owned())?;
+        let field_ticker = field_ticker_wire.clone();
+        let field_catalog_source_wire = source.catalog_source.as_ref().ok_or_else(|| "missing required field catalog_source".to_owned())?;
+        let field_catalog_source = field_catalog_source_wire.clone();
+        let field_runtime_state_wire = source.runtime_state.as_ref().ok_or_else(|| "missing required field runtime_state".to_owned())?;
+        let field_runtime_state = field_runtime_state_wire.clone();
+        let field_display_name_override = if let Some(field_display_name_override_wire) = source.display_name_override.as_ref() {
+            let field_display_name_override_value = field_display_name_override_wire.clone();
+            Some(field_display_name_override_value)
+        } else { None };
+        Ok(CompanyCatalogEntryRequest {
+            company_id: field_company_id,
+            profile_id: field_profile_id,
+            source_mod_id: field_source_mod_id,
+            faction_id: field_faction_id,
+            category_id: field_category_id,
+            chinese_name: field_chinese_name,
+            english_name: field_english_name,
+            ticker: field_ticker,
+            catalog_source: field_catalog_source,
+            runtime_state: field_runtime_state,
+            display_name_override: field_display_name_override,
         })
     }
 
@@ -423,6 +474,14 @@ mod _wire_generated_bindings {
             let field_catalog_snapshot_value = field_catalog_snapshot_wire.clone();
             Some(field_catalog_snapshot_value)
         } else { None };
+        let field_catalog_entries = if let Some(field_catalog_entries_wire) = source.catalog_entries.as_ref() {
+            let mut field_catalog_entries_value = Vec::with_capacity(field_catalog_entries_wire.len());
+            for field_catalog_entries_value_item in field_catalog_entries_wire {
+                let field_catalog_entries_value_value = decode_sxb_company_lifecycle_company_catalog_entry_request(field_catalog_entries_value_item)?;
+                field_catalog_entries_value.push(field_catalog_entries_value_value);
+            }
+            Some(field_catalog_entries_value)
+        } else { None };
         let field_snapshot = if let Some(field_snapshot_wire) = source.snapshot.as_ref() {
             let field_snapshot_value = crate::live_runtime_company_lifecycle_wire::decode_sxb_company_lifecycle_wire_company_lifecycle_snapshot_wire(field_snapshot_wire.as_ref())?;
             Some(field_snapshot_value)
@@ -472,6 +531,7 @@ mod _wire_generated_bindings {
             expected_sequence: field_expected_sequence,
             kind: field_kind,
             catalog_snapshot: field_catalog_snapshot,
+            catalog_entries: field_catalog_entries,
             snapshot: field_snapshot,
             batch: field_batch,
             policy: field_policy,

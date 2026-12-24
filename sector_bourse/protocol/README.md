@@ -72,7 +72,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 148 个操作的 Java typed 请求/结果绑定。
 4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 90 个 wire
-   binding 文件，当前覆盖 678 个可达记录。
+   binding 文件，当前覆盖 679 个可达记录。
 
 生成物：
 
@@ -127,7 +127,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；90 个 wire binding 文件、678 个可达记录、148 个操作绑定。
+- `flatc 26.12.11`；90 个 wire binding 文件、679 个可达记录、148 个操作绑定。
 - 协议指纹：`e9dbf38a4872a74deaf72b6a2ac455cf93949b16d44dc5601397b48d268b72c1`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector

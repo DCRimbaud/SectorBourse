@@ -59444,19 +59444,20 @@ pub mod sxb {
             pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 6;
             pub const VT_KIND: ::flatbuffers::VOffsetT = 8;
             pub const VT_CATALOG_SNAPSHOT: ::flatbuffers::VOffsetT = 10;
-            pub const VT_SNAPSHOT: ::flatbuffers::VOffsetT = 12;
-            pub const VT_BATCH: ::flatbuffers::VOffsetT = 14;
-            pub const VT_POLICY: ::flatbuffers::VOffsetT = 16;
-            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 18;
-            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 20;
-            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 22;
-            pub const VT_SOURCE_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 24;
-            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 26;
-            pub const VT_EXPECTED_STATE_HASH: ::flatbuffers::VOffsetT = 28;
-            pub const VT_SETTLEMENT_ID: ::flatbuffers::VOffsetT = 30;
-            pub const VT_SETTLEMENT_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 32;
-            pub const VT_HAS_CANDIDATE_ID: ::flatbuffers::VOffsetT = 34;
-            pub const VT_CANDIDATE_ID: ::flatbuffers::VOffsetT = 36;
+            pub const VT_CATALOG_ENTRIES: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SNAPSHOT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_BATCH: ::flatbuffers::VOffsetT = 16;
+            pub const VT_POLICY: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 20;
+            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 22;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_SOURCE_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 26;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 28;
+            pub const VT_EXPECTED_STATE_HASH: ::flatbuffers::VOffsetT = 30;
+            pub const VT_SETTLEMENT_ID: ::flatbuffers::VOffsetT = 32;
+            pub const VT_SETTLEMENT_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_CANDIDATE_ID: ::flatbuffers::VOffsetT = 36;
+            pub const VT_CANDIDATE_ID: ::flatbuffers::VOffsetT = 38;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -59481,6 +59482,7 @@ pub mod sxb {
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
                 if let Some(x) = args.snapshot { builder.add_snapshot(x); }
+                if let Some(x) = args.catalog_entries { builder.add_catalog_entries(x); }
                 if let Some(x) = args.catalog_snapshot { builder.add_catalog_snapshot(x); }
                 if let Some(x) = args.kind { builder.add_kind(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
@@ -59499,6 +59501,9 @@ pub mod sxb {
                 });
                 let catalog_snapshot = self.catalog_snapshot().map(|x| {
                     x.into_iter().collect()
+                });
+                let catalog_entries = self.catalog_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
                 });
                 let snapshot = self.snapshot().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
@@ -59536,6 +59541,7 @@ pub mod sxb {
                     expected_sequence,
                     kind,
                     catalog_snapshot,
+                    catalog_entries,
                     snapshot,
                     batch,
                     policy,
@@ -59582,6 +59588,14 @@ pub mod sxb {
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1::VT_CATALOG_SNAPSHOT, None)}
+            }
+
+            #[inline]
+            pub fn catalog_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1>>>>(SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1::VT_CATALOG_ENTRIES, None)}
             }
 
             #[inline]
@@ -59699,6 +59713,7 @@ pub mod sxb {
                     .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("catalog_snapshot", Self::VT_CATALOG_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1>>>>("catalog_entries", Self::VT_CATALOG_ENTRIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1>>("snapshot", Self::VT_SNAPSHOT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1>>("batch", Self::VT_BATCH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1>>("policy", Self::VT_POLICY, false)?
@@ -59722,6 +59737,7 @@ pub mod sxb {
             pub expected_sequence: u64,
             pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub catalog_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+            pub catalog_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>>>>>,
             pub snapshot: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1<'a>>>,
             pub batch: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1<'a>>>,
             pub policy: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1<'a>>>,
@@ -59745,6 +59761,7 @@ pub mod sxb {
                     expected_sequence: 0,
                     kind: None,
                     catalog_snapshot: None,
+                    catalog_entries: None,
                     snapshot: None,
                     batch: None,
                     policy: None,
@@ -59786,6 +59803,11 @@ pub mod sxb {
             #[inline]
             pub fn add_catalog_snapshot(&mut self, catalog_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1::VT_CATALOG_SNAPSHOT, catalog_snapshot);
+            }
+
+            #[inline]
+            pub fn add_catalog_entries(&mut self, catalog_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1::VT_CATALOG_ENTRIES, catalog_entries);
             }
 
             #[inline]
@@ -59876,6 +59898,7 @@ pub mod sxb {
                 ds.field("expected_sequence", &self.expected_sequence());
                 ds.field("kind", &self.kind());
                 ds.field("catalog_snapshot", &self.catalog_snapshot());
+                ds.field("catalog_entries", &self.catalog_entries());
                 ds.field("snapshot", &self.snapshot());
                 ds.field("batch", &self.batch());
                 ds.field("policy", &self.policy());
@@ -59900,6 +59923,7 @@ pub mod sxb {
             pub expected_sequence: u64,
             pub kind: Option<alloc::string::String>,
             pub catalog_snapshot: Option<alloc::vec::Vec<u8>>,
+            pub catalog_entries: Option<alloc::vec::Vec<SxbCompanyLifecycleCompanyCatalogEntryRequestV1T>>,
             pub snapshot: Option<alloc::boxed::Box<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1T>>,
             pub batch: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyObservationBatchRequestV1T>>,
             pub policy: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1T>>,
@@ -59922,6 +59946,7 @@ pub mod sxb {
                     expected_sequence: 0,
                     kind: None,
                     catalog_snapshot: None,
+                    catalog_entries: None,
                     snapshot: None,
                     batch: None,
                     policy: None,
@@ -59953,6 +59978,9 @@ pub mod sxb {
                 });
                 let catalog_snapshot = self.catalog_snapshot.as_ref().map(|x|{
                     _fbb.create_vector(x)
+                });
+                let catalog_entries = self.catalog_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
                 let snapshot = self.snapshot.as_ref().map(|x|{
                     x.pack(_fbb)
@@ -59990,6 +60018,7 @@ pub mod sxb {
                     expected_sequence,
                     kind,
                     catalog_snapshot,
+                    catalog_entries,
                     snapshot,
                     batch,
                     policy,
@@ -292640,6 +292669,436 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbCompanyLifecycleCompanyCatalogEntryRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a> {
+            type Inner = SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_PROFILE_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SOURCE_MOD_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_CATEGORY_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_CHINESE_NAME: ::flatbuffers::VOffsetT = 14;
+            pub const VT_ENGLISH_NAME: ::flatbuffers::VOffsetT = 16;
+            pub const VT_TICKER: ::flatbuffers::VOffsetT = 18;
+            pub const VT_CATALOG_SOURCE: ::flatbuffers::VOffsetT = 20;
+            pub const VT_RUNTIME_STATE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_DISPLAY_NAME_OVERRIDE: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyLifecycleCompanyCatalogEntryRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyLifecycleCompanyCatalogEntryRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'bldr>> {
+                let mut builder = SxbCompanyLifecycleCompanyCatalogEntryRequestV1Builder::new(_fbb);
+                if let Some(x) = args.display_name_override { builder.add_display_name_override(x); }
+                if let Some(x) = args.runtime_state { builder.add_runtime_state(x); }
+                if let Some(x) = args.catalog_source { builder.add_catalog_source(x); }
+                if let Some(x) = args.ticker { builder.add_ticker(x); }
+                if let Some(x) = args.english_name { builder.add_english_name(x); }
+                if let Some(x) = args.chinese_name { builder.add_chinese_name(x); }
+                if let Some(x) = args.category_id { builder.add_category_id(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.source_mod_id { builder.add_source_mod_id(x); }
+                if let Some(x) = args.profile_id { builder.add_profile_id(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyLifecycleCompanyCatalogEntryRequestV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let profile_id = self.profile_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_mod_id = self.source_mod_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let category_id = self.category_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let chinese_name = self.chinese_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let english_name = self.english_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let ticker = self.ticker().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let catalog_source = self.catalog_source().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let runtime_state = self.runtime_state().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name_override = self.display_name_override().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbCompanyLifecycleCompanyCatalogEntryRequestV1T {
+                    company_id,
+                    profile_id,
+                    source_mod_id,
+                    faction_id,
+                    category_id,
+                    chinese_name,
+                    english_name,
+                    ticker,
+                    catalog_source,
+                    runtime_state,
+                    display_name_override,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn profile_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_PROFILE_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_mod_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_SOURCE_MOD_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn category_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CATEGORY_ID, None)}
+            }
+
+            #[inline]
+            pub fn chinese_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CHINESE_NAME, None)}
+            }
+
+            #[inline]
+            pub fn english_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_ENGLISH_NAME, None)}
+            }
+
+            #[inline]
+            pub fn ticker(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_TICKER, None)}
+            }
+
+            #[inline]
+            pub fn catalog_source(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CATALOG_SOURCE, None)}
+            }
+
+            #[inline]
+            pub fn runtime_state(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_RUNTIME_STATE, None)}
+            }
+
+            #[inline]
+            pub fn display_name_override(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_DISPLAY_NAME_OVERRIDE, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("profile_id", Self::VT_PROFILE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_mod_id", Self::VT_SOURCE_MOD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("category_id", Self::VT_CATEGORY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("chinese_name", Self::VT_CHINESE_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("english_name", Self::VT_ENGLISH_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("ticker", Self::VT_TICKER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("catalog_source", Self::VT_CATALOG_SOURCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("runtime_state", Self::VT_RUNTIME_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name_override", Self::VT_DISPLAY_NAME_OVERRIDE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyLifecycleCompanyCatalogEntryRequestV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub profile_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_mod_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub category_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub chinese_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub english_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub ticker: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub catalog_source: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub runtime_state: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name_override: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbCompanyLifecycleCompanyCatalogEntryRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyLifecycleCompanyCatalogEntryRequestV1Args {
+                    company_id: None,
+                    profile_id: None,
+                    source_mod_id: None,
+                    faction_id: None,
+                    category_id: None,
+                    chinese_name: None,
+                    english_name: None,
+                    ticker: None,
+                    catalog_source: None,
+                    runtime_state: None,
+                    display_name_override: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyLifecycleCompanyCatalogEntryRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyLifecycleCompanyCatalogEntryRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_profile_id(&mut self, profile_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_PROFILE_ID, profile_id);
+            }
+
+            #[inline]
+            pub fn add_source_mod_id(&mut self, source_mod_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_SOURCE_MOD_ID, source_mod_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_category_id(&mut self, category_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CATEGORY_ID, category_id);
+            }
+
+            #[inline]
+            pub fn add_chinese_name(&mut self, chinese_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CHINESE_NAME, chinese_name);
+            }
+
+            #[inline]
+            pub fn add_english_name(&mut self, english_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_ENGLISH_NAME, english_name);
+            }
+
+            #[inline]
+            pub fn add_ticker(&mut self, ticker: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_TICKER, ticker);
+            }
+
+            #[inline]
+            pub fn add_catalog_source(&mut self, catalog_source: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_CATALOG_SOURCE, catalog_source);
+            }
+
+            #[inline]
+            pub fn add_runtime_state(&mut self, runtime_state: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_RUNTIME_STATE, runtime_state);
+            }
+
+            #[inline]
+            pub fn add_display_name_override(&mut self, display_name_override: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleCompanyCatalogEntryRequestV1::VT_DISPLAY_NAME_OVERRIDE, display_name_override);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyLifecycleCompanyCatalogEntryRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyLifecycleCompanyCatalogEntryRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyLifecycleCompanyCatalogEntryRequestV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("profile_id", &self.profile_id());
+                ds.field("source_mod_id", &self.source_mod_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("category_id", &self.category_id());
+                ds.field("chinese_name", &self.chinese_name());
+                ds.field("english_name", &self.english_name());
+                ds.field("ticker", &self.ticker());
+                ds.field("catalog_source", &self.catalog_source());
+                ds.field("runtime_state", &self.runtime_state());
+                ds.field("display_name_override", &self.display_name_override());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyLifecycleCompanyCatalogEntryRequestV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub profile_id: Option<alloc::string::String>,
+            pub source_mod_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub category_id: Option<alloc::string::String>,
+            pub chinese_name: Option<alloc::string::String>,
+            pub english_name: Option<alloc::string::String>,
+            pub ticker: Option<alloc::string::String>,
+            pub catalog_source: Option<alloc::string::String>,
+            pub runtime_state: Option<alloc::string::String>,
+            pub display_name_override: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbCompanyLifecycleCompanyCatalogEntryRequestV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    profile_id: None,
+                    source_mod_id: None,
+                    faction_id: None,
+                    category_id: None,
+                    chinese_name: None,
+                    english_name: None,
+                    ticker: None,
+                    catalog_source: None,
+                    runtime_state: None,
+                    display_name_override: None,
+                }
+            }
+        }
+
+        impl SxbCompanyLifecycleCompanyCatalogEntryRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let profile_id = self.profile_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_mod_id = self.source_mod_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let category_id = self.category_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let chinese_name = self.chinese_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let english_name = self.english_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let ticker = self.ticker.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let catalog_source = self.catalog_source.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let runtime_state = self.runtime_state.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name_override = self.display_name_override.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbCompanyLifecycleCompanyCatalogEntryRequestV1::create(_fbb, &SxbCompanyLifecycleCompanyCatalogEntryRequestV1Args{
+                    company_id,
+                    profile_id,
+                    source_mod_id,
+                    faction_id,
+                    category_id,
+                    chinese_name,
+                    english_name,
+                    ticker,
+                    catalog_source,
+                    runtime_state,
+                    display_name_override,
+                })
+            }
+        }
+
         pub enum SxbOp100CompanyLifecycleCommandRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -292661,19 +293120,20 @@ pub mod sxb {
             pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 6;
             pub const VT_KIND: ::flatbuffers::VOffsetT = 8;
             pub const VT_CATALOG_SNAPSHOT: ::flatbuffers::VOffsetT = 10;
-            pub const VT_SNAPSHOT: ::flatbuffers::VOffsetT = 12;
-            pub const VT_BATCH: ::flatbuffers::VOffsetT = 14;
-            pub const VT_POLICY: ::flatbuffers::VOffsetT = 16;
-            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 18;
-            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 20;
-            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 22;
-            pub const VT_SOURCE_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 24;
-            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 26;
-            pub const VT_EXPECTED_STATE_HASH: ::flatbuffers::VOffsetT = 28;
-            pub const VT_SETTLEMENT_ID: ::flatbuffers::VOffsetT = 30;
-            pub const VT_SETTLEMENT_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 32;
-            pub const VT_HAS_CANDIDATE_ID: ::flatbuffers::VOffsetT = 34;
-            pub const VT_CANDIDATE_ID: ::flatbuffers::VOffsetT = 36;
+            pub const VT_CATALOG_ENTRIES: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SNAPSHOT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_BATCH: ::flatbuffers::VOffsetT = 16;
+            pub const VT_POLICY: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 20;
+            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 22;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_SOURCE_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 26;
+            pub const VT_IDEMPOTENCY_KEY: ::flatbuffers::VOffsetT = 28;
+            pub const VT_EXPECTED_STATE_HASH: ::flatbuffers::VOffsetT = 30;
+            pub const VT_SETTLEMENT_ID: ::flatbuffers::VOffsetT = 32;
+            pub const VT_SETTLEMENT_EVIDENCE_HASH: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_CANDIDATE_ID: ::flatbuffers::VOffsetT = 36;
+            pub const VT_CANDIDATE_ID: ::flatbuffers::VOffsetT = 38;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -292698,6 +293158,7 @@ pub mod sxb {
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
                 if let Some(x) = args.snapshot { builder.add_snapshot(x); }
+                if let Some(x) = args.catalog_entries { builder.add_catalog_entries(x); }
                 if let Some(x) = args.catalog_snapshot { builder.add_catalog_snapshot(x); }
                 if let Some(x) = args.kind { builder.add_kind(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
@@ -292716,6 +293177,9 @@ pub mod sxb {
                 });
                 let catalog_snapshot = self.catalog_snapshot().map(|x| {
                     x.into_iter().collect()
+                });
+                let catalog_entries = self.catalog_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
                 });
                 let snapshot = self.snapshot().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
@@ -292753,6 +293217,7 @@ pub mod sxb {
                     expected_sequence,
                     kind,
                     catalog_snapshot,
+                    catalog_entries,
                     snapshot,
                     batch,
                     policy,
@@ -292799,6 +293264,14 @@ pub mod sxb {
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(SxbOp100CompanyLifecycleCommandRequestV1::VT_CATALOG_SNAPSHOT, None)}
+            }
+
+            #[inline]
+            pub fn catalog_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1>>>>(SxbOp100CompanyLifecycleCommandRequestV1::VT_CATALOG_ENTRIES, None)}
             }
 
             #[inline]
@@ -292916,6 +293389,7 @@ pub mod sxb {
                     .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("catalog_snapshot", Self::VT_CATALOG_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1>>>>("catalog_entries", Self::VT_CATALOG_ENTRIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1>>("snapshot", Self::VT_SNAPSHOT, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1>>("batch", Self::VT_BATCH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1>>("policy", Self::VT_POLICY, false)?
@@ -292939,6 +293413,7 @@ pub mod sxb {
             pub expected_sequence: u64,
             pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub catalog_snapshot: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+            pub catalog_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'a>>>>>,
             pub snapshot: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1<'a>>>,
             pub batch: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1<'a>>>,
             pub policy: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1<'a>>>,
@@ -292962,6 +293437,7 @@ pub mod sxb {
                     expected_sequence: 0,
                     kind: None,
                     catalog_snapshot: None,
+                    catalog_entries: None,
                     snapshot: None,
                     batch: None,
                     policy: None,
@@ -293003,6 +293479,11 @@ pub mod sxb {
             #[inline]
             pub fn add_catalog_snapshot(&mut self, catalog_snapshot: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp100CompanyLifecycleCommandRequestV1::VT_CATALOG_SNAPSHOT, catalog_snapshot);
+            }
+
+            #[inline]
+            pub fn add_catalog_entries(&mut self, catalog_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyCatalogEntryRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp100CompanyLifecycleCommandRequestV1::VT_CATALOG_ENTRIES, catalog_entries);
             }
 
             #[inline]
@@ -293093,6 +293574,7 @@ pub mod sxb {
                 ds.field("expected_sequence", &self.expected_sequence());
                 ds.field("kind", &self.kind());
                 ds.field("catalog_snapshot", &self.catalog_snapshot());
+                ds.field("catalog_entries", &self.catalog_entries());
                 ds.field("snapshot", &self.snapshot());
                 ds.field("batch", &self.batch());
                 ds.field("policy", &self.policy());
@@ -293117,6 +293599,7 @@ pub mod sxb {
             pub expected_sequence: u64,
             pub kind: Option<alloc::string::String>,
             pub catalog_snapshot: Option<alloc::vec::Vec<u8>>,
+            pub catalog_entries: Option<alloc::vec::Vec<SxbCompanyLifecycleCompanyCatalogEntryRequestV1T>>,
             pub snapshot: Option<alloc::boxed::Box<SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1T>>,
             pub batch: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyObservationBatchRequestV1T>>,
             pub policy: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1T>>,
@@ -293139,6 +293622,7 @@ pub mod sxb {
                     expected_sequence: 0,
                     kind: None,
                     catalog_snapshot: None,
+                    catalog_entries: None,
                     snapshot: None,
                     batch: None,
                     policy: None,
@@ -293170,6 +293654,9 @@ pub mod sxb {
                 });
                 let catalog_snapshot = self.catalog_snapshot.as_ref().map(|x|{
                     _fbb.create_vector(x)
+                });
+                let catalog_entries = self.catalog_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
                 let snapshot = self.snapshot.as_ref().map(|x|{
                     x.pack(_fbb)
@@ -293207,6 +293694,7 @@ pub mod sxb {
                     expected_sequence,
                     kind,
                     catalog_snapshot,
+                    catalog_entries,
                     snapshot,
                     batch,
                     policy,

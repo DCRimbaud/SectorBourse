@@ -30,11 +30,11 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use serde_json::{json, Value};
 use sxb_corporate::{
-    decode_company_catalog_binary, CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1,
-    CompanyError, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
-    CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1,
-    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
-    CompanySettlementCandidateV1,
+    decode_company_catalog_binary, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyDayDomainV1,
+    CompanyDayError, CompanyDaySnapshotV1, CompanyError, CompanyLifecycleEngineV1,
+    CompanyLifecycleMutationResultV1, CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1,
+    CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
+    CompanyObservationBatchV1, CompanyScanStatus, CompanySettlementCandidateV1,
 };
 use sxb_types::RatePpm;
 
@@ -45,6 +45,7 @@ struct FencedCompanyLifecycleCommandRequest {
     expected_sequence: u64,
     kind: String,
     catalog_snapshot: Option<Vec<u8>>,
+    catalog_entries: Option<Vec<CompanyCatalogEntryRequest>>,
     snapshot: Option<CompanyLifecycleSnapshotWireV1>,
     batch: Option<CompanyObservationBatchRequest>,
     policy: Option<CompanyLifecyclePolicyRequest>,
@@ -63,6 +64,40 @@ struct FencedCompanyLifecycleCommandRequest {
 struct FencedCompanyLifecycleReadRequest {
     expected_generation: String,
     expected_sequence: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompanyCatalogEntryRequest {
+    company_id: String,
+    profile_id: String,
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    chinese_name: String,
+    english_name: String,
+    ticker: String,
+    catalog_source: String,
+    runtime_state: String,
+    display_name_override: Option<String>,
+}
+
+impl CompanyCatalogEntryRequest {
+    fn to_domain(&self) -> Result<CompanyCatalogEntryV1, CompanyError> {
+        let entry = CompanyCatalogEntryV1::new(
+            self.company_id.clone(),
+            self.profile_id.clone(),
+            self.source_mod_id.clone(),
+            self.faction_id.clone(),
+            self.category_id.clone(),
+            self.chinese_name.clone(),
+            self.english_name.clone(),
+            self.ticker.clone(),
+            self.catalog_source.clone(),
+            self.runtime_state.clone(),
+        )?;
+        entry.with_display_name_override(self.display_name_override.clone())
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -445,15 +480,10 @@ fn install_snapshot(
         .snapshot
         .as_ref()
         .ok_or_else(|| invalid_request("snapshot is required", before))?;
-    let catalog_snapshot = request
-        .catalog_snapshot
-        .as_deref()
-        .ok_or_else(|| invalid_request("catalogSnapshot is required", before))?;
     let snapshot = snapshot_wire
         .try_into_domain()
         .map_err(|message| invalid_request(message, before))?;
-    let catalog = decode_company_catalog_binary(catalog_snapshot)
-        .map_err(|error| company_failure(error, before))?;
+    let catalog = request_catalog(request, before)?;
     let day_snapshot = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(snapshot.clone())
         .map_err(|error| company_day_failure(error, before))?;
     let domain = CompanyDayDomainV1::restore(day_snapshot, catalog.clone())
@@ -518,7 +548,7 @@ fn observe(
         .ok_or_else(|| invalid_request("policy is required", before))?;
     let batch = batch_request.to_domain(before)?;
     let policy = policy_request.to_domain(before)?;
-    let (mut domain, _) = candidate_domain(entry, request.catalog_snapshot.as_deref(), before)?;
+    let (mut domain, _) = candidate_domain(entry, request, before)?;
     let mutation = domain.lifecycle_mut().observe(&batch, &policy);
     if mutation.status().persisted_name() == "APPLIED" {
         let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
@@ -772,14 +802,17 @@ fn finish_domain_mutation(
 
 fn candidate_domain(
     entry: &HandleEntry,
-    catalog_snapshot: Option<&[u8]>,
+    request: &FencedCompanyLifecycleCommandRequest,
     before: &Observation,
 ) -> Result<(CompanyDayDomainV1, bool), LiveFailure> {
+    let catalog = if request.catalog_entries.is_some() || request.catalog_snapshot.is_some() {
+        Some(request_catalog(request, before)?)
+    } else {
+        None
+    };
     match entry.committed.company_day.as_deref() {
         Some(shared) => {
-            if let Some(source) = catalog_snapshot {
-                let catalog = decode_company_catalog_binary(source)
-                    .map_err(|error| company_failure(error, before))?;
+            if let Some(catalog) = catalog {
                 if shared.domain.lifecycle().catalog() != &catalog {
                     return Err(invalid_request(
                         "company catalog differs from the committed catalog",
@@ -790,14 +823,46 @@ fn candidate_domain(
             Ok((shared.domain.clone(), true))
         }
         None => {
-            let source = catalog_snapshot
-                .ok_or_else(|| invalid_request("catalogSnapshot is required", before))?;
-            let catalog = decode_company_catalog_binary(source)
-                .map_err(|error| company_failure(error, before))?;
+            let catalog = catalog.ok_or_else(|| {
+                invalid_request("catalogEntries or catalogSnapshot is required", before)
+            })?;
             let domain = CompanyDayDomainV1::new(catalog)
                 .map_err(|error| company_day_failure(error, before))?;
             Ok((domain, false))
         }
+    }
+}
+
+fn request_catalog(
+    request: &FencedCompanyLifecycleCommandRequest,
+    before: &Observation,
+) -> Result<CompanyCatalogV1, LiveFailure> {
+    match (
+        request.catalog_entries.as_deref(),
+        request.catalog_snapshot.as_deref(),
+    ) {
+        (Some(entries), None) => {
+            let mut decoded = Vec::with_capacity(entries.len());
+            for entry in entries {
+                decoded.push(
+                    entry
+                        .to_domain()
+                        .map_err(|error| company_failure(error, before))?,
+                );
+            }
+            CompanyCatalogV1::of(decoded).map_err(|error| company_failure(error, before))
+        }
+        (None, Some(snapshot)) => {
+            decode_company_catalog_binary(snapshot).map_err(|error| company_failure(error, before))
+        }
+        (Some(_), Some(_)) => Err(invalid_request(
+            "catalogEntries and catalogSnapshot cannot both be provided",
+            before,
+        )),
+        (None, None) => Err(invalid_request(
+            "catalogEntries or catalogSnapshot is required",
+            before,
+        )),
     }
 }
 
@@ -934,7 +999,7 @@ mod tests {
             .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidData, message).into())
     }
 
-    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    fn catalog() -> Result<CompanyCatalogV1, Box<dyn std::error::Error>> {
         let identity = CompanyIdentityV1::from_catalog(
             CompanyCatalogOriginV1::new(
                 "source".to_owned(),
@@ -946,7 +1011,7 @@ mod tests {
             0,
             "company.catalog".to_owned(),
         )?;
-        let catalog = CompanyCatalogV1::of(vec![CompanyCatalogEntryV1::new(
+        Ok(CompanyCatalogV1::of(vec![CompanyCatalogEntryV1::new(
             identity.company_id().to_owned(),
             "profile-a".to_owned(),
             "source".to_owned(),
@@ -957,8 +1022,32 @@ mod tests {
             "TG01".to_owned(),
             "builtin".to_owned(),
             "active".to_owned(),
-        )?])?;
-        Ok(encode_company_catalog_binary(&catalog)?)
+        )?])?)
+    }
+
+    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        Ok(encode_company_catalog_binary(&catalog()?)?)
+    }
+
+    fn catalog_entries() -> Result<Value, Box<dyn std::error::Error>> {
+        let catalog = catalog()?;
+        let entry = catalog
+            .entries()
+            .first()
+            .ok_or("catalog entry is missing")?;
+        Ok(json!([{
+            "companyId": entry.company_id(),
+            "profileId": entry.profile_id(),
+            "sourceModId": entry.source_mod_id(),
+            "factionId": entry.faction_id(),
+            "categoryId": entry.category_id(),
+            "chineseName": entry.chinese_name(),
+            "englishName": entry.english_name(),
+            "ticker": entry.ticker(),
+            "catalogSource": entry.catalog_source(),
+            "runtimeState": entry.runtime_state(),
+            "displayNameOverride": entry.display_name_override()
+        }]))
     }
 
     fn policy_json() -> Value {
@@ -1055,12 +1144,13 @@ mod tests {
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
         let catalog = catalog_snapshot()?;
+        let typed_catalog = catalog_entries()?;
         let first = request(
             generation,
             0,
             "OBSERVE",
             json!({
-                "catalogSnapshot": catalog,
+                "catalogEntries": typed_catalog,
                 "batch": batch_json(1, false),
                 "policy": policy_json()
             }),

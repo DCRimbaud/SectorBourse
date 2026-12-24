@@ -39,40 +39,46 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
   public ByteVector catalogSnapshotVector(ByteVector obj) { int o = __offset(10); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
   public ByteBuffer catalogSnapshotAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
   public ByteBuffer catalogSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
+  public sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1 catalogEntries(int j) { return catalogEntries(new sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1(), j); }
+  public sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1 catalogEntries(sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1 obj, int j) { int o = __offset(12); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int catalogEntriesLength() { int o = __offset(12); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1.Vector catalogEntriesVector() { return catalogEntriesVector(new sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1.Vector()); }
+  public sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1.Vector catalogEntriesVector(sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1.Vector obj) { int o = __offset(12); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1 snapshot() { return snapshot(new sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1()); }
-  public sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1 snapshot(sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1 obj) { int o = __offset(12); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1 snapshot(sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1 obj) { int o = __offset(14); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1 batch() { return batch(new sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1()); }
-  public sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1 batch(sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1 obj) { int o = __offset(14); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1 batch(sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1 obj) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1 policy() { return policy(new sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1()); }
-  public sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1 policy(sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1 obj) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
-  public String companyId() { int o = __offset(18); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer companyIdAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
-  public ByteBuffer companyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
-  public boolean hasGameDay() { int o = __offset(20); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long gameDay() { int o = __offset(22); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public String sourceObservationHash() { int o = __offset(24); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer sourceObservationHashAsByteBuffer() { return __vector_as_bytebuffer(24, 1); }
-  public ByteBuffer sourceObservationHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 24, 1); }
-  public String idempotencyKey() { int o = __offset(26); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer idempotencyKeyAsByteBuffer() { return __vector_as_bytebuffer(26, 1); }
-  public ByteBuffer idempotencyKeyInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 26, 1); }
-  public String expectedStateHash() { int o = __offset(28); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer expectedStateHashAsByteBuffer() { return __vector_as_bytebuffer(28, 1); }
-  public ByteBuffer expectedStateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 28, 1); }
-  public String settlementId() { int o = __offset(30); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer settlementIdAsByteBuffer() { return __vector_as_bytebuffer(30, 1); }
-  public ByteBuffer settlementIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 30, 1); }
-  public String settlementEvidenceHash() { int o = __offset(32); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer settlementEvidenceHashAsByteBuffer() { return __vector_as_bytebuffer(32, 1); }
-  public ByteBuffer settlementEvidenceHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 32, 1); }
-  public boolean hasCandidateId() { int o = __offset(34); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long candidateId() { int o = __offset(36); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1 policy(sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1 obj) { int o = __offset(18); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public String companyId() { int o = __offset(20); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer companyIdAsByteBuffer() { return __vector_as_bytebuffer(20, 1); }
+  public ByteBuffer companyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 20, 1); }
+  public boolean hasGameDay() { int o = __offset(22); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long gameDay() { int o = __offset(24); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String sourceObservationHash() { int o = __offset(26); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer sourceObservationHashAsByteBuffer() { return __vector_as_bytebuffer(26, 1); }
+  public ByteBuffer sourceObservationHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 26, 1); }
+  public String idempotencyKey() { int o = __offset(28); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer idempotencyKeyAsByteBuffer() { return __vector_as_bytebuffer(28, 1); }
+  public ByteBuffer idempotencyKeyInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 28, 1); }
+  public String expectedStateHash() { int o = __offset(30); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer expectedStateHashAsByteBuffer() { return __vector_as_bytebuffer(30, 1); }
+  public ByteBuffer expectedStateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 30, 1); }
+  public String settlementId() { int o = __offset(32); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer settlementIdAsByteBuffer() { return __vector_as_bytebuffer(32, 1); }
+  public ByteBuffer settlementIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 32, 1); }
+  public String settlementEvidenceHash() { int o = __offset(34); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer settlementEvidenceHashAsByteBuffer() { return __vector_as_bytebuffer(34, 1); }
+  public ByteBuffer settlementEvidenceHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 34, 1); }
+  public boolean hasCandidateId() { int o = __offset(36); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long candidateId() { int o = __offset(38); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
 
   public static int createSxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1(FlatBufferBuilder builder,
       int expectedGenerationOffset,
       long expectedSequence,
       int kindOffset,
       int catalogSnapshotOffset,
+      int catalogEntriesOffset,
       int snapshotOffset,
       int batchOffset,
       int policyOffset,
@@ -86,7 +92,7 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
       int settlementEvidenceHashOffset,
       boolean hasCandidateId,
       long candidateId) {
-    builder.startTable(17);
+    builder.startTable(18);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addCandidateId(builder, candidateId);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addGameDay(builder, gameDay);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addExpectedSequence(builder, expectedSequence);
@@ -99,6 +105,7 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addPolicy(builder, policyOffset);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addBatch(builder, batchOffset);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addSnapshot(builder, snapshotOffset);
+    SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addCatalogEntries(builder, catalogEntriesOffset);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addCatalogSnapshot(builder, catalogSnapshotOffset);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addKind(builder, kindOffset);
     SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.addExpectedGeneration(builder, expectedGenerationOffset);
@@ -107,7 +114,7 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
     return SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1.endSxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1(builder);
   }
 
-  public static void startSxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1(FlatBufferBuilder builder) { builder.startTable(17); }
+  public static void startSxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1(FlatBufferBuilder builder) { builder.startTable(18); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(0, expectedGenerationOffset, 0); }
   public static void addExpectedSequence(FlatBufferBuilder builder, long expectedSequence) { builder.addLong(1, expectedSequence, 0L); }
   public static void addKind(FlatBufferBuilder builder, int kindOffset) { builder.addOffset(2, kindOffset, 0); }
@@ -115,19 +122,22 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
   public static int createCatalogSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
   public static int createCatalogSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
   public static void startCatalogSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
-  public static void addSnapshot(FlatBufferBuilder builder, int snapshotOffset) { builder.addOffset(4, snapshotOffset, 0); }
-  public static void addBatch(FlatBufferBuilder builder, int batchOffset) { builder.addOffset(5, batchOffset, 0); }
-  public static void addPolicy(FlatBufferBuilder builder, int policyOffset) { builder.addOffset(6, policyOffset, 0); }
-  public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(7, companyIdOffset, 0); }
-  public static void addHasGameDay(FlatBufferBuilder builder, boolean hasGameDay) { builder.addBoolean(8, hasGameDay, false); }
-  public static void addGameDay(FlatBufferBuilder builder, long gameDay) { builder.addLong(9, gameDay, 0L); }
-  public static void addSourceObservationHash(FlatBufferBuilder builder, int sourceObservationHashOffset) { builder.addOffset(10, sourceObservationHashOffset, 0); }
-  public static void addIdempotencyKey(FlatBufferBuilder builder, int idempotencyKeyOffset) { builder.addOffset(11, idempotencyKeyOffset, 0); }
-  public static void addExpectedStateHash(FlatBufferBuilder builder, int expectedStateHashOffset) { builder.addOffset(12, expectedStateHashOffset, 0); }
-  public static void addSettlementId(FlatBufferBuilder builder, int settlementIdOffset) { builder.addOffset(13, settlementIdOffset, 0); }
-  public static void addSettlementEvidenceHash(FlatBufferBuilder builder, int settlementEvidenceHashOffset) { builder.addOffset(14, settlementEvidenceHashOffset, 0); }
-  public static void addHasCandidateId(FlatBufferBuilder builder, boolean hasCandidateId) { builder.addBoolean(15, hasCandidateId, false); }
-  public static void addCandidateId(FlatBufferBuilder builder, long candidateId) { builder.addLong(16, candidateId, 0L); }
+  public static void addCatalogEntries(FlatBufferBuilder builder, int catalogEntriesOffset) { builder.addOffset(4, catalogEntriesOffset, 0); }
+  public static int createCatalogEntriesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startCatalogEntriesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addSnapshot(FlatBufferBuilder builder, int snapshotOffset) { builder.addOffset(5, snapshotOffset, 0); }
+  public static void addBatch(FlatBufferBuilder builder, int batchOffset) { builder.addOffset(6, batchOffset, 0); }
+  public static void addPolicy(FlatBufferBuilder builder, int policyOffset) { builder.addOffset(7, policyOffset, 0); }
+  public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(8, companyIdOffset, 0); }
+  public static void addHasGameDay(FlatBufferBuilder builder, boolean hasGameDay) { builder.addBoolean(9, hasGameDay, false); }
+  public static void addGameDay(FlatBufferBuilder builder, long gameDay) { builder.addLong(10, gameDay, 0L); }
+  public static void addSourceObservationHash(FlatBufferBuilder builder, int sourceObservationHashOffset) { builder.addOffset(11, sourceObservationHashOffset, 0); }
+  public static void addIdempotencyKey(FlatBufferBuilder builder, int idempotencyKeyOffset) { builder.addOffset(12, idempotencyKeyOffset, 0); }
+  public static void addExpectedStateHash(FlatBufferBuilder builder, int expectedStateHashOffset) { builder.addOffset(13, expectedStateHashOffset, 0); }
+  public static void addSettlementId(FlatBufferBuilder builder, int settlementIdOffset) { builder.addOffset(14, settlementIdOffset, 0); }
+  public static void addSettlementEvidenceHash(FlatBufferBuilder builder, int settlementEvidenceHashOffset) { builder.addOffset(15, settlementEvidenceHashOffset, 0); }
+  public static void addHasCandidateId(FlatBufferBuilder builder, boolean hasCandidateId) { builder.addBoolean(16, hasCandidateId, false); }
+  public static void addCandidateId(FlatBufferBuilder builder, long candidateId) { builder.addLong(17, candidateId, 0L); }
   public static int endSxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -154,6 +164,9 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
     int[] _oCatalogSnapshot = new int[catalogSnapshotLength()];
     for (int _j = 0; _j < catalogSnapshotLength(); ++_j) {_oCatalogSnapshot[_j] = catalogSnapshot(_j);}
     _o.setCatalogSnapshot(_oCatalogSnapshot);
+    sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] _oCatalogEntries = new sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[catalogEntriesLength()];
+    for (int _j = 0; _j < catalogEntriesLength(); ++_j) {_oCatalogEntries[_j] = (catalogEntries(_j) != null ? catalogEntries(_j).unpack() : null);}
+    _o.setCatalogEntries(_oCatalogEntries);
     if (snapshot() != null) _o.setSnapshot(snapshot().unpack());
     else _o.setSnapshot(null);
     if (batch() != null) _o.setBatch(batch().unpack());
@@ -188,9 +201,16 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
     int _catalogSnapshot = 0;
     if (_o.getCatalogSnapshot() != null) {
       byte[] __catalogSnapshot = new byte[_o.getCatalogSnapshot().length];
-      int _j = 0;
-      for (int _e : _o.getCatalogSnapshot()) { __catalogSnapshot[_j] = (byte) _e; _j++;}
+      int _j_loop1 = 0;
+      for (int _e : _o.getCatalogSnapshot()) { __catalogSnapshot[_j_loop1] = (byte) _e; _j_loop1++;}
       _catalogSnapshot = createCatalogSnapshotVector(builder, __catalogSnapshot);
+    }
+    int _catalogEntries = 0;
+    if (_o.getCatalogEntries() != null) {
+      int[] __catalogEntries = new int[_o.getCatalogEntries().length];
+      int _j_loop2 = 0;
+      for (sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T _e : _o.getCatalogEntries()) { __catalogEntries[_j_loop2] = sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1.pack(builder, _e); _j_loop2++;}
+      _catalogEntries = createCatalogEntriesVector(builder, __catalogEntries);
     }
     int _snapshot = _o.getSnapshot() == null ? 0 : sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1.pack(builder, _o.getSnapshot());
     int _batch = _o.getBatch() == null ? 0 : sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1.pack(builder, _o.getBatch());
@@ -207,6 +227,7 @@ public final class SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 ext
       _o.getExpectedSequence(),
       _kind,
       _catalogSnapshot,
+      _catalogEntries,
       _snapshot,
       _batch,
       _policy,
