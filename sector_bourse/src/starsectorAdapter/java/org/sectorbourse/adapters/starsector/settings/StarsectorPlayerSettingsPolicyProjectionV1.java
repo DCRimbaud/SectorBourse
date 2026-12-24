@@ -26,7 +26,6 @@ import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
-import org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -227,18 +226,23 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   /** 归一产品指数功能开关和软预算设置。 */
   public ProductIndexPolicyV1 resolveProductIndex(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_PRODUCT_INDEX, mergedSettingsJson);
-    SxbProductIndexPolicyResultV1T result = response.requireProductIndex();
-    ProductIndexDefinitionPolicyV1 policy =
+    SxbProductIndexPolicyResultV1T source = response.requireProductIndex();
+    SxbProductIndexPolicyResultV1T policy =
         construct(
             "productIndex",
-            () ->
-                new ProductIndexDefinitionPolicyV1(
-                    result.getCompositeEnabled(),
-                    result.getIndustryEnabled(),
-                    result.getFactionReadOnlyEnabled(),
-                    checkedInt(result.getMinimumGroupComponents(), "minimumGroupComponents", 1, 32),
-                    checkedInt(result.getMaximumIndustryIndices(), "maximumIndustryIndices", 0, 32),
-                    checkedInt(result.getMaximumFactionIndices(), "maximumFactionIndices", 0, 32)));
+            () -> {
+              SxbProductIndexPolicyResultV1T copy = new SxbProductIndexPolicyResultV1T();
+              copy.setCompositeEnabled(source.getCompositeEnabled());
+              copy.setIndustryEnabled(source.getIndustryEnabled());
+              copy.setFactionReadOnlyEnabled(source.getFactionReadOnlyEnabled());
+              copy.setMinimumGroupComponents(
+                  checkedInt(source.getMinimumGroupComponents(), "minimumGroupComponents", 1, 32));
+              copy.setMaximumIndustryIndices(
+                  checkedInt(source.getMaximumIndustryIndices(), "maximumIndustryIndices", 0, 32));
+              copy.setMaximumFactionIndices(
+                  checkedInt(source.getMaximumFactionIndices(), "maximumFactionIndices", 0, 32));
+              return copy;
+            });
     return new ProductIndexPolicyV1(policy, response.warnings);
   }
 
@@ -1008,15 +1012,15 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
 
   /** 产品指数功能开关与软预算。 */
   public static final class ProductIndexPolicyV1 {
-    private final ProductIndexDefinitionPolicyV1 policy;
+    private final SxbProductIndexPolicyResultV1T policy;
     private final List<String> warnings;
 
-    private ProductIndexPolicyV1(ProductIndexDefinitionPolicyV1 policy, List<String> warnings) {
+    private ProductIndexPolicyV1(SxbProductIndexPolicyResultV1T policy, List<String> warnings) {
       this.policy = policy;
       this.warnings = warnings;
     }
 
-    public ProductIndexDefinitionPolicyV1 policy() {
+    public SxbProductIndexPolicyResultV1T policy() {
       return policy;
     }
 
