@@ -1031,6 +1031,18 @@ pub(crate) fn dispatch_typed_arms(
         (150, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp150ProjectSessionPresenterRequestV1(request)) => {
             super::super::session_presenter::invoke_op_150_live(handle_id, &request)
         }
+        (151, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp151ProjectRuntimeDayEndRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::day_end::invoke_op_151(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp151ProjectRuntimeDayEndResultV1(Box::new(result)),
+            })
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }
