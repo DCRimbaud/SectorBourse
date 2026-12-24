@@ -355,6 +355,7 @@ $profileByClass = @{
     'PriceChartTechnicalIndicatorsV1' = 'rust-projection-adapter'
     'PriceChartViewportPresetV1' = 'rust-projection-adapter'
     'PriceChartViewportV1' = 'rust-projection-adapter'
+    'ParticipantMarketContextTypedMappingV1' = 'rust-projection-adapter'
     'ParticipantMarketBootstrapProtocolV1' = 'rust-projection-adapter'
     'ParticipantMarketBootstrapServiceV1' = 'rust-projection-adapter'
     'ParticipantMarketBootstrapTransportV1' = 'rust-port-delegation'
