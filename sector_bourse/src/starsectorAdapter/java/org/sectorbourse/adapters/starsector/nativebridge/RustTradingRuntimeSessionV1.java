@@ -41,6 +41,8 @@ import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbOp148ProjectSessionMarketViewRequestV1T;
+import sxb.protocol.SxbOp149ProjectSessionWorkstationContextRequestV1T;
+import sxb.protocol.SxbSessionMarketBreadthViewV1T;
 import sxb.protocol.SxbSessionMarketCatalogMetadataV1T;
 import sxb.protocol.SxbSessionMarketFilterSummaryPartV1T;
 import sxb.protocol.SxbSessionMarketInstrumentMetadataV1T;
@@ -204,6 +206,39 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     return Optional.of(projection(GeneratedLiveOperationBindingsV1.requireResultOp148(response)));
   }
 
+  /**
+   * 通过 ABI149 在同一 handle 栅栏内批量投影工作台账户与订单上下文。
+   *
+   * <p>请求只携带 committed observation 栅栏和账户身份；净资产、冻结资金、风险 tone 与订单计数全部由 Rust 计算，字段不闭合时失败关闭。
+   */
+  @Override
+  public Optional<TradingRuntimeSessionV1.SessionWorkstationContextV1>
+      projectSessionWorkstationContext(TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    SxbOp149ProjectSessionWorkstationContextRequestV1T wire =
+        new SxbOp149ProjectSessionWorkstationContextRequestV1T();
+    wire.setSchemaVersion(1L);
+    wire.setExpectedGeneration(snapshot.observation().generationId().value());
+    wire.setExpectedSequence(snapshot.observation().sequence());
+    wire.setAccountId(snapshot.account().accountId());
+    ResponseEnvelopeV1T response =
+        readStage(
+            "OBS",
+            () ->
+                LiveRuntimeTypedInvocationV1.invokeWithHandle(
+                    cashSession.handleId(),
+                    LiveOperation.PROJECT_SESSION_WORKSTATION_CONTEXT,
+                    wire,
+                    LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                    "session-workstation:"
+                        + snapshot.observation().sequence()
+                        + ":"
+                        + snapshot.account().accountId()));
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return Optional.of(
+        workstationContext(GeneratedLiveOperationBindingsV1.requireResultOp149(response)));
+  }
+
   private static TradingRuntimeSessionV1.SessionMarketProjectionV1 projection(
       sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1T source) {
     if (source == null) {
@@ -305,6 +340,90 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     }
     result.marketReturns = Collections.unmodifiableList(returns);
     result.marketReturnsById = Collections.unmodifiableMap(returnsById);
+    result.marketBreadth = marketBreadth(source.getMarketBreadth(), "marketBreadth");
+    result.screenerBreadth = marketBreadth(source.getScreenerBreadth(), "screenerBreadth");
+    result.hasBestPeriodPerformer = source.getHasBestPeriodPerformer();
+    result.bestPeriodInstrumentId =
+        projectionReturnId(
+            result.hasBestPeriodPerformer,
+            source.getBestPeriodInstrumentId(),
+            "bestPeriodInstrumentId",
+            returnsById);
+    result.hasWorstPeriodPerformer = source.getHasWorstPeriodPerformer();
+    result.worstPeriodInstrumentId =
+        projectionReturnId(
+            result.hasWorstPeriodPerformer,
+            source.getWorstPeriodInstrumentId(),
+            "worstPeriodInstrumentId",
+            returnsById);
+    return result;
+  }
+
+  private static TradingRuntimeSessionV1.MarketBreadthViewV1 marketBreadth(
+      SxbSessionMarketBreadthViewV1T source, String label) {
+    if (source == null) {
+      throw new IllegalStateException(label + " is missing");
+    }
+    TradingRuntimeSessionV1.MarketBreadthViewV1 result =
+        new TradingRuntimeSessionV1.MarketBreadthViewV1();
+    result.advancing = nonNegativeInt(source.getAdvancing(), label + ".advancing");
+    result.declining = nonNegativeInt(source.getDeclining(), label + ".declining");
+    result.unchanged = nonNegativeInt(source.getUnchanged(), label + ".unchanged");
+    result.pending = nonNegativeInt(source.getPending(), label + ".pending");
+    result.failed = nonNegativeInt(source.getFailed(), label + ".failed");
+    return result;
+  }
+
+  private static String projectionReturnId(
+      boolean present,
+      String value,
+      String label,
+      Map<String, TradingRuntimeSessionV1.MarketReturnViewV1> returnsById) {
+    if (!present) {
+      if (value != null && !value.isEmpty()) {
+        throw new IllegalStateException(label + " is present while flag is false");
+      }
+      return "";
+    }
+    String checked = requireText(value, label);
+    if (!returnsById.containsKey(checked)) {
+      throw new IllegalStateException(label + " is absent from marketReturns");
+    }
+    return checked;
+  }
+
+  private static TradingRuntimeSessionV1.SessionWorkstationContextV1 workstationContext(
+      sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1T source) {
+    if (source == null) {
+      throw new IllegalStateException("session workstation context is null");
+    }
+    TradingRuntimeSessionV1.SessionWorkstationContextV1 result =
+        new TradingRuntimeSessionV1.SessionWorkstationContextV1();
+    result.hasNetAssets = source.getHasNetAssets();
+    result.netAssetsMinorUnits = source.getNetAssetsMinorUnits();
+    if (!result.hasNetAssets && result.netAssetsMinorUnits != 0L) {
+      throw new IllegalStateException("netAssets is non-zero while flag is false");
+    }
+    result.hasFrozenMinorUnits = source.getHasFrozenMinorUnits();
+    result.frozenMinorUnits = source.getFrozenMinorUnits();
+    if (!result.hasFrozenMinorUnits && result.frozenMinorUnits != 0L) {
+      throw new IllegalStateException("frozen funds is non-zero while flag is false");
+    }
+    if (result.hasFrozenMinorUnits && result.frozenMinorUnits < 0L) {
+      throw new IllegalStateException("frozen funds must be non-negative");
+    }
+    result.riskTone = requireRiskTone(source.getRiskTone());
+    result.completedOrderCount =
+        nonNegativeInt(source.getCompletedOrderCount(), "completedOrderCount");
+    result.cancelledOrderCount =
+        nonNegativeInt(source.getCancelledOrderCount(), "cancelledOrderCount");
+    result.expiredOrderCount = nonNegativeInt(source.getExpiredOrderCount(), "expiredOrderCount");
+    result.rejectedOrderCount =
+        nonNegativeInt(source.getRejectedOrderCount(), "rejectedOrderCount");
+    result.activeBuyOrderCount =
+        nonNegativeInt(source.getActiveBuyOrderCount(), "activeBuyOrderCount");
+    result.activeSellOrderCount =
+        nonNegativeInt(source.getActiveSellOrderCount(), "activeSellOrderCount");
     return result;
   }
 
@@ -508,6 +627,17 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
         && !checked.equals("TEXT")
         && !checked.equals("MUTED")) {
       throw new IllegalStateException(label + " is unknown");
+    }
+    return checked;
+  }
+
+  private static String requireRiskTone(String value) {
+    String checked = requireText(value, "workstation.riskTone");
+    if (!checked.equals("SUCCESS")
+        && !checked.equals("MUTED")
+        && !checked.equals("WARNING")
+        && !checked.equals("CRITICAL")) {
+      throw new IllegalStateException("workstation.riskTone is unknown");
     }
     return checked;
   }

@@ -60,6 +60,7 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp146FlushDiagnosticSessionResultV1T asSxbOp146FlushDiagnosticSessionResultV1() { return (sxb.protocol.SxbOp146FlushDiagnosticSessionResultV1T) value; }
   public sxb.protocol.SxbOp147CloseDiagnosticSessionResultV1T asSxbOp147CloseDiagnosticSessionResultV1() { return (sxb.protocol.SxbOp147CloseDiagnosticSessionResultV1T) value; }
   public sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1T asSxbOp148ProjectSessionMarketViewResultV1() { return (sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1T) value; }
+  public sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1T asSxbOp149ProjectSessionWorkstationContextResultV1() { return (sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -102,6 +103,7 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp146FlushDiagnosticSessionResultV1: return sxb.protocol.SxbOp146FlushDiagnosticSessionResultV1.pack(builder, _o.asSxbOp146FlushDiagnosticSessionResultV1());
       case OperationResultHigh.SxbOp147CloseDiagnosticSessionResultV1: return sxb.protocol.SxbOp147CloseDiagnosticSessionResultV1.pack(builder, _o.asSxbOp147CloseDiagnosticSessionResultV1());
       case OperationResultHigh.SxbOp148ProjectSessionMarketViewResultV1: return sxb.protocol.SxbOp148ProjectSessionMarketViewResultV1.pack(builder, _o.asSxbOp148ProjectSessionMarketViewResultV1());
+      case OperationResultHigh.SxbOp149ProjectSessionWorkstationContextResultV1: return sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1.pack(builder, _o.asSxbOp149ProjectSessionWorkstationContextResultV1());
       default: return 0;
     }
   }

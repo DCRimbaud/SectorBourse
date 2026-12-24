@@ -54,6 +54,9 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationProdu
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.MarketBreadthViewV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketProjectionV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionWorkstationContextV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCategoryResolverV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
@@ -77,7 +80,6 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
-import org.sectorbourse.contracts.risk.StockRiskStatusV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
@@ -886,11 +888,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     CommittedSnapshotV1 current = session().displaySnapshot().get();
     CashTradingAccountReadViewV1 account = current.account();
-    long netAssets = accountNetAssetsMinorUnits(current);
-    long frozen = accountFrozenMinorUnits(account);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(current);
+    String netAssetsText =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
+    String frozenText =
+        context != null && context.hasFrozenMinorUnits
+            ? session().money(context.frozenMinorUnits)
+            : "-";
     return session().label("sxb.ui.account.net_assets", "NET ASSETS")
         + " "
-        + (netAssets == Long.MIN_VALUE ? "-" : session().money(netAssets))
+        + netAssetsText
         + "   "
         + session().label("sxb.ui.runtime.cash_balance", "Cash balance")
         + " "
@@ -898,31 +907,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         + "   "
         + session().label("sxb.ui.runtime.frozen", "Frozen")
         + " "
-        + (frozen == Long.MIN_VALUE ? "-" : session().money(frozen));
-  }
-
-  /** 净资产优先使用风险内核的净权益；旧快照没有风险证据时才退回现金加持仓。 */
-  static long accountNetAssetsMinorUnits(CommittedSnapshotV1 snapshot) {
-    if (snapshot.riskResult().isPresent() && snapshot.riskResult().get().snapshot().isPresent()) {
-      return snapshot.riskResult().get().snapshot().get().marginEquity().minorUnits();
-    }
-    try {
-      return Math.addExact(
-          snapshot.account().cash().minorUnits(), snapshot.positionValueMinorUnits());
-    } catch (ArithmeticException overflow) {
-      return Long.MIN_VALUE;
-    }
-  }
-
-  /** 冻结资金由总现金减可用现金得到，涵盖订单预留、空头受限和结算准备金。 */
-  static long accountFrozenMinorUnits(CashTradingAccountReadViewV1 account) {
-    try {
-      long frozen =
-          Math.subtractExact(account.cash().minorUnits(), account.cashFree().minorUnits());
-      return frozen < 0L ? Long.MIN_VALUE : frozen;
-    } catch (ArithmeticException overflow) {
-      return Long.MIN_VALUE;
-    }
+        + frozenText;
   }
 
   /** 构造命令栏内嵌导航；工作区切换才重建，时钟和账户刷新只替换文本。 */
@@ -1569,41 +1554,26 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   MarketScreenerContentV1 marketScreenerContent(
       CommittedSnapshotV1 snapshot, int viewWidth, int viewHeight) {
     List<String> universe = session().sortedMarketIdsForActiveFilter(snapshot);
-    List<MarketSectorAggregate> sectorAggregates =
-        session().marketSectorAggregates(snapshot, universe);
     List<String> screened = session().marketScreenerFilteredIds(snapshot, universe);
-    int advancing = 0;
-    int declining = 0;
-    int unchanged = 0;
-    int pending = 0;
-    int failed = 0;
-    for (String instrumentId : screened) {
-      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-      if (market == null) {
-        failed++;
-        continue;
-      }
-      ViewV1 summary = session().marketReturnSummary(snapshot, instrumentId, market);
-      switch (summary.status()) {
-        case AVAILABLE:
-          if (summary.changePpm() > 0L) {
-            advancing++;
-          } else if (summary.changePpm() < 0L) {
-            declining++;
-          } else {
-            unchanged++;
-          }
-          break;
-        case INSUFFICIENT_HISTORY:
-          pending++;
-          break;
-        case HISTORY_UNAVAILABLE:
-          failed++;
-          break;
-        default:
-          throw new AssertionError("unreachable market return status");
-      }
+    SessionMarketProjectionV1 projection = session().sessionMarketProjection(snapshot);
+    List<TradingRuntimeSessionV1.SectorAggregateV1> rawSectorAggregates =
+        projection == null
+            ? Collections.<TradingRuntimeSessionV1.SectorAggregateV1>emptyList()
+            : projection.sectorAggregates;
+    List<MarketSectorAggregate> sectorAggregates =
+        new ArrayList<MarketSectorAggregate>(rawSectorAggregates.size());
+    for (TradingRuntimeSessionV1.SectorAggregateV1 value : rawSectorAggregates) {
+      sectorAggregates.add(session().new MarketSectorAggregate(value));
     }
+    MarketBreadthViewV1 screenerBreadth =
+        projection == null || projection.screenerBreadth == null
+            ? new MarketBreadthViewV1()
+            : projection.screenerBreadth;
+    int advancing = screenerBreadth.advancing;
+    int declining = screenerBreadth.declining;
+    int unchanged = screenerBreadth.unchanged;
+    int pending = screenerBreadth.pending;
+    int failed = screenerBreadth.failed;
     StringBuilder lead = new StringBuilder();
     lead.append(screened.size())
         .append(" ")
@@ -2115,7 +2085,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 ContextHeaderContentV1.ToneV1.MUTED)
             .detailRight(
                 contextHeaderCopy(positionLine + "   " + riskLine, 256),
-                units > 0L ? ContextHeaderContentV1.ToneV1.ACCENT : contextHeaderRiskTone(snapshot))
+                units > 0L
+                    ? ContextHeaderContentV1.ToneV1.ACCENT
+                    : contextHeaderRiskTone(session().sessionWorkstationContext(snapshot)))
             .action(
                 new ContextHeaderContentV1.ActionV1(
                     "context-watchlist-toggle",
@@ -2129,54 +2101,33 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
   ContextHeaderContentV1.BuilderV1 marketContextHeaderContent(CommittedSnapshotV1 snapshot) {
     List<String> ids = session().sortedMarketIdsForActiveFilter(snapshot);
-    int advancing = 0;
-    int declining = 0;
-    int unchanged = 0;
-    int pending = 0;
-    int failed = 0;
+    SessionMarketProjectionV1 projection = session().sessionMarketProjection(snapshot);
+    MarketBreadthViewV1 marketBreadth =
+        projection == null || projection.marketBreadth == null
+            ? new MarketBreadthViewV1()
+            : projection.marketBreadth;
+    int advancing = marketBreadth.advancing;
+    int declining = marketBreadth.declining;
+    int unchanged = marketBreadth.unchanged;
+    int pending = marketBreadth.pending;
+    int failed = marketBreadth.failed;
     String bestName = "";
     String worstName = "";
     ViewV1 bestReturn = null;
     ViewV1 worstReturn = null;
-    long bestPpm = Long.MIN_VALUE;
-    long worstPpm = Long.MAX_VALUE;
-    for (String instrumentId : ids) {
-      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-      if (market == null) {
-        failed++;
-        continue;
-      }
-      ViewV1 summary = session().marketReturnSummary(snapshot, instrumentId, market);
-      switch (summary.status()) {
-        case AVAILABLE:
-          long changePpm = summary.changePpm();
-          if (changePpm > 0L) {
-            advancing++;
-          } else if (changePpm < 0L) {
-            declining++;
-          } else {
-            unchanged++;
-          }
-          if (changePpm > bestPpm) {
-            bestPpm = changePpm;
-            bestName = session().instrumentDisplayName(instrumentId);
-            bestReturn = summary;
-          }
-          if (changePpm < worstPpm) {
-            worstPpm = changePpm;
-            worstName = session().instrumentDisplayName(instrumentId);
-            worstReturn = summary;
-          }
-          break;
-        case INSUFFICIENT_HISTORY:
-          pending++;
-          break;
-        case HISTORY_UNAVAILABLE:
-          failed++;
-          break;
-        default:
-          throw new AssertionError("unreachable market return status");
-      }
+    if (projection != null && projection.hasBestPeriodPerformer) {
+      String instrumentId = projection.bestPeriodInstrumentId;
+      bestName = session().instrumentDisplayName(instrumentId);
+      bestReturn =
+          session()
+              .marketReturnSummary(snapshot, instrumentId, snapshot.markets().get(instrumentId));
+    }
+    if (projection != null && projection.hasWorstPeriodPerformer) {
+      String instrumentId = projection.worstPeriodInstrumentId;
+      worstName = session().instrumentDisplayName(instrumentId);
+      worstReturn =
+          session()
+              .marketReturnSummary(snapshot, instrumentId, snapshot.markets().get(instrumentId));
     }
     String breadth =
         advancing
@@ -2202,7 +2153,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 : "");
     StringBuilder sectorSummary = new StringBuilder();
     int shownSectors = 0;
-    for (MarketSectorAggregate aggregate : session().marketSectorAggregates(snapshot, ids)) {
+    List<TradingRuntimeSessionV1.SectorAggregateV1> sectorAggregates =
+        projection == null
+            ? Collections.<TradingRuntimeSessionV1.SectorAggregateV1>emptyList()
+            : projection.sectorAggregates;
+    for (TradingRuntimeSessionV1.SectorAggregateV1 value : sectorAggregates) {
+      MarketSectorAggregate aggregate = session().new MarketSectorAggregate(value);
       if (!aggregate.hasChange()) {
         continue;
       }
@@ -2258,30 +2214,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   ContextHeaderContentV1.BuilderV1 ordersContextHeaderContent(CommittedSnapshotV1 snapshot) {
     String riskLine =
         session().label("sxb.ui.runtime.risk", "RISK") + " " + session().riskStateText(snapshot);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
     if (session().terminalOrderHistory) {
-      int completed = 0;
-      int cancelled = 0;
-      int expired = 0;
-      int rejected = 0;
-      for (OrderReadViewV1 view : snapshot.terminalOrders()) {
-        switch (view.order().status()) {
-          case COMPLETED:
-            completed++;
-            break;
-          case CANCELLED:
-          case PARTIALLY_FILLED_CANCELLED:
-            cancelled++;
-            break;
-          case EXPIRED:
-            expired++;
-            break;
-          case REJECTED:
-            rejected++;
-            break;
-          default:
-            break;
-        }
-      }
+      int completed = context == null ? 0 : context.completedOrderCount;
+      int cancelled = context == null ? 0 : context.cancelledOrderCount;
+      int expired = context == null ? 0 : context.expiredOrderCount;
+      int rejected = context == null ? 0 : context.rejectedOrderCount;
       StringBuilder summary = new StringBuilder();
       appendCount(summary, session().orderStatusText(OrderStatus.COMPLETED), completed);
       appendCount(summary, session().orderStatusText(OrderStatus.CANCELLED), cancelled);
@@ -2301,17 +2239,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                       "sxb.ui.orders.history_summary",
                       "Order history is read-only and sorted stably."),
               ContextHeaderContentV1.ToneV1.MUTED)
-          .detailRight(riskLine, contextHeaderRiskTone(snapshot));
+          .detailRight(riskLine, contextHeaderRiskTone(context));
     }
-    int buys = 0;
-    int sells = 0;
-    for (OrderReadViewV1 view : snapshot.activeOrders()) {
-      if (view.order().side() == OrderSide.BUY) {
-        buys++;
-      } else {
-        sells++;
-      }
-    }
+    int buys = context == null ? 0 : context.activeBuyOrderCount;
+    int sells = context == null ? 0 : context.activeSellOrderCount;
     return ContextHeaderContentV1.builder()
         .leading(contextHeaderTitle(WorkspaceId.ORDERS), ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing(
@@ -2339,18 +2270,20 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + " "
                 + session().money(snapshot.account().cashFree().minorUnits()),
             ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight(riskLine, contextHeaderRiskTone(snapshot));
+        .detailRight(riskLine, contextHeaderRiskTone(context));
   }
 
   ContextHeaderContentV1.BuilderV1 accountContextHeaderContent(CommittedSnapshotV1 snapshot) {
     CashTradingAccountReadViewV1 account = snapshot.account();
-    long netAssets = accountNetAssetsMinorUnits(snapshot);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    String netAssetsText =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
     return ContextHeaderContentV1.builder()
         .leading(contextHeaderTitle(WorkspaceId.ACCOUNT), ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing(
-            session().label("sxb.ui.account.net_assets", "Net assets")
-                + " "
-                + (netAssets == Long.MIN_VALUE ? "-" : session().money(netAssets)),
+            session().label("sxb.ui.account.net_assets", "Net assets") + " " + netAssetsText,
             session().label("sxb.ui.runtime.available_to_withdraw", "Withdrawable")
                 + " "
                 + session().money(snapshot.availableToWithdrawMinorUnits()),
@@ -2378,7 +2311,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + (snapshot.riskResult().flatMap(result -> result.snapshot()).isPresent()
                     ? session().marginRatioText(snapshot.riskResult().get().snapshot().get())
                     : "-"),
-            contextHeaderRiskTone(snapshot));
+            contextHeaderRiskTone(context));
   }
 
   ContextHeaderContentV1.BuilderV1 companyContextHeaderContent(CommittedSnapshotV1 snapshot) {
@@ -2539,26 +2472,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
   }
 
-  static ContextHeaderContentV1.ToneV1 contextHeaderRiskTone(CommittedSnapshotV1 snapshot) {
-    if (!snapshot.riskResult().isPresent()) {
+  static ContextHeaderContentV1.ToneV1 contextHeaderRiskTone(SessionWorkstationContextV1 context) {
+    if (context == null) {
       return ContextHeaderContentV1.ToneV1.WARNING;
     }
-    Optional<StockRiskSnapshotV1> risk = snapshot.riskResult().get().snapshot();
-    if (!risk.isPresent()) {
-      return ContextHeaderContentV1.ToneV1.WARNING;
-    }
-    switch (risk.get().status()) {
-      case HEALTHY:
+    switch (context.riskTone) {
+      case "SUCCESS":
         return ContextHeaderContentV1.ToneV1.SUCCESS;
-      case NO_EXPOSURE:
+      case "MUTED":
         return ContextHeaderContentV1.ToneV1.MUTED;
-      case WARNING:
-      case MARGIN_CALL:
+      case "WARNING":
         return ContextHeaderContentV1.ToneV1.WARNING;
-      case LIQUIDATION_REQUIRED:
+      case "CRITICAL":
         return ContextHeaderContentV1.ToneV1.CRITICAL;
       default:
-        return ContextHeaderContentV1.ToneV1.MUTED;
+        return ContextHeaderContentV1.ToneV1.WARNING;
     }
   }
 
@@ -4398,7 +4326,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
-            readOnlyRiskTone(risk.status()),
+            readOnlyRiskTone(session().sessionWorkstationContext(snapshot)),
             session().riskStatusText(risk.status())
                 + "   "
                 + session().label("sxb.ui.runtime.margin_ratio", "MARGIN")
@@ -4537,29 +4465,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         title, columns, rows, selectedRowId == null ? "" : selectedRowId, selectionListener);
   }
 
-  static ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(CommittedSnapshotV1 snapshot) {
-    if (!snapshot.riskResult().isPresent()) {
+  ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(SessionWorkstationContextV1 context) {
+    if (context == null) {
       return ReadOnlyDataContentV1.ToneV1.WARNING;
     }
-    Optional<StockRiskSnapshotV1> risk = snapshot.riskResult().get().snapshot();
-    return risk.isPresent()
-        ? readOnlyRiskTone(risk.get().status())
-        : ReadOnlyDataContentV1.ToneV1.WARNING;
-  }
-
-  static ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(StockRiskStatusV1 status) {
-    switch (status) {
-      case HEALTHY:
+    switch (context.riskTone) {
+      case "SUCCESS":
         return ReadOnlyDataContentV1.ToneV1.SUCCESS;
-      case NO_EXPOSURE:
+      case "MUTED":
         return ReadOnlyDataContentV1.ToneV1.MUTED;
-      case WARNING:
-      case MARGIN_CALL:
+      case "WARNING":
         return ReadOnlyDataContentV1.ToneV1.WARNING;
-      case LIQUIDATION_REQUIRED:
+      case "CRITICAL":
         return ReadOnlyDataContentV1.ToneV1.CRITICAL;
       default:
-        return ReadOnlyDataContentV1.ToneV1.MUTED;
+        return ReadOnlyDataContentV1.ToneV1.WARNING;
     }
   }
 
@@ -4852,22 +4772,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
   TradingFormContentV1 ordersSidePanelContent(CommittedSnapshotV1 snapshot) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION,
             TradingFormContentV1.ToneV1.MUTED,
             session().label("sxb.ui.orders.control", "ORDER CONTROL").toUpperCase(Locale.ROOT)));
     if (session().terminalOrderHistory) {
-      int completed = 0;
-      int cancelled = 0;
-      for (OrderReadViewV1 view : snapshot.terminalOrders()) {
-        if (view.order().status() == OrderStatus.COMPLETED) {
-          completed++;
-        } else if (view.order().status() == OrderStatus.CANCELLED
-            || view.order().status() == OrderStatus.PARTIALLY_FILLED_CANCELLED) {
-          cancelled++;
-        }
-      }
+      int completed = context == null ? 0 : context.completedOrderCount;
+      int cancelled = context == null ? 0 : context.cancelledOrderCount;
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
@@ -4884,15 +4797,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   + " "
                   + cancelled));
     } else {
-      int buys = 0;
-      int sells = 0;
-      for (OrderReadViewV1 view : snapshot.activeOrders()) {
-        if (view.order().side() == OrderSide.BUY) {
-          buys++;
-        } else {
-          sells++;
-        }
-      }
+      int buys = context == null ? 0 : context.activeBuyOrderCount;
+      int sells = context == null ? 0 : context.activeSellOrderCount;
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
@@ -4927,7 +4833,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.CAPTION,
-            riskTone(snapshot),
+            riskTone(context),
             session().label("sxb.ui.runtime.risk", "RISK")
                 + " "
                 + session().riskStateText(snapshot)
@@ -5065,26 +4971,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return new TradingFormContentV1(blocks);
   }
 
-  TradingFormContentV1.ToneV1 riskTone(CommittedSnapshotV1 snapshot) {
-    if (!snapshot.riskResult().isPresent()) {
+  TradingFormContentV1.ToneV1 riskTone(SessionWorkstationContextV1 context) {
+    if (context == null) {
       return TradingFormContentV1.ToneV1.WARNING;
     }
-    Optional<StockRiskSnapshotV1> risk = snapshot.riskResult().get().snapshot();
-    if (!risk.isPresent()) {
-      return TradingFormContentV1.ToneV1.WARNING;
-    }
-    switch (risk.get().status()) {
-      case HEALTHY:
+    switch (context.riskTone) {
+      case "SUCCESS":
         return TradingFormContentV1.ToneV1.SUCCESS;
-      case NO_EXPOSURE:
+      case "MUTED":
         return TradingFormContentV1.ToneV1.MUTED;
-      case WARNING:
-      case MARGIN_CALL:
+      case "WARNING":
         return TradingFormContentV1.ToneV1.WARNING;
-      case LIQUIDATION_REQUIRED:
+      case "CRITICAL":
         return TradingFormContentV1.ToneV1.CRITICAL;
       default:
-        return TradingFormContentV1.ToneV1.MUTED;
+        return TradingFormContentV1.ToneV1.WARNING;
     }
   }
 
@@ -7077,7 +6978,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
-            readOnlyRiskTone(snapshot),
+            readOnlyRiskTone(session().sessionWorkstationContext(snapshot)),
             session().productLabel("sxb.ui.risk.timeline.current", "CURRENT RISK", "当前风险")
                 + "  "
                 + session().currentRiskStateCode(snapshot)));

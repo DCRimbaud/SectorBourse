@@ -1360,6 +1360,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union148.setValue(body);
         envelope.setHighBody(union148);
         break;
+      case LiveOperation.PROJECT_SESSION_WORKSTATION_CONTEXT:
+        if (!(body instanceof SxbOp149ProjectSessionWorkstationContextRequestV1T)) {
+          throw new IllegalArgumentException("operation 149 requires SxbOp149ProjectSessionWorkstationContextRequestV1T");
+        }
+        OperationRequestHighUnion union149 = new OperationRequestHighUnion();
+        union149.setType(OperationRequestHigh.SxbOp149ProjectSessionWorkstationContextRequestV1);
+        union149.setValue(body);
+        envelope.setHighBody(union149);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2721,6 +2730,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion148.setType(OperationResultHigh.SxbOp148ProjectSessionMarketViewResultV1);
         resultUnion148.setValue(body);
         envelope.setHighResult(resultUnion148);
+        break;
+      case LiveOperation.PROJECT_SESSION_WORKSTATION_CONTEXT:
+        if (!(body instanceof SxbOp149ProjectSessionWorkstationContextResultV1T)) {
+          throw new IllegalArgumentException("operation 149 requires SxbOp149ProjectSessionWorkstationContextResultV1T");
+        }
+        OperationResultHighUnion resultUnion149 = new OperationResultHighUnion();
+        resultUnion149.setType(OperationResultHigh.SxbOp149ProjectSessionWorkstationContextResultV1);
+        resultUnion149.setValue(body);
+        envelope.setHighResult(resultUnion149);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5556,6 +5574,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp148ProjectSessionMarketViewResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 148", failure);
+    }
+  }
+
+  /** 校验并返回 ABI149 的生成 typed result。 */
+  public static SxbOp149ProjectSessionWorkstationContextResultV1T requireResultOp149(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.PROJECT_SESSION_WORKSTATION_CONTEXT) {
+      throw new IllegalArgumentException("response operation mismatch for 149");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 149");
+    }
+    try {
+      return result.asSxbOp149ProjectSessionWorkstationContextResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 149", failure);
     }
   }
 

@@ -749,6 +749,13 @@ abstract class TradingTerminalSessionStateV1 {
 
   TradingRuntimeSessionV1.SessionMarketProjectionV1 sessionMarketProjection;
 
+  /** ABI149 账户/订单工作台上下文缓存；只在同一不可变快照和运行时上复用 Rust 投影。 */
+  CommittedSnapshotV1 sessionWorkstationContextSnapshot;
+
+  TradingRuntimeSessionV1 sessionWorkstationContextRuntime;
+
+  TradingRuntimeSessionV1.SessionWorkstationContextV1 sessionWorkstationContext;
+
   String chartProjectionInstrumentId;
 
   PriceChartPeriodV1 chartProjectionPeriod;

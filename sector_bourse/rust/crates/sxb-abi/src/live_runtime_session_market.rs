@@ -141,6 +141,16 @@ pub(super) struct SectorBreadthRow {
     pub(super) average_ratio: f64,
 }
 
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BreadthView {
+    pub(super) advancing: u32,
+    pub(super) declining: u32,
+    pub(super) unchanged: u32,
+    pub(super) pending: u32,
+    pub(super) failed: u32,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ProjectionResult {
@@ -164,6 +174,12 @@ pub(super) struct ProjectionResult {
     pub(super) sector_aggregates: Vec<SectorAggregateView>,
     pub(super) sector_breadth_rows: Vec<SectorBreadthRow>,
     pub(super) market_returns: Vec<MarketReturnView>,
+    pub(super) market_breadth: BreadthView,
+    pub(super) screener_breadth: BreadthView,
+    pub(super) has_best_period_performer: bool,
+    pub(super) best_period_instrument_id: String,
+    pub(super) has_worst_period_performer: bool,
+    pub(super) worst_period_instrument_id: String,
 }
 
 #[derive(Clone)]
@@ -547,6 +563,10 @@ fn project(
         &held,
         &active_orders,
     );
+    let market_breadth = build_market_breadth(&sorted_market_ids, &market_facts);
+    let screener_breadth = build_market_breadth(&screener_filtered_ids, &market_facts);
+    let (best_period_instrument_id, worst_period_instrument_id) =
+        best_and_worst_period_performers(&sorted_market_ids, &market_facts);
 
     let company_instrument_ids = build_company_instrument_ids(
         &market_ids,
@@ -623,6 +643,12 @@ fn project(
         sector_aggregates,
         sector_breadth_rows,
         market_returns,
+        market_breadth,
+        screener_breadth,
+        has_best_period_performer: best_period_instrument_id.is_some(),
+        best_period_instrument_id: best_period_instrument_id.unwrap_or_default(),
+        has_worst_period_performer: worst_period_instrument_id.is_some(),
+        worst_period_instrument_id: worst_period_instrument_id.unwrap_or_default(),
     })
 }
 
@@ -1180,6 +1206,77 @@ fn build_market_returns(
         .collect()
 }
 
+fn build_market_breadth(
+    instrument_ids: &[String],
+    facts: &BTreeMap<String, MarketFact>,
+) -> BreadthView {
+    let mut result = BreadthView::default();
+    for instrument_id in instrument_ids {
+        let Some(fact) = facts.get(instrument_id) else {
+            result.failed = result.failed.saturating_add(1);
+            continue;
+        };
+        match fact.period.status {
+            RETURN_AVAILABLE => match fact.period.change_ppm {
+                Some(change) if change > 0 => {
+                    result.advancing = result.advancing.saturating_add(1);
+                }
+                Some(change) if change < 0 => {
+                    result.declining = result.declining.saturating_add(1);
+                }
+                Some(_) => {
+                    result.unchanged = result.unchanged.saturating_add(1);
+                }
+                None => {
+                    result.failed = result.failed.saturating_add(1);
+                }
+            },
+            RETURN_PENDING => {
+                result.pending = result.pending.saturating_add(1);
+            }
+            RETURN_FAILED => {
+                result.failed = result.failed.saturating_add(1);
+            }
+            _ => {
+                result.failed = result.failed.saturating_add(1);
+            }
+        }
+    }
+    result
+}
+
+fn best_and_worst_period_performers(
+    instrument_ids: &[String],
+    facts: &BTreeMap<String, MarketFact>,
+) -> (Option<String>, Option<String>) {
+    let mut best: Option<(i64, String)> = None;
+    let mut worst: Option<(i64, String)> = None;
+    for instrument_id in instrument_ids {
+        let Some(fact) = facts.get(instrument_id) else {
+            continue;
+        };
+        if fact.period.status != RETURN_AVAILABLE {
+            continue;
+        }
+        let Some(change_ppm) = fact.period.change_ppm else {
+            continue;
+        };
+        if best
+            .as_ref()
+            .is_none_or(|(current, _)| change_ppm > *current)
+        {
+            best = Some((change_ppm, instrument_id.clone()));
+        }
+        if worst
+            .as_ref()
+            .is_none_or(|(current, _)| change_ppm < *current)
+        {
+            worst = Some((change_ppm, instrument_id.clone()));
+        }
+    }
+    (best.map(|(_, id)| id), worst.map(|(_, id)| id))
+}
+
 fn build_screener_rows(
     instrument_ids: &[String],
     facts: &BTreeMap<String, MarketFact>,
@@ -1573,9 +1670,10 @@ pub(crate) use _sxb_wire_generated_live_runtime_session_market::*;
 #[cfg(test)]
 mod tests {
     use super::{
-        build_sector_aggregates, build_sector_breadth_rows, collapse_catalog_duplicates,
-        resolve_company_category, rounded_ppm, sort_market_ids, CompanyInfo, MarketFact,
-        MarketSort, ReturnFact, SectorAccumulator,
+        best_and_worst_period_performers, build_market_breadth, build_sector_aggregates,
+        build_sector_breadth_rows, collapse_catalog_duplicates, resolve_company_category,
+        rounded_ppm, sort_market_ids, CompanyInfo, MarketFact, MarketSort, ReturnFact,
+        SectorAccumulator,
     };
     use std::collections::{BTreeMap, BTreeSet};
 
@@ -1729,6 +1827,63 @@ mod tests {
         let rows =
             build_sector_breadth_rows(&[], &BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
         assert!(rows.is_empty());
+        let breadth = build_market_breadth(&[], &BTreeMap::new());
+        assert_eq!(breadth.advancing, 0);
+        assert_eq!(breadth.declining, 0);
+        assert_eq!(breadth.unchanged, 0);
+        assert_eq!(breadth.pending, 0);
+        assert_eq!(breadth.failed, 0);
+        assert_eq!(
+            best_and_worst_period_performers(&[], &BTreeMap::new()),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn breadth_and_period_leaders_preserve_status_and_tie_semantics() {
+        let mut facts = BTreeMap::new();
+        facts.insert(
+            "eq.a".to_owned(),
+            fact("eq.a", 110, Some(100), Some(100_000)),
+        );
+        facts.insert(
+            "eq.b".to_owned(),
+            fact("eq.b", 110, Some(100), Some(100_000)),
+        );
+        facts.insert(
+            "eq.c".to_owned(),
+            fact("eq.c", 90, Some(100), Some(-100_000)),
+        );
+        facts.insert(
+            "eq.d".to_owned(),
+            fact("eq.d", 90, Some(100), Some(-100_000)),
+        );
+        facts.insert("eq.e".to_owned(), fact("eq.e", 100, Some(100), Some(0)));
+        facts.insert("eq.pending".to_owned(), fact("eq.pending", 100, None, None));
+        let mut failed = fact("eq.failed", 100, Some(100), Some(0));
+        failed.period.status = super::RETURN_FAILED;
+        failed.period.change_ppm = None;
+        facts.insert("eq.failed".to_owned(), failed);
+        let ids = vec![
+            "eq.a".to_owned(),
+            "eq.b".to_owned(),
+            "eq.c".to_owned(),
+            "eq.d".to_owned(),
+            "eq.e".to_owned(),
+            "eq.pending".to_owned(),
+            "eq.failed".to_owned(),
+            "eq.missing".to_owned(),
+        ];
+        let breadth = build_market_breadth(&ids, &facts);
+        assert_eq!(breadth.advancing, 2);
+        assert_eq!(breadth.declining, 2);
+        assert_eq!(breadth.unchanged, 1);
+        assert_eq!(breadth.pending, 1);
+        assert_eq!(breadth.failed, 2);
+        assert_eq!(
+            best_and_worst_period_performers(&ids, &facts),
+            (Some("eq.a".to_owned()), Some("eq.c".to_owned()))
+        );
     }
 
     #[test]
@@ -1769,6 +1924,13 @@ mod tests {
         assert!(result.sector_aggregates.is_empty());
         assert!(result.screener_rows.is_empty());
         assert!(!result.market_returns.is_empty());
+        assert_eq!(result.market_breadth.advancing, 0);
+        assert_eq!(result.market_breadth.failed, 0);
+        assert_eq!(result.screener_breadth.advancing, 0);
+        assert!(!result.has_best_period_performer);
+        assert!(result.best_period_instrument_id.is_empty());
+        assert!(!result.has_worst_period_performer);
+        assert!(result.worst_period_instrument_id.is_empty());
 
         let fenced = super::ProjectionRequest {
             expected_sequence: 99,

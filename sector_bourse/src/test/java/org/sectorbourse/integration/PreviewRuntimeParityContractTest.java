@@ -243,7 +243,7 @@ class PreviewRuntimeParityContractTest {
         "market screener",
         methodBody(dialog, "private MarketScreenerContentV1 marketScreenerContent("),
         "sortedMarketIdsForActiveFilter(snapshot)",
-        "marketSectorAggregates(snapshot, universe)",
+        "projection.sectorAggregates",
         "marketScreenerRows(snapshot",
         "marketSectorHeatTiles(",
         "buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SORT_CHANGE)",

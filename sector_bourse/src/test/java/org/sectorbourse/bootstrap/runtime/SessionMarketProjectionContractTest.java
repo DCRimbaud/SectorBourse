@@ -27,6 +27,10 @@ class SessionMarketProjectionContractTest {
     assertTrue(projection.sortedMarketIds.isEmpty());
     assertTrue(projection.marketReturnsById.isEmpty());
     assertTrue(projection.screenerRowsById.isEmpty());
+    assertTrue(projection.marketBreadth != null);
+    assertTrue(projection.screenerBreadth != null);
+    assertFalse(projection.hasBestPeriodPerformer);
+    assertFalse(projection.hasWorstPeriodPerformer);
   }
 
   @Test
@@ -36,8 +40,10 @@ class SessionMarketProjectionContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "RustTradingRuntimeSessionV1.java");
     assertTrue(nativeSession.contains("PROJECT_SESSION_MARKET_VIEW"));
+    assertTrue(nativeSession.contains("PROJECT_SESSION_WORKSTATION_CONTEXT"));
     assertTrue(nativeSession.contains("invokeWithHandle("));
     assertTrue(nativeSession.contains("requireResultOp148("));
+    assertTrue(nativeSession.contains("requireResultOp149("));
 
     String presenter =
         read(
@@ -59,6 +65,29 @@ class SessionMarketProjectionContractTest {
         Files.exists(oldAdapters.resolve("StarsectorCompanyCatalogInstrumentEligibilityV1.java")));
     assertFalse(
         Files.exists(oldAdapters.resolve("StarsectorMarketPerformancePeriodProjectionV1.java")));
+  }
+
+  @Test
+  void workstationContextUsesAbi149AndRemovesJavaBusinessCalculations() throws Exception {
+    TradingRuntimeSessionV1.SessionWorkstationContextV1 context =
+        new TradingRuntimeSessionV1.SessionWorkstationContextV1();
+    assertFalse(context.hasNetAssets);
+    assertFalse(context.hasFrozenMinorUnits);
+    assertTrue(context.riskTone.isEmpty());
+
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    assertTrue(presenter.contains("sessionWorkstationContext(snapshot)"));
+    assertTrue(presenter.contains("screenerBreadth"));
+    assertTrue(presenter.contains("marketBreadth"));
+    assertTrue(presenter.contains("projection.hasBestPeriodPerformer"));
+    assertTrue(presenter.contains("projection.hasWorstPeriodPerformer"));
+    assertFalse(presenter.contains("accountNetAssetsMinorUnits("));
+    assertFalse(presenter.contains("accountFrozenMinorUnits("));
+    assertFalse(presenter.contains("switch (risk.get().status())"));
+    assertFalse(presenter.contains("switch (view.order().status())"));
   }
 
   private static String read(String relativePath) throws Exception {
