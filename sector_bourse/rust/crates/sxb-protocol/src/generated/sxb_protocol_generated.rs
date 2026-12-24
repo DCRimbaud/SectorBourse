@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 150;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 151;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 151] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 152] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1256,6 +1256,7 @@ pub mod sxb {
             LiveOperation::PROJECT_SESSION_MARKET_VIEW,
             LiveOperation::PROJECT_SESSION_WORKSTATION_CONTEXT,
             LiveOperation::PROJECT_SESSION_PRESENTER,
+            LiveOperation::PROJECT_RUNTIME_DAY_END,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1415,9 +1416,10 @@ pub mod sxb {
             pub const PROJECT_SESSION_MARKET_VIEW: Self = Self(148);
             pub const PROJECT_SESSION_WORKSTATION_CONTEXT: Self = Self(149);
             pub const PROJECT_SESSION_PRESENTER: Self = Self(150);
+            pub const PROJECT_RUNTIME_DAY_END: Self = Self(151);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 150;
+            pub const ENUM_MAX: u16 = 151;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1570,6 +1572,7 @@ pub mod sxb {
                 Self::PROJECT_SESSION_MARKET_VIEW,
                 Self::PROJECT_SESSION_WORKSTATION_CONTEXT,
                 Self::PROJECT_SESSION_PRESENTER,
+                Self::PROJECT_RUNTIME_DAY_END,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1726,6 +1729,7 @@ pub mod sxb {
                     Self::PROJECT_SESSION_MARKET_VIEW => Some("PROJECT_SESSION_MARKET_VIEW"),
                     Self::PROJECT_SESSION_WORKSTATION_CONTEXT => Some("PROJECT_SESSION_WORKSTATION_CONTEXT"),
                     Self::PROJECT_SESSION_PRESENTER => Some("PROJECT_SESSION_PRESENTER"),
+                    Self::PROJECT_RUNTIME_DAY_END => Some("PROJECT_RUNTIME_DAY_END"),
                     _ => None,
                 }
             }
@@ -9661,11 +9665,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 41;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 42;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 42] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 43] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9708,6 +9712,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
+            OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9758,9 +9763,10 @@ pub mod sxb {
             pub const SxbOp148ProjectSessionMarketViewRequestV1: Self = Self(39);
             pub const SxbOp149ProjectSessionWorkstationContextRequestV1: Self = Self(40);
             pub const SxbOp150ProjectSessionPresenterRequestV1: Self = Self(41);
+            pub const SxbOp151ProjectRuntimeDayEndRequestV1: Self = Self(42);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 41;
+            pub const ENUM_MAX: u8 = 42;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9804,6 +9810,7 @@ pub mod sxb {
                 Self::SxbOp148ProjectSessionMarketViewRequestV1,
                 Self::SxbOp149ProjectSessionWorkstationContextRequestV1,
                 Self::SxbOp150ProjectSessionPresenterRequestV1,
+                Self::SxbOp151ProjectRuntimeDayEndRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9851,6 +9858,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewRequestV1 => Some("SxbOp148ProjectSessionMarketViewRequestV1"),
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1 => Some("SxbOp149ProjectSessionWorkstationContextRequestV1"),
                     Self::SxbOp150ProjectSessionPresenterRequestV1 => Some("SxbOp150ProjectSessionPresenterRequestV1"),
+                    Self::SxbOp151ProjectRuntimeDayEndRequestV1 => Some("SxbOp151ProjectRuntimeDayEndRequestV1"),
                     _ => None,
                 }
             }
@@ -9960,6 +9968,7 @@ pub mod sxb {
             SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewRequestV1T>),
             SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextRequestV1T>),
             SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterRequestV1T>),
+            SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10013,6 +10022,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(_) => OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(_) => OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
                     Self::SxbOp150ProjectSessionPresenterRequestV1(_) => OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
+                    Self::SxbOp151ProjectRuntimeDayEndRequestV1(_) => OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
                 }
             }
 
@@ -10060,6 +10070,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp150ProjectSessionPresenterRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11045,6 +11056,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp150ProjectSessionPresenterRequestV1T.
             pub fn as_sxb_op_150_project_session_presenter_request_v1_mut(&mut self) -> Option<&mut SxbOp150ProjectSessionPresenterRequestV1T> {
                 if let Self::SxbOp150ProjectSessionPresenterRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp151ProjectRuntimeDayEndRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_151_project_runtime_day_end_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndRequestV1T>> {
+                if let Self::SxbOp151ProjectRuntimeDayEndRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp151ProjectRuntimeDayEndRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp151ProjectRuntimeDayEndRequestV1T.
+            pub fn as_sxb_op_151_project_runtime_day_end_request_v1(&self) -> Option<&SxbOp151ProjectRuntimeDayEndRequestV1T> {
+                if let Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp151ProjectRuntimeDayEndRequestV1T.
+            pub fn as_sxb_op_151_project_runtime_day_end_request_v1_mut(&mut self) -> Option<&mut SxbOp151ProjectRuntimeDayEndRequestV1T> {
+                if let Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14584,11 +14619,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 41;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 42;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 42] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 43] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14631,6 +14666,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
+            OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14681,9 +14717,10 @@ pub mod sxb {
             pub const SxbOp148ProjectSessionMarketViewResultV1: Self = Self(39);
             pub const SxbOp149ProjectSessionWorkstationContextResultV1: Self = Self(40);
             pub const SxbOp150ProjectSessionPresenterResultV1: Self = Self(41);
+            pub const SxbOp151ProjectRuntimeDayEndResultV1: Self = Self(42);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 41;
+            pub const ENUM_MAX: u8 = 42;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14727,6 +14764,7 @@ pub mod sxb {
                 Self::SxbOp148ProjectSessionMarketViewResultV1,
                 Self::SxbOp149ProjectSessionWorkstationContextResultV1,
                 Self::SxbOp150ProjectSessionPresenterResultV1,
+                Self::SxbOp151ProjectRuntimeDayEndResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14774,6 +14812,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewResultV1 => Some("SxbOp148ProjectSessionMarketViewResultV1"),
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1 => Some("SxbOp149ProjectSessionWorkstationContextResultV1"),
                     Self::SxbOp150ProjectSessionPresenterResultV1 => Some("SxbOp150ProjectSessionPresenterResultV1"),
+                    Self::SxbOp151ProjectRuntimeDayEndResultV1 => Some("SxbOp151ProjectRuntimeDayEndResultV1"),
                     _ => None,
                 }
             }
@@ -14883,6 +14922,7 @@ pub mod sxb {
             SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewResultV1T>),
             SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextResultV1T>),
             SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterResultV1T>),
+            SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -14936,6 +14976,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewResultV1(_) => OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(_) => OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
                     Self::SxbOp150ProjectSessionPresenterResultV1(_) => OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
+                    Self::SxbOp151ProjectRuntimeDayEndResultV1(_) => OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
                 }
             }
 
@@ -14983,6 +15024,7 @@ pub mod sxb {
                     Self::SxbOp148ProjectSessionMarketViewResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp150ProjectSessionPresenterResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp151ProjectRuntimeDayEndResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -15968,6 +16010,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp150ProjectSessionPresenterResultV1T.
             pub fn as_sxb_op_150_project_session_presenter_result_v1_mut(&mut self) -> Option<&mut SxbOp150ProjectSessionPresenterResultV1T> {
                 if let Self::SxbOp150ProjectSessionPresenterResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp151ProjectRuntimeDayEndResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_151_project_runtime_day_end_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndResultV1T>> {
+                if let Self::SxbOp151ProjectRuntimeDayEndResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp151ProjectRuntimeDayEndResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp151ProjectRuntimeDayEndResultV1T.
+            pub fn as_sxb_op_151_project_runtime_day_end_result_v1(&self) -> Option<&SxbOp151ProjectRuntimeDayEndResultV1T> {
+                if let Self::SxbOp151ProjectRuntimeDayEndResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp151ProjectRuntimeDayEndResultV1T.
+            pub fn as_sxb_op_151_project_runtime_day_end_result_v1_mut(&mut self) -> Option<&mut SxbOp151ProjectRuntimeDayEndResultV1T> {
+                if let Self::SxbOp151ProjectRuntimeDayEndResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -343944,6 +344010,2422 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbDayEndCompositeIndexV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndCompositeIndexV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndCompositeIndexV1<'a> {
+            type Inner = SxbDayEndCompositeIndexV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndCompositeIndexV1<'a> {
+            pub const VT_INDEX_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 6;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_LEVEL_RAW: ::flatbuffers::VOffsetT = 10;
+            pub const VT_LEVEL_RAW: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MISSING_COMPONENT_IDS: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndCompositeIndexV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndCompositeIndexV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeIndexV1<'bldr>> {
+                let mut builder = SxbDayEndCompositeIndexV1Builder::new(_fbb);
+                builder.add_level_raw(args.level_raw);
+                if let Some(x) = args.missing_component_ids { builder.add_missing_component_ids(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                if let Some(x) = args.index_id { builder.add_index_id(x); }
+                builder.add_has_level_raw(args.has_level_raw);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndCompositeIndexV1T {
+                let index_id = self.index_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_level_raw = self.has_level_raw();
+                let level_raw = self.level_raw();
+                let missing_component_ids = self.missing_component_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                SxbDayEndCompositeIndexV1T {
+                    index_id,
+                    kind,
+                    status,
+                    has_level_raw,
+                    level_raw,
+                    missing_component_ids,
+                }
+            }
+
+            #[inline]
+            pub fn index_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositeIndexV1::VT_INDEX_ID, None)}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositeIndexV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositeIndexV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn has_level_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbDayEndCompositeIndexV1::VT_HAS_LEVEL_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn level_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositeIndexV1::VT_LEVEL_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn missing_component_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbDayEndCompositeIndexV1::VT_MISSING_COMPONENT_IDS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndCompositeIndexV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("index_id", Self::VT_INDEX_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<bool>("has_level_raw", Self::VT_HAS_LEVEL_RAW, false)?
+                    .visit_field::<i64>("level_raw", Self::VT_LEVEL_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("missing_component_ids", Self::VT_MISSING_COMPONENT_IDS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndCompositeIndexV1Args<'a> {
+            pub index_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_level_raw: bool,
+            pub level_raw: i64,
+            pub missing_component_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+        }
+
+        impl<'a> Default for SxbDayEndCompositeIndexV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndCompositeIndexV1Args {
+                    index_id: None,
+                    kind: None,
+                    status: None,
+                    has_level_raw: false,
+                    level_raw: 0,
+                    missing_component_ids: None,
+                }
+            }
+        }
+
+        pub struct SxbDayEndCompositeIndexV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndCompositeIndexV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_index_id(&mut self, index_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeIndexV1::VT_INDEX_ID, index_id);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeIndexV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeIndexV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_has_level_raw(&mut self, has_level_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbDayEndCompositeIndexV1::VT_HAS_LEVEL_RAW, has_level_raw, false);
+            }
+
+            #[inline]
+            pub fn add_level_raw(&mut self, level_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositeIndexV1::VT_LEVEL_RAW, level_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_missing_component_ids(&mut self, missing_component_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeIndexV1::VT_MISSING_COMPONENT_IDS, missing_component_ids);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndCompositeIndexV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndCompositeIndexV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeIndexV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndCompositeIndexV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndCompositeIndexV1");
+                ds.field("index_id", &self.index_id());
+                ds.field("kind", &self.kind());
+                ds.field("status", &self.status());
+                ds.field("has_level_raw", &self.has_level_raw());
+                ds.field("level_raw", &self.level_raw());
+                ds.field("missing_component_ids", &self.missing_component_ids());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndCompositeIndexV1T {
+            pub index_id: Option<alloc::string::String>,
+            pub kind: Option<alloc::string::String>,
+            pub status: Option<alloc::string::String>,
+            pub has_level_raw: bool,
+            pub level_raw: i64,
+            pub missing_component_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+        }
+
+        impl Default for SxbDayEndCompositeIndexV1T {
+            fn default() -> Self {
+                Self {
+                    index_id: None,
+                    kind: None,
+                    status: None,
+                    has_level_raw: false,
+                    level_raw: 0,
+                    missing_component_ids: None,
+                }
+            }
+        }
+
+        impl SxbDayEndCompositeIndexV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeIndexV1<'b>> {
+                let index_id = self.index_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_level_raw = self.has_level_raw;
+                let level_raw = self.level_raw;
+                let missing_component_ids = self.missing_component_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                SxbDayEndCompositeIndexV1::create(_fbb, &SxbDayEndCompositeIndexV1Args{
+                    index_id,
+                    kind,
+                    status,
+                    has_level_raw,
+                    level_raw,
+                    missing_component_ids,
+                })
+            }
+        }
+
+        pub enum SxbDayEndCompositeLevelsV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndCompositeLevelsV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndCompositeLevelsV1<'a> {
+            type Inner = SxbDayEndCompositeLevelsV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndCompositeLevelsV1<'a> {
+            pub const VT_CATALOG_STATE_HASH: ::flatbuffers::VOffsetT = 4;
+            pub const VT_OBSERVATION_GENERATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_OBSERVATION_DAY: ::flatbuffers::VOffsetT = 8;
+            pub const VT_OBSERVATION_TICK: ::flatbuffers::VOffsetT = 10;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_INDICES: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndCompositeLevelsV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndCompositeLevelsV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1<'bldr>> {
+                let mut builder = SxbDayEndCompositeLevelsV1Builder::new(_fbb);
+                builder.add_game_day(args.game_day);
+                builder.add_observation_tick(args.observation_tick);
+                builder.add_observation_day(args.observation_day);
+                if let Some(x) = args.indices { builder.add_indices(x); }
+                if let Some(x) = args.observation_generation { builder.add_observation_generation(x); }
+                if let Some(x) = args.catalog_state_hash { builder.add_catalog_state_hash(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndCompositeLevelsV1T {
+                let catalog_state_hash = self.catalog_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let observation_generation = self.observation_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let observation_day = self.observation_day();
+                let observation_tick = self.observation_tick();
+                let game_day = self.game_day();
+                let indices = self.indices().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbDayEndCompositeLevelsV1T {
+                    catalog_state_hash,
+                    observation_generation,
+                    observation_day,
+                    observation_tick,
+                    game_day,
+                    indices,
+                }
+            }
+
+            #[inline]
+            pub fn catalog_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositeLevelsV1::VT_CATALOG_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn observation_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn observation_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositeLevelsV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn indices(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCompositeIndexV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCompositeIndexV1>>>>(SxbDayEndCompositeLevelsV1::VT_INDICES, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndCompositeLevelsV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("catalog_state_hash", Self::VT_CATALOG_STATE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("observation_generation", Self::VT_OBSERVATION_GENERATION, false)?
+                    .visit_field::<i64>("observation_day", Self::VT_OBSERVATION_DAY, false)?
+                    .visit_field::<i64>("observation_tick", Self::VT_OBSERVATION_TICK, false)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbDayEndCompositeIndexV1>>>>("indices", Self::VT_INDICES, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndCompositeLevelsV1Args<'a> {
+            pub catalog_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub observation_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub observation_day: i64,
+            pub observation_tick: i64,
+            pub game_day: i64,
+            pub indices: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCompositeIndexV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbDayEndCompositeLevelsV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndCompositeLevelsV1Args {
+                    catalog_state_hash: None,
+                    observation_generation: None,
+                    observation_day: 0,
+                    observation_tick: 0,
+                    game_day: 0,
+                    indices: None,
+                }
+            }
+        }
+
+        pub struct SxbDayEndCompositeLevelsV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndCompositeLevelsV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_catalog_state_hash(&mut self, catalog_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeLevelsV1::VT_CATALOG_STATE_HASH, catalog_state_hash);
+            }
+
+            #[inline]
+            pub fn add_observation_generation(&mut self, observation_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_GENERATION, observation_generation);
+            }
+
+            #[inline]
+            pub fn add_observation_day(&mut self, observation_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_DAY, observation_day, 0);
+            }
+
+            #[inline]
+            pub fn add_observation_tick(&mut self, observation_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositeLevelsV1::VT_OBSERVATION_TICK, observation_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositeLevelsV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_indices(&mut self, indices: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbDayEndCompositeIndexV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositeLevelsV1::VT_INDICES, indices);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndCompositeLevelsV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndCompositeLevelsV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndCompositeLevelsV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndCompositeLevelsV1");
+                ds.field("catalog_state_hash", &self.catalog_state_hash());
+                ds.field("observation_generation", &self.observation_generation());
+                ds.field("observation_day", &self.observation_day());
+                ds.field("observation_tick", &self.observation_tick());
+                ds.field("game_day", &self.game_day());
+                ds.field("indices", &self.indices());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndCompositeLevelsV1T {
+            pub catalog_state_hash: Option<alloc::string::String>,
+            pub observation_generation: Option<alloc::string::String>,
+            pub observation_day: i64,
+            pub observation_tick: i64,
+            pub game_day: i64,
+            pub indices: Option<alloc::vec::Vec<SxbDayEndCompositeIndexV1T>>,
+        }
+
+        impl Default for SxbDayEndCompositeLevelsV1T {
+            fn default() -> Self {
+                Self {
+                    catalog_state_hash: None,
+                    observation_generation: None,
+                    observation_day: 0,
+                    observation_tick: 0,
+                    game_day: 0,
+                    indices: None,
+                }
+            }
+        }
+
+        impl SxbDayEndCompositeLevelsV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1<'b>> {
+                let catalog_state_hash = self.catalog_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let observation_generation = self.observation_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let observation_day = self.observation_day;
+                let observation_tick = self.observation_tick;
+                let game_day = self.game_day;
+                let indices = self.indices.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbDayEndCompositeLevelsV1::create(_fbb, &SxbDayEndCompositeLevelsV1Args{
+                    catalog_state_hash,
+                    observation_generation,
+                    observation_day,
+                    observation_tick,
+                    game_day,
+                    indices,
+                })
+            }
+        }
+
+        pub enum SxbDayEndCommodityPositionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndCommodityPositionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndCommodityPositionV1<'a> {
+            type Inner = SxbDayEndCommodityPositionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndCommodityPositionV1<'a> {
+            pub const VT_CONTRACT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPIRY_GAME_DAY: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndCommodityPositionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndCommodityPositionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCommodityPositionV1<'bldr>> {
+                let mut builder = SxbDayEndCommodityPositionV1Builder::new(_fbb);
+                builder.add_expiry_game_day(args.expiry_game_day);
+                builder.add_quantity_units(args.quantity_units);
+                if let Some(x) = args.contract_instrument_id { builder.add_contract_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndCommodityPositionV1T {
+                let contract_instrument_id = self.contract_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let quantity_units = self.quantity_units();
+                let expiry_game_day = self.expiry_game_day();
+                SxbDayEndCommodityPositionV1T {
+                    contract_instrument_id,
+                    quantity_units,
+                    expiry_game_day,
+                }
+            }
+
+            #[inline]
+            pub fn contract_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCommodityPositionV1::VT_CONTRACT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn quantity_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCommodityPositionV1::VT_QUANTITY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expiry_game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCommodityPositionV1::VT_EXPIRY_GAME_DAY, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndCommodityPositionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("contract_instrument_id", Self::VT_CONTRACT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("quantity_units", Self::VT_QUANTITY_UNITS, false)?
+                    .visit_field::<i64>("expiry_game_day", Self::VT_EXPIRY_GAME_DAY, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndCommodityPositionV1Args<'a> {
+            pub contract_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub quantity_units: i64,
+            pub expiry_game_day: i64,
+        }
+
+        impl<'a> Default for SxbDayEndCommodityPositionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndCommodityPositionV1Args {
+                    contract_instrument_id: None,
+                    quantity_units: 0,
+                    expiry_game_day: 0,
+                }
+            }
+        }
+
+        pub struct SxbDayEndCommodityPositionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndCommodityPositionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_contract_instrument_id(&mut self, contract_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCommodityPositionV1::VT_CONTRACT_INSTRUMENT_ID, contract_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_quantity_units(&mut self, quantity_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCommodityPositionV1::VT_QUANTITY_UNITS, quantity_units, 0);
+            }
+
+            #[inline]
+            pub fn add_expiry_game_day(&mut self, expiry_game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCommodityPositionV1::VT_EXPIRY_GAME_DAY, expiry_game_day, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndCommodityPositionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndCommodityPositionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndCommodityPositionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndCommodityPositionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndCommodityPositionV1");
+                ds.field("contract_instrument_id", &self.contract_instrument_id());
+                ds.field("quantity_units", &self.quantity_units());
+                ds.field("expiry_game_day", &self.expiry_game_day());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndCommodityPositionV1T {
+            pub contract_instrument_id: Option<alloc::string::String>,
+            pub quantity_units: i64,
+            pub expiry_game_day: i64,
+        }
+
+        impl Default for SxbDayEndCommodityPositionV1T {
+            fn default() -> Self {
+                Self {
+                    contract_instrument_id: None,
+                    quantity_units: 0,
+                    expiry_game_day: 0,
+                }
+            }
+        }
+
+        impl SxbDayEndCommodityPositionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCommodityPositionV1<'b>> {
+                let contract_instrument_id = self.contract_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let quantity_units = self.quantity_units;
+                let expiry_game_day = self.expiry_game_day;
+                SxbDayEndCommodityPositionV1::create(_fbb, &SxbDayEndCommodityPositionV1Args{
+                    contract_instrument_id,
+                    quantity_units,
+                    expiry_game_day,
+                })
+            }
+        }
+
+        pub enum SxbDayEndExpiryRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndExpiryRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndExpiryRequestV1<'a> {
+            type Inner = SxbDayEndExpiryRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndExpiryRequestV1<'a> {
+            pub const VT_CONTRACT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_REQUEST_ID: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndExpiryRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndExpiryRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndExpiryRequestV1<'bldr>> {
+                let mut builder = SxbDayEndExpiryRequestV1Builder::new(_fbb);
+                if let Some(x) = args.request_id { builder.add_request_id(x); }
+                if let Some(x) = args.contract_instrument_id { builder.add_contract_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndExpiryRequestV1T {
+                let contract_instrument_id = self.contract_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let request_id = self.request_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbDayEndExpiryRequestV1T {
+                    contract_instrument_id,
+                    request_id,
+                }
+            }
+
+            #[inline]
+            pub fn contract_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndExpiryRequestV1::VT_CONTRACT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn request_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndExpiryRequestV1::VT_REQUEST_ID, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndExpiryRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("contract_instrument_id", Self::VT_CONTRACT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("request_id", Self::VT_REQUEST_ID, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndExpiryRequestV1Args<'a> {
+            pub contract_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub request_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbDayEndExpiryRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndExpiryRequestV1Args {
+                    contract_instrument_id: None,
+                    request_id: None,
+                }
+            }
+        }
+
+        pub struct SxbDayEndExpiryRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndExpiryRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_contract_instrument_id(&mut self, contract_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndExpiryRequestV1::VT_CONTRACT_INSTRUMENT_ID, contract_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_request_id(&mut self, request_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndExpiryRequestV1::VT_REQUEST_ID, request_id);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndExpiryRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndExpiryRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndExpiryRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndExpiryRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndExpiryRequestV1");
+                ds.field("contract_instrument_id", &self.contract_instrument_id());
+                ds.field("request_id", &self.request_id());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndExpiryRequestV1T {
+            pub contract_instrument_id: Option<alloc::string::String>,
+            pub request_id: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbDayEndExpiryRequestV1T {
+            fn default() -> Self {
+                Self {
+                    contract_instrument_id: None,
+                    request_id: None,
+                }
+            }
+        }
+
+        impl SxbDayEndExpiryRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndExpiryRequestV1<'b>> {
+                let contract_instrument_id = self.contract_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let request_id = self.request_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbDayEndExpiryRequestV1::create(_fbb, &SxbDayEndExpiryRequestV1Args{
+                    contract_instrument_id,
+                    request_id,
+                })
+            }
+        }
+
+        pub enum SxbDayEndCompositePublicationV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndCompositePublicationV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndCompositePublicationV1<'a> {
+            type Inner = SxbDayEndCompositePublicationV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndCompositePublicationV1<'a> {
+            pub const VT_FUND_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_NAV_RAW: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SOURCE_KIND: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SOURCE_INDEX_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_CERTIFIED_SNAPSHOT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SOURCE_VERSION: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CUTOFF_TICK: ::flatbuffers::VOffsetT = 16;
+            pub const VT_PUBLISHED_TICK: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndCompositePublicationV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndCompositePublicationV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1<'bldr>> {
+                let mut builder = SxbDayEndCompositePublicationV1Builder::new(_fbb);
+                builder.add_published_tick(args.published_tick);
+                builder.add_cutoff_tick(args.cutoff_tick);
+                builder.add_nav_raw(args.nav_raw);
+                if let Some(x) = args.source_version { builder.add_source_version(x); }
+                if let Some(x) = args.certified_snapshot_id { builder.add_certified_snapshot_id(x); }
+                if let Some(x) = args.source_index_id { builder.add_source_index_id(x); }
+                if let Some(x) = args.source_kind { builder.add_source_kind(x); }
+                if let Some(x) = args.fund_id { builder.add_fund_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndCompositePublicationV1T {
+                let fund_id = self.fund_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let nav_raw = self.nav_raw();
+                let source_kind = self.source_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_index_id = self.source_index_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let certified_snapshot_id = self.certified_snapshot_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_version = self.source_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let cutoff_tick = self.cutoff_tick();
+                let published_tick = self.published_tick();
+                SxbDayEndCompositePublicationV1T {
+                    fund_id,
+                    nav_raw,
+                    source_kind,
+                    source_index_id,
+                    certified_snapshot_id,
+                    source_version,
+                    cutoff_tick,
+                    published_tick,
+                }
+            }
+
+            #[inline]
+            pub fn fund_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositePublicationV1::VT_FUND_ID, None)}
+            }
+
+            #[inline]
+            pub fn nav_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositePublicationV1::VT_NAV_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn source_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositePublicationV1::VT_SOURCE_KIND, None)}
+            }
+
+            #[inline]
+            pub fn source_index_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositePublicationV1::VT_SOURCE_INDEX_ID, None)}
+            }
+
+            #[inline]
+            pub fn certified_snapshot_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositePublicationV1::VT_CERTIFIED_SNAPSHOT_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndCompositePublicationV1::VT_SOURCE_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn cutoff_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositePublicationV1::VT_CUTOFF_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn published_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndCompositePublicationV1::VT_PUBLISHED_TICK, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndCompositePublicationV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("fund_id", Self::VT_FUND_ID, false)?
+                    .visit_field::<i64>("nav_raw", Self::VT_NAV_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_kind", Self::VT_SOURCE_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_index_id", Self::VT_SOURCE_INDEX_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("certified_snapshot_id", Self::VT_CERTIFIED_SNAPSHOT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_version", Self::VT_SOURCE_VERSION, false)?
+                    .visit_field::<i64>("cutoff_tick", Self::VT_CUTOFF_TICK, false)?
+                    .visit_field::<i64>("published_tick", Self::VT_PUBLISHED_TICK, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndCompositePublicationV1Args<'a> {
+            pub fund_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub nav_raw: i64,
+            pub source_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_index_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub certified_snapshot_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub cutoff_tick: i64,
+            pub published_tick: i64,
+        }
+
+        impl<'a> Default for SxbDayEndCompositePublicationV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndCompositePublicationV1Args {
+                    fund_id: None,
+                    nav_raw: 0,
+                    source_kind: None,
+                    source_index_id: None,
+                    certified_snapshot_id: None,
+                    source_version: None,
+                    cutoff_tick: 0,
+                    published_tick: 0,
+                }
+            }
+        }
+
+        pub struct SxbDayEndCompositePublicationV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndCompositePublicationV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_fund_id(&mut self, fund_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositePublicationV1::VT_FUND_ID, fund_id);
+            }
+
+            #[inline]
+            pub fn add_nav_raw(&mut self, nav_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositePublicationV1::VT_NAV_RAW, nav_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_source_kind(&mut self, source_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositePublicationV1::VT_SOURCE_KIND, source_kind);
+            }
+
+            #[inline]
+            pub fn add_source_index_id(&mut self, source_index_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositePublicationV1::VT_SOURCE_INDEX_ID, source_index_id);
+            }
+
+            #[inline]
+            pub fn add_certified_snapshot_id(&mut self, certified_snapshot_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositePublicationV1::VT_CERTIFIED_SNAPSHOT_ID, certified_snapshot_id);
+            }
+
+            #[inline]
+            pub fn add_source_version(&mut self, source_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndCompositePublicationV1::VT_SOURCE_VERSION, source_version);
+            }
+
+            #[inline]
+            pub fn add_cutoff_tick(&mut self, cutoff_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositePublicationV1::VT_CUTOFF_TICK, cutoff_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_published_tick(&mut self, published_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndCompositePublicationV1::VT_PUBLISHED_TICK, published_tick, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndCompositePublicationV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndCompositePublicationV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndCompositePublicationV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndCompositePublicationV1");
+                ds.field("fund_id", &self.fund_id());
+                ds.field("nav_raw", &self.nav_raw());
+                ds.field("source_kind", &self.source_kind());
+                ds.field("source_index_id", &self.source_index_id());
+                ds.field("certified_snapshot_id", &self.certified_snapshot_id());
+                ds.field("source_version", &self.source_version());
+                ds.field("cutoff_tick", &self.cutoff_tick());
+                ds.field("published_tick", &self.published_tick());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndCompositePublicationV1T {
+            pub fund_id: Option<alloc::string::String>,
+            pub nav_raw: i64,
+            pub source_kind: Option<alloc::string::String>,
+            pub source_index_id: Option<alloc::string::String>,
+            pub certified_snapshot_id: Option<alloc::string::String>,
+            pub source_version: Option<alloc::string::String>,
+            pub cutoff_tick: i64,
+            pub published_tick: i64,
+        }
+
+        impl Default for SxbDayEndCompositePublicationV1T {
+            fn default() -> Self {
+                Self {
+                    fund_id: None,
+                    nav_raw: 0,
+                    source_kind: None,
+                    source_index_id: None,
+                    certified_snapshot_id: None,
+                    source_version: None,
+                    cutoff_tick: 0,
+                    published_tick: 0,
+                }
+            }
+        }
+
+        impl SxbDayEndCompositePublicationV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1<'b>> {
+                let fund_id = self.fund_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let nav_raw = self.nav_raw;
+                let source_kind = self.source_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_index_id = self.source_index_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let certified_snapshot_id = self.certified_snapshot_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_version = self.source_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let cutoff_tick = self.cutoff_tick;
+                let published_tick = self.published_tick;
+                SxbDayEndCompositePublicationV1::create(_fbb, &SxbDayEndCompositePublicationV1Args{
+                    fund_id,
+                    nav_raw,
+                    source_kind,
+                    source_index_id,
+                    certified_snapshot_id,
+                    source_version,
+                    cutoff_tick,
+                    published_tick,
+                })
+            }
+        }
+
+        pub enum SxbDayEndMoneyMarketPublicationV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbDayEndMoneyMarketPublicationV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbDayEndMoneyMarketPublicationV1<'a> {
+            type Inner = SxbDayEndMoneyMarketPublicationV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbDayEndMoneyMarketPublicationV1<'a> {
+            pub const VT_FUND_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_NAV_RAW: ::flatbuffers::VOffsetT = 6;
+            pub const VT_VALUATION_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_POLICY_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_SOURCE_KIND: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SOURCE_VERSION: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CUTOFF_TICK: ::flatbuffers::VOffsetT = 16;
+            pub const VT_PUBLISHED_TICK: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbDayEndMoneyMarketPublicationV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbDayEndMoneyMarketPublicationV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1<'bldr>> {
+                let mut builder = SxbDayEndMoneyMarketPublicationV1Builder::new(_fbb);
+                builder.add_published_tick(args.published_tick);
+                builder.add_cutoff_tick(args.cutoff_tick);
+                builder.add_nav_raw(args.nav_raw);
+                if let Some(x) = args.source_version { builder.add_source_version(x); }
+                if let Some(x) = args.source_kind { builder.add_source_kind(x); }
+                if let Some(x) = args.policy_id { builder.add_policy_id(x); }
+                if let Some(x) = args.valuation_id { builder.add_valuation_id(x); }
+                if let Some(x) = args.fund_id { builder.add_fund_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbDayEndMoneyMarketPublicationV1T {
+                let fund_id = self.fund_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let nav_raw = self.nav_raw();
+                let valuation_id = self.valuation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let policy_id = self.policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_kind = self.source_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_version = self.source_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let cutoff_tick = self.cutoff_tick();
+                let published_tick = self.published_tick();
+                SxbDayEndMoneyMarketPublicationV1T {
+                    fund_id,
+                    nav_raw,
+                    valuation_id,
+                    policy_id,
+                    source_kind,
+                    source_version,
+                    cutoff_tick,
+                    published_tick,
+                }
+            }
+
+            #[inline]
+            pub fn fund_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndMoneyMarketPublicationV1::VT_FUND_ID, None)}
+            }
+
+            #[inline]
+            pub fn nav_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_NAV_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn valuation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndMoneyMarketPublicationV1::VT_VALUATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndMoneyMarketPublicationV1::VT_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndMoneyMarketPublicationV1::VT_SOURCE_KIND, None)}
+            }
+
+            #[inline]
+            pub fn source_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbDayEndMoneyMarketPublicationV1::VT_SOURCE_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn cutoff_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_CUTOFF_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn published_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_PUBLISHED_TICK, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbDayEndMoneyMarketPublicationV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("fund_id", Self::VT_FUND_ID, false)?
+                    .visit_field::<i64>("nav_raw", Self::VT_NAV_RAW, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("valuation_id", Self::VT_VALUATION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_id", Self::VT_POLICY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_kind", Self::VT_SOURCE_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_version", Self::VT_SOURCE_VERSION, false)?
+                    .visit_field::<i64>("cutoff_tick", Self::VT_CUTOFF_TICK, false)?
+                    .visit_field::<i64>("published_tick", Self::VT_PUBLISHED_TICK, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbDayEndMoneyMarketPublicationV1Args<'a> {
+            pub fund_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub nav_raw: i64,
+            pub valuation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub cutoff_tick: i64,
+            pub published_tick: i64,
+        }
+
+        impl<'a> Default for SxbDayEndMoneyMarketPublicationV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbDayEndMoneyMarketPublicationV1Args {
+                    fund_id: None,
+                    nav_raw: 0,
+                    valuation_id: None,
+                    policy_id: None,
+                    source_kind: None,
+                    source_version: None,
+                    cutoff_tick: 0,
+                    published_tick: 0,
+                }
+            }
+        }
+
+        pub struct SxbDayEndMoneyMarketPublicationV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbDayEndMoneyMarketPublicationV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_fund_id(&mut self, fund_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndMoneyMarketPublicationV1::VT_FUND_ID, fund_id);
+            }
+
+            #[inline]
+            pub fn add_nav_raw(&mut self, nav_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_NAV_RAW, nav_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_valuation_id(&mut self, valuation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndMoneyMarketPublicationV1::VT_VALUATION_ID, valuation_id);
+            }
+
+            #[inline]
+            pub fn add_policy_id(&mut self, policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndMoneyMarketPublicationV1::VT_POLICY_ID, policy_id);
+            }
+
+            #[inline]
+            pub fn add_source_kind(&mut self, source_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndMoneyMarketPublicationV1::VT_SOURCE_KIND, source_kind);
+            }
+
+            #[inline]
+            pub fn add_source_version(&mut self, source_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbDayEndMoneyMarketPublicationV1::VT_SOURCE_VERSION, source_version);
+            }
+
+            #[inline]
+            pub fn add_cutoff_tick(&mut self, cutoff_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_CUTOFF_TICK, cutoff_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_published_tick(&mut self, published_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbDayEndMoneyMarketPublicationV1::VT_PUBLISHED_TICK, published_tick, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbDayEndMoneyMarketPublicationV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbDayEndMoneyMarketPublicationV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbDayEndMoneyMarketPublicationV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbDayEndMoneyMarketPublicationV1");
+                ds.field("fund_id", &self.fund_id());
+                ds.field("nav_raw", &self.nav_raw());
+                ds.field("valuation_id", &self.valuation_id());
+                ds.field("policy_id", &self.policy_id());
+                ds.field("source_kind", &self.source_kind());
+                ds.field("source_version", &self.source_version());
+                ds.field("cutoff_tick", &self.cutoff_tick());
+                ds.field("published_tick", &self.published_tick());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbDayEndMoneyMarketPublicationV1T {
+            pub fund_id: Option<alloc::string::String>,
+            pub nav_raw: i64,
+            pub valuation_id: Option<alloc::string::String>,
+            pub policy_id: Option<alloc::string::String>,
+            pub source_kind: Option<alloc::string::String>,
+            pub source_version: Option<alloc::string::String>,
+            pub cutoff_tick: i64,
+            pub published_tick: i64,
+        }
+
+        impl Default for SxbDayEndMoneyMarketPublicationV1T {
+            fn default() -> Self {
+                Self {
+                    fund_id: None,
+                    nav_raw: 0,
+                    valuation_id: None,
+                    policy_id: None,
+                    source_kind: None,
+                    source_version: None,
+                    cutoff_tick: 0,
+                    published_tick: 0,
+                }
+            }
+        }
+
+        impl SxbDayEndMoneyMarketPublicationV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1<'b>> {
+                let fund_id = self.fund_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let nav_raw = self.nav_raw;
+                let valuation_id = self.valuation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let policy_id = self.policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_kind = self.source_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_version = self.source_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let cutoff_tick = self.cutoff_tick;
+                let published_tick = self.published_tick;
+                SxbDayEndMoneyMarketPublicationV1::create(_fbb, &SxbDayEndMoneyMarketPublicationV1Args{
+                    fund_id,
+                    nav_raw,
+                    valuation_id,
+                    policy_id,
+                    source_kind,
+                    source_version,
+                    cutoff_tick,
+                    published_tick,
+                })
+            }
+        }
+
+        pub enum SxbOp151ProjectRuntimeDayEndRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp151ProjectRuntimeDayEndRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp151ProjectRuntimeDayEndRequestV1<'a> {
+            type Inner = SxbOp151ProjectRuntimeDayEndRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp151ProjectRuntimeDayEndRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 6;
+            pub const VT_SERVICE_TICK: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SERVICE_DAY: ::flatbuffers::VOffsetT = 10;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 12;
+            pub const VT_EXPECTED_DAY: ::flatbuffers::VOffsetT = 14;
+            pub const VT_EXPECTED_TICK: ::flatbuffers::VOffsetT = 16;
+            pub const VT_HAS_COMPOSITE_LEVELS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPOSITE_LEVELS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PREVIOUS_DAY: ::flatbuffers::VOffsetT = 22;
+            pub const VT_CURRENT_DAY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_COMMODITY_POSITIONS: ::flatbuffers::VOffsetT = 26;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp151ProjectRuntimeDayEndRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp151ProjectRuntimeDayEndRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndRequestV1<'bldr>> {
+                let mut builder = SxbOp151ProjectRuntimeDayEndRequestV1Builder::new(_fbb);
+                builder.add_current_day(args.current_day);
+                builder.add_previous_day(args.previous_day);
+                builder.add_expected_tick(args.expected_tick);
+                builder.add_expected_day(args.expected_day);
+                builder.add_service_day(args.service_day);
+                builder.add_service_tick(args.service_tick);
+                if let Some(x) = args.commodity_positions { builder.add_commodity_positions(x); }
+                if let Some(x) = args.composite_levels { builder.add_composite_levels(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_composite_levels(args.has_composite_levels);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp151ProjectRuntimeDayEndRequestV1T {
+                let schema_version = self.schema_version();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let service_tick = self.service_tick();
+                let service_day = self.service_day();
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_day = self.expected_day();
+                let expected_tick = self.expected_tick();
+                let has_composite_levels = self.has_composite_levels();
+                let composite_levels = self.composite_levels().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let previous_day = self.previous_day();
+                let current_day = self.current_day();
+                let commodity_positions = self.commodity_positions().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp151ProjectRuntimeDayEndRequestV1T {
+                    schema_version,
+                    kind,
+                    service_tick,
+                    service_day,
+                    expected_generation,
+                    expected_day,
+                    expected_tick,
+                    has_composite_levels,
+                    composite_levels,
+                    previous_day,
+                    current_day,
+                    commodity_positions,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn service_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SERVICE_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn service_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SERVICE_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_composite_levels(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_HAS_COMPOSITE_LEVELS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn composite_levels(&self) -> Option<SxbDayEndCompositeLevelsV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbDayEndCompositeLevelsV1>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_COMPOSITE_LEVELS, None)}
+            }
+
+            #[inline]
+            pub fn previous_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_PREVIOUS_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn current_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_CURRENT_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn commodity_positions(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCommodityPositionV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCommodityPositionV1>>>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_COMMODITY_POSITIONS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp151ProjectRuntimeDayEndRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<i64>("service_tick", Self::VT_SERVICE_TICK, false)?
+                    .visit_field::<i64>("service_day", Self::VT_SERVICE_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<i64>("expected_day", Self::VT_EXPECTED_DAY, false)?
+                    .visit_field::<i64>("expected_tick", Self::VT_EXPECTED_TICK, false)?
+                    .visit_field::<bool>("has_composite_levels", Self::VT_HAS_COMPOSITE_LEVELS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbDayEndCompositeLevelsV1>>("composite_levels", Self::VT_COMPOSITE_LEVELS, false)?
+                    .visit_field::<i64>("previous_day", Self::VT_PREVIOUS_DAY, false)?
+                    .visit_field::<i64>("current_day", Self::VT_CURRENT_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbDayEndCommodityPositionV1>>>>("commodity_positions", Self::VT_COMMODITY_POSITIONS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp151ProjectRuntimeDayEndRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub service_tick: i64,
+            pub service_day: i64,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_day: i64,
+            pub expected_tick: i64,
+            pub has_composite_levels: bool,
+            pub composite_levels: Option<::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1<'a>>>,
+            pub previous_day: i64,
+            pub current_day: i64,
+            pub commodity_positions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndCommodityPositionV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp151ProjectRuntimeDayEndRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp151ProjectRuntimeDayEndRequestV1Args {
+                    schema_version: 0,
+                    kind: None,
+                    service_tick: 0,
+                    service_day: 0,
+                    expected_generation: None,
+                    expected_day: 0,
+                    expected_tick: 0,
+                    has_composite_levels: false,
+                    composite_levels: None,
+                    previous_day: 0,
+                    current_day: 0,
+                    commodity_positions: None,
+                }
+            }
+        }
+
+        pub struct SxbOp151ProjectRuntimeDayEndRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp151ProjectRuntimeDayEndRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_service_tick(&mut self, service_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SERVICE_TICK, service_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_service_day(&mut self, service_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_SERVICE_DAY, service_day, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_day(&mut self, expected_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_DAY, expected_day, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_tick(&mut self, expected_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_EXPECTED_TICK, expected_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_has_composite_levels(&mut self, has_composite_levels: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_HAS_COMPOSITE_LEVELS, has_composite_levels, false);
+            }
+
+            #[inline]
+            pub fn add_composite_levels(&mut self, composite_levels: ::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbDayEndCompositeLevelsV1>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_COMPOSITE_LEVELS, composite_levels);
+            }
+
+            #[inline]
+            pub fn add_previous_day(&mut self, previous_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_PREVIOUS_DAY, previous_day, 0);
+            }
+
+            #[inline]
+            pub fn add_current_day(&mut self, current_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_CURRENT_DAY, current_day, 0);
+            }
+
+            #[inline]
+            pub fn add_commodity_positions(&mut self, commodity_positions: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbDayEndCommodityPositionV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndRequestV1::VT_COMMODITY_POSITIONS, commodity_positions);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp151ProjectRuntimeDayEndRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp151ProjectRuntimeDayEndRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp151ProjectRuntimeDayEndRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp151ProjectRuntimeDayEndRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("kind", &self.kind());
+                ds.field("service_tick", &self.service_tick());
+                ds.field("service_day", &self.service_day());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_day", &self.expected_day());
+                ds.field("expected_tick", &self.expected_tick());
+                ds.field("has_composite_levels", &self.has_composite_levels());
+                ds.field("composite_levels", &self.composite_levels());
+                ds.field("previous_day", &self.previous_day());
+                ds.field("current_day", &self.current_day());
+                ds.field("commodity_positions", &self.commodity_positions());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp151ProjectRuntimeDayEndRequestV1T {
+            pub schema_version: u32,
+            pub kind: Option<alloc::string::String>,
+            pub service_tick: i64,
+            pub service_day: i64,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_day: i64,
+            pub expected_tick: i64,
+            pub has_composite_levels: bool,
+            pub composite_levels: Option<alloc::boxed::Box<SxbDayEndCompositeLevelsV1T>>,
+            pub previous_day: i64,
+            pub current_day: i64,
+            pub commodity_positions: Option<alloc::vec::Vec<SxbDayEndCommodityPositionV1T>>,
+        }
+
+        impl Default for SxbOp151ProjectRuntimeDayEndRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    kind: None,
+                    service_tick: 0,
+                    service_day: 0,
+                    expected_generation: None,
+                    expected_day: 0,
+                    expected_tick: 0,
+                    has_composite_levels: false,
+                    composite_levels: None,
+                    previous_day: 0,
+                    current_day: 0,
+                    commodity_positions: None,
+                }
+            }
+        }
+
+        impl SxbOp151ProjectRuntimeDayEndRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let service_tick = self.service_tick;
+                let service_day = self.service_day;
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_day = self.expected_day;
+                let expected_tick = self.expected_tick;
+                let has_composite_levels = self.has_composite_levels;
+                let composite_levels = self.composite_levels.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let previous_day = self.previous_day;
+                let current_day = self.current_day;
+                let commodity_positions = self.commodity_positions.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp151ProjectRuntimeDayEndRequestV1::create(_fbb, &SxbOp151ProjectRuntimeDayEndRequestV1Args{
+                    schema_version,
+                    kind,
+                    service_tick,
+                    service_day,
+                    expected_generation,
+                    expected_day,
+                    expected_tick,
+                    has_composite_levels,
+                    composite_levels,
+                    previous_day,
+                    current_day,
+                    commodity_positions,
+                })
+            }
+        }
+
+        pub enum SxbOp151ProjectRuntimeDayEndResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp151ProjectRuntimeDayEndResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp151ProjectRuntimeDayEndResultV1<'a> {
+            type Inner = SxbOp151ProjectRuntimeDayEndResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp151ProjectRuntimeDayEndResultV1<'a> {
+            pub const VT_REQUIRES_COMPOSITE_LEVELS: ::flatbuffers::VOffsetT = 4;
+            pub const VT_HAS_COMPOSITE_PUBLICATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_COMPOSITE_PUBLICATION: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_MONEY_MARKET_PUBLICATION: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MONEY_MARKET_PUBLICATION: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MARK_CONTRACT_IDS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_EXPIRY_REQUESTS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_COMPOSITE_INDEX_ID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MONEY_MARKET_POLICY_ID: ::flatbuffers::VOffsetT = 20;
+            pub const VT_COMPOSITE_FUND_ID: ::flatbuffers::VOffsetT = 22;
+            pub const VT_MONEY_MARKET_FUND_ID: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp151ProjectRuntimeDayEndResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp151ProjectRuntimeDayEndResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndResultV1<'bldr>> {
+                let mut builder = SxbOp151ProjectRuntimeDayEndResultV1Builder::new(_fbb);
+                if let Some(x) = args.money_market_fund_id { builder.add_money_market_fund_id(x); }
+                if let Some(x) = args.composite_fund_id { builder.add_composite_fund_id(x); }
+                if let Some(x) = args.money_market_policy_id { builder.add_money_market_policy_id(x); }
+                if let Some(x) = args.composite_index_id { builder.add_composite_index_id(x); }
+                if let Some(x) = args.expiry_requests { builder.add_expiry_requests(x); }
+                if let Some(x) = args.mark_contract_ids { builder.add_mark_contract_ids(x); }
+                if let Some(x) = args.money_market_publication { builder.add_money_market_publication(x); }
+                if let Some(x) = args.composite_publication { builder.add_composite_publication(x); }
+                builder.add_has_money_market_publication(args.has_money_market_publication);
+                builder.add_has_composite_publication(args.has_composite_publication);
+                builder.add_requires_composite_levels(args.requires_composite_levels);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp151ProjectRuntimeDayEndResultV1T {
+                let requires_composite_levels = self.requires_composite_levels();
+                let has_composite_publication = self.has_composite_publication();
+                let composite_publication = self.composite_publication().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let has_money_market_publication = self.has_money_market_publication();
+                let money_market_publication = self.money_market_publication().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let mark_contract_ids = self.mark_contract_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let expiry_requests = self.expiry_requests().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let composite_index_id = self.composite_index_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let money_market_policy_id = self.money_market_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let composite_fund_id = self.composite_fund_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let money_market_fund_id = self.money_market_fund_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp151ProjectRuntimeDayEndResultV1T {
+                    requires_composite_levels,
+                    has_composite_publication,
+                    composite_publication,
+                    has_money_market_publication,
+                    money_market_publication,
+                    mark_contract_ids,
+                    expiry_requests,
+                    composite_index_id,
+                    money_market_policy_id,
+                    composite_fund_id,
+                    money_market_fund_id,
+                }
+            }
+
+            #[inline]
+            pub fn requires_composite_levels(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_REQUIRES_COMPOSITE_LEVELS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_composite_publication(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_HAS_COMPOSITE_PUBLICATION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn composite_publication(&self) -> Option<SxbDayEndCompositePublicationV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbDayEndCompositePublicationV1>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_PUBLICATION, None)}
+            }
+
+            #[inline]
+            pub fn has_money_market_publication(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_HAS_MONEY_MARKET_PUBLICATION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn money_market_publication(&self) -> Option<SxbDayEndMoneyMarketPublicationV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbDayEndMoneyMarketPublicationV1>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_PUBLICATION, None)}
+            }
+
+            #[inline]
+            pub fn mark_contract_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MARK_CONTRACT_IDS, None)}
+            }
+
+            #[inline]
+            pub fn expiry_requests(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndExpiryRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndExpiryRequestV1>>>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_EXPIRY_REQUESTS, None)}
+            }
+
+            #[inline]
+            pub fn composite_index_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_INDEX_ID, None)}
+            }
+
+            #[inline]
+            pub fn money_market_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn composite_fund_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_FUND_ID, None)}
+            }
+
+            #[inline]
+            pub fn money_market_fund_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_FUND_ID, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp151ProjectRuntimeDayEndResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<bool>("requires_composite_levels", Self::VT_REQUIRES_COMPOSITE_LEVELS, false)?
+                    .visit_field::<bool>("has_composite_publication", Self::VT_HAS_COMPOSITE_PUBLICATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbDayEndCompositePublicationV1>>("composite_publication", Self::VT_COMPOSITE_PUBLICATION, false)?
+                    .visit_field::<bool>("has_money_market_publication", Self::VT_HAS_MONEY_MARKET_PUBLICATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbDayEndMoneyMarketPublicationV1>>("money_market_publication", Self::VT_MONEY_MARKET_PUBLICATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mark_contract_ids", Self::VT_MARK_CONTRACT_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbDayEndExpiryRequestV1>>>>("expiry_requests", Self::VT_EXPIRY_REQUESTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("composite_index_id", Self::VT_COMPOSITE_INDEX_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("money_market_policy_id", Self::VT_MONEY_MARKET_POLICY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("composite_fund_id", Self::VT_COMPOSITE_FUND_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("money_market_fund_id", Self::VT_MONEY_MARKET_FUND_ID, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp151ProjectRuntimeDayEndResultV1Args<'a> {
+            pub requires_composite_levels: bool,
+            pub has_composite_publication: bool,
+            pub composite_publication: Option<::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1<'a>>>,
+            pub has_money_market_publication: bool,
+            pub money_market_publication: Option<::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1<'a>>>,
+            pub mark_contract_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub expiry_requests: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbDayEndExpiryRequestV1<'a>>>>>,
+            pub composite_index_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub money_market_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub composite_fund_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub money_market_fund_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp151ProjectRuntimeDayEndResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp151ProjectRuntimeDayEndResultV1Args {
+                    requires_composite_levels: false,
+                    has_composite_publication: false,
+                    composite_publication: None,
+                    has_money_market_publication: false,
+                    money_market_publication: None,
+                    mark_contract_ids: None,
+                    expiry_requests: None,
+                    composite_index_id: None,
+                    money_market_policy_id: None,
+                    composite_fund_id: None,
+                    money_market_fund_id: None,
+                }
+            }
+        }
+
+        pub struct SxbOp151ProjectRuntimeDayEndResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp151ProjectRuntimeDayEndResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_requires_composite_levels(&mut self, requires_composite_levels: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_REQUIRES_COMPOSITE_LEVELS, requires_composite_levels, false);
+            }
+
+            #[inline]
+            pub fn add_has_composite_publication(&mut self, has_composite_publication: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_HAS_COMPOSITE_PUBLICATION, has_composite_publication, false);
+            }
+
+            #[inline]
+            pub fn add_composite_publication(&mut self, composite_publication: ::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbDayEndCompositePublicationV1>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_PUBLICATION, composite_publication);
+            }
+
+            #[inline]
+            pub fn add_has_money_market_publication(&mut self, has_money_market_publication: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp151ProjectRuntimeDayEndResultV1::VT_HAS_MONEY_MARKET_PUBLICATION, has_money_market_publication, false);
+            }
+
+            #[inline]
+            pub fn add_money_market_publication(&mut self, money_market_publication: ::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbDayEndMoneyMarketPublicationV1>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_PUBLICATION, money_market_publication);
+            }
+
+            #[inline]
+            pub fn add_mark_contract_ids(&mut self, mark_contract_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MARK_CONTRACT_IDS, mark_contract_ids);
+            }
+
+            #[inline]
+            pub fn add_expiry_requests(&mut self, expiry_requests: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbDayEndExpiryRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_EXPIRY_REQUESTS, expiry_requests);
+            }
+
+            #[inline]
+            pub fn add_composite_index_id(&mut self, composite_index_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_INDEX_ID, composite_index_id);
+            }
+
+            #[inline]
+            pub fn add_money_market_policy_id(&mut self, money_market_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_POLICY_ID, money_market_policy_id);
+            }
+
+            #[inline]
+            pub fn add_composite_fund_id(&mut self, composite_fund_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_COMPOSITE_FUND_ID, composite_fund_id);
+            }
+
+            #[inline]
+            pub fn add_money_market_fund_id(&mut self, money_market_fund_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp151ProjectRuntimeDayEndResultV1::VT_MONEY_MARKET_FUND_ID, money_market_fund_id);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp151ProjectRuntimeDayEndResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp151ProjectRuntimeDayEndResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp151ProjectRuntimeDayEndResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp151ProjectRuntimeDayEndResultV1");
+                ds.field("requires_composite_levels", &self.requires_composite_levels());
+                ds.field("has_composite_publication", &self.has_composite_publication());
+                ds.field("composite_publication", &self.composite_publication());
+                ds.field("has_money_market_publication", &self.has_money_market_publication());
+                ds.field("money_market_publication", &self.money_market_publication());
+                ds.field("mark_contract_ids", &self.mark_contract_ids());
+                ds.field("expiry_requests", &self.expiry_requests());
+                ds.field("composite_index_id", &self.composite_index_id());
+                ds.field("money_market_policy_id", &self.money_market_policy_id());
+                ds.field("composite_fund_id", &self.composite_fund_id());
+                ds.field("money_market_fund_id", &self.money_market_fund_id());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp151ProjectRuntimeDayEndResultV1T {
+            pub requires_composite_levels: bool,
+            pub has_composite_publication: bool,
+            pub composite_publication: Option<alloc::boxed::Box<SxbDayEndCompositePublicationV1T>>,
+            pub has_money_market_publication: bool,
+            pub money_market_publication: Option<alloc::boxed::Box<SxbDayEndMoneyMarketPublicationV1T>>,
+            pub mark_contract_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub expiry_requests: Option<alloc::vec::Vec<SxbDayEndExpiryRequestV1T>>,
+            pub composite_index_id: Option<alloc::string::String>,
+            pub money_market_policy_id: Option<alloc::string::String>,
+            pub composite_fund_id: Option<alloc::string::String>,
+            pub money_market_fund_id: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp151ProjectRuntimeDayEndResultV1T {
+            fn default() -> Self {
+                Self {
+                    requires_composite_levels: false,
+                    has_composite_publication: false,
+                    composite_publication: None,
+                    has_money_market_publication: false,
+                    money_market_publication: None,
+                    mark_contract_ids: None,
+                    expiry_requests: None,
+                    composite_index_id: None,
+                    money_market_policy_id: None,
+                    composite_fund_id: None,
+                    money_market_fund_id: None,
+                }
+            }
+        }
+
+        impl SxbOp151ProjectRuntimeDayEndResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp151ProjectRuntimeDayEndResultV1<'b>> {
+                let requires_composite_levels = self.requires_composite_levels;
+                let has_composite_publication = self.has_composite_publication;
+                let composite_publication = self.composite_publication.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let has_money_market_publication = self.has_money_market_publication;
+                let money_market_publication = self.money_market_publication.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let mark_contract_ids = self.mark_contract_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let expiry_requests = self.expiry_requests.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let composite_index_id = self.composite_index_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let money_market_policy_id = self.money_market_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let composite_fund_id = self.composite_fund_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let money_market_fund_id = self.money_market_fund_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp151ProjectRuntimeDayEndResultV1::create(_fbb, &SxbOp151ProjectRuntimeDayEndResultV1Args{
+                    requires_composite_levels,
+                    has_composite_publication,
+                    composite_publication,
+                    has_money_market_publication,
+                    money_market_publication,
+                    mark_contract_ids,
+                    expiry_requests,
+                    composite_index_id,
+                    money_market_policy_id,
+                    composite_fund_id,
+                    money_market_fund_id,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -345573,6 +348055,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => OperationRequestHighT::SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_150_project_session_presenter_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => OperationRequestHighT::SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_151_project_runtime_day_end_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -347915,6 +350402,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_151_project_runtime_day_end_request_v1(&self) -> Option<SxbOp151ProjectRuntimeDayEndRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp151ProjectRuntimeDayEndRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -348085,6 +350587,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewRequestV1>>("OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1", pos),
                             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextRequestV1>>("OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1", pos),
                             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterRequestV1>>("OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1", pos),
+                            OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndRequestV1>>("OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -349255,6 +351758,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_151_project_runtime_day_end_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -350150,6 +352660,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => OperationResultHighT::SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_150_project_session_presenter_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => OperationResultHighT::SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_151_project_runtime_day_end_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -352552,6 +355067,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_151_project_runtime_day_end_result_v1(&self) -> Option<SxbOp151ProjectRuntimeDayEndResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp151ProjectRuntimeDayEndResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -352726,6 +355256,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewResultV1>>("OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1", pos),
                             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextResultV1>>("OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1", pos),
                             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterResultV1>>("OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1", pos),
+                            OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndResultV1>>("OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -353939,6 +356470,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_150_project_session_presenter_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_151_project_runtime_day_end_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

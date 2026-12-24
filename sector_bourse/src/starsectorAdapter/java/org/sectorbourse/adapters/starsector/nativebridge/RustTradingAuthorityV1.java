@@ -7,20 +7,17 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeSet;
 import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.ledger.Money;
-import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
@@ -40,36 +37,6 @@ import org.sectorbourse.contracts.settlement.TerminationSettlementStatusV1;
  */
 public final class RustTradingAuthorityV1 implements AutoCloseable {
   private static final Logger LOG = Logger.getLogger(RustTradingAuthorityV1.class);
-
-  /** 基金领域固定为每日两个日历 tick；市场 tick 数不同时在适配层做单调映射。 */
-  private static final long FUND_TICKS_PER_DAY = 2L;
-
-  /** Stage 5 每七天形成一个基金窗口。 */
-  private static final long FUND_WINDOW_INTERVAL_TICKS = 14L;
-
-  /** 每个七天窗口在第十个基金 tick 截止 NAV。 */
-  private static final long FUND_NAV_CUTOFF_OFFSET_TICKS = 10L;
-
-  /** Stage 5 综合指数稳定身份。 */
-  private static final String COMPOSITE_INDEX_ID = "sxb-composite";
-
-  /** Stage 5 货币基金收益策略稳定身份。 */
-  private static final String MONEY_MARKET_POLICY_ID = "money-market-v1";
-
-  /** 综合指数基金 NAV 来源版本。 */
-  private static final String COMPOSITE_NAV_SOURCE_VERSION = "sxb-composite-close-v1";
-
-  /** 货币基金 NAV 算法版本；任何参数或舍入变化都必须提升版本。 */
-  private static final String MONEY_MARKET_NAV_SOURCE_VERSION = "sxb-money-market-nav-v1";
-
-  /** 货币基金名义单位净值 1.0000，价格原始精度为万分之一。 */
-  private static final long MONEY_MARKET_BASE_NAV_RAW = Price.SCALE;
-
-  /** v1 采用 2% 年化单利，避免在缺少可认证资产质量输入时伪造风险调整。 */
-  private static final long MONEY_MARKET_ANNUAL_YIELD_PPM = 20_000L;
-
-  /** 年化收益计息天数。 */
-  private static final long MONEY_MARKET_DAY_COUNT = 365L;
 
   /** Rust 配置与宿主输入使用的稳定账户身份。 */
   private final String accountId;
@@ -100,9 +67,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 是否已经完成关闭。 */
   private volatile boolean closed;
-
-  /** 进程内 NAV 调度游标；持久权威仍是 Rust runtime 中的 NAV cursor。 */
-  private final FundNavSchedulerV1 fundNavScheduler = new FundNavSchedulerV1();
 
   private RustTradingAuthorityV1(
       GenerationId generationId,
@@ -543,52 +507,52 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         return;
       }
       LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book = cashSession.commodityBook(null, null);
-      List<String> contractIds = commodityMarkContractIds(book);
-      List<String> expiringContractIds = commodityExpiringContractIds(book, observation.dayId());
-      if (!contractIds.isEmpty()) {
-        cashSession.markCommodityContracts(contractIds);
+      List<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> positions = book.positions();
+      sxb.protocol.SxbDayEndCommodityPositionV1T[] observedPositions =
+          new sxb.protocol.SxbDayEndCommodityPositionV1T[positions.size()];
+      for (int index = 0; index < positions.size(); index++) {
+        LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position = positions.get(index);
+        sxb.protocol.SxbDayEndCommodityPositionV1T target =
+            new sxb.protocol.SxbDayEndCommodityPositionV1T();
+        target.setContractInstrumentId(position.contract().contractInstrumentId());
+        target.setQuantityUnits(position.quantity().units());
+        target.setExpiryGameDay(position.contract().expiryGameDay());
+        observedPositions[index] = target;
       }
-      for (String contractId : expiringContractIds) {
-        String requestId =
-            "sxb-ce-"
-                + observation.generationId().value()
-                + "-"
-                + observation.dayId()
-                + "-"
-                + contractId;
-        cashSession.settleCommodityExpiry(requestId, contractId);
+      sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T request =
+          newRuntimeDayEndRequest("COMMODITY_DAY_END", observation);
+      request.setPreviousDay(previousDay);
+      request.setCurrentDay(observation.dayId());
+      request.setCommodityPositions(observedPositions);
+      sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T plan =
+          invokeRuntimeDayEnd(
+              request,
+              "commodity-day-end:"
+                  + observation.generationId().value()
+                  + ":"
+                  + observation.sequence()
+                  + ":"
+                  + previousDay
+                  + ":"
+                  + observation.dayId());
+      String[] markContractIds = plan.getMarkContractIds();
+      if (markContractIds == null) {
+        throw new IllegalStateException("commodity day-end mark plan is missing");
+      }
+      if (markContractIds.length > 0) {
+        cashSession.markCommodityContracts(java.util.Arrays.asList(markContractIds));
+      }
+      sxb.protocol.SxbDayEndExpiryRequestV1T[] expiryRequests = plan.getExpiryRequests();
+      if (expiryRequests == null) {
+        throw new IllegalStateException("commodity day-end expiry plan is missing");
+      }
+      for (sxb.protocol.SxbDayEndExpiryRequestV1T expiry : expiryRequests) {
+        cashSession.settleCommodityExpiry(expiry.getRequestId(), expiry.getContractInstrumentId());
       }
     } catch (RuntimeException | LinkageError failure) {
       // 商品数据可能尚未初始化；失败只记录，不回滚已完成的股票/宏观 tick。
       LOG.warn("[SXB][COMMODITY] Day-end mark or expiry processing failed closed.", failure);
     }
-  }
-
-  /** 返回当前仍有多头持仓、需要日终 mark 的合约，按稳定 ID 排序。 */
-  static List<String> commodityMarkContractIds(
-      LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book) {
-    TreeSet<String> contractIds = new TreeSet<String>();
-    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
-      if (position.quantity().units() > 0L) {
-        contractIds.add(position.contract().contractInstrumentId());
-      }
-    }
-    return new ArrayList<String>(contractIds);
-  }
-
-  /** 返回当前游戏日已经到期且仍有多头持仓的合约。 */
-  static List<String> commodityExpiringContractIds(
-      LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book, long currentDay) {
-    if (currentDay < 0L) {
-      throw new IllegalArgumentException("currentDay must be non-negative");
-    }
-    TreeSet<String> contractIds = new TreeSet<String>();
-    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
-      if (position.quantity().units() > 0L && position.contract().expiryGameDay() <= currentDay) {
-        contractIds.add(position.contract().contractInstrumentId());
-      }
-    }
-    return new ArrayList<String>(contractIds);
   }
 
   /**
@@ -609,56 +573,52 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
   }
 
-  /** 仅在当前服务时钟命中冻结窗口截止点时发布两只基金的官方 NAV。 */
-  private void publishScheduledFundNavIfDue() {
-    try {
-      FundClockPointV1 fundClock = committedFundServiceClock();
-      publishScheduledFundNavIfDue(fundClock.serviceTick(), fundClock.serviceDay());
-    } catch (RuntimeException | LinkageError failure) {
-      LOG.warn("[SXB][FUND] Scheduled NAV publication deferred.", failure);
-    }
-  }
-
   private void publishScheduledFundNavIfDue(long serviceTick, long serviceDay) {
     try {
       CashTradingObservationV1 observation = cashSession.observation();
-      fundNavScheduler.publishIfDue(
-          new ProductionFundNavPortV1(observation), serviceTick, serviceDay);
+      sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T request =
+          newRuntimeDayEndRequest("STAGE5_FUND_NAV", observation);
+      request.setServiceTick(serviceTick);
+      request.setServiceDay(serviceDay);
+      sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T plan =
+          invokeRuntimeDayEnd(
+              request,
+              "fund-nav-plan:"
+                  + observation.generationId().value()
+                  + ":"
+                  + observation.sequence()
+                  + ":"
+                  + serviceTick);
+      if (plan.getRequiresCompositeLevels()) {
+        LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1 levels =
+            productIndexLevels()
+                .orElseThrow(
+                    () -> new IllegalStateException("composite index levels are unavailable"));
+        request = newRuntimeDayEndRequest("STAGE5_FUND_NAV", observation);
+        request.setServiceTick(serviceTick);
+        request.setServiceDay(serviceDay);
+        request.setHasCompositeLevels(true);
+        request.setCompositeLevels(toDayEndCompositeLevels(levels));
+        plan =
+            invokeRuntimeDayEnd(
+                request,
+                "fund-nav-levels:"
+                    + observation.generationId().value()
+                    + ":"
+                    + observation.sequence()
+                    + ":"
+                    + serviceTick);
+      }
+      if (plan.getHasCompositePublication()) {
+        publishCompositeNav(plan.getCompositePublication());
+      }
+      if (plan.getHasMoneyMarketPublication()) {
+        publishMoneyMarketNav(plan.getMoneyMarketPublication());
+      }
     } catch (RuntimeException | LinkageError failure) {
       // 基金估值是产品服务；来源未就绪时必须延后，不能阻断已提交的股票 tick 或存档。
       LOG.warn("[SXB][FUND] Scheduled NAV publication deferred.", failure);
     }
-  }
-
-  /** 判断绝对基金 tick 是否为一个窗口的 NAV 截止点。 */
-  static boolean isFundNavCutoffTick(long serviceTick) {
-    if (serviceTick < FUND_NAV_CUTOFF_OFFSET_TICKS) {
-      return false;
-    }
-    return (serviceTick - FUND_NAV_CUTOFF_OFFSET_TICKS) % FUND_WINDOW_INTERVAL_TICKS == 0L;
-  }
-
-  /**
-   * 计算货币基金 v1 官方估值。
-   *
-   * <p>策略为 1.0000 基准、2% 年化单利、365 日、按价格原始单位向下取整。 当前没有可认证的资产质量或压力调整输入，因此 v1 不应用未经验证的风险折价。
-   */
-  static long moneyMarketNavRaw(long serviceDay) {
-    if (serviceDay < 0L) {
-      throw new IllegalArgumentException("serviceDay must be non-negative");
-    }
-    BigInteger numerator =
-        BigInteger.valueOf(MONEY_MARKET_BASE_NAV_RAW)
-            .multiply(BigInteger.valueOf(MONEY_MARKET_ANNUAL_YIELD_PPM))
-            .multiply(BigInteger.valueOf(serviceDay));
-    BigInteger denominator =
-        BigInteger.valueOf(1_000_000L).multiply(BigInteger.valueOf(MONEY_MARKET_DAY_COUNT));
-    long accruedRaw = numerator.divide(denominator).longValueExact();
-    long navRaw = Math.addExact(MONEY_MARKET_BASE_NAV_RAW, accruedRaw);
-    if (navRaw <= 0L || navRaw > Price.MAX_RAW) {
-      throw new IllegalArgumentException("money-market NAV is outside the price domain");
-    }
-    return navRaw;
   }
 
   /** 返回 Rust market owner 派生并提交的基金服务时钟，不在 Java 侧计算公式。 */
@@ -1080,230 +1040,133 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
+    FundClockPointV1 fundClock = committedFundServiceClock();
+    CashTradingObservationV1 observation = cashSession.observation();
+    sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T identityRequest =
+        newRuntimeDayEndRequest("STAGE5_FUND_IDENTITIES", observation);
+    sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T identities =
+        invokeRuntimeDayEnd(
+            identityRequest,
+            "fund-identities:" + observation.generationId().value() + ":" + observation.sequence());
     sxb.protocol.SxbOp039FundCommandRequestV1T request =
         new sxb.protocol.SxbOp039FundCommandRequestV1T();
     request.setKind("INITIALIZE_STAGE5_RUNTIME");
     request.setRuntimeId(Objects.requireNonNull(runtimeId, "runtimeId"));
-    FundClockPointV1 fundClock = committedFundServiceClock();
     request.setHasServiceTick(true);
     request.setServiceTick(fundClock.serviceTick());
     request.setHasServiceDay(true);
     request.setServiceDay(fundClock.serviceDay());
-    request.setIndexId(COMPOSITE_INDEX_ID);
-    request.setMoneyMarketPolicyId(MONEY_MARKET_POLICY_ID);
+    request.setIndexId(requireText(identities.getCompositeIndexId(), "compositeIndexId"));
+    request.setMoneyMarketPolicyId(
+        requireText(identities.getMoneyMarketPolicyId(), "moneyMarketPolicyId"));
     return executeFundCommand(request);
   }
 
-  /** 生产 NAV 端口只读取已提交状态，并通过既有基金命令 ABI 写入认证 NAV。 */
-  private final class ProductionFundNavPortV1 implements FundNavPortV1 {
-    private final CashTradingObservationV1 expectedObservation;
-
-    private ProductionFundNavPortV1(CashTradingObservationV1 expectedObservation) {
-      this.expectedObservation = expectedObservation;
-    }
-
-    @Override
-    public CompositeNavSourceV1 loadCompositeNav(long cutoffTick, long serviceDay) {
-      Optional<LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1> maybeLevels =
-          productIndexLevels();
-      if (!maybeLevels.isPresent()) {
-        throw new IllegalStateException("composite index levels are unavailable");
-      }
-      return selectCompositeNavSource(
-          maybeLevels.get(),
-          expectedObservation.generationId().value(),
-          serviceDay,
-          expectedObservation.tick(),
-          cutoffTick);
-    }
-
-    @Override
-    public LiveRuntimeDomainAdapterV1.MutationStatusV1 publishComposite(
-        long cutoffTick, long publishedTick, CompositeNavSourceV1 source) {
-      sxb.protocol.SxbOp039FundCommandRequestV1T request =
-          new sxb.protocol.SxbOp039FundCommandRequestV1T();
-      request.setKind("PUBLISH_NAV");
-      request.setFundId("fund-composite-index-v1");
-      request.setHasCutoffTick(true);
-      request.setCutoffTick(cutoffTick);
-      request.setHasPublishedTick(true);
-      request.setPublishedTick(publishedTick);
-      request.setHasNavRaw(true);
-      request.setNavRaw(source.navRaw());
-      request.setSourceKind("COMPOSITE_INDEX_CLOSE");
-      request.setSourceIndexId(source.sourceIndexId());
-      request.setCertifiedSnapshotId(source.certifiedSnapshotId());
-      request.setSourceVersion(source.sourceVersion());
-      return executeFundCommand(request).status();
-    }
-
-    @Override
-    public LiveRuntimeDomainAdapterV1.MutationStatusV1 publishMoneyMarket(
-        long cutoffTick, long publishedTick, long serviceDay, long navRaw) {
-      sxb.protocol.SxbOp039FundCommandRequestV1T request =
-          new sxb.protocol.SxbOp039FundCommandRequestV1T();
-      request.setKind("PUBLISH_NAV");
-      request.setFundId("fund-money-market-v1");
-      request.setHasCutoffTick(true);
-      request.setCutoffTick(cutoffTick);
-      request.setHasPublishedTick(true);
-      request.setPublishedTick(publishedTick);
-      request.setHasNavRaw(true);
-      request.setNavRaw(navRaw);
-      request.setSourceKind("MONEY_MARKET_VALUATION");
-      request.setSourcePolicyId(MONEY_MARKET_POLICY_ID);
-      request.setValuationId(
-          MONEY_MARKET_POLICY_ID + "-d" + serviceDay + "-t" + cutoffTick + "-n" + navRaw);
-      request.setSourceVersion(MONEY_MARKET_NAV_SOURCE_VERSION);
-      return executeFundCommand(request).status();
-    }
+  private static sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T newRuntimeDayEndRequest(
+      String kind, CashTradingObservationV1 observation) {
+    sxb.protocol.SxbDayEndCompositeLevelsV1T emptyLevels =
+        new sxb.protocol.SxbDayEndCompositeLevelsV1T();
+    emptyLevels.setCatalogStateHash("");
+    emptyLevels.setObservationGeneration("");
+    emptyLevels.setIndices(new sxb.protocol.SxbDayEndCompositeIndexV1T[0]);
+    sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T request =
+        new sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setKind(Objects.requireNonNull(kind, "kind"));
+    request.setExpectedGeneration(observation.generationId().value());
+    request.setExpectedDay(observation.dayId());
+    request.setExpectedTick(observation.tick());
+    request.setHasCompositeLevels(false);
+    request.setCompositeLevels(emptyLevels);
+    request.setCommodityPositions(new sxb.protocol.SxbDayEndCommodityPositionV1T[0]);
+    return request;
   }
 
-  /** 截止窗口的 NAV 来源端口；测试可替换为纯内存实现。 */
-  interface FundNavPortV1 {
-    CompositeNavSourceV1 loadCompositeNav(long cutoffTick, long serviceDay);
-
-    LiveRuntimeDomainAdapterV1.MutationStatusV1 publishComposite(
-        long cutoffTick, long publishedTick, CompositeNavSourceV1 source);
-
-    LiveRuntimeDomainAdapterV1.MutationStatusV1 publishMoneyMarket(
-        long cutoffTick, long publishedTick, long serviceDay, long navRaw);
+  private static sxb.protocol.SxbDayEndCompositeLevelsV1T toDayEndCompositeLevels(
+      LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1 levels) {
+    LiveRuntimeDomainAdapterV1.ObservationV1 observation = levels.observation();
+    sxb.protocol.SxbDayEndCompositeLevelsV1T result =
+        new sxb.protocol.SxbDayEndCompositeLevelsV1T();
+    result.setCatalogStateHash(levels.catalogStateHash());
+    result.setObservationGeneration(observation.generation().value());
+    result.setObservationDay(observation.dayId());
+    result.setObservationTick(observation.tick());
+    result.setGameDay(levels.gameDay());
+    List<LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1> indices = levels.indices();
+    sxb.protocol.SxbDayEndCompositeIndexV1T[] encoded =
+        new sxb.protocol.SxbDayEndCompositeIndexV1T[indices.size()];
+    for (int index = 0; index < indices.size(); index++) {
+      LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1 source = indices.get(index);
+      sxb.protocol.SxbDayEndCompositeIndexV1T target =
+          new sxb.protocol.SxbDayEndCompositeIndexV1T();
+      target.setIndexId(source.indexId());
+      target.setKind(source.kind());
+      target.setStatus(source.status());
+      target.setHasLevelRaw(source.levelRaw() != null);
+      target.setLevelRaw(source.levelRaw() == null ? 0L : source.levelRaw().longValue());
+      target.setMissingComponentIds(source.missingComponentIds().toArray(new String[0]));
+      encoded[index] = target;
+    }
+    result.setIndices(encoded);
+    return result;
   }
 
-  /** 从强类型指数视图选择唯一综合指数，并拒绝陈旧、缺失或重复来源。 */
-  static CompositeNavSourceV1 selectCompositeNavSource(
-      LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1 levels,
-      String expectedGeneration,
-      long expectedDay,
-      long expectedTick,
-      long cutoffTick) {
-    Objects.requireNonNull(levels, "levels");
-    String generation = requireText(expectedGeneration, "expectedGeneration");
-    if (expectedDay < 0L || expectedTick < 0L || cutoffTick < 0L) {
-      throw new IllegalArgumentException("composite index fence must be non-negative");
+  private static sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T invokeRuntimeDayEnd(
+      sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T request, String logicalKey) {
+    sxb.protocol.ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            sxb.protocol.LiveOperation.PROJECT_RUNTIME_DAY_END,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            logicalKey);
+    if (response.getStatus() != sxb.protocol.LiveStatus.PROJECTED) {
+      throw new IllegalStateException(
+          "runtime day-end projection failed: "
+              + Objects.toString(response.getDiagnosticCode(), "UNKNOWN"));
     }
-    LiveRuntimeDomainAdapterV1.ObservationV1 readObservation = levels.observation();
-    if (!generation.equals(readObservation.generation().value())
-        || expectedDay != readObservation.dayId()
-        || expectedTick != readObservation.tick()
-        || levels.gameDay() != expectedDay) {
-      throw new IllegalStateException("composite index read crossed the fund clock fence");
-    }
-    LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1 selected = null;
-    for (LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1 candidate : levels.indices()) {
-      if (COMPOSITE_INDEX_ID.equals(candidate.indexId())) {
-        if (selected != null) {
-          throw new IllegalStateException("composite index identity is duplicated");
-        }
-        selected = candidate;
-      }
-    }
-    if (selected == null
-        || !"COMPOSITE".equals(selected.kind())
-        || !"AVAILABLE".equals(selected.status())
-        || selected.levelRaw() == null
-        || selected.levelRaw().longValue() <= 0L
-        || selected.levelRaw().longValue() > Price.MAX_RAW
-        || !selected.missingComponentIds().isEmpty()) {
-      throw new IllegalStateException("composite index is not a complete certified level");
-    }
-    String certifiedSnapshotId =
-        "composite-close-v1-d" + expectedDay + "-t" + cutoffTick + "-" + levels.catalogStateHash();
-    return new CompositeNavSourceV1(
-        selected.levelRaw().longValue(),
-        COMPOSITE_INDEX_ID,
-        certifiedSnapshotId,
-        COMPOSITE_NAV_SOURCE_VERSION);
+    return sxb.protocol.GeneratedLiveOperationBindingsV1.requireResultOp151(response);
   }
 
-  /** 可验证的综合指数 NAV 来源字段。 */
-  static final class CompositeNavSourceV1 {
-    private final long navRaw;
-    private final String sourceIndexId;
-    private final String certifiedSnapshotId;
-    private final String sourceVersion;
-
-    CompositeNavSourceV1(
-        long navRaw, String sourceIndexId, String certifiedSnapshotId, String sourceVersion) {
-      if (navRaw <= 0L || navRaw > Price.MAX_RAW) {
-        throw new IllegalArgumentException("composite NAV is outside the price domain");
-      }
-      this.navRaw = navRaw;
-      this.sourceIndexId = requireText(sourceIndexId, "sourceIndexId");
-      this.certifiedSnapshotId = requireText(certifiedSnapshotId, "certifiedSnapshotId");
-      this.sourceVersion = requireText(sourceVersion, "sourceVersion");
+  private void publishCompositeNav(sxb.protocol.SxbDayEndCompositePublicationV1T publication) {
+    if (publication == null) {
+      throw new IllegalStateException("composite NAV publication is missing");
     }
-
-    long navRaw() {
-      return navRaw;
-    }
-
-    String sourceIndexId() {
-      return sourceIndexId;
-    }
-
-    String certifiedSnapshotId() {
-      return certifiedSnapshotId;
-    }
-
-    String sourceVersion() {
-      return sourceVersion;
-    }
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("PUBLISH_NAV");
+    request.setFundId(publication.getFundId());
+    request.setHasCutoffTick(true);
+    request.setCutoffTick(publication.getCutoffTick());
+    request.setHasPublishedTick(true);
+    request.setPublishedTick(publication.getPublishedTick());
+    request.setHasNavRaw(true);
+    request.setNavRaw(publication.getNavRaw());
+    request.setSourceKind(publication.getSourceKind());
+    request.setSourceIndexId(publication.getSourceIndexId());
+    request.setCertifiedSnapshotId(publication.getCertifiedSnapshotId());
+    request.setSourceVersion(publication.getSourceVersion());
+    executeFundCommand(request);
   }
 
-  /**
-   * 仅在冻结窗口截止点调度 NAV。
-   *
-   * <p>本地截止游标只用于避免同一进程在同一窗口重复读取行情；真正的幂等和冲突拒绝仍由 Rust runtime 的官方 NAV cursor 完成。恢复后重复发送相同 NAV 会得到
-   * UNCHANGED。
-   */
-  static final class FundNavSchedulerV1 {
-    private long lastCompositeCutoffTick = Long.MIN_VALUE;
-    private long lastMoneyMarketCutoffTick = Long.MIN_VALUE;
-
-    boolean publishIfDue(FundNavPortV1 port, long serviceTick, long serviceDay) {
-      Objects.requireNonNull(port, "port");
-      if (serviceTick < 0L
-          || serviceDay < 0L
-          || serviceTick / FUND_TICKS_PER_DAY != serviceDay
-          || !isFundNavCutoffTick(serviceTick)) {
-        return false;
-      }
-
-      boolean compositeDue = lastCompositeCutoffTick < serviceTick;
-      boolean moneyMarketDue = lastMoneyMarketCutoffTick < serviceTick;
-      if (!compositeDue && !moneyMarketDue) {
-        return false;
-      }
-
-      CompositeNavSourceV1 composite = null;
-      long moneyMarketNavRaw = 0L;
-      if (compositeDue) {
-        composite =
-            Objects.requireNonNull(port.loadCompositeNav(serviceTick, serviceDay), "composite");
-      }
-      if (moneyMarketDue) {
-        moneyMarketNavRaw = moneyMarketNavRaw(serviceDay);
-      }
-
-      if (compositeDue) {
-        requireSuccessfulStatus(
-            port.publishComposite(serviceTick, serviceTick, composite), "composite NAV publish");
-        lastCompositeCutoffTick = serviceTick;
-      }
-      if (moneyMarketDue) {
-        requireSuccessfulStatus(
-            port.publishMoneyMarket(serviceTick, serviceTick, serviceDay, moneyMarketNavRaw),
-            "money-market NAV publish");
-        lastMoneyMarketCutoffTick = serviceTick;
-      }
-      return true;
+  private void publishMoneyMarketNav(sxb.protocol.SxbDayEndMoneyMarketPublicationV1T publication) {
+    if (publication == null) {
+      throw new IllegalStateException("money-market NAV publication is missing");
     }
-
-    private static void requireSuccessfulStatus(
-        LiveRuntimeDomainAdapterV1.MutationStatusV1 status, String operation) {
-      Objects.requireNonNull(status, operation);
-    }
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("PUBLISH_NAV");
+    request.setFundId(publication.getFundId());
+    request.setHasCutoffTick(true);
+    request.setCutoffTick(publication.getCutoffTick());
+    request.setHasPublishedTick(true);
+    request.setPublishedTick(publication.getPublishedTick());
+    request.setHasNavRaw(true);
+    request.setNavRaw(publication.getNavRaw());
+    request.setSourceKind(publication.getSourceKind());
+    request.setSourcePolicyId(publication.getPolicyId());
+    request.setValuationId(publication.getValuationId());
+    request.setSourceVersion(publication.getSourceVersion());
+    executeFundCommand(request);
   }
 
   /** 已校验的绝对基金服务时钟。 */

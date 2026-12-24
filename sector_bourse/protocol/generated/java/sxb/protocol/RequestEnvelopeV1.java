@@ -708,6 +708,10 @@ public final class RequestEnvelopeV1 extends com.google.flatbuffers.Table {
         _oHighBodyValue = highBody(new sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1());
         _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1) _oHighBodyValue).unpack() : null);
         break;
+      case sxb.protocol.OperationRequestHigh.SxbOp151ProjectRuntimeDayEndRequestV1:
+        _oHighBodyValue = highBody(new sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1());
+        _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1) _oHighBodyValue).unpack() : null);
+        break;
       default: break;
     }
     _o.setHighBody(_oHighBody);

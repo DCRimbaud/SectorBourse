@@ -65,6 +65,8 @@ mod company_valuation;
 mod conflict_adaptation;
 #[path = "live_runtime_credit_amount_format.rs"]
 mod credit_amount_format;
+#[path = "live_runtime_day_end.rs"]
+mod day_end;
 #[path = "live_runtime_debt.rs"]
 mod debt;
 #[path = "live_runtime_dividend_ui_projection.rs"]
