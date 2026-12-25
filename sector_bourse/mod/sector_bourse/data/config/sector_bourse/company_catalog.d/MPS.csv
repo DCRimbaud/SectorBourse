@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.806c5917baf0f88b688e99a0eb59283745c75b6586c6faa85bf7716157c67d0e","company.mirfakparcelservice.waylight_consumer_cooperative","MPS","MirfakParcelService","civil","航光消费合作社","Waylight Consumer Cooperative","WLC","MANUAL","PUBLIC"
+"company.v1.26715736413768558261c2efb202053bce96a5783e94cd379782dbf983d58834","company.mirfakparcelservice.bluegold_industrial_services","MPS","MirfakParcelService","resources","蓝金工业服务集团","Bluegold Industrial Services","BIS","MANUAL","PUBLIC"
+"company.v1.115cb03c1330f6339ba01cacc6fc0b6d8759548f8f28f04a319cb2e8ae206fca","company.mirfakparcelservice.industry_candidate","MPS","MirfakParcelService","industry","航途工业系统","Wayline Industrial Systems","ACW","CURATED_DEFAULT","DORMANT"
+"company.v1.185183c0c65c8f58bb9b1231a7a1c6ec8198318852c602a5bd03e8945908fc57","company.mirfakparcelservice.medical_research_candidate","MPS","MirfakParcelService","medical_research","航线医疗合作社","Routeline Medical","ACX","CURATED_DEFAULT","DORMANT"
+"company.v1.111898bc4a304158ae45a2aa4a7232da1b30a3849d7195e8424616249e7411ed","company.mirfakparcelservice.frontier_candidate","MPS","MirfakParcelService","frontier","航途新业集团","Wayline Ventures","ACY","CURATED_DEFAULT","DORMANT"

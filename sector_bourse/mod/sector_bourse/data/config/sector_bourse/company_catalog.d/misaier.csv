@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.b322a958f9320defd383fa72d0b0413b01f961fc533f6d906fbcc690ce315558","company.misaier.civilian_works_cooperative","misaier","misaier","civil","迷赛尔民用工坊","Civilian Works Cooperative","CWC","MANUAL","PUBLIC"
+"company.v1.a3e2a9bcfb5cd1a8672306e2d22db6a5c7c2ab838c90c8df00f7e29691fc9e4f","company.misaier.assembly_materials_group","misaier","misaier","resources","幻配材料集团","Assembly Materials Group","AMG","MANUAL","PUBLIC"
+"company.v1.d2b7dd9ce584deffa8c2c9b460a239cfb11ba6efef57723675f1d5cd992d7f64","company.misaier.mirage_logic_group","misaier","misaier","industry","幻理系统集团","Mirage Logic Group","MLG","MANUAL","PUBLIC"
+"company.v1.7dc1c8f23187f1cca2449b7978039ca028bcd4e75e8af2aa8f181c42f26d2d61","company.misaier.medical_research_candidate","misaier","misaier","medical_research","幻合生医集团","Mirage Biomedical","ACZ","CURATED_DEFAULT","DORMANT"
+"company.v1.4b05d7965921e34d3520d196608bd0868fc61255a655855fdaa10277f01dbab3","company.misaier.frontier_candidate","misaier","misaier","frontier","迷赛尔新业系统","Misaier Ventures","ADA","CURATED_DEFAULT","DORMANT"

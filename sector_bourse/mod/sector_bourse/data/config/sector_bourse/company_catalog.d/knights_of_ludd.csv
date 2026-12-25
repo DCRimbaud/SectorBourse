@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.0afe90ba6f4437a04c07c86c36a458d9041e46e4a3e88869c1a78cd25e1b1efc","company.knights_of_selkie.oathgrain_trust","knights_of_ludd","knights_of_selkie","civil","誓穗农粮信托","Oathgrain Trust","OGT","MANUAL","PUBLIC"
+"company.v1.03bcb46c24890f941bdc17c4021a6d075cdc6cd75e47d3dcb902639e9f6bf103","company.knights_of_selkie.resources_candidate","knights_of_ludd","knights_of_selkie","resources","圣誓采掘信托","Oathstone Extraction Trust","ACC","CURATED_DEFAULT","DORMANT"
+"company.v1.46535a1e6191da356a5fd0e0d1121294963a9ea275474a13f95c2b97542cd3d9","company.knights_of_selkie.oathshield_defense_group","knights_of_ludd","knights_of_selkie","industry","誓盾防务集团","Oathshield Defense Group","OSD","MANUAL","PUBLIC"
+"company.v1.4260f0e9dc445ff1909d744fa9b2927c73ed6697738f7b79295584fd4c7ca625","company.knights_of_selkie.medical_research_candidate","knights_of_ludd","knights_of_selkie","medical_research","慈誓医疗使命","Merciful Oath Medical Mission","ACD","CURATED_DEFAULT","DORMANT"
+"company.v1.5328b743aa0c69a73904d00cc3578143e3cddc1381863cdc68e39561cd57cd04","company.knights_of_selkie.frontier_candidate","knights_of_ludd","knights_of_selkie","frontier","骑士团新业信托","Order Ventures Trust","ACE","CURATED_DEFAULT","DORMANT"

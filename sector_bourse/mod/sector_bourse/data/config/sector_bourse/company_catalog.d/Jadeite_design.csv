@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.3ca7fdfe0d0aa9d947f2f4db663d0f55c464869e85f1d06696a8a3d0830e92f8","company.jadeite_design.civil_candidate","Jadeite_design","Jadeite_design","civil","石庭民生合作社","Stonecourt Provisions","ABV","CURATED_DEFAULT","DORMANT"
+"company.v1.33498522b8e56e89d1df9f1682863e41c2e3a80a245568893fe0d8bcb0391082","company.jadeite_design.silicate_materials_group","Jadeite_design","Jadeite_design","resources","硅庭材料集团","Silicate Materials Group","SMG","MANUAL","PUBLIC"
+"company.v1.0492a2051f07cadc69758f0574d985db71f4b408ee856f6d015978524727a993","company.jadeite_design.jadeite_precision_group","Jadeite_design","Jadeite_design","industry","翡翠精密集团","Jadeite Precision Group","JPG","MANUAL","PUBLIC"
+"company.v1.7f5c77f33e7188f79d2d54f7d47d661664c12566839527946385e09641241061","company.jadeite_design.medical_research_candidate","Jadeite_design","Jadeite_design","medical_research","晶格生医系统","Lattice Biomedical","ABW","CURATED_DEFAULT","DORMANT"
+"company.v1.1ee1e4fdcdd417eb1083505e8adc8f3a62a347a09654513f08549dc6a96f834b","company.jadeite_design.frontier_candidate","Jadeite_design","Jadeite_design","frontier","翡翠新业设计","Jadeite Ventures","ABX","CURATED_DEFAULT","DORMANT"

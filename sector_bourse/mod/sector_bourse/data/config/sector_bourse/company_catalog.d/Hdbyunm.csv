@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.b72af3cc044395767b6c9c3a95e92e042eed31e469dee171a3613f18b77ab5bc","company.threat_qr.containment_provisions","Hdbyunm","threat_qr","civil","围控生资合作社","Containment Provisions Cooperative","NCP","MANUAL","PUBLIC"
+"company.v1.f1ae5b4d48debadbc80253cd5256edaf2f4e50478a43ede5aa889da833c97046","company.threat_qr.nanoforge_collective","Hdbyunm","threat_qr","resources","纳米熔炉联合体","Nanoforge Collective","NFC","MANUAL","PUBLIC"
+"company.v1.51d14f79aa4e39c1c049a2bb3b6be1834c34db4e368419c1263194cc8f4f04dd","company.threat_qr.redline_containment_systems","Hdbyunm","threat_qr","industry","红线围控系统","Redline Containment Systems","RDL","MANUAL","PUBLIC"
+"company.v1.fb9ab9d02a63158e01d8ee28d05084abbd83549972a50b17b12b6fa5e85f6f14","company.threat_qr.medical_research_candidate","Hdbyunm","threat_qr","medical_research","隔离生医系统","Quarantine Biomedical","ADV","CURATED_DEFAULT","DORMANT"
+"company.v1.b9f82ed264618e5e17c1e0b8263fc5dde211a6be86c3d3993dacd4afad8dc5b4","company.threat_qr.frontier_candidate","Hdbyunm","threat_qr","frontier","侵染新业围控","Threat Containment Ventures","ADW","CURATED_DEFAULT","DORMANT"

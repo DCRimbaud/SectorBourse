@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.b8fd6d4ad56963e9e93a11e840a9cd2d06f114ee1c1b8ff2b38a3e78a11f2da5","company.blueseafisher.blue_current_fisheries","BlueSeaFisher","BlueSeaFisher","civil","蓝流渔业合作社","Blue Current Fisheries","BCF","MANUAL","ELIGIBLE_UNLISTED"
+"company.v1.e6410f8fd3a0be5a8e46ab9f97e52a671885778c991309a2516a8e2e9396cc09","company.blueseafisher.tidebound_energy_group","BlueSeaFisher","BlueSeaFisher","resources","潮脉资源集团","Tideline Resources Group","TEG","MANUAL","PUBLIC"
+"company.v1.ee51f519bcdd5bc60cc1604484e5f874d485a5ff688b6c08ef98c4c1561524b9","company.blueseafisher.harborline_heavy_industries","BlueSeaFisher","BlueSeaFisher","industry","礁铸重工集团","Reefcast Heavy Industries","HHI","MANUAL","PUBLIC"
+"company.v1.22a001ef2162a416c150f0aefa25b556bea980f8f9d3cf6c1c6ce91a7ee1c2bd","company.blueseafisher.medical_research_candidate","BlueSeaFisher","BlueSeaFisher","medical_research","深蓝生物系统","Deepblue Biosystems","AAX","CURATED_DEFAULT","DORMANT"
+"company.v1.5f0ccde9952fda159c9df5d24bf5cb760e5171832465227dc269ee49e687e3ae","company.blueseafisher.frontier_candidate","BlueSeaFisher","BlueSeaFisher","frontier","海图新业公司","Seachart Ventures","AAY","CURATED_DEFAULT","DORMANT"

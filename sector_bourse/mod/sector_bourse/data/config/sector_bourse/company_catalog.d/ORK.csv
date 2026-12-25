@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.d60102c3ce2c6ff3d657af65dd40e70c95110c1f696cebb405ca40b60bc0385c","company.orks.civil_candidate","ORK","orks","civil","岩灶民生合作社","Rockhearth Provisions","ADB","CURATED_DEFAULT","DORMANT"
+"company.v1.1630bccae5ed658bbaae7c2105c3174e43393c46a208073a3305a7aae157f12c","company.orks.rokworks_union","ORK","orks","resources","岩垒工业联合体","Rokworks Union","RKW","MANUAL","PUBLIC"
+"company.v1.485e36be2cecb26f3d7b0e35027564e6df476369458616dfda5b56886440219d","company.orks.rokridge_industries","ORK","orks","industry","岩脊工业集团","Rokridge Industries","RKI","MANUAL","PUBLIC"
+"company.v1.6238f55e627f046ded76a39f944b95e1e165b014c8caae94f9d3ba20d0a767e7","company.orks.medical_research_candidate","ORK","orks","medical_research","岩脉医疗队","Rockline Medical","ADC","CURATED_DEFAULT","DORMANT"
+"company.v1.934bc8e8348626c9f296203f9c65f4b152607294d66332b22611ac8c599bcf73","company.orks.frontier_candidate","ORK","orks","frontier","布塔赫新业联合体","Bultach Ventures","ADD","CURATED_DEFAULT","DORMANT"

@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.597625abd915621440c3f5d54859b070af2f8f50f6cc9190cb67bb2f90956396","company.hmi.frontier_harvest_trust","HMI","HMI","civil","拓荒丰收信托","Frontier Harvest Trust","FHT","MANUAL","PUBLIC"
+"company.v1.42f2d4b8e91925ce88bc758626faf54b113b63ba50b27d2f5e89b683df90d810","company.hmi.ravenstride_materials_group","HMI","HMI","resources","鸦行材料集团","Ravenstride Materials Group","RVN","MANUAL","PUBLIC"
+"company.v1.ad838c7949b3d3eeaa5945bfa79b9721a59335cfa9d807cff92e1f2543a6cb7e","company.hmi.prospector_heavy_industries","HMI","HMI","industry","拓险重工集团","Prospector Heavy Industries","PHI","MANUAL","PUBLIC"
+"company.v1.387c68f6ff405ce9628c120654b9b18868cd9a0f47d19c6aa13b84050083bab9","company.hmi.medical_research_candidate","HMI","HMI","medical_research","红脉医疗系统","Redvein Medical Systems","ABP","CURATED_DEFAULT","DORMANT"
+"company.v1.b1356fe0480c02d5cccacc221c9e5f1e572021a0eac16ce2910cdcbda58f3ad8","company.hmi.frontier_candidate","HMI","HMI","frontier","风险新业集团","Hazard Ventures","ABQ","CURATED_DEFAULT","DORMANT"

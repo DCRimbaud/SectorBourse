@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.792d128e913bfd3ea9bc766b63563e080133b704c295404648cb46415015ee91","company.hsi.vanta_consumer_group","HaloDynamicsShipIndustry","HSI","civil","暗幕消费集团","Vanta Consumer Group","VCG","MANUAL","PUBLIC"
+"company.v1.ee61268b107ac576051deee00fba7a111ed4fae540f998e94dc87bdfd3382b9c","company.hsi.mirage_systems_group","HaloDynamicsShipIndustry","HSI","resources","蜃景系统集团","Mirage Systems Group","MSG","MANUAL","PUBLIC"
+"company.v1.7bde4ac9e7a9129afc3b7164e830986e8530aad165b23d16a9933aa9353398de","company.hsi.halo_dynamics_industrial_group","HaloDynamicsShipIndustry","HSI","industry","光环动力工业集团","Halo Dynamics Industrial Group","HDI","MANUAL","PUBLIC"
+"company.v1.bc09352cfabdd36502e919ae58da61ce44a1278d688476da51816f74b1b01049","company.hsi.medical_research_candidate","HaloDynamicsShipIndustry","HSI","medical_research","光环暗幕生医","Vanta Biomedical Systems","AAQ","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.1535a8798ccf27a9521f35eea8aa7d1dffcb90b48fa46a8d32d170c9e2895b69","company.hsi.frontier_candidate","HaloDynamicsShipIndustry","HSI","frontier","光环蜃景新业","Mirage Ventures Group","AAR","DEFAULT_FACTION_TEMPLATE","DORMANT"
