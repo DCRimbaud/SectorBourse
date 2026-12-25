@@ -111,7 +111,9 @@ class CashOrderTicketFactoryV1Test {
     AdvancedOrderSpecV1 advanced =
         AdvancedOrderSpecV1.trailingStop(
             new AdvancedOrderSpecV1.TrailingStopParameters(
-                Price.ofRaw(108_000L), RateBps.ofBps(500L), RateBps.ofBps(5L)),
+                Price.ofRaw(108_000L),
+                RateBps.ofMinorUnits(5_000_000L),
+                RateBps.ofMinorUnits(50_000L)),
             null,
             "pair-a");
     SxbOp134CreateCashOrderTicketRequestV1T advancedRequest =
@@ -124,7 +126,7 @@ class CashOrderTicketFactoryV1Test {
             CashOrderTicketFactoryV1.TicketType.STOP_SELL,
             4L,
             Price.ofRaw(108_000L),
-            RateBps.ofBps(500L),
+            RateBps.ofMinorUnits(5_000_000L),
             TimeInForce.GTC,
             "advanced-trailing",
             MarginLeverageV1.ofHalfUnits(10),
@@ -159,7 +161,9 @@ class CashOrderTicketFactoryV1Test {
     AdvancedOrderSpecV1 advanced =
         AdvancedOrderSpecV1.trailingStop(
             new AdvancedOrderSpecV1.TrailingStopParameters(
-                Price.ofRaw(108_000L), RateBps.ofBps(500L), RateBps.ofBps(5L)),
+                Price.ofRaw(108_000L),
+                RateBps.ofMinorUnits(5_000_000L),
+                RateBps.ofMinorUnits(50_000L)),
             null,
             "pair-a");
     OrderSubmissionCommandV1 command =

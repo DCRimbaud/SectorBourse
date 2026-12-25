@@ -39,12 +39,16 @@ mod _wire_generated_bindings {
         output.reference_price_raw = value_reference_price_raw;
         let value_margin_amount_minor_units = source.margin_amount_minor_units;
         output.margin_amount_minor_units = value_margin_amount_minor_units;
+        let value_margin_capacity_amount_minor_units = source.margin_capacity_amount_minor_units;
+        output.margin_capacity_amount_minor_units = value_margin_capacity_amount_minor_units;
         let value_fee_buffer_minor_units = source.fee_buffer_minor_units;
         output.fee_buffer_minor_units = value_fee_buffer_minor_units;
         let value_impact_buffer_minor_units = source.impact_buffer_minor_units;
         output.impact_buffer_minor_units = value_impact_buffer_minor_units;
         let value_cash_buffer_minor_units = source.cash_buffer_minor_units;
         output.cash_buffer_minor_units = value_cash_buffer_minor_units;
+        let value_total_cash_reservation_minor_units = source.total_cash_reservation_minor_units;
+        output.total_cash_reservation_minor_units = value_total_cash_reservation_minor_units;
         let value_margin_leverage_half_units = source.margin_leverage_half_units;
         output.margin_leverage_half_units = value_margin_leverage_half_units;
         let value_risk_policy_id = source.risk_policy_id.to_owned();
@@ -1523,20 +1527,6 @@ mod _wire_generated_bindings {
         })
     }
 
-    pub(crate) fn decode_op_154_request(
-        source: &wire::SxbOp154Reserved154RequestV1T,
-    ) -> Result<EmptyTypedRequest, String> {
-        Ok(EmptyTypedRequest {
-        })
-    }
-
-    pub(crate) fn encode_op_154_result(
-        source: EmptyTypedResult,
-    ) -> Result<wire::SxbOp154Reserved154ResultV1T, String> {
-        let mut output = wire::SxbOp154Reserved154ResultV1T::default();
-        Ok(output)
-    }
-
     pub(crate) fn invoke_op_000_live(
         handle_id: u64,
         request: &wire::SxbOp000InitializeRequestV1T,
@@ -2218,25 +2208,6 @@ mod _wire_generated_bindings {
             observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
             result: sxb_protocol::OperationResultLowT::NONE,
             high_result: sxb_protocol::OperationResultHighT::SxbOp120ExportCommittedSnapshotResultV1(Box::new(body)),
-        })
-    }
-
-    pub(crate) fn invoke_op_154_live(
-        handle_id: u64,
-        request: &wire::SxbOp154Reserved154RequestV1T,
-    ) -> Result<crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess, crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure> {
-        let decoded = decode_op_154_request(request).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
-        let (observation, status_name, result) = op_154_reserved_154_live_typed(handle_id, decoded).map_err(|failure| crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure))?;
-        let body = encode_op_154_result(result).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
-        let status = crate::live_runtime_handle::live_protocol_dispatch::status_from_name(status_name).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
-        Ok(crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
-            status,
-            diagnostic_code: (status_name == "REJECTED").then(|| "SXB-LIVE-COMMAND-REJECTED".to_owned()),
-            diagnostic: None,
-            handle_id: Some(handle_id),
-            observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
-            result: sxb_protocol::OperationResultLowT::NONE,
-            high_result: sxb_protocol::OperationResultHighT::SxbOp154Reserved154ResultV1(Box::new(body)),
         })
     }
 

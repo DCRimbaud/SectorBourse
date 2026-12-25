@@ -1,6 +1,7 @@
-// 不可变的非负整单位数量值对象，实现 Comparable 按单位排序。
-// 通过 ofUnits 工厂校验范围 [0, MAX_UNITS]，负数或超限抛出 IllegalArgumentException。
-// 不表示带符号方向，交易方向必须由调用方在此类型之外维护。
+/*
+ * 职责：承载整单位数量的不可变值 DTO。
+ * 边界：Java 只保存与比较单位值；非负范围与交易方向由 Rust 合同边界校验。
+ */
 
 package org.sectorbourse.contracts.market;
 
@@ -15,30 +16,26 @@ public final class Quantity implements Comparable<Quantity> {
   /** 整单位下的最大规范数量。 */
   public static final long MAX_UNITS = 1000000000000L;
 
-  /** 经过检查的整单位数量。 */
+  /** 整单位数量。 */
   private final long units;
 
-  /** 创建一个经过校验的数量。 */
+  /** 保存整单位数量。 */
   private Quantity(long units) {
     this.units = units;
   }
 
   /**
-   * 从整单位创建数量。
+   * 承载整单位数量。
    *
-   * @param units 范围在 {@code [0, MAX_UNITS]} 内的整单位
-   * @return 不可变的已检查数量
-   * @throws IllegalArgumentException 如果 {@code units} 为负数或超过 {@link #MAX_UNITS}
+   * @param units 整单位数量
+   * @return 不可变的数量 DTO
    */
   public static Quantity ofUnits(long units) {
-    if (units < 0L || units > MAX_UNITS) {
-      throw new IllegalArgumentException("quantity units must be in [0, MAX_UNITS]");
-    }
     return new Quantity(units);
   }
 
   /**
-   * 返回经过检查的整单位数量。
+   * 返回整单位数量。
    *
    * @return 非负的整单位数量
    */

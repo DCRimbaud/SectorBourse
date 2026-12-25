@@ -1,7 +1,7 @@
-// 不可变的客户端现金订单提交意图，应用层用行情报价充实后交由生命周期端口。
-// 校验账户/标的/幂等键为可见 ASCII，数量严格为正，并按订单类型强制限价、触发价、保护率的可选字段完全匹配。
-// globalSequenceNo 为零表示按屏障顺序分配；客户端不可指定账户序列、预占记账或执行价格。
-// 支持 MARKET/LIMIT/BASIC_STOP、DAY/GTC、逐单保证金杠杆和显式剩余量策略。
+/*
+ * 职责：承载客户端现金订单提交意图的不可变 DTO。
+ * 边界：Java 只保存字段并映射剩余量策略；订单形状、数量与标识由 Rust 命令边界校验。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -69,7 +69,7 @@ public final class OrderSubmissionCommandV1 {
   private final OrderFillPolicy fillPolicy;
 
   /**
-   * 创建一个经过校验的现金订单意图。
+   * 承载现金订单意图字段。
    *
    * @param accountId 稳定的可见 ASCII 账户标识
    * @param instrumentId 稳定的可见 ASCII 标的标识
@@ -84,7 +84,6 @@ public final class OrderSubmissionCommandV1 {
    * @param idempotencyKey 稳定的可见 ASCII 幂等键
    * @param createdMoment 非负创建时刻
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果数量、标识或订单字段无效
    */
   public OrderSubmissionCommandV1(
       String accountId,
@@ -131,7 +130,6 @@ public final class OrderSubmissionCommandV1 {
    * @param idempotencyKey 稳定的可见 ASCII 幂等键
    * @param createdMoment 非负创建时刻
    * @param globalSequenceNo 期望的统一序列，零表示按顺序分配
-   * @throws IllegalArgumentException 如果数量、标识或订单字段无效
    */
   public OrderSubmissionCommandV1(
       String accountId,
@@ -287,43 +285,22 @@ public final class OrderSubmissionCommandV1 {
       AdvancedOrderSpecV1 advancedSpec,
       MarginLeverageV1 marginLeverage,
       OrderFillPolicy fillPolicy) {
-    this.accountId = OrderContractText.requireIdentifier(accountId, "accountId", 64);
-    this.instrumentId = OrderContractText.requireIdentifier(instrumentId, "instrumentId", 128);
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.orderType = Objects.requireNonNull(orderType, "orderType");
     this.side = Objects.requireNonNull(side, "side");
     this.requestedQuantity = Objects.requireNonNull(requestedQuantity, "requestedQuantity");
-    if (requestedQuantity.units() <= 0L) {
-      throw new IllegalArgumentException("requestedQuantity must be strictly positive");
-    }
     this.limitPrice = limitPrice;
     this.triggerPrice = triggerPrice;
     this.protectionBps = protectionBps;
-    validateOrderFields(orderType, limitPrice, triggerPrice, protectionBps);
     this.timeInForce = Objects.requireNonNull(timeInForce, "timeInForce");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    this.idempotencyKey =
-        OrderContractText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    if (createdMoment < 0L) {
-      throw new IllegalArgumentException("createdMoment must be non-negative");
-    }
-    if (globalSequenceNo < 0L) {
-      throw new IllegalArgumentException("globalSequenceNo must be non-negative");
-    }
+    this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
     this.createdMoment = createdMoment;
     this.globalSequenceNo = globalSequenceNo;
     this.advancedSpec = advancedSpec;
     this.marginLeverage = Objects.requireNonNull(marginLeverage, "marginLeverage");
     this.fillPolicy = Objects.requireNonNull(fillPolicy, "fillPolicy");
-    if (fillPolicy == OrderFillPolicy.REMAINING_ACTIVE
-        && (timeInForce != TimeInForce.GTC
-            || advancedSpec != null
-            || orderType == OrderType.BASIC_STOP)) {
-      throw new IllegalArgumentException(
-          "REMAINING_ACTIVE requires a GTC market or limit order without advanced terms");
-    }
-    if (fillPolicy == OrderFillPolicy.DAY) {
-      throw new IllegalArgumentException("DAY fill policy is not supported by order submission");
-    }
   }
 
   /**
@@ -451,7 +428,7 @@ public final class OrderSubmissionCommandV1 {
   /**
    * 返回逐单保证金杠杆。
    *
-   * @return 已校验杠杆
+   * @return 逐单保证金杠杆
    */
   public MarginLeverageV1 marginLeverage() {
     return marginLeverage;
@@ -531,40 +508,5 @@ public final class OrderSubmissionCommandV1 {
         advancedSpec,
         marginLeverage,
         fillPolicy);
-  }
-
-  /** 对单一订单类型强制要求可选价格的存在性完全匹配。 */
-  private static void validateOrderFields(
-      OrderType orderType, Price limitPrice, Price triggerPrice, RateBps protectionBps) {
-    final boolean hasLimit;
-    final boolean hasTrigger;
-    final boolean hasProtection;
-    switch (orderType) {
-      case MARKET:
-        hasLimit = false;
-        hasTrigger = false;
-        hasProtection = false;
-        break;
-      case LIMIT:
-        hasLimit = true;
-        hasTrigger = false;
-        hasProtection = false;
-        break;
-      case BASIC_STOP:
-        hasLimit = false;
-        hasTrigger = true;
-        hasProtection = true;
-        break;
-      default:
-        throw new AssertionError("unreachable order type");
-    }
-    if ((limitPrice != null) != hasLimit
-        || (triggerPrice != null) != hasTrigger
-        || (protectionBps != null) != hasProtection) {
-      throw new IllegalArgumentException("order fields do not match the MVP order type");
-    }
-    if (protectionBps != null && protectionBps.minorUnits() < 0L) {
-      throw new IllegalArgumentException("basic-stop protection must be non-negative");
-    }
   }
 }

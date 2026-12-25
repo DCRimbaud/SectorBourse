@@ -240,6 +240,22 @@ pub(crate) fn participant_event_hash(
     Ok(writer.finish_hex())
 }
 
+/// 计算公开信号解释事件的规范参与者输入哈希。
+pub fn public_market_signal_event_hash(
+    event: &crate::public_market_signal_interpreter::PublicMarketSignalEventV1,
+) -> Result<String, CanonicalError> {
+    participant_event_hash(&EventInputHashFieldsV1 {
+        event_id: &event.event_id,
+        instrument_id: &event.instrument_id,
+        day_id: event.day_id,
+        tick: event.tick,
+        attention_delta_ppm: event.attention_delta_ppm,
+        pressure_delta_bps: event.pressure_delta_bps,
+        faction_activation_ppm: event.faction_activation_ppm,
+        liquidity_reduction_ppm: event.liquidity_reduction_ppm,
+    })
+}
+
 /// 计算参与者覆盖记录规范哈希。
 pub(crate) fn participant_coverage_hash(
     fields: &CoverageHashFieldsV1<'_>,

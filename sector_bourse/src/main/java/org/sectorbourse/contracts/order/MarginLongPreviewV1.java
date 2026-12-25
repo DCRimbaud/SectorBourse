@@ -1,5 +1,7 @@
-// 保证金多头订单的只读经济预览，绑定逐单杠杆、保证金要求、最大可买和隔离估算强平价。
-// 所有金额来自已提交运行时预览，UI 不得自行推算杠杆率或风险价格。
+/*
+ * 职责：承载 Rust 已提交保证金多头订单的只读经济预览 DTO。
+ * 边界：Java 只保存 Rust 返回的杠杆、保证金、最大可买与强平价，不重复校验。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -18,14 +20,13 @@ public final class MarginLongPreviewV1 {
   private final Price estimatedLiquidationPrice;
 
   /**
-   * 创建一个已校验的保证金多头预览。
+   * 承载 Rust 已投影的保证金多头预览字段。
    *
    * @param leverage 逐单杠杆
    * @param estimatedInitialMargin 非负初始保证金
    * @param estimatedMaintenanceMargin 非负且不超过初始保证金的维持保证金
    * @param maxBuyQuantity 非负最大可买数量
    * @param estimatedLiquidationPrice 可选的正强平价格
-   * @throws IllegalArgumentException 如果金额或数量无效
    */
   public MarginLongPreviewV1(
       MarginLeverageV1 leverage,
@@ -34,12 +35,10 @@ public final class MarginLongPreviewV1 {
       Quantity maxBuyQuantity,
       Price estimatedLiquidationPrice) {
     this.leverage = Objects.requireNonNull(leverage, "leverage");
-    this.estimatedInitialMargin = nonNegative(estimatedInitialMargin, "estimatedInitialMargin");
+    this.estimatedInitialMargin =
+        Objects.requireNonNull(estimatedInitialMargin, "estimatedInitialMargin");
     this.estimatedMaintenanceMargin =
-        nonNegative(estimatedMaintenanceMargin, "estimatedMaintenanceMargin");
-    if (estimatedMaintenanceMargin.compareTo(estimatedInitialMargin) > 0) {
-      throw new IllegalArgumentException("maintenance margin exceeds initial margin");
-    }
+        Objects.requireNonNull(estimatedMaintenanceMargin, "estimatedMaintenanceMargin");
     this.maxBuyQuantity = Objects.requireNonNull(maxBuyQuantity, "maxBuyQuantity");
     this.estimatedLiquidationPrice = estimatedLiquidationPrice;
   }
@@ -67,13 +66,5 @@ public final class MarginLongPreviewV1 {
   /** 返回隔离估算强平价格。 */
   public Optional<Price> estimatedLiquidationPrice() {
     return Optional.ofNullable(estimatedLiquidationPrice);
-  }
-
-  private static Money nonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 }

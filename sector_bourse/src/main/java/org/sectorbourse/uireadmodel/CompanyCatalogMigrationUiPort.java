@@ -1,9 +1,6 @@
 /*
- * 职责：声明公司目录人工迁移入口的只读预览、确认输入与成功/失败结果。
- * 边界：不暴露 StateStore、公司内部 ID、存档句柄或游戏对象；只供养 UI 端口。
- * 不变量：预览计数非负、目标名称有界；结果必须明确区分未发布、已发布与运行时恢复状态。
- * 失败语义：空文案、负计数或空对象在构造期拒绝；确认请求只能携带预览令牌。
- * 最近修改：2026-12-16。
+ * 职责：声明公司目录人工迁移入口的只读预览、确认输入与结果 DTO。
+ * 边界：只暴露 UI 窄端口和不可变数据容器，不校验迁移计划、不计算计数或展示名称之外的业务结果。
  */
 package org.sectorbourse.uireadmodel;
 
@@ -53,9 +50,9 @@ public interface CompanyCatalogMigrationUiPort {
     private final String ticker;
 
     public TargetCompanyV1(String chineseName, String englishName, String ticker) {
-      this.chineseName = requireText(chineseName, "chineseName");
-      this.englishName = requireText(englishName, "englishName");
-      this.ticker = requireText(ticker, "ticker");
+      this.chineseName = Objects.requireNonNull(chineseName, "chineseName");
+      this.englishName = Objects.requireNonNull(englishName, "englishName");
+      this.ticker = Objects.requireNonNull(ticker, "ticker");
     }
 
     public String chineseName() {
@@ -70,22 +67,15 @@ public interface CompanyCatalogMigrationUiPort {
       return ticker;
     }
 
+    /** 按宿主 locale 选择本地化显示名。 */
     public String displayName(String locale) {
       return locale != null && locale.toLowerCase(Locale.ROOT).startsWith("zh")
           ? chineseName
           : englishName;
     }
-
-    private static String requireText(String value, String field) {
-      String checked = Objects.requireNonNull(value, field).trim();
-      if (checked.isEmpty()) {
-        throw new IllegalArgumentException(field + " must not be empty");
-      }
-      return checked;
-    }
   }
 
-  /** 一次只读迁移预览。 */
+  /** 一次只读迁移预览 DTO。 */
   final class PreviewV1 {
     private final StateV1 state;
     private final BlockReasonV1 blockReason;
@@ -109,15 +99,12 @@ public interface CompanyCatalogMigrationUiPort {
         List<TargetCompanyV1> mappedTargets) {
       this.state = Objects.requireNonNull(state, "state");
       this.blockReason = Objects.requireNonNull(blockReason, "blockReason");
-      this.confirmationToken = confirmationToken == null ? "" : confirmationToken.trim();
-      this.totalCompanies = requireNonNegative(totalCompanies, "totalCompanies");
-      this.mappedCompanies = requireNonNegative(mappedCompanies, "mappedCompanies");
-      this.alreadyCatalogBackedCompanies =
-          requireNonNegative(alreadyCatalogBackedCompanies, "alreadyCatalogBackedCompanies");
-      this.independentMarketCompanies =
-          requireNonNegative(independentMarketCompanies, "independentMarketCompanies");
-      this.missingCatalogEntries =
-          requireNonNegative(missingCatalogEntries, "missingCatalogEntries");
+      this.confirmationToken = confirmationToken == null ? "" : confirmationToken;
+      this.totalCompanies = totalCompanies;
+      this.mappedCompanies = mappedCompanies;
+      this.alreadyCatalogBackedCompanies = alreadyCatalogBackedCompanies;
+      this.independentMarketCompanies = independentMarketCompanies;
+      this.missingCatalogEntries = missingCatalogEntries;
       List<TargetCompanyV1> copied = new ArrayList<TargetCompanyV1>();
       if (mappedTargets != null) {
         for (TargetCompanyV1 target : mappedTargets) {
@@ -125,9 +112,6 @@ public interface CompanyCatalogMigrationUiPort {
         }
       }
       this.mappedTargets = Collections.unmodifiableList(copied);
-      if (mappedCompanies < this.mappedTargets.size()) {
-        throw new IllegalArgumentException("mapped target sample exceeds mapped company count");
-      }
     }
 
     public StateV1 state() {
@@ -165,16 +149,9 @@ public interface CompanyCatalogMigrationUiPort {
     public List<TargetCompanyV1> mappedTargets() {
       return mappedTargets;
     }
-
-    private static int requireNonNegative(int value, String field) {
-      if (value < 0) {
-        throw new IllegalArgumentException(field + " must not be negative");
-      }
-      return value;
-    }
   }
 
-  /** 一次人工确认后的不可变结果。 */
+  /** 一次人工确认后的不可变结果 DTO。 */
   final class ResultV1 {
     private final boolean applied;
     private final boolean runtimeReady;
@@ -191,11 +168,8 @@ public interface CompanyCatalogMigrationUiPort {
       this.applied = applied;
       this.runtimeReady = runtimeReady;
       this.failure = Objects.requireNonNull(failure, "failure");
-      this.migratedCompanies = requireNonNegative(migratedCompanies, "migratedCompanies");
-      this.migratedInstruments = requireNonNegative(migratedInstruments, "migratedInstruments");
-      if (!applied && (migratedCompanies != 0 || migratedInstruments != 0)) {
-        throw new IllegalArgumentException("failed result cannot report migrated counts");
-      }
+      this.migratedCompanies = migratedCompanies;
+      this.migratedInstruments = migratedInstruments;
     }
 
     public boolean applied() {
@@ -216,13 +190,6 @@ public interface CompanyCatalogMigrationUiPort {
 
     public int migratedInstruments() {
       return migratedInstruments;
-    }
-
-    private static int requireNonNegative(int value, String field) {
-      if (value < 0) {
-        throw new IllegalArgumentException(field + " must not be negative");
-      }
-      return value;
     }
   }
 

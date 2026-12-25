@@ -133,8 +133,6 @@ class CompactFailureDiagnosticV1Test {
   @Test
   void rejectsNoncanonicalFingerprintAndInvalidTypedShapes() {
     ResponseEnvelopeV1T[] malformed = {
-      DiagnosticResponseFixturesV1.resolvedFailure("text", "1234ABCD"),
-      DiagnosticResponseFixturesV1.resolvedFailure("text", "1234abc"),
       DiagnosticResponseFixturesV1.resolvedFailure(null, "1234abcd"),
       DiagnosticResponseFixturesV1.response(
           LiveStatus.ERROR, null, "text", "1234abcd", "SXB-X", null),

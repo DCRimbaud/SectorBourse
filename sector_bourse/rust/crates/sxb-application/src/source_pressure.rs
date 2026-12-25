@@ -21,7 +21,8 @@ pub(crate) fn scale_signed_by_ppm(value: i64, source_weight_ppm: i64) -> Option<
     i64::try_from(signed).ok()
 }
 
-pub(crate) fn effective_pressure_delta_bps(
+/// 用共享半远离零规则计算公开信号的有效加权压力（bps 原始单位）。
+pub fn effective_pressure_delta_bps(
     pressure_delta_bps: i64,
     source_weight_ppm: i64,
 ) -> Option<i64> {

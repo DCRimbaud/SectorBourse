@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
@@ -27,9 +26,13 @@ import sxb.protocol.SxbCampaignStartConfigurationCampaignStartSettingsInputV1T;
 import sxb.protocol.SxbCampaignStartConfigurationConfigurationViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationProjectionPolicyViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationValuationPolicyViewV1T;
+import sxb.protocol.SxbCompanySettingsInputV1T;
+import sxb.protocol.SxbMarketSettingsInputV1T;
+import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationRequestV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationResultV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 
 /** 战役开局冻结配置的 Rust ABI130 typed 投影器。 */
 public final class StarsectorCampaignStartConfigurationProjectionV1 {
@@ -41,20 +44,48 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
 
   /** 生产单例，全部调用经 typed ABI130。 */
   public static final StarsectorCampaignStartConfigurationProjectionV1 INSTANCE =
-      new StarsectorCampaignStartConfigurationProjectionV1(LiveRuntimeTypedCallV1.nativeCall());
+      new StarsectorCampaignStartConfigurationProjectionV1(
+          LiveRuntimeTypedCallV1.nativeCall(), LunaSettingsBridge::normalizeMergedSettingsJson);
 
   private final LiveRuntimeTypedCallV1 typedCall;
+  private final LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer;
 
   /** 使用显式 typed 调用端口创建投影器。 */
   public StarsectorCampaignStartConfigurationProjectionV1(LiveRuntimeTypedCallV1 typedCall) {
+    this(typedCall, LunaSettingsBridge::normalizeMergedSettingsJson);
+  }
+
+  /** 使用显式 typed 调用与合并设置规范化端口创建投影器。 */
+  public StarsectorCampaignStartConfigurationProjectionV1(
+      LiveRuntimeTypedCallV1 typedCall, LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer) {
     this.typedCall = Objects.requireNonNull(typedCall, "typedCall");
+    this.normalizer = Objects.requireNonNull(normalizer, "normalizer");
   }
 
   /** 从已合并的宿主设置冻结新战役开局配置。 */
   public FreezeResultV1 freezeCurrent(String mergedSettingsJson) {
     Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
+    SxbOp157NormalizeMergedSettingsJsonResultV1T normalized;
+    try {
+      normalized =
+          Objects.requireNonNull(normalizer.normalize(mergedSettingsJson), "normalized settings");
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalArgumentException("campaign start settings are not strict JSON", failure);
+    } catch (RuntimeException | LinkageError failure) {
+      throw new IllegalStateException("campaign start settings normalization failed", failure);
+    }
+    if (!normalized.getCampaignStartValid()) {
+      String code = normalized.getCampaignStartDiagnosticCode();
+      throw new IllegalArgumentException(
+          code == null || code.trim().isEmpty()
+              ? "campaign start settings field is invalid"
+              : code);
+    }
+    if (normalized.getSettings() == null) {
+      throw new IllegalStateException("campaign start settings typed input is missing");
+    }
     SxbCampaignStartConfigurationCampaignStartSettingsInputV1T settings =
-        parseSettings(mergedSettingsJson);
+        toCampaignSettings(normalized.getSettings());
     SxbOp130CampaignStartConfigurationRequestV1T request =
         new SxbOp130CampaignStartConfigurationRequestV1T();
     request.setOperation(OPERATION_FREEZE);
@@ -153,104 +184,54 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
     return request;
   }
 
-  private static SxbCampaignStartConfigurationCampaignStartSettingsInputV1T parseSettings(
-      String source) {
-    Map<String, Object> root;
-    try {
-      root = StarsectorMergedSettingsJsonV1.parseObject(source);
-    } catch (RuntimeException failure) {
-      throw new IllegalArgumentException("campaign start settings are not strict JSON", failure);
-    }
-    Object marketValue = root.get("market");
-    Object companyValue = root.get("company");
-    if (marketValue != null && !(marketValue instanceof Map)) {
-      throw new IllegalArgumentException("campaign start market settings must be an object");
-    }
-    if (companyValue != null && !(companyValue instanceof Map)) {
-      throw new IllegalArgumentException("campaign start company settings must be an object");
-    }
+  private static SxbCampaignStartConfigurationCampaignStartSettingsInputV1T toCampaignSettings(
+      SxbMergedPlayerSettingsInputV1T source) {
     SxbCampaignStartConfigurationCampaignStartSettingsInputV1T output =
         new SxbCampaignStartConfigurationCampaignStartSettingsInputV1T();
-    if (marketValue != null) {
-      output.setMarket(parseMarketSettings(castMap(marketValue)));
+    SxbMarketSettingsInputV1T market = source.getMarket();
+    if (market != null) {
+      SxbCampaignStartConfigurationCampaignStartMarketSettingsInputV1T target =
+          new SxbCampaignStartConfigurationCampaignStartMarketSettingsInputV1T();
+      target.setHasMultiInstrumentEnabled(market.getHasMultiInstrumentEnabled());
+      target.setMultiInstrumentEnabled(market.getMultiInstrumentEnabled());
+      target.setHasMaximumInstrumentCount(market.getHasMaximumInstrumentCount());
+      target.setMaximumInstrumentCount(market.getMaximumInstrumentCount());
+      target.setHasTicksPerDay(market.getHasTicksPerDay());
+      target.setTicksPerDay(market.getTicksPerDay());
+      target.setHasMaximumCatchUpTicksPerFrame(market.getHasMaximumCatchUpTicksPerFrame());
+      target.setMaximumCatchUpTicksPerFrame(market.getMaximumCatchUpTicksPerFrame());
+      target.setHasBoardLotSize(market.getHasBoardLotSize());
+      target.setBoardLotSize(market.getBoardLotSize());
+      output.setMarket(target);
     }
-    if (companyValue != null) {
-      output.setCompany(parseCompanySettings(castMap(companyValue)));
-    }
-    return output;
-  }
-
-  private static SxbCampaignStartConfigurationCampaignStartMarketSettingsInputV1T
-      parseMarketSettings(Map<String, Object> source) {
-    SxbCampaignStartConfigurationCampaignStartMarketSettingsInputV1T output =
-        new SxbCampaignStartConfigurationCampaignStartMarketSettingsInputV1T();
-    if (source.containsKey("multiInstrumentEnabled")) {
-      output.setHasMultiInstrumentEnabled(true);
-      output.setMultiInstrumentEnabled(requireBoolean(source, "multiInstrumentEnabled"));
-    }
-    if (source.containsKey("maximumInstrumentCount")) {
-      output.setHasMaximumInstrumentCount(true);
-      output.setMaximumInstrumentCount(requireLong(source, "maximumInstrumentCount"));
-    }
-    if (source.containsKey("ticksPerDay")) {
-      output.setHasTicksPerDay(true);
-      output.setTicksPerDay(requireLong(source, "ticksPerDay"));
-    }
-    if (source.containsKey("maximumCatchUpTicksPerFrame")) {
-      output.setHasMaximumCatchUpTicksPerFrame(true);
-      output.setMaximumCatchUpTicksPerFrame(requireLong(source, "maximumCatchUpTicksPerFrame"));
-    }
-    if (source.containsKey("boardLotSize")) {
-      output.setHasBoardLotSize(true);
-      output.setBoardLotSize(requireLong(source, "boardLotSize"));
-    }
-    return output;
-  }
-
-  private static SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T
-      parseCompanySettings(Map<String, Object> source) {
-    SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T output =
-        new SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T();
-    if (source.containsKey("includePlayerOwned")) {
-      output.setHasIncludePlayerOwned(true);
-      output.setIncludePlayerOwned(requireBoolean(source, "includePlayerOwned"));
-    }
-    if (source.containsKey("includeNonFunctional")) {
-      output.setHasIncludeNonFunctional(true);
-      output.setIncludeNonFunctional(requireBoolean(source, "includeNonFunctional"));
-    }
-    if (source.containsKey("includeBuilding")) {
-      output.setHasIncludeBuilding(true);
-      output.setIncludeBuilding(requireBoolean(source, "includeBuilding"));
-    }
-    if (source.containsKey("includeUpgrading")) {
-      output.setHasIncludeUpgrading(true);
-      output.setIncludeUpgrading(requireBoolean(source, "includeUpgrading"));
-    }
-    if (source.containsKey("bootstrapSharesOutstandingBillions")) {
-      output.setBootstrapSharesOutstandingBillionsPresent(true);
-      output.setHasBootstrapSharesOutstandingBillions(true);
-      output.setBootstrapSharesOutstandingBillions(
-          requireDouble(source, "bootstrapSharesOutstandingBillions"));
-    }
-    if (source.containsKey("bootstrapSharesOutstanding")) {
-      output.setHasBootstrapSharesOutstanding(true);
-      output.setBootstrapSharesOutstanding(requireLong(source, "bootstrapSharesOutstanding"));
-    }
-    if (source.containsKey("bootstrapMinimumMarketCapBillions")) {
-      output.setHasBootstrapMinimumMarketCapBillions(true);
-      output.setBootstrapMinimumMarketCapBillions(
-          requireDouble(source, "bootstrapMinimumMarketCapBillions"));
-    }
-    if (source.containsKey("bootstrapMaximumMarketCapBillions")) {
-      output.setHasBootstrapMaximumMarketCapBillions(true);
-      output.setBootstrapMaximumMarketCapBillions(
-          requireDouble(source, "bootstrapMaximumMarketCapBillions"));
-    }
-    if (source.containsKey("bootstrapFallbackPriceCredits")) {
-      output.setHasBootstrapFallbackPriceCredits(true);
-      output.setBootstrapFallbackPriceCredits(
-          requireDouble(source, "bootstrapFallbackPriceCredits"));
+    SxbCompanySettingsInputV1T company = source.getCompany();
+    if (company != null) {
+      SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T target =
+          new SxbCampaignStartConfigurationCampaignStartCompanySettingsInputV1T();
+      target.setHasIncludePlayerOwned(company.getHasIncludePlayerOwned());
+      target.setIncludePlayerOwned(company.getIncludePlayerOwned());
+      target.setHasIncludeNonFunctional(company.getHasIncludeNonFunctional());
+      target.setIncludeNonFunctional(company.getIncludeNonFunctional());
+      target.setHasIncludeBuilding(company.getHasIncludeBuilding());
+      target.setIncludeBuilding(company.getIncludeBuilding());
+      target.setHasIncludeUpgrading(company.getHasIncludeUpgrading());
+      target.setIncludeUpgrading(company.getIncludeUpgrading());
+      target.setBootstrapSharesOutstandingBillionsPresent(
+          company.getHasBootstrapSharesOutstandingBillions());
+      target.setHasBootstrapSharesOutstandingBillions(
+          company.getHasBootstrapSharesOutstandingBillions());
+      target.setBootstrapSharesOutstandingBillions(company.getBootstrapSharesOutstandingBillions());
+      target.setHasBootstrapSharesOutstanding(company.getHasBootstrapSharesOutstandingUnits());
+      target.setBootstrapSharesOutstanding(company.getBootstrapSharesOutstandingUnits());
+      target.setHasBootstrapMinimumMarketCapBillions(
+          company.getHasBootstrapMinimumMarketCapBillions());
+      target.setBootstrapMinimumMarketCapBillions(company.getBootstrapMinimumMarketCapBillions());
+      target.setHasBootstrapMaximumMarketCapBillions(
+          company.getHasBootstrapMaximumMarketCapBillions());
+      target.setBootstrapMaximumMarketCapBillions(company.getBootstrapMaximumMarketCapBillions());
+      target.setHasBootstrapFallbackPriceCredits(company.getHasBootstrapFallbackPriceCredits());
+      target.setBootstrapFallbackPriceCredits(company.getBootstrapFallbackPriceCredits());
+      output.setCompany(target);
     }
     return output;
   }
@@ -332,35 +313,6 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
       }
     }
     return output;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> castMap(Object value) {
-    return (Map<String, Object>) value;
-  }
-
-  private static boolean requireBoolean(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (!(value instanceof Boolean)) {
-      throw new IllegalArgumentException("campaign start setting " + key + " must be boolean");
-    }
-    return ((Boolean) value).booleanValue();
-  }
-
-  private static long requireLong(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (!(value instanceof Long) && !(value instanceof Integer)) {
-      throw new IllegalArgumentException("campaign start setting " + key + " must be integer");
-    }
-    return ((Number) value).longValue();
-  }
-
-  private static double requireDouble(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (!(value instanceof Number)) {
-      throw new IllegalArgumentException("campaign start setting " + key + " must be numeric");
-    }
-    return ((Number) value).doubleValue();
   }
 
   private static String requireText(String value, String label) {

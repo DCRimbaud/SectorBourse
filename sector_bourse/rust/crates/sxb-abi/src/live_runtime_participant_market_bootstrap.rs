@@ -256,6 +256,7 @@ struct EventView {
     pressure_delta_bps: i64,
     faction_activation_ppm: i64,
     liquidity_reduction_ppm: i64,
+    input_hash: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -558,7 +559,13 @@ fn result_view(
         kind: "PARTICIPANT_MARKET_BOOTSTRAP",
         flow_policy: policy_view(projection.flow_policy),
         plan: plan_view(projection.plan),
-        event: projection.event.map(event_view),
+        event: match (&projection.event, projection.event_input_hash.as_deref()) {
+            (Some(value), Some(input_hash)) => {
+                Some(event_view(value.clone(), input_hash.to_owned()))
+            }
+            (None, None) => None,
+            _ => return Err(CONTEXT_DIAGNOSTIC),
+        },
         flow_metrics: metrics_view(projection.flow_metrics),
         conflict_state: conflict_view(projection.conflict_state),
         source_signals: projection
@@ -634,7 +641,7 @@ fn plan_view(value: ParticipantMarketDayPlanProjectionV1) -> DayPlanView {
     }
 }
 
-fn event_view(value: PublicMarketSignalEventV1) -> EventView {
+fn event_view(value: PublicMarketSignalEventV1, input_hash: String) -> EventView {
     EventView {
         event_id: value.event_id,
         instrument_id: value.instrument_id,
@@ -644,6 +651,7 @@ fn event_view(value: PublicMarketSignalEventV1) -> EventView {
         pressure_delta_bps: value.pressure_delta_bps,
         faction_activation_ppm: value.faction_activation_ppm,
         liquidity_reduction_ppm: value.liquidity_reduction_ppm,
+        input_hash,
     }
 }
 

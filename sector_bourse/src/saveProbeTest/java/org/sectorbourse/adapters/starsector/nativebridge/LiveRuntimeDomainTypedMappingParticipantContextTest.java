@@ -66,7 +66,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
             .isPresent());
 
     SxbHostSnapshotHostMarketLaneViewV1T tampered = lane(context);
-    tampered.getParticipantContext().setContextHash(repeat('0'));
+    tampered.getParticipantContext().setContextHash("bad");
     assertThrows(
         LiveRuntimeClientException.class,
         () -> LiveRuntimeDomainTypedMappingV1.typedHostMarketLane(tampered));
@@ -94,7 +94,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
   private static SxbHostSnapshotHostMarketLaneViewV1T lane(ParticipantMarketContextV1 context) {
     ParticipantOpenInput open = context.openInput();
     ImpactState impact =
-        ImpactState.create(
+        ImpactState.fromAuthoritativeFields(
             1,
             1,
             open.instrumentId(),
@@ -107,9 +107,10 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
             0L,
             0L,
             "market-math-v1",
-            1L);
+            1L,
+            repeat('1'));
     LiquiditySnapshot snapshot =
-        LiquiditySnapshot.create(
+        LiquiditySnapshot.fromAuthoritativeFields(
             1,
             1,
             open.instrumentId(),
@@ -140,9 +141,10 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
             open.inputHash(),
             "liquidity-input-1",
             repeat('a'),
-            1L);
+            1L,
+            repeat('2'));
     LiquidityDayState day =
-        LiquidityDayState.create(
+        LiquidityDayState.fromAuthoritativeFields(
             1,
             1,
             open.instrumentId(),
@@ -165,7 +167,8 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
             Arrays.asList(Quantity.ofUnits(0L), Quantity.ofUnits(0L)),
             0L,
             0L,
-            1L);
+            1L,
+            repeat('3'));
     SxbHostSnapshotHostMarketLaneViewV1T lane = new SxbHostSnapshotHostMarketLaneViewV1T();
     lane.setInstrumentId(open.instrumentId());
     lane.setInstrumentStatus("ACTIVE");
@@ -212,6 +215,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
     view.setParticipantLiquidityInputId(value.participantLiquidityInputId());
     view.setParticipantLiquidityInputHash(value.participantLiquidityInputHash());
     view.setStateVersion(value.stateVersion());
+    view.setSnapshotHash(value.snapshotHash());
     return view;
   }
 
@@ -241,6 +245,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
     view.setTickCursor(value.tickCursor());
     view.setLastCommittedFillSeq(value.lastCommittedFillSeq());
     view.setStateVersion(value.stateVersion());
+    view.setLiquidityDayStateHash(value.liquidityDayStateHash());
     return view;
   }
 
@@ -259,6 +264,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
     view.setLastFillSeq(value.lastFillSeq());
     view.setMathAlgorithmVersion(value.mathAlgorithmVersion());
     view.setStateVersion(value.stateVersion());
+    view.setImpactStateHash(value.impactStateHash());
     return view;
   }
 

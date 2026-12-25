@@ -460,8 +460,10 @@ OP_NAMES.update(
         112: "RETIRED_LEDGER_SNAPSHOT",
         150: "PROJECT_SESSION_PRESENTER",
         153: "PROJECT_COMPANY_NEWS_ARCHIVE",
-        154: "RESERVED_154",
+        154: "PROJECT_MARKET_ORDER_RISK",
         155: "PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS",
+        156: "RESERVED_156",
+        157: "NORMALIZE_MERGED_SETTINGS_JSON",
     }
 )
 
@@ -672,8 +674,22 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     151: (record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndRequest"), record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndResponse")),
     152: (record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationRequest"), record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationResponse")),
     153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
-    154: (record_descriptor("live_runtime_handle.rs", "EmptyTypedRequest"), record_descriptor("live_runtime_handle.rs", "EmptyTypedResult")),
+    154: (record_descriptor("live_runtime_market_order_risk.rs", "Request"), record_descriptor("live_runtime_market_order_risk.rs", "Response")),
     155: (record_descriptor("live_runtime_company_economy_equity_closure.rs", "Request"), record_descriptor("live_runtime_company_economy_equity_closure.rs", "Response")),
+    156: (manual_descriptor(""), manual_descriptor("")),
+    157: (
+        manual_descriptor("merged_settings_json: string;"),
+        manual_descriptor(
+            "schema_version: uint;\n"
+            "  status: string;\n"
+            "  diagnostic_code: string;\n"
+            "  settings: SxbMergedPlayerSettingsInputV1;\n"
+            "  campaign_start_valid: bool;\n"
+            "  campaign_start_diagnostic_code: string;\n"
+            "  has_wallet_extend_credit_limit: bool;\n"
+            "  wallet_extend_credit_limit: bool;"
+        ),
+    ),
 }
 
 # These are filled in as the schema generator discovers actual tagged request/result shapes.

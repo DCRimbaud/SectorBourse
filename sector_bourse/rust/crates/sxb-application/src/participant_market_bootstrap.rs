@@ -41,6 +41,7 @@ use crate::public_market_signal_interpreter::{
     PublicMarketSignalInputV1, PublicMarketSignalInterpreterErrorV1,
 };
 use crate::public_market_signal_sources::PublicMarketSignalKindV1;
+use std::collections::{BTreeMap, BTreeSet};
 use sxb_market::{
     ConflictAdaptationStateV1, DataQuality as MarketDataQuality, ParticipantFlowPolicyV1,
     ParticipantFlowStateV1, ParticipantLiquidityInput as MarketParticipantLiquidityInput,
@@ -55,6 +56,9 @@ use sxb_types::{
 
 const MAX_SIGNAL_EXPIRY_DAYS: i64 = 30;
 const COVERED_CLASSES: [&str; 3] = ["RETAIL", "INSTITUTION", "FACTION_FUND"];
+const MARKET_CONDITION_SOURCE_PREFIX: &str = "sxb.condition.";
+const MARKET_CONDITION_RECOVERY_SUFFIX: &str = ".recovery";
+const RECOVERY_SIGNAL_EXPIRES_AFTER_DAYS: i32 = 5;
 
 /// 单个公开市场信号的完整不可变事实。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -290,11 +294,11 @@ pub fn bootstrap_participant_market_day(
         }
     }
     validate_nested_inputs(request)?;
+    let effective_batch = merge_participant_source_signals(request)?;
 
     let policy =
         default_participant_flow_policy().map_err(ParticipantMarketBootstrapErrorV1::FlowPolicy)?;
-    let source_signals = request
-        .signal_batch
+    let source_signals = effective_batch
         .as_ref()
         .map_or(&[][..], |batch| batch.signals.as_slice());
     let previous_signals = request
@@ -528,6 +532,160 @@ pub fn bootstrap_participant_market_day(
         context_hash,
         participant_context,
     })
+}
+
+fn merge_participant_source_signals(
+    request: &ParticipantMarketBootstrapFactV1,
+) -> Result<Option<ParticipantPublicSignalBatchFactV1>, ParticipantMarketBootstrapErrorV1> {
+    if request.day_id < 0 {
+        return Err(ParticipantMarketBootstrapErrorV1::Request);
+    }
+    let mut previous_by_source = BTreeMap::new();
+    if let Some(previous_context) = &request.previous_context {
+        for signal in &previous_context.source_signals {
+            if active_on_day(signal, request.day_id)? {
+                previous_by_source.insert(signal.source_id.clone(), signal.clone());
+            }
+        }
+    }
+    let mut current_by_source = BTreeMap::new();
+    if let Some(batch) = &request.signal_batch {
+        for signal in &batch.signals {
+            if active_on_day(signal, request.day_id)? {
+                current_by_source.insert(signal.source_id.clone(), signal.clone());
+            }
+        }
+    }
+    let mut current_condition_sources = BTreeSet::new();
+    for source_id in current_by_source.keys() {
+        if is_market_condition_source(source_id) && !is_market_condition_recovery(source_id) {
+            current_condition_sources.insert(source_id.clone());
+        }
+    }
+    let mut merged = BTreeMap::new();
+    for (source_id, signal) in &previous_by_source {
+        if is_market_condition_source(source_id) {
+            if is_market_condition_recovery(source_id) {
+                if !current_condition_sources.contains(base_market_condition_source(source_id)) {
+                    merged.insert(source_id.clone(), signal.clone());
+                }
+            } else if current_condition_sources.contains(source_id) {
+                merged.insert(source_id.clone(), signal.clone());
+            }
+        } else {
+            merged.insert(source_id.clone(), signal.clone());
+        }
+    }
+    for (source_id, signal) in current_by_source {
+        merged.insert(source_id, signal);
+    }
+    for (source_id, previous) in &previous_by_source {
+        if is_market_condition_source(source_id)
+            && !is_market_condition_recovery(source_id)
+            && !current_condition_sources.contains(source_id)
+        {
+            let recovery_source = recovery_source_id(source_id);
+            if let std::collections::btree_map::Entry::Vacant(entry) = merged.entry(recovery_source)
+            {
+                entry.insert(recovery_signal(previous, request.day_id)?);
+            }
+        }
+    }
+    if merged.is_empty() {
+        return Ok(None);
+    }
+    let mut signals = merged.into_values().collect::<Vec<_>>();
+    signals.sort_by(|left, right| left.source_hash.cmp(&right.source_hash));
+    if signals
+        .windows(2)
+        .any(|pair| pair[0].source_hash == pair[1].source_hash)
+    {
+        return Err(ParticipantMarketBootstrapErrorV1::SignalBatch);
+    }
+    let source_hashes = signals
+        .iter()
+        .map(|signal| signal.source_hash.as_str())
+        .collect::<Vec<_>>();
+    let batch_hash = public_signal_batch_hash(&request.instrument_id, &source_hashes)
+        .map_err(|_| ParticipantMarketBootstrapErrorV1::Hash)?;
+    Ok(Some(ParticipantPublicSignalBatchFactV1 {
+        instrument_id: request.instrument_id.clone(),
+        batch_hash,
+        signals,
+    }))
+}
+
+fn active_on_day(
+    signal: &ParticipantPublicSignalFactV1,
+    day_id: i64,
+) -> Result<bool, ParticipantMarketBootstrapErrorV1> {
+    if day_id < 0 || signal.source_day < 0 || signal.expires_after_days < 0 {
+        return Err(ParticipantMarketBootstrapErrorV1::SignalBatch);
+    }
+    if day_id < signal.source_day {
+        return Ok(false);
+    }
+    let elapsed = day_id
+        .checked_sub(signal.source_day)
+        .ok_or(ParticipantMarketBootstrapErrorV1::SignalBatch)?;
+    Ok(elapsed <= i64::from(signal.expires_after_days))
+}
+
+fn is_market_condition_source(source_id: &str) -> bool {
+    source_id.starts_with(MARKET_CONDITION_SOURCE_PREFIX)
+}
+
+fn is_market_condition_recovery(source_id: &str) -> bool {
+    source_id.ends_with(MARKET_CONDITION_RECOVERY_SUFFIX)
+}
+
+fn base_market_condition_source(source_id: &str) -> &str {
+    source_id
+        .strip_suffix(MARKET_CONDITION_RECOVERY_SUFFIX)
+        .unwrap_or(source_id)
+}
+
+fn recovery_source_id(source_id: &str) -> String {
+    format!("{source_id}{MARKET_CONDITION_RECOVERY_SUFFIX}")
+}
+
+fn recovery_signal(
+    previous: &ParticipantPublicSignalFactV1,
+    day_id: i64,
+) -> Result<ParticipantPublicSignalFactV1, ParticipantMarketBootstrapErrorV1> {
+    let source_id = recovery_source_id(&previous.source_id);
+    if !valid_stable_id(&source_id) {
+        return Err(ParticipantMarketBootstrapErrorV1::SignalBatch);
+    }
+    let pressure_delta_bps = previous
+        .pressure_delta_bps
+        .checked_neg()
+        .ok_or(ParticipantMarketBootstrapErrorV1::SignalBatch)?
+        .clamp(-RATE_BPS_MAX_MINOR_UNITS, RATE_BPS_MAX_MINOR_UNITS);
+    let mut signal = ParticipantPublicSignalFactV1 {
+        kind: PublicMarketSignalKindV1::MarketRecovery,
+        source_id,
+        source_day: day_id,
+        market_id: previous.market_id.clone(),
+        faction_id: previous.faction_id.clone(),
+        related_commodity_id: previous.related_commodity_id.clone(),
+        attention_delta_ppm: previous.attention_delta_ppm,
+        pressure_delta_bps,
+        faction_activation_ppm: 0,
+        liquidity_reduction_ppm: 0,
+        source_weight_ppm: previous.source_weight_ppm,
+        capacity_loss_ppm: None,
+        output_loss_ppm: None,
+        route_disruption_ppm: None,
+        market_access_loss_ppm: None,
+        expected_damage_bps: None,
+        war_intensity_ppm: None,
+        expires_after_days: RECOVERY_SIGNAL_EXPIRES_AFTER_DAYS,
+        source_hash: String::new(),
+    };
+    signal.source_hash = public_signal_hash(&signal_hash_fields(&signal))
+        .map_err(|_| ParticipantMarketBootstrapErrorV1::Hash)?;
+    Ok(signal)
 }
 
 fn build_participant_market_context(
@@ -1186,7 +1344,7 @@ mod tests {
     ) -> ParticipantMarketBootstrapPreviousContextFactV1 {
         ParticipantMarketBootstrapPreviousContextFactV1 {
             open_instrument_id: "equity:a".to_owned(),
-            open_day_id: 10,
+            open_day_id: result.conflict_state.day_id,
             generation_id: "0000000001".to_owned(),
             instrument_state_version: result.plan.instrument_state_version,
             context_hash: result.context_hash.clone(),
@@ -1615,17 +1773,102 @@ mod tests {
         let mut refreshed_positive = positive.clone();
         refreshed_positive.source_day = 11;
         let refreshed_positive = reseal(refreshed_positive);
-        let mut next = request(Some(batch(vec![
-            negative,
-            repeated,
-            positive,
-            refreshed_positive,
-        ])));
+        let mut next = request(Some(batch(vec![repeated, refreshed_positive])));
         next.day_id = 11;
         next.previous_context = Some(previous(&first));
         let second = bootstrap_participant_market_day(&next).expect("next conflicting day");
-        assert_eq!(4, second.source_signals.len());
+        assert_eq!(2, second.source_signals.len());
+        assert!(second
+            .source_signals
+            .iter()
+            .all(|signal| signal.source_day == 11));
         assert_eq!(1, second.conflict_state.applied_damage_source_hashes.len());
+    }
+
+    #[test]
+    fn merge_retains_previous_signal_while_current_api_returns_empty() {
+        let mut previous_signal = signal("source-old", 10, -1_000_000);
+        previous_signal.expires_after_days = 5;
+        let previous_signal = reseal(previous_signal);
+        let first = bootstrap_participant_market_day(&request(Some(batch(vec![previous_signal]))))
+            .expect("first");
+        for (day, expected_len) in [(11, 1), (15, 1), (16, 0)] {
+            let mut next = request(None);
+            next.day_id = day;
+            next.previous_context = Some(previous(&first));
+            let result = bootstrap_participant_market_day(&next).expect("next day");
+            assert_eq!(expected_len, result.source_signals.len(), "day {day}");
+        }
+    }
+
+    #[test]
+    fn merge_refreshes_same_stable_source_with_current_day_payload() {
+        let mut old_signal = signal("source-stable", 10, -1_000_000);
+        old_signal.expires_after_days = 5;
+        let old_signal = reseal(old_signal);
+        let first = bootstrap_participant_market_day(&request(Some(batch(vec![old_signal]))))
+            .expect("first");
+        let mut refreshed = signal("source-stable", 11, -3_000_000);
+        refreshed.expires_after_days = 3;
+        let refreshed = reseal(refreshed);
+        let mut next = request(Some(batch(vec![refreshed])));
+        next.day_id = 11;
+        next.previous_context = Some(previous(&first));
+        let second = bootstrap_participant_market_day(&next).expect("second");
+        assert_eq!(1, second.source_signals.len());
+        assert_eq!(11, second.source_signals[0].source_day);
+        assert_eq!(-3_000_000, second.source_signals[0].pressure_delta_bps);
+        assert!(second.event.is_some());
+    }
+
+    #[test]
+    fn merge_emits_one_recovery_signal_for_disappeared_condition_and_drops_it_on_return() {
+        let mut condition = signal("sxb.condition.source-a", 10, -1_000_000);
+        condition.kind = PublicMarketSignalKindV1::MarketStress;
+        condition.expires_after_days = 5;
+        let condition = reseal(condition);
+        let first =
+            bootstrap_participant_market_day(&request(Some(batch(vec![condition.clone()]))))
+                .expect("condition");
+
+        let mut next = request(None);
+        next.day_id = 11;
+        next.previous_context = Some(previous(&first));
+        let recovered = bootstrap_participant_market_day(&next).expect("recovered");
+        assert_eq!(1, recovered.source_signals.len());
+        assert_eq!(
+            PublicMarketSignalKindV1::MarketRecovery,
+            recovered.source_signals[0].kind
+        );
+        assert!(recovered.source_signals[0].source_id.ends_with(".recovery"));
+        assert!(recovered.source_signals[0].source_id.len() <= 96);
+        assert_eq!(1_000_000, recovered.source_signals[0].pressure_delta_bps);
+        assert_eq!(11, recovered.source_signals[0].source_day);
+
+        let mut same_recovery = request(None);
+        same_recovery.day_id = 12;
+        same_recovery.previous_context = Some(previous(&recovered));
+        let still = bootstrap_participant_market_day(&same_recovery).expect("still recovered");
+        assert_eq!(1, still.source_signals.len());
+        assert_eq!(
+            recovered.source_signals[0].source_id,
+            still.source_signals[0].source_id
+        );
+        assert_eq!(11, still.source_signals[0].source_day);
+
+        let mut reappeared = condition;
+        reappeared.source_day = 12;
+        let reappeared = reseal(reappeared);
+        let mut returned = request(Some(batch(vec![reappeared])));
+        returned.day_id = 12;
+        returned.previous_context = Some(previous(&recovered));
+        let restored = bootstrap_participant_market_day(&returned).expect("restored");
+        assert_eq!(1, restored.source_signals.len());
+        assert_eq!(
+            "sxb.condition.source-a",
+            restored.source_signals[0].source_id
+        );
+        assert!(!restored.source_signals[0].source_id.ends_with(".recovery"));
     }
 
     #[test]

@@ -1,10 +1,11 @@
-// 股票风险快照：聚合输入、策略、风险结果和标价证据。
-// 估值、保证金和状态必须使用同一策略与时点；哈希覆盖完整闭包，任何缺失证据都显式不可用。
+/*
+ * 职责：承载 Rust 风险评估输出的封闭账户风险快照 DTO。
+ * 边界：Java 只保存 Rust 已闭合的合计、状态、持仓顺序与动作标志，不重新聚合或推导状态。
+ */
 package org.sectorbourse.contracts.risk;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
@@ -13,17 +14,9 @@ import org.sectorbourse.contracts.ledger.Money;
 /**
  * 一次股票风险评估的封闭结果。
  *
- * <p>构造器会拒绝任何与其明细行无法闭合的合计集合。这 使快照可安全用于 UI、清算规划、持久化证据和确定性 重放，而不是允许调用方发布半计算的账户数值。
+ * <p>合计、状态、持仓顺序与动作标志由 Rust 风险评估输出；Java 只保留不可变副本，供 UI、清算规划、持久化证据和确定性重放读取。
  */
 public final class StockRiskSnapshotV1 {
-  private static final Comparator<StockRiskPositionValuationV1> POSITION_ORDER =
-      new Comparator<StockRiskPositionValuationV1>() {
-        @Override
-        public int compare(StockRiskPositionValuationV1 left, StockRiskPositionValuationV1 right) {
-          return left.instrumentId().compareTo(right.instrumentId());
-        }
-      };
-
   private final String accountId;
   private final StockRiskPolicyV1 policy;
   private final long asOfTick;
@@ -52,9 +45,11 @@ public final class StockRiskSnapshotV1 {
   private final OptionalLong marginRatioPpm;
   private final StockRiskStatusV1 status;
   private final List<StockRiskPositionValuationV1> positions;
+  private final boolean canOpenRisk;
+  private final boolean requiresLiquidation;
 
   /**
-   * 创建一个封闭的风险快照。
+   * 承载 Rust 已投影的风险快照字段。
    *
    * @param accountId 稳定的账户标识
    * @param policy 风险策略
@@ -81,7 +76,6 @@ public final class StockRiskSnapshotV1 {
    * @param marginRatioPpm 可选的向下取整保证金比率
    * @param status 派生的风险状态
    * @param positions 逐持仓估值
-   * @throws IllegalArgumentException 如果各字段无法精确闭合
    */
   public StockRiskSnapshotV1(
       String accountId,
@@ -111,123 +105,47 @@ public final class StockRiskSnapshotV1 {
       Money riskBuffer,
       OptionalLong marginRatioPpm,
       StockRiskStatusV1 status,
-      List<StockRiskPositionValuationV1> positions) {
-    this.accountId = StockRiskContractText.requireIdentifier(accountId, "accountId", 64);
+      List<StockRiskPositionValuationV1> positions,
+      boolean canOpenRisk,
+      boolean requiresLiquidation) {
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
     this.policy = Objects.requireNonNull(policy, "policy");
-    if (asOfTick < 0L) {
-      throw new IllegalArgumentException("asOfTick must be non-negative");
-    }
     this.asOfTick = asOfTick;
-    this.cash = nonNegative(cash, "cash");
-    this.cashFree = nonNegative(cashFree, "cashFree");
-    this.cashReservedOrder = nonNegative(cashReservedOrder, "cashReservedOrder");
-    this.cashRestrictedShort = nonNegative(cashRestrictedShort, "cashRestrictedShort");
-    this.cashSettlementHoldback = nonNegative(cashSettlementHoldback, "cashSettlementHoldback");
-    this.cashPayableReserve = nonNegative(cashPayableReserve, "cashPayableReserve");
-    this.loan = nonNegative(loan, "loan");
-    this.debt = nonNegative(debt, "debt");
-    this.payable = nonNegative(payable, "payable");
-    this.longRiskValue = nonNegative(longRiskValue, "longRiskValue");
-    this.shortRiskValue = nonNegative(shortRiskValue, "shortRiskValue");
-    this.grossExposure = nonNegative(grossExposure, "grossExposure");
+    this.cash = Objects.requireNonNull(cash, "cash");
+    this.cashFree = Objects.requireNonNull(cashFree, "cashFree");
+    this.cashReservedOrder = Objects.requireNonNull(cashReservedOrder, "cashReservedOrder");
+    this.cashRestrictedShort = Objects.requireNonNull(cashRestrictedShort, "cashRestrictedShort");
+    this.cashSettlementHoldback =
+        Objects.requireNonNull(cashSettlementHoldback, "cashSettlementHoldback");
+    this.cashPayableReserve = Objects.requireNonNull(cashPayableReserve, "cashPayableReserve");
+    this.loan = Objects.requireNonNull(loan, "loan");
+    this.debt = Objects.requireNonNull(debt, "debt");
+    this.payable = Objects.requireNonNull(payable, "payable");
+    this.longRiskValue = Objects.requireNonNull(longRiskValue, "longRiskValue");
+    this.shortRiskValue = Objects.requireNonNull(shortRiskValue, "shortRiskValue");
+    this.grossExposure = Objects.requireNonNull(grossExposure, "grossExposure");
     this.netExposure = Objects.requireNonNull(netExposure, "netExposure");
     this.marginEquity = Objects.requireNonNull(marginEquity, "marginEquity");
-    this.initialMargin = nonNegative(initialMargin, "initialMargin");
-    this.maintenanceMargin = nonNegative(maintenanceMargin, "maintenanceMargin");
-    this.warningMargin = nonNegative(warningMargin, "warningMargin");
-    this.liquidationMargin = nonNegative(liquidationMargin, "liquidationMargin");
+    this.initialMargin = Objects.requireNonNull(initialMargin, "initialMargin");
+    this.maintenanceMargin = Objects.requireNonNull(maintenanceMargin, "maintenanceMargin");
+    this.warningMargin = Objects.requireNonNull(warningMargin, "warningMargin");
+    this.liquidationMargin = Objects.requireNonNull(liquidationMargin, "liquidationMargin");
     this.explicitMarginAmounts = explicitMarginAmounts;
-    if (liquidationMargin.compareTo(maintenanceMargin) > 0
-        || maintenanceMargin.compareTo(warningMargin) > 0) {
-      throw new IllegalArgumentException("margin threshold ordering is invalid");
-    }
-    this.reservedMarginCapacity = nonNegative(reservedMarginCapacity, "reservedMarginCapacity");
+    this.reservedMarginCapacity =
+        Objects.requireNonNull(reservedMarginCapacity, "reservedMarginCapacity");
     this.availableMargin = Objects.requireNonNull(availableMargin, "availableMargin");
     this.riskBuffer = Objects.requireNonNull(riskBuffer, "riskBuffer");
     this.marginRatioPpm = Objects.requireNonNull(marginRatioPpm, "marginRatioPpm");
     this.status = Objects.requireNonNull(status, "status");
     Objects.requireNonNull(positions, "positions");
-
-    // 现金在五个账户桶中被恰好划分一次。保持该等式
-    // 可执行，可防止某个展示桶被遗漏或被重复计数。
-    Money expectedCash =
-        this.cashFree
-            .plus(this.cashReservedOrder)
-            .plus(this.cashRestrictedShort)
-            .plus(this.cashSettlementHoldback)
-            .plus(this.cashPayableReserve);
-    if (!this.cash.equals(expectedCash)) {
-      throw new IllegalArgumentException("cash subaccounts do not close");
-    }
-    // 总敞口是两侧绝对值之和；净敞口保留带符号的方向。
-    if (!this.grossExposure.equals(this.longRiskValue.plus(this.shortRiskValue))
-        || !this.netExposure.equals(this.longRiskValue.minus(this.shortRiskValue))) {
-      throw new IllegalArgumentException("gross or net exposure does not close");
-    }
-    // 多头价值是资产，空头价值和所有融资义务是负债。
-    Money expectedEquity =
-        this.cash
-            .plus(this.longRiskValue)
-            .minus(this.shortRiskValue)
-            .minus(this.loan)
-            .minus(this.debt)
-            .minus(this.payable);
-    if (!this.marginEquity.equals(expectedEquity)) {
-      throw new IllegalArgumentException("margin equity does not close");
-    }
-    // 初始保证金和两个未结订单预留竞争同一权益缓冲。
-    Money expectedAvailable =
-        this.marginEquity
-            .minus(this.initialMargin)
-            .minus(this.reservedMarginCapacity)
-            .minus(this.cashReservedOrder);
-    if (!this.availableMargin.equals(expectedAvailable)) {
-      throw new IllegalArgumentException("available margin does not close");
-    }
-    if (!this.riskBuffer.equals(this.marginEquity.minus(this.maintenanceMargin))) {
-      throw new IllegalArgumentException("risk buffer does not close");
-    }
-
-    // 在校验前复制并排序，使快照拥有不可变、确定性的行顺序。
     List<StockRiskPositionValuationV1> copied =
         new ArrayList<StockRiskPositionValuationV1>(positions.size());
-    Money longSum = Money.zero();
-    Money shortSum = Money.zero();
-    Money initialSum = Money.zero();
-    Money maintenanceSum = Money.zero();
-    Money warningSum = Money.zero();
-    Money liquidationSum = Money.zero();
     for (StockRiskPositionValuationV1 position : positions) {
       copied.add(Objects.requireNonNull(position, "position"));
-      if (position.isLong()) {
-        longSum = longSum.plus(position.riskNotional());
-      } else {
-        shortSum = shortSum.plus(position.riskNotional());
-      }
-      initialSum = initialSum.plus(position.initialMargin());
-      maintenanceSum = maintenanceSum.plus(position.maintenanceMargin());
-      warningSum = warningSum.plus(position.warningMargin());
-      liquidationSum = liquidationSum.plus(position.liquidationMargin());
     }
-    Collections.sort(copied, POSITION_ORDER);
-    // 每个标的一行，镜像输入契约并保持合计证据可审计。
-    for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).instrumentId().equals(copied.get(index).instrumentId())) {
-        throw new IllegalArgumentException("risk positions must have unique instruments");
-      }
-    }
-    if (!longSum.equals(this.longRiskValue)
-        || !shortSum.equals(this.shortRiskValue)
-        || !initialSum.equals(this.initialMargin)
-        || !maintenanceSum.equals(this.maintenanceMargin)
-        || !warningSum.equals(this.warningMargin)
-        || !liquidationSum.equals(this.liquidationMargin)) {
-      throw new IllegalArgumentException("position valuation totals do not close");
-    }
-    // 状态是派生数据。应从封闭合计重新计算，而不是接受
-    // 调用方提供的可能与保证金比率不一致的标签。
-    validateStatus();
     this.positions = Collections.unmodifiableList(copied);
+    this.canOpenRisk = canOpenRisk;
+    this.requiresLiquidation = requiresLiquidation;
   }
 
   /**
@@ -479,8 +397,7 @@ public final class StockRiskSnapshotV1 {
    * @return 当状态和可用保证金允许新风险时为 {@code true}
    */
   public boolean canOpenRisk() {
-    return (status == StockRiskStatusV1.NO_EXPOSURE || status == StockRiskStatusV1.HEALTHY)
-        && !availableMargin.isNegative();
+    return canOpenRisk;
   }
 
   /**
@@ -489,7 +406,7 @@ public final class StockRiskSnapshotV1 {
    * @return 清算状态时为 {@code true}
    */
   public boolean requiresLiquidation() {
-    return status == StockRiskStatusV1.LIQUIDATION_REQUIRED;
+    return requiresLiquidation;
   }
 
   /**
@@ -499,51 +416,5 @@ public final class StockRiskSnapshotV1 {
    */
   public List<StockRiskPositionValuationV1> positions() {
     return Collections.unmodifiableList(new ArrayList<StockRiskPositionValuationV1>(positions));
-  }
-
-  private void validateStatus() {
-    boolean noExposure = grossExposure.isZero();
-    if (noExposure) {
-      if (status != StockRiskStatusV1.NO_EXPOSURE || marginRatioPpm.isPresent()) {
-        throw new IllegalArgumentException("no-exposure status requires empty margin ratio");
-      }
-      return;
-    }
-    if (!marginRatioPpm.isPresent()) {
-      throw new IllegalArgumentException("exposed snapshot requires margin ratio");
-    }
-    StockRiskStatusV1 expected;
-    if (!marginEquity.isPositive()) {
-      expected = StockRiskStatusV1.LIQUIDATION_REQUIRED;
-    } else if (explicitMarginAmounts) {
-      expected =
-          marginEquity.compareTo(warningMargin) > 0
-              ? StockRiskStatusV1.HEALTHY
-              : marginEquity.compareTo(maintenanceMargin) > 0
-                  ? StockRiskStatusV1.WARNING
-                  : marginEquity.compareTo(liquidationMargin) > 0
-                      ? StockRiskStatusV1.MARGIN_CALL
-                      : StockRiskStatusV1.LIQUIDATION_REQUIRED;
-    } else {
-      expected =
-          marginRatioPpm.getAsLong() > policy.warningMarginRate().ppm()
-              ? StockRiskStatusV1.HEALTHY
-              : marginRatioPpm.getAsLong() > policy.maintenanceMarginRate().ppm()
-                  ? StockRiskStatusV1.WARNING
-                  : marginRatioPpm.getAsLong() > policy.liquidationMarginRate().ppm()
-                      ? StockRiskStatusV1.MARGIN_CALL
-                      : StockRiskStatusV1.LIQUIDATION_REQUIRED;
-    }
-    if (status != expected) {
-      throw new IllegalArgumentException("risk status does not match margin ratio");
-    }
-  }
-
-  private static Money nonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 }

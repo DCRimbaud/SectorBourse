@@ -1,10 +1,12 @@
-// 不可变的有符号基点利率值对象，一个基点等于 RAW_PER_BPS=10000 个原始单位。
-// 通过 ofMinorUnits 校验范围 [MIN_MINOR_UNITS, MAX_MINOR_UNITS]，越界抛出 IllegalArgumentException。
-// RATIO_DENOMINATOR=100000000 为按基点原始比率计算时的固定分母。
+/*
+ * 职责：承载有符号基点利率原始值 DTO，并把完整 bps 换算委托给 Rust ABI154。
+ * 边界：Java 只保存与比较原始值；范围、缩放和舍入均由 Rust 单源负责。
+ */
 
 package org.sectorbourse.contracts.market;
 
 import java.util.Objects;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /**
  * 由规范原始单位表示的不可变有符号基点利率。
@@ -24,41 +26,43 @@ public final class RateBps implements Comparable<RateBps> {
   /** 最大的规范有符号基点原始值。 */
   public static final long MAX_MINOR_UNITS = 100000000L;
 
-  /** 已校验的规范基点原始值。 */
+  /** 规范基点原始值。 */
   private final long minorUnits;
 
-  /** 创建一个经过校验的基点利率。 */
+  /** 保存基点原始值。 */
   private RateBps(long minorUnits) {
     this.minorUnits = minorUnits;
   }
 
   /**
-   * 从规范原始单位创建基点利率。
+   * 承载规范原始单位基点利率。
    *
-   * @param minorUnits 范围在 {@code [MIN_MINOR_UNITS, MAX_MINOR_UNITS]} 内的有符号原始单位
-   * @return 不可变的已校验基点利率
-   * @throws IllegalArgumentException 如果 {@code minorUnits} 超出支持的范围
+   * @param minorUnits 有符号原始单位
+   * @return 不可变的基点利率 DTO
    */
   public static RateBps ofMinorUnits(long minorUnits) {
-    if (minorUnits < MIN_MINOR_UNITS || minorUnits > MAX_MINOR_UNITS) {
-      throw new IllegalArgumentException("rate bps minor units are outside the supported range");
-    }
     return new RateBps(minorUnits);
   }
 
   /**
-   * 从完整基点数量创建利率。
+   * 将完整基点数量交给 Rust ABI154 换算为规范原始单位。
    *
    * @param bps 完整基点数量
    * @return 对应原始单位的不可变利率
-   * @throws ArithmeticException 基点数量与转换常量溢出时
+   * @throws IllegalArgumentException 如果 Rust 合同边界拒绝参数
    */
   public static RateBps ofBps(long bps) {
-    return ofMinorUnits(Math.multiplyExact(bps, RAW_PER_BPS));
+    SxbOp154ProjectMarketOrderRiskResultV1T result =
+        MarketOrderRiskTransportV1.project(
+            MarketOrderRiskTransportV1.request("PROJECT_RATE_BPS_FROM_BPS", bps));
+    if (!result.getHasRateBpsMinorUnits()) {
+      throw new IllegalStateException("rate bps projection is incomplete");
+    }
+    return ofMinorUnits(result.getRateBpsMinorUnits());
   }
 
   /**
-   * 返回已校验的规范基点原始值。
+   * 返回规范基点原始值。
    *
    * @return 有符号的原始基点值
    */

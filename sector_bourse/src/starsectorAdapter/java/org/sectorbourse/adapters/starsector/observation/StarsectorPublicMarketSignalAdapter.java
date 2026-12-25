@@ -608,17 +608,7 @@ public final class StarsectorPublicMarketSignalAdapter {
       }
       signals.add(mapSignal(signal));
     }
-    PublicMarketSignalBatchV1 batch;
-    try {
-      batch = new PublicMarketSignalBatchV1(instrumentId, signals);
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException(
-          "public market signal source batch violates DTO contract", failure);
-    }
-    if (!batchHash.equals(batch.batchHash())) {
-      throw new IllegalStateException("public market signal source batch hash mismatch");
-    }
-    return batch;
+    return PublicMarketSignalBatchV1.fromRustProjection(instrumentId, signals, batchHash);
   }
 
   private static PublicMarketSignalV1 mapSignal(SxbPublicMarketSignalSourcesSignalViewV1T source) {
@@ -640,39 +630,35 @@ public final class StarsectorPublicMarketSignalAdapter {
       throw new IllegalStateException("public market signal source kind is unsupported", failure);
     }
     String sourceHash = requireSha256(source.getSourceHash(), "sourceHash");
-    PublicMarketSignalV1 signal;
     try {
-      signal =
-          PublicMarketSignalV1.create(
-              MarketSchemaVersions.SCHEMA_VERSION,
-              MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-              kind,
-              requireText(source.getSourceId(), "sourceId"),
-              source.getSourceDay(),
-              requireText(source.getMarketId(), "marketId"),
-              requireText(source.getFactionId(), "factionId"),
-              Optional.ofNullable(source.getRelatedCommodityId())
-                  .map(value -> requireText(value, "relatedCommodityId")),
-              RatePpm.ofPpm(source.getAttentionDeltaPpm()),
-              RateBps.ofMinorUnits(source.getPressureDeltaBps()),
-              RatePpm.ofUnitInterval(source.getFactionActivationPpm()),
-              RatePpm.ofUnitInterval(source.getLiquidityReductionPpm()),
-              RatePpm.ofUnitInterval(source.getSourceWeightPpm()),
-              Optional.<RatePpm>empty(),
-              Optional.<RatePpm>empty(),
-              Optional.<RatePpm>empty(),
-              Optional.<RatePpm>empty(),
-              Optional.<RateBps>empty(),
-              Optional.<RatePpm>empty(),
-              source.getExpiresAfterDays());
+      return PublicMarketSignalV1.fromRustProjection(
+          MarketSchemaVersions.SCHEMA_VERSION,
+          MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
+          kind,
+          requireText(source.getSourceId(), "sourceId"),
+          source.getSourceDay(),
+          requireText(source.getMarketId(), "marketId"),
+          requireText(source.getFactionId(), "factionId"),
+          Optional.ofNullable(source.getRelatedCommodityId())
+              .map(value -> requireText(value, "relatedCommodityId")),
+          RatePpm.ofPpm(source.getAttentionDeltaPpm()),
+          RateBps.ofMinorUnits(source.getPressureDeltaBps()),
+          RatePpm.ofUnitInterval(source.getFactionActivationPpm()),
+          RatePpm.ofUnitInterval(source.getLiquidityReductionPpm()),
+          RatePpm.ofUnitInterval(source.getSourceWeightPpm()),
+          Optional.<RatePpm>empty(),
+          Optional.<RatePpm>empty(),
+          Optional.<RatePpm>empty(),
+          Optional.<RatePpm>empty(),
+          Optional.<RateBps>empty(),
+          Optional.<RatePpm>empty(),
+          source.getExpiresAfterDays(),
+          RateBps.ofMinorUnits(source.getEffectivePressureDeltaBps()),
+          sourceHash);
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException(
           "public market signal source signal violates DTO contract", failure);
     }
-    if (!sourceHash.equals(signal.sourceHash())) {
-      throw new IllegalStateException("public market signal source signal hash mismatch");
-    }
-    return signal;
   }
 
   private static void setNullable(

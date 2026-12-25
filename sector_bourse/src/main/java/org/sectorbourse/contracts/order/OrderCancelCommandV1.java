@@ -1,7 +1,7 @@
-// 乐观取消或 DAY 到期命令，目标状态仅允许 CANCELLED 与 EXPIRED，构造时强制校验。
-// 关键输入：账户/订单标识、严格为正的预期订单版本、原因码、非负 tick、十位数字保存代次、幂等键。
-// 不变量：不触发清算或直接账户变更；globalSequenceNo 为零表示按屏障顺序分配。
-// 校验失败抛出 IllegalArgumentException 或 NullPointerException。
+/*
+ * 职责：承载乐观取消或 DAY 到期命令的不可变客户端输入 DTO。
+ * 边界：Java 只保存字段；目标状态、版本、标识与序列规则由 Rust 命令边界校验。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -42,7 +42,7 @@ public final class OrderCancelCommandV1 {
   private final long globalSequenceNo;
 
   /**
-   * 创建一个经过校验的终态取消命令。
+   * 承载终态取消命令字段。
    *
    * @param accountId 稳定的账户标识
    * @param orderId 稳定的订单标识
@@ -53,7 +53,6 @@ public final class OrderCancelCommandV1 {
    * @param generationId 十位数字的代次
    * @param idempotencyKey 稳定的命令幂等键
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果状态、版本、tick 或标识无效
    */
   public OrderCancelCommandV1(
       String accountId,
@@ -88,7 +87,6 @@ public final class OrderCancelCommandV1 {
    * @param generationId 十位数字的代次
    * @param idempotencyKey 稳定的命令幂等键
    * @param globalSequenceNo 预期的统一序列，零表示按顺序分配
-   * @throws IllegalArgumentException 如果状态、版本、tick 或标识无效
    */
   public OrderCancelCommandV1(
       String accountId,
@@ -100,27 +98,14 @@ public final class OrderCancelCommandV1 {
       GenerationId generationId,
       String idempotencyKey,
       long globalSequenceNo) {
-    this.accountId = OrderContractText.requireIdentifier(accountId, "accountId", 64);
-    this.orderId = OrderContractText.requireIdentifier(orderId, "orderId", 128);
-    if (expectedVersion <= 0L) {
-      throw new IllegalArgumentException("expectedVersion must be strictly positive");
-    }
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
     this.expectedVersion = expectedVersion;
     this.targetStatus = Objects.requireNonNull(targetStatus, "targetStatus");
-    if (targetStatus != OrderStatus.CANCELLED && targetStatus != OrderStatus.EXPIRED) {
-      throw new IllegalArgumentException("cancel targetStatus must be CANCELLED or EXPIRED");
-    }
     this.reasonCode = Objects.requireNonNull(reasonCode, "reasonCode");
-    if (tick < 0L) {
-      throw new IllegalArgumentException("tick must be non-negative");
-    }
     this.tick = tick;
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    this.idempotencyKey =
-        OrderContractText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    if (globalSequenceNo < 0L) {
-      throw new IllegalArgumentException("globalSequenceNo must be non-negative");
-    }
+    this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
     this.globalSequenceNo = globalSequenceNo;
   }
 

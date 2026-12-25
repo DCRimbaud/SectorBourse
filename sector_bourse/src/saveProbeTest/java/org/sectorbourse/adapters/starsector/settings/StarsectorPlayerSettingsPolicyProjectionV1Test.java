@@ -17,8 +17,11 @@ import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbMarketRuntimePolicyResultV1T;
+import sxb.protocol.SxbMarketSettingsInputV1T;
+import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyRequestV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyResultV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 import sxb.protocol.SxbPlayerSettingsEnvelopeResultV1T;
 import sxb.protocol.SxbPlayerSettingsOperationV1;
 import sxb.protocol.SxbPlayerSettingsResultUnion;
@@ -38,7 +41,8 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
                   SxbPlayerSettingsResultUnion.SxbMarketRuntimePolicyResultV1,
                   marketRuntime(),
                   new String[] {"SETTING_WARNING"});
-            });
+            },
+            normalizerWithMarket(12L, 4L, 50L));
 
     StarsectorPlayerSettingsPolicyProjectionV1.MarketRuntimePolicyV1 result =
         projection.resolveMarketRuntime(
@@ -75,7 +79,8 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
               value.setStockOnlyMode(true);
               return response(
                   SxbPlayerSettingsResultUnion.SxbStockOnlyPolicyResultV1, value, new String[0]);
-            });
+            },
+            emptyNormalizer());
     assertTrue(stockOnly.resolveStockOnlyProductScope("{\"products\":{}}"));
 
     StarsectorPlayerSettingsPolicyProjectionV1 wrongUnion =
@@ -84,7 +89,8 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
                 response(
                     SxbPlayerSettingsResultUnion.SxbStockOnlyPolicyResultV1,
                     new SxbStockOnlyPolicyResultV1T(),
-                    new String[0]));
+                    new String[0]),
+            emptyNormalizer());
     assertThrows(
         IllegalStateException.class, () -> wrongUnion.resolveMarketRuntime("{\"market\":{}}"));
   }
@@ -98,7 +104,8 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
                     LiveOperation.RESOLVE_PLAYER_SETTINGS_POLICY,
                     LiveStatus.RESOLVED,
                     null,
-                    new SxbOp129ResolvePlayerSettingsPolicyResultV1T()));
+                    new SxbOp129ResolvePlayerSettingsPolicyResultV1T()),
+            emptyNormalizer());
     assertThrows(
         IllegalStateException.class, () -> missing.resolveMarketRuntime("{\"market\":{}}"));
 
@@ -110,7 +117,8 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
                 response(
                     SxbPlayerSettingsResultUnion.SxbMarketRuntimePolicyResultV1,
                     invalid,
-                    new String[0]));
+                    new String[0]),
+            normalizerWithMarket(12L, 4L, 50L));
     assertThrows(
         IllegalStateException.class, () -> invalidRange.resolveMarketRuntime("{\"market\":{}}"));
   }
@@ -141,4 +149,39 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
     value.setBoardLotSize(50L);
     return value;
   }
+
+  private static LuaSettingsBridgeNormalizer normalizerWithMarket(
+      long maximumInstrumentCount, long ticksPerDay, long boardLotSize) {
+    SxbMarketSettingsInputV1T market = new SxbMarketSettingsInputV1T();
+    market.setHasMultiInstrumentEnabled(true);
+    market.setMultiInstrumentEnabled(false);
+    market.setHasMaximumInstrumentCount(true);
+    market.setMaximumInstrumentCount(maximumInstrumentCount);
+    market.setHasTicksPerDay(true);
+    market.setTicksPerDay(ticksPerDay);
+    market.setHasBoardLotSize(true);
+    market.setBoardLotSize(boardLotSize);
+    SxbMergedPlayerSettingsInputV1T settings = new SxbMergedPlayerSettingsInputV1T();
+    settings.setMarket(market);
+    return mergedSettings -> normalized(settings);
+  }
+
+  private static LuaSettingsBridgeNormalizer emptyNormalizer() {
+    return mergedSettings -> normalized(new SxbMergedPlayerSettingsInputV1T());
+  }
+
+  private static SxbOp157NormalizeMergedSettingsJsonResultV1T normalized(
+      SxbMergedPlayerSettingsInputV1T settings) {
+    SxbOp157NormalizeMergedSettingsJsonResultV1T result =
+        new SxbOp157NormalizeMergedSettingsJsonResultV1T();
+    result.setSchemaVersion(1L);
+    result.setStatus("NORMALIZED");
+    result.setSettings(settings);
+    result.setCampaignStartValid(true);
+    return result;
+  }
+
+  private interface LuaSettingsBridgeNormalizer
+      extends org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge
+          .MergedSettingsNormalizerV1 {}
 }

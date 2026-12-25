@@ -321,6 +321,8 @@ mod _wire_generated_bindings {
         output.participant_liquidity_input_hash = Some(value_participant_liquidity_input_hash);
         let value_state_version = source.state_version;
         output.state_version = value_state_version;
+        let value_snapshot_hash = source.snapshot_hash.to_owned();
+        output.snapshot_hash = Some(value_snapshot_hash);
         Ok(output)
     }
 
@@ -389,6 +391,8 @@ mod _wire_generated_bindings {
         output.last_committed_fill_seq = value_last_committed_fill_seq;
         let value_state_version = source.state_version;
         output.state_version = value_state_version;
+        let value_liquidity_day_state_hash = source.liquidity_day_state_hash.to_owned();
+        output.liquidity_day_state_hash = Some(value_liquidity_day_state_hash);
         Ok(output)
     }
 
@@ -426,6 +430,8 @@ mod _wire_generated_bindings {
         output.math_algorithm_version = Some(value_math_algorithm_version);
         let value_state_version = source.state_version;
         output.state_version = value_state_version;
+        let value_impact_state_hash = source.impact_state_hash.to_owned();
+        output.impact_state_hash = Some(value_impact_state_hash);
         Ok(output)
     }
 

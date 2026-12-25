@@ -85,8 +85,9 @@ class CompanyEconomyEquityClosureContractTest {
                 + "SxbOp155ProjectCompanyEconomyEquityContractsResultV1T.java");
     String fbs = read("protocol/sxb_protocol.fbs");
 
-    assertTrue(operation.contains("RESERVED_154 = 154"));
+    assertTrue(operation.contains("PROJECT_MARKET_ORDER_RISK = 154"));
     assertTrue(operation.contains("PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS = 155"));
+    assertTrue(operation.contains("RESERVED_156 = 156"));
     assertTrue(bindings.contains("requireResultOp155("));
     assertTrue(request.contains("setCompanyLifecycleSnapshot("));
     assertTrue(request.contains("setEconomyClassificationBatch("));

@@ -75,6 +75,9 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
   public ByteBuffer participantLiquidityInputHashAsByteBuffer() { return __vector_as_bytebuffer(62, 1); }
   public ByteBuffer participantLiquidityInputHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 62, 1); }
   public long stateVersion() { int o = __offset(64); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String snapshotHash() { int o = __offset(66); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer snapshotHashAsByteBuffer() { return __vector_as_bytebuffer(66, 1); }
+  public ByteBuffer snapshotHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 66, 1); }
 
   public static int createSxbHostSnapshotHostLiquiditySnapshotViewV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -107,8 +110,9 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
       int participantOpenInputHashOffset,
       int participantLiquidityInputIdOffset,
       int participantLiquidityInputHashOffset,
-      long stateVersion) {
-    builder.startTable(31);
+      long stateVersion,
+      int snapshotHashOffset) {
+    builder.startTable(32);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addStateVersion(builder, stateVersion);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addLiquidityPolicyVersion(builder, liquidityPolicyVersion);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addImpactStateVersion(builder, impactStateVersion);
@@ -129,6 +133,7 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addCleanMarkRaw(builder, cleanMarkRaw);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addDayId(builder, dayId);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addTick(builder, tick);
+    SxbHostSnapshotHostLiquiditySnapshotViewV1.addSnapshotHash(builder, snapshotHashOffset);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addParticipantLiquidityInputHash(builder, participantLiquidityInputHashOffset);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addParticipantLiquidityInputId(builder, participantLiquidityInputIdOffset);
     SxbHostSnapshotHostLiquiditySnapshotViewV1.addParticipantOpenInputHash(builder, participantOpenInputHashOffset);
@@ -143,7 +148,7 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
     return SxbHostSnapshotHostLiquiditySnapshotViewV1.endSxbHostSnapshotHostLiquiditySnapshotViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostLiquiditySnapshotViewV1(FlatBufferBuilder builder) { builder.startTable(31); }
+  public static void startSxbHostSnapshotHostLiquiditySnapshotViewV1(FlatBufferBuilder builder) { builder.startTable(32); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addCanonicalEncodingVersion(FlatBufferBuilder builder, long canonicalEncodingVersion) { builder.addInt(1, (int) canonicalEncodingVersion, (int) 0L); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(2, instrumentIdOffset, 0); }
@@ -175,6 +180,7 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
   public static void addParticipantLiquidityInputId(FlatBufferBuilder builder, int participantLiquidityInputIdOffset) { builder.addOffset(28, participantLiquidityInputIdOffset, 0); }
   public static void addParticipantLiquidityInputHash(FlatBufferBuilder builder, int participantLiquidityInputHashOffset) { builder.addOffset(29, participantLiquidityInputHashOffset, 0); }
   public static void addStateVersion(FlatBufferBuilder builder, long stateVersion) { builder.addLong(30, stateVersion, 0L); }
+  public static void addSnapshotHash(FlatBufferBuilder builder, int snapshotHashOffset) { builder.addOffset(31, snapshotHashOffset, 0); }
   public static int endSxbHostSnapshotHostLiquiditySnapshotViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -254,6 +260,8 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
     _o.setParticipantLiquidityInputHash(_oParticipantLiquidityInputHash);
     long _oStateVersion = stateVersion();
     _o.setStateVersion(_oStateVersion);
+    String _oSnapshotHash = snapshotHash();
+    _o.setSnapshotHash(_oSnapshotHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostLiquiditySnapshotViewV1T _o) {
     if (_o == null) return 0;
@@ -266,6 +274,7 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
     int _participantOpenInputHash = _o.getParticipantOpenInputHash() == null ? 0 : builder.createString(_o.getParticipantOpenInputHash());
     int _participantLiquidityInputId = _o.getParticipantLiquidityInputId() == null ? 0 : builder.createString(_o.getParticipantLiquidityInputId());
     int _participantLiquidityInputHash = _o.getParticipantLiquidityInputHash() == null ? 0 : builder.createString(_o.getParticipantLiquidityInputHash());
+    int _snapshotHash = _o.getSnapshotHash() == null ? 0 : builder.createString(_o.getSnapshotHash());
     return createSxbHostSnapshotHostLiquiditySnapshotViewV1(
       builder,
       _o.getSchemaVersion(),
@@ -298,6 +307,7 @@ public final class SxbHostSnapshotHostLiquiditySnapshotViewV1 extends com.google
       _participantOpenInputHash,
       _participantLiquidityInputId,
       _participantLiquidityInputHash,
-      _o.getStateVersion());
+      _o.getStateVersion(),
+      _snapshotHash);
   }
 }

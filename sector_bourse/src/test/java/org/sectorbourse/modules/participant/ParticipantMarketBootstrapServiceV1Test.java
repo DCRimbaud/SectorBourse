@@ -22,10 +22,8 @@ import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.participant.ConflictAdaptationPolicyV1;
 import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
 import org.sectorbourse.contracts.participant.ParticipantClassV1;
 import org.sectorbourse.contracts.participant.ParticipantCoverageV1;
@@ -37,9 +35,8 @@ import org.sectorbourse.contracts.participant.ParticipantTickObservationV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 import org.sectorbourse.testfixtures.ParticipantTestContextWireFactoryV1;
-import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
-import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.OperationResultHigh;
@@ -180,17 +177,12 @@ class ParticipantMarketBootstrapServiceV1Test {
   }
 
   @Test
-  void rejectsDuplicateOrUnsortedTypedSignals() {
+  void rejectsMissingTypedSourceSignals() {
     ParticipantMarketContextV1 context =
         context(10L, Optional.empty(), batch("event-a", -1_000_000L).signals());
     sxb.protocol.SxbParticipantMarketContextViewV1T typed =
         ParticipantTestContextWireFactoryV1.toTyped(context);
-    sxb.protocol.SxbParticipantMarketContextSignalViewV1T[] original = typed.getSourceSignals();
-    sxb.protocol.SxbParticipantMarketContextSignalViewV1T[] duplicate =
-        new sxb.protocol.SxbParticipantMarketContextSignalViewV1T[2];
-    duplicate[0] = original[0];
-    duplicate[1] = original[0];
-    typed.setSourceSignals(duplicate);
+    typed.setSourceSignals(null);
     assertThrows(
         IllegalArgumentException.class,
         () -> ParticipantMarketContextTypedMappingV1.fromTyped(typed));
@@ -246,15 +238,6 @@ class ParticipantMarketBootstrapServiceV1Test {
     ResponseEnvelopeV1T tamperedOpen =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(tamperedOpen).getResult().setOpenInputHash(repeat('1'));
-    ResponseEnvelopeV1T tamperedCoverage =
-        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    payload(tamperedCoverage).getResult().setCoverageHash(repeat('2'));
-    ResponseEnvelopeV1T tamperedObservation =
-        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    payload(tamperedObservation).getResult().setObservationHash(repeat('3'));
-    ResponseEnvelopeV1T tamperedLiquidity =
-        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    payload(tamperedLiquidity).getResult().setLiquidityInputHash(repeat('4'));
     ResponseEnvelopeV1T tamperedConflict =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(tamperedConflict).getResult().setConflictStateHash(repeat('5'));
@@ -263,7 +246,7 @@ class ParticipantMarketBootstrapServiceV1Test {
     payload(tamperedContextHash).getResult().setContextHash(repeat('6'));
     ResponseEnvelopeV1T tamperedPayload =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    payload(tamperedPayload).getResult().setContextPayload("SXB-PMC-1:AA==");
+    payload(tamperedPayload).getResult().setContextPayload("SXB-PMC-1:BB==");
     ResponseEnvelopeV1T missingContext =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(missingContext).getResult().setContext(null);
@@ -292,9 +275,6 @@ class ParticipantMarketBootstrapServiceV1Test {
       missingMetrics,
       tamperedState,
       tamperedOpen,
-      tamperedCoverage,
-      tamperedObservation,
-      tamperedLiquidity,
       tamperedConflict,
       tamperedContextHash,
       tamperedPayload,
@@ -383,72 +363,11 @@ class ParticipantMarketBootstrapServiceV1Test {
 
   private static ParticipantMarketContextV1 context(
       long dayId, Optional<String> priorSummary, List<PublicMarketSignalV1> signals) {
-    ParticipantFlowPolicyV1 policy =
-        TestParticipantMarketDayPlanPortV1.INSTANCE.currentDefaultPolicy();
-    ParticipantFlowStateV1 state =
-        ParticipantFlowStateV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            INSTRUMENT_ID,
-            dayId,
-            1L,
-            policy.modelVersion(),
-            GENERATION_ID,
-            RatePpm.ofUnitInterval(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofUnitInterval(500_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            Quantity.ofUnits(100_000L),
-            RatePpm.ofUnitInterval(500_000L),
-            RateBps.ofMinorUnits(0L),
-            RatePpm.ofUnitInterval(0L),
-            RatePpm.ofUnitInterval(0L),
-            policy.policyHash());
-    ParticipantOpenInput open =
-        ParticipantOpenInput.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            "test-open",
-            INSTRUMENT_ID,
-            INSTRUMENT_SPEC_HASH,
-            dayId,
-            GENERATION_ID,
-            42L,
-            policy.policyHash(),
-            policy.participantPolicyVersion(),
-            1L,
-            state.stateHash(),
-            priorSummary,
-            MARKET_OPEN_BASE_HASH,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            RatePpm.ofPpm(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofUnitInterval(300_000L),
-            RatePpm.ofUnitInterval(400_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            RateBps.ofMinorUnits(0L),
-            RatePpm.ofUnitInterval(0L),
-            RatePpm.ofUnitInterval(0L),
-            Quantity.ofUnits(100_000L),
-            DataQuality.VALID);
-    ConflictAdaptationStateV1 conflict =
-        TestConflictAdaptationEngineV1.INSTANCE.initialize(
-            ConflictAdaptationPolicyV1.currentDefault(), INSTRUMENT_ID, dayId, signals);
-    ParticipantMarketContextV1 provisional =
-        ParticipantMarketContextV1.fromRustProjection(
-            open, state, policy, conflict, signals, repeat('0'), "SXB-PMC-1:AA==");
-    String payload =
-        org.sectorbourse.contracts.participant.ParticipantMarketContextCodecV1.encode(provisional);
-    String contextHash =
-        org.sectorbourse.contracts.participant.ParticipantMarketContextHashVerifier.recompute(
-            provisional);
-    return ParticipantMarketContextV1.fromRustProjection(
-        open, state, policy, conflict, signals, contextHash, payload);
+    return ParticipantTestContextFactoryV1.context(INSTRUMENT_ID, dayId, priorSummary, signals);
   }
 
   private static ParticipantEventInputV1 event(long dayId) {
-    return ParticipantEventInputV1.create(
+    return ParticipantEventInputV1.fromRustProjection(
         MarketSchemaVersions.SCHEMA_VERSION,
         MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
         "event-1",
@@ -458,7 +377,8 @@ class ParticipantMarketBootstrapServiceV1Test {
         RatePpm.ofPpm(24_000L),
         RateBps.ofMinorUnits(-800_000L),
         RatePpm.ofUnitInterval(250_000L),
-        RatePpm.ofUnitInterval(50_000L));
+        RatePpm.ofUnitInterval(50_000L),
+        repeat('d'));
   }
 
   private static ResponseEnvelopeV1T projectedResponse(
@@ -470,8 +390,10 @@ class ParticipantMarketBootstrapServiceV1Test {
     ParticipantFlowPolicyV1 policy = context.flowPolicy();
     ConflictAdaptationStateV1 conflict = context.conflictState();
     int eventCount = event == null ? 0 : 1;
+    String coverageHash = repeat('e');
+    String observationHash = repeat('f');
     ParticipantCoverageV1 coverage =
-        ParticipantCoverageV1.create(
+        ParticipantCoverageV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             "coverage-1",
@@ -481,9 +403,10 @@ class ParticipantMarketBootstrapServiceV1Test {
             GENERATION_ID,
             COVERED_CLASSES,
             eventCount,
-            DataQuality.VALID);
+            DataQuality.VALID,
+            coverageHash);
     ParticipantTickObservationV1 observation =
-        ParticipantTickObservationV1.create(
+        ParticipantTickObservationV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             INSTRUMENT_ID,
@@ -501,7 +424,8 @@ class ParticipantMarketBootstrapServiceV1Test {
             RatePpm.ofUnitInterval(100_000L),
             RatePpm.ofUnitInterval(100_000L),
             DataQuality.VALID,
-            coverage.coverageHash());
+            coverageHash,
+            observationHash);
     ParticipantLiquidityInput liquidity =
         ParticipantLiquidityInput.create(
             MarketSchemaVersions.SCHEMA_VERSION,
@@ -550,8 +474,8 @@ class ParticipantMarketBootstrapServiceV1Test {
     view.setStateHash(state.stateHash());
     view.setOpenInputHash(open.inputHash());
     view.setEventInputHash(event == null ? null : event.inputHash());
-    view.setCoverageHash(coverage.coverageHash());
-    view.setObservationHash(observation.observationHash());
+    view.setCoverageHash(coverageHash);
+    view.setObservationHash(observationHash);
     view.setLiquidityInputHash(liquidity.inputHash());
     view.setConflictStateHash(conflict.stateHash());
     view.setContextHash(context.contextHash());
@@ -643,6 +567,7 @@ class ParticipantMarketBootstrapServiceV1Test {
     view.setPressureDeltaBps(event.pressureDeltaBps().minorUnits());
     view.setFactionActivationPpm(event.factionActivationPpm().ppm());
     view.setLiquidityReductionPpm(event.liquidityReductionPpm().ppm());
+    view.setInputHash(event.inputHash());
     return view;
   }
 
@@ -742,7 +667,7 @@ class ParticipantMarketBootstrapServiceV1Test {
 
   private static PublicMarketSignalBatchV1 batch(String sourceId, long pressureBps) {
     PublicMarketSignalV1 signal =
-        PublicMarketSignalV1.create(
+        PublicMarketSignalV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             PublicMarketSignalKindV1.COMMODITY_DEFICIT,
@@ -756,8 +681,17 @@ class ParticipantMarketBootstrapServiceV1Test {
             RatePpm.ofUnitInterval(250_000L),
             RatePpm.ofUnitInterval(50_000L),
             RatePpm.ofUnitInterval(800_000L),
-            3);
-    return new PublicMarketSignalBatchV1(INSTRUMENT_ID, Collections.singletonList(signal));
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RateBps>empty(),
+            Optional.<RatePpm>empty(),
+            3,
+            RateBps.ofMinorUnits(-800_000L),
+            repeat('9'));
+    return PublicMarketSignalBatchV1.fromRustProjection(
+        INSTRUMENT_ID, Collections.singletonList(signal), repeat('8'));
   }
 
   private static String repeat(char value) {
