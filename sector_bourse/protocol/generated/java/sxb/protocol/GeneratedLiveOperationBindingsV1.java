@@ -1441,6 +1441,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union157.setValue(body);
         envelope.setHighBody(union157);
         break;
+      case LiveOperation.RECORD_MARKET_DATASET:
+        if (!(body instanceof SxbOp158RecordMarketDatasetRequestV1T)) {
+          throw new IllegalArgumentException("operation 158 requires SxbOp158RecordMarketDatasetRequestV1T");
+        }
+        OperationRequestHighUnion union158 = new OperationRequestHighUnion();
+        union158.setType(OperationRequestHigh.SxbOp158RecordMarketDatasetRequestV1);
+        union158.setValue(body);
+        envelope.setHighBody(union158);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2883,6 +2892,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion157.setType(OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1);
         resultUnion157.setValue(body);
         envelope.setHighResult(resultUnion157);
+        break;
+      case LiveOperation.RECORD_MARKET_DATASET:
+        if (!(body instanceof SxbOp158RecordMarketDatasetResultV1T)) {
+          throw new IllegalArgumentException("operation 158 requires SxbOp158RecordMarketDatasetResultV1T");
+        }
+        OperationResultHighUnion resultUnion158 = new OperationResultHighUnion();
+        resultUnion158.setType(OperationResultHigh.SxbOp158RecordMarketDatasetResultV1);
+        resultUnion158.setValue(body);
+        envelope.setHighResult(resultUnion158);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5889,6 +5907,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp157NormalizeMergedSettingsJsonResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 157", failure);
+    }
+  }
+
+  /** 校验并返回 ABI158 的生成 typed result。 */
+  public static SxbOp158RecordMarketDatasetResultV1T requireResultOp158(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.RECORD_MARKET_DATASET) {
+      throw new IllegalArgumentException("response operation mismatch for 158");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 158");
+    }
+    try {
+      return result.asSxbOp158RecordMarketDatasetResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 158", failure);
     }
   }
 

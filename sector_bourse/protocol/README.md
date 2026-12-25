@@ -10,8 +10,9 @@ Java 类型；生产命令、只读模型、握手和大载荷分片不再经过
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
-- 操作族：`LiveOperation` 0–157 共 158 个操作，其中 154 为市场订单风险投影，155 为公司/经济/
-  股权/持久化域契约收口，156 为 runtime/settlement/ledger 三域契约收口，157 为合并设置 JSON
+- 操作族：`LiveOperation` 0–158 共 159 个操作，其中 154 为市场订单风险投影，155 为公司/经济/
+  股权/持久化域契约收口，156 为 runtime/settlement/ledger 三域契约收口，157 为合并设置 JSON，
+  158 为开发者模式市场数据集录制
   规范化；`OperationRequestLow/High` 与
   `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
@@ -72,9 +73,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
-3. `generate_java_operation_bindings.py` 生成 158 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 100 个 wire
-   binding 文件，当前覆盖 831 个可达记录。
+3. `generate_java_operation_bindings.py` 生成 159 个操作的 Java typed 请求/结果绑定。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 101 个 wire
+   binding 文件，当前覆盖 838 个可达记录。
 
 生成物：
 
@@ -150,6 +151,10 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 - ABI157 无状态规范化宿主合并设置 JSON，由 Rust 严格解析重复键、转义、嵌套深度与数值格式，
   输出 typed 玩家设置树、campaign-start 严格校验结果和钱包扩展开关；Java 仅映射生成 DTO 并
   向 ABI129/ABI130 传递，不再保留手写 JSON 解析或字段提取规则。
+- ABI158 handle 操作在开发者模式下从 committed market owner 生成 `market-dataset-v1` JSON、
+  校验同 generation/day/tick 幂等文件、维护 manifest 并原子落盘到 Java 传入的 common 根下的
+  `sector_bourse/datasets/market-dataset-v1`；Java 只解析 common 路径、检查开关与
+  authority/session 身份并转发调用，不序列化 JSON 或写文件。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -167,8 +172,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；100 个 wire binding 文件、831 个可达记录、158 个操作绑定。
-- 协议指纹：`761759266fd2bad43c8c73b394995d0d85679ce703eff90eb01187190320a806`。
+- `flatc 26.12.11`；101 个 wire binding 文件、838 个可达记录、159 个操作绑定。
+- 协议指纹：`83b29b88da9108252a7517d5fec7e9fdd060a6f0aea44966de0578ac480be933`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

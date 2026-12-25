@@ -1212,13 +1212,30 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
                 + "LunaSettingsRegistrar.java");
+    String recorder =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/telemetry/"
+                + "MarketDatasetRecorderV1.java");
+    String plugin =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "SectorBourseModPlugin.java");
 
     assertTrue(settings.contains("\"developerMode\": false"));
     assertTrue(
-        Files.notExists(
+        Files.exists(
             PROJECT_ROOT.resolve(
                 "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/telemetry/"
                     + "MarketDatasetRecorderV1.java")));
+    assertTrue(recorder.contains("LiveOperation.RECORD_MARKET_DATASET"));
+    assertTrue(recorder.contains("recordAfterRustMarketAdvance("));
+    assertTrue(recorder.contains("StarsectorCommonMarketDatasetDirectoryV1::commonRoot"));
+    assertFalse(recorder.contains("failureReported"));
+    assertFalse(recorder.contains("JSONObject"));
+    assertFalse(recorder.contains("writeTextFileToCommon"));
+    assertFalse(recorder.contains("MessageDigest"));
+    assertTrue(plugin.contains("MarketDatasetRecorderV1.recordAfterRustMarketAdvance("));
+    assertTrue(plugin.contains("SXB-DATASET-HOOK"));
     assertFalse(settings.contains("\"recordMarketDataset\""));
     assertTrue(lunaSettings.contains("read-only market datasets"));
   }

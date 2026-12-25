@@ -138,7 +138,7 @@ impl From<LiveMarketPriceSampleV1> for HostPriceSampleView {
     }
 }
 
-fn previous_clean_marks(
+pub(super) fn previous_clean_marks(
     history: &LiveMarketPriceHistoryV1,
     market: LiveMarketViewV1<'_>,
 ) -> BTreeMap<String, i64> {
@@ -152,7 +152,7 @@ fn previous_clean_marks(
     result
 }
 
-fn recent_clean_marks(
+pub(super) fn recent_clean_marks(
     history: &LiveMarketPriceHistoryV1,
     market: LiveMarketViewV1<'_>,
 ) -> BTreeMap<String, Vec<i64>> {

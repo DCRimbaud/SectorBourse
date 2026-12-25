@@ -1106,6 +1106,9 @@ pub(crate) fn dispatch_typed_arms(
         (157, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(request)) => {
             super::super::merged_settings_json::op_157_normalize_merged_settings_json_wire_typed(handle_id, &request)
         }
+        (158, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp158RecordMarketDatasetRequestV1(request)) => {
+            super::super::market_dataset::invoke_op_158_live(handle_id, &request)
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

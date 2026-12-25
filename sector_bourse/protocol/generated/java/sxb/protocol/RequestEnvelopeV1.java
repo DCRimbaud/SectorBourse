@@ -736,6 +736,10 @@ public final class RequestEnvelopeV1 extends com.google.flatbuffers.Table {
         _oHighBodyValue = highBody(new sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1());
         _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1) _oHighBodyValue).unpack() : null);
         break;
+      case sxb.protocol.OperationRequestHigh.SxbOp158RecordMarketDatasetRequestV1:
+        _oHighBodyValue = highBody(new sxb.protocol.SxbOp158RecordMarketDatasetRequestV1());
+        _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp158RecordMarketDatasetRequestV1) _oHighBodyValue).unpack() : null);
+        break;
       default: break;
     }
     _o.setHighBody(_oHighBody);
