@@ -51,6 +51,58 @@ def starsectorRuntimeApiFiles = starsectorApiJarProperty.map { path ->
     include '*.jar'
   }
 }
+def metadataBaseFile = layout.projectDirectory.file('mod/metadata/base.json')
+def metadataLocalesDirectory = layout.projectDirectory.dir('mod/metadata/locales')
+def generatedModMetadataDirectory = layout.buildDirectory.dir('generated/mod-metadata')
+def requiredBaseMetadataKeys = [
+  'schemaVersion',
+  'id',
+  'author',
+  'gameVersion',
+  'modPlugin',
+  'jars',
+  'dependencies'
+]
+def metadataLocaleTaskSuffix = { String locale ->
+  locale.split('-').collect { String part ->
+    if (part.isEmpty()) {
+      return ''
+    }
+    part.substring(0, 1).toUpperCase(java.util.Locale.ROOT) +
+      part.substring(1).toLowerCase(java.util.Locale.ROOT)
+  }.join('')
+}
+def mergeLocalizedModMetadata = { Map base, Map locale, String localeName, String version ->
+  if (base.containsKey('version')) {
+    throw new GradleException('mod metadata base must not define version; Gradle injects it')
+  }
+  Set<String> protectedKeys = new LinkedHashSet<String>(base.keySet())
+  protectedKeys.add('version')
+  Set<String> overrides = new LinkedHashSet<String>(locale.keySet())
+  overrides.retainAll(protectedKeys)
+  if (!overrides.isEmpty()) {
+    throw new GradleException(
+      "Locale ${localeName} cannot override protected metadata keys: ${overrides.sort()}"
+    )
+  }
+  ['name', 'description'].each { String key ->
+    Object value = locale.get(key)
+    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+      throw new GradleException(
+        "Locale ${localeName} must define non-empty string ${key}"
+      )
+    }
+  }
+  Map<String, Object> merged = new LinkedHashMap<String, Object>()
+  base.each { key, value -> merged.put(key.toString(), value) }
+  merged.put('version', version)
+  locale.each { key, value -> merged.put(key.toString(), value) }
+  return merged
+}
+def metadataLocaleNames = metadataLocalesDirectory.asFile.listFiles()
+  ?.findAll { it.isFile() && it.name.endsWith('.json') }
+  ?.collect { it.name.substring(0, it.name.length() - 5) }
+  ?.sort() ?: []
 
 java {
   toolchain {
@@ -441,6 +493,186 @@ tasks.register('assembleMod', Copy) {
   from('src/main/resources/data/config/sector_bourse/i18n') {
     into 'data/config/sector_bourse/i18n'
   }
+}
+
+tasks.register('generateModMetadata') {
+  group = 'build'
+  description = 'Generates localized mod_info.json files from the base template and locale sources.'
+  inputs.file(metadataBaseFile)
+  inputs.dir(metadataLocalesDirectory)
+  inputs.property('modVersion', project.version.toString())
+  outputs.dir(generatedModMetadataDirectory)
+  doFirst {
+    project.delete(generatedModMetadataDirectory.get().asFile)
+  }
+  doLast {
+    Object baseRaw = new groovy.json.JsonSlurper().parse(metadataBaseFile.asFile, 'UTF-8')
+    if (!(baseRaw instanceof Map)) {
+      throw new GradleException('mod metadata base must contain a JSON object')
+    }
+    Map base = (Map) baseRaw
+    requiredBaseMetadataKeys.each { String key ->
+      if (!base.containsKey(key) || base.get(key) == null) {
+        throw new GradleException("mod metadata base is missing required key: ${key}")
+      }
+    }
+    File[] localeFiles = metadataLocalesDirectory.asFile.listFiles()
+      ?.findAll { it.isFile() && it.name.endsWith('.json') }
+      ?.sort { it.name } as File[]
+    if (localeFiles == null || localeFiles.length == 0) {
+      throw new GradleException('mod metadata requires at least one locale JSON source')
+    }
+    Set<String> localeNames = localeFiles.collect {
+      it.name.substring(0, it.name.length() - 5)
+    } as LinkedHashSet<String>
+    ['en-US', 'zh-Hans'].each { String requiredLocale ->
+      if (!localeNames.contains(requiredLocale)) {
+        throw new GradleException("mod metadata is missing required locale: ${requiredLocale}")
+      }
+    }
+    File outputRoot = generatedModMetadataDirectory.get().asFile
+    outputRoot.mkdirs()
+    localeFiles.each { File localeFile ->
+      String localeName = localeFile.name.substring(0, localeFile.name.length() - 5)
+      if (!(localeName ==~ /[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/)) {
+        throw new GradleException("invalid mod metadata locale name: ${localeName}")
+      }
+      Object localeRaw = new groovy.json.JsonSlurper().parse(localeFile, 'UTF-8')
+      if (!(localeRaw instanceof Map)) {
+        throw new GradleException("mod metadata locale must contain a JSON object: ${localeName}")
+      }
+      Map merged =
+        mergeLocalizedModMetadata(base, (Map) localeRaw, localeName, project.version.toString())
+      def jsonGenerator = new groovy.json.JsonGenerator.Options()
+        .disableUnicodeEscaping()
+        .build()
+      def renderJsonValue
+      renderJsonValue = { Object value, int depth ->
+        if (value == null) {
+          return 'null'
+        }
+        if (value instanceof Map) {
+          Map map = (Map) value
+          if (map.isEmpty()) {
+            return '{}'
+          }
+          String childIndent = '  ' * (depth + 1)
+          String closeIndent = '  ' * depth
+          return '{\n' + map.entrySet().collect { entry ->
+            childIndent +
+              jsonGenerator.toJson(entry.key.toString()) +
+              ': ' +
+              renderJsonValue.call(entry.value, depth + 1)
+          }.join(',\n') + '\n' + closeIndent + '}'
+        }
+        if (value instanceof List) {
+          List list = (List) value
+          if (list.isEmpty()) {
+            return '[]'
+          }
+          String childIndent = '  ' * (depth + 1)
+          String closeIndent = '  ' * depth
+          return '[\n' + list.collect { item ->
+            childIndent + renderJsonValue.call(item, depth + 1)
+          }.join(',\n') + '\n' + closeIndent + ']'
+        }
+        return jsonGenerator.toJson(value)
+      }
+      String rendered = renderJsonValue.call(merged, 0) + '\n'
+      File output = new File(outputRoot, "${localeName}/mod_info.json")
+      output.parentFile.mkdirs()
+      java.nio.file.Files.write(
+        output.toPath(),
+        rendered.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+      )
+    }
+  }
+}
+
+tasks.register('verifyModMetadataRules') {
+  group = 'verification'
+  description = 'Verifies generic metadata extension preservation and protected-key rejection.'
+  doLast {
+    Map syntheticBase = [
+      schemaVersion: 2,
+      id: 'sector_bourse',
+      author: 'Rimbaud',
+      gameVersion: '0.98a-RC8',
+      modPlugin: 'example.ExamplePlugin',
+      jars: ['jars/example.jar'],
+      dependencies: []
+    ]
+    Map syntheticLocale = [
+      name: 'Example Mod',
+      description: 'Example description',
+      futureScalar: 'kept',
+      futureList: ['a', 'b'],
+      futureObject: [enabled: true]
+    ]
+    Map merged = mergeLocalizedModMetadata(
+      syntheticBase,
+      syntheticLocale,
+      'xx-Test',
+      '1.2.3'
+    )
+    if (merged.version != '1.2.3'
+        || merged.futureScalar != 'kept'
+        || merged.futureList != ['a', 'b']
+        || merged.futureObject != [enabled: true]) {
+      throw new GradleException('metadata merge failed to preserve extension fields')
+    }
+    ['id', 'version', 'gameVersion', 'modPlugin', 'jars', 'dependencies'].each { String key ->
+      Map forbidden = new LinkedHashMap(syntheticLocale)
+      forbidden.put(key, 'forbidden')
+      boolean rejected = false
+      try {
+        mergeLocalizedModMetadata(syntheticBase, forbidden, 'xx-Test', '1.2.3')
+      } catch (GradleException expected) {
+        rejected = true
+      }
+      if (!rejected) {
+        throw new GradleException("metadata merge allowed protected locale override: ${key}")
+      }
+    }
+  }
+}
+
+def registerLocalizedModTasks = { String locale ->
+  String suffix = metadataLocaleTaskSuffix(locale)
+  tasks.register("assembleMod${suffix}", Sync) {
+    group = 'build'
+    description = "Assembles the ${locale} installable mod directory."
+    onlyIf { starsectorApiJarProperty.isPresent() }
+    dependsOn tasks.named('assembleMod')
+    dependsOn tasks.named('generateModMetadata')
+    into layout.buildDirectory.dir("mod-install/${locale}/sector_bourse")
+    from('mod/sector_bourse') {
+      exclude 'mod_info.json'
+    }
+    from(layout.buildDirectory.file("generated/mod-metadata/${locale}/mod_info.json")) {
+      rename { 'mod_info.json' }
+    }
+  }
+  tasks.register("packageMod${suffix}", Zip) {
+    group = 'distribution'
+    description = "Packages the ${locale} installable mod archive."
+    onlyIf { starsectorApiJarProperty.isPresent() }
+    dependsOn tasks.named("assembleMod${suffix}")
+    archiveFileName.set("${releaseJarName}-${project.version}-${locale}.zip")
+    destinationDirectory.set(layout.buildDirectory.dir('distributions'))
+    includeEmptyDirs = false
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from(layout.buildDirectory.dir("mod-install/${locale}"))
+  }
+}
+
+metadataLocaleNames.each { String locale -> registerLocalizedModTasks(locale) }
+
+tasks.named('test') {
+  dependsOn tasks.named('generateModMetadata')
+  dependsOn tasks.named('verifyModMetadataRules')
 }
 
 tasks.named('javadoc') {

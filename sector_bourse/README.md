@@ -46,6 +46,16 @@
   --no-daemon
 ```
 
+生成并发布中英文两个互斥可选安装包：
+
+```powershell
+.\gradlew.bat packageModEnUs packageModZhHans `
+  -PstarsectorApiJar=C:\YXXH\Starsector\starsector-core\starfarer.api.jar `
+  --no-daemon
+```
+
+两个包使用相同 `id = "sector_bourse"`，安装时只能选择其中一个；切换语言不会改变存档或启用列表身份。元数据来源、扩展字段规则、生成目录与任务说明见 [Mod 元数据与双语安装包](docs/modding/mod-metadata.md)。
+
 构建通过不等于游戏内验收。安装同步、SHA-256 对账和实机验证由私有文档仓库跟踪记录。
 
 ## 目录
