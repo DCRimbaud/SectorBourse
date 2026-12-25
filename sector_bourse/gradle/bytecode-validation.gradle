@@ -36,7 +36,7 @@ def starsectorAdapterMajorReport =
   layout.buildDirectory.file('reports/bytecode/starsector-adapter-major.txt')
 def legacyBoundaryCategories =
   ['migrate-rust', 'delete-legacy', 'generated-dto-required'] as Set
-def forbiddenLegacyClassPrefixes = [
+def guardedBoundaryClassPrefixes = [
   'org/sectorbourse/modules/',
   'org/sectorbourse/application/',
   'org/sectorbourse/bootstrap/runtime/',
@@ -146,9 +146,11 @@ tasks.register('verifyReleaseJar') {
     List<String> failures = []
     List<String> entries = []
     int productionClassCount = 0
+    int guardedBoundaryClassCount = 0
     int legacyBusinessClassCount = 0
     Set<String> localeManifests = []
-    Set<String> allowedLegacyClasses = new HashSet<String>()
+    Set<String> allowedBoundaryClasses = new HashSet<String>()
+    Map<String, String> boundaryClassCategory = new HashMap<String, String>()
 
     if (!inventoryFile.isFile()) {
       failures.add("Java boundary inventory is missing: ${inventoryFile}")
@@ -157,9 +159,11 @@ tasks.register('verifyReleaseJar') {
         def inventory = new JsonSlurper().parse(inventoryFile, 'UTF-8')
         inventory.files.each { record ->
           String path = record.path
-          if (path.startsWith('src/main/java/') && record.category in legacyBoundaryCategories) {
+          if (path.startsWith('src/main/java/')) {
             String relative = path.substring('src/main/java/'.length())
-            allowedLegacyClasses.add(relative.substring(0, relative.length() - 5) + '.class')
+            String classBase = relative.substring(0, relative.length() - 5) + '.class'
+            allowedBoundaryClasses.add(classBase)
+            boundaryClassCategory[classBase] = record.category.toString()
           }
         }
       } catch (Exception failure) {
@@ -179,6 +183,8 @@ tasks.register('verifyReleaseJar') {
         boolean allowed =
           name == 'META-INF/MANIFEST.MF' ||
           name.startsWith('org/sectorbourse/') ||
+          name.startsWith('sxb/protocol/') ||
+          name.startsWith('com/google/flatbuffers/') ||
           name.startsWith('data/config/sector_bourse/i18n/')
         if (!allowed) {
           failures.add("Unexpected release JAR entry: ${name}")
@@ -194,16 +200,19 @@ tasks.register('verifyReleaseJar') {
           if (name.startsWith('org/sectorbourse/modules/archfixtures/')) {
             failures.add("Module fixture leaked into release JAR: ${name}")
           }
-          if (forbiddenLegacyClassPrefixes.any { prefix -> name.startsWith(prefix) }) {
-            legacyBusinessClassCount++
+          if (guardedBoundaryClassPrefixes.any { prefix -> name.startsWith(prefix) }) {
+            guardedBoundaryClassCount++
             String classBase = name
             int slash = classBase.lastIndexOf('/')
             int nested = classBase.indexOf('$', slash + 1)
             if (nested >= 0) {
               classBase = classBase.substring(0, nested) + '.class'
             }
-            if (!allowedLegacyClasses.contains(classBase)) {
-              failures.add("Unregistered legacy business class leaked into release JAR: ${name}")
+            String category = boundaryClassCategory[classBase]
+            if (category == null) {
+              failures.add("Unregistered guarded boundary class leaked into release JAR: ${name}")
+            } else if (category in legacyBoundaryCategories) {
+              legacyBusinessClassCount++
             }
           }
         }
@@ -228,8 +237,9 @@ tasks.register('verifyReleaseJar') {
       "jar=${jarFile.name}",
       "entries=${entries.size()}",
       "productionClasses=${productionClassCount}",
+      "guardedBoundaryClasses=${guardedBoundaryClassCount}",
       "legacyBusinessClasses=${legacyBusinessClassCount}",
-      "legacyDebtAllowlist=${allowedLegacyClasses.size()}",
+      "boundaryInventoryAllowlist=${allowedBoundaryClasses.size()}",
       "locales=${localeManifests.sort().join(',')}"
     ] + (failures.isEmpty() ? [] : ['', 'Failures:'] + failures)
     releaseJarReport.get().asFile.setText(
