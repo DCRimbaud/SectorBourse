@@ -49,10 +49,12 @@
 生成并发布中英文两个互斥可选安装包：
 
 ```powershell
-.\gradlew.bat packageModEnUs packageModZhHans `
+.\gradlew.bat packageModReleases `
   -PstarsectorApiJar=C:\YXXH\Starsector\starsector-core\starfarer.api.jar `
   --no-daemon
 ```
+
+`packageModReleases` 聚合所有自动发现的语言包任务；带 `-PstarsectorApiJar` 的普通 `build` 也会自动依赖该任务并产出全部语言 Zip，不提供 API 的离线 `build` 保持可用且不打包。显式调用语言装配/打包任务但缺少 API 会明确失败，不会静默跳过。
 
 两个包使用相同 `id = "sector_bourse"`，安装时只能选择其中一个；切换语言不会改变存档或启用列表身份。元数据来源、扩展字段规则、生成目录与任务说明见 [Mod 元数据与双语安装包](docs/modding/mod-metadata.md)。
 

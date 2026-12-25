@@ -29,16 +29,18 @@ Starsector 的 `ModManager` 只读取每个 Mod 目录下的单个静态 `mod_in
 - `build/generated/mod-metadata/en-US/mod_info.json`
 - `build/generated/mod-metadata/zh-Hans/mod_info.json`
 
-两个安装目录装配任务分别为 `assembleModEnUs` 和 `assembleModZhHans`，目录位于 `build/mod-install/en-US/sector_bourse/` 与 `build/mod-install/zh-Hans/sector_bourse/`。两个 Zip 发布任务分别为 `packageModEnUs` 和 `packageModZhHans`，归档位于 `build/distributions/`，文件名格式为 `SectorBourse-<version>-<locale>.zip`，包内顶层目录固定为 `sector_bourse/`。
+两个安装目录装配任务分别为 `assembleModEnUs` 和 `assembleModZhHans`，目录位于 `build/mod-install/en-US/sector_bourse/` 与 `build/mod-install/zh-Hans/sector_bourse/`。两个 Zip 发布任务分别为 `packageModEnUs` 和 `packageModZhHans`，归档位于 `build/distributions/`，文件名格式为 `SectorBourse-<version>-<locale>.zip`，包内顶层目录固定为 `sector_bourse/`。聚合任务 `packageModReleases` 自动依赖所有发现的 `packageMod<Locale>` 任务。
 
 带真实 Starsector API 的完整装配命令：
 
 ```powershell
-.\gradlew.bat packageModEnUs packageModZhHans `
+.\gradlew.bat packageModReleases `
   -PstarsectorApiJar=C:\YXXH\Starsector\starsector-core\starfarer.api.jar
 ```
 
-原有 `assembleMod` 任务继续用于把构建产物同步到 `mod/sector_bourse/` 的开发目录，普通 `build` 不受新增语言任务影响。`verifyModMetadataRules` 任务校验通用扩展字段保留和受保护键拒绝规则。
+提供 `-PstarsectorApiJar`（或 `STARSECTOR_API_JAR`）时，普通 `build` 会自动依赖 `packageModReleases`，默认产出全部已发现语言的 Zip；不提供 API 时，离线 `build` 保持可用且不会打包语言发布包。显式调用任意 `assembleMod<Locale>` 或 `packageMod<Locale>` 但缺少 API 时，任务会在 `doFirst` 以明确错误失败，不会静默跳过并留下没有归档的 `BUILD SUCCESSFUL`。
+
+原有 `assembleMod` 任务继续用于把构建产物同步到 `mod/sector_bourse/` 的开发目录，保持原有兼容行为。`verifyModMetadataRules` 任务校验通用扩展字段保留和受保护键拒绝规则。
 
 ## 新增语言或字段
 
@@ -46,7 +48,7 @@ Starsector 的 `ModManager` 只读取每个 Mod 目录下的单个静态 `mod_in
 
 1. 在 `mod/metadata/locales/` 新建 `<locale>.json`，至少提供单语 `name` 和 `description`。
 2. 运行 `generateModMetadata`，生成器会自动发现该 locale 并输出 `build/generated/mod-metadata/<locale>/mod_info.json`。
-3. Gradle 会根据 locale 文件名自动注册对应的 `assembleMod<LocaleSuffix>` 与 `packageMod<LocaleSuffix>` 任务，例如 `fr-CA.json` 对应 `assembleModFrCa` 和 `packageModFrCa`。
+3. Gradle 会根据 locale 文件名自动注册对应的 `assembleMod<LocaleSuffix>` 与 `packageMod<LocaleSuffix>` 任务，并自动纳入 `packageModReleases` 聚合任务，例如 `fr-CA.json` 对应 `assembleModFrCa` 和 `packageModFrCa`。
 
 新增扩展字段时，直接写入对应 locale JSON 即可。生成器会把它原样复制到该语言生成物；只有需要所有语言共享的新非语言字段才加入 `base.json`，加入后它会自动成为受保护键并复制到每个语言的安装包。不要在 locale 中重复 `id`、`version`、`gameVersion`、`modPlugin`、`jars`、`dependencies` 或其他基础模板字段。
 

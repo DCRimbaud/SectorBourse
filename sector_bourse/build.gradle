@@ -637,14 +637,26 @@ tasks.register('verifyModMetadataRules') {
   }
 }
 
+def requireStarsectorApiJarForPackaging = { String taskName ->
+  if (!starsectorApiJarProperty.isPresent()) {
+    throw new GradleException(
+      "${taskName} requires -PstarsectorApiJar=<path> or STARSECTOR_API_JAR; " +
+        'refusing to complete without producing localized release output'
+    )
+  }
+}
+
 def registerLocalizedModTasks = { String locale ->
   String suffix = metadataLocaleTaskSuffix(locale)
-  tasks.register("assembleMod${suffix}", Sync) {
+  String assembleTaskName = "assembleMod${suffix}"
+  String packageTaskName = "packageMod${suffix}"
+  tasks.register(assembleTaskName, Sync) {
     group = 'build'
     description = "Assembles the ${locale} installable mod directory."
-    onlyIf { starsectorApiJarProperty.isPresent() }
     dependsOn tasks.named('assembleMod')
     dependsOn tasks.named('generateModMetadata')
+    outputs.upToDateWhen { starsectorApiJarProperty.isPresent() }
+    doFirst { requireStarsectorApiJarForPackaging(assembleTaskName) }
     into layout.buildDirectory.dir("mod-install/${locale}/sector_bourse")
     from('mod/sector_bourse') {
       exclude 'mod_info.json'
@@ -653,11 +665,12 @@ def registerLocalizedModTasks = { String locale ->
       rename { 'mod_info.json' }
     }
   }
-  tasks.register("packageMod${suffix}", Zip) {
+  tasks.register(packageTaskName, Zip) {
     group = 'distribution'
     description = "Packages the ${locale} installable mod archive."
-    onlyIf { starsectorApiJarProperty.isPresent() }
-    dependsOn tasks.named("assembleMod${suffix}")
+    dependsOn tasks.named(assembleTaskName)
+    outputs.upToDateWhen { starsectorApiJarProperty.isPresent() }
+    doFirst { requireStarsectorApiJarForPackaging(packageTaskName) }
     archiveFileName.set("${releaseJarName}-${project.version}-${locale}.zip")
     destinationDirectory.set(layout.buildDirectory.dir('distributions'))
     includeEmptyDirs = false
@@ -669,6 +682,16 @@ def registerLocalizedModTasks = { String locale ->
 }
 
 metadataLocaleNames.each { String locale -> registerLocalizedModTasks(locale) }
+
+def localizedPackageTaskNames = metadataLocaleNames.collect { String locale ->
+  "packageMod${metadataLocaleTaskSuffix(locale)}"
+}
+
+tasks.register('packageModReleases') {
+  group = 'distribution'
+  description = 'Packages every auto-discovered localized mod release.'
+  dependsOn localizedPackageTaskNames
+}
 
 tasks.named('test') {
   dependsOn tasks.named('generateModMetadata')
@@ -1014,6 +1037,7 @@ if (starsectorApiJarProperty.isPresent()) {
   }
   tasks.named('build') {
     dependsOn tasks.named('assembleMod')
+    dependsOn tasks.named('packageModReleases')
   }
 }
 
