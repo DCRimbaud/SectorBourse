@@ -70,6 +70,11 @@ $profiles = [ordered]@{
         lifecycle = 'Campaign-scoped diagnostic collector owned by the active session with no business state or persistence authority.'
         failureSemantics = 'Common-file write failure never blocks terminal close; absent samples are reported as unavailable rather than zero-filled.'
     }
+    'market-dataset-recorder' = [ordered]@{
+        threadModel = 'Campaign owner thread; the developer-mode post-advance hook synchronously forwards the committed handle fence to ABI158.'
+        lifecycle = 'Stateless thin host adapter that resolves the common path and current session identity per call; dataset serialization, manifest, idempotency and file writes are owned by Rust.'
+        failureSemantics = 'Normal mode, a closed session or a late authority skips without filesystem access; path, transport or Rust failures report controlled diagnostics and never block market advance.'
+    }
     'diagnostic-log' = [ordered]@{
         threadModel = 'Caller thread serializes dedupe state; logging never launches background work.'
         lifecycle = 'Campaign-scoped diagnostic switches, bounded 256-entry dedupe set and session-owned Rust incident handle; host logger calls pass through a stateless failure boundary; no business or save authority.'
@@ -352,10 +357,12 @@ $profileByClass = @{
     'RustTradingAuthorityV1' = 'runtime-host-boundary'
     'RustTradingRuntimeSessionV1' = 'runtime-host-boundary'
     'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
+    'MarketDatasetRecorderV1' = 'market-dataset-recorder'
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
     'StarsectorHostLogBoundaryV1' = 'host-log-boundary'
     'StarsectorCampaignDiagnosticsV1' = 'campaign-session-owner'
     'StarsectorCommonDiagnosticsDirectoryV1' = 'host-path-resolver'
+    'StarsectorCommonMarketDatasetDirectoryV1' = 'host-path-resolver'
     'StarsectorDiagnosticIncidentSessionV1' = 'diagnostic-incident-session'
     'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
