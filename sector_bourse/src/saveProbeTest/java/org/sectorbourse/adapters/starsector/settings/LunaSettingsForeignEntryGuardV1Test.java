@@ -22,7 +22,7 @@ class LunaSettingsForeignEntryGuardV1Test {
     data.add(entry("sector_bourse", "aitweaks_enable_devmode"));
     data.add(entry("sector_bourse", "aitweaks_ai_core_personality"));
     data.add(entry("sector_bourse", "dcr_MaxCombatResultCount"));
-    data.add(entry("sector_bourse", "sxb_language"));
+    data.add(entry("sector_bourse", "sxb_directionColorConvention"));
     data.add(entry("aitweaks", "aitweaks_enable_devmode"));
     data.add(entry("DetailedCombatResults", "dcr_MaxCombatResultCount"));
 
@@ -31,7 +31,7 @@ class LunaSettingsForeignEntryGuardV1Test {
 
     assertEquals(3, removed);
     assertEquals(3, data.size());
-    assertTrue(contains(data, "sector_bourse", "sxb_language"));
+    assertTrue(contains(data, "sector_bourse", "sxb_directionColorConvention"));
     assertTrue(contains(data, "aitweaks", "aitweaks_enable_devmode"));
     assertTrue(contains(data, "DetailedCombatResults", "dcr_MaxCombatResultCount"));
     assertFalse(contains(data, "sector_bourse", "aitweaks_enable_devmode"));
@@ -41,7 +41,7 @@ class LunaSettingsForeignEntryGuardV1Test {
   void repeatedIsolationIsIdempotent() {
     List<LunaSettingsData> data = new ArrayList<LunaSettingsData>();
     data.add(entry("sector_bourse", "aitweaks_enable_devmode"));
-    data.add(entry("sector_bourse", "sxb_language"));
+    data.add(entry("sector_bourse", "sxb_directionColorConvention"));
 
     assertEquals(
         1, LunaSettingsForeignEntryGuardV1.stripForeignEntries(data, "sector_bourse", "sxb_"));
