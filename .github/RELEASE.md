@@ -15,6 +15,11 @@
 Versions containing `-` are marked prerelease on tag pushes. Manual runs use the
 `prerelease` input. An existing Release is updated by uploading assets with `--clobber`.
 
+Prerelease tags such as `v0.9.12-preview` are published with the title suffix
+`[Pre-release / 测试版]` and a warning that the build has not passed the real-game test
+plan, is test-only, and must not be used with a formal save. Stable tags do not receive
+that warning.
+
 ## Private Starsector API input
 
 The original `starfarer.api.jar` is not stored in this repository. The workflow reads it

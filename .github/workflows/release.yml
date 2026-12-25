@@ -199,6 +199,38 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
           $tag = '${{ steps.identity.outputs.tag }}'
+          $prerelease = '${{ steps.identity.outputs.prerelease }}' -eq 'true'
+          $title = if ($prerelease) {
+            "Sector Bourse $tag [Pre-release / 测试版]"
+          } else {
+            "Sector Bourse $tag"
+          }
+          $warning = @(
+            '> **测试版本 / Pre-release**'
+            '>'
+            '> 此构建尚未通过实机测试计划与完整 Campaign 验收，仅供测试，不代表股票 1.0 可用。'
+            '>'
+            '> 请使用可丢弃存档，不要用于正式存档。'
+          ) -join "`n"
+          function Update-ReleaseMetadata {
+            param([string]$releaseTag)
+            $currentBody = (& gh release view $releaseTag --repo $env:GITHUB_REPOSITORY --json body --jq .body)
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release view failed for $releaseTag"
+            }
+            $body = [string]($currentBody -join "`n")
+            if ($prerelease -and -not $body.Contains('尚未通过实机测试计划')) {
+              $body = if ([string]::IsNullOrWhiteSpace($body)) {
+                $warning
+              } else {
+                "$warning`n`n$body"
+              }
+            }
+            & gh release edit $releaseTag --repo $env:GITHUB_REPOSITORY --title $title --notes $body
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release edit failed for $releaseTag"
+            }
+          }
           $dist = Join-Path $PWD 'sector_bourse/build/distributions'
           $files = @(Get-ChildItem -LiteralPath $dist -File | Sort-Object Name | ForEach-Object FullName)
           if ($files.Count -lt 3) {
@@ -210,20 +242,22 @@ jobs:
             if ($LASTEXITCODE -ne 0) {
               throw 'gh release upload failed'
             }
+            Update-ReleaseMetadata $tag
             exit 0
           }
           $arguments = @(
             'release', 'create', $tag
           ) + $files + @(
             '--repo', $env:GITHUB_REPOSITORY,
-            '--title', "Sector Bourse $tag",
+            '--title', $title,
             '--generate-notes',
             '--target', $env:GITHUB_SHA
           )
-          if ('${{ steps.identity.outputs.prerelease }}' -eq 'true') {
+          if ($prerelease) {
             $arguments += '--prerelease'
           }
           & gh @arguments
           if ($LASTEXITCODE -ne 0) {
             throw 'gh release create failed'
           }
+          Update-ReleaseMetadata $tag
