@@ -975,15 +975,47 @@ def resolveVsDevCmd = {
 }
 def vsDevCmd = resolveVsDevCmd()
 def vsDevCmdPath = vsDevCmd == null ? '<missing VsDevCmd.bat>' : vsDevCmd.absolutePath
+def resolveMsvcLinker = { File devCmd ->
+  if (devCmd == null) {
+    return null
+  }
+  File installRoot = devCmd.parentFile?.parentFile?.parentFile
+  File msvcRoot = installRoot == null ? null : new File(installRoot, 'VC/Tools/MSVC')
+  if (msvcRoot == null || !msvcRoot.isDirectory()) {
+    return null
+  }
+  List<File> candidates = []
+  msvcRoot.listFiles()?.each { File versionDirectory ->
+    if (versionDirectory != null && versionDirectory.isDirectory()) {
+      File candidate = new File(versionDirectory, 'bin/Hostx64/x64/link.exe')
+      if (candidate.isFile()) {
+        candidates.add(candidate)
+      }
+    }
+  }
+  if (candidates.isEmpty()) {
+    return null
+  }
+  candidates.sort { it.absolutePath }
+  return candidates.last()
+}
+def msvcLinker = resolveMsvcLinker(vsDevCmd)
+def msvcLinkerPath = msvcLinker == null ? '<missing link.exe>' : msvcLinker.absolutePath
 def cargoCommand = { String arguments ->
   "\"${vsDevCmdPath}\" -arch=x64 >nul && " +
+    "set \"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=${msvcLinkerPath}\" && " +
     "set \"PATH=${cargoBin};%PATH%\" && cargo ${arguments}"
 }
 def requireRustToolchain = {
-  if (!new File(cargoBin, 'cargo.exe').isFile() || vsDevCmd == null || !vsDevCmd.isFile()) {
+  if (!new File(cargoBin, 'cargo.exe').isFile()
+      || vsDevCmd == null
+      || !vsDevCmd.isFile()
+      || msvcLinker == null
+      || !msvcLinker.isFile()) {
     throw new GradleException(
-      "Rust gate requires cargo.exe in ${cargoBin} and Visual Studio C++ tools; " +
-        "set VSDEVCMD or install Visual Studio Build Tools (resolved: ${vsDevCmdPath})"
+      "Rust gate requires cargo.exe in ${cargoBin} and Visual Studio C++ tools with link.exe; " +
+        "set VSDEVCMD or install Visual Studio Build Tools " +
+        "(VsDevCmd=${vsDevCmdPath}, linker=${msvcLinkerPath})"
     )
   }
 }
