@@ -1,11 +1,12 @@
 // 公司生命周期追加事件：记录前后状态、观察日、来源证据、策略和事件哈希。
-// 事件身份与幂等键唯一，前后状态必须属于同一公司并闭合到快照事件链。
-// 权威映射：fromAuthoritativeFields 原样保留 Rust wire 字段与 eventHash，不重新计算或校验闭包。
-// 最近修改：2026-12-21。
+// 事件身份、状态闭包、幂等性与 eventHash 由 Rust ABI155 单源校验和计算；Java 只映射字段。
 package org.sectorbourse.contracts.company;
 
 import java.util.Objects;
 import java.util.Optional;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 不可变的仅追加公司生命周期事件。 */
 public final class CompanyLifecycleEventV1 {
@@ -33,7 +34,6 @@ public final class CompanyLifecycleEventV1 {
    * @param reasonCode 稳定的原因
    * @param policyHash 用于该转换的策略哈希
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果事件标识或状态闭包无效
    */
   public CompanyLifecycleEventV1(
       String eventId,
@@ -45,27 +45,35 @@ public final class CompanyLifecycleEventV1 {
       String sourceObservationHash,
       CompanyLifecycleReasonCodeV1 reasonCode,
       String policyHash) {
-    this.eventId = CompanyContractText.requireIdentifier(eventId, "eventId", 160);
-    this.idempotencyKey =
-        CompanyContractText.requireIdentifier(idempotencyKey, "idempotencyKey", 160);
-    this.companyId = CompanyContractText.requireIdentifier(companyId, "companyId", 128);
-    this.beforeState = Objects.requireNonNull(beforeState, "beforeState");
-    this.afterState = Objects.requireNonNull(afterState, "afterState");
-    if (!companyId.equals(afterState.identity().companyId())
-        || (beforeState.isPresent()
-            && !companyId.equals(beforeState.get().identity().companyId()))) {
-      throw new IllegalArgumentException("lifecycle event state company identity does not close");
-    }
-    CompanyContractText.requireNonNegative(gameDay, "gameDay");
-    this.gameDay = gameDay;
-    this.sourceObservationHash =
-        CompanyContractText.requireSha256(sourceObservationHash, "sourceObservationHash");
-    this.reasonCode = Objects.requireNonNull(reasonCode, "reasonCode");
-    this.policyHash = CompanyContractText.requireSha256(policyHash, "policyHash");
-    if (!policyHash.equals(afterState.policyHash())) {
-      throw new IllegalArgumentException("lifecycle event policy hash does not close");
-    }
-    this.eventHash = CompanyCanonicalHash.eventHash(this);
+    this(
+        project(
+            candidate(
+                eventId,
+                idempotencyKey,
+                companyId,
+                beforeState,
+                afterState,
+                gameDay,
+                sourceObservationHash,
+                reasonCode,
+                policyHash)));
+  }
+
+  private CompanyLifecycleEventV1(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T source) {
+    this(
+        source.getEventId(),
+        source.getIdempotencyKey(),
+        source.getCompanyId(),
+        source.getBeforeState() == null
+            ? Optional.<CompanyLifecycleStateV1>empty()
+            : Optional.of(CompanyLifecycleStateV1.fromWire(source.getBeforeState())),
+        CompanyLifecycleStateV1.fromWire(source.getAfterState()),
+        source.getGameDay(),
+        source.getSourceObservationHash(),
+        CompanyLifecycleReasonCodeV1.valueOf(source.getReasonCode()),
+        source.getPolicyHash(),
+        source.getEventHash());
   }
 
   private CompanyLifecycleEventV1(
@@ -230,5 +238,64 @@ public final class CompanyLifecycleEventV1 {
   @Override
   public int hashCode() {
     return eventHash.hashCode();
+  }
+
+  static SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T encodeWire(
+      CompanyLifecycleEventV1 value) {
+    return candidate(
+        value.eventId(),
+        value.idempotencyKey(),
+        value.companyId(),
+        value.beforeState(),
+        value.afterState(),
+        value.gameDay(),
+        value.sourceObservationHash(),
+        value.reasonCode(),
+        value.policyHash());
+  }
+
+  static CompanyLifecycleEventV1 fromWire(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T source) {
+    return new CompanyLifecycleEventV1(source);
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T candidate(
+      String eventId,
+      String idempotencyKey,
+      String companyId,
+      Optional<CompanyLifecycleStateV1> beforeState,
+      CompanyLifecycleStateV1 afterState,
+      long gameDay,
+      String sourceObservationHash,
+      CompanyLifecycleReasonCodeV1 reasonCode,
+      String policyHash) {
+    SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T();
+    target.setEventId(Objects.requireNonNull(eventId, "eventId"));
+    target.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    target.setCompanyId(Objects.requireNonNull(companyId, "companyId"));
+    Objects.requireNonNull(beforeState, "beforeState")
+        .ifPresent(state -> target.setBeforeState(CompanyLifecycleStateV1.encodeWire(state)));
+    target.setAfterState(
+        CompanyLifecycleStateV1.encodeWire(Objects.requireNonNull(afterState, "afterState")));
+    target.setGameDay(gameDay);
+    target.setSourceObservationHash(
+        Objects.requireNonNull(sourceObservationHash, "sourceObservationHash"));
+    target.setReasonCode(Objects.requireNonNull(reasonCode, "reasonCode").name());
+    target.setPolicyHash(Objects.requireNonNull(policyHash, "policyHash"));
+    return target;
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T project(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleEventV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        CompanyEconomyEquityContractProtocolV1.request("COMPANY_LIFECYCLE_EVENT");
+    request.setCompanyLifecycleEvent(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getLifecycleEvent() == null) {
+      throw new IllegalStateException("company lifecycle event projection is missing");
+    }
+    return result.getLifecycleEvent();
   }
 }

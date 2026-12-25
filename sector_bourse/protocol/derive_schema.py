@@ -340,6 +340,7 @@ SKIP_TABLES = {
     ("live_runtime_handle.rs", "SnapshotPayload"),
     ("live_runtime_handle.rs", "FencedLedgerCommitRequest"),
     ("live_runtime_wallet_short_transaction.rs", "WalletAbiRequestEnvelope"),
+    ("live_runtime_market_advance.rs", "MarketAdvanceHashInput"),
     ("lib.rs", "SaveAttemptSettlementShadowRequest"),
     ("lib.rs", "SaveAttemptSettlementShadowResult"),
 }
@@ -459,6 +460,8 @@ OP_NAMES.update(
         112: "RETIRED_LEDGER_SNAPSHOT",
         150: "PROJECT_SESSION_PRESENTER",
         153: "PROJECT_COMPANY_NEWS_ARCHIVE",
+        154: "RESERVED_154",
+        155: "PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS",
     }
 )
 
@@ -669,6 +672,8 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     151: (record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndRequest"), record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndResponse")),
     152: (record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationRequest"), record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationResponse")),
     153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
+    154: (record_descriptor("live_runtime_handle.rs", "EmptyTypedRequest"), record_descriptor("live_runtime_handle.rs", "EmptyTypedResult")),
+    155: (record_descriptor("live_runtime_company_economy_equity_closure.rs", "Request"), record_descriptor("live_runtime_company_economy_equity_closure.rs", "Response")),
 }
 
 # These are filled in as the schema generator discovers actual tagged request/result shapes.

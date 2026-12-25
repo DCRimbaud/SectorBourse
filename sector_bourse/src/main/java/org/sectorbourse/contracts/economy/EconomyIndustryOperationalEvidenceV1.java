@@ -5,6 +5,9 @@
 package org.sectorbourse.contracts.economy;
 
 import java.util.Objects;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 针对一个被观测行业的不可变公共API所有权与运营证据。 */
 public final class EconomyIndustryOperationalEvidenceV1 {
@@ -96,7 +99,23 @@ public final class EconomyIndustryOperationalEvidenceV1 {
    * @return 当非玩家所有、正常运作、且既非建造也非升级时为 {@code true}
    */
   public boolean operatingNpcIndustry() {
-    return !playerOwned && functional && !building && !upgrading;
+    SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T payload =
+        new SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T();
+    payload.setPlayerOwned(playerOwned);
+    payload.setFunctional(functional);
+    payload.setDisrupted(disrupted);
+    payload.setBuilding(building);
+    payload.setUpgrading(upgrading);
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "ECONOMY_OPERATIONAL_EVIDENCE");
+    request.setEconomyOperationalEvidence(payload);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getOperationalEvidence() == null) {
+      throw new IllegalStateException("operational evidence projection is missing");
+    }
+    return result.getOperationalEvidence().getOperatingNpcIndustry();
   }
 
   @Override

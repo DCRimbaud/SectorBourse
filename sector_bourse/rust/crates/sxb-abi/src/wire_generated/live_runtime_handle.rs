@@ -1523,6 +1523,20 @@ mod _wire_generated_bindings {
         })
     }
 
+    pub(crate) fn decode_op_154_request(
+        source: &wire::SxbOp154Reserved154RequestV1T,
+    ) -> Result<EmptyTypedRequest, String> {
+        Ok(EmptyTypedRequest {
+        })
+    }
+
+    pub(crate) fn encode_op_154_result(
+        source: EmptyTypedResult,
+    ) -> Result<wire::SxbOp154Reserved154ResultV1T, String> {
+        let mut output = wire::SxbOp154Reserved154ResultV1T::default();
+        Ok(output)
+    }
+
     pub(crate) fn invoke_op_000_live(
         handle_id: u64,
         request: &wire::SxbOp000InitializeRequestV1T,
@@ -2204,6 +2218,25 @@ mod _wire_generated_bindings {
             observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
             result: sxb_protocol::OperationResultLowT::NONE,
             high_result: sxb_protocol::OperationResultHighT::SxbOp120ExportCommittedSnapshotResultV1(Box::new(body)),
+        })
+    }
+
+    pub(crate) fn invoke_op_154_live(
+        handle_id: u64,
+        request: &wire::SxbOp154Reserved154RequestV1T,
+    ) -> Result<crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess, crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure> {
+        let decoded = decode_op_154_request(request).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let (observation, status_name, result) = op_154_reserved_154_live_typed(handle_id, decoded).map_err(|failure| crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure))?;
+        let body = encode_op_154_result(result).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let status = crate::live_runtime_handle::live_protocol_dispatch::status_from_name(status_name).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        Ok(crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status,
+            diagnostic_code: (status_name == "REJECTED").then(|| "SXB-LIVE-COMMAND-REJECTED".to_owned()),
+            diagnostic: None,
+            handle_id: Some(handle_id),
+            observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result: sxb_protocol::OperationResultHighT::SxbOp154Reserved154ResultV1(Box::new(body)),
         })
     }
 

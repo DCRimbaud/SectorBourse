@@ -1,39 +1,24 @@
-// 承载同一市场单个被观测行业的不可变原始证据，保留源标识符与规范化标识符双份字段。
-// 可选数量缺失时必须保持缺失语义，禁止静默转换为零；构造时对全部必需字段做校验。
-// 商品列表按商品标识、源数量与观测哈希做确定性排序，保证跨进程遍历顺序稳定。
-// 观测哈希在构造时计算，仅绑定与区域设置无关的业务字段，显示名称不参与哈希。
-// 本类为纯值对象，无持久化与线程同步需求，天然线程安全。
-
+/*
+ * 职责：承载 Rust ABI155 已规范化、排序并计算 observationHash 的行业观察 DTO。
+ * 边界：字段校验、标签/商品排序去重、缺失语义与哈希由 Rust 单源完成。
+ */
 package org.sectorbourse.contracts.economy;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCommodityObservationV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 针对同一市场上一个被观测行业的不可变原始证据。 */
 public final class EconomyIndustryObservationV1 {
-  private static final Comparator<EconomyCommodityObservationV1> COMMODITY_ORDER =
-      new Comparator<EconomyCommodityObservationV1>() {
-        @Override
-        public int compare(
-            EconomyCommodityObservationV1 left, EconomyCommodityObservationV1 right) {
-          int comparison = left.commodityId().compareTo(right.commodityId());
-          if (comparison != 0) {
-            return comparison;
-          }
-          comparison = compareOptionalLong(left.sourceQuantity(), right.sourceQuantity());
-          if (comparison != 0) {
-            return comparison;
-          }
-          return left.observationHash().compareTo(right.observationHash());
-        }
-      };
-
   private final String marketId;
   private final String factionId;
   private final String normalizedFactionId;
@@ -53,20 +38,6 @@ public final class EconomyIndustryObservationV1 {
   private final List<EconomyCommodityObservationV1> commodities;
   private final String observationHash;
 
-  /**
-   * 创建一个不可变的行业观测，不丢弃源证据。
-   *
-   * @param marketId 稳定的源市场标识符
-   * @param factionId 稳定的所有者派系标识符
-   * @param industryId 稳定的源行业标识符
-   * @param industryName 可选的源显示名称
-   * @param sourceQuantity 可选的源数量；缺失永远不会被转换为零
-   * @param tags 仅用于语义匹配的公开源标签
-   * @param categories 仅用于语义匹配的公开源类别
-   * @param commodities 与该行业关联的被观测商品
-   * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果标识符或可选显示名称无效
-   */
   public EconomyIndustryObservationV1(
       String marketId,
       String factionId,
@@ -89,27 +60,11 @@ public final class EconomyIndustryObservationV1 {
         OptionalLong.empty(),
         tags,
         categories,
-        commodities);
+        commodities,
+        OptionalLong.empty(),
+        OptionalLong.empty());
   }
 
-  /**
-   * 创建一个带有显式源类型和财务证据的不可变行业观测。
-   *
-   * @param marketId 稳定的源市场标识符
-   * @param factionId 稳定的所有者派系标识符
-   * @param industryId 稳定的源行业标识符
-   * @param industryName 可选的源显示名称
-   * @param sourceQuantity 可选的源数量；缺失永远不会被转换为零
-   * @param kind 稳定的源类型
-   * @param incomeMinorUnits 可选的月收入，单位为万分之一信用点
-   * @param upkeepMinorUnits 可选的月维护费，单位为万分之一信用点
-   * @param disruptedDaysMilli 可选的剩余中断时间，单位为千分之一天
-   * @param tags 仅用于语义匹配的公开源标签
-   * @param categories 仅用于语义匹配的公开源类别
-   * @param commodities 与该行业关联的被观测商品
-   * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果标识符或可选显示名称无效
-   */
   public EconomyIndustryObservationV1(
       String marketId,
       String factionId,
@@ -136,26 +91,11 @@ public final class EconomyIndustryObservationV1 {
         disruptedDaysMilli,
         tags,
         categories,
-        commodities);
+        commodities,
+        OptionalLong.empty(),
+        OptionalLong.empty());
   }
 
-  /**
-   * 创建一个带有显式生命周期和财务证据的不可变行业观测。
-   *
-   * @param marketId 稳定的源市场标识符
-   * @param factionId 稳定的所有者派系标识符
-   * @param industryId 稳定的源行业标识符
-   * @param industryName 可选的源显示名称
-   * @param sourceQuantity 可选的源数量；缺失永远不会被转换为零
-   * @param kind 稳定的源类型
-   * @param operationalEvidence 源所有权和生命周期证据
-   * @param incomeMinorUnits 可选的月收入，单位为万分之一信用点
-   * @param upkeepMinorUnits 可选的月维护费，单位为万分之一信用点
-   * @param disruptedDaysMilli 可选的剩余中断时间，单位为千分之一天
-   * @param tags 仅用于语义匹配的公开源标签
-   * @param categories 仅用于语义匹配的公开源类别
-   * @param commodities 与该行业关联的被观测商品
-   */
   public EconomyIndustryObservationV1(
       String marketId,
       String factionId,
@@ -188,11 +128,6 @@ public final class EconomyIndustryObservationV1 {
         OptionalLong.empty());
   }
 
-  /**
-   * 创建带显式永久损伤与重启成本证据的不可变行业观测。
-   *
-   * <p>两项成本只能由结构化来源提供；缺失保持 empty，不从破坏布尔、剩余天数或 Tooltip 文本反推。
-   */
   public EconomyIndustryObservationV1(
       String marketId,
       String factionId,
@@ -209,144 +144,228 @@ public final class EconomyIndustryObservationV1 {
       Collection<EconomyCommodityObservationV1> commodities,
       OptionalLong permanentDamageMinorUnits,
       OptionalLong restartCostMinorUnits) {
-    this.marketId = EconomyContractText.requireIdentifier(marketId, "marketId");
-    this.factionId = EconomyContractText.requireIdentifier(factionId, "factionId");
-    this.normalizedFactionId = EconomyContractText.normalizeToken(factionId, "factionId");
-    this.industryId = EconomyContractText.requireIdentifier(industryId, "industryId");
-    this.normalizedIndustryId = EconomyContractText.normalizeToken(industryId, "industryId");
-    this.industryName =
-        EconomyContractText.requireOptionalDisplayName(industryName, "industryName");
-    this.sourceQuantity =
-        EconomyContractText.requireOptionalQuantity(sourceQuantity, "sourceQuantity");
-    this.kind = Objects.requireNonNull(kind, "kind");
-    this.operationalEvidence = Objects.requireNonNull(operationalEvidence, "operationalEvidence");
-    this.incomeMinorUnits =
-        EconomyContractText.requireOptionalQuantity(incomeMinorUnits, "incomeMinorUnits");
-    this.upkeepMinorUnits =
-        EconomyContractText.requireOptionalQuantity(upkeepMinorUnits, "upkeepMinorUnits");
-    this.disruptedDaysMilli =
-        EconomyContractText.requireOptionalQuantity(disruptedDaysMilli, "disruptedDaysMilli");
-    this.permanentDamageMinorUnits =
-        requireNonNegativeOptional(permanentDamageMinorUnits, "permanentDamageMinorUnits");
-    this.restartCostMinorUnits =
-        requireNonNegativeOptional(restartCostMinorUnits, "restartCostMinorUnits");
-    this.tags = EconomyContractText.normalizedTokens(tags, "industryTags");
-    this.categories = EconomyContractText.normalizedTokens(categories, "industryCategories");
-    Objects.requireNonNull(commodities, "commodities");
-    List<EconomyCommodityObservationV1> copied =
-        new ArrayList<EconomyCommodityObservationV1>(commodities.size());
-    for (EconomyCommodityObservationV1 commodity : commodities) {
-      copied.add(Objects.requireNonNull(commodity, "commodity"));
-    }
-    Collections.sort(copied, COMMODITY_ORDER);
-    this.commodities = Collections.unmodifiableList(copied);
-    this.observationHash = EconomyCanonicalHash.industryObservation(this);
+    this(
+        project(
+            candidate(
+                marketId,
+                factionId,
+                industryId,
+                industryName,
+                sourceQuantity,
+                kind,
+                operationalEvidence,
+                incomeMinorUnits,
+                upkeepMinorUnits,
+                disruptedDaysMilli,
+                permanentDamageMinorUnits,
+                restartCostMinorUnits,
+                tags,
+                categories,
+                commodities)));
   }
 
-  /**
-   * 返回稳定的源市场标识符。
-   *
-   * @return 去除首尾空格的市场标识符
-   */
+  private EconomyIndustryObservationV1(
+      SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T source) {
+    this.marketId = Objects.requireNonNull(source.getMarketId(), "marketId");
+    this.factionId = Objects.requireNonNull(source.getFactionId(), "factionId");
+    this.normalizedFactionId =
+        Objects.requireNonNull(source.getNormalizedFactionId(), "normalizedFactionId");
+    this.industryId = Objects.requireNonNull(source.getIndustryId(), "industryId");
+    this.normalizedIndustryId =
+        Objects.requireNonNull(source.getNormalizedIndustryId(), "normalizedIndustryId");
+    this.industryName = Optional.ofNullable(source.getIndustryName());
+    this.sourceQuantity =
+        source.getHasSourceQuantity()
+            ? OptionalLong.of(source.getSourceQuantity())
+            : OptionalLong.empty();
+    this.kind = EconomyIndustryKindV1.valueOf(source.getKind());
+    SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T evidence =
+        Objects.requireNonNull(source.getOperationalEvidence(), "operationalEvidence");
+    this.operationalEvidence =
+        new EconomyIndustryOperationalEvidenceV1(
+            evidence.getPlayerOwned(),
+            evidence.getFunctional(),
+            evidence.getDisrupted(),
+            evidence.getBuilding(),
+            evidence.getUpgrading());
+    this.incomeMinorUnits =
+        optionalLong(source.getHasIncomeMinorUnits(), source.getIncomeMinorUnits());
+    this.upkeepMinorUnits =
+        optionalLong(source.getHasUpkeepMinorUnits(), source.getUpkeepMinorUnits());
+    this.disruptedDaysMilli =
+        optionalLong(source.getHasDisruptedDaysMilli(), source.getDisruptedDaysMilli());
+    this.permanentDamageMinorUnits =
+        optionalLong(
+            source.getHasPermanentDamageMinorUnits(), source.getPermanentDamageMinorUnits());
+    this.restartCostMinorUnits =
+        optionalLong(source.getHasRestartCostMinorUnits(), source.getRestartCostMinorUnits());
+    this.tags = immutableStrings(source.getTags(), "tags");
+    this.categories = immutableStrings(source.getCategories(), "categories");
+    SxbCompanyEconomyEquityClosureContractEconomyCommodityObservationV1T[] encodedCommodities =
+        source.getCommodities();
+    if (encodedCommodities == null) {
+      throw new IllegalStateException("commodities is missing");
+    }
+    List<EconomyCommodityObservationV1> copied =
+        new ArrayList<EconomyCommodityObservationV1>(encodedCommodities.length);
+    for (SxbCompanyEconomyEquityClosureContractEconomyCommodityObservationV1T commodity :
+        encodedCommodities) {
+      copied.add(
+          EconomyCommodityObservationV1.fromWire(Objects.requireNonNull(commodity, "commodity")));
+    }
+    this.commodities = Collections.unmodifiableList(copied);
+    this.observationHash = Objects.requireNonNull(source.getObservationHash(), "observationHash");
+  }
+
+  private EconomyIndustryObservationV1(
+      String marketId,
+      String factionId,
+      String normalizedFactionId,
+      String industryId,
+      String normalizedIndustryId,
+      Optional<String> industryName,
+      OptionalLong sourceQuantity,
+      EconomyIndustryKindV1 kind,
+      EconomyIndustryOperationalEvidenceV1 operationalEvidence,
+      OptionalLong incomeMinorUnits,
+      OptionalLong upkeepMinorUnits,
+      OptionalLong disruptedDaysMilli,
+      OptionalLong permanentDamageMinorUnits,
+      OptionalLong restartCostMinorUnits,
+      List<String> tags,
+      List<String> categories,
+      List<EconomyCommodityObservationV1> commodities,
+      String observationHash) {
+    this.marketId = marketId;
+    this.factionId = factionId;
+    this.normalizedFactionId = normalizedFactionId;
+    this.industryId = industryId;
+    this.normalizedIndustryId = normalizedIndustryId;
+    this.industryName = industryName;
+    this.sourceQuantity = sourceQuantity;
+    this.kind = kind;
+    this.operationalEvidence = operationalEvidence;
+    this.incomeMinorUnits = incomeMinorUnits;
+    this.upkeepMinorUnits = upkeepMinorUnits;
+    this.disruptedDaysMilli = disruptedDaysMilli;
+    this.permanentDamageMinorUnits = permanentDamageMinorUnits;
+    this.restartCostMinorUnits = restartCostMinorUnits;
+    this.tags = tags;
+    this.categories = categories;
+    this.commodities = commodities;
+    this.observationHash = observationHash;
+  }
+
+  /** 原样映射 Rust 已校验字段、排序与哈希。 */
+  public static EconomyIndustryObservationV1 fromAuthoritativeFields(
+      String marketId,
+      String factionId,
+      String normalizedFactionId,
+      String industryId,
+      String normalizedIndustryId,
+      Optional<String> industryName,
+      OptionalLong sourceQuantity,
+      EconomyIndustryKindV1 kind,
+      EconomyIndustryOperationalEvidenceV1 operationalEvidence,
+      OptionalLong incomeMinorUnits,
+      OptionalLong upkeepMinorUnits,
+      OptionalLong disruptedDaysMilli,
+      OptionalLong permanentDamageMinorUnits,
+      OptionalLong restartCostMinorUnits,
+      List<String> tags,
+      List<String> categories,
+      List<EconomyCommodityObservationV1> commodities,
+      String observationHash) {
+    return new EconomyIndustryObservationV1(
+        marketId,
+        factionId,
+        normalizedFactionId,
+        industryId,
+        normalizedIndustryId,
+        industryName,
+        sourceQuantity,
+        kind,
+        operationalEvidence,
+        incomeMinorUnits,
+        upkeepMinorUnits,
+        disruptedDaysMilli,
+        permanentDamageMinorUnits,
+        restartCostMinorUnits,
+        Collections.unmodifiableList(new ArrayList<String>(tags)),
+        Collections.unmodifiableList(new ArrayList<String>(categories)),
+        Collections.unmodifiableList(new ArrayList<EconomyCommodityObservationV1>(commodities)),
+        observationHash);
+  }
+
+  static SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T encodeWire(
+      EconomyIndustryObservationV1 value) {
+    return candidate(
+        value.marketId,
+        value.factionId,
+        value.industryId,
+        value.industryName,
+        value.sourceQuantity,
+        value.kind,
+        value.operationalEvidence,
+        value.incomeMinorUnits,
+        value.upkeepMinorUnits,
+        value.disruptedDaysMilli,
+        value.permanentDamageMinorUnits,
+        value.restartCostMinorUnits,
+        value.tags,
+        value.categories,
+        value.commodities);
+  }
+
+  static EconomyIndustryObservationV1 fromWire(
+      SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T source) {
+    return new EconomyIndustryObservationV1(source);
+  }
+
   public String marketId() {
     return marketId;
   }
 
-  /**
-   * 返回原始的稳定派系标识符。
-   *
-   * @return 去除首尾空格的派系标识符
-   */
   public String factionId() {
     return factionId;
   }
 
-  /**
-   * 返回用于聚合的与区域设置无关的派系标识符。
-   *
-   * @return 规范化的派系标识符
-   */
   public String normalizedFactionId() {
     return normalizedFactionId;
   }
 
-  /**
-   * 返回原始的稳定行业标识符。
-   *
-   * @return 去除首尾空格的行业标识符
-   */
   public String industryId() {
     return industryId;
   }
 
-  /**
-   * 返回用于规则匹配的与区域设置无关的行业标识符。
-   *
-   * @return 规范化的行业标识符
-   */
   public String normalizedIndustryId() {
     return normalizedIndustryId;
   }
 
-  /**
-   * 返回可选的源显示名称。
-   *
-   * @return 可选的行业显示名称
-   */
   public Optional<String> industryName() {
     return industryName;
   }
 
-  /**
-   * 返回可选的源数量。
-   *
-   * @return 可选的源数量，保留缺失状态
-   */
   public OptionalLong sourceQuantity() {
     return sourceQuantity;
   }
 
-  /**
-   * 返回稳定的源类型。
-   *
-   * @return 源类型
-   */
   public EconomyIndustryKindV1 kind() {
     return kind;
   }
 
-  /**
-   * 返回源所有权和生命周期证据。
-   *
-   * @return 运营证据
-   */
   public EconomyIndustryOperationalEvidenceV1 operationalEvidence() {
     return operationalEvidence;
   }
 
-  /**
-   * 返回被观测的月收入，单位为万分之一信用点。
-   *
-   * @return 可选的月收入
-   */
   public OptionalLong incomeMinorUnits() {
     return incomeMinorUnits;
   }
 
-  /**
-   * 返回被观测的月维护费，单位为万分之一信用点。
-   *
-   * @return 可选的月维护费
-   */
   public OptionalLong upkeepMinorUnits() {
     return upkeepMinorUnits;
   }
 
-  /**
-   * 返回被观测的剩余中断时间，单位为千分之一天。
-   *
-   * @return 可选的剩余中断时间
-   */
   public OptionalLong disruptedDaysMilli() {
     return disruptedDaysMilli;
   }
@@ -359,40 +378,18 @@ public final class EconomyIndustryObservationV1 {
     return restartCostMinorUnits;
   }
 
-  /**
-   * 按稳定顺序返回规范化标签。
-   *
-   * @return 不可变的规范化标签
-   */
   public List<String> tags() {
     return Collections.unmodifiableList(new ArrayList<String>(tags));
   }
 
-  /**
-   * 按稳定顺序返回规范化类别。
-   *
-   * @return 不可变的规范化类别
-   */
   public List<String> categories() {
     return Collections.unmodifiableList(new ArrayList<String>(categories));
   }
 
-  /**
-   * 按确定性的原始证据顺序返回商品。
-   *
-   * @return 不可变的已排序商品
-   */
   public List<EconomyCommodityObservationV1> commodities() {
     return commodities;
   }
 
-  /**
-   * 返回绑定与区域设置无关的行业业务字段的规范哈希。
-   *
-   * <p>可选的显示名称仅保留用于展示，但不包含在此哈希中。
-   *
-   * @return 小写的 SHA-256 观测哈希
-   */
   public String observationHash() {
     return observationHash;
   }
@@ -443,21 +440,106 @@ public final class EconomyIndustryObservationV1 {
         commodities);
   }
 
-  private static int compareOptionalLong(OptionalLong left, OptionalLong right) {
-    if (!left.isPresent()) {
-      return right.isPresent() ? -1 : 0;
+  private static SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T candidate(
+      String marketId,
+      String factionId,
+      String industryId,
+      Optional<String> industryName,
+      OptionalLong sourceQuantity,
+      EconomyIndustryKindV1 kind,
+      EconomyIndustryOperationalEvidenceV1 operationalEvidence,
+      OptionalLong incomeMinorUnits,
+      OptionalLong upkeepMinorUnits,
+      OptionalLong disruptedDaysMilli,
+      OptionalLong permanentDamageMinorUnits,
+      OptionalLong restartCostMinorUnits,
+      Collection<String> tags,
+      Collection<String> categories,
+      Collection<EconomyCommodityObservationV1> commodities) {
+    SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T target =
+        new SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T();
+    target.setMarketId(Objects.requireNonNull(marketId, "marketId"));
+    target.setFactionId(Objects.requireNonNull(factionId, "factionId"));
+    target.setIndustryId(Objects.requireNonNull(industryId, "industryId"));
+    target.setIndustryName(Objects.requireNonNull(industryName, "industryName").orElse(null));
+    Objects.requireNonNull(sourceQuantity, "sourceQuantity");
+    target.setHasSourceQuantity(sourceQuantity.isPresent());
+    target.setSourceQuantity(sourceQuantity.isPresent() ? sourceQuantity.getAsLong() : 0L);
+    target.setKind(Objects.requireNonNull(kind, "kind").name());
+    SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T evidence =
+        new SxbCompanyEconomyEquityClosureContractEconomyOperationalEvidenceV1T();
+    EconomyIndustryOperationalEvidenceV1 checkedEvidence =
+        Objects.requireNonNull(operationalEvidence, "operationalEvidence");
+    evidence.setPlayerOwned(checkedEvidence.playerOwned());
+    evidence.setFunctional(checkedEvidence.functional());
+    evidence.setDisrupted(checkedEvidence.disrupted());
+    evidence.setBuilding(checkedEvidence.building());
+    evidence.setUpgrading(checkedEvidence.upgrading());
+    target.setOperationalEvidence(evidence);
+    setOptionalLong(incomeMinorUnits, target::setHasIncomeMinorUnits, target::setIncomeMinorUnits);
+    setOptionalLong(upkeepMinorUnits, target::setHasUpkeepMinorUnits, target::setUpkeepMinorUnits);
+    setOptionalLong(
+        disruptedDaysMilli, target::setHasDisruptedDaysMilli, target::setDisruptedDaysMilli);
+    setOptionalLong(
+        permanentDamageMinorUnits,
+        target::setHasPermanentDamageMinorUnits,
+        target::setPermanentDamageMinorUnits);
+    setOptionalLong(
+        restartCostMinorUnits,
+        target::setHasRestartCostMinorUnits,
+        target::setRestartCostMinorUnits);
+    target.setTags(Objects.requireNonNull(tags, "tags").toArray(new String[0]));
+    target.setCategories(Objects.requireNonNull(categories, "categories").toArray(new String[0]));
+    Objects.requireNonNull(commodities, "commodities");
+    SxbCompanyEconomyEquityClosureContractEconomyCommodityObservationV1T[] encodedCommodities =
+        new SxbCompanyEconomyEquityClosureContractEconomyCommodityObservationV1T
+            [commodities.size()];
+    int index = 0;
+    for (EconomyCommodityObservationV1 commodity : commodities) {
+      encodedCommodities[index++] =
+          EconomyCommodityObservationV1.encodeWire(Objects.requireNonNull(commodity, "commodity"));
     }
-    if (!right.isPresent()) {
-      return 1;
-    }
-    return Long.compare(left.getAsLong(), right.getAsLong());
+    target.setCommodities(encodedCommodities);
+    return target;
   }
 
-  private static OptionalLong requireNonNegativeOptional(OptionalLong value, String field) {
-    OptionalLong checked = EconomyContractText.requireOptionalQuantity(value, field);
-    if (checked.isPresent() && checked.getAsLong() < 0L) {
-      throw new IllegalArgumentException(field + " must be non-negative");
+  private static SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T project(
+      SxbCompanyEconomyEquityClosureContractEconomyIndustryObservationV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "ECONOMY_INDUSTRY_OBSERVATION");
+    request.setEconomyIndustryObservation(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getIndustryObservation() == null) {
+      throw new IllegalStateException("economy industry observation projection is missing");
     }
-    return checked;
+    return result.getIndustryObservation();
+  }
+
+  private static void setOptionalLong(
+      OptionalLong value,
+      java.util.function.Consumer<Boolean> hasSetter,
+      java.util.function.LongConsumer valueSetter) {
+    Objects.requireNonNull(value, "optionalLong");
+    hasSetter.accept(Boolean.valueOf(value.isPresent()));
+    if (value.isPresent()) {
+      valueSetter.accept(value.getAsLong());
+    }
+  }
+
+  private static OptionalLong optionalLong(boolean present, long value) {
+    return present ? OptionalLong.of(value) : OptionalLong.empty();
+  }
+
+  private static List<String> immutableStrings(String[] source, String label) {
+    if (source == null) {
+      throw new IllegalStateException(label + " is missing");
+    }
+    List<String> output = new ArrayList<String>(source.length);
+    for (String value : source) {
+      output.add(Objects.requireNonNull(value, label + " item"));
+    }
+    return Collections.unmodifiableList(output);
   }
 }

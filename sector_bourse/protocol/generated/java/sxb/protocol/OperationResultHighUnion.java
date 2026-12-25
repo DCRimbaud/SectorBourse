@@ -65,6 +65,8 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T asSxbOp151ProjectRuntimeDayEndResultV1() { return (sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T) value; }
   public sxb.protocol.SxbOp152ProjectWalletObservationResultV1T asSxbOp152ProjectWalletObservationResultV1() { return (sxb.protocol.SxbOp152ProjectWalletObservationResultV1T) value; }
   public sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1T asSxbOp153ProjectCompanyNewsArchiveResultV1() { return (sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1T) value; }
+  public sxb.protocol.SxbOp154Reserved154ResultV1T asSxbOp154Reserved154ResultV1() { return (sxb.protocol.SxbOp154Reserved154ResultV1T) value; }
+  public sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T asSxbOp155ProjectCompanyEconomyEquityContractsResultV1() { return (sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -112,6 +114,8 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp151ProjectRuntimeDayEndResultV1: return sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1.pack(builder, _o.asSxbOp151ProjectRuntimeDayEndResultV1());
       case OperationResultHigh.SxbOp152ProjectWalletObservationResultV1: return sxb.protocol.SxbOp152ProjectWalletObservationResultV1.pack(builder, _o.asSxbOp152ProjectWalletObservationResultV1());
       case OperationResultHigh.SxbOp153ProjectCompanyNewsArchiveResultV1: return sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1.pack(builder, _o.asSxbOp153ProjectCompanyNewsArchiveResultV1());
+      case OperationResultHigh.SxbOp154Reserved154ResultV1: return sxb.protocol.SxbOp154Reserved154ResultV1.pack(builder, _o.asSxbOp154Reserved154ResultV1());
+      case OperationResultHigh.SxbOp155ProjectCompanyEconomyEquityContractsResultV1: return sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1.pack(builder, _o.asSxbOp155ProjectCompanyEconomyEquityContractsResultV1());
       default: return 0;
     }
   }

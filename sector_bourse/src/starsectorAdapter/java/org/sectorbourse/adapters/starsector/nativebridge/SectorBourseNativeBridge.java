@@ -12,7 +12,8 @@
  * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染，ABI141 承载参与者派生 tick 投影，
  * ABI142 承载行情周期参数投影，ABI143 承载订单数量规则，ABI144-147 承载会话诊断句柄打开、故障捕获、
  * 显式恢复刷盘与关闭，ABI148-152 承载会话、运行时日终与钱包观察聚合无状态投影，
- * ABI153 承载公司历史新闻档案排序、分页与规范哈希无状态投影。
+ * ABI153 承载公司历史新闻档案排序、分页与规范哈希无状态投影；ABI155 承载公司、经济、
+ * 股权与持久化域契约单源规范化、校验、排序与哈希收口（ABI154 为保留占位）。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-23。
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
+import org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveTransportV1;
 import org.sectorbourse.contracts.wallet.WalletObservationTransportV1;
 import org.sectorbourse.diagnostics.DiagnosticCommandV1;
@@ -130,6 +132,13 @@ public final class SectorBourseNativeBridge {
                 request,
                 LiveRuntimeOperationContextV1.Origin.OBSERVER,
                 "company-news-archive"));
+    CompanyEconomyEquityContractProtocolV1.bind(
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                sxb.protocol.LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "company-economy-equity-contracts"));
   }
 
   private SectorBourseNativeBridge() {}

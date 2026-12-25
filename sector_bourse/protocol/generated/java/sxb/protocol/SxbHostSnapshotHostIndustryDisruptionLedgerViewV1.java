@@ -27,26 +27,38 @@ public final class SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 extends com
   public SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 __assign(int _i, ByteBuffer _bb) { __init(_i, _bb); return this; }
 
   public long lastGameDay() { int o = __offset(4); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String observationHash() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer observationHashAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
+  public ByteBuffer observationHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
   public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1 facilities(int j) { return facilities(new sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1(), j); }
-  public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1 facilities(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1 obj, int j) { int o = __offset(6); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
-  public int facilitiesLength() { int o = __offset(6); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1 facilities(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1 obj, int j) { int o = __offset(8); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int facilitiesLength() { int o = __offset(8); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector facilitiesVector() { return facilitiesVector(new sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector()); }
-  public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector facilitiesVector(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector obj) { int o = __offset(6); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector facilitiesVector(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.Vector obj) { int o = __offset(8); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String stateHash() { int o = __offset(10); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer stateHashAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
+  public ByteBuffer stateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
 
   public static int createSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(FlatBufferBuilder builder,
       long lastGameDay,
-      int facilitiesOffset) {
-    builder.startTable(2);
+      int observationHashOffset,
+      int facilitiesOffset,
+      int stateHashOffset) {
+    builder.startTable(4);
     SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.addLastGameDay(builder, lastGameDay);
+    SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.addStateHash(builder, stateHashOffset);
     SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.addFacilities(builder, facilitiesOffset);
+    SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.addObservationHash(builder, observationHashOffset);
     return SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.endSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(FlatBufferBuilder builder) { builder.startTable(2); }
+  public static void startSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(FlatBufferBuilder builder) { builder.startTable(4); }
   public static void addLastGameDay(FlatBufferBuilder builder, long lastGameDay) { builder.addLong(0, lastGameDay, 0L); }
-  public static void addFacilities(FlatBufferBuilder builder, int facilitiesOffset) { builder.addOffset(1, facilitiesOffset, 0); }
+  public static void addObservationHash(FlatBufferBuilder builder, int observationHashOffset) { builder.addOffset(1, observationHashOffset, 0); }
+  public static void addFacilities(FlatBufferBuilder builder, int facilitiesOffset) { builder.addOffset(2, facilitiesOffset, 0); }
   public static int createFacilitiesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startFacilitiesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addStateHash(FlatBufferBuilder builder, int stateHashOffset) { builder.addOffset(3, stateHashOffset, 0); }
   public static int endSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -66,12 +78,17 @@ public final class SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 extends com
   public void unpackTo(SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T _o) {
     long _oLastGameDay = lastGameDay();
     _o.setLastGameDay(_oLastGameDay);
+    String _oObservationHash = observationHash();
+    _o.setObservationHash(_oObservationHash);
     sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T[] _oFacilities = new sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T[facilitiesLength()];
     for (int _j = 0; _j < facilitiesLength(); ++_j) {_oFacilities[_j] = (facilities(_j) != null ? facilities(_j).unpack() : null);}
     _o.setFacilities(_oFacilities);
+    String _oStateHash = stateHash();
+    _o.setStateHash(_oStateHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T _o) {
     if (_o == null) return 0;
+    int _observationHash = _o.getObservationHash() == null ? 0 : builder.createString(_o.getObservationHash());
     int _facilities = 0;
     if (_o.getFacilities() != null) {
       int[] __facilities = new int[_o.getFacilities().length];
@@ -79,9 +96,12 @@ public final class SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 extends com
       for (sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T _e : _o.getFacilities()) { __facilities[_j] = sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1.pack(builder, _e); _j++;}
       _facilities = createFacilitiesVector(builder, __facilities);
     }
+    int _stateHash = _o.getStateHash() == null ? 0 : builder.createString(_o.getStateHash());
     return createSxbHostSnapshotHostIndustryDisruptionLedgerViewV1(
       builder,
       _o.getLastGameDay(),
-      _facilities);
+      _observationHash,
+      _facilities,
+      _stateHash);
   }
 }

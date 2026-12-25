@@ -1,7 +1,7 @@
 /*
  * 职责：承载单个产业设施参与停产现金流估值的最小不可变证据。
- * 边界：不读取游戏 API、不猜测缺失收入/期限/损失金额；永久损伤和重启成本只能显式提供。
- * 失败语义：设施标识为空或任一已知金额为负时拒绝构造。
+ * 边界：本类型只保存显式字段；来源读取与缺失值保守处理由宿主适配器完成，Rust ABI106 校验数值。
+ * 失败语义：设施标识为空或任一已知金额为负由 Rust ABI106 拒绝。
  */
 package org.sectorbourse.contracts.economy;
 
@@ -26,15 +26,15 @@ public final class IndustryDisruptionFacilityEvidenceV1 {
       OptionalLong restartCostMinorUnits,
       boolean functional,
       boolean disrupted) {
-    this.facilityId = EconomyContractText.requireIdentifier(facilityId, "facilityId");
+    this.facilityId = Objects.requireNonNull(facilityId, "facilityId");
     this.monthlyIncomeMinorUnits =
-        requireOptionalNonNegative(monthlyIncomeMinorUnits, "monthlyIncomeMinorUnits");
+        Objects.requireNonNull(monthlyIncomeMinorUnits, "monthlyIncomeMinorUnits");
     this.remainingDisruptedDaysMilli =
-        requireOptionalNonNegative(remainingDisruptedDaysMilli, "remainingDisruptedDaysMilli");
+        Objects.requireNonNull(remainingDisruptedDaysMilli, "remainingDisruptedDaysMilli");
     this.permanentDamageMinorUnits =
-        requireOptionalNonNegative(permanentDamageMinorUnits, "permanentDamageMinorUnits");
+        Objects.requireNonNull(permanentDamageMinorUnits, "permanentDamageMinorUnits");
     this.restartCostMinorUnits =
-        requireOptionalNonNegative(restartCostMinorUnits, "restartCostMinorUnits");
+        Objects.requireNonNull(restartCostMinorUnits, "restartCostMinorUnits");
     this.functional = functional;
     this.disrupted = disrupted;
   }
@@ -84,13 +84,5 @@ public final class IndustryDisruptionFacilityEvidenceV1 {
 
   public boolean disrupted() {
     return disrupted;
-  }
-
-  private static OptionalLong requireOptionalNonNegative(OptionalLong value, String field) {
-    OptionalLong checked = Objects.requireNonNull(value, field);
-    if (checked.isPresent() && checked.getAsLong() < 0L) {
-      throw new IllegalArgumentException(field + " must be non-negative");
-    }
-    return checked;
   }
 }

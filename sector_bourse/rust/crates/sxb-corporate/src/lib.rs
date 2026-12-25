@@ -91,6 +91,17 @@ pub use state_parts::{
 
 const COMPANY_ID_DOMAIN: &str = "NPC_COMPANY_ID_V1";
 
+/// 从稳定目录来源派生跨机器一致的目录公司编号。
+pub fn derive_company_portable_id_v1(
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    profile_id: String,
+) -> Result<String, CompanyError> {
+    let origin = CompanyCatalogOriginV1::new(source_mod_id, faction_id, category_id, profile_id)?;
+    compute_portable_company_id(&origin)
+}
+
 /// 稳定的公司聚合形式。
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]

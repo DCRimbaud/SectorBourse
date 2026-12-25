@@ -1,5 +1,5 @@
-// 经济公司投影策略：定义来源窗口、资格门槛和排除规则。
-// policyHash 由 Rust owner 计算；本 DTO 只校验格式和字段闭合。
+// 经济公司投影策略的不可变 DTO。
+// 默认策略、集合规范化、资格规则与 policyHash 均由 Rust ABI155/102 单源计算。
 package org.sectorbourse.contracts.equity;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -9,15 +9,13 @@ import java.util.Objects;
 import java.util.Set;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 带版本的资格策略，用于将分类的经济活动投影到 NPC 股票中。 */
 public final class EconomyCompanyProjectionPolicyV1 {
-  private static final String DEFAULT_VERSION = "npc-equity-operating-company-v2";
-
-  /** Rust ABI102 冻结的默认政策规范哈希。 */
-  private static final String DEFAULT_POLICY_HASH =
-      "6635988fc7173ba7bbf3c56370965a1025a5bf94baa7e8dd595ba85c506d44e6";
-
   private final String policyVersion;
   private final Set<EconomySectorRoleV1> eligibleRoles;
   private final Set<EconomyIndustryKindV1> eligibleKinds;
@@ -36,22 +34,19 @@ public final class EconomyCompanyProjectionPolicyV1 {
    * @return 不可变的默认策略
    */
   public static EconomyCompanyProjectionPolicyV1 defaultPolicy() {
-    return new EconomyCompanyProjectionPolicyV1(
-        DEFAULT_VERSION,
-        EnumSet.of(
-            EconomySectorRoleV1.PRODUCTIVE,
-            EconomySectorRoleV1.PROCESSING,
-            EconomySectorRoleV1.MANUFACTURING,
-            EconomySectorRoleV1.LOGISTICS,
-            EconomySectorRoleV1.SERVICES,
-            EconomySectorRoleV1.RESEARCH,
-            EconomySectorRoleV1.FINANCE),
-        EnumSet.of(EconomyIndustryKindV1.INDUSTRY),
-        true,
-        false,
-        false,
-        false,
-        DEFAULT_POLICY_HASH);
+    SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T payload =
+        new SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T();
+    payload.setUseDefault(true);
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "ECONOMY_COMPANY_PROJECTION_POLICY");
+    request.setEconomyCompanyProjectionPolicy(payload);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getProjectionPolicy() == null) {
+      throw new IllegalStateException("economy projection policy projection is missing");
+    }
+    return fromWire(result.getProjectionPolicy());
   }
 
   /**
@@ -61,7 +56,6 @@ public final class EconomyCompanyProjectionPolicyV1 {
    * @param eligibleRoles 非空的合格语义角色
    * @param eligibleKinds 非空的合格来源种类
    * @throws NullPointerException 如果某个参数为 {@code null}
-   * @throws IllegalArgumentException 如果策略版本或角色集合无效
    */
   public EconomyCompanyProjectionPolicyV1(
       String policyVersion,
@@ -91,14 +85,14 @@ public final class EconomyCompanyProjectionPolicyV1 {
       boolean allowBuilding,
       boolean allowUpgrading,
       String policyHash) {
-    this.policyVersion = requireStableIdentifier(policyVersion, "policyVersion");
-    this.eligibleRoles = immutableRoles(eligibleRoles);
-    this.eligibleKinds = immutableKinds(eligibleKinds);
+    this.policyVersion = Objects.requireNonNull(policyVersion, "policyVersion");
+    this.eligibleRoles = immutableEnumSet(EconomySectorRoleV1.class, eligibleRoles);
+    this.eligibleKinds = immutableEnumSet(EconomyIndustryKindV1.class, eligibleKinds);
     this.allowPlayerOwned = allowPlayerOwned;
     this.allowNonFunctional = allowNonFunctional;
     this.allowBuilding = allowBuilding;
     this.allowUpgrading = allowUpgrading;
-    this.policyHash = requireSha256(policyHash, "policyHash");
+    this.policyHash = Objects.requireNonNull(policyHash, "policyHash");
   }
 
   /**
@@ -209,58 +203,32 @@ public final class EconomyCompanyProjectionPolicyV1 {
         allowUpgrading);
   }
 
-  private static Set<EconomySectorRoleV1> immutableRoles(Set<EconomySectorRoleV1> eligibleRoles) {
-    Objects.requireNonNull(eligibleRoles, "eligibleRoles");
-    if (eligibleRoles.isEmpty()) {
-      throw new IllegalArgumentException("eligibleRoles must not be empty");
+  private static EconomyCompanyProjectionPolicyV1 fromWire(
+      SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T source) {
+    EnumSet<EconomySectorRoleV1> roles = EnumSet.noneOf(EconomySectorRoleV1.class);
+    for (String value : Objects.requireNonNull(source.getEligibleRoles(), "eligibleRoles")) {
+      roles.add(EconomySectorRoleV1.valueOf(value));
     }
-    EnumSet<EconomySectorRoleV1> copied = EnumSet.noneOf(EconomySectorRoleV1.class);
-    for (EconomySectorRoleV1 role : eligibleRoles) {
-      copied.add(Objects.requireNonNull(role, "eligibleRole"));
+    EnumSet<EconomyIndustryKindV1> kinds = EnumSet.noneOf(EconomyIndustryKindV1.class);
+    for (String value : Objects.requireNonNull(source.getEligibleKinds(), "eligibleKinds")) {
+      kinds.add(EconomyIndustryKindV1.valueOf(value));
+    }
+    return new EconomyCompanyProjectionPolicyV1(
+        source.getPolicyVersion(),
+        roles,
+        kinds,
+        source.getAllowPlayerOwned(),
+        source.getAllowNonFunctional(),
+        source.getAllowBuilding(),
+        source.getAllowUpgrading(),
+        source.getPolicyHash());
+  }
+
+  private static <E extends Enum<E>> Set<E> immutableEnumSet(Class<E> type, Set<E> values) {
+    EnumSet<E> copied = EnumSet.noneOf(type);
+    for (E value : Objects.requireNonNull(values, "values")) {
+      copied.add(Objects.requireNonNull(value, "enum value"));
     }
     return Collections.unmodifiableSet(copied);
-  }
-
-  private static Set<EconomyIndustryKindV1> immutableKinds(
-      Set<EconomyIndustryKindV1> eligibleKinds) {
-    Objects.requireNonNull(eligibleKinds, "eligibleKinds");
-    if (eligibleKinds.isEmpty()) {
-      throw new IllegalArgumentException("eligibleKinds must not be empty");
-    }
-    EnumSet<EconomyIndustryKindV1> copied = EnumSet.noneOf(EconomyIndustryKindV1.class);
-    for (EconomyIndustryKindV1 kind : eligibleKinds) {
-      copied.add(Objects.requireNonNull(kind, "eligibleKind"));
-    }
-    return Collections.unmodifiableSet(copied);
-  }
-
-  private static String requireStableIdentifier(String value, String field) {
-    Objects.requireNonNull(value, field);
-    String trimmed = value.trim();
-    if (trimmed.isEmpty() || trimmed.length() > 96) {
-      throw new IllegalArgumentException(field + " must be a non-empty stable identifier");
-    }
-    for (int index = 0; index < trimmed.length(); index++) {
-      char character = trimmed.charAt(index);
-      boolean valid =
-          character >= 'a' && character <= 'z'
-              || character >= '0' && character <= '9'
-              || character == '-'
-              || character == '_'
-              || character == '.'
-              || character == ':';
-      if (!valid) {
-        throw new IllegalArgumentException(field + " contains an invalid character");
-      }
-    }
-    return trimmed;
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }

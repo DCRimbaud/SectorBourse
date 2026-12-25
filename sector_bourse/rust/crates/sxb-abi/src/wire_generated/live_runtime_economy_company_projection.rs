@@ -467,6 +467,20 @@ mod _wire_generated_bindings {
         }
         let value_sources = value_sources_wire;
         output.sources = Some(value_sources);
+        let mut value_market_ids_wire = Vec::with_capacity(source.market_ids.len());
+        for value_market_ids_item in source.market_ids {
+            let value_market_ids_value = value_market_ids_item.to_owned();
+            value_market_ids_wire.push(value_market_ids_value);
+        }
+        let value_market_ids = value_market_ids_wire;
+        output.market_ids = Some(value_market_ids);
+        let mut value_source_classification_hashes_wire = Vec::with_capacity(source.source_classification_hashes.len());
+        for value_source_classification_hashes_item in source.source_classification_hashes {
+            let value_source_classification_hashes_value = value_source_classification_hashes_item.to_owned();
+            value_source_classification_hashes_wire.push(value_source_classification_hashes_value);
+        }
+        let value_source_classification_hashes = value_source_classification_hashes_wire;
+        output.source_classification_hashes = Some(value_source_classification_hashes);
         let value_projection_hash = source.projection_hash.to_owned();
         output.projection_hash = Some(value_projection_hash);
         Ok(output)
@@ -501,6 +515,8 @@ mod _wire_generated_bindings {
         output.present_source_count = value_present_source_count;
         let value_aggregate_hash = source.aggregate_hash.to_owned();
         output.aggregate_hash = Some(value_aggregate_hash);
+        let value_complete = source.complete;
+        output.complete = value_complete;
         Ok(output)
     }
 

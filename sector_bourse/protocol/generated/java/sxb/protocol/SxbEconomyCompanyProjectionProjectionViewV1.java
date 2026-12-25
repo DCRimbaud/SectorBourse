@@ -46,9 +46,17 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
   public int sourcesLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.Vector sourcesVector() { return sourcesVector(new sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.Vector()); }
   public sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.Vector sourcesVector(sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.Vector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public String projectionHash() { int o = __offset(20); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer projectionHashAsByteBuffer() { return __vector_as_bytebuffer(20, 1); }
-  public ByteBuffer projectionHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 20, 1); }
+  public String marketIds(int j) { int o = __offset(20); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int marketIdsLength() { int o = __offset(20); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector marketIdsVector() { return marketIdsVector(new StringVector()); }
+  public StringVector marketIdsVector(StringVector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String sourceClassificationHashes(int j) { int o = __offset(22); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int sourceClassificationHashesLength() { int o = __offset(22); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector sourceClassificationHashesVector() { return sourceClassificationHashesVector(new StringVector()); }
+  public StringVector sourceClassificationHashesVector(StringVector obj) { int o = __offset(22); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String projectionHash() { int o = __offset(24); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer projectionHashAsByteBuffer() { return __vector_as_bytebuffer(24, 1); }
+  public ByteBuffer projectionHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 24, 1); }
 
   public static int createSxbEconomyCompanyProjectionProjectionViewV1(FlatBufferBuilder builder,
       int companyOffset,
@@ -59,9 +67,13 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
       int upkeepOffset,
       int disruptionOffset,
       int sourcesOffset,
+      int marketIdsOffset,
+      int sourceClassificationHashesOffset,
       int projectionHashOffset) {
-    builder.startTable(9);
+    builder.startTable(11);
     SxbEconomyCompanyProjectionProjectionViewV1.addProjectionHash(builder, projectionHashOffset);
+    SxbEconomyCompanyProjectionProjectionViewV1.addSourceClassificationHashes(builder, sourceClassificationHashesOffset);
+    SxbEconomyCompanyProjectionProjectionViewV1.addMarketIds(builder, marketIdsOffset);
     SxbEconomyCompanyProjectionProjectionViewV1.addSources(builder, sourcesOffset);
     SxbEconomyCompanyProjectionProjectionViewV1.addDisruption(builder, disruptionOffset);
     SxbEconomyCompanyProjectionProjectionViewV1.addUpkeep(builder, upkeepOffset);
@@ -73,7 +85,7 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
     return SxbEconomyCompanyProjectionProjectionViewV1.endSxbEconomyCompanyProjectionProjectionViewV1(builder);
   }
 
-  public static void startSxbEconomyCompanyProjectionProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(9); }
+  public static void startSxbEconomyCompanyProjectionProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(11); }
   public static void addCompany(FlatBufferBuilder builder, int companyOffset) { builder.addOffset(0, companyOffset, 0); }
   public static void addInstrument(FlatBufferBuilder builder, int instrumentOffset) { builder.addOffset(1, instrumentOffset, 0); }
   public static void addAggregationKey(FlatBufferBuilder builder, int aggregationKeyOffset) { builder.addOffset(2, aggregationKeyOffset, 0); }
@@ -84,7 +96,13 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
   public static void addSources(FlatBufferBuilder builder, int sourcesOffset) { builder.addOffset(7, sourcesOffset, 0); }
   public static int createSourcesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startSourcesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addProjectionHash(FlatBufferBuilder builder, int projectionHashOffset) { builder.addOffset(8, projectionHashOffset, 0); }
+  public static void addMarketIds(FlatBufferBuilder builder, int marketIdsOffset) { builder.addOffset(8, marketIdsOffset, 0); }
+  public static int createMarketIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startMarketIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addSourceClassificationHashes(FlatBufferBuilder builder, int sourceClassificationHashesOffset) { builder.addOffset(9, sourceClassificationHashesOffset, 0); }
+  public static int createSourceClassificationHashesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startSourceClassificationHashesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addProjectionHash(FlatBufferBuilder builder, int projectionHashOffset) { builder.addOffset(10, projectionHashOffset, 0); }
   public static int endSxbEconomyCompanyProjectionProjectionViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -119,6 +137,12 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
     sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T[] _oSources = new sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T[sourcesLength()];
     for (int _j = 0; _j < sourcesLength(); ++_j) {_oSources[_j] = (sources(_j) != null ? sources(_j).unpack() : null);}
     _o.setSources(_oSources);
+    String[] _oMarketIds = new String[marketIdsLength()];
+    for (int _j = 0; _j < marketIdsLength(); ++_j) {_oMarketIds[_j] = marketIds(_j);}
+    _o.setMarketIds(_oMarketIds);
+    String[] _oSourceClassificationHashes = new String[sourceClassificationHashesLength()];
+    for (int _j = 0; _j < sourceClassificationHashesLength(); ++_j) {_oSourceClassificationHashes[_j] = sourceClassificationHashes(_j);}
+    _o.setSourceClassificationHashes(_oSourceClassificationHashes);
     String _oProjectionHash = projectionHash();
     _o.setProjectionHash(_oProjectionHash);
   }
@@ -134,9 +158,23 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
     int _sources = 0;
     if (_o.getSources() != null) {
       int[] __sources = new int[_o.getSources().length];
-      int _j = 0;
-      for (sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T _e : _o.getSources()) { __sources[_j] = sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.pack(builder, _e); _j++;}
+      int _j_loop1 = 0;
+      for (sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T _e : _o.getSources()) { __sources[_j_loop1] = sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1.pack(builder, _e); _j_loop1++;}
       _sources = createSourcesVector(builder, __sources);
+    }
+    int _marketIds = 0;
+    if (_o.getMarketIds() != null) {
+      int[] __marketIds = new int[_o.getMarketIds().length];
+      int _j_loop2 = 0;
+      for (String _e : _o.getMarketIds()) { __marketIds[_j_loop2] = builder.createString(_e); _j_loop2++;}
+      _marketIds = createMarketIdsVector(builder, __marketIds);
+    }
+    int _sourceClassificationHashes = 0;
+    if (_o.getSourceClassificationHashes() != null) {
+      int[] __sourceClassificationHashes = new int[_o.getSourceClassificationHashes().length];
+      int _j_loop3 = 0;
+      for (String _e : _o.getSourceClassificationHashes()) { __sourceClassificationHashes[_j_loop3] = builder.createString(_e); _j_loop3++;}
+      _sourceClassificationHashes = createSourceClassificationHashesVector(builder, __sourceClassificationHashes);
     }
     int _projectionHash = _o.getProjectionHash() == null ? 0 : builder.createString(_o.getProjectionHash());
     return createSxbEconomyCompanyProjectionProjectionViewV1(
@@ -149,6 +187,8 @@ public final class SxbEconomyCompanyProjectionProjectionViewV1 extends com.googl
       _upkeep,
       _disruption,
       _sources,
+      _marketIds,
+      _sourceClassificationHashes,
       _projectionHash);
   }
 }

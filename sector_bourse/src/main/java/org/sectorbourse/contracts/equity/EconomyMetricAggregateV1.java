@@ -1,5 +1,5 @@
-// 具备覆盖感知的定点经济指标聚合：已知总和、来源总数、已提供来源数与 Rust 规范哈希。
-// 不变量：来源计数非负，已提供计数介于零与来源总数之间；仅当覆盖完整时 completeSumMinorUnits 才返回总和。
+// 具备覆盖感知的定点经济指标聚合 DTO。
+// 计数校验、完整性与 aggregateHash 由 Rust ABI102 单源计算，Java 只按权威结果返回可选总和。
 
 package org.sectorbourse.contracts.equity;
 
@@ -12,27 +12,27 @@ public final class EconomyMetricAggregateV1 {
   private final int sourceCount;
   private final int presentSourceCount;
   private final String aggregateHash;
+  private final boolean complete;
 
   /**
-   * 创建一个具备覆盖感知的定点聚合。
+   * 映射一个由 Rust 计算的定点聚合。
    *
    * @param knownSumMinorUnits 所有已存在观测值的经检查总和
    * @param sourceCount 非负的已观测来源计数
    * @param presentSourceCount 已存在观测计数不大于来源计数
-   * @throws IllegalArgumentException 如果覆盖计数不一致
+   * @throws NullPointerException 如果聚合哈希为 {@code null}
    */
   public EconomyMetricAggregateV1(
-      long knownSumMinorUnits, int sourceCount, int presentSourceCount, String aggregateHash) {
-    if (sourceCount < 0) {
-      throw new IllegalArgumentException("sourceCount must be non-negative");
-    }
-    if (presentSourceCount < 0 || presentSourceCount > sourceCount) {
-      throw new IllegalArgumentException("presentSourceCount must be between zero and sourceCount");
-    }
+      long knownSumMinorUnits,
+      int sourceCount,
+      int presentSourceCount,
+      String aggregateHash,
+      boolean complete) {
     this.knownSumMinorUnits = knownSumMinorUnits;
     this.sourceCount = sourceCount;
     this.presentSourceCount = presentSourceCount;
-    this.aggregateHash = requireSha256(aggregateHash, "aggregateHash");
+    this.aggregateHash = Objects.requireNonNull(aggregateHash, "aggregateHash");
+    this.complete = complete;
   }
 
   /**
@@ -68,7 +68,7 @@ public final class EconomyMetricAggregateV1 {
    * @return 当总和完整时为 {@code true}
    */
   public boolean complete() {
-    return presentSourceCount == sourceCount;
+    return complete;
   }
 
   /**
@@ -106,13 +106,5 @@ public final class EconomyMetricAggregateV1 {
   @Override
   public int hashCode() {
     return Objects.hash(knownSumMinorUnits, sourceCount, presentSourceCount);
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }

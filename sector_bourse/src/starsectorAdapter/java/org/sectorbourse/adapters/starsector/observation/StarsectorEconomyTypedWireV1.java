@@ -527,12 +527,10 @@ final class StarsectorEconomyTypedWireV1 {
     for (SxbEconomyObservationAssemblyClassificationResultViewV1T row : rows) {
       results.add(fromClassificationResult(row));
     }
-    EconomySectorClassificationBatchV1 batch = new EconomySectorClassificationBatchV1(results);
-    if (!batch.observationSetHash().equals(source.getObservationSetHash())
-        || !batch.classificationHash().equals(source.getClassificationHash())) {
-      throw new IllegalStateException("economy classification hash differs from Rust");
-    }
-    return batch;
+    return EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+        results,
+        requireHash(source.getObservationSetHash(), "observationSetHash"),
+        requireHash(source.getClassificationHash(), "classificationHash"));
   }
 
   static ObservationSourceProjectionV1 fromSourceProjectionView(
@@ -728,18 +726,16 @@ final class StarsectorEconomyTypedWireV1 {
     for (SxbEconomyObservationAssemblyCommodityObservationViewV1T item : commodityViews) {
       requireTable(item, "commodity observation");
       EconomyCommodityObservationV1 commodity =
-          new EconomyCommodityObservationV1(
+          EconomyCommodityObservationV1.fromAuthoritativeFields(
               requireText(item.getCommodityId(), "commodityId"),
+              requireText(item.getNormalizedCommodityId(), "normalizedCommodityId"),
               Optional.ofNullable(item.getDisplayName()),
               item.getHasSourceQuantity()
                   ? OptionalLong.of(item.getSourceQuantity())
                   : OptionalLong.empty(),
               stringList(item.getTags(), "commodity tags"),
-              stringList(item.getCategories(), "commodity categories"));
-      if (!commodity.observationHash().equals(item.getObservationHash())
-          || !commodity.normalizedCommodityId().equals(item.getNormalizedCommodityId())) {
-        throw new IllegalStateException("commodity observation differs from Rust");
-      }
+              stringList(item.getCategories(), "commodity categories"),
+              requireHash(item.getObservationHash(), "commodity observationHash"));
       commodities.add(commodity);
     }
     EconomyIndustryKindV1 kind;
@@ -749,10 +745,12 @@ final class StarsectorEconomyTypedWireV1 {
       throw new IllegalStateException("economy industry kind is unknown", failure);
     }
     EconomyIndustryObservationV1 observation =
-        new EconomyIndustryObservationV1(
+        EconomyIndustryObservationV1.fromAuthoritativeFields(
             requireText(observationView.getMarketId(), "marketId"),
             requireText(observationView.getFactionId(), "factionId"),
+            requireText(observationView.getNormalizedFactionId(), "normalizedFactionId"),
             requireText(observationView.getIndustryId(), "industryId"),
+            requireText(observationView.getNormalizedIndustryId(), "normalizedIndustryId"),
             Optional.ofNullable(observationView.getIndustryName()),
             observationView.getHasSourceQuantity()
                 ? OptionalLong.of(observationView.getSourceQuantity())
@@ -773,20 +771,16 @@ final class StarsectorEconomyTypedWireV1 {
             observationView.getHasDisruptedDaysMilli()
                 ? OptionalLong.of(observationView.getDisruptedDaysMilli())
                 : OptionalLong.empty(),
-            stringList(observationView.getTags(), "industry tags"),
-            stringList(observationView.getCategories(), "industry categories"),
-            commodities,
             observationView.getHasPermanentDamageMinorUnits()
                 ? OptionalLong.of(observationView.getPermanentDamageMinorUnits())
                 : OptionalLong.empty(),
             observationView.getHasRestartCostMinorUnits()
                 ? OptionalLong.of(observationView.getRestartCostMinorUnits())
-                : OptionalLong.empty());
-    if (!observation.observationHash().equals(observationView.getObservationHash())
-        || !observation.normalizedFactionId().equals(observationView.getNormalizedFactionId())
-        || !observation.normalizedIndustryId().equals(observationView.getNormalizedIndustryId())) {
-      throw new IllegalStateException("economy industry observation differs from Rust");
-    }
+                : OptionalLong.empty(),
+            stringList(observationView.getTags(), "industry tags"),
+            stringList(observationView.getCategories(), "industry categories"),
+            commodities,
+            requireHash(observationView.getObservationHash(), "observationHash"));
     sxb.protocol.SxbEconomyObservationAssemblyAggregationKeyViewV1T keyView =
         source.getAggregationKey();
     requireTable(keyView, "classification aggregationKey");
@@ -810,51 +804,32 @@ final class StarsectorEconomyTypedWireV1 {
       throw new IllegalStateException("economy classification status is unknown", failure);
     }
     List<String> candidates = stringList(source.getCandidateRuleKeys(), "candidateRuleKeys");
-    EconomySectorClassificationV1 result;
-    switch (status) {
-      case CLASSIFIED:
-        sxb.protocol.SxbEconomyObservationAssemblySectorViewV1T sectorView = source.getSector();
-        requireTable(sectorView, "classification sector");
-        EconomySectorRoleV1 role;
-        try {
-          role =
-              EconomySectorRoleV1.valueOf(
-                  requireText(sectorView.getRole(), "classification sector role"));
-        } catch (IllegalArgumentException failure) {
-          throw new IllegalStateException("economy sector role is unknown", failure);
-        }
-        result =
-            EconomySectorClassificationV1.classified(
-                observation,
-                new EconomySectorDefinitionV1(
-                    requireText(sectorView.getSectorId(), "sectorId"), role),
-                requireText(source.getSelectedRuleKey(), "selectedRuleKey"),
-                candidates,
-                aggregationKey);
-        break;
-      case UNCLASSIFIED:
-        if (source.getSector() != null
-            || source.getSelectedRuleKey() != null
-            || !candidates.isEmpty()) {
-          throw new IllegalStateException("unclassified economy result payload is not closed");
-        }
-        result = EconomySectorClassificationV1.unclassified(observation, aggregationKey);
-        break;
-      case CONFLICT:
-        if (source.getSector() != null
-            || source.getSelectedRuleKey() != null
-            || candidates.isEmpty()) {
-          throw new IllegalStateException("conflict economy result payload is not closed");
-        }
-        result = EconomySectorClassificationV1.conflict(observation, candidates, aggregationKey);
-        break;
-      default:
-        throw new IllegalStateException("economy classification status is unsupported");
+    Optional<EconomySectorDefinitionV1> sector = Optional.empty();
+    sxb.protocol.SxbEconomyObservationAssemblySectorViewV1T sectorView = source.getSector();
+    if (sectorView != null) {
+      EconomySectorRoleV1 role;
+      try {
+        role =
+            EconomySectorRoleV1.valueOf(
+                requireText(sectorView.getRole(), "classification sector role"));
+      } catch (IllegalArgumentException failure) {
+        throw new IllegalStateException("economy sector role is unknown", failure);
+      }
+      sector =
+          Optional.of(
+              EconomySectorDefinitionV1.fromAuthoritativeFields(
+                  requireText(sectorView.getSectorId(), "sectorId"),
+                  role,
+                  requireHash(sectorView.getDefinitionHash(), "definitionHash")));
     }
-    if (!result.classificationHash().equals(source.getClassificationHash())) {
-      throw new IllegalStateException("economy classification result differs from Rust");
-    }
-    return result;
+    return EconomySectorClassificationV1.fromAuthoritativeFields(
+        observation,
+        status,
+        sector,
+        Optional.ofNullable(source.getSelectedRuleKey()),
+        candidates,
+        aggregationKey,
+        requireHash(source.getClassificationHash(), "classificationHash"));
   }
 
   private static SxbHostRuntimeBootstrapCompanyLifecyclePolicyDtoV1T toBootstrapPolicy(

@@ -255,6 +255,8 @@ mod _wire_generated_bindings {
         output.sector_id = Some(value_sector_id);
         let value_role = source.role.to_owned();
         output.role = Some(value_role);
+        let value_definition_hash = source.definition_hash.to_owned();
+        output.definition_hash = Some(value_definition_hash);
         Ok(output)
     }
 

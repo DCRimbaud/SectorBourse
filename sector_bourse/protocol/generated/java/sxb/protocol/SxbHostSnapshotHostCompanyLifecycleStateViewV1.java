@@ -79,6 +79,9 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
   public String policyHash() { int o = __offset(56); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer policyHashAsByteBuffer() { return __vector_as_bytebuffer(56, 1); }
   public ByteBuffer policyHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 56, 1); }
+  public String stateHash() { int o = __offset(58); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer stateHashAsByteBuffer() { return __vector_as_bytebuffer(58, 1); }
+  public ByteBuffer stateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 58, 1); }
 
   public static int createSxbHostSnapshotHostCompanyLifecycleStateViewV1(FlatBufferBuilder builder,
       int instrumentIdOffset,
@@ -107,13 +110,15 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
       int marketObservationsOffset,
       int missingMarketIdsOffset,
       int blockersOffset,
-      int policyHashOffset) {
-    builder.startTable(27);
+      int policyHashOffset,
+      int stateHashOffset) {
+    builder.startTable(28);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addAssetProxy(builder, assetProxy);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addEconomicFlowProxy(builder, economicFlowProxy);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addCoveragePpm(builder, coveragePpm);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addLastValidObservationGameDay(builder, lastValidObservationGameDay);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addLifecycleVersion(builder, lifecycleVersion);
+    SxbHostSnapshotHostCompanyLifecycleStateViewV1.addStateHash(builder, stateHashOffset);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addPolicyHash(builder, policyHashOffset);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addBlockers(builder, blockersOffset);
     SxbHostSnapshotHostCompanyLifecycleStateViewV1.addMissingMarketIds(builder, missingMarketIdsOffset);
@@ -139,7 +144,7 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
     return SxbHostSnapshotHostCompanyLifecycleStateViewV1.endSxbHostSnapshotHostCompanyLifecycleStateViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostCompanyLifecycleStateViewV1(FlatBufferBuilder builder) { builder.startTable(27); }
+  public static void startSxbHostSnapshotHostCompanyLifecycleStateViewV1(FlatBufferBuilder builder) { builder.startTable(28); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(0, instrumentIdOffset, 0); }
   public static void addIdentity(FlatBufferBuilder builder, int identityOffset) { builder.addOffset(1, identityOffset, 0); }
   public static void addMarketExistence(FlatBufferBuilder builder, int marketExistence) { builder.addByte(2, (byte) marketExistence, (byte) 0); }
@@ -176,6 +181,7 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
   public static int createBlockersVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
   public static void startBlockersVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addPolicyHash(FlatBufferBuilder builder, int policyHashOffset) { builder.addOffset(26, policyHashOffset, 0); }
+  public static void addStateHash(FlatBufferBuilder builder, int stateHashOffset) { builder.addOffset(27, stateHashOffset, 0); }
   public static int endSxbHostSnapshotHostCompanyLifecycleStateViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -251,6 +257,8 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
     _o.setBlockers(_oBlockers);
     String _oPolicyHash = policyHash();
     _o.setPolicyHash(_oPolicyHash);
+    String _oStateHash = stateHash();
+    _o.setStateHash(_oStateHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostCompanyLifecycleStateViewV1T _o) {
     if (_o == null) return 0;
@@ -288,6 +296,7 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
       _blockers = createBlockersVector(builder, __blockers);
     }
     int _policyHash = _o.getPolicyHash() == null ? 0 : builder.createString(_o.getPolicyHash());
+    int _stateHash = _o.getStateHash() == null ? 0 : builder.createString(_o.getStateHash());
     return createSxbHostSnapshotHostCompanyLifecycleStateViewV1(
       builder,
       _instrumentId,
@@ -316,6 +325,7 @@ public final class SxbHostSnapshotHostCompanyLifecycleStateViewV1 extends com.go
       _marketObservations,
       _missingMarketIds,
       _blockers,
-      _policyHash);
+      _policyHash,
+      _stateHash);
   }
 }

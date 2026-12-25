@@ -172,12 +172,13 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     List<EconomyCompanyProjectionV1> companies = decodeProjections(batch.getCompanies());
     List<EconomyCompanyExclusionV1> exclusions = decodeExclusions(batch.getExclusions());
     String batchHash = requireText(batch.getProjectionBatchHash(), "projectionBatchHash");
-    try {
-      return new EconomyCompanyProjectionBatchV1(
-          classifications, responsePolicy, companies, exclusions, batchHash);
-    } catch (IllegalArgumentException | ArithmeticException failure) {
-      throw new IllegalStateException("economy projection batch violates Java contract", failure);
-    }
+    return EconomyCompanyProjectionBatchV1.fromAuthoritativeFields(
+        classifications.classificationHash(),
+        classifications.results().size(),
+        responsePolicy,
+        companies,
+        exclusions,
+        batchHash);
   }
 
   /** 通过 Rust 按目录优选唯一公司投影。 */
@@ -624,7 +625,12 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       EconomyMetricAggregateV1 upkeep = decodeMetric(view.getUpkeep());
       EconomyMetricAggregateV1 disruption = decodeMetric(view.getDisruption());
       List<EconomyCompanyProjectionSourceV1> sources = decodeSources(view.getSources());
-      return new EconomyCompanyProjectionV1(
+      String[] marketIds = view.getMarketIds();
+      String[] sourceHashes = view.getSourceClassificationHashes();
+      if (marketIds == null || sourceHashes == null) {
+        throw new IllegalStateException("economy projection derived lists are missing");
+      }
+      return EconomyCompanyProjectionV1.fromAuthoritativeFields(
           company,
           instrument,
           aggregationKey,
@@ -633,6 +639,8 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
           upkeep,
           disruption,
           sources,
+          java.util.Arrays.asList(marketIds),
+          java.util.Arrays.asList(sourceHashes),
           requireText(view.getProjectionHash(), "projectionHash"));
     } catch (IllegalArgumentException | ArithmeticException failure) {
       throw new IllegalStateException("economy projection entry violates Java contract", failure);
@@ -686,7 +694,8 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
           view.getKnownSumMinorUnits(),
           checkedInt(view.getSourceCount(), "sourceCount"),
           checkedInt(view.getPresentSourceCount(), "presentSourceCount"),
-          requireText(view.getAggregateHash(), "aggregateHash"));
+          requireText(view.getAggregateHash(), "aggregateHash"),
+          view.getComplete());
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("economy metric violates Java contract", failure);
     }

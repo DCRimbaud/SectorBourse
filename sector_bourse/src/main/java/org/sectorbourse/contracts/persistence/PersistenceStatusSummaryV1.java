@@ -42,8 +42,7 @@ public final class PersistenceStatusSummaryV1 {
     this.saveEventDiagnosticCode =
         saveEventDiagnosticCode == null
             ? null
-            : PersistenceContractText.requireIdentifier(
-                saveEventDiagnosticCode, "saveEventDiagnosticCode");
+            : Objects.requireNonNull(saveEventDiagnosticCode, "saveEventDiagnosticCode");
   }
 
   /**

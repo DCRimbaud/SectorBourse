@@ -3159,7 +3159,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
         throw envelopeFailure("host runtime company market observation is missing");
       }
       observations.add(
-          new CompanyMarketObservationV1(
+          CompanyMarketObservationV1.fromAuthoritativeFields(
               requireTypedText(item.getMarketId(), "marketId"),
               requireTypedText(item.getMarketInstanceId(), "marketInstanceId"),
               requireTypedText(item.getMarketFingerprintHash(), "marketFingerprintHash"),
@@ -3195,7 +3195,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
               "company lifecycle blocker"));
     }
     CompanyLifecycleStateV1 state =
-        new CompanyLifecycleStateV1(
+        CompanyLifecycleStateV1.fromAuthoritativeFields(
             identity,
             enumFromSchemaCode(
                 MarketExistence.class,
@@ -3246,7 +3246,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
             observations,
             new TreeSet<String>(missingMarketIds),
             blockers,
-            requireTypedText(value.getPolicyHash(), "policyHash"));
+            requireTypedText(value.getPolicyHash(), "policyHash"),
+            requireTypedText(value.getStateHash(), "stateHash"));
     return new ParsedCompanyState(requireTypedText(value.getInstrumentId(), "instrumentId"), state);
   }
 
@@ -3280,7 +3281,11 @@ final class LiveRuntimeDomainTypedMappingV1 {
               facility.getFunctional(),
               facility.getDisrupted()));
     }
-    return new IndustryDisruptionLedgerSnapshotV1(value.getLastGameDay(), facilities);
+    return IndustryDisruptionLedgerSnapshotV1.fromAuthoritativeFields(
+        value.getLastGameDay(),
+        requireTypedText(value.getObservationHash(), "observationHash"),
+        facilities,
+        requireTypedText(value.getStateHash(), "stateHash"));
   }
 
   static String nullableTypedNonBlank(String value, String label) {

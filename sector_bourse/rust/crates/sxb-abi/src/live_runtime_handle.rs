@@ -53,6 +53,8 @@ mod company_catalog_instrument_eligibility;
 mod company_catalog_lifecycle_migration;
 #[path = "live_runtime_company_day.rs"]
 mod company_day;
+#[path = "live_runtime_company_economy_equity_closure.rs"]
+mod company_economy_equity_closure;
 #[path = "live_runtime_company_lifecycle.rs"]
 mod company_lifecycle;
 #[path = "live_runtime_company_news_archive.rs"]
@@ -5113,6 +5115,13 @@ pub(crate) fn op_112_retired_ledger_snapshot_live_typed(
     _request: EmptyTypedRequest,
 ) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
     retired_live_typed(112)
+}
+
+pub(crate) fn op_154_reserved_154_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(154)
 }
 
 fn op_120_export_committed_snapshot_live_typed(
