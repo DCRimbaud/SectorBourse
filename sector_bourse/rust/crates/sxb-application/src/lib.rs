@@ -44,6 +44,7 @@ mod company_catalog_instrument_eligibility;
 mod company_catalog_lifecycle_migration;
 mod company_catalog_runtime_rekey;
 mod company_category;
+mod company_contract_rules;
 mod company_financial_projection;
 mod company_lifecycle_terminal_status;
 mod company_news_archive;
@@ -193,6 +194,11 @@ pub use company_catalog_lifecycle_migration::{
     CompanyCatalogLifecyclePlanItemV1, CompanyCatalogLifecyclePlanV1,
 };
 pub use company_catalog_runtime_rekey::CompanyCatalogRustRekeyV1;
+pub use company_contract_rules::{
+    company_catalog_continuation_enabled, company_catalog_market_set,
+    company_identity_requires_legacy_continuation, resolve_company_category_v1,
+    CompanyContractRuleErrorV1,
+};
 pub use company_financial_projection::{
     company_financial_projection, CompanyFinancialMetricV1, CompanyFinancialProjectionV1,
 };
@@ -275,7 +281,11 @@ pub use economy_company_projection::{
 pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
 pub use economy_observation_assembly::{
     assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
-    classify_economy_market_observations, EconomyCommodityObservationProjectionV1,
+    canonicalize_economy_aggregation_key_v1, canonicalize_economy_classification_batch_v1,
+    canonicalize_economy_commodity_observation_v1, canonicalize_economy_industry_observation_v1,
+    canonicalize_economy_sector_classification_v1, canonicalize_economy_sector_definition_v1,
+    canonicalize_economy_source_mod_ids_v1, classify_economy_market_observations,
+    operating_npc_industry_v1, EconomyCommodityObservationProjectionV1,
     EconomyCompanyBootstrapFallbackFactV1, EconomyCompanyCoverageFactV1,
     EconomyCompanyDayObservationAssemblyV1, EconomyHostCommodityObservationV1,
     EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1,

@@ -1099,6 +1099,7 @@ pub(super) struct HostCompanyLifecycleStateView {
     missing_market_ids: Vec<String>,
     blockers: Vec<CompanyLifecycleBlockerV1>,
     policy_hash: String,
+    state_hash: String,
 }
 
 impl HostCompanyLifecycleStateView {
@@ -1135,6 +1136,7 @@ impl HostCompanyLifecycleStateView {
             missing_market_ids: value.missing_market_ids().to_vec(),
             blockers: value.blockers().to_vec(),
             policy_hash: value.policy_hash().to_owned(),
+            state_hash: value.state_hash().to_owned(),
         }
     }
 }
@@ -1207,6 +1209,7 @@ struct HostCompanyMarketObservationView {
     active_economy: bool,
     market_generation: u64,
     replacement_evidence: bool,
+    eligible_for_default_npc_aggregation: bool,
 }
 
 impl HostCompanyMarketObservationView {
@@ -1227,6 +1230,7 @@ impl HostCompanyMarketObservationView {
             active_economy: value.active_economy(),
             market_generation: value.market_generation(),
             replacement_evidence: value.replacement_evidence(),
+            eligible_for_default_npc_aggregation: value.eligible_for_default_npc_aggregation(),
         }
     }
 }
@@ -1251,18 +1255,22 @@ pub(super) struct HostCompanyNewsEntryView {
 #[serde(rename_all = "camelCase")]
 pub(super) struct HostIndustryDisruptionLedgerView {
     last_game_day: i64,
+    observation_hash: String,
     facilities: Vec<HostIndustryDisruptionFacilityView>,
+    state_hash: String,
 }
 
 impl HostIndustryDisruptionLedgerView {
     fn from_domain(value: &IndustryDisruptionLedgerSnapshotV1) -> Self {
         Self {
             last_game_day: value.last_game_day(),
+            observation_hash: value.observation_hash().to_owned(),
             facilities: value
                 .facilities()
                 .iter()
                 .map(HostIndustryDisruptionFacilityView::from_domain)
                 .collect(),
+            state_hash: value.state_hash().to_owned(),
         }
     }
 }

@@ -27,6 +27,8 @@ public class SxbEconomyCompanyProjectionProjectionViewV1T {
   private sxb.protocol.SxbEconomyCompanyProjectionMetricViewV1T upkeep;
   private sxb.protocol.SxbEconomyCompanyProjectionMetricViewV1T disruption;
   private sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T[] sources;
+  private String[] marketIds;
+  private String[] sourceClassificationHashes;
   private String projectionHash;
 
   public sxb.protocol.SxbEconomyCompanyProjectionCompanyViewV1T getCompany() { return company; }
@@ -61,6 +63,14 @@ public class SxbEconomyCompanyProjectionProjectionViewV1T {
 
   public void setSources(sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T[] sources) { this.sources = sources; }
 
+  public String[] getMarketIds() { return marketIds; }
+
+  public void setMarketIds(String[] marketIds) { this.marketIds = marketIds; }
+
+  public String[] getSourceClassificationHashes() { return sourceClassificationHashes; }
+
+  public void setSourceClassificationHashes(String[] sourceClassificationHashes) { this.sourceClassificationHashes = sourceClassificationHashes; }
+
   public String getProjectionHash() { return projectionHash; }
 
   public void setProjectionHash(String projectionHash) { this.projectionHash = projectionHash; }
@@ -75,6 +85,8 @@ public class SxbEconomyCompanyProjectionProjectionViewV1T {
     this.upkeep = null;
     this.disruption = null;
     this.sources = null;
+    this.marketIds = null;
+    this.sourceClassificationHashes = null;
     this.projectionHash = null;
   }
 }

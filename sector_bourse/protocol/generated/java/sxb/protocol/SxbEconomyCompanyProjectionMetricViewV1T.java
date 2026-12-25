@@ -23,6 +23,7 @@ public class SxbEconomyCompanyProjectionMetricViewV1T {
   private long sourceCount;
   private long presentSourceCount;
   private String aggregateHash;
+  private boolean complete;
 
   public long getKnownSumMinorUnits() { return knownSumMinorUnits; }
 
@@ -40,11 +41,16 @@ public class SxbEconomyCompanyProjectionMetricViewV1T {
 
   public void setAggregateHash(String aggregateHash) { this.aggregateHash = aggregateHash; }
 
+  public boolean getComplete() { return complete; }
+
+  public void setComplete(boolean complete) { this.complete = complete; }
+
 
   public SxbEconomyCompanyProjectionMetricViewV1T() {
     this.knownSumMinorUnits = 0L;
     this.sourceCount = 0L;
     this.presentSourceCount = 0L;
     this.aggregateHash = null;
+    this.complete = false;
   }
 }

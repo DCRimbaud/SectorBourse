@@ -364,7 +364,13 @@ public final class EconomyCompanyProjectionService {
     String projectionHash =
         EquityCanonicalHash.projection(
             company, instrument, aggregationKey, role, income, upkeep, disruption, sources);
-    return new EconomyCompanyProjectionV1(
+    java.util.TreeSet<String> marketIds = new java.util.TreeSet<String>();
+    java.util.TreeSet<String> sourceHashes = new java.util.TreeSet<String>();
+    for (EconomyCompanyProjectionSourceV1 source : sources) {
+      marketIds.add(source.marketId());
+      sourceHashes.add(source.classificationHash());
+    }
+    return EconomyCompanyProjectionV1.fromAuthoritativeFields(
         company,
         instrument,
         aggregationKey,
@@ -373,6 +379,8 @@ public final class EconomyCompanyProjectionService {
         upkeep,
         disruption,
         sources,
+        new ArrayList<String>(marketIds),
+        new ArrayList<String>(sourceHashes),
         projectionHash);
   }
 
@@ -466,7 +474,8 @@ public final class EconomyCompanyProjectionService {
           sumMinorUnits,
           sourceCount,
           presentSourceCount,
-          EquityCanonicalHash.metricAggregate(sumMinorUnits, sourceCount, presentSourceCount));
+          EquityCanonicalHash.metricAggregate(sumMinorUnits, sourceCount, presentSourceCount),
+          presentSourceCount == sourceCount);
     }
   }
 }

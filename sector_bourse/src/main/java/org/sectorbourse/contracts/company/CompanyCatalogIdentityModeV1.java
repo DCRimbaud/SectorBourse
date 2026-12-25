@@ -7,12 +7,13 @@ package org.sectorbourse.contracts.company;
 
 import java.util.Collection;
 import java.util.Objects;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogModeRequestV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 公司身份解析模式的只读兼容策略。 */
 public final class CompanyCatalogIdentityModeV1 {
-  private static final String STOCK_PREFIX = "eq.";
-  private static final String PORTABLE_STOCK_PREFIX = STOCK_PREFIX + CompanyPortableIdV1.PREFIX;
-
   private CompanyCatalogIdentityModeV1() {}
 
   /**
@@ -28,15 +29,19 @@ public final class CompanyCatalogIdentityModeV1 {
   /** 按当前公司状态判断是否可继续启用目录化新公司。 */
   public static boolean catalogContinuationEnabled(Collection<CompanyLifecycleStateV1> states) {
     Objects.requireNonNull(states, "states");
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T[] encoded =
+        new SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T[states.size()];
+    int index = 0;
     for (CompanyLifecycleStateV1 state : states) {
       CompanyLifecycleStateV1 checked = Objects.requireNonNull(state, "state");
       CompanyIdentityV1 identity = checked.identity();
-      if (identity.aggregationKind() == CompanyAggregationKindV1.FACTION_SECTOR_CONSORTIUM
-          && !identity.independentMarketId().isPresent()) {
-        return false;
-      }
+      SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T target =
+          new SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T();
+      target.setAggregationKind(identity.aggregationKind().name());
+      target.setIndependentMarketPresent(identity.independentMarketId().isPresent());
+      encoded[index++] = target;
     }
-    return true;
+    return invokeCatalogMode("CONTINUATION_ENABLED", encoded, new String[0]);
   }
 
   /**
@@ -46,23 +51,28 @@ public final class CompanyCatalogIdentityModeV1 {
    */
   public static boolean catalogMarketSet(Collection<String> instrumentIds) {
     Objects.requireNonNull(instrumentIds, "instrumentIds");
-    boolean legacy = false;
-    boolean catalog = false;
-    for (String value : instrumentIds) {
-      String instrumentId = Objects.requireNonNull(value, "instrumentId");
-      if (!instrumentId.startsWith(STOCK_PREFIX)) {
-        continue;
-      }
-      if (instrumentId.startsWith(PORTABLE_STOCK_PREFIX)) {
-        catalog = true;
-      } else {
-        legacy = true;
-      }
+    String[] values = instrumentIds.toArray(new String[0]);
+    return invokeCatalogMode(
+        "MARKET_SET", new SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T[0], values);
+  }
+
+  private static boolean invokeCatalogMode(
+      String operation,
+      sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogStateV1T[] states,
+      String[] instrumentIds) {
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogModeRequestV1T payload =
+        new SxbCompanyEconomyEquityClosureContractCompanyCatalogModeRequestV1T();
+    payload.setOperation(operation);
+    payload.setStates(states);
+    payload.setInstrumentIds(instrumentIds);
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        CompanyEconomyEquityContractProtocolV1.request("COMPANY_CATALOG_IDENTITY_MODE");
+    request.setCompanyCatalogMode(payload);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        CompanyEconomyEquityContractProtocolV1.project(request);
+    if (!result.getHasBooleanResult()) {
+      throw new IllegalStateException("company catalog identity mode result is missing");
     }
-    if (legacy && catalog) {
-      throw new IllegalArgumentException(
-          "mixed legacy and catalog company instruments require explicit migration");
-    }
-    return catalog;
+    return result.getBooleanResult();
   }
 }

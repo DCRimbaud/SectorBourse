@@ -32,25 +32,29 @@ public final class SxbEconomyCompanyProjectionMetricViewV1 extends com.google.fl
   public String aggregateHash() { int o = __offset(10); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer aggregateHashAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
   public ByteBuffer aggregateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
+  public boolean complete() { int o = __offset(12); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
 
   public static int createSxbEconomyCompanyProjectionMetricViewV1(FlatBufferBuilder builder,
       long knownSumMinorUnits,
       long sourceCount,
       long presentSourceCount,
-      int aggregateHashOffset) {
-    builder.startTable(4);
+      int aggregateHashOffset,
+      boolean complete) {
+    builder.startTable(5);
     SxbEconomyCompanyProjectionMetricViewV1.addPresentSourceCount(builder, presentSourceCount);
     SxbEconomyCompanyProjectionMetricViewV1.addSourceCount(builder, sourceCount);
     SxbEconomyCompanyProjectionMetricViewV1.addKnownSumMinorUnits(builder, knownSumMinorUnits);
     SxbEconomyCompanyProjectionMetricViewV1.addAggregateHash(builder, aggregateHashOffset);
+    SxbEconomyCompanyProjectionMetricViewV1.addComplete(builder, complete);
     return SxbEconomyCompanyProjectionMetricViewV1.endSxbEconomyCompanyProjectionMetricViewV1(builder);
   }
 
-  public static void startSxbEconomyCompanyProjectionMetricViewV1(FlatBufferBuilder builder) { builder.startTable(4); }
+  public static void startSxbEconomyCompanyProjectionMetricViewV1(FlatBufferBuilder builder) { builder.startTable(5); }
   public static void addKnownSumMinorUnits(FlatBufferBuilder builder, long knownSumMinorUnits) { builder.addLong(0, knownSumMinorUnits, 0L); }
   public static void addSourceCount(FlatBufferBuilder builder, long sourceCount) { builder.addLong(1, sourceCount, 0L); }
   public static void addPresentSourceCount(FlatBufferBuilder builder, long presentSourceCount) { builder.addLong(2, presentSourceCount, 0L); }
   public static void addAggregateHash(FlatBufferBuilder builder, int aggregateHashOffset) { builder.addOffset(3, aggregateHashOffset, 0); }
+  public static void addComplete(FlatBufferBuilder builder, boolean complete) { builder.addBoolean(4, complete, false); }
   public static int endSxbEconomyCompanyProjectionMetricViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -76,6 +80,8 @@ public final class SxbEconomyCompanyProjectionMetricViewV1 extends com.google.fl
     _o.setPresentSourceCount(_oPresentSourceCount);
     String _oAggregateHash = aggregateHash();
     _o.setAggregateHash(_oAggregateHash);
+    boolean _oComplete = complete();
+    _o.setComplete(_oComplete);
   }
   public static int pack(FlatBufferBuilder builder, SxbEconomyCompanyProjectionMetricViewV1T _o) {
     if (_o == null) return 0;
@@ -85,6 +91,7 @@ public final class SxbEconomyCompanyProjectionMetricViewV1 extends com.google.fl
       _o.getKnownSumMinorUnits(),
       _o.getSourceCount(),
       _o.getPresentSourceCount(),
-      _aggregateHash);
+      _aggregateHash,
+      _o.getComplete());
   }
 }

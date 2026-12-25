@@ -21,6 +21,7 @@ import java.nio.ByteOrder;
 public class SxbEconomyObservationAssemblySectorViewV1T {
   private String sectorId;
   private String role;
+  private String definitionHash;
 
   public String getSectorId() { return sectorId; }
 
@@ -30,9 +31,14 @@ public class SxbEconomyObservationAssemblySectorViewV1T {
 
   public void setRole(String role) { this.role = role; }
 
+  public String getDefinitionHash() { return definitionHash; }
+
+  public void setDefinitionHash(String definitionHash) { this.definitionHash = definitionHash; }
+
 
   public SxbEconomyObservationAssemblySectorViewV1T() {
     this.sectorId = null;
     this.role = null;
+    this.definitionHash = null;
   }
 }

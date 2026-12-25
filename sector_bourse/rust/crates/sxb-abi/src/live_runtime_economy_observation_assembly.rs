@@ -16,16 +16,16 @@ use super::live_runtime_handle::economy_company_projection::{
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
     assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
-    classify_economy_market_observations, project_game_observation_sources_v1,
-    EconomyCompanyBootstrapFallbackFactV1, EconomyCompanyCoverageFactV1,
-    EconomyCompanyDayObservationAssemblyV1, EconomyCompanyProjectionPolicyFactV1,
-    EconomyHostCommodityObservationV1, EconomyHostIndustryObservationV1,
-    EconomyHostMarketObservationV1, EconomyIndustryKindV1, EconomyObservationCompletenessFactV1,
-    EconomySectorClassificationBatchProjectionV1, EconomySectorClassificationResultProjectionV1,
-    EconomySectorRoleV1, FallbackCompanyObservationIdentityFactV1,
-    GameCommodityObservationSourceV1, GameIndustryObservationSourceV1,
-    GameMarketConditionObservationSourceV1, GameMarketObservationSourceV1,
-    GameObservationSourcesProjectionV1, GameObservationSourcesV1,
+    canonicalize_economy_sector_definition_v1, classify_economy_market_observations,
+    project_game_observation_sources_v1, EconomyCompanyBootstrapFallbackFactV1,
+    EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
+    EconomyCompanyProjectionPolicyFactV1, EconomyHostCommodityObservationV1,
+    EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
+    EconomyObservationCompletenessFactV1, EconomySectorClassificationBatchProjectionV1,
+    EconomySectorClassificationResultProjectionV1, EconomySectorRoleV1,
+    FallbackCompanyObservationIdentityFactV1, GameCommodityObservationSourceV1,
+    GameIndustryObservationSourceV1, GameMarketConditionObservationSourceV1,
+    GameMarketObservationSourceV1, GameObservationSourcesProjectionV1, GameObservationSourcesV1,
     GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1, GamePublicEventObservationSourceV1,
     IndustryDisruptionEvidenceSourceOutcomeV1, IndustryDisruptionEvidenceSourceV1,
 };
@@ -570,10 +570,21 @@ impl ClassificationResultView {
         Ok(Self {
             classification_hash: result.classification_hash,
             status: result.status.as_str(),
-            sector: result.sector.map(|sector| SectorView {
-                sector_id: sector.sector_id,
-                role: sector.role.as_str(),
-            }),
+            sector: result
+                .sector
+                .map(|sector| {
+                    let (_, definition_hash) = canonicalize_economy_sector_definition_v1(
+                        sector.sector_id.clone(),
+                        sector.role,
+                    )
+                    .map_err(|_| INPUT_DIAGNOSTIC)?;
+                    Ok(SectorView {
+                        sector_id: sector.sector_id,
+                        role: sector.role.as_str(),
+                        definition_hash,
+                    })
+                })
+                .transpose()?,
             selected_rule_key: result.selected_rule_key,
             candidate_rule_keys: result.candidate_rule_keys,
             aggregation_key: AggregationKeyView {
@@ -593,6 +604,7 @@ impl ClassificationResultView {
 struct SectorView {
     sector_id: String,
     role: &'static str,
+    definition_hash: String,
 }
 
 #[derive(Debug, Serialize)]

@@ -465,6 +465,276 @@ pub fn assemble_economy_company_day_initialization(
     })
 }
 
+/// 规范化单条商品观察并派生规范哈希。
+pub fn canonicalize_economy_commodity_observation_v1(
+    commodity_id: String,
+    display_name: Option<String>,
+    source_quantity: Option<i64>,
+    tags: &[String],
+    categories: &[String],
+) -> Result<EconomyCommodityObservationProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let commodity_id = require_identifier(&commodity_id)?;
+    let normalized_commodity_id = commodity_id.to_lowercase();
+    let display_name = display_name
+        .map(|value| require_display_name(&value))
+        .transpose()?;
+    let tags = normalize_tokens(tags)?;
+    let categories = normalize_tokens(categories)?;
+    let observation_hash = canonical_commodity_observation_hash(
+        &commodity_id,
+        &normalized_commodity_id,
+        source_quantity,
+        &tags,
+        &categories,
+    )?;
+    Ok(EconomyCommodityObservationProjectionV1 {
+        commodity_id,
+        normalized_commodity_id,
+        display_name,
+        source_quantity,
+        tags,
+        categories,
+        observation_hash,
+    })
+}
+
+/// 规范化单条行业观察、排序并去重商品证据后派生规范哈希。
+#[allow(clippy::too_many_arguments)]
+pub fn canonicalize_economy_industry_observation_v1(
+    market_id: String,
+    faction_id: String,
+    industry_id: String,
+    industry_name: Option<String>,
+    source_quantity: Option<i64>,
+    kind: EconomyIndustryKindV1,
+    operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1,
+    income_minor_units: Option<i64>,
+    upkeep_minor_units: Option<i64>,
+    disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+    tags: &[String],
+    categories: &[String],
+    mut commodities: Vec<EconomyCommodityObservationProjectionV1>,
+) -> Result<EconomyIndustryObservationProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let market_id = require_identifier(&market_id)?;
+    let faction_id = require_identifier(&faction_id)?;
+    let normalized_faction_id = faction_id.to_lowercase();
+    let industry_id = require_identifier(&industry_id)?;
+    let normalized_industry_id = industry_id.to_lowercase();
+    let industry_name = industry_name
+        .map(|value| require_display_name(&value))
+        .transpose()?;
+    if permanent_damage_minor_units.is_some_and(|value| value < 0)
+        || restart_cost_minor_units.is_some_and(|value| value < 0)
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let tags = normalize_tokens(tags)?;
+    let categories = normalize_tokens(categories)?;
+    commodities.sort_by(|left, right| {
+        compare_java_text(&left.commodity_id, &right.commodity_id)
+            .then_with(|| compare_optional_i64(left.source_quantity, right.source_quantity))
+            .then_with(|| compare_java_text(&left.observation_hash, &right.observation_hash))
+    });
+    let observation_hash = canonical_industry_observation_hash(
+        &market_id,
+        &faction_id,
+        &normalized_faction_id,
+        &industry_id,
+        &normalized_industry_id,
+        source_quantity,
+        kind,
+        operational_evidence,
+        income_minor_units,
+        upkeep_minor_units,
+        disrupted_days_milli,
+        permanent_damage_minor_units,
+        restart_cost_minor_units,
+        &tags,
+        &categories,
+        &commodities,
+    )?;
+    Ok(EconomyIndustryObservationProjectionV1 {
+        market_id,
+        faction_id,
+        normalized_faction_id,
+        industry_id,
+        normalized_industry_id,
+        industry_name,
+        source_quantity,
+        kind,
+        operational_evidence,
+        income_minor_units,
+        upkeep_minor_units,
+        disrupted_days_milli,
+        permanent_damage_minor_units,
+        restart_cost_minor_units,
+        tags,
+        categories,
+        commodities,
+        observation_hash,
+    })
+}
+
+/// 返回旧版 NPC 运营证据的保守判定。
+#[must_use]
+pub const fn operating_npc_industry_v1(
+    player_owned: bool,
+    functional: bool,
+    building: bool,
+    upgrading: bool,
+) -> bool {
+    !player_owned && functional && !building && !upgrading
+}
+
+/// 规范化带哈希的默认聚合键。
+pub fn canonicalize_economy_aggregation_key_v1(
+    kind: EconomyAggregationKindV1,
+    faction_id: String,
+    aggregation_identity: String,
+) -> Result<EconomyCompanyProjectionAggregationKeyFactV1, EconomyObservationAssemblyErrorV1> {
+    let faction_id = require_identifier(&faction_id)?;
+    let normalized_faction_id = faction_id.to_lowercase();
+    let aggregation_identity = if kind == EconomyAggregationKindV1::FactionSector {
+        require_stable_sector_id(&aggregation_identity)?
+    } else {
+        require_identifier(&aggregation_identity)?.to_lowercase()
+    };
+    let key_hash =
+        canonical_aggregation_key_hash(kind, &normalized_faction_id, &aggregation_identity)?;
+    Ok(EconomyCompanyProjectionAggregationKeyFactV1 {
+        kind,
+        faction_id,
+        normalized_faction_id,
+        aggregation_identity,
+        key_hash,
+    })
+}
+
+/// 规范化语义板块定义并返回定义哈希。
+pub fn canonicalize_economy_sector_definition_v1(
+    sector_id: String,
+    role: EconomySectorRoleV1,
+) -> Result<(EconomySectorDefinitionV1, String), EconomyObservationAssemblyErrorV1> {
+    if role == EconomySectorRoleV1::Unclassified {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let sector = EconomySectorDefinitionV1 {
+        sector_id: require_stable_sector_id(&sector_id)?,
+        role,
+    };
+    let hash = canonical_sector_definition_hash(&sector)?;
+    Ok((sector, hash))
+}
+
+/// 校验并闭合单条经济行业分类结果。
+#[allow(clippy::too_many_arguments)]
+pub fn canonicalize_economy_sector_classification_v1(
+    observation: EconomyIndustryObservationProjectionV1,
+    status: EconomyClassificationStatusV1,
+    sector: Option<EconomySectorDefinitionV1>,
+    selected_rule_key: Option<String>,
+    candidate_rule_keys: &[String],
+    aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1,
+) -> Result<EconomySectorClassificationResultProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let candidate_rule_keys = stable_tokens(candidate_rule_keys)?;
+    let selected_rule_key = selected_rule_key
+        .map(|value| require_identifier(&value))
+        .transpose()?;
+    if aggregation_key.normalized_faction_id != observation.normalized_faction_id {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    match status {
+        EconomyClassificationStatusV1::Classified => {
+            let sector = sector
+                .as_ref()
+                .ok_or(EconomyObservationAssemblyErrorV1::InvalidInput)?;
+            let selected = selected_rule_key
+                .as_ref()
+                .ok_or(EconomyObservationAssemblyErrorV1::InvalidInput)?;
+            if !candidate_rule_keys.contains(selected)
+                || aggregation_key.kind != EconomyAggregationKindV1::FactionSector
+                || aggregation_key.aggregation_identity != sector.sector_id
+            {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+        }
+        EconomyClassificationStatusV1::Unclassified | EconomyClassificationStatusV1::Conflict => {
+            if sector.is_some() || selected_rule_key.is_some() {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+            if aggregation_key.kind != EconomyAggregationKindV1::FactionUnclassifiedIndustry
+                || aggregation_key.aggregation_identity != observation.normalized_industry_id
+                || (status == EconomyClassificationStatusV1::Unclassified
+                    && !candidate_rule_keys.is_empty())
+                || (status == EconomyClassificationStatusV1::Conflict
+                    && candidate_rule_keys.is_empty())
+            {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+        }
+    }
+    let classification_hash = canonical_classification_hash(
+        &observation.observation_hash,
+        status,
+        sector.as_ref(),
+        selected_rule_key.as_deref(),
+        &candidate_rule_keys,
+        &aggregation_key.key_hash,
+    )?;
+    Ok(EconomySectorClassificationResultProjectionV1 {
+        classification_hash,
+        status,
+        sector,
+        selected_rule_key,
+        candidate_rule_keys,
+        aggregation_key,
+        observation,
+    })
+}
+
+/// 规范化分类批次、拒绝重复行业来源并计算观察集与批次哈希。
+pub fn canonicalize_economy_classification_batch_v1(
+    mut results: Vec<EconomySectorClassificationResultProjectionV1>,
+) -> Result<EconomySectorClassificationBatchProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let mut source_identities = BTreeSet::new();
+    for result in &results {
+        let key = (
+            result.observation.market_id.clone(),
+            result.observation.normalized_faction_id.clone(),
+            result.observation.normalized_industry_id.clone(),
+        );
+        if !source_identities.insert(key) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+    }
+    results.sort_by(|left, right| compare_observations(&left.observation, &right.observation));
+    let observation_set_hash = canonical_observation_set_hash(&results)?;
+    let classification_hash = canonical_classification_batch_hash(&observation_set_hash, &results)?;
+    Ok(EconomySectorClassificationBatchProjectionV1 {
+        observation_set_hash,
+        classification_hash,
+        results,
+    })
+}
+
+/// 规范化源模组标识符列表：去除空值、`unknown` 并稳定排序去重。
+#[must_use]
+pub fn canonicalize_economy_source_mod_ids_v1(source_mod_ids: &[String]) -> Vec<String> {
+    let mut values = Vec::new();
+    for value in source_mod_ids {
+        let trimmed = trim_java(value);
+        if trimmed.is_empty() || trimmed.to_lowercase() == "unknown" {
+            continue;
+        }
+        values.push(trimmed.to_owned());
+    }
+    values.sort_by(|left, right| compare_java_text(left, right));
+    values.dedup();
+    values
+}
+
 fn validate_initialization_observation(
     completeness: EconomyObservationCompletenessFactV1,
     classification: &EconomyCompanyProjectionClassificationBatchFactV1,

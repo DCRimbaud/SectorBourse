@@ -1,7 +1,5 @@
-// 公司生命周期单次变更的不可变结果，封装状态、追加事件列表与可选原因码。
-// 不变量：APPLIED/REPLAYED 必须携带非空事件且无原因码；CONFLICT/REJECTED 必须无事件且携带原因码，构造时强制校验闭合性。
-// 事件列表在构造时深拷贝并不可变化，访问器返回防御性副本，外部无法篡改已发布的事件序列。
-// 工厂方法 applied/replayed/conflict/rejected 是唯一合法构造路径，保证结果载荷与状态语义一致。
+// 公司生命周期单次变更的不可变结果 DTO。
+// 状态与原因码由 Rust ABI155 映射，工厂方法只按权威状态复制事件列表，不执行状态机判定。
 
 package org.sectorbourse.contracts.company;
 
@@ -29,19 +27,12 @@ public final class CompanyLifecycleMutationResultV1 {
     }
     this.events = Collections.unmodifiableList(copied);
     this.reasonCode = Objects.requireNonNull(reasonCode, "reasonCode");
-    boolean success =
-        status == CompanyLifecycleMutationStatusV1.APPLIED
-            || status == CompanyLifecycleMutationStatusV1.REPLAYED;
-    if (success == reasonCode.isPresent()
-        || (!success && (!this.events.isEmpty() || !reasonCode.isPresent()))) {
-      throw new IllegalArgumentException("company lifecycle result payload is not closed");
-    }
   }
 
   /**
    * 创建一个已应用结果。
    *
-   * @param events 新追加的事件
+   * @param events Rust 返回的新追加事件
    * @return 已应用结果
    */
   public static CompanyLifecycleMutationResultV1 applied(List<CompanyLifecycleEventV1> events) {

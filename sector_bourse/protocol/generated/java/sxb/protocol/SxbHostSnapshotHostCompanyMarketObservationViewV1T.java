@@ -34,6 +34,7 @@ public class SxbHostSnapshotHostCompanyMarketObservationViewV1T {
   private boolean activeEconomy;
   private long marketGeneration;
   private boolean replacementEvidence;
+  private boolean eligibleForDefaultNpcAggregation;
 
   public String getMarketId() { return marketId; }
 
@@ -95,6 +96,10 @@ public class SxbHostSnapshotHostCompanyMarketObservationViewV1T {
 
   public void setReplacementEvidence(boolean replacementEvidence) { this.replacementEvidence = replacementEvidence; }
 
+  public boolean getEligibleForDefaultNpcAggregation() { return eligibleForDefaultNpcAggregation; }
+
+  public void setEligibleForDefaultNpcAggregation(boolean eligibleForDefaultNpcAggregation) { this.eligibleForDefaultNpcAggregation = eligibleForDefaultNpcAggregation; }
+
 
   public SxbHostSnapshotHostCompanyMarketObservationViewV1T() {
     this.marketId = null;
@@ -112,5 +117,6 @@ public class SxbHostSnapshotHostCompanyMarketObservationViewV1T {
     this.activeEconomy = false;
     this.marketGeneration = 0L;
     this.replacementEvidence = false;
+    this.eligibleForDefaultNpcAggregation = false;
   }
 }

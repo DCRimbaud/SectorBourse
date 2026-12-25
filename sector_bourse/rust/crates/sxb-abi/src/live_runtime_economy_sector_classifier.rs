@@ -5,9 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 use sxb_application::{
-    classify_economy_sectors, EconomyClassifierErrorV1, EconomyCommodityObservationFactV1,
-    EconomyIndustryObservationFactV1, EconomyRuleCriteriaV1, EconomySectorRoleV1,
-    EconomySectorRuleFactV1, EconomySectorRuleProviderFactV1,
+    canonicalize_economy_sector_definition_v1, classify_economy_sectors, EconomyClassifierErrorV1,
+    EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1, EconomyRuleCriteriaV1,
+    EconomySectorDefinitionV1, EconomySectorRoleV1, EconomySectorRuleFactV1,
+    EconomySectorRuleProviderFactV1,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -108,6 +109,18 @@ struct DecisionView {
 struct SectorView {
     sector_id: String,
     role: &'static str,
+    definition_hash: String,
+}
+
+fn sector_view(sector: EconomySectorDefinitionV1) -> Result<SectorView, EconomyClassifierErrorV1> {
+    let (_, definition_hash) =
+        canonicalize_economy_sector_definition_v1(sector.sector_id.clone(), sector.role)
+            .map_err(|_| EconomyClassifierErrorV1::InvalidInput)?;
+    Ok(SectorView {
+        sector_id: sector.sector_id,
+        role: sector.role.as_str(),
+        definition_hash,
+    })
 }
 
 fn classify_typed(request: ClassificationRequest) -> ClassificationResponse {
@@ -144,18 +157,23 @@ fn classify_typed(request: ClassificationRequest) -> ClassificationResponse {
         };
     let views = decisions
         .into_iter()
-        .map(|decision| DecisionView {
-            status: decision.status.as_str(),
-            sector: decision.sector.map(|sector| SectorView {
-                sector_id: sector.sector_id,
-                role: sector.role.as_str(),
-            }),
-            selected_rule_key: decision.selected_rule_key,
-            candidate_rule_keys: decision.candidate_rule_keys,
-            aggregation_kind: decision.aggregation_kind.as_str(),
-            aggregation_identity: decision.aggregation_identity,
+        .map(|decision| {
+            Ok(DecisionView {
+                status: decision.status.as_str(),
+                sector: decision.sector.map(sector_view).transpose()?,
+                selected_rule_key: decision.selected_rule_key,
+                candidate_rule_keys: decision.candidate_rule_keys,
+                aggregation_kind: decision.aggregation_kind.as_str(),
+                aggregation_identity: decision.aggregation_identity,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, EconomyClassifierErrorV1>>();
+    let views = match views {
+        Ok(views) => views,
+        Err(error) => {
+            return serialize_typed(ClassificationResponse::invalid(error.diagnostic_code()))
+        }
+    };
     serialize_typed(ClassificationResponse {
         schema_version: SCHEMA_VERSION,
         status: "PROJECTED",
@@ -211,18 +229,23 @@ pub(crate) fn classify_json(source: &str) -> String {
         };
     let views = decisions
         .into_iter()
-        .map(|decision| DecisionView {
-            status: decision.status.as_str(),
-            sector: decision.sector.map(|sector| SectorView {
-                sector_id: sector.sector_id,
-                role: sector.role.as_str(),
-            }),
-            selected_rule_key: decision.selected_rule_key,
-            candidate_rule_keys: decision.candidate_rule_keys,
-            aggregation_kind: decision.aggregation_kind.as_str(),
-            aggregation_identity: decision.aggregation_identity,
+        .map(|decision| {
+            Ok(DecisionView {
+                status: decision.status.as_str(),
+                sector: decision.sector.map(sector_view).transpose()?,
+                selected_rule_key: decision.selected_rule_key,
+                candidate_rule_keys: decision.candidate_rule_keys,
+                aggregation_kind: decision.aggregation_kind.as_str(),
+                aggregation_identity: decision.aggregation_identity,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, EconomyClassifierErrorV1>>();
+    let views = match views {
+        Ok(views) => views,
+        Err(error) => {
+            return serialize_typed(ClassificationResponse::invalid(error.diagnostic_code()))
+        }
+    };
     serialize_typed(ClassificationResponse {
         schema_version: SCHEMA_VERSION,
         status: "PROJECTED",

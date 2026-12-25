@@ -1414,12 +1414,12 @@ public final class GeneratedLiveOperationBindingsV1 {
         union154.setValue(body);
         envelope.setHighBody(union154);
         break;
-      case LiveOperation.RESERVED_155:
-        if (!(body instanceof SxbOp155Reserved155RequestV1T)) {
-          throw new IllegalArgumentException("operation 155 requires SxbOp155Reserved155RequestV1T");
+      case LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS:
+        if (!(body instanceof SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T)) {
+          throw new IllegalArgumentException("operation 155 requires SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T");
         }
         OperationRequestHighUnion union155 = new OperationRequestHighUnion();
-        union155.setType(OperationRequestHigh.SxbOp155Reserved155RequestV1);
+        union155.setType(OperationRequestHigh.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1);
         union155.setValue(body);
         envelope.setHighBody(union155);
         break;
@@ -2857,12 +2857,12 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion154.setValue(body);
         envelope.setHighResult(resultUnion154);
         break;
-      case LiveOperation.RESERVED_155:
-        if (!(body instanceof SxbOp155Reserved155ResultV1T)) {
-          throw new IllegalArgumentException("operation 155 requires SxbOp155Reserved155ResultV1T");
+      case LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS:
+        if (!(body instanceof SxbOp155ProjectCompanyEconomyEquityContractsResultV1T)) {
+          throw new IllegalArgumentException("operation 155 requires SxbOp155ProjectCompanyEconomyEquityContractsResultV1T");
         }
         OperationResultHighUnion resultUnion155 = new OperationResultHighUnion();
-        resultUnion155.setType(OperationResultHigh.SxbOp155Reserved155ResultV1);
+        resultUnion155.setType(OperationResultHigh.SxbOp155ProjectCompanyEconomyEquityContractsResultV1);
         resultUnion155.setValue(body);
         envelope.setHighResult(resultUnion155);
         break;
@@ -5836,11 +5836,11 @@ public final class GeneratedLiveOperationBindingsV1 {
   }
 
   /** 校验并返回 ABI155 的生成 typed result。 */
-  public static SxbOp155Reserved155ResultV1T requireResultOp155(ResponseEnvelopeV1T response) {
+  public static SxbOp155ProjectCompanyEconomyEquityContractsResultV1T requireResultOp155(ResponseEnvelopeV1T response) {
     if (response == null) {
       throw new IllegalArgumentException("response is required");
     }
-    if (response.getOperation() != LiveOperation.RESERVED_155) {
+    if (response.getOperation() != LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS) {
       throw new IllegalArgumentException("response operation mismatch for 155");
     }
     OperationResultHighUnion result = response.getHighResult();
@@ -5848,7 +5848,7 @@ public final class GeneratedLiveOperationBindingsV1 {
       throw new IllegalArgumentException("response result is missing for 155");
     }
     try {
-      return result.asSxbOp155Reserved155ResultV1();
+      return result.asSxbOp155ProjectCompanyEconomyEquityContractsResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 155", failure);
     }

@@ -51,6 +51,7 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
   public boolean activeEconomy() { int o = __offset(28); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public long marketGeneration() { int o = __offset(30); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean replacementEvidence() { int o = __offset(32); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean eligibleForDefaultNpcAggregation() { int o = __offset(34); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
 
   public static int createSxbHostSnapshotHostCompanyMarketObservationViewV1(FlatBufferBuilder builder,
       int marketIdOffset,
@@ -67,8 +68,9 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
       boolean readable,
       boolean activeEconomy,
       long marketGeneration,
-      boolean replacementEvidence) {
-    builder.startTable(15);
+      boolean replacementEvidence,
+      boolean eligibleForDefaultNpcAggregation) {
+    builder.startTable(16);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addMarketGeneration(builder, marketGeneration);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addAssetProxy(builder, assetProxy);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addEconomicFlowProxy(builder, economicFlowProxy);
@@ -78,6 +80,7 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addMarketFingerprintHash(builder, marketFingerprintHashOffset);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addMarketInstanceId(builder, marketInstanceIdOffset);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addMarketId(builder, marketIdOffset);
+    SxbHostSnapshotHostCompanyMarketObservationViewV1.addEligibleForDefaultNpcAggregation(builder, eligibleForDefaultNpcAggregation);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addReplacementEvidence(builder, replacementEvidence);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addActiveEconomy(builder, activeEconomy);
     SxbHostSnapshotHostCompanyMarketObservationViewV1.addReadable(builder, readable);
@@ -87,7 +90,7 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
     return SxbHostSnapshotHostCompanyMarketObservationViewV1.endSxbHostSnapshotHostCompanyMarketObservationViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostCompanyMarketObservationViewV1(FlatBufferBuilder builder) { builder.startTable(15); }
+  public static void startSxbHostSnapshotHostCompanyMarketObservationViewV1(FlatBufferBuilder builder) { builder.startTable(16); }
   public static void addMarketId(FlatBufferBuilder builder, int marketIdOffset) { builder.addOffset(0, marketIdOffset, 0); }
   public static void addMarketInstanceId(FlatBufferBuilder builder, int marketInstanceIdOffset) { builder.addOffset(1, marketInstanceIdOffset, 0); }
   public static void addMarketFingerprintHash(FlatBufferBuilder builder, int marketFingerprintHashOffset) { builder.addOffset(2, marketFingerprintHashOffset, 0); }
@@ -103,6 +106,7 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
   public static void addActiveEconomy(FlatBufferBuilder builder, boolean activeEconomy) { builder.addBoolean(12, activeEconomy, false); }
   public static void addMarketGeneration(FlatBufferBuilder builder, long marketGeneration) { builder.addLong(13, marketGeneration, 0L); }
   public static void addReplacementEvidence(FlatBufferBuilder builder, boolean replacementEvidence) { builder.addBoolean(14, replacementEvidence, false); }
+  public static void addEligibleForDefaultNpcAggregation(FlatBufferBuilder builder, boolean eligibleForDefaultNpcAggregation) { builder.addBoolean(15, eligibleForDefaultNpcAggregation, false); }
   public static int endSxbHostSnapshotHostCompanyMarketObservationViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -150,6 +154,8 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
     _o.setMarketGeneration(_oMarketGeneration);
     boolean _oReplacementEvidence = replacementEvidence();
     _o.setReplacementEvidence(_oReplacementEvidence);
+    boolean _oEligibleForDefaultNpcAggregation = eligibleForDefaultNpcAggregation();
+    _o.setEligibleForDefaultNpcAggregation(_oEligibleForDefaultNpcAggregation);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostCompanyMarketObservationViewV1T _o) {
     if (_o == null) return 0;
@@ -174,6 +180,7 @@ public final class SxbHostSnapshotHostCompanyMarketObservationViewV1 extends com
       _o.getReadable(),
       _o.getActiveEconomy(),
       _o.getMarketGeneration(),
-      _o.getReplacementEvidence());
+      _o.getReplacementEvidence(),
+      _o.getEligibleForDefaultNpcAggregation());
   }
 }

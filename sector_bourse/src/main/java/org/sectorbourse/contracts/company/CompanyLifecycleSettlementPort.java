@@ -8,7 +8,7 @@ import org.sectorbourse.contracts.runtime.MutationBarrierAwareV1;
 /**
  * 仅供 NPC 公司最终结算转换使用的窄化暂存生命周期接口。
  *
- * <p>生命周期所有者在共享变更屏障下预先构造完整状态和只追加事件。调用方可以发布或回滚确切的候选对象，但不能直接修改 生命周期。 生命周期。
+ * <p>生命周期所有者在共享变更屏障下预先构造完整状态和只追加事件。调用方可以发布或回滚确切的候选对象，但不能直接修改生命周期。
  */
 public interface CompanyLifecycleSettlementPort extends MutationBarrierAwareV1 {
   /**

@@ -1,7 +1,7 @@
 /*
  * 职责：保存两次停产暴露投影之间仅由期限、永久损伤和重启成本变化产生的差分。
- * 边界：不把普通日流逝计成重估，不释放未匹配设施的旧负债，不用零填补缺失证据。
- * 失败语义：负 elapsed、重复设施、负绝对金额或拆分汇总溢出时拒绝构造。
+ * 边界：差分、匹配、排序与汇总均由 Rust ABI106 单源计算，本 DTO 只映射结果。
+ * 失败语义：负 elapsed、重复设施、负绝对金额或拆分汇总溢出由 Rust 拒绝。
  */
 package org.sectorbourse.contracts.economy;
 
@@ -29,7 +29,7 @@ public final class IndustryDisruptionRevaluationV1 {
   private final boolean fullyComplete;
   private final boolean duplicateStable;
 
-  /** 创建由 Rust 单源计算并严格回传的排序差分结果。 */
+  /** 映射由 Rust 单源计算并严格回传的排序差分结果。 */
   public IndustryDisruptionRevaluationV1(
       long elapsedDays,
       List<FacilityDeltaV1> facilities,
@@ -44,30 +44,11 @@ public final class IndustryDisruptionRevaluationV1 {
       OptionalLong knownTotalDeltaMinorUnits,
       boolean fullyComplete,
       boolean duplicateStable) {
-    if (elapsedDays < 0L) {
-      throw new IllegalArgumentException("elapsedDays must be non-negative");
-    }
     this.elapsedDays = elapsedDays;
     Objects.requireNonNull(facilities, "facilities");
     List<FacilityDeltaV1> copied = new ArrayList<FacilityDeltaV1>(facilities.size());
     for (FacilityDeltaV1 facility : facilities) {
       copied.add(Objects.requireNonNull(facility, "facility"));
-    }
-    for (int index = 1; index < copied.size(); index++) {
-      int order = copied.get(index - 1).facilityId().compareTo(copied.get(index).facilityId());
-      if (order >= 0) {
-        throw new IllegalArgumentException(
-            order == 0
-                ? "duplicate revaluation facility identity"
-                : "revaluation facilities must be canonically sorted");
-      }
-    }
-    if (matchedFacilityCount < 0
-        || addedFacilityCount < 0
-        || removedFacilityCount < 0
-        || completeFacilityCount < 0
-        || completeFacilityCount > copied.size()) {
-      throw new IllegalArgumentException("revaluation counts are outside facility range");
     }
     this.facilities = Collections.unmodifiableList(copied);
     this.matchedFacilityCount = matchedFacilityCount;
@@ -203,16 +184,16 @@ public final class IndustryDisruptionRevaluationV1 {
         boolean incomeBasisChanged,
         boolean duplicateStable,
         EnumSet<ReasonV1> reasons) {
-      this.facilityId = EconomyContractText.requireIdentifier(facilityId, "facilityId");
+      this.facilityId = Objects.requireNonNull(facilityId, "facilityId");
       this.kind = Objects.requireNonNull(kind, "kind");
       this.expectedRemainingDisruptedDaysMilli =
-          requireOptionalNonNegative(
+          Objects.requireNonNull(
               expectedRemainingDisruptedDaysMilli, "expectedRemainingDisruptedDaysMilli");
       this.remainingDisruptedDaysDeltaMilli =
           Objects.requireNonNull(
               remainingDisruptedDaysDeltaMilli, "remainingDisruptedDaysDeltaMilli");
       this.expectedRemainingLossMinorUnits =
-          requireOptionalNonNegative(
+          Objects.requireNonNull(
               expectedRemainingLossMinorUnits, "expectedRemainingLossMinorUnits");
       this.remainingLossDeltaMinorUnits =
           Objects.requireNonNull(remainingLossDeltaMinorUnits, "remainingLossDeltaMinorUnits");
@@ -278,14 +259,6 @@ public final class IndustryDisruptionRevaluationV1 {
 
     public boolean complete() {
       return reasons.isEmpty() && kind != KindV1.REMOVED;
-    }
-
-    private static OptionalLong requireOptionalNonNegative(OptionalLong value, String field) {
-      OptionalLong checked = Objects.requireNonNull(value, field);
-      if (checked.isPresent() && checked.getAsLong() < 0L) {
-        throw new IllegalArgumentException(field + " must be non-negative");
-      }
-      return checked;
     }
   }
 }

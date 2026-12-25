@@ -1079,6 +1079,18 @@ pub(crate) fn dispatch_typed_arms(
                 high_result: OperationResultHighT::SxbOp154ProjectMarketOrderRiskResultV1(Box::new(result)),
             })
         }
+        (155, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::company_economy_equity_closure::invoke_op_155(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp155ProjectCompanyEconomyEquityContractsResultV1(Box::new(result)),
+            })
+        }
         (157, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(request)) => {
             super::super::merged_settings_json::op_157_normalize_merged_settings_json_wire_typed(handle_id, &request)
         }

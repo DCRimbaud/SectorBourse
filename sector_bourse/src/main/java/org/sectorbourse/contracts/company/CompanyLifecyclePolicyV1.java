@@ -1,15 +1,16 @@
-// 公司生命周期策略：冻结观察窗口、退市门槛、重生规则和策略哈希。
-// 阈值、算法版本和证据要求必须跨字段闭合；策略改变不得沿用旧生命周期结论。
+/*
+ * 职责：承载 Rust ABI155 已校验并计算 policyHash 的公司生命周期策略 DTO。
+ * 边界：阈值顺序、范围、版本与哈希均由 Rust 单源完成；Java 只保存不可变字段。
+ */
 package org.sectorbourse.contracts.company;
 
 import java.util.Objects;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
-/**
- * 与游戏无关的 NPC 公司生命周期的带版本、不可变策略。
- *
- * <p>所有业务窗口和阈值均为显式字段。策略哈希绑定完整的 规范阈值集，并由每个生命周期事件携带。
- */
+/** 与游戏无关的 NPC 公司生命周期策略。 */
 public final class CompanyLifecyclePolicyV1 {
   private final int schemaVersion;
   private final int canonicalEncodingVersion;
@@ -34,33 +35,7 @@ public final class CompanyLifecyclePolicyV1 {
   private final int delistReviewConsecutiveCompleteScans;
   private final String policyHash;
 
-  /**
-   * 创建一个完整的生命周期策略。
-   *
-   * @param schemaVersion 正数模式版本
-   * @param canonicalEncodingVersion 正数规范编码版本
-   * @param policyVersion 稳定的可见策略标识符
-   * @param companyListingMinCompleteScans 用于上市的正数完整窗口阈值
-   * @param companyListingMinEconomicFlowProxy 非负经济流代理阈值
-   * @param companyListingMinAssetProxy 非负资产代理阈值
-   * @param companyListingMinSectorCoverage 用于上市的单位区间行业覆盖阈值
-   * @param independentMarketSplitEnabled 符合条件的单一市场是否允许拆分
-   * @param independentMarketSplitMinMarketCount 拆分所需的正数最小市场数量
-   * @param independentMarketSplitMinCoverage 拆分所需的单位区间覆盖阈值
-   * @param independentMarketSplitMinEconomicFlowProxy 非负拆分流阈值
-   * @param independentMarketSplitMinAssetProxy 非负拆分资产阈值
-   * @param tombstoneConsecutiveCompleteMissingScans 正数完整缺失墓碑窗口
-   * @param ownershipResolutionStableScans 正数稳定所有权窗口
-   * @param rebirthConsecutiveCompleteScans 正数完整重生窗口
-   * @param partialHistoryMinValidScans 正数部分历史阈值
-   * @param matureHistoryMinValidScans 正数成熟历史阈值
-   * @param staleAfterGameDays 以游戏日计的正数新鲜度窗口
-   * @param suspensionCoverageThreshold 单位区间停牌阈值
-   * @param delistReviewCoverageThreshold 单位区间退市审查阈值
-   * @param delistReviewConsecutiveCompleteScans 正数退市审查窗口
-   * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果版本、窗口、阈值或顺序无效
-   */
+  /** 通过 ABI155 校验往返并派生策略哈希。 */
   public CompanyLifecyclePolicyV1(
       int schemaVersion,
       int canonicalEncodingVersion,
@@ -83,292 +58,333 @@ public final class CompanyLifecyclePolicyV1 {
       RatePpm suspensionCoverageThreshold,
       RatePpm delistReviewCoverageThreshold,
       int delistReviewConsecutiveCompleteScans) {
-    if (schemaVersion <= 0 || canonicalEncodingVersion <= 0) {
-      throw new IllegalArgumentException("policy schema and canonical versions must be positive");
-    }
+    this(
+        project(
+            candidate(
+                schemaVersion,
+                canonicalEncodingVersion,
+                policyVersion,
+                companyListingMinCompleteScans,
+                companyListingMinEconomicFlowProxy,
+                companyListingMinAssetProxy,
+                companyListingMinSectorCoverage,
+                independentMarketSplitEnabled,
+                independentMarketSplitMinMarketCount,
+                independentMarketSplitMinCoverage,
+                independentMarketSplitMinEconomicFlowProxy,
+                independentMarketSplitMinAssetProxy,
+                tombstoneConsecutiveCompleteMissingScans,
+                ownershipResolutionStableScans,
+                rebirthConsecutiveCompleteScans,
+                partialHistoryMinValidScans,
+                matureHistoryMinValidScans,
+                staleAfterGameDays,
+                suspensionCoverageThreshold,
+                delistReviewCoverageThreshold,
+                delistReviewConsecutiveCompleteScans)));
+  }
+
+  private CompanyLifecyclePolicyV1(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T source) {
+    this.schemaVersion = Math.toIntExact(source.getSchemaVersion());
+    this.canonicalEncodingVersion = Math.toIntExact(source.getCanonicalEncodingVersion());
+    this.policyVersion = Objects.requireNonNull(source.getPolicyVersion(), "policyVersion");
+    this.companyListingMinCompleteScans =
+        Math.toIntExact(source.getCompanyListingMinCompleteScans());
+    this.companyListingMinEconomicFlowProxy = source.getCompanyListingMinEconomicFlowProxy();
+    this.companyListingMinAssetProxy = source.getCompanyListingMinAssetProxy();
+    this.companyListingMinSectorCoverage =
+        RatePpm.fromAuthoritativePpm(source.getCompanyListingMinSectorCoveragePpm());
+    this.independentMarketSplitEnabled = source.getIndependentMarketSplitEnabled();
+    this.independentMarketSplitMinMarketCount =
+        Math.toIntExact(source.getIndependentMarketSplitMinMarketCount());
+    this.independentMarketSplitMinCoverage =
+        RatePpm.fromAuthoritativePpm(source.getIndependentMarketSplitMinCoveragePpm());
+    this.independentMarketSplitMinEconomicFlowProxy =
+        source.getIndependentMarketSplitMinEconomicFlowProxy();
+    this.independentMarketSplitMinAssetProxy = source.getIndependentMarketSplitMinAssetProxy();
+    this.tombstoneConsecutiveCompleteMissingScans =
+        Math.toIntExact(source.getTombstoneConsecutiveCompleteMissingScans());
+    this.ownershipResolutionStableScans =
+        Math.toIntExact(source.getOwnershipResolutionStableScans());
+    this.rebirthConsecutiveCompleteScans =
+        Math.toIntExact(source.getRebirthConsecutiveCompleteScans());
+    this.partialHistoryMinValidScans = Math.toIntExact(source.getPartialHistoryMinValidScans());
+    this.matureHistoryMinValidScans = Math.toIntExact(source.getMatureHistoryMinValidScans());
+    this.staleAfterGameDays = Math.toIntExact(source.getStaleAfterGameDays());
+    this.suspensionCoverageThreshold =
+        RatePpm.fromAuthoritativePpm(source.getSuspensionCoverageThresholdPpm());
+    this.delistReviewCoverageThreshold =
+        RatePpm.fromAuthoritativePpm(source.getDelistReviewCoverageThresholdPpm());
+    this.delistReviewConsecutiveCompleteScans =
+        Math.toIntExact(source.getDelistReviewConsecutiveCompleteScans());
+    this.policyHash = Objects.requireNonNull(source.getPolicyHash(), "policyHash");
+  }
+
+  private CompanyLifecyclePolicyV1(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String policyVersion,
+      int companyListingMinCompleteScans,
+      long companyListingMinEconomicFlowProxy,
+      long companyListingMinAssetProxy,
+      RatePpm companyListingMinSectorCoverage,
+      boolean independentMarketSplitEnabled,
+      int independentMarketSplitMinMarketCount,
+      RatePpm independentMarketSplitMinCoverage,
+      long independentMarketSplitMinEconomicFlowProxy,
+      long independentMarketSplitMinAssetProxy,
+      int tombstoneConsecutiveCompleteMissingScans,
+      int ownershipResolutionStableScans,
+      int rebirthConsecutiveCompleteScans,
+      int partialHistoryMinValidScans,
+      int matureHistoryMinValidScans,
+      int staleAfterGameDays,
+      RatePpm suspensionCoverageThreshold,
+      RatePpm delistReviewCoverageThreshold,
+      int delistReviewConsecutiveCompleteScans,
+      String policyHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.policyVersion = CompanyContractText.requireIdentifier(policyVersion, "policyVersion", 64);
-    CompanyContractText.requirePositive(
-        companyListingMinCompleteScans, "companyListingMinCompleteScans");
-    CompanyContractText.requireNonNegative(
-        companyListingMinEconomicFlowProxy, "companyListingMinEconomicFlowProxy");
-    CompanyContractText.requireNonNegative(
-        companyListingMinAssetProxy, "companyListingMinAssetProxy");
+    this.policyVersion = policyVersion;
     this.companyListingMinCompleteScans = companyListingMinCompleteScans;
     this.companyListingMinEconomicFlowProxy = companyListingMinEconomicFlowProxy;
     this.companyListingMinAssetProxy = companyListingMinAssetProxy;
-    this.companyListingMinSectorCoverage =
-        Objects.requireNonNull(companyListingMinSectorCoverage, "companyListingMinSectorCoverage");
-    requireUnitInterval(companyListingMinSectorCoverage, "companyListingMinSectorCoverage");
+    this.companyListingMinSectorCoverage = companyListingMinSectorCoverage;
     this.independentMarketSplitEnabled = independentMarketSplitEnabled;
-    CompanyContractText.requirePositive(
-        independentMarketSplitMinMarketCount, "independentMarketSplitMinMarketCount");
     this.independentMarketSplitMinMarketCount = independentMarketSplitMinMarketCount;
-    this.independentMarketSplitMinCoverage =
-        Objects.requireNonNull(
-            independentMarketSplitMinCoverage, "independentMarketSplitMinCoverage");
-    requireUnitInterval(independentMarketSplitMinCoverage, "independentMarketSplitMinCoverage");
-    CompanyContractText.requireNonNegative(
-        independentMarketSplitMinEconomicFlowProxy, "independentMarketSplitMinEconomicFlowProxy");
-    CompanyContractText.requireNonNegative(
-        independentMarketSplitMinAssetProxy, "independentMarketSplitMinAssetProxy");
+    this.independentMarketSplitMinCoverage = independentMarketSplitMinCoverage;
     this.independentMarketSplitMinEconomicFlowProxy = independentMarketSplitMinEconomicFlowProxy;
     this.independentMarketSplitMinAssetProxy = independentMarketSplitMinAssetProxy;
-    CompanyContractText.requirePositive(
-        tombstoneConsecutiveCompleteMissingScans, "tombstoneConsecutiveCompleteMissingScans");
-    CompanyContractText.requirePositive(
-        ownershipResolutionStableScans, "ownershipResolutionStableScans");
-    CompanyContractText.requirePositive(
-        rebirthConsecutiveCompleteScans, "rebirthConsecutiveCompleteScans");
-    CompanyContractText.requirePositive(partialHistoryMinValidScans, "partialHistoryMinValidScans");
-    CompanyContractText.requirePositive(matureHistoryMinValidScans, "matureHistoryMinValidScans");
-    CompanyContractText.requirePositive(staleAfterGameDays, "staleAfterGameDays");
-    if (partialHistoryMinValidScans >= matureHistoryMinValidScans) {
-      throw new IllegalArgumentException(
-          "partial history threshold must be below mature threshold");
-    }
     this.tombstoneConsecutiveCompleteMissingScans = tombstoneConsecutiveCompleteMissingScans;
     this.ownershipResolutionStableScans = ownershipResolutionStableScans;
     this.rebirthConsecutiveCompleteScans = rebirthConsecutiveCompleteScans;
     this.partialHistoryMinValidScans = partialHistoryMinValidScans;
     this.matureHistoryMinValidScans = matureHistoryMinValidScans;
     this.staleAfterGameDays = staleAfterGameDays;
-    this.suspensionCoverageThreshold =
-        Objects.requireNonNull(suspensionCoverageThreshold, "suspensionCoverageThreshold");
-    this.delistReviewCoverageThreshold =
-        Objects.requireNonNull(delistReviewCoverageThreshold, "delistReviewCoverageThreshold");
-    requireUnitInterval(suspensionCoverageThreshold, "suspensionCoverageThreshold");
-    requireUnitInterval(delistReviewCoverageThreshold, "delistReviewCoverageThreshold");
-    if (delistReviewCoverageThreshold.compareTo(suspensionCoverageThreshold) > 0
-        || suspensionCoverageThreshold.compareTo(companyListingMinSectorCoverage) > 0) {
-      throw new IllegalArgumentException(
-          "coverage thresholds must satisfy delist <= suspension <= listing");
-    }
-    CompanyContractText.requirePositive(
-        delistReviewConsecutiveCompleteScans, "delistReviewConsecutiveCompleteScans");
+    this.suspensionCoverageThreshold = suspensionCoverageThreshold;
+    this.delistReviewCoverageThreshold = delistReviewCoverageThreshold;
     this.delistReviewConsecutiveCompleteScans = delistReviewConsecutiveCompleteScans;
-    this.policyHash = CompanyCanonicalHash.policyHash(this);
+    this.policyHash = policyHash;
   }
 
-  /**
-   * 返回正数模式版本。
-   *
-   * @return 正数模式版本
-   */
+  /** 原样映射 Rust 已校验的策略字段与哈希。 */
+  public static CompanyLifecyclePolicyV1 fromAuthoritativeFields(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String policyVersion,
+      int companyListingMinCompleteScans,
+      long companyListingMinEconomicFlowProxy,
+      long companyListingMinAssetProxy,
+      RatePpm companyListingMinSectorCoverage,
+      boolean independentMarketSplitEnabled,
+      int independentMarketSplitMinMarketCount,
+      RatePpm independentMarketSplitMinCoverage,
+      long independentMarketSplitMinEconomicFlowProxy,
+      long independentMarketSplitMinAssetProxy,
+      int tombstoneConsecutiveCompleteMissingScans,
+      int ownershipResolutionStableScans,
+      int rebirthConsecutiveCompleteScans,
+      int partialHistoryMinValidScans,
+      int matureHistoryMinValidScans,
+      int staleAfterGameDays,
+      RatePpm suspensionCoverageThreshold,
+      RatePpm delistReviewCoverageThreshold,
+      int delistReviewConsecutiveCompleteScans,
+      String policyHash) {
+    return new CompanyLifecyclePolicyV1(
+        schemaVersion,
+        canonicalEncodingVersion,
+        policyVersion,
+        companyListingMinCompleteScans,
+        companyListingMinEconomicFlowProxy,
+        companyListingMinAssetProxy,
+        companyListingMinSectorCoverage,
+        independentMarketSplitEnabled,
+        independentMarketSplitMinMarketCount,
+        independentMarketSplitMinCoverage,
+        independentMarketSplitMinEconomicFlowProxy,
+        independentMarketSplitMinAssetProxy,
+        tombstoneConsecutiveCompleteMissingScans,
+        ownershipResolutionStableScans,
+        rebirthConsecutiveCompleteScans,
+        partialHistoryMinValidScans,
+        matureHistoryMinValidScans,
+        staleAfterGameDays,
+        suspensionCoverageThreshold,
+        delistReviewCoverageThreshold,
+        delistReviewConsecutiveCompleteScans,
+        policyHash);
+  }
+
   public int schemaVersion() {
     return schemaVersion;
   }
 
-  /**
-   * 返回正数规范编码版本。
-   *
-   * @return 正数规范编码版本
-   */
   public int canonicalEncodingVersion() {
     return canonicalEncodingVersion;
   }
 
-  /**
-   * 返回稳定的可见策略标识符。
-   *
-   * @return 稳定的可见策略标识符
-   */
   public String policyVersion() {
     return policyVersion;
   }
 
-  /**
-   * 返回用于上市的完整窗口阈值。
-   *
-   * @return 用于上市的完整窗口阈值
-   */
   public int companyListingMinCompleteScans() {
     return companyListingMinCompleteScans;
   }
 
-  /**
-   * 返回用于上市的经济流代理阈值。
-   *
-   * @return 用于上市的经济流代理阈值
-   */
   public long companyListingMinEconomicFlowProxy() {
     return companyListingMinEconomicFlowProxy;
   }
 
-  /**
-   * 返回用于上市的资产代理阈值。
-   *
-   * @return 用于上市的资产代理阈值
-   */
   public long companyListingMinAssetProxy() {
     return companyListingMinAssetProxy;
   }
 
-  /**
-   * 返回用于上市的行业覆盖阈值。
-   *
-   * @return 用于上市的行业覆盖阈值
-   */
   public RatePpm companyListingMinSectorCoverage() {
     return companyListingMinSectorCoverage;
   }
 
-  /**
-   * 返回是否启用独立市场拆分。
-   *
-   * @return 是否启用独立市场拆分
-   */
   public boolean independentMarketSplitEnabled() {
     return independentMarketSplitEnabled;
   }
 
-  /**
-   * 返回独立拆分的最小市场数量。
-   *
-   * @return 独立拆分的最小市场数量
-   */
   public int independentMarketSplitMinMarketCount() {
     return independentMarketSplitMinMarketCount;
   }
 
-  /**
-   * 返回独立拆分的覆盖阈值。
-   *
-   * @return 独立拆分的覆盖阈值
-   */
   public RatePpm independentMarketSplitMinCoverage() {
     return independentMarketSplitMinCoverage;
   }
 
-  /**
-   * 返回独立拆分的经济流代理阈值。
-   *
-   * @return 独立拆分的经济流代理阈值
-   */
   public long independentMarketSplitMinEconomicFlowProxy() {
     return independentMarketSplitMinEconomicFlowProxy;
   }
 
-  /**
-   * 返回独立拆分的资产代理阈值。
-   *
-   * @return 独立拆分的资产代理阈值
-   */
   public long independentMarketSplitMinAssetProxy() {
     return independentMarketSplitMinAssetProxy;
   }
 
-  /**
-   * 返回墓碑确认所需的完整缺失窗口。
-   *
-   * @return 墓碑确认所需的完整缺失窗口
-   */
   public int tombstoneConsecutiveCompleteMissingScans() {
     return tombstoneConsecutiveCompleteMissingScans;
   }
 
-  /**
-   * 返回裁决所需的稳定所有权窗口。
-   *
-   * @return 裁决所需的稳定所有权窗口
-   */
   public int ownershipResolutionStableScans() {
     return ownershipResolutionStableScans;
   }
 
-  /**
-   * 返回完整重生窗口。
-   *
-   * @return 完整重生窗口
-   */
   public int rebirthConsecutiveCompleteScans() {
     return rebirthConsecutiveCompleteScans;
   }
 
-  /**
-   * 返回部分历史的有效窗口阈值。
-   *
-   * @return 部分历史的有效窗口阈值
-   */
   public int partialHistoryMinValidScans() {
     return partialHistoryMinValidScans;
   }
 
-  /**
-   * 返回成熟历史的有效窗口阈值。
-   *
-   * @return 成熟历史的有效窗口阈值
-   */
   public int matureHistoryMinValidScans() {
     return matureHistoryMinValidScans;
   }
 
-  /**
-   * 返回以游戏日计的新鲜度窗口。
-   *
-   * @return 以游戏日计的新鲜度窗口
-   */
   public int staleAfterGameDays() {
     return staleAfterGameDays;
   }
 
-  /**
-   * 返回停牌覆盖阈值。
-   *
-   * @return 停牌覆盖阈值
-   */
   public RatePpm suspensionCoverageThreshold() {
     return suspensionCoverageThreshold;
   }
 
-  /**
-   * 返回退市审查覆盖阈值。
-   *
-   * @return 退市审查覆盖阈值
-   */
   public RatePpm delistReviewCoverageThreshold() {
     return delistReviewCoverageThreshold;
   }
 
-  /**
-   * 返回退市审查的完整窗口阈值。
-   *
-   * @return 退市审查的完整窗口阈值
-   */
   public int delistReviewConsecutiveCompleteScans() {
     return delistReviewConsecutiveCompleteScans;
   }
 
-  /**
-   * 返回规范策略哈希。
-   *
-   * @return 规范策略哈希
-   */
   public String policyHash() {
     return policyHash;
   }
 
-  private static void requireUnitInterval(RatePpm value, String name) {
-    if (value.ppm() < 0L || value.ppm() > RatePpm.UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException(name + " must be in [0, 1000000]");
-    }
-  }
-
   @Override
   public boolean equals(Object other) {
-    if (this == other) {
-      return true;
-    }
-    if (!(other instanceof CompanyLifecyclePolicyV1)) {
-      return false;
-    }
-    CompanyLifecyclePolicyV1 that = (CompanyLifecyclePolicyV1) other;
-    return policyHash.equals(that.policyHash);
+    return this == other
+        || other instanceof CompanyLifecyclePolicyV1
+            && policyHash.equals(((CompanyLifecyclePolicyV1) other).policyHash);
   }
 
   @Override
   public int hashCode() {
     return policyHash.hashCode();
+  }
+
+  @SuppressWarnings("checkstyle:ParameterNumber")
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T candidate(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String policyVersion,
+      int companyListingMinCompleteScans,
+      long companyListingMinEconomicFlowProxy,
+      long companyListingMinAssetProxy,
+      RatePpm companyListingMinSectorCoverage,
+      boolean independentMarketSplitEnabled,
+      int independentMarketSplitMinMarketCount,
+      RatePpm independentMarketSplitMinCoverage,
+      long independentMarketSplitMinEconomicFlowProxy,
+      long independentMarketSplitMinAssetProxy,
+      int tombstoneConsecutiveCompleteMissingScans,
+      int ownershipResolutionStableScans,
+      int rebirthConsecutiveCompleteScans,
+      int partialHistoryMinValidScans,
+      int matureHistoryMinValidScans,
+      int staleAfterGameDays,
+      RatePpm suspensionCoverageThreshold,
+      RatePpm delistReviewCoverageThreshold,
+      int delistReviewConsecutiveCompleteScans) {
+    SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T();
+    target.setSchemaVersion(schemaVersion);
+    target.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    target.setPolicyVersion(Objects.requireNonNull(policyVersion, "policyVersion"));
+    target.setCompanyListingMinCompleteScans(companyListingMinCompleteScans);
+    target.setCompanyListingMinEconomicFlowProxy(companyListingMinEconomicFlowProxy);
+    target.setCompanyListingMinAssetProxy(companyListingMinAssetProxy);
+    target.setCompanyListingMinSectorCoveragePpm(
+        Objects.requireNonNull(companyListingMinSectorCoverage, "companyListingMinSectorCoverage")
+            .ppm());
+    target.setIndependentMarketSplitEnabled(independentMarketSplitEnabled);
+    target.setIndependentMarketSplitMinMarketCount(independentMarketSplitMinMarketCount);
+    target.setIndependentMarketSplitMinCoveragePpm(
+        Objects.requireNonNull(
+                independentMarketSplitMinCoverage, "independentMarketSplitMinCoverage")
+            .ppm());
+    target.setIndependentMarketSplitMinEconomicFlowProxy(
+        independentMarketSplitMinEconomicFlowProxy);
+    target.setIndependentMarketSplitMinAssetProxy(independentMarketSplitMinAssetProxy);
+    target.setTombstoneConsecutiveCompleteMissingScans(tombstoneConsecutiveCompleteMissingScans);
+    target.setOwnershipResolutionStableScans(ownershipResolutionStableScans);
+    target.setRebirthConsecutiveCompleteScans(rebirthConsecutiveCompleteScans);
+    target.setPartialHistoryMinValidScans(partialHistoryMinValidScans);
+    target.setMatureHistoryMinValidScans(matureHistoryMinValidScans);
+    target.setStaleAfterGameDays(staleAfterGameDays);
+    target.setSuspensionCoverageThresholdPpm(
+        Objects.requireNonNull(suspensionCoverageThreshold, "suspensionCoverageThreshold").ppm());
+    target.setDelistReviewCoverageThresholdPpm(
+        Objects.requireNonNull(delistReviewCoverageThreshold, "delistReviewCoverageThreshold")
+            .ppm());
+    target.setDelistReviewConsecutiveCompleteScans(delistReviewConsecutiveCompleteScans);
+    return target;
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T project(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecyclePolicyV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        CompanyEconomyEquityContractProtocolV1.request("COMPANY_LIFECYCLE_POLICY");
+    request.setCompanyLifecyclePolicy(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getLifecyclePolicy() == null) {
+      throw new IllegalStateException("company lifecycle policy projection is missing");
+    }
+    return result.getLifecyclePolicy();
   }
 }

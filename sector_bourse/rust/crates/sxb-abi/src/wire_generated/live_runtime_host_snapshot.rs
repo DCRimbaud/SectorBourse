@@ -515,6 +515,8 @@ mod _wire_generated_bindings {
         output.blockers = Some(value_blockers);
         let value_policy_hash = source.policy_hash.to_owned();
         output.policy_hash = Some(value_policy_hash);
+        let value_state_hash = source.state_hash.to_owned();
+        output.state_hash = Some(value_state_hash);
         Ok(output)
     }
 
@@ -596,6 +598,8 @@ mod _wire_generated_bindings {
         output.market_generation = value_market_generation;
         let value_replacement_evidence = source.replacement_evidence;
         output.replacement_evidence = value_replacement_evidence;
+        let value_eligible_for_default_npc_aggregation = source.eligible_for_default_npc_aggregation;
+        output.eligible_for_default_npc_aggregation = value_eligible_for_default_npc_aggregation;
         Ok(output)
     }
 
@@ -643,6 +647,8 @@ mod _wire_generated_bindings {
         let mut output = wire::SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T::default();
         let value_last_game_day = source.last_game_day;
         output.last_game_day = value_last_game_day;
+        let value_observation_hash = source.observation_hash.to_owned();
+        output.observation_hash = Some(value_observation_hash);
         let mut value_facilities_wire = Vec::with_capacity(source.facilities.len());
         for value_facilities_item in source.facilities {
             let value_facilities_value = encode_sxb_host_snapshot_host_industry_disruption_facility_view(value_facilities_item)?;
@@ -650,6 +656,8 @@ mod _wire_generated_bindings {
         }
         let value_facilities = value_facilities_wire;
         output.facilities = Some(value_facilities);
+        let value_state_hash = source.state_hash.to_owned();
+        output.state_hash = Some(value_state_hash);
         Ok(output)
     }
 

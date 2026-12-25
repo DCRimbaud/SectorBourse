@@ -29,8 +29,8 @@ public final class EconomyCompanyProjectionSourceV1 {
       String classificationHash,
       EconomyIndustryKindV1 kind,
       EconomyIndustryOperationalEvidenceV1 operationalEvidence) {
-    this.marketId = requireText(marketId, "marketId");
-    this.classificationHash = requireSha256(classificationHash, "classificationHash");
+    this.marketId = Objects.requireNonNull(marketId, "marketId");
+    this.classificationHash = Objects.requireNonNull(classificationHash, "classificationHash");
     this.kind = Objects.requireNonNull(kind, "kind");
     this.operationalEvidence = Objects.requireNonNull(operationalEvidence, "operationalEvidence");
   }
@@ -92,22 +92,5 @@ public final class EconomyCompanyProjectionSourceV1 {
   @Override
   public int hashCode() {
     return Objects.hash(marketId, classificationHash, kind, operationalEvidence);
-  }
-
-  private static String requireText(String value, String field) {
-    Objects.requireNonNull(value, field);
-    String trimmed = value.trim();
-    if (trimmed.isEmpty() || trimmed.length() > 256) {
-      throw new IllegalArgumentException(field + " must be a non-empty stable identifier");
-    }
-    return trimmed;
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }

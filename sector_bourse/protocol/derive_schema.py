@@ -340,6 +340,7 @@ SKIP_TABLES = {
     ("live_runtime_handle.rs", "SnapshotPayload"),
     ("live_runtime_handle.rs", "FencedLedgerCommitRequest"),
     ("live_runtime_wallet_short_transaction.rs", "WalletAbiRequestEnvelope"),
+    ("live_runtime_market_advance.rs", "MarketAdvanceHashInput"),
     ("lib.rs", "SaveAttemptSettlementShadowRequest"),
     ("lib.rs", "SaveAttemptSettlementShadowResult"),
 }
@@ -460,6 +461,8 @@ OP_NAMES.update(
         150: "PROJECT_SESSION_PRESENTER",
         153: "PROJECT_COMPANY_NEWS_ARCHIVE",
         154: "PROJECT_MARKET_ORDER_RISK",
+        155: "PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS",
+        156: "RESERVED_156",
         157: "NORMALIZE_MERGED_SETTINGS_JSON",
     }
 )
@@ -672,7 +675,7 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     152: (record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationRequest"), record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationResponse")),
     153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
     154: (record_descriptor("live_runtime_market_order_risk.rs", "Request"), record_descriptor("live_runtime_market_order_risk.rs", "Response")),
-    155: (manual_descriptor(""), manual_descriptor("")),
+    155: (record_descriptor("live_runtime_company_economy_equity_closure.rs", "Request"), record_descriptor("live_runtime_company_economy_equity_closure.rs", "Response")),
     156: (manual_descriptor(""), manual_descriptor("")),
     157: (
         manual_descriptor("merged_settings_json: string;"),
