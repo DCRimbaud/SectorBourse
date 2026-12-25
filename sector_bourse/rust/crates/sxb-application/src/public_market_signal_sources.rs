@@ -377,6 +377,8 @@ pub struct PublicMarketSignalOutputV1 {
     pub expires_after_days: i32,
     /// 规范信号哈希。
     pub source_hash: String,
+    /// Rust 计算的有效加权压力（bps 原始单位）。
+    pub effective_pressure_delta_bps: i64,
 }
 
 /// 同一标的的不可变公开信号批次。
@@ -548,6 +550,12 @@ fn adapt_public_market_signal_sources_parts(
         let mut output_signals = Vec::with_capacity(signals.len());
         for signal in signals {
             let source_hash = public_signal_hash(&signal)?;
+            let effective_pressure_delta_bps =
+                crate::source_pressure::effective_pressure_delta_bps(
+                    signal.pressure_delta_bps,
+                    signal.source_weight_ppm,
+                )
+                .ok_or(PublicMarketSignalSourcesErrorV1::OutputHash)?;
             output_signals.push(PublicMarketSignalOutputV1 {
                 kind: signal.kind,
                 source_id: signal.source_id,
@@ -562,6 +570,7 @@ fn adapt_public_market_signal_sources_parts(
                 source_weight_ppm: signal.source_weight_ppm,
                 expires_after_days: signal.expires_after_days,
                 source_hash,
+                effective_pressure_delta_bps,
             });
         }
         output_signals

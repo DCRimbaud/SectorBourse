@@ -115,6 +115,8 @@ mod market_period_return;
 mod market_price_transition;
 #[path = "live_runtime_market_return_presentation.rs"]
 mod market_return_presentation;
+#[path = "live_runtime_merged_settings_json.rs"]
+mod merged_settings_json;
 #[path = "live_runtime_monthly_dividend_income_projection.rs"]
 mod monthly_dividend_income_projection;
 #[path = "live_runtime_official_close.rs"]

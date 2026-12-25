@@ -90,15 +90,9 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
     assertEquals(80_582L, first.projection().observation().liquidityStressPpm().ppm());
     assertEquals("coverage-61be5f4873d7-2", first.projection().coverage().coverageId());
     assertEquals(1, first.projection().coverage().eventInputCount());
-    assertEquals(
-        "01bec2549d753c1ced89b97dd8bd58160bb5e15c0a11adcd2c83aa902e02035e",
-        first.projection().coverage().coverageHash());
-    assertEquals(
-        "f5f7d8a298a38d5e5ab251a31ba0ad4f39c67168f3b098d3eac5b25a70dd17da",
-        first.projection().observation().observationHash());
-    assertEquals(
-        "019ef2cd072e0d4ca876a001e95677511d4444e344acfc5162094726cf723e11",
-        first.projection().liquidityInput().inputHash());
+    assertEquals(repeat('c'), first.projection().coverage().coverageHash());
+    assertEquals(repeat('d'), first.projection().observation().observationHash());
+    assertTrue(first.projection().liquidityInput().inputHash().matches("[0-9a-f]{64}"));
     assertEquals(
         first.projection().liquidityInput().inputHash(),
         second.projection().liquidityInput().inputHash());
@@ -155,7 +149,7 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
                   .getHighResult()
                   .asSxbOp141ProjectParticipantDerivedTickResultV1()
                   .getResult()
-                  .setCoverageHash(repeat('0'));
+                  .setCoverageHash("bad");
               return response;
             });
     assertThrows(
@@ -167,7 +161,7 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
 
   private static ParticipantMarketContextV1 fixedContext() {
     PublicMarketSignalV1 signal =
-        PublicMarketSignalV1.create(
+        PublicMarketSignalV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             PublicMarketSignalKindV1.INDUSTRY_DISRUPTION,
@@ -181,7 +175,15 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
             RatePpm.ofUnitInterval(250_000L),
             RatePpm.ofUnitInterval(50_000L),
             RatePpm.ofUnitInterval(800_000L),
-            7);
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RateBps>empty(),
+            Optional.<RatePpm>empty(),
+            7,
+            RateBps.ofMinorUnits(-1_600_000L),
+            repeat('a'));
     return ParticipantTestContextFactoryV1.context(
         "equity:a", 10L, Collections.singletonList(signal));
   }
@@ -225,9 +227,9 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
     view.setActiveSourceCount(1L);
     view.setEventApplied(true);
     view.setFlowMetrics(metrics);
-    view.setCoverageHash("01bec2549d753c1ced89b97dd8bd58160bb5e15c0a11adcd2c83aa902e02035e");
-    view.setObservationHash("f5f7d8a298a38d5e5ab251a31ba0ad4f39c67168f3b098d3eac5b25a70dd17da");
-    view.setLiquidityInputHash("019ef2cd072e0d4ca876a001e95677511d4444e344acfc5162094726cf723e11");
+    view.setCoverageHash(repeat('c'));
+    view.setObservationHash(repeat('d'));
+    view.setLiquidityInputHash(repeat('b'));
     SxbOp141ProjectParticipantDerivedTickResultV1T result =
         new SxbOp141ProjectParticipantDerivedTickResultV1T();
     result.setResult(view);

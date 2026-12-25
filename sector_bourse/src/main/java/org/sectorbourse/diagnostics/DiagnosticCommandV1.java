@@ -1,8 +1,7 @@
 /*
- * 职责：作为玩家只读诊断协议的薄 Java 投影，绑定 ABI140 typed 传输并严格解码原生结果。
- * 边界：不解析或规范化命令文本，不生成报告或紧凑失败文本，不计算指纹。
- * 失败语义：传输未绑定、响应缺字段、未知状态或命令立即 fail closed；原生语法拒绝映射为 IllegalArgumentException。
- * 线程与生命周期：传输函数按进程级 volatile 引用读取，调用不缓存响应、句柄或业务状态。
+ * 职责：作为玩家只读诊断协议的薄 Java 投影，绑定 ABI140 typed 传输并还原原生结果。
+ * 边界：命令解析、用法文本、报告与紧凑失败指纹均由 Rust 持有；Java 只保留宿主文件元数据与协议传输。
+ * 失败语义：传输未绑定、未知状态、缺失结果或未知命令枚举立即 fail closed。
  */
 package org.sectorbourse.diagnostics;
 
@@ -88,7 +87,7 @@ public enum DiagnosticCommandV1 {
     return NativeResponseV1.parse(response);
   }
 
-  /** ABI140 的严格响应投影。 */
+  /** ABI140 的生成结果投影。 */
   static final class NativeResponseV1 {
     private final int status;
     private final String command;
@@ -114,38 +113,35 @@ public enum DiagnosticCommandV1 {
 
     static NativeResponseV1 parse(ResponseEnvelopeV1T response) {
       if (response == null) {
-        throw invalidResponse("response envelope is null", null);
+        throw invalidResponse("response envelope is null");
       }
       int status = response.getStatus();
       if (status != LiveStatus.RESOLVED
           && status != LiveStatus.REJECTED
           && status != LiveStatus.INVALID_INPUT) {
-        throw invalidResponse("unknown status enum", null);
+        throw invalidResponse("unknown status enum");
       }
       SxbOp140ResolveDiagnosticsResultV1T result =
           GeneratedLiveOperationBindingsV1.requireResultOp140(response);
-      String command = optionalString(result.getCommand(), "command");
-      String text = optionalString(result.getText(), "text");
-      String fingerprint = optionalString(result.getFingerprint(), "fingerprint");
-      String diagnosticCode = optionalString(response.getDiagnosticCode(), "diagnosticCode");
-      String errorMessage = optionalString(result.getErrorMessage(), "errorMessage");
-      if (diagnosticCode != null && !isDiagnosticCode(diagnosticCode)) {
-        throw invalidResponse("diagnosticCode is noncanonical", null);
-      }
-      if (fingerprint != null && !isLowerHex8(fingerprint)) {
-        throw invalidResponse("fingerprint is noncanonical", null);
-      }
-      validateShape(status, command, text, fingerprint, diagnosticCode, errorMessage);
-      return new NativeResponseV1(status, command, text, fingerprint, diagnosticCode, errorMessage);
+      return new NativeResponseV1(
+          status,
+          result.getCommand(),
+          result.getText(),
+          result.getFingerprint(),
+          response.getDiagnosticCode(),
+          result.getErrorMessage());
     }
 
     DiagnosticCommandV1 requireResolvedCommand() {
       if (status == LiveStatus.REJECTED) {
+        if (errorMessage == null || errorMessage.isEmpty()) {
+          throw invalidResponse("rejected response lacks an error message");
+        }
         throw new IllegalArgumentException(errorMessage);
       }
       requireSuccessfulStatus();
-      if (command == null || text != null || fingerprint != null) {
-        throw invalidResponse("unexpected command result shape", null);
+      if (command == null || command.isEmpty()) {
+        throw invalidResponse("command result is missing");
       }
       switch (command) {
         case "CHECK":
@@ -159,22 +155,22 @@ public enum DiagnosticCommandV1 {
         case "HELP":
           return DiagnosticCommandV1.HELP;
         default:
-          throw invalidResponse("unknown command enum", null);
+          throw invalidResponse("unknown command enum");
       }
     }
 
     String requireResolvedText() {
       requireSuccessfulStatus();
-      if (command != null || text == null || fingerprint != null) {
-        throw invalidResponse("unexpected text result shape", null);
+      if (text == null) {
+        throw invalidResponse("text result is missing");
       }
       return text;
     }
 
     FailureDiagnosticV1 requireResolvedFailure() {
       requireSuccessfulStatus();
-      if (command != null || text == null || fingerprint == null) {
-        throw invalidResponse("unexpected failure result shape", null);
+      if (text == null || fingerprint == null) {
+        throw invalidResponse("failure result is incomplete");
       }
       return new FailureDiagnosticV1(text, fingerprint);
     }
@@ -189,94 +185,12 @@ public enum DiagnosticCommandV1 {
       }
     }
 
-    private static void validateShape(
-        int status,
-        String command,
-        String text,
-        String fingerprint,
-        String diagnosticCode,
-        String errorMessage) {
-      if (status == LiveStatus.RESOLVED) {
-        if (diagnosticCode != null || errorMessage != null) {
-          throw invalidResponse("resolved response carries error fields", null);
-        }
-        boolean commandShape = command != null && text == null && fingerprint == null;
-        boolean textShape =
-            command == null
-                && text != null
-                && !text.isEmpty()
-                && (fingerprint == null || isLowerHex8(fingerprint));
-        if (!commandShape && !textShape) {
-          throw invalidResponse("resolved response has ambiguous payload", null);
-        }
-        return;
-      }
-      if (status == LiveStatus.REJECTED) {
-        if (command != null
-            || text != null
-            || fingerprint != null
-            || diagnosticCode == null
-            || errorMessage == null
-            || errorMessage.isEmpty()) {
-          throw invalidResponse("rejected response has invalid fields", null);
-        }
-        return;
-      }
-      if (command != null
-          || text != null
-          || fingerprint != null
-          || diagnosticCode == null
-          || errorMessage != null) {
-        throw invalidResponse("invalid-input response has invalid fields", null);
-      }
-    }
-
-    private static String optionalString(String value, String name) {
-      if (value == null) {
-        return null;
-      }
-      if (name.equals("command") || name.equals("diagnosticCode")) {
-        if (value.isEmpty()) {
-          throw invalidResponse(name + " must be a non-empty string", null);
-        }
-      }
-      return value;
-    }
-
-    private static boolean isDiagnosticCode(String value) {
-      if (value.isEmpty()) {
-        return false;
-      }
-      for (int index = 0; index < value.length(); index++) {
-        char current = value.charAt(index);
-        if (!((current >= 'A' && current <= 'Z')
-            || (current >= '0' && current <= '9')
-            || current == '-')) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    private static boolean isLowerHex8(String value) {
-      if (value.length() != 8) {
-        return false;
-      }
-      for (int index = 0; index < value.length(); index++) {
-        char current = value.charAt(index);
-        if (!((current >= '0' && current <= '9') || (current >= 'a' && current <= 'f'))) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    private static IllegalStateException invalidResponse(String detail, Throwable cause) {
-      return new IllegalStateException("diagnostic native response is invalid: " + detail, cause);
+    private static IllegalStateException invalidResponse(String detail) {
+      return new IllegalStateException("diagnostic native response is invalid: " + detail);
     }
   }
 
-  /** 原生紧凑失败摘要的严格文本与指纹投影。 */
+  /** 原生紧凑失败摘要的文本与指纹投影。 */
   static final class FailureDiagnosticV1 {
     private final String text;
     private final String fingerprint;

@@ -30,35 +30,27 @@ import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbCommodityContractPolicyResultV1T;
-import sxb.protocol.SxbCommodityContractSettingsInputV1T;
 import sxb.protocol.SxbCompanyCatalogOverridesPolicyResultV1T;
 import sxb.protocol.SxbCompanyDisplayNamesPolicyResultV1T;
-import sxb.protocol.SxbCompanyNamesSettingsInputV1T;
 import sxb.protocol.SxbCompanyPolicyResultV1T;
 import sxb.protocol.SxbCompanyProjectionPolicyResultV1T;
-import sxb.protocol.SxbCompanySettingsInputV1T;
 import sxb.protocol.SxbCompanyValuationPolicyResultV1T;
 import sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T;
 import sxb.protocol.SxbMarketRuntimePolicyResultV1T;
-import sxb.protocol.SxbMarketSettingsInputV1T;
-import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyRequestV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 import sxb.protocol.SxbOrderCapacityPolicyResultV1T;
 import sxb.protocol.SxbOrderPolicyResultV1T;
 import sxb.protocol.SxbOrderReservationPolicyResultV1T;
-import sxb.protocol.SxbOrderSettingsInputV1T;
 import sxb.protocol.SxbPlayerSettingsEnvelopeResultV1T;
 import sxb.protocol.SxbPlayerSettingsOperationV1;
 import sxb.protocol.SxbPlayerSettingsResultUnion;
 import sxb.protocol.SxbPlayerSettingsResultUnionUnion;
 import sxb.protocol.SxbProductIndexPolicyResultV1T;
-import sxb.protocol.SxbProductIndexSettingsInputV1T;
-import sxb.protocol.SxbProductsSettingsInputV1T;
 import sxb.protocol.SxbStockOnlyPolicyResultV1T;
 import sxb.protocol.SxbStringMapEntryV1T;
 import sxb.protocol.SxbTerminalTradingPolicyResultV1T;
-import sxb.protocol.SxbTerminalTradingSettingsInputV1T;
 
 /** 玩家运行时设置策略的 Rust ABI129 投影器。 */
 public final class StarsectorPlayerSettingsPolicyProjectionV1 {
@@ -84,13 +76,22 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
                   LiveOperation.RESOLVE_PLAYER_SETTINGS_POLICY,
                   request,
                   LiveRuntimeOperationContextV1.Origin.LOAD,
-                  "player-settings:" + request.getOperation()));
+                  "player-settings:" + request.getOperation()),
+          LunaSettingsBridge::normalizeMergedSettingsJson);
 
   private final Delivery delivery;
+  private final LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer;
 
   /** 使用显式 typed 调用端口创建投影器，供生产桥接和离线协议测试复用。 */
   public StarsectorPlayerSettingsPolicyProjectionV1(Delivery delivery) {
+    this(delivery, LunaSettingsBridge::normalizeMergedSettingsJson);
+  }
+
+  /** 使用显式 typed 调用与合并设置规范化端口创建投影器。 */
+  public StarsectorPlayerSettingsPolicyProjectionV1(
+      Delivery delivery, LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer) {
     this.delivery = Objects.requireNonNull(delivery, "delivery");
+    this.normalizer = Objects.requireNonNull(normalizer, "normalizer");
   }
 
   /** 归一市场运行时设置。 */
@@ -341,16 +342,20 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
 
   private ResolvedResponseV1 resolve(String operation, String mergedSettingsJson) {
     Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
-    Map<String, Object> root;
+    SxbOp157NormalizeMergedSettingsJsonResultV1T normalized;
     try {
-      root = StarsectorMergedSettingsJsonV1.parseObject(mergedSettingsJson);
+      normalized =
+          Objects.requireNonNull(normalizer.normalize(mergedSettingsJson), "normalized settings");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("player settings are not strict JSON", failure);
+    }
+    if (normalized.getSettings() == null) {
+      throw new IllegalStateException("player settings typed input is missing");
     }
     SxbOp129ResolvePlayerSettingsPolicyRequestV1T request =
         new SxbOp129ResolvePlayerSettingsPolicyRequestV1T();
     request.setOperation(operationCode(operation));
-    request.setSettings(encodeSettings(root));
+    request.setSettings(normalized.getSettings());
     final ResponseEnvelopeV1T response;
     try {
       response = Objects.requireNonNull(delivery.invoke(request), "player settings response");
@@ -405,317 +410,6 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
         return SxbPlayerSettingsOperationV1.StockOnlyProductScope;
       default:
         throw new IllegalArgumentException("unsupported player settings operation");
-    }
-  }
-
-  private static SxbMergedPlayerSettingsInputV1T encodeSettings(Map<String, Object> root) {
-    SxbMergedPlayerSettingsInputV1T settings = new SxbMergedPlayerSettingsInputV1T();
-
-    Map<String, Object> market = section(root, "market");
-    SxbMarketSettingsInputV1T marketWire = new SxbMarketSettingsInputV1T();
-    setBoolean(
-        booleanValue(market, "multiInstrumentEnabled"),
-        marketWire::setHasMultiInstrumentEnabled,
-        marketWire::setMultiInstrumentEnabled);
-    setLong(
-        integerValue(market, "maximumInstrumentCount"),
-        marketWire::setHasMaximumInstrumentCount,
-        marketWire::setMaximumInstrumentCount);
-    setLong(
-        integerValue(market, "ticksPerDay"),
-        marketWire::setHasTicksPerDay,
-        marketWire::setTicksPerDay);
-    setLong(
-        integerValue(market, "maximumCatchUpTicksPerFrame"),
-        marketWire::setHasMaximumCatchUpTicksPerFrame,
-        marketWire::setMaximumCatchUpTicksPerFrame);
-    setLong(
-        integerValue(market, "boardLotSize"),
-        marketWire::setHasBoardLotSize,
-        marketWire::setBoardLotSize);
-    settings.setMarket(marketWire);
-
-    Map<String, Object> company = section(root, "company");
-    SxbCompanySettingsInputV1T companyWire = new SxbCompanySettingsInputV1T();
-    setBoolean(
-        booleanValue(company, "includePlayerOwned"),
-        companyWire::setHasIncludePlayerOwned,
-        companyWire::setIncludePlayerOwned);
-    setBoolean(
-        booleanValue(company, "includeNonFunctional"),
-        companyWire::setHasIncludeNonFunctional,
-        companyWire::setIncludeNonFunctional);
-    setBoolean(
-        booleanValue(company, "includeBuilding"),
-        companyWire::setHasIncludeBuilding,
-        companyWire::setIncludeBuilding);
-    setBoolean(
-        booleanValue(company, "includeUpgrading"),
-        companyWire::setHasIncludeUpgrading,
-        companyWire::setIncludeUpgrading);
-    setDouble(
-        doubleValue(company, "bootstrapSharesOutstandingBillions"),
-        companyWire::setHasBootstrapSharesOutstandingBillions,
-        companyWire::setBootstrapSharesOutstandingBillions);
-    setLong(
-        integerValue(company, "bootstrapSharesOutstanding"),
-        companyWire::setHasBootstrapSharesOutstandingUnits,
-        companyWire::setBootstrapSharesOutstandingUnits);
-    setDouble(
-        doubleValue(company, "bootstrapMinimumMarketCapBillions"),
-        companyWire::setHasBootstrapMinimumMarketCapBillions,
-        companyWire::setBootstrapMinimumMarketCapBillions);
-    setDouble(
-        doubleValue(company, "bootstrapMaximumMarketCapBillions"),
-        companyWire::setHasBootstrapMaximumMarketCapBillions,
-        companyWire::setBootstrapMaximumMarketCapBillions);
-    setDouble(
-        doubleValue(company, "bootstrapFallbackPriceCredits"),
-        companyWire::setHasBootstrapFallbackPriceCredits,
-        companyWire::setBootstrapFallbackPriceCredits);
-    setText(
-        textValue(company, "displayNameOverridesZh"),
-        companyWire::setHasDisplayNameOverridesZh,
-        companyWire::setDisplayNameOverridesZh);
-    setText(
-        textValue(company, "displayNameOverridesEn"),
-        companyWire::setHasDisplayNameOverridesEn,
-        companyWire::setDisplayNameOverridesEn);
-    settings.setCompany(companyWire);
-
-    Map<String, Object> orders = section(root, "orders");
-    SxbOrderSettingsInputV1T orderWire = new SxbOrderSettingsInputV1T();
-    setLong(
-        integerValue(orders, "maximumActiveOrdersPerAccount"),
-        orderWire::setHasMaximumActiveOrdersPerAccount,
-        orderWire::setMaximumActiveOrdersPerAccount);
-    settings.setOrders(orderWire);
-
-    Map<String, Object> index = section(root, "index");
-    SxbProductIndexSettingsInputV1T indexWire = new SxbProductIndexSettingsInputV1T();
-    setBoolean(
-        booleanValue(index, "compositeEnabled"),
-        indexWire::setHasCompositeEnabled,
-        indexWire::setCompositeEnabled);
-    setBoolean(
-        booleanValue(index, "industryEnabled"),
-        indexWire::setHasIndustryEnabled,
-        indexWire::setIndustryEnabled);
-    setBoolean(
-        booleanValue(index, "factionReadOnlyEnabled"),
-        indexWire::setHasFactionReadOnlyEnabled,
-        indexWire::setFactionReadOnlyEnabled);
-    setLong(
-        integerValue(index, "minimumGroupComponents"),
-        indexWire::setHasMinimumGroupComponents,
-        indexWire::setMinimumGroupComponents);
-    setLong(
-        integerValue(index, "maximumIndustryIndices"),
-        indexWire::setHasMaximumIndustryIndices,
-        indexWire::setMaximumIndustryIndices);
-    setLong(
-        integerValue(index, "maximumFactionIndices"),
-        indexWire::setHasMaximumFactionIndices,
-        indexWire::setMaximumFactionIndices);
-    settings.setIndex(indexWire);
-
-    Map<String, Object> trading = section(root, "trading");
-    SxbTerminalTradingSettingsInputV1T tradingWire = new SxbTerminalTradingSettingsInputV1T();
-    setLong(
-        integerValue(trading, "walletDepositCredits"),
-        tradingWire::setHasWalletDepositCredits,
-        tradingWire::setWalletDepositCredits);
-    setLong(
-        integerValue(trading, "walletWithdrawalCredits"),
-        tradingWire::setHasWalletWithdrawalCredits,
-        tradingWire::setWalletWithdrawalCredits);
-    setLong(
-        integerValue(trading, "primaryOrderQuantity"),
-        tradingWire::setHasPrimaryOrderQuantity,
-        tradingWire::setPrimaryOrderQuantity);
-    setLong(
-        integerValue(trading, "secondaryOrderQuantity"),
-        tradingWire::setHasSecondaryOrderQuantity,
-        tradingWire::setSecondaryOrderQuantity);
-    setBoolean(
-        booleanValue(trading, "marginLongEnabled"),
-        tradingWire::setHasMarginLongEnabled,
-        tradingWire::setMarginLongEnabled);
-    setBoolean(
-        booleanValue(trading, "shortSellingEnabled"),
-        tradingWire::setHasShortSellingEnabled,
-        tradingWire::setShortSellingEnabled);
-    setDouble(
-        doubleValue(trading, "maximumLeverage"),
-        tradingWire::setHasMaximumLeverage,
-        tradingWire::setMaximumLeverage);
-    String timeInForce = textValue(trading, "defaultTimeInForce");
-    if (timeInForce != null) {
-      tradingWire.setDefaultTimeInForce(timeInForce);
-    }
-    setDouble(
-        doubleValue(trading, "stopLossPercent"),
-        tradingWire::setHasStopLossPercent,
-        tradingWire::setStopLossPercent);
-    setDouble(
-        doubleValue(trading, "stopProtectionPercent"),
-        tradingWire::setHasStopProtectionPercent,
-        tradingWire::setStopProtectionPercent);
-    settings.setTrading(tradingWire);
-
-    Map<String, Object> contracts = section(root, "contracts");
-    SxbCommodityContractSettingsInputV1T contractWire = new SxbCommodityContractSettingsInputV1T();
-    setBoolean(
-        booleanValue(contracts, "commodityContractsEnabled"),
-        contractWire::setHasEnabled,
-        contractWire::setEnabled);
-    setLong(
-        integerValue(contracts, "commodityContractCycleGameDays"),
-        contractWire::setHasCycleGameDays,
-        contractWire::setCycleGameDays);
-    setLong(
-        integerValue(contracts, "commodityContractSettlementWindowGameDays"),
-        contractWire::setHasSettlementWindowGameDays,
-        contractWire::setSettlementWindowGameDays);
-    setLong(
-        integerValue(contracts, "commodityContractMultiplierUnits"),
-        contractWire::setHasMultiplierUnits,
-        contractWire::setMultiplierUnits);
-    settings.setContracts(contractWire);
-
-    Map<String, Object> companyNames = objectSection(root, "companyNames");
-    SxbCompanyNamesSettingsInputV1T namesWire = new SxbCompanyNamesSettingsInputV1T();
-    setText(
-        textValue(companyNames, "playerCivil"),
-        namesWire::setHasPlayerCivil,
-        namesWire::setPlayerCivil);
-    setText(
-        textValue(companyNames, "playerResources"),
-        namesWire::setHasPlayerResources,
-        namesWire::setPlayerResources);
-    setText(
-        textValue(companyNames, "playerIndustry"),
-        namesWire::setHasPlayerIndustry,
-        namesWire::setPlayerIndustry);
-    setText(
-        textValue(companyNames, "playerMedicalResearch"),
-        namesWire::setHasPlayerMedicalResearch,
-        namesWire::setPlayerMedicalResearch);
-    setText(
-        textValue(companyNames, "playerFrontier"),
-        namesWire::setHasPlayerFrontier,
-        namesWire::setPlayerFrontier);
-    settings.setCompanyNames(namesWire);
-
-    Map<String, Object> products = section(root, "products");
-    SxbProductsSettingsInputV1T productWire = new SxbProductsSettingsInputV1T();
-    setBoolean(
-        booleanValue(products, "stockOnlyMode"),
-        productWire::setHasStockOnlyMode,
-        productWire::setStockOnlyMode);
-    settings.setProducts(productWire);
-    return settings;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> section(Map<String, Object> root, String name) {
-    Object value = root.get(name);
-    return value instanceof Map ? (Map<String, Object>) value : root;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> objectSection(Map<String, Object> root, String name) {
-    Object value = root.get(name);
-    return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
-  }
-
-  private static Boolean booleanValue(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (value instanceof Boolean) {
-      return (Boolean) value;
-    }
-    if (value instanceof String) {
-      String text = (String) value;
-      if ("true".equalsIgnoreCase(text)) {
-        return Boolean.TRUE;
-      }
-      if ("false".equalsIgnoreCase(text)) {
-        return Boolean.FALSE;
-      }
-    }
-    return null;
-  }
-
-  private static Long integerValue(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (!(value instanceof Number)) {
-      return null;
-    }
-    Number number = (Number) value;
-    if (number instanceof Byte
-        || number instanceof Short
-        || number instanceof Integer
-        || number instanceof Long) {
-      return Long.valueOf(number.longValue());
-    }
-    double doubleValue = number.doubleValue();
-    return Double.isFinite(doubleValue) ? Long.valueOf((long) doubleValue) : null;
-  }
-
-  private static Double doubleValue(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (!(value instanceof Number)) {
-      return null;
-    }
-    double result = ((Number) value).doubleValue();
-    return Double.isFinite(result) ? Double.valueOf(result) : null;
-  }
-
-  private static String textValue(Map<String, Object> source, String key) {
-    Object value = source.get(key);
-    if (value instanceof String || value instanceof Number || value instanceof Boolean) {
-      return String.valueOf(value);
-    }
-    return null;
-  }
-
-  private static void setBoolean(
-      Boolean value,
-      java.util.function.Consumer<Boolean> setHas,
-      java.util.function.Consumer<Boolean> setValue) {
-    setHas.accept(Boolean.valueOf(value != null));
-    if (value != null) {
-      setValue.accept(value);
-    }
-  }
-
-  private static void setLong(
-      Long value,
-      java.util.function.Consumer<Boolean> setHas,
-      java.util.function.LongConsumer setValue) {
-    setHas.accept(Boolean.valueOf(value != null));
-    if (value != null) {
-      setValue.accept(value.longValue());
-    }
-  }
-
-  private static void setDouble(
-      Double value,
-      java.util.function.Consumer<Boolean> setHas,
-      java.util.function.DoubleConsumer setValue) {
-    setHas.accept(Boolean.valueOf(value != null));
-    if (value != null) {
-      setValue.accept(value.doubleValue());
-    }
-  }
-
-  private static void setText(
-      String value,
-      java.util.function.Consumer<Boolean> setHas,
-      java.util.function.Consumer<String> setValue) {
-    setHas.accept(Boolean.valueOf(value != null));
-    if (value != null) {
-      setValue.accept(value);
     }
   }
 

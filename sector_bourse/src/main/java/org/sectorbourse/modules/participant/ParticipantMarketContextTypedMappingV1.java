@@ -1,7 +1,7 @@
 /*
- * 文件职责：把生成式参与者上下文 FlatBuffers DTO 严格重建为只读领域镜像。
- * 边界：不解析 SXB-PMC-1 二进制、不推断业务结论；字段、排序、身份与全部子哈希逐项核对。
- * 失败语义：缺失表/字段、非法枚举、关系或哈希不一致立即拒绝，不返回部分上下文。
+ * 文件职责：把生成式参与者上下文 FlatBuffers DTO 映射为只读领域镜像。
+ * 边界：不解析 SXB-PMC-1 二进制、不计算或复算哈希，只做协议字段存在性与生成值映射。
+ * 失败语义：缺失表/字段或非法枚举立即拒绝，不返回部分上下文。
  * 线程与生命周期：静态无状态映射入口，不持有缓存、句柄或游戏对象。
  */
 package org.sectorbourse.modules.participant;
@@ -35,7 +35,7 @@ public final class ParticipantMarketContextTypedMappingV1 {
 
   private ParticipantMarketContextTypedMappingV1() {}
 
-  /** 从完整 typed 上下文重建只读领域值，并复核所有子哈希与上下文哈希。 */
+  /** 从完整 typed 上下文重建只读领域值。 */
   public static ParticipantMarketContextV1 fromTyped(SxbParticipantMarketContextViewV1T value) {
     if (value == null) {
       throw invalid("participant typed context is missing");
@@ -50,22 +50,16 @@ public final class ParticipantMarketContextTypedMappingV1 {
         throw invalid("participant typed sourceSignals are missing");
       }
       List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>(signalViews.length);
-      String previousHash = null;
       for (int index = 0; index < signalViews.length; index++) {
         PublicMarketSignalV1 signal = typedSignal(signalViews[index], index);
-        if (previousHash != null && previousHash.compareTo(signal.sourceHash()) >= 0) {
-          throw invalid("participant typed sourceSignals are not strictly sorted and unique");
-        }
-        previousHash = signal.sourceHash();
         signals.add(signal);
       }
-      validateRelations(open, state, policy, conflict);
       String contextHash = requireHash(value.getContextHash(), "contextHash");
       String canonicalPayload = requireText(value.getCanonicalPayload(), "canonicalPayload");
       if (!canonicalPayload.startsWith(CONTEXT_PAYLOAD_PREFIX)) {
         throw invalid("participant canonicalPayload prefix is unsupported");
       }
-      return ParticipantMarketContextV1.fromRustTypedProjection(
+      return ParticipantMarketContextV1.fromRustProjection(
           open,
           state,
           policy,
@@ -119,30 +113,26 @@ public final class ParticipantMarketContextTypedMappingV1 {
     if (value == null) {
       throw invalid("participant typed flowState is missing");
     }
-    ParticipantFlowStateV1 state =
-        ParticipantFlowStateV1.create(
-            preciseInt(value.getSchemaVersion(), "flowState.schemaVersion"),
-            preciseInt(value.getCanonicalEncodingVersion(), "flowState.canonicalEncodingVersion"),
-            requireText(value.getInstrumentId(), "flowState.instrumentId"),
-            value.getDayId(),
-            value.getStateVersion(),
-            requireText(value.getParticipantModelVersion(), "flowState.participantModelVersion"),
-            requireText(value.getSourceGeneration(), "flowState.sourceGeneration"),
-            RatePpm.ofUnitInterval(value.getRetailAttentionPpm()),
-            RatePpm.ofPpm(value.getRetailSentimentPpm()),
-            RatePpm.ofPpm(value.getInstitutionValuationGapPpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionTargetExposurePpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionRebalanceRatePpm()),
-            Quantity.ofUnits(value.getFactionBudgetUnits()),
-            RatePpm.ofUnitInterval(value.getFactionStrategicTargetPpm()),
-            RateBps.ofMinorUnits(value.getFactionStrategicPressureBps()),
-            RatePpm.ofUnitInterval(value.getExternalSavingsRatePpm()),
-            RatePpm.ofUnitInterval(value.getExternalWithdrawalRatePpm()),
-            requireText(value.getLastPolicyHash(), "flowState.lastPolicyHash"));
-    if (!state.stateHash().equals(requireHash(value.getStateHash(), "flowState.stateHash"))) {
-      throw invalid("participant typed flowState hash is inconsistent");
-    }
-    return state;
+    return ParticipantFlowStateV1.fromRustProjection(
+        preciseInt(value.getSchemaVersion(), "flowState.schemaVersion"),
+        preciseInt(value.getCanonicalEncodingVersion(), "flowState.canonicalEncodingVersion"),
+        requireText(value.getInstrumentId(), "flowState.instrumentId"),
+        value.getDayId(),
+        value.getStateVersion(),
+        requireText(value.getParticipantModelVersion(), "flowState.participantModelVersion"),
+        requireText(value.getSourceGeneration(), "flowState.sourceGeneration"),
+        RatePpm.ofUnitInterval(value.getRetailAttentionPpm()),
+        RatePpm.ofPpm(value.getRetailSentimentPpm()),
+        RatePpm.ofPpm(value.getInstitutionValuationGapPpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionTargetExposurePpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionRebalanceRatePpm()),
+        Quantity.ofUnits(value.getFactionBudgetUnits()),
+        RatePpm.ofUnitInterval(value.getFactionStrategicTargetPpm()),
+        RateBps.ofMinorUnits(value.getFactionStrategicPressureBps()),
+        RatePpm.ofUnitInterval(value.getExternalSavingsRatePpm()),
+        RatePpm.ofUnitInterval(value.getExternalWithdrawalRatePpm()),
+        requireText(value.getLastPolicyHash(), "flowState.lastPolicyHash"),
+        requireHash(value.getStateHash(), "flowState.stateHash"));
   }
 
   private static ParticipantFlowPolicyV1 typedFlowPolicy(
@@ -150,31 +140,27 @@ public final class ParticipantMarketContextTypedMappingV1 {
     if (value == null) {
       throw invalid("participant typed flowPolicy is missing");
     }
-    ParticipantFlowPolicyV1 policy =
-        ParticipantFlowPolicyV1.create(
-            preciseInt(value.getSchemaVersion(), "flowPolicy.schemaVersion"),
-            preciseInt(value.getCanonicalEncodingVersion(), "flowPolicy.canonicalEncodingVersion"),
-            value.getParticipantPolicyVersion(),
-            requireText(value.getModelVersion(), "flowPolicy.modelVersion"),
-            RatePpm.ofPpm(value.getRetailSentimentWeightPpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionRebalanceWeightPpm()),
-            RatePpm.ofUnitInterval(value.getFactionActivationWeightPpm()),
-            RateBps.ofMinorUnits(value.getRetailPressureWeightBps()),
-            RateBps.ofMinorUnits(value.getInstitutionPressureWeightBps()),
-            RateBps.ofMinorUnits(value.getFactionPressureWeightBps()),
-            RateBps.ofMinorUnits(value.getPressureCapBps()),
-            RatePpm.ofUnitInterval(value.getBaseLiquidityStressPpm()),
-            RatePpm.ofUnitInterval(value.getRetailStressWeightPpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionStressWeightPpm()),
-            RatePpm.ofUnitInterval(value.getFactionStressWeightPpm()),
-            RatePpm.ofUnitInterval(value.getStressCapPpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionRebalanceRateCapPpm()),
-            Quantity.ofUnits(value.getFactionBudgetCapUnits()),
-            RatePpm.ofUnitInterval(value.getExternalFlowInfluencePpm()));
-    if (!policy.policyHash().equals(requireHash(value.getPolicyHash(), "flowPolicy.policyHash"))) {
-      throw invalid("participant typed flowPolicy hash is inconsistent");
-    }
-    return policy;
+    return ParticipantFlowPolicyV1.fromRustProjection(
+        preciseInt(value.getSchemaVersion(), "flowPolicy.schemaVersion"),
+        preciseInt(value.getCanonicalEncodingVersion(), "flowPolicy.canonicalEncodingVersion"),
+        value.getParticipantPolicyVersion(),
+        requireText(value.getModelVersion(), "flowPolicy.modelVersion"),
+        RatePpm.ofPpm(value.getRetailSentimentWeightPpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionRebalanceWeightPpm()),
+        RatePpm.ofUnitInterval(value.getFactionActivationWeightPpm()),
+        RateBps.ofMinorUnits(value.getRetailPressureWeightBps()),
+        RateBps.ofMinorUnits(value.getInstitutionPressureWeightBps()),
+        RateBps.ofMinorUnits(value.getFactionPressureWeightBps()),
+        RateBps.ofMinorUnits(value.getPressureCapBps()),
+        RatePpm.ofUnitInterval(value.getBaseLiquidityStressPpm()),
+        RatePpm.ofUnitInterval(value.getRetailStressWeightPpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionStressWeightPpm()),
+        RatePpm.ofUnitInterval(value.getFactionStressWeightPpm()),
+        RatePpm.ofUnitInterval(value.getStressCapPpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionRebalanceRateCapPpm()),
+        Quantity.ofUnits(value.getFactionBudgetCapUnits()),
+        RatePpm.ofUnitInterval(value.getExternalFlowInfluencePpm()),
+        requireHash(value.getPolicyHash(), "flowPolicy.policyHash"));
   }
 
   private static ConflictAdaptationStateV1 typedConflictState(
@@ -190,27 +176,20 @@ public final class ParticipantMarketContextTypedMappingV1 {
     for (String hash : hashValues) {
       hashes.add(requireHash(hash, "conflictState.appliedDamageSourceHash"));
     }
-    ConflictAdaptationStateV1 conflict =
-        ConflictAdaptationStateV1.create(
-            preciseInt(value.getSchemaVersion(), "conflictState.schemaVersion"),
-            preciseInt(
-                value.getCanonicalEncodingVersion(), "conflictState.canonicalEncodingVersion"),
-            requireText(value.getInstrumentId(), "conflictState.instrumentId"),
-            value.getDayId(),
-            value.getStateVersion(),
-            requireText(value.getPolicyHash(), "conflictState.policyHash"),
-            RatePpm.ofUnitInterval(value.getWarIntensityPpm()),
-            RateBps.ofMinorUnits(value.getExpectedWarRiskBps()),
-            RatePpm.ofUnitInterval(value.getWarAdaptationPpm()),
-            RatePpm.ofUnitInterval(value.getWarFatiguePpm()),
-            RateBps.ofMinorUnits(value.getMaterialDamageSurpriseBps()),
-            hashes);
-    if (!conflict
-        .stateHash()
-        .equals(requireHash(value.getStateHash(), "conflictState.stateHash"))) {
-      throw invalid("participant typed conflictState hash is inconsistent");
-    }
-    return conflict;
+    return ConflictAdaptationStateV1.fromRustProjection(
+        preciseInt(value.getSchemaVersion(), "conflictState.schemaVersion"),
+        preciseInt(value.getCanonicalEncodingVersion(), "conflictState.canonicalEncodingVersion"),
+        requireText(value.getInstrumentId(), "conflictState.instrumentId"),
+        value.getDayId(),
+        value.getStateVersion(),
+        requireText(value.getPolicyHash(), "conflictState.policyHash"),
+        RatePpm.ofUnitInterval(value.getWarIntensityPpm()),
+        RateBps.ofMinorUnits(value.getExpectedWarRiskBps()),
+        RatePpm.ofUnitInterval(value.getWarAdaptationPpm()),
+        RatePpm.ofUnitInterval(value.getWarFatiguePpm()),
+        RateBps.ofMinorUnits(value.getMaterialDamageSurpriseBps()),
+        hashes,
+        requireHash(value.getStateHash(), "conflictState.stateHash"));
   }
 
   private static PublicMarketSignalV1 typedSignal(
@@ -218,53 +197,29 @@ public final class ParticipantMarketContextTypedMappingV1 {
     if (value == null) {
       throw invalid("participant typed sourceSignal[" + index + "] is missing");
     }
-    PublicMarketSignalV1 signal =
-        PublicMarketSignalV1.create(
-            preciseInt(value.getSchemaVersion(), "sourceSignal.schemaVersion"),
-            preciseInt(
-                value.getCanonicalEncodingVersion(), "sourceSignal.canonicalEncodingVersion"),
-            PublicMarketSignalKindV1.valueOf(requireText(value.getKind(), "sourceSignal.kind")),
-            requireText(value.getSourceId(), "sourceSignal.sourceId"),
-            value.getSourceDay(),
-            requireText(value.getMarketId(), "sourceSignal.marketId"),
-            requireText(value.getFactionId(), "sourceSignal.factionId"),
-            Optional.ofNullable(value.getRelatedCommodityId()),
-            RatePpm.ofPpm(value.getAttentionDeltaPpm()),
-            RateBps.ofMinorUnits(value.getPressureDeltaBps()),
-            RatePpm.ofUnitInterval(value.getFactionActivationPpm()),
-            RatePpm.ofUnitInterval(value.getLiquidityReductionPpm()),
-            RatePpm.ofUnitInterval(value.getSourceWeightPpm()),
-            optionalPpm(value.getHasCapacityLossPpm(), value.getCapacityLossPpm()),
-            optionalPpm(value.getHasOutputLossPpm(), value.getOutputLossPpm()),
-            optionalPpm(value.getHasRouteDisruptionPpm(), value.getRouteDisruptionPpm()),
-            optionalPpm(value.getHasMarketAccessLossPpm(), value.getMarketAccessLossPpm()),
-            optionalBps(value.getHasExpectedDamageBps(), value.getExpectedDamageBps()),
-            optionalPpm(value.getHasWarIntensityPpm(), value.getWarIntensityPpm()),
-            value.getExpiresAfterDays());
-    if (!signal
-        .sourceHash()
-        .equals(requireHash(value.getSourceHash(), "sourceSignal.sourceHash"))) {
-      throw invalid("participant typed sourceSignal hash is inconsistent");
-    }
-    return signal;
-  }
-
-  private static void validateRelations(
-      ParticipantOpenInput open,
-      ParticipantFlowStateV1 state,
-      ParticipantFlowPolicyV1 policy,
-      ConflictAdaptationStateV1 conflict) {
-    if (!open.instrumentId().equals(state.instrumentId())
-        || !open.instrumentId().equals(conflict.instrumentId())
-        || open.dayId() != state.dayId()
-        || open.dayId() != conflict.dayId()
-        || !open.generationId().equals(state.sourceGeneration())
-        || !open.participantStateHash().equals(state.stateHash())
-        || open.participantPolicyVersion() != policy.participantPolicyVersion()
-        || !state.participantModelVersion().equals(policy.modelVersion())
-        || !state.lastPolicyHash().equals(policy.policyHash())) {
-      throw invalid("participant typed context identities or hashes disagree");
-    }
+    return PublicMarketSignalV1.fromRustProjection(
+        preciseInt(value.getSchemaVersion(), "sourceSignal.schemaVersion"),
+        preciseInt(value.getCanonicalEncodingVersion(), "sourceSignal.canonicalEncodingVersion"),
+        PublicMarketSignalKindV1.valueOf(requireText(value.getKind(), "sourceSignal.kind")),
+        requireText(value.getSourceId(), "sourceSignal.sourceId"),
+        value.getSourceDay(),
+        requireText(value.getMarketId(), "sourceSignal.marketId"),
+        requireText(value.getFactionId(), "sourceSignal.factionId"),
+        Optional.ofNullable(value.getRelatedCommodityId()),
+        RatePpm.ofPpm(value.getAttentionDeltaPpm()),
+        RateBps.ofMinorUnits(value.getPressureDeltaBps()),
+        RatePpm.ofUnitInterval(value.getFactionActivationPpm()),
+        RatePpm.ofUnitInterval(value.getLiquidityReductionPpm()),
+        RatePpm.ofUnitInterval(value.getSourceWeightPpm()),
+        optionalPpm(value.getHasCapacityLossPpm(), value.getCapacityLossPpm()),
+        optionalPpm(value.getHasOutputLossPpm(), value.getOutputLossPpm()),
+        optionalPpm(value.getHasRouteDisruptionPpm(), value.getRouteDisruptionPpm()),
+        optionalPpm(value.getHasMarketAccessLossPpm(), value.getMarketAccessLossPpm()),
+        optionalBps(value.getHasExpectedDamageBps(), value.getExpectedDamageBps()),
+        optionalPpm(value.getHasWarIntensityPpm(), value.getWarIntensityPpm()),
+        value.getExpiresAfterDays(),
+        RateBps.ofMinorUnits(value.getEffectivePressureDeltaBps()),
+        requireHash(value.getSourceHash(), "sourceSignal.sourceHash"));
   }
 
   private static Optional<RatePpm> optionalPpm(boolean present, long value) {

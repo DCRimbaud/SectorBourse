@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 154;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 157;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 155] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 158] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1260,6 +1260,9 @@ pub mod sxb {
             LiveOperation::PROJECT_WALLET_OBSERVATION,
             LiveOperation::PROJECT_COMPANY_NEWS_ARCHIVE,
             LiveOperation::PROJECT_MARKET_ORDER_RISK,
+            LiveOperation::RESERVED_155,
+            LiveOperation::RESERVED_156,
+            LiveOperation::NORMALIZE_MERGED_SETTINGS_JSON,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1423,9 +1426,12 @@ pub mod sxb {
             pub const PROJECT_WALLET_OBSERVATION: Self = Self(152);
             pub const PROJECT_COMPANY_NEWS_ARCHIVE: Self = Self(153);
             pub const PROJECT_MARKET_ORDER_RISK: Self = Self(154);
+            pub const RESERVED_155: Self = Self(155);
+            pub const RESERVED_156: Self = Self(156);
+            pub const NORMALIZE_MERGED_SETTINGS_JSON: Self = Self(157);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 154;
+            pub const ENUM_MAX: u16 = 157;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1582,6 +1588,9 @@ pub mod sxb {
                 Self::PROJECT_WALLET_OBSERVATION,
                 Self::PROJECT_COMPANY_NEWS_ARCHIVE,
                 Self::PROJECT_MARKET_ORDER_RISK,
+                Self::RESERVED_155,
+                Self::RESERVED_156,
+                Self::NORMALIZE_MERGED_SETTINGS_JSON,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1742,6 +1751,9 @@ pub mod sxb {
                     Self::PROJECT_WALLET_OBSERVATION => Some("PROJECT_WALLET_OBSERVATION"),
                     Self::PROJECT_COMPANY_NEWS_ARCHIVE => Some("PROJECT_COMPANY_NEWS_ARCHIVE"),
                     Self::PROJECT_MARKET_ORDER_RISK => Some("PROJECT_MARKET_ORDER_RISK"),
+                    Self::RESERVED_155 => Some("RESERVED_155"),
+                    Self::RESERVED_156 => Some("RESERVED_156"),
+                    Self::NORMALIZE_MERGED_SETTINGS_JSON => Some("NORMALIZE_MERGED_SETTINGS_JSON"),
                     _ => None,
                 }
             }
@@ -9677,11 +9689,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 45;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 48;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 46] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 49] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9728,6 +9740,9 @@ pub mod sxb {
             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
             OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
             OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1,
+            OperationRequestHigh::SxbOp155Reserved155RequestV1,
+            OperationRequestHigh::SxbOp156Reserved156RequestV1,
+            OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9782,9 +9797,12 @@ pub mod sxb {
             pub const SxbOp152ProjectWalletObservationRequestV1: Self = Self(43);
             pub const SxbOp153ProjectCompanyNewsArchiveRequestV1: Self = Self(44);
             pub const SxbOp154ProjectMarketOrderRiskRequestV1: Self = Self(45);
+            pub const SxbOp155Reserved155RequestV1: Self = Self(46);
+            pub const SxbOp156Reserved156RequestV1: Self = Self(47);
+            pub const SxbOp157NormalizeMergedSettingsJsonRequestV1: Self = Self(48);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 45;
+            pub const ENUM_MAX: u8 = 48;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9832,6 +9850,9 @@ pub mod sxb {
                 Self::SxbOp152ProjectWalletObservationRequestV1,
                 Self::SxbOp153ProjectCompanyNewsArchiveRequestV1,
                 Self::SxbOp154ProjectMarketOrderRiskRequestV1,
+                Self::SxbOp155Reserved155RequestV1,
+                Self::SxbOp156Reserved156RequestV1,
+                Self::SxbOp157NormalizeMergedSettingsJsonRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9883,6 +9904,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationRequestV1 => Some("SxbOp152ProjectWalletObservationRequestV1"),
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1 => Some("SxbOp153ProjectCompanyNewsArchiveRequestV1"),
                     Self::SxbOp154ProjectMarketOrderRiskRequestV1 => Some("SxbOp154ProjectMarketOrderRiskRequestV1"),
+                    Self::SxbOp155Reserved155RequestV1 => Some("SxbOp155Reserved155RequestV1"),
+                    Self::SxbOp156Reserved156RequestV1 => Some("SxbOp156Reserved156RequestV1"),
+                    Self::SxbOp157NormalizeMergedSettingsJsonRequestV1 => Some("SxbOp157NormalizeMergedSettingsJsonRequestV1"),
                     _ => None,
                 }
             }
@@ -9996,6 +10020,9 @@ pub mod sxb {
             SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationRequestV1T>),
             SxbOp153ProjectCompanyNewsArchiveRequestV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveRequestV1T>),
             SxbOp154ProjectMarketOrderRiskRequestV1(alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskRequestV1T>),
+            SxbOp155Reserved155RequestV1(alloc::boxed::Box<SxbOp155Reserved155RequestV1T>),
+            SxbOp156Reserved156RequestV1(alloc::boxed::Box<SxbOp156Reserved156RequestV1T>),
+            SxbOp157NormalizeMergedSettingsJsonRequestV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10053,6 +10080,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationRequestV1(_) => OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(_) => OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
                     Self::SxbOp154ProjectMarketOrderRiskRequestV1(_) => OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1,
+                    Self::SxbOp155Reserved155RequestV1(_) => OperationRequestHigh::SxbOp155Reserved155RequestV1,
+                    Self::SxbOp156Reserved156RequestV1(_) => OperationRequestHigh::SxbOp156Reserved156RequestV1,
+                    Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(_) => OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
                 }
             }
 
@@ -10104,6 +10134,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp154ProjectMarketOrderRiskRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp155Reserved155RequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp156Reserved156RequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11185,6 +11218,78 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp154ProjectMarketOrderRiskRequestV1T.
             pub fn as_sxb_op_154_project_market_order_risk_request_v1_mut(&mut self) -> Option<&mut SxbOp154ProjectMarketOrderRiskRequestV1T> {
                 if let Self::SxbOp154ProjectMarketOrderRiskRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp155Reserved155RequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_155_reserved_155_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp155Reserved155RequestV1T>> {
+                if let Self::SxbOp155Reserved155RequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp155Reserved155RequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp155Reserved155RequestV1T.
+            pub fn as_sxb_op_155_reserved_155_request_v1(&self) -> Option<&SxbOp155Reserved155RequestV1T> {
+                if let Self::SxbOp155Reserved155RequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp155Reserved155RequestV1T.
+            pub fn as_sxb_op_155_reserved_155_request_v1_mut(&mut self) -> Option<&mut SxbOp155Reserved155RequestV1T> {
+                if let Self::SxbOp155Reserved155RequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp156Reserved156RequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_156_reserved_156_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp156Reserved156RequestV1T>> {
+                if let Self::SxbOp156Reserved156RequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp156Reserved156RequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp156Reserved156RequestV1T.
+            pub fn as_sxb_op_156_reserved_156_request_v1(&self) -> Option<&SxbOp156Reserved156RequestV1T> {
+                if let Self::SxbOp156Reserved156RequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp156Reserved156RequestV1T.
+            pub fn as_sxb_op_156_reserved_156_request_v1_mut(&mut self) -> Option<&mut SxbOp156Reserved156RequestV1T> {
+                if let Self::SxbOp156Reserved156RequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp157NormalizeMergedSettingsJsonRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_157_normalize_merged_settings_json_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonRequestV1T>> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp157NormalizeMergedSettingsJsonRequestV1T.
+            pub fn as_sxb_op_157_normalize_merged_settings_json_request_v1(&self) -> Option<&SxbOp157NormalizeMergedSettingsJsonRequestV1T> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp157NormalizeMergedSettingsJsonRequestV1T.
+            pub fn as_sxb_op_157_normalize_merged_settings_json_request_v1_mut(&mut self) -> Option<&mut SxbOp157NormalizeMergedSettingsJsonRequestV1T> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14724,11 +14829,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 45;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 48;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 46] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 49] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14775,6 +14880,9 @@ pub mod sxb {
             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
             OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
             OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1,
+            OperationResultHigh::SxbOp155Reserved155ResultV1,
+            OperationResultHigh::SxbOp156Reserved156ResultV1,
+            OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14829,9 +14937,12 @@ pub mod sxb {
             pub const SxbOp152ProjectWalletObservationResultV1: Self = Self(43);
             pub const SxbOp153ProjectCompanyNewsArchiveResultV1: Self = Self(44);
             pub const SxbOp154ProjectMarketOrderRiskResultV1: Self = Self(45);
+            pub const SxbOp155Reserved155ResultV1: Self = Self(46);
+            pub const SxbOp156Reserved156ResultV1: Self = Self(47);
+            pub const SxbOp157NormalizeMergedSettingsJsonResultV1: Self = Self(48);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 45;
+            pub const ENUM_MAX: u8 = 48;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14879,6 +14990,9 @@ pub mod sxb {
                 Self::SxbOp152ProjectWalletObservationResultV1,
                 Self::SxbOp153ProjectCompanyNewsArchiveResultV1,
                 Self::SxbOp154ProjectMarketOrderRiskResultV1,
+                Self::SxbOp155Reserved155ResultV1,
+                Self::SxbOp156Reserved156ResultV1,
+                Self::SxbOp157NormalizeMergedSettingsJsonResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14930,6 +15044,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationResultV1 => Some("SxbOp152ProjectWalletObservationResultV1"),
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1 => Some("SxbOp153ProjectCompanyNewsArchiveResultV1"),
                     Self::SxbOp154ProjectMarketOrderRiskResultV1 => Some("SxbOp154ProjectMarketOrderRiskResultV1"),
+                    Self::SxbOp155Reserved155ResultV1 => Some("SxbOp155Reserved155ResultV1"),
+                    Self::SxbOp156Reserved156ResultV1 => Some("SxbOp156Reserved156ResultV1"),
+                    Self::SxbOp157NormalizeMergedSettingsJsonResultV1 => Some("SxbOp157NormalizeMergedSettingsJsonResultV1"),
                     _ => None,
                 }
             }
@@ -15043,6 +15160,9 @@ pub mod sxb {
             SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationResultV1T>),
             SxbOp153ProjectCompanyNewsArchiveResultV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveResultV1T>),
             SxbOp154ProjectMarketOrderRiskResultV1(alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskResultV1T>),
+            SxbOp155Reserved155ResultV1(alloc::boxed::Box<SxbOp155Reserved155ResultV1T>),
+            SxbOp156Reserved156ResultV1(alloc::boxed::Box<SxbOp156Reserved156ResultV1T>),
+            SxbOp157NormalizeMergedSettingsJsonResultV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15100,6 +15220,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationResultV1(_) => OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1(_) => OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
                     Self::SxbOp154ProjectMarketOrderRiskResultV1(_) => OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1,
+                    Self::SxbOp155Reserved155ResultV1(_) => OperationResultHigh::SxbOp155Reserved155ResultV1,
+                    Self::SxbOp156Reserved156ResultV1(_) => OperationResultHigh::SxbOp156Reserved156ResultV1,
+                    Self::SxbOp157NormalizeMergedSettingsJsonResultV1(_) => OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
                 }
             }
 
@@ -15151,6 +15274,9 @@ pub mod sxb {
                     Self::SxbOp152ProjectWalletObservationResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp154ProjectMarketOrderRiskResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp155Reserved155ResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp156Reserved156ResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16232,6 +16358,78 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp154ProjectMarketOrderRiskResultV1T.
             pub fn as_sxb_op_154_project_market_order_risk_result_v1_mut(&mut self) -> Option<&mut SxbOp154ProjectMarketOrderRiskResultV1T> {
                 if let Self::SxbOp154ProjectMarketOrderRiskResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp155Reserved155ResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_155_reserved_155_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp155Reserved155ResultV1T>> {
+                if let Self::SxbOp155Reserved155ResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp155Reserved155ResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp155Reserved155ResultV1T.
+            pub fn as_sxb_op_155_reserved_155_result_v1(&self) -> Option<&SxbOp155Reserved155ResultV1T> {
+                if let Self::SxbOp155Reserved155ResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp155Reserved155ResultV1T.
+            pub fn as_sxb_op_155_reserved_155_result_v1_mut(&mut self) -> Option<&mut SxbOp155Reserved155ResultV1T> {
+                if let Self::SxbOp155Reserved155ResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp156Reserved156ResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_156_reserved_156_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp156Reserved156ResultV1T>> {
+                if let Self::SxbOp156Reserved156ResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp156Reserved156ResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp156Reserved156ResultV1T.
+            pub fn as_sxb_op_156_reserved_156_result_v1(&self) -> Option<&SxbOp156Reserved156ResultV1T> {
+                if let Self::SxbOp156Reserved156ResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp156Reserved156ResultV1T.
+            pub fn as_sxb_op_156_reserved_156_result_v1_mut(&mut self) -> Option<&mut SxbOp156Reserved156ResultV1T> {
+                if let Self::SxbOp156Reserved156ResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp157NormalizeMergedSettingsJsonResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_157_normalize_merged_settings_json_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonResultV1T>> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp157NormalizeMergedSettingsJsonResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp157NormalizeMergedSettingsJsonResultV1T.
+            pub fn as_sxb_op_157_normalize_merged_settings_json_result_v1(&self) -> Option<&SxbOp157NormalizeMergedSettingsJsonResultV1T> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp157NormalizeMergedSettingsJsonResultV1T.
+            pub fn as_sxb_op_157_normalize_merged_settings_json_result_v1_mut(&mut self) -> Option<&mut SxbOp157NormalizeMergedSettingsJsonResultV1T> {
+                if let Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -149164,6 +149362,7 @@ pub mod sxb {
             pub const VT_WAR_INTENSITY_PPM: ::flatbuffers::VOffsetT = 52;
             pub const VT_EXPIRES_AFTER_DAYS: ::flatbuffers::VOffsetT = 54;
             pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 56;
+            pub const VT_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 58;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -149176,6 +149375,7 @@ pub mod sxb {
                 args: &'args SxbParticipantMarketContextSignalViewV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbParticipantMarketContextSignalViewV1<'bldr>> {
                 let mut builder = SxbParticipantMarketContextSignalViewV1Builder::new(_fbb);
+                builder.add_effective_pressure_delta_bps(args.effective_pressure_delta_bps);
                 builder.add_war_intensity_ppm(args.war_intensity_ppm);
                 builder.add_expected_damage_bps(args.expected_damage_bps);
                 builder.add_market_access_loss_ppm(args.market_access_loss_ppm);
@@ -149246,6 +149446,7 @@ pub mod sxb {
                 let source_hash = self.source_hash().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps();
                 SxbParticipantMarketContextSignalViewV1T {
                     schema_version,
                     canonical_encoding_version,
@@ -149274,6 +149475,7 @@ pub mod sxb {
                     war_intensity_ppm,
                     expires_after_days,
                     source_hash,
+                    effective_pressure_delta_bps,
                 }
             }
 
@@ -149492,6 +149694,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketContextSignalViewV1::VT_SOURCE_HASH, None)}
             }
+
+            #[inline]
+            pub fn effective_pressure_delta_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbParticipantMarketContextSignalViewV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbParticipantMarketContextSignalViewV1<'_> {
@@ -149527,6 +149737,7 @@ pub mod sxb {
                     .visit_field::<i64>("war_intensity_ppm", Self::VT_WAR_INTENSITY_PPM, false)?
                     .visit_field::<i32>("expires_after_days", Self::VT_EXPIRES_AFTER_DAYS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .visit_field::<i64>("effective_pressure_delta_bps", Self::VT_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
                     .finish();
                 Ok(())
             }
@@ -149560,6 +149771,7 @@ pub mod sxb {
             pub war_intensity_ppm: i64,
             pub expires_after_days: i32,
             pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub effective_pressure_delta_bps: i64,
         }
 
         impl<'a> Default for SxbParticipantMarketContextSignalViewV1Args<'a> {
@@ -149593,6 +149805,7 @@ pub mod sxb {
                     war_intensity_ppm: 0,
                     expires_after_days: 0,
                     source_hash: None,
+                    effective_pressure_delta_bps: 0,
                 }
             }
         }
@@ -149739,6 +149952,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_effective_pressure_delta_bps(&mut self, effective_pressure_delta_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbParticipantMarketContextSignalViewV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, effective_pressure_delta_bps, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketContextSignalViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbParticipantMarketContextSignalViewV1Builder {
@@ -149784,6 +150002,7 @@ pub mod sxb {
                 ds.field("war_intensity_ppm", &self.war_intensity_ppm());
                 ds.field("expires_after_days", &self.expires_after_days());
                 ds.field("source_hash", &self.source_hash());
+                ds.field("effective_pressure_delta_bps", &self.effective_pressure_delta_bps());
                 ds.finish()
             }
         }
@@ -149818,6 +150037,7 @@ pub mod sxb {
             pub war_intensity_ppm: i64,
             pub expires_after_days: i32,
             pub source_hash: Option<alloc::string::String>,
+            pub effective_pressure_delta_bps: i64,
         }
 
         impl Default for SxbParticipantMarketContextSignalViewV1T {
@@ -149850,6 +150070,7 @@ pub mod sxb {
                     war_intensity_ppm: 0,
                     expires_after_days: 0,
                     source_hash: None,
+                    effective_pressure_delta_bps: 0,
                 }
             }
         }
@@ -149898,6 +150119,7 @@ pub mod sxb {
                 let source_hash = self.source_hash.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps;
                 SxbParticipantMarketContextSignalViewV1::create(_fbb, &SxbParticipantMarketContextSignalViewV1Args{
                     schema_version,
                     canonical_encoding_version,
@@ -149926,6 +150148,7 @@ pub mod sxb {
                     war_intensity_ppm,
                     expires_after_days,
                     source_hash,
+                    effective_pressure_delta_bps,
                 })
             }
         }
@@ -195086,6 +195309,7 @@ pub mod sxb {
             pub const VT_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 14;
             pub const VT_FACTION_ACTIVATION_PPM: ::flatbuffers::VOffsetT = 16;
             pub const VT_LIQUIDITY_REDUCTION_PPM: ::flatbuffers::VOffsetT = 18;
+            pub const VT_INPUT_HASH: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -195104,6 +195328,7 @@ pub mod sxb {
                 builder.add_attention_delta_ppm(args.attention_delta_ppm);
                 builder.add_tick(args.tick);
                 builder.add_day_id(args.day_id);
+                if let Some(x) = args.input_hash { builder.add_input_hash(x); }
                 if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
                 if let Some(x) = args.event_id { builder.add_event_id(x); }
                 builder.finish()
@@ -195122,6 +195347,9 @@ pub mod sxb {
                 let pressure_delta_bps = self.pressure_delta_bps();
                 let faction_activation_ppm = self.faction_activation_ppm();
                 let liquidity_reduction_ppm = self.liquidity_reduction_ppm();
+                let input_hash = self.input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbParticipantMarketBootstrapEventViewV1T {
                     event_id,
                     instrument_id,
@@ -195131,6 +195359,7 @@ pub mod sxb {
                     pressure_delta_bps,
                     faction_activation_ppm,
                     liquidity_reduction_ppm,
+                    input_hash,
                 }
             }
 
@@ -195197,6 +195426,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbParticipantMarketBootstrapEventViewV1::VT_LIQUIDITY_REDUCTION_PPM, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbParticipantMarketBootstrapEventViewV1::VT_INPUT_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbParticipantMarketBootstrapEventViewV1<'_> {
@@ -195213,6 +195450,7 @@ pub mod sxb {
                     .visit_field::<i64>("pressure_delta_bps", Self::VT_PRESSURE_DELTA_BPS, false)?
                     .visit_field::<i64>("faction_activation_ppm", Self::VT_FACTION_ACTIVATION_PPM, false)?
                     .visit_field::<i64>("liquidity_reduction_ppm", Self::VT_LIQUIDITY_REDUCTION_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_hash", Self::VT_INPUT_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -195227,6 +195465,7 @@ pub mod sxb {
             pub pressure_delta_bps: i64,
             pub faction_activation_ppm: i64,
             pub liquidity_reduction_ppm: i64,
+            pub input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbParticipantMarketBootstrapEventViewV1Args<'a> {
@@ -195241,6 +195480,7 @@ pub mod sxb {
                     pressure_delta_bps: 0,
                     faction_activation_ppm: 0,
                     liquidity_reduction_ppm: 0,
+                    input_hash: None,
                 }
             }
         }
@@ -195292,6 +195532,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_input_hash(&mut self, input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbParticipantMarketBootstrapEventViewV1::VT_INPUT_HASH, input_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbParticipantMarketBootstrapEventViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbParticipantMarketBootstrapEventViewV1Builder {
@@ -195318,6 +195563,7 @@ pub mod sxb {
                 ds.field("pressure_delta_bps", &self.pressure_delta_bps());
                 ds.field("faction_activation_ppm", &self.faction_activation_ppm());
                 ds.field("liquidity_reduction_ppm", &self.liquidity_reduction_ppm());
+                ds.field("input_hash", &self.input_hash());
                 ds.finish()
             }
         }
@@ -195333,6 +195579,7 @@ pub mod sxb {
             pub pressure_delta_bps: i64,
             pub faction_activation_ppm: i64,
             pub liquidity_reduction_ppm: i64,
+            pub input_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbParticipantMarketBootstrapEventViewV1T {
@@ -195346,6 +195593,7 @@ pub mod sxb {
                     pressure_delta_bps: 0,
                     faction_activation_ppm: 0,
                     liquidity_reduction_ppm: 0,
+                    input_hash: None,
                 }
             }
         }
@@ -195367,6 +195615,9 @@ pub mod sxb {
                 let pressure_delta_bps = self.pressure_delta_bps;
                 let faction_activation_ppm = self.faction_activation_ppm;
                 let liquidity_reduction_ppm = self.liquidity_reduction_ppm;
+                let input_hash = self.input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbParticipantMarketBootstrapEventViewV1::create(_fbb, &SxbParticipantMarketBootstrapEventViewV1Args{
                     event_id,
                     instrument_id,
@@ -195376,6 +195627,7 @@ pub mod sxb {
                     pressure_delta_bps,
                     faction_activation_ppm,
                     liquidity_reduction_ppm,
+                    input_hash,
                 })
             }
         }
@@ -218161,6 +218413,7 @@ pub mod sxb {
             pub const VT_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 14;
             pub const VT_FACTION_ACTIVATION_PPM: ::flatbuffers::VOffsetT = 16;
             pub const VT_LIQUIDITY_REDUCTION_PPM: ::flatbuffers::VOffsetT = 18;
+            pub const VT_INPUT_HASH: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -218179,6 +218432,7 @@ pub mod sxb {
                 builder.add_attention_delta_ppm(args.attention_delta_ppm);
                 builder.add_tick(args.tick);
                 builder.add_day_id(args.day_id);
+                if let Some(x) = args.input_hash { builder.add_input_hash(x); }
                 if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
                 if let Some(x) = args.event_id { builder.add_event_id(x); }
                 builder.finish()
@@ -218197,6 +218451,9 @@ pub mod sxb {
                 let pressure_delta_bps = self.pressure_delta_bps();
                 let faction_activation_ppm = self.faction_activation_ppm();
                 let liquidity_reduction_ppm = self.liquidity_reduction_ppm();
+                let input_hash = self.input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbPublicMarketSignalInterpreterEventResultV1T {
                     event_id,
                     instrument_id,
@@ -218206,6 +218463,7 @@ pub mod sxb {
                     pressure_delta_bps,
                     faction_activation_ppm,
                     liquidity_reduction_ppm,
+                    input_hash,
                 }
             }
 
@@ -218272,6 +218530,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbPublicMarketSignalInterpreterEventResultV1::VT_LIQUIDITY_REDUCTION_PPM, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbPublicMarketSignalInterpreterEventResultV1::VT_INPUT_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbPublicMarketSignalInterpreterEventResultV1<'_> {
@@ -218288,6 +218554,7 @@ pub mod sxb {
                     .visit_field::<i64>("pressure_delta_bps", Self::VT_PRESSURE_DELTA_BPS, false)?
                     .visit_field::<i64>("faction_activation_ppm", Self::VT_FACTION_ACTIVATION_PPM, false)?
                     .visit_field::<i64>("liquidity_reduction_ppm", Self::VT_LIQUIDITY_REDUCTION_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_hash", Self::VT_INPUT_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -218302,6 +218569,7 @@ pub mod sxb {
             pub pressure_delta_bps: i64,
             pub faction_activation_ppm: i64,
             pub liquidity_reduction_ppm: i64,
+            pub input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbPublicMarketSignalInterpreterEventResultV1Args<'a> {
@@ -218316,6 +218584,7 @@ pub mod sxb {
                     pressure_delta_bps: 0,
                     faction_activation_ppm: 0,
                     liquidity_reduction_ppm: 0,
+                    input_hash: None,
                 }
             }
         }
@@ -218367,6 +218636,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_input_hash(&mut self, input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbPublicMarketSignalInterpreterEventResultV1::VT_INPUT_HASH, input_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbPublicMarketSignalInterpreterEventResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbPublicMarketSignalInterpreterEventResultV1Builder {
@@ -218393,6 +218667,7 @@ pub mod sxb {
                 ds.field("pressure_delta_bps", &self.pressure_delta_bps());
                 ds.field("faction_activation_ppm", &self.faction_activation_ppm());
                 ds.field("liquidity_reduction_ppm", &self.liquidity_reduction_ppm());
+                ds.field("input_hash", &self.input_hash());
                 ds.finish()
             }
         }
@@ -218408,6 +218683,7 @@ pub mod sxb {
             pub pressure_delta_bps: i64,
             pub faction_activation_ppm: i64,
             pub liquidity_reduction_ppm: i64,
+            pub input_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbPublicMarketSignalInterpreterEventResultV1T {
@@ -218421,6 +218697,7 @@ pub mod sxb {
                     pressure_delta_bps: 0,
                     faction_activation_ppm: 0,
                     liquidity_reduction_ppm: 0,
+                    input_hash: None,
                 }
             }
         }
@@ -218442,6 +218719,9 @@ pub mod sxb {
                 let pressure_delta_bps = self.pressure_delta_bps;
                 let faction_activation_ppm = self.faction_activation_ppm;
                 let liquidity_reduction_ppm = self.liquidity_reduction_ppm;
+                let input_hash = self.input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbPublicMarketSignalInterpreterEventResultV1::create(_fbb, &SxbPublicMarketSignalInterpreterEventResultV1Args{
                     event_id,
                     instrument_id,
@@ -218451,6 +218731,7 @@ pub mod sxb {
                     pressure_delta_bps,
                     faction_activation_ppm,
                     liquidity_reduction_ppm,
+                    input_hash,
                 })
             }
         }
@@ -222306,6 +222587,7 @@ pub mod sxb {
             pub const VT_WAR_INTENSITY_PPM: ::flatbuffers::VOffsetT = 52;
             pub const VT_EXPIRES_AFTER_DAYS: ::flatbuffers::VOffsetT = 54;
             pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 56;
+            pub const VT_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 58;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -222318,6 +222600,7 @@ pub mod sxb {
                 args: &'args SxbPublicMarketSignalSourcesSignalViewV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbPublicMarketSignalSourcesSignalViewV1<'bldr>> {
                 let mut builder = SxbPublicMarketSignalSourcesSignalViewV1Builder::new(_fbb);
+                builder.add_effective_pressure_delta_bps(args.effective_pressure_delta_bps);
                 builder.add_war_intensity_ppm(args.war_intensity_ppm);
                 builder.add_expected_damage_bps(args.expected_damage_bps);
                 builder.add_market_access_loss_ppm(args.market_access_loss_ppm);
@@ -222388,6 +222671,7 @@ pub mod sxb {
                 let source_hash = self.source_hash().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps();
                 SxbPublicMarketSignalSourcesSignalViewV1T {
                     schema_version,
                     canonical_encoding_version,
@@ -222416,6 +222700,7 @@ pub mod sxb {
                     war_intensity_ppm,
                     expires_after_days,
                     source_hash,
+                    effective_pressure_delta_bps,
                 }
             }
 
@@ -222634,6 +222919,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbPublicMarketSignalSourcesSignalViewV1::VT_SOURCE_HASH, None)}
             }
+
+            #[inline]
+            pub fn effective_pressure_delta_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbPublicMarketSignalSourcesSignalViewV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbPublicMarketSignalSourcesSignalViewV1<'_> {
@@ -222669,6 +222962,7 @@ pub mod sxb {
                     .visit_field::<i64>("war_intensity_ppm", Self::VT_WAR_INTENSITY_PPM, false)?
                     .visit_field::<i32>("expires_after_days", Self::VT_EXPIRES_AFTER_DAYS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .visit_field::<i64>("effective_pressure_delta_bps", Self::VT_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
                     .finish();
                 Ok(())
             }
@@ -222702,6 +222996,7 @@ pub mod sxb {
             pub war_intensity_ppm: i64,
             pub expires_after_days: i32,
             pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub effective_pressure_delta_bps: i64,
         }
 
         impl<'a> Default for SxbPublicMarketSignalSourcesSignalViewV1Args<'a> {
@@ -222735,6 +223030,7 @@ pub mod sxb {
                     war_intensity_ppm: 0,
                     expires_after_days: 0,
                     source_hash: None,
+                    effective_pressure_delta_bps: 0,
                 }
             }
         }
@@ -222881,6 +223177,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_effective_pressure_delta_bps(&mut self, effective_pressure_delta_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbPublicMarketSignalSourcesSignalViewV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, effective_pressure_delta_bps, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbPublicMarketSignalSourcesSignalViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbPublicMarketSignalSourcesSignalViewV1Builder {
@@ -222926,6 +223227,7 @@ pub mod sxb {
                 ds.field("war_intensity_ppm", &self.war_intensity_ppm());
                 ds.field("expires_after_days", &self.expires_after_days());
                 ds.field("source_hash", &self.source_hash());
+                ds.field("effective_pressure_delta_bps", &self.effective_pressure_delta_bps());
                 ds.finish()
             }
         }
@@ -222960,6 +223262,7 @@ pub mod sxb {
             pub war_intensity_ppm: i64,
             pub expires_after_days: i32,
             pub source_hash: Option<alloc::string::String>,
+            pub effective_pressure_delta_bps: i64,
         }
 
         impl Default for SxbPublicMarketSignalSourcesSignalViewV1T {
@@ -222992,6 +223295,7 @@ pub mod sxb {
                     war_intensity_ppm: 0,
                     expires_after_days: 0,
                     source_hash: None,
+                    effective_pressure_delta_bps: 0,
                 }
             }
         }
@@ -223040,6 +223344,7 @@ pub mod sxb {
                 let source_hash = self.source_hash.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps;
                 SxbPublicMarketSignalSourcesSignalViewV1::create(_fbb, &SxbPublicMarketSignalSourcesSignalViewV1Args{
                     schema_version,
                     canonical_encoding_version,
@@ -223068,6 +223373,7 @@ pub mod sxb {
                     war_intensity_ppm,
                     expires_after_days,
                     source_hash,
+                    effective_pressure_delta_bps,
                 })
             }
         }
@@ -356182,6 +356488,913 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbOp155Reserved155RequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp155Reserved155RequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp155Reserved155RequestV1<'a> {
+            type Inner = SxbOp155Reserved155RequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp155Reserved155RequestV1<'a> {
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp155Reserved155RequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                _args: &'args SxbOp155Reserved155RequestV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155RequestV1<'bldr>> {
+                let mut builder = SxbOp155Reserved155RequestV1Builder::new(_fbb);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp155Reserved155RequestV1T {
+                SxbOp155Reserved155RequestV1T {
+                }
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp155Reserved155RequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp155Reserved155RequestV1Args {
+        }
+
+        impl<'a> Default for SxbOp155Reserved155RequestV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbOp155Reserved155RequestV1Args {
+                }
+            }
+        }
+
+        pub struct SxbOp155Reserved155RequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp155Reserved155RequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp155Reserved155RequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp155Reserved155RequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155RequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp155Reserved155RequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp155Reserved155RequestV1");
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp155Reserved155RequestV1T {
+        }
+
+        impl Default for SxbOp155Reserved155RequestV1T {
+            fn default() -> Self {
+                Self {
+                }
+            }
+        }
+
+        impl SxbOp155Reserved155RequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155RequestV1<'b>> {
+                SxbOp155Reserved155RequestV1::create(_fbb, &SxbOp155Reserved155RequestV1Args{
+                })
+            }
+        }
+
+        pub enum SxbOp155Reserved155ResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp155Reserved155ResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp155Reserved155ResultV1<'a> {
+            type Inner = SxbOp155Reserved155ResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp155Reserved155ResultV1<'a> {
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp155Reserved155ResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                _args: &'args SxbOp155Reserved155ResultV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155ResultV1<'bldr>> {
+                let mut builder = SxbOp155Reserved155ResultV1Builder::new(_fbb);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp155Reserved155ResultV1T {
+                SxbOp155Reserved155ResultV1T {
+                }
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp155Reserved155ResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp155Reserved155ResultV1Args {
+        }
+
+        impl<'a> Default for SxbOp155Reserved155ResultV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbOp155Reserved155ResultV1Args {
+                }
+            }
+        }
+
+        pub struct SxbOp155Reserved155ResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp155Reserved155ResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp155Reserved155ResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp155Reserved155ResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155ResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp155Reserved155ResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp155Reserved155ResultV1");
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp155Reserved155ResultV1T {
+        }
+
+        impl Default for SxbOp155Reserved155ResultV1T {
+            fn default() -> Self {
+                Self {
+                }
+            }
+        }
+
+        impl SxbOp155Reserved155ResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp155Reserved155ResultV1<'b>> {
+                SxbOp155Reserved155ResultV1::create(_fbb, &SxbOp155Reserved155ResultV1Args{
+                })
+            }
+        }
+
+        pub enum SxbOp156Reserved156RequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp156Reserved156RequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp156Reserved156RequestV1<'a> {
+            type Inner = SxbOp156Reserved156RequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp156Reserved156RequestV1<'a> {
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp156Reserved156RequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                _args: &'args SxbOp156Reserved156RequestV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156RequestV1<'bldr>> {
+                let mut builder = SxbOp156Reserved156RequestV1Builder::new(_fbb);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp156Reserved156RequestV1T {
+                SxbOp156Reserved156RequestV1T {
+                }
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp156Reserved156RequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp156Reserved156RequestV1Args {
+        }
+
+        impl<'a> Default for SxbOp156Reserved156RequestV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbOp156Reserved156RequestV1Args {
+                }
+            }
+        }
+
+        pub struct SxbOp156Reserved156RequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp156Reserved156RequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp156Reserved156RequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp156Reserved156RequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156RequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp156Reserved156RequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp156Reserved156RequestV1");
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp156Reserved156RequestV1T {
+        }
+
+        impl Default for SxbOp156Reserved156RequestV1T {
+            fn default() -> Self {
+                Self {
+                }
+            }
+        }
+
+        impl SxbOp156Reserved156RequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156RequestV1<'b>> {
+                SxbOp156Reserved156RequestV1::create(_fbb, &SxbOp156Reserved156RequestV1Args{
+                })
+            }
+        }
+
+        pub enum SxbOp156Reserved156ResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp156Reserved156ResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp156Reserved156ResultV1<'a> {
+            type Inner = SxbOp156Reserved156ResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp156Reserved156ResultV1<'a> {
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp156Reserved156ResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                _args: &'args SxbOp156Reserved156ResultV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156ResultV1<'bldr>> {
+                let mut builder = SxbOp156Reserved156ResultV1Builder::new(_fbb);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp156Reserved156ResultV1T {
+                SxbOp156Reserved156ResultV1T {
+                }
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp156Reserved156ResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp156Reserved156ResultV1Args {
+        }
+
+        impl<'a> Default for SxbOp156Reserved156ResultV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbOp156Reserved156ResultV1Args {
+                }
+            }
+        }
+
+        pub struct SxbOp156Reserved156ResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp156Reserved156ResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp156Reserved156ResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp156Reserved156ResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156ResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp156Reserved156ResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp156Reserved156ResultV1");
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp156Reserved156ResultV1T {
+        }
+
+        impl Default for SxbOp156Reserved156ResultV1T {
+            fn default() -> Self {
+                Self {
+                }
+            }
+        }
+
+        impl SxbOp156Reserved156ResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp156Reserved156ResultV1<'b>> {
+                SxbOp156Reserved156ResultV1::create(_fbb, &SxbOp156Reserved156ResultV1Args{
+                })
+            }
+        }
+
+        pub enum SxbOp157NormalizeMergedSettingsJsonRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp157NormalizeMergedSettingsJsonRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp157NormalizeMergedSettingsJsonRequestV1<'a> {
+            type Inner = SxbOp157NormalizeMergedSettingsJsonRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp157NormalizeMergedSettingsJsonRequestV1<'a> {
+            pub const VT_MERGED_SETTINGS_JSON: ::flatbuffers::VOffsetT = 4;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp157NormalizeMergedSettingsJsonRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp157NormalizeMergedSettingsJsonRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1<'bldr>> {
+                let mut builder = SxbOp157NormalizeMergedSettingsJsonRequestV1Builder::new(_fbb);
+                if let Some(x) = args.merged_settings_json { builder.add_merged_settings_json(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp157NormalizeMergedSettingsJsonRequestV1T {
+                let merged_settings_json = self.merged_settings_json().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp157NormalizeMergedSettingsJsonRequestV1T {
+                    merged_settings_json,
+                }
+            }
+
+            #[inline]
+            pub fn merged_settings_json(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp157NormalizeMergedSettingsJsonRequestV1::VT_MERGED_SETTINGS_JSON, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp157NormalizeMergedSettingsJsonRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("merged_settings_json", Self::VT_MERGED_SETTINGS_JSON, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp157NormalizeMergedSettingsJsonRequestV1Args<'a> {
+            pub merged_settings_json: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp157NormalizeMergedSettingsJsonRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp157NormalizeMergedSettingsJsonRequestV1Args {
+                    merged_settings_json: None,
+                }
+            }
+        }
+
+        pub struct SxbOp157NormalizeMergedSettingsJsonRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp157NormalizeMergedSettingsJsonRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_merged_settings_json(&mut self, merged_settings_json: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp157NormalizeMergedSettingsJsonRequestV1::VT_MERGED_SETTINGS_JSON, merged_settings_json);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp157NormalizeMergedSettingsJsonRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp157NormalizeMergedSettingsJsonRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp157NormalizeMergedSettingsJsonRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp157NormalizeMergedSettingsJsonRequestV1");
+                ds.field("merged_settings_json", &self.merged_settings_json());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp157NormalizeMergedSettingsJsonRequestV1T {
+            pub merged_settings_json: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp157NormalizeMergedSettingsJsonRequestV1T {
+            fn default() -> Self {
+                Self {
+                    merged_settings_json: None,
+                }
+            }
+        }
+
+        impl SxbOp157NormalizeMergedSettingsJsonRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1<'b>> {
+                let merged_settings_json = self.merged_settings_json.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp157NormalizeMergedSettingsJsonRequestV1::create(_fbb, &SxbOp157NormalizeMergedSettingsJsonRequestV1Args{
+                    merged_settings_json,
+                })
+            }
+        }
+
+        pub enum SxbOp157NormalizeMergedSettingsJsonResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp157NormalizeMergedSettingsJsonResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp157NormalizeMergedSettingsJsonResultV1<'a> {
+            type Inner = SxbOp157NormalizeMergedSettingsJsonResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp157NormalizeMergedSettingsJsonResultV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DIAGNOSTIC_CODE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SETTINGS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_CAMPAIGN_START_VALID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_CAMPAIGN_START_DIAGNOSTIC_CODE: ::flatbuffers::VOffsetT = 14;
+            pub const VT_HAS_WALLET_EXTEND_CREDIT_LIMIT: ::flatbuffers::VOffsetT = 16;
+            pub const VT_WALLET_EXTEND_CREDIT_LIMIT: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp157NormalizeMergedSettingsJsonResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp157NormalizeMergedSettingsJsonResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonResultV1<'bldr>> {
+                let mut builder = SxbOp157NormalizeMergedSettingsJsonResultV1Builder::new(_fbb);
+                if let Some(x) = args.campaign_start_diagnostic_code { builder.add_campaign_start_diagnostic_code(x); }
+                if let Some(x) = args.settings { builder.add_settings(x); }
+                if let Some(x) = args.diagnostic_code { builder.add_diagnostic_code(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_wallet_extend_credit_limit(args.wallet_extend_credit_limit);
+                builder.add_has_wallet_extend_credit_limit(args.has_wallet_extend_credit_limit);
+                builder.add_campaign_start_valid(args.campaign_start_valid);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp157NormalizeMergedSettingsJsonResultV1T {
+                let schema_version = self.schema_version();
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let diagnostic_code = self.diagnostic_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let settings = self.settings().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let campaign_start_valid = self.campaign_start_valid();
+                let campaign_start_diagnostic_code = self.campaign_start_diagnostic_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_wallet_extend_credit_limit = self.has_wallet_extend_credit_limit();
+                let wallet_extend_credit_limit = self.wallet_extend_credit_limit();
+                SxbOp157NormalizeMergedSettingsJsonResultV1T {
+                    schema_version,
+                    status,
+                    diagnostic_code,
+                    settings,
+                    campaign_start_valid,
+                    campaign_start_diagnostic_code,
+                    has_wallet_extend_credit_limit,
+                    wallet_extend_credit_limit,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn diagnostic_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_DIAGNOSTIC_CODE, None)}
+            }
+
+            #[inline]
+            pub fn settings(&self) -> Option<SxbMergedPlayerSettingsInputV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMergedPlayerSettingsInputV1>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_SETTINGS, None)}
+            }
+
+            #[inline]
+            pub fn campaign_start_valid(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_CAMPAIGN_START_VALID, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn campaign_start_diagnostic_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_CAMPAIGN_START_DIAGNOSTIC_CODE, None)}
+            }
+
+            #[inline]
+            pub fn has_wallet_extend_credit_limit(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_HAS_WALLET_EXTEND_CREDIT_LIMIT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn wallet_extend_credit_limit(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_WALLET_EXTEND_CREDIT_LIMIT, Some(false)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp157NormalizeMergedSettingsJsonResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("diagnostic_code", Self::VT_DIAGNOSTIC_CODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMergedPlayerSettingsInputV1>>("settings", Self::VT_SETTINGS, false)?
+                    .visit_field::<bool>("campaign_start_valid", Self::VT_CAMPAIGN_START_VALID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("campaign_start_diagnostic_code", Self::VT_CAMPAIGN_START_DIAGNOSTIC_CODE, false)?
+                    .visit_field::<bool>("has_wallet_extend_credit_limit", Self::VT_HAS_WALLET_EXTEND_CREDIT_LIMIT, false)?
+                    .visit_field::<bool>("wallet_extend_credit_limit", Self::VT_WALLET_EXTEND_CREDIT_LIMIT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp157NormalizeMergedSettingsJsonResultV1Args<'a> {
+            pub schema_version: u32,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub diagnostic_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub settings: Option<::flatbuffers::WIPOffset<SxbMergedPlayerSettingsInputV1<'a>>>,
+            pub campaign_start_valid: bool,
+            pub campaign_start_diagnostic_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_wallet_extend_credit_limit: bool,
+            pub wallet_extend_credit_limit: bool,
+        }
+
+        impl<'a> Default for SxbOp157NormalizeMergedSettingsJsonResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp157NormalizeMergedSettingsJsonResultV1Args {
+                    schema_version: 0,
+                    status: None,
+                    diagnostic_code: None,
+                    settings: None,
+                    campaign_start_valid: false,
+                    campaign_start_diagnostic_code: None,
+                    has_wallet_extend_credit_limit: false,
+                    wallet_extend_credit_limit: false,
+                }
+            }
+        }
+
+        pub struct SxbOp157NormalizeMergedSettingsJsonResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp157NormalizeMergedSettingsJsonResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_code(&mut self, diagnostic_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_DIAGNOSTIC_CODE, diagnostic_code);
+            }
+
+            #[inline]
+            pub fn add_settings(&mut self, settings: ::flatbuffers::WIPOffset<SxbMergedPlayerSettingsInputV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMergedPlayerSettingsInputV1>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_SETTINGS, settings);
+            }
+
+            #[inline]
+            pub fn add_campaign_start_valid(&mut self, campaign_start_valid: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_CAMPAIGN_START_VALID, campaign_start_valid, false);
+            }
+
+            #[inline]
+            pub fn add_campaign_start_diagnostic_code(&mut self, campaign_start_diagnostic_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_CAMPAIGN_START_DIAGNOSTIC_CODE, campaign_start_diagnostic_code);
+            }
+
+            #[inline]
+            pub fn add_has_wallet_extend_credit_limit(&mut self, has_wallet_extend_credit_limit: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_HAS_WALLET_EXTEND_CREDIT_LIMIT, has_wallet_extend_credit_limit, false);
+            }
+
+            #[inline]
+            pub fn add_wallet_extend_credit_limit(&mut self, wallet_extend_credit_limit: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp157NormalizeMergedSettingsJsonResultV1::VT_WALLET_EXTEND_CREDIT_LIMIT, wallet_extend_credit_limit, false);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp157NormalizeMergedSettingsJsonResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp157NormalizeMergedSettingsJsonResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp157NormalizeMergedSettingsJsonResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp157NormalizeMergedSettingsJsonResultV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("status", &self.status());
+                ds.field("diagnostic_code", &self.diagnostic_code());
+                ds.field("settings", &self.settings());
+                ds.field("campaign_start_valid", &self.campaign_start_valid());
+                ds.field("campaign_start_diagnostic_code", &self.campaign_start_diagnostic_code());
+                ds.field("has_wallet_extend_credit_limit", &self.has_wallet_extend_credit_limit());
+                ds.field("wallet_extend_credit_limit", &self.wallet_extend_credit_limit());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp157NormalizeMergedSettingsJsonResultV1T {
+            pub schema_version: u32,
+            pub status: Option<alloc::string::String>,
+            pub diagnostic_code: Option<alloc::string::String>,
+            pub settings: Option<alloc::boxed::Box<SxbMergedPlayerSettingsInputV1T>>,
+            pub campaign_start_valid: bool,
+            pub campaign_start_diagnostic_code: Option<alloc::string::String>,
+            pub has_wallet_extend_credit_limit: bool,
+            pub wallet_extend_credit_limit: bool,
+        }
+
+        impl Default for SxbOp157NormalizeMergedSettingsJsonResultV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    status: None,
+                    diagnostic_code: None,
+                    settings: None,
+                    campaign_start_valid: false,
+                    campaign_start_diagnostic_code: None,
+                    has_wallet_extend_credit_limit: false,
+                    wallet_extend_credit_limit: false,
+                }
+            }
+        }
+
+        impl SxbOp157NormalizeMergedSettingsJsonResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp157NormalizeMergedSettingsJsonResultV1<'b>> {
+                let schema_version = self.schema_version;
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let diagnostic_code = self.diagnostic_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let settings = self.settings.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let campaign_start_valid = self.campaign_start_valid;
+                let campaign_start_diagnostic_code = self.campaign_start_diagnostic_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_wallet_extend_credit_limit = self.has_wallet_extend_credit_limit;
+                let wallet_extend_credit_limit = self.wallet_extend_credit_limit;
+                SxbOp157NormalizeMergedSettingsJsonResultV1::create(_fbb, &SxbOp157NormalizeMergedSettingsJsonResultV1Args{
+                    schema_version,
+                    status,
+                    diagnostic_code,
+                    settings,
+                    campaign_start_valid,
+                    campaign_start_diagnostic_code,
+                    has_wallet_extend_credit_limit,
+                    wallet_extend_credit_limit,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -357831,6 +359044,21 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 => OperationRequestHighT::SxbOp154ProjectMarketOrderRiskRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_154_project_market_order_risk_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp155Reserved155RequestV1 => OperationRequestHighT::SxbOp155Reserved155RequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_155_reserved_155_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp155Reserved155RequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp156Reserved156RequestV1 => OperationRequestHighT::SxbOp156Reserved156RequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_156_reserved_156_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp156Reserved156RequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_157_normalize_merged_settings_json_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -360233,6 +361461,51 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_155_reserved_155_request_v1(&self) -> Option<SxbOp155Reserved155RequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp155Reserved155RequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp155Reserved155RequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_156_reserved_156_request_v1(&self) -> Option<SxbOp156Reserved156RequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp156Reserved156RequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp156Reserved156RequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_157_normalize_merged_settings_json_request_v1(&self) -> Option<SxbOp157NormalizeMergedSettingsJsonRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp157NormalizeMergedSettingsJsonRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -360407,6 +361680,9 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationRequestV1>>("OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1", pos),
                             OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1>>("OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1", pos),
                             OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp154ProjectMarketOrderRiskRequestV1>>("OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1", pos),
+                            OperationRequestHigh::SxbOp155Reserved155RequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp155Reserved155RequestV1>>("OperationRequestHigh::SxbOp155Reserved155RequestV1", pos),
+                            OperationRequestHigh::SxbOp156Reserved156RequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156Reserved156RequestV1>>("OperationRequestHigh::SxbOp156Reserved156RequestV1", pos),
+                            OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1>>("OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -361605,6 +362881,27 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp155Reserved155RequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_155_reserved_155_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationRequestHigh::SxbOp156Reserved156RequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_156_reserved_156_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_157_normalize_merged_settings_json_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -362520,6 +363817,21 @@ pub mod sxb {
                     OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => OperationResultHighT::SxbOp154ProjectMarketOrderRiskResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_154_project_market_order_risk_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp155Reserved155ResultV1 => OperationResultHighT::SxbOp155Reserved155ResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_155_reserved_155_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp155Reserved155ResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp156Reserved156ResultV1 => OperationResultHighT::SxbOp156Reserved156ResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_156_reserved_156_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp156Reserved156ResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => OperationResultHighT::SxbOp157NormalizeMergedSettingsJsonResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_157_normalize_merged_settings_json_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -364982,6 +366294,51 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_155_reserved_155_result_v1(&self) -> Option<SxbOp155Reserved155ResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp155Reserved155ResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp155Reserved155ResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_156_reserved_156_result_v1(&self) -> Option<SxbOp156Reserved156ResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp156Reserved156ResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp156Reserved156ResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_157_normalize_merged_settings_json_result_v1(&self) -> Option<SxbOp157NormalizeMergedSettingsJsonResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp157NormalizeMergedSettingsJsonResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -365160,6 +366517,9 @@ pub mod sxb {
                             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationResultV1>>("OperationResultHigh::SxbOp152ProjectWalletObservationResultV1", pos),
                             OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveResultV1>>("OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1", pos),
                             OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp154ProjectMarketOrderRiskResultV1>>("OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1", pos),
+                            OperationResultHigh::SxbOp155Reserved155ResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp155Reserved155ResultV1>>("OperationResultHigh::SxbOp155Reserved155ResultV1", pos),
+                            OperationResultHigh::SxbOp156Reserved156ResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156Reserved156ResultV1>>("OperationResultHigh::SxbOp156Reserved156ResultV1", pos),
+                            OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonResultV1>>("OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -366401,6 +367761,27 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_154_project_market_order_risk_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp155Reserved155ResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_155_reserved_155_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp156Reserved156ResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_156_reserved_156_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_157_normalize_merged_settings_json_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

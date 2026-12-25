@@ -489,6 +489,8 @@ mod _wire_generated_bindings {
         output.faction_activation_ppm = value_faction_activation_ppm;
         let value_liquidity_reduction_ppm = source.liquidity_reduction_ppm;
         output.liquidity_reduction_ppm = value_liquidity_reduction_ppm;
+        let value_input_hash = source.input_hash.to_owned();
+        output.input_hash = Some(value_input_hash);
         Ok(output)
     }
 
