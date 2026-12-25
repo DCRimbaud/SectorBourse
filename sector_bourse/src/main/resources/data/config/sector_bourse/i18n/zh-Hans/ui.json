@@ -1284,6 +1284,10 @@
       "text": "没有符合当前搜索和筛选的公司。",
       "maxLength": 96
     },
+    "sxb.ui.order.filter_blocked": {
+      "text": "当前资产筛选下不能提交股票订单。",
+      "maxLength": 64
+    },
     "sxb.ui.order.runtime_unavailable": {
       "text": "交易服务暂不可用。",
       "maxLength": 64

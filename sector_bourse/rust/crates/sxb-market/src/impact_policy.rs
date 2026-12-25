@@ -607,6 +607,23 @@ mod tests {
     }
 
     #[test]
+    fn host_bootstrap_policy_hash_matches_frozen_contract() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let policy = FillImpactTransitionPolicyV1::create(
+            RatePpm::from_unit_interval(1_000_000)?,
+            RateBps::from_bps(800)?,
+            RateBps::from_bps(800)?,
+            RateBps::from_minor_units(0)?,
+            "market-math-liquidity-v2".to_owned(),
+        )?;
+        assert_eq!(
+            policy.policy_hash(),
+            "14e37bc18a7b84755ca0d2a38cf925fe9ae09e7e27e7d5ca0927514b76c51292"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn liquidity_model_saturates_and_reverses() -> Result<(), Box<dyn std::error::Error>> {
         let policy = FillImpactTransitionPolicyV1::create(
             RatePpm::from_unit_interval(1_000_000)?,

@@ -1284,6 +1284,10 @@
       "text": "No companies match the current search and filters.",
       "maxLength": 96
     },
+    "sxb.ui.order.filter_blocked": {
+      "text": "Equity orders cannot be submitted under the current asset filter.",
+      "maxLength": 96
+    },
     "sxb.ui.order.runtime_unavailable": {
       "text": "The trading service is temporarily unavailable.",
       "maxLength": 64
