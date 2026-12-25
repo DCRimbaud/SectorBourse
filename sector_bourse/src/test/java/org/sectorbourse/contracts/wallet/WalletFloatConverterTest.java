@@ -10,11 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.math.RoundingMode;
 import org.junit.jupiter.api.Test;
 
 /** 保护规范的钱包浮点转换以及非修改式的无效值分类。 */
 class WalletFloatConverterTest {
+  static {
+    WalletObservationTestSupportV1.bind();
+  }
+
   @Test
   void convertsZeroNegativeZeroAndCommonDecimals() {
     assertObserved(0.0f, "0.0", 0L);
@@ -29,10 +32,19 @@ class WalletFloatConverterTest {
     WalletFloatConversion midpoint = WalletFloatConverter.convert(1.23445f);
     WalletFloatConversion belowMidpoint = WalletFloatConverter.convert(1.23444f);
 
-    assertEquals(RoundingMode.HALF_UP, WalletFloatConverter.ROUNDING_MODE);
     assertEquals("1.23445", midpoint.canonicalText());
     assertEquals(12_345L, midpoint.requireMinorUnits());
     assertEquals(12_344L, belowMidpoint.requireMinorUnits());
+  }
+
+  @Test
+  void preservesJava17FloatTextForBoundaryRoundingVector() {
+    WalletFloatConversion conversion =
+        WalletFloatConverter.convert(Float.intBitsToFloat(1_779_290_803));
+
+    assertEquals(WalletFloatConversion.Status.OUT_OF_RANGE, conversion.status());
+    assertEquals("4.2863384E25", conversion.canonicalText());
+    assertTrue(conversion.roundTripsExactly());
   }
 
   @Test

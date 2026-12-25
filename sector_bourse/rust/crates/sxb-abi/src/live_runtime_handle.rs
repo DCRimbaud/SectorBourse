@@ -175,6 +175,8 @@ mod terminal_acceptance_report;
 mod terminal_display_settings_policy;
 #[path = "live_runtime_termination.rs"]
 mod termination;
+#[path = "live_runtime_wallet_observation.rs"]
+mod wallet_observation;
 #[path = "live_runtime_wallet_short_transaction.rs"]
 mod wallet_short_transaction;
 

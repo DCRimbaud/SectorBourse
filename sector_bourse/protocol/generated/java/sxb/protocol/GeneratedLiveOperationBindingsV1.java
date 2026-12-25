@@ -1387,6 +1387,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union151.setValue(body);
         envelope.setHighBody(union151);
         break;
+      case LiveOperation.PROJECT_WALLET_OBSERVATION:
+        if (!(body instanceof SxbOp152ProjectWalletObservationRequestV1T)) {
+          throw new IllegalArgumentException("operation 152 requires SxbOp152ProjectWalletObservationRequestV1T");
+        }
+        OperationRequestHighUnion union152 = new OperationRequestHighUnion();
+        union152.setType(OperationRequestHigh.SxbOp152ProjectWalletObservationRequestV1);
+        union152.setValue(body);
+        envelope.setHighBody(union152);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2775,6 +2784,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion151.setType(OperationResultHigh.SxbOp151ProjectRuntimeDayEndResultV1);
         resultUnion151.setValue(body);
         envelope.setHighResult(resultUnion151);
+        break;
+      case LiveOperation.PROJECT_WALLET_OBSERVATION:
+        if (!(body instanceof SxbOp152ProjectWalletObservationResultV1T)) {
+          throw new IllegalArgumentException("operation 152 requires SxbOp152ProjectWalletObservationResultV1T");
+        }
+        OperationResultHighUnion resultUnion152 = new OperationResultHighUnion();
+        resultUnion152.setType(OperationResultHigh.SxbOp152ProjectWalletObservationResultV1);
+        resultUnion152.setValue(body);
+        envelope.setHighResult(resultUnion152);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5667,6 +5685,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp151ProjectRuntimeDayEndResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 151", failure);
+    }
+  }
+
+  /** 校验并返回 ABI152 的生成 typed result。 */
+  public static SxbOp152ProjectWalletObservationResultV1T requireResultOp152(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.PROJECT_WALLET_OBSERVATION) {
+      throw new IllegalArgumentException("response operation mismatch for 152");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 152");
+    }
+    try {
+      return result.asSxbOp152ProjectWalletObservationResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 152", failure);
     }
   }
 

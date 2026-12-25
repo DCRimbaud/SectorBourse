@@ -24,11 +24,16 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
+import org.sectorbourse.contracts.wallet.WalletObservationTestSupportV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1.ApplyResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1.ApplyStatusV1;
 
 class StarsectorWalletPortTest {
+  static {
+    WalletObservationTestSupportV1.bind();
+  }
+
   private static final String ACCOUNT = "player";
   private static final WalletCreditLimitPolicyV1 TEST_POLICY =
       new WalletCreditLimitPolicyV1("wallet-credit-limit-v1", true, 9_223_372_036_854_770_000L);

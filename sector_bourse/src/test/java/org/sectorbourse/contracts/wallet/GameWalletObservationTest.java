@@ -19,6 +19,10 @@ class GameWalletObservationTest {
   private static final long GAME_DAY = 12_345L;
   private static final String GAME_DATE = "218-3-14";
 
+  static {
+    WalletObservationTestSupportV1.bind();
+  }
+
   @Test
   void preservesObservedWalletEvidenceAndRoundTripProof() {
     WalletFloatConversion conversion = WalletFloatConverter.convert(1234.5678f);
