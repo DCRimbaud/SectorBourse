@@ -103,6 +103,8 @@ mod host_view;
 pub(crate) mod live_protocol_dispatch;
 #[path = "live_runtime_market_advance.rs"]
 mod market_advance;
+#[path = "live_runtime_market_dataset.rs"]
+mod market_dataset;
 #[path = "live_runtime_market_day_open_quote.rs"]
 mod market_day_open_quote;
 #[path = "live_runtime_market_liquidity_bootstrap.rs"]

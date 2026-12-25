@@ -52,6 +52,7 @@ import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnaps
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
+import org.sectorbourse.adapters.starsector.telemetry.MarketDatasetRecorderV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletPort;
@@ -1316,9 +1317,58 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  /** 在 Rust 市场推进提交后刷新非市场产品投影与保存缓存。 */
+  /** 在 Rust 市场推进提交后触发开发者模式数据集录制。 */
   private static synchronized void afterRustMarketAdvance() {
-    // 单 key committed 快照只在保存回调导出，市场 tick 不再复制 Java 侧持久缓存。
+    try {
+      boolean developerMode = SectorBourseDiagnosticLog.developerMode();
+      if (!developerMode) {
+        return;
+      }
+      StarsectorCampaignSessionV1 session = currentSession();
+      if (session == null || session.closed) {
+        return;
+      }
+      RustTradingAuthorityV1 authority = session.rustTradingAuthority;
+      if (authority == null
+          || session.rustTradingAuthority != authority
+          || !isCampaignSessionCurrent(session)) {
+        return;
+      }
+      long handleId;
+      CashTradingObservationV1 observation;
+      try {
+        handleId = authority.cashSession().handleId();
+        observation = authority.observation();
+      } catch (RuntimeException | LinkageError failure) {
+        if (session.closed
+            || session.rustTradingAuthority != authority
+            || !isCampaignSessionCurrent(session)) {
+          return;
+        }
+        throw failure;
+      }
+      MarketDatasetRecorderV1.recordAfterRustMarketAdvance(
+          handleId,
+          observation.generationId().value(),
+          observation.sequence(),
+          observation.dayId(),
+          observation.tick(),
+          developerMode,
+          true,
+          true);
+    } catch (RuntimeException | LinkageError failure) {
+      reportMarketDatasetHookFailure(failure);
+    }
+  }
+
+  /** 记录录制 hook 的非预期失败；诊断自身失败也不得向市场推进外泄。 */
+  private static void reportMarketDatasetHookFailure(Throwable failure) {
+    try {
+      SectorBourseDiagnosticLog.warn(
+          LOG, "SXB-DATASET-HOOK", "market dataset after advance", failure);
+    } catch (RuntimeException | LinkageError ignored) {
+      // 市场推进优先于诊断。
+    }
   }
 
   /** 仅当 authority 仍属于当前会话时关闭它，避免旧调用失败误伤新会话。 */

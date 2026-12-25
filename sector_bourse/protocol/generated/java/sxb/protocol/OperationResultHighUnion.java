@@ -69,6 +69,7 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T asSxbOp155ProjectCompanyEconomyEquityContractsResultV1() { return (sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T) value; }
   public sxb.protocol.SxbOp156ProjectContractClosureResultV1T asSxbOp156ProjectContractClosureResultV1() { return (sxb.protocol.SxbOp156ProjectContractClosureResultV1T) value; }
   public sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T asSxbOp157NormalizeMergedSettingsJsonResultV1() { return (sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T) value; }
+  public sxb.protocol.SxbOp158RecordMarketDatasetResultV1T asSxbOp158RecordMarketDatasetResultV1() { return (sxb.protocol.SxbOp158RecordMarketDatasetResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -120,6 +121,7 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp155ProjectCompanyEconomyEquityContractsResultV1: return sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1.pack(builder, _o.asSxbOp155ProjectCompanyEconomyEquityContractsResultV1());
       case OperationResultHigh.SxbOp156ProjectContractClosureResultV1: return sxb.protocol.SxbOp156ProjectContractClosureResultV1.pack(builder, _o.asSxbOp156ProjectContractClosureResultV1());
       case OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1: return sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1.pack(builder, _o.asSxbOp157NormalizeMergedSettingsJsonResultV1());
+      case OperationResultHigh.SxbOp158RecordMarketDatasetResultV1: return sxb.protocol.SxbOp158RecordMarketDatasetResultV1.pack(builder, _o.asSxbOp158RecordMarketDatasetResultV1());
       default: return 0;
     }
   }

@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 157;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 158;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 158] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 159] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1263,6 +1263,7 @@ pub mod sxb {
             LiveOperation::PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS,
             LiveOperation::PROJECT_CONTRACT_CLOSURE,
             LiveOperation::NORMALIZE_MERGED_SETTINGS_JSON,
+            LiveOperation::RECORD_MARKET_DATASET,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1429,9 +1430,10 @@ pub mod sxb {
             pub const PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS: Self = Self(155);
             pub const PROJECT_CONTRACT_CLOSURE: Self = Self(156);
             pub const NORMALIZE_MERGED_SETTINGS_JSON: Self = Self(157);
+            pub const RECORD_MARKET_DATASET: Self = Self(158);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 157;
+            pub const ENUM_MAX: u16 = 158;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1591,6 +1593,7 @@ pub mod sxb {
                 Self::PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS,
                 Self::PROJECT_CONTRACT_CLOSURE,
                 Self::NORMALIZE_MERGED_SETTINGS_JSON,
+                Self::RECORD_MARKET_DATASET,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1754,6 +1757,7 @@ pub mod sxb {
                     Self::PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS => Some("PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS"),
                     Self::PROJECT_CONTRACT_CLOSURE => Some("PROJECT_CONTRACT_CLOSURE"),
                     Self::NORMALIZE_MERGED_SETTINGS_JSON => Some("NORMALIZE_MERGED_SETTINGS_JSON"),
+                    Self::RECORD_MARKET_DATASET => Some("RECORD_MARKET_DATASET"),
                     _ => None,
                 }
             }
@@ -10039,11 +10043,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 48;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 49;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 49] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 50] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -10093,6 +10097,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1,
             OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1,
             OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
+            OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -10150,9 +10155,10 @@ pub mod sxb {
             pub const SxbOp155ProjectCompanyEconomyEquityContractsRequestV1: Self = Self(46);
             pub const SxbOp156ProjectContractClosureRequestV1: Self = Self(47);
             pub const SxbOp157NormalizeMergedSettingsJsonRequestV1: Self = Self(48);
+            pub const SxbOp158RecordMarketDatasetRequestV1: Self = Self(49);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 48;
+            pub const ENUM_MAX: u8 = 49;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -10203,6 +10209,7 @@ pub mod sxb {
                 Self::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1,
                 Self::SxbOp156ProjectContractClosureRequestV1,
                 Self::SxbOp157NormalizeMergedSettingsJsonRequestV1,
+                Self::SxbOp158RecordMarketDatasetRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -10257,6 +10264,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1 => Some("SxbOp155ProjectCompanyEconomyEquityContractsRequestV1"),
                     Self::SxbOp156ProjectContractClosureRequestV1 => Some("SxbOp156ProjectContractClosureRequestV1"),
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1 => Some("SxbOp157NormalizeMergedSettingsJsonRequestV1"),
+                    Self::SxbOp158RecordMarketDatasetRequestV1 => Some("SxbOp158RecordMarketDatasetRequestV1"),
                     _ => None,
                 }
             }
@@ -10373,6 +10381,7 @@ pub mod sxb {
             SxbOp155ProjectCompanyEconomyEquityContractsRequestV1(alloc::boxed::Box<SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T>),
             SxbOp156ProjectContractClosureRequestV1(alloc::boxed::Box<SxbOp156ProjectContractClosureRequestV1T>),
             SxbOp157NormalizeMergedSettingsJsonRequestV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonRequestV1T>),
+            SxbOp158RecordMarketDatasetRequestV1(alloc::boxed::Box<SxbOp158RecordMarketDatasetRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10433,6 +10442,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1(_) => OperationRequestHigh::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1,
                     Self::SxbOp156ProjectContractClosureRequestV1(_) => OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1,
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(_) => OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
+                    Self::SxbOp158RecordMarketDatasetRequestV1(_) => OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1,
                 }
             }
 
@@ -10487,6 +10497,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp156ProjectContractClosureRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp158RecordMarketDatasetRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11640,6 +11651,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp157NormalizeMergedSettingsJsonRequestV1T.
             pub fn as_sxb_op_157_normalize_merged_settings_json_request_v1_mut(&mut self) -> Option<&mut SxbOp157NormalizeMergedSettingsJsonRequestV1T> {
                 if let Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp158RecordMarketDatasetRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_158_record_market_dataset_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp158RecordMarketDatasetRequestV1T>> {
+                if let Self::SxbOp158RecordMarketDatasetRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp158RecordMarketDatasetRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp158RecordMarketDatasetRequestV1T.
+            pub fn as_sxb_op_158_record_market_dataset_request_v1(&self) -> Option<&SxbOp158RecordMarketDatasetRequestV1T> {
+                if let Self::SxbOp158RecordMarketDatasetRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp158RecordMarketDatasetRequestV1T.
+            pub fn as_sxb_op_158_record_market_dataset_request_v1_mut(&mut self) -> Option<&mut SxbOp158RecordMarketDatasetRequestV1T> {
+                if let Self::SxbOp158RecordMarketDatasetRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -15179,11 +15214,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 48;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 49;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 49] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 50] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -15233,6 +15268,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp155ProjectCompanyEconomyEquityContractsResultV1,
             OperationResultHigh::SxbOp156ProjectContractClosureResultV1,
             OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
+            OperationResultHigh::SxbOp158RecordMarketDatasetResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -15290,9 +15326,10 @@ pub mod sxb {
             pub const SxbOp155ProjectCompanyEconomyEquityContractsResultV1: Self = Self(46);
             pub const SxbOp156ProjectContractClosureResultV1: Self = Self(47);
             pub const SxbOp157NormalizeMergedSettingsJsonResultV1: Self = Self(48);
+            pub const SxbOp158RecordMarketDatasetResultV1: Self = Self(49);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 48;
+            pub const ENUM_MAX: u8 = 49;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -15343,6 +15380,7 @@ pub mod sxb {
                 Self::SxbOp155ProjectCompanyEconomyEquityContractsResultV1,
                 Self::SxbOp156ProjectContractClosureResultV1,
                 Self::SxbOp157NormalizeMergedSettingsJsonResultV1,
+                Self::SxbOp158RecordMarketDatasetResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -15397,6 +15435,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsResultV1 => Some("SxbOp155ProjectCompanyEconomyEquityContractsResultV1"),
                     Self::SxbOp156ProjectContractClosureResultV1 => Some("SxbOp156ProjectContractClosureResultV1"),
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1 => Some("SxbOp157NormalizeMergedSettingsJsonResultV1"),
+                    Self::SxbOp158RecordMarketDatasetResultV1 => Some("SxbOp158RecordMarketDatasetResultV1"),
                     _ => None,
                 }
             }
@@ -15513,6 +15552,7 @@ pub mod sxb {
             SxbOp155ProjectCompanyEconomyEquityContractsResultV1(alloc::boxed::Box<SxbOp155ProjectCompanyEconomyEquityContractsResultV1T>),
             SxbOp156ProjectContractClosureResultV1(alloc::boxed::Box<SxbOp156ProjectContractClosureResultV1T>),
             SxbOp157NormalizeMergedSettingsJsonResultV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonResultV1T>),
+            SxbOp158RecordMarketDatasetResultV1(alloc::boxed::Box<SxbOp158RecordMarketDatasetResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15573,6 +15613,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsResultV1(_) => OperationResultHigh::SxbOp155ProjectCompanyEconomyEquityContractsResultV1,
                     Self::SxbOp156ProjectContractClosureResultV1(_) => OperationResultHigh::SxbOp156ProjectContractClosureResultV1,
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1(_) => OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
+                    Self::SxbOp158RecordMarketDatasetResultV1(_) => OperationResultHigh::SxbOp158RecordMarketDatasetResultV1,
                 }
             }
 
@@ -15627,6 +15668,7 @@ pub mod sxb {
                     Self::SxbOp155ProjectCompanyEconomyEquityContractsResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp156ProjectContractClosureResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp158RecordMarketDatasetResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16780,6 +16822,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp157NormalizeMergedSettingsJsonResultV1T.
             pub fn as_sxb_op_157_normalize_merged_settings_json_result_v1_mut(&mut self) -> Option<&mut SxbOp157NormalizeMergedSettingsJsonResultV1T> {
                 if let Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp158RecordMarketDatasetResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_158_record_market_dataset_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp158RecordMarketDatasetResultV1T>> {
+                if let Self::SxbOp158RecordMarketDatasetResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp158RecordMarketDatasetResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp158RecordMarketDatasetResultV1T.
+            pub fn as_sxb_op_158_record_market_dataset_result_v1(&self) -> Option<&SxbOp158RecordMarketDatasetResultV1T> {
+                if let Self::SxbOp158RecordMarketDatasetResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp158RecordMarketDatasetResultV1T.
+            pub fn as_sxb_op_158_record_market_dataset_result_v1_mut(&mut self) -> Option<&mut SxbOp158RecordMarketDatasetResultV1T> {
+                if let Self::SxbOp158RecordMarketDatasetResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -391382,6 +391448,731 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbOp158RecordMarketDatasetRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp158RecordMarketDatasetRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp158RecordMarketDatasetRequestV1<'a> {
+            type Inner = SxbOp158RecordMarketDatasetRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp158RecordMarketDatasetRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_COMMON_ROOT: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 8;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 10;
+            pub const VT_EXPECTED_DAY_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_EXPECTED_TICK: ::flatbuffers::VOffsetT = 14;
+            pub const VT_DEVELOPER_MODE: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp158RecordMarketDatasetRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp158RecordMarketDatasetRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetRequestV1<'bldr>> {
+                let mut builder = SxbOp158RecordMarketDatasetRequestV1Builder::new(_fbb);
+                builder.add_expected_tick(args.expected_tick);
+                builder.add_expected_day_id(args.expected_day_id);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                if let Some(x) = args.common_root { builder.add_common_root(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_developer_mode(args.developer_mode);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp158RecordMarketDatasetRequestV1T {
+                let schema_version = self.schema_version();
+                let common_root = self.common_root().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let expected_day_id = self.expected_day_id();
+                let expected_tick = self.expected_tick();
+                let developer_mode = self.developer_mode();
+                SxbOp158RecordMarketDatasetRequestV1T {
+                    schema_version,
+                    common_root,
+                    expected_generation,
+                    expected_sequence,
+                    expected_day_id,
+                    expected_tick,
+                    developer_mode,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp158RecordMarketDatasetRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn common_root(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetRequestV1::VT_COMMON_ROOT, None)}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_day_id(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn developer_mode(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp158RecordMarketDatasetRequestV1::VT_DEVELOPER_MODE, Some(false)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp158RecordMarketDatasetRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("common_root", Self::VT_COMMON_ROOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<u64>("expected_day_id", Self::VT_EXPECTED_DAY_ID, false)?
+                    .visit_field::<u64>("expected_tick", Self::VT_EXPECTED_TICK, false)?
+                    .visit_field::<bool>("developer_mode", Self::VT_DEVELOPER_MODE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp158RecordMarketDatasetRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub common_root: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub expected_day_id: u64,
+            pub expected_tick: u64,
+            pub developer_mode: bool,
+        }
+
+        impl<'a> Default for SxbOp158RecordMarketDatasetRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp158RecordMarketDatasetRequestV1Args {
+                    schema_version: 0,
+                    common_root: None,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    expected_day_id: 0,
+                    expected_tick: 0,
+                    developer_mode: false,
+                }
+            }
+        }
+
+        pub struct SxbOp158RecordMarketDatasetRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp158RecordMarketDatasetRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp158RecordMarketDatasetRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_common_root(&mut self, common_root: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetRequestV1::VT_COMMON_ROOT, common_root);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_day_id(&mut self, expected_day_id: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_DAY_ID, expected_day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_tick(&mut self, expected_tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetRequestV1::VT_EXPECTED_TICK, expected_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_developer_mode(&mut self, developer_mode: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp158RecordMarketDatasetRequestV1::VT_DEVELOPER_MODE, developer_mode, false);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp158RecordMarketDatasetRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp158RecordMarketDatasetRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp158RecordMarketDatasetRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp158RecordMarketDatasetRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("common_root", &self.common_root());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("expected_day_id", &self.expected_day_id());
+                ds.field("expected_tick", &self.expected_tick());
+                ds.field("developer_mode", &self.developer_mode());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp158RecordMarketDatasetRequestV1T {
+            pub schema_version: u32,
+            pub common_root: Option<alloc::string::String>,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub expected_day_id: u64,
+            pub expected_tick: u64,
+            pub developer_mode: bool,
+        }
+
+        impl Default for SxbOp158RecordMarketDatasetRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    common_root: None,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    expected_day_id: 0,
+                    expected_tick: 0,
+                    developer_mode: false,
+                }
+            }
+        }
+
+        impl SxbOp158RecordMarketDatasetRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let common_root = self.common_root.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let expected_day_id = self.expected_day_id;
+                let expected_tick = self.expected_tick;
+                let developer_mode = self.developer_mode;
+                SxbOp158RecordMarketDatasetRequestV1::create(_fbb, &SxbOp158RecordMarketDatasetRequestV1Args{
+                    schema_version,
+                    common_root,
+                    expected_generation,
+                    expected_sequence,
+                    expected_day_id,
+                    expected_tick,
+                    developer_mode,
+                })
+            }
+        }
+
+        pub enum SxbOp158RecordMarketDatasetResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp158RecordMarketDatasetResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp158RecordMarketDatasetResultV1<'a> {
+            type Inner = SxbOp158RecordMarketDatasetResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp158RecordMarketDatasetResultV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_OUTCOME: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ALREADY_RECORDED: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DATASET_ROOT: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MANIFEST_PATH: ::flatbuffers::VOffsetT = 12;
+            pub const VT_OBSERVATION_PATH: ::flatbuffers::VOffsetT = 14;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 16;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 20;
+            pub const VT_RECORD_COUNT: ::flatbuffers::VOffsetT = 22;
+            pub const VT_OBSERVATION_BYTES: ::flatbuffers::VOffsetT = 24;
+            pub const VT_MANIFEST_WRITTEN: ::flatbuffers::VOffsetT = 26;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp158RecordMarketDatasetResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp158RecordMarketDatasetResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetResultV1<'bldr>> {
+                let mut builder = SxbOp158RecordMarketDatasetResultV1Builder::new(_fbb);
+                builder.add_observation_bytes(args.observation_bytes);
+                builder.add_record_count(args.record_count);
+                builder.add_tick(args.tick);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.observation_path { builder.add_observation_path(x); }
+                if let Some(x) = args.manifest_path { builder.add_manifest_path(x); }
+                if let Some(x) = args.dataset_root { builder.add_dataset_root(x); }
+                if let Some(x) = args.outcome { builder.add_outcome(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_manifest_written(args.manifest_written);
+                builder.add_already_recorded(args.already_recorded);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp158RecordMarketDatasetResultV1T {
+                let schema_version = self.schema_version();
+                let outcome = self.outcome().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let already_recorded = self.already_recorded();
+                let dataset_root = self.dataset_root().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let manifest_path = self.manifest_path().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let observation_path = self.observation_path().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let tick = self.tick();
+                let record_count = self.record_count();
+                let observation_bytes = self.observation_bytes();
+                let manifest_written = self.manifest_written();
+                SxbOp158RecordMarketDatasetResultV1T {
+                    schema_version,
+                    outcome,
+                    already_recorded,
+                    dataset_root,
+                    manifest_path,
+                    observation_path,
+                    generation_id,
+                    day_id,
+                    tick,
+                    record_count,
+                    observation_bytes,
+                    manifest_written,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp158RecordMarketDatasetResultV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn outcome(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetResultV1::VT_OUTCOME, None)}
+            }
+
+            #[inline]
+            pub fn already_recorded(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp158RecordMarketDatasetResultV1::VT_ALREADY_RECORDED, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn dataset_root(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetResultV1::VT_DATASET_ROOT, None)}
+            }
+
+            #[inline]
+            pub fn manifest_path(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetResultV1::VT_MANIFEST_PATH, None)}
+            }
+
+            #[inline]
+            pub fn observation_path(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetResultV1::VT_OBSERVATION_PATH, None)}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetResultV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn record_count(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_RECORD_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_bytes(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_OBSERVATION_BYTES, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn manifest_written(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp158RecordMarketDatasetResultV1::VT_MANIFEST_WRITTEN, Some(false)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp158RecordMarketDatasetResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("outcome", Self::VT_OUTCOME, false)?
+                    .visit_field::<bool>("already_recorded", Self::VT_ALREADY_RECORDED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("dataset_root", Self::VT_DATASET_ROOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("manifest_path", Self::VT_MANIFEST_PATH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("observation_path", Self::VT_OBSERVATION_PATH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<u64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<u64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<u64>("record_count", Self::VT_RECORD_COUNT, false)?
+                    .visit_field::<u64>("observation_bytes", Self::VT_OBSERVATION_BYTES, false)?
+                    .visit_field::<bool>("manifest_written", Self::VT_MANIFEST_WRITTEN, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp158RecordMarketDatasetResultV1Args<'a> {
+            pub schema_version: u32,
+            pub outcome: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub already_recorded: bool,
+            pub dataset_root: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub manifest_path: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub observation_path: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: u64,
+            pub tick: u64,
+            pub record_count: u64,
+            pub observation_bytes: u64,
+            pub manifest_written: bool,
+        }
+
+        impl<'a> Default for SxbOp158RecordMarketDatasetResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp158RecordMarketDatasetResultV1Args {
+                    schema_version: 0,
+                    outcome: None,
+                    already_recorded: false,
+                    dataset_root: None,
+                    manifest_path: None,
+                    observation_path: None,
+                    generation_id: None,
+                    day_id: 0,
+                    tick: 0,
+                    record_count: 0,
+                    observation_bytes: 0,
+                    manifest_written: false,
+                }
+            }
+        }
+
+        pub struct SxbOp158RecordMarketDatasetResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp158RecordMarketDatasetResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp158RecordMarketDatasetResultV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_outcome(&mut self, outcome: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetResultV1::VT_OUTCOME, outcome);
+            }
+
+            #[inline]
+            pub fn add_already_recorded(&mut self, already_recorded: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp158RecordMarketDatasetResultV1::VT_ALREADY_RECORDED, already_recorded, false);
+            }
+
+            #[inline]
+            pub fn add_dataset_root(&mut self, dataset_root: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetResultV1::VT_DATASET_ROOT, dataset_root);
+            }
+
+            #[inline]
+            pub fn add_manifest_path(&mut self, manifest_path: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetResultV1::VT_MANIFEST_PATH, manifest_path);
+            }
+
+            #[inline]
+            pub fn add_observation_path(&mut self, observation_path: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetResultV1::VT_OBSERVATION_PATH, observation_path);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetResultV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_record_count(&mut self, record_count: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_RECORD_COUNT, record_count, 0);
+            }
+
+            #[inline]
+            pub fn add_observation_bytes(&mut self, observation_bytes: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp158RecordMarketDatasetResultV1::VT_OBSERVATION_BYTES, observation_bytes, 0);
+            }
+
+            #[inline]
+            pub fn add_manifest_written(&mut self, manifest_written: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp158RecordMarketDatasetResultV1::VT_MANIFEST_WRITTEN, manifest_written, false);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp158RecordMarketDatasetResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp158RecordMarketDatasetResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp158RecordMarketDatasetResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp158RecordMarketDatasetResultV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("outcome", &self.outcome());
+                ds.field("already_recorded", &self.already_recorded());
+                ds.field("dataset_root", &self.dataset_root());
+                ds.field("manifest_path", &self.manifest_path());
+                ds.field("observation_path", &self.observation_path());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("day_id", &self.day_id());
+                ds.field("tick", &self.tick());
+                ds.field("record_count", &self.record_count());
+                ds.field("observation_bytes", &self.observation_bytes());
+                ds.field("manifest_written", &self.manifest_written());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp158RecordMarketDatasetResultV1T {
+            pub schema_version: u32,
+            pub outcome: Option<alloc::string::String>,
+            pub already_recorded: bool,
+            pub dataset_root: Option<alloc::string::String>,
+            pub manifest_path: Option<alloc::string::String>,
+            pub observation_path: Option<alloc::string::String>,
+            pub generation_id: Option<alloc::string::String>,
+            pub day_id: u64,
+            pub tick: u64,
+            pub record_count: u64,
+            pub observation_bytes: u64,
+            pub manifest_written: bool,
+        }
+
+        impl Default for SxbOp158RecordMarketDatasetResultV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    outcome: None,
+                    already_recorded: false,
+                    dataset_root: None,
+                    manifest_path: None,
+                    observation_path: None,
+                    generation_id: None,
+                    day_id: 0,
+                    tick: 0,
+                    record_count: 0,
+                    observation_bytes: 0,
+                    manifest_written: false,
+                }
+            }
+        }
+
+        impl SxbOp158RecordMarketDatasetResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp158RecordMarketDatasetResultV1<'b>> {
+                let schema_version = self.schema_version;
+                let outcome = self.outcome.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let already_recorded = self.already_recorded;
+                let dataset_root = self.dataset_root.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let manifest_path = self.manifest_path.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let observation_path = self.observation_path.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let tick = self.tick;
+                let record_count = self.record_count;
+                let observation_bytes = self.observation_bytes;
+                let manifest_written = self.manifest_written;
+                SxbOp158RecordMarketDatasetResultV1::create(_fbb, &SxbOp158RecordMarketDatasetResultV1Args{
+                    schema_version,
+                    outcome,
+                    already_recorded,
+                    dataset_root,
+                    manifest_path,
+                    observation_path,
+                    generation_id,
+                    day_id,
+                    tick,
+                    record_count,
+                    observation_bytes,
+                    manifest_written,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -393046,6 +393837,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_157_normalize_merged_settings_json_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 => OperationRequestHighT::SxbOp158RecordMarketDatasetRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_158_record_market_dataset_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -395493,6 +396289,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_158_record_market_dataset_request_v1(&self) -> Option<SxbOp158RecordMarketDatasetRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp158RecordMarketDatasetRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -395670,6 +396481,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp155ProjectCompanyEconomyEquityContractsRequestV1>>("OperationRequestHigh::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1", pos),
                             OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156ProjectContractClosureRequestV1>>("OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1", pos),
                             OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1>>("OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1", pos),
+                            OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp158RecordMarketDatasetRequestV1>>("OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -396889,6 +397701,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_158_record_market_dataset_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -397819,6 +398638,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => OperationResultHighT::SxbOp157NormalizeMergedSettingsJsonResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_157_normalize_merged_settings_json_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_158_record_market_dataset_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp158RecordMarketDatasetResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -400326,6 +401150,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_158_record_market_dataset_result_v1(&self) -> Option<SxbOp158RecordMarketDatasetResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp158RecordMarketDatasetResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -400507,6 +401346,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp155ProjectCompanyEconomyEquityContractsResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp155ProjectCompanyEconomyEquityContractsResultV1>>("OperationResultHigh::SxbOp155ProjectCompanyEconomyEquityContractsResultV1", pos),
                             OperationResultHigh::SxbOp156ProjectContractClosureResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156ProjectContractClosureResultV1>>("OperationResultHigh::SxbOp156ProjectContractClosureResultV1", pos),
                             OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonResultV1>>("OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1", pos),
+                            OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp158RecordMarketDatasetResultV1>>("OperationResultHigh::SxbOp158RecordMarketDatasetResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -401769,6 +402609,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_157_normalize_merged_settings_json_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_158_record_market_dataset_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

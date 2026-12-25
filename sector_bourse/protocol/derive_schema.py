@@ -464,6 +464,7 @@ OP_NAMES.update(
         155: "PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS",
         156: "PROJECT_CONTRACT_CLOSURE",
         157: "NORMALIZE_MERGED_SETTINGS_JSON",
+        158: "RECORD_MARKET_DATASET",
     }
 )
 
@@ -689,6 +690,10 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
             "  has_wallet_extend_credit_limit: bool;\n"
             "  wallet_extend_credit_limit: bool;"
         ),
+    ),
+    158: (
+        record_descriptor("live_runtime_market_dataset.rs", "RecordMarketDatasetRequest"),
+        record_descriptor("live_runtime_market_dataset.rs", "RecordMarketDatasetResult"),
     ),
 }
 
