@@ -217,24 +217,37 @@ public final class LiveRuntimeOperationContextV1 {
   }
 
   private static final class CanonicalBytes {
-    private final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(384);
+    private byte[] bytes = new byte[384];
+    private int size;
 
     void text(String value) {
       byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
       u32(encoded.length);
-      bytes.write(encoded, 0, encoded.length);
+      ensure(encoded.length);
+      System.arraycopy(encoded, 0, bytes, size, encoded.length);
+      size += encoded.length;
     }
 
     void u32(long value) {
-      bytes.write((int) ((value >>> 24) & 0xffL));
-      bytes.write((int) ((value >>> 16) & 0xffL));
-      bytes.write((int) ((value >>> 8) & 0xffL));
-      bytes.write((int) (value & 0xffL));
+      ensure(4);
+      bytes[size++] = (byte) ((value >>> 24) & 0xffL);
+      bytes[size++] = (byte) ((value >>> 16) & 0xffL);
+      bytes[size++] = (byte) ((value >>> 8) & 0xffL);
+      bytes[size++] = (byte) (value & 0xffL);
+    }
+
+    private void ensure(int extra) {
+      int required = size + extra;
+      if (required > bytes.length) {
+        int next = Math.max(required, bytes.length * 2);
+        bytes = java.util.Arrays.copyOf(bytes, next);
+      }
     }
 
     String sha256Hex() {
       try {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
+        byte[] digest =
+            MessageDigest.getInstance("SHA-256").digest(java.util.Arrays.copyOf(bytes, size));
         StringBuilder output = new StringBuilder(digest.length * 2);
         for (byte item : digest) {
           output.append(Character.forDigit((item >>> 4) & 0x0f, 16));
