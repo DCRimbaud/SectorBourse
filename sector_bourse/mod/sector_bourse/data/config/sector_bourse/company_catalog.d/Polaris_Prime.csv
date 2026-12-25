@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.0f1351876fb5cc4c7e1fec1e5ce9175562ac169cff200482441e19d4e06ac9e8","company.plsp.hushline_provisions_group","Polaris_Prime","plsp","civil","静线民生集团","Hushline Provisions Group","HLP","MANUAL","PUBLIC"
+"company.v1.d99a848d9d33fce32d3c303a37460419875027a6eacee2e486a819759c9905ea","company.plsp.guiding_star_materials_group","Polaris_Prime","plsp","resources","极星材料集团","Guiding Star Materials Group","GSM","MANUAL","PUBLIC"
+"company.v1.391fa4446a9eb3c4ec4d80a24c0a3c5938329bdf5d941460b5c22055508e0671","company.plsp.cryovector_systems","Polaris_Prime","plsp","industry","寒矢系统集团","Cryovector Systems","CVS","MANUAL","PUBLIC"
+"company.v1.bc73e16f8de3177255334979cc645ce4b406c2ce74ef421a3c089a2381504a3b","company.plsp.medical_research_candidate","Polaris_Prime","plsp","medical_research","寒区生医中心","Coldfield Biomedical","ADE","CURATED_DEFAULT","DORMANT"
+"company.v1.894bb59601c7c5e678b84e46bd2a8492d7fa18a161e9e8ce6d3a7a115fadae5d","company.plsp.frontier_candidate","Polaris_Prime","plsp","frontier","北极新业系统","Polaris Ventures","ADF","CURATED_DEFAULT","DORMANT"

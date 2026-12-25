@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.d8f512be67284a87deb658ae27c2cdee50042cf8faa4f9e51f3e98c909760e6b","company.theblueglacier.paleglacier_industries","Dia_TheBlueGlacier","TheBlueGlacier","civil","霜线民生集团","Frostline Provisions","PGI","MANUAL","PUBLIC"
+"company.v1.9229c445494bb939d92bb66041eef9f2ae1e6e565283a3bd3df1443e48aaccc6","company.theblueglacier.rimevault_group","Dia_TheBlueGlacier","TheBlueGlacier","resources","霜库集团","Rimevault Group","RVG","MANUAL","PUBLIC"
+"company.v1.a20e25910821bf3087032cb09a0b49c21c8f79a88d8cf83a08c75d4c5cf00999","company.theblueglacier.industry_candidate","Dia_TheBlueGlacier","TheBlueGlacier","industry","蓝冰重工系统","Blue Glacier Heavy Systems","ADS","CURATED_DEFAULT","DORMANT"
+"company.v1.9d33a8db03781d7b4c3e556c8d39d9a8d766d335a58a05e915baa40fafc6b568","company.theblueglacier.medical_research_candidate","Dia_TheBlueGlacier","TheBlueGlacier","medical_research","霜芯生医集团","Frostcore Biomedical","ADT","CURATED_DEFAULT","DORMANT"
+"company.v1.0b7e3180b3a288cdfc6254a544b85b2f3336196a5ab121e8db01da6836594449","company.theblueglacier.frontier_candidate","Dia_TheBlueGlacier","TheBlueGlacier","frontier","蓝冰新业联合体","Blue Glacier Ventures","ADU","CURATED_DEFAULT","DORMANT"

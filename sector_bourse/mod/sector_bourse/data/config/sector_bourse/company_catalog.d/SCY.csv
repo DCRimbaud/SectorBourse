@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.c8ba8a851c6ba4adf3d036a5f0b21ffaa7b46cbe00dcc71ab68431118910661a","company.scy.civil_candidate","SCY","SCY","civil","根庭民生合作社","Rootcourt Provisions","ADG","CURATED_DEFAULT","DORMANT"
+"company.v1.4453a0ca0621bd1d46708ab83ab23b5967af465ca68316965bf3d92aff8ba169","company.scy.rootline_materials_group","SCY","SCY","resources","根线材料集团","Rootline Materials Group","RLM","MANUAL","PUBLIC"
+"company.v1.3640643cbb129d5be631378ab09b881c0bb6b185e69dc1897848496b4e04f056","company.scy.worldroot_research_cooperative","SCY","SCY","industry","根界轨道工坊","Worldroot Orbital Works","WRC","MANUAL","PUBLIC"
+"company.v1.074b4ff805705ac653606a2c270bcef4152ee43b4171864a77d4cfa82921cc71","company.scy.medical_research_candidate","SCY","SCY","medical_research","根界生医系统","Worldroot Biomedical","ADH","CURATED_DEFAULT","DORMANT"
+"company.v1.1ef567eb4215794180e97cd77d9c5304a17dc17cc84e903c015756c49ab97864","company.scy.frontier_candidate","SCY","SCY","frontier","根界新业研究","Worldroot Ventures","ADI","CURATED_DEFAULT","DORMANT"

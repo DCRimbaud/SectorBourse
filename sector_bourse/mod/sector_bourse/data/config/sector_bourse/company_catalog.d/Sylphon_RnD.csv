@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.8b4633750871661325627f11e6dcec9e6e7a1bad5c541a7ca20c5234227b1607","company.sylphon.windbell_consumer_group","Sylphon_RnD","sylphon","civil","风铃消费集团","Windbell Consumer Group","WCG","MANUAL","PUBLIC"
+"company.v1.1cf897cd2eba58056eccc76b39cc939a2397f531dcb69f0e115b5ace2d2d5d84","company.sylphon.sylph_materials_group","Sylphon_RnD","sylphon","resources","流风材料集团","Sylph Materials Group","SGM","MANUAL","PUBLIC"
+"company.v1.3cea69ed329fd74af6a16433b8006f95ae325727947310411b8c5f68362a1e38","company.sylphon.sylphon_research_group","Sylphon_RnD","sylphon","industry","风轨工业集团","Sylph Rail Industries","SYR","MANUAL","PUBLIC"
+"company.v1.1dbe64d68ea0b671f544b7f6b1265ea5124ea13d934e93d963200aeaa4d4d388","company.sylphon.medical_research_candidate","Sylphon_RnD","sylphon","medical_research","风栖生医系统","Sylph Biomedical","ADN","CURATED_DEFAULT","DORMANT"
+"company.v1.b20ff0371d47c8370b7521c70129c72142eba3bf50ba24ec2f36494d5bb7e20a","company.sylphon.frontier_candidate","Sylphon_RnD","sylphon","frontier","希尔芬新业研究","Sylphon Ventures","ADO","CURATED_DEFAULT","DORMANT"

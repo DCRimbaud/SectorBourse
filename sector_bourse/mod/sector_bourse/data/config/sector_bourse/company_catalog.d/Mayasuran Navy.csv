@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.bb5835dda6621b0c23cb772a47a69b3b2d64db88d6d918b4de1b55a0f7eb3991","company.mayasura.civil_candidate","Mayasuran Navy","mayasura","civil","玛雅苏兰国民供应","Mayasuran National Supply","MNC","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.270eec01ebb485307d8b3ee3e3870ec9259d1e63d1d6c81972a708554abc7046","company.mayasura.resources_candidate","Mayasuran Navy","mayasura","resources","玛雅苏兰资源开发","Mayasuran Resource Development","MNR","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.62fa01c37a7118629a4a6fe7835e508df219cee6f79cf0be3add769e69ba02b0","company.mayasura.industry_candidate","Mayasuran Navy","mayasura","industry","玛雅苏兰海军船坞","Mayasuran Naval Yard","MNI","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.6e031cfb1fb06cfed105144496fca88515cda40993baecb61dc2df1cbbe92ee9","company.mayasura.medical_research_candidate","Mayasuran Navy","mayasura","medical_research","玛雅苏兰海军医院","Mayasuran Naval Hospital","MNM","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.27f9f7bf34f5b253c5187bb973d744fe5d37553de51e34f2ea4a2a99a569f5a2","company.mayasura.frontier_candidate","Mayasuran Navy","mayasura","frontier","玛雅苏兰远洋开拓","Mayasuran Oceanic Frontier","MNF","DEFAULT_FACTION_TEMPLATE","DORMANT"

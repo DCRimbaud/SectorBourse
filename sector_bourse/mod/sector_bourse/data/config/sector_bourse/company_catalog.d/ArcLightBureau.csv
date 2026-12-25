@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.fe2bc8e692fe3bb97173771e6e4836f29e00967e8de23af2fa225b9fd8ed4e66","company.tdb.civil_candidate","ArcLightBureau","TDB","civil","弧庭民生合作社","Arcourt Provisions","ADP","CURATED_DEFAULT","DORMANT"
+"company.v1.088e4f04ccae3423d79131e9fe26172f995c904710f95b4d17d4ef5e0624b475","company.tdb.arc_light_systems","ArcLightBureau","TDB","resources","弧光系统集团","Arc Light Systems","ALS","MANUAL","PUBLIC"
+"company.v1.d9f860cfae8058830d7c0d9ddf6d552b19faad28ba051ffe5bf9f4cbd23863b5","company.tdb.arcbeam_industries","ArcLightBureau","TDB","industry","弧束工业集团","Arcbeam Industries","ABI","MANUAL","PUBLIC"
+"company.v1.07301d143ec104a6d53a4301ace8840052637ef853d1fa2e1838bd2ef3cbe44d","company.tdb.medical_research_candidate","ArcLightBureau","TDB","medical_research","弧光生医系统","Arclight Biomedical","ADQ","CURATED_DEFAULT","DORMANT"
+"company.v1.9538f5c4c465d1a14ca52fc8d220b0d67d84bc328b385cdfca09ffeead67f86a","company.tdb.frontier_candidate","ArcLightBureau","TDB","frontier","弧光新业设计","Arc Light Ventures","ADR","CURATED_DEFAULT","DORMANT"

@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.968612b1f7489ee17def24749ffb3b037965afe41c842e6a5ad461af2dbc629f","company.brighton.refuge_exchange_cooperative","HMI_brighton","brighton","civil","归途商贸合作社","Refuge Exchange Cooperative","REC","MANUAL","PUBLIC"
+"company.v1.d57a48a377511e4737c276fbca2f526ae13902cd9dbed7a6fa17fb87eed82dd4","company.brighton.beacon_industrial_group","HMI_brighton","brighton","resources","灯塔工业集团","Beacon Industrial Group","BIG","MANUAL","PUBLIC"
+"company.v1.4af2fab99b7fb2bcbe4f06f2faae93ebfd964ff30e6860bdd0f5a0606ad97540","company.brighton.haven_gate_defense_systems","HMI_brighton","brighton","industry","安港防务系统","Haven Gate Defense Systems","HGD","MANUAL","PUBLIC"
+"company.v1.b5e563da49c2ccd9f07030d6de4553ddc5b1b26c7ae336e041d975579c4252bd","company.brighton.medical_research_candidate","HMI_brighton","brighton","medical_research","庇护医疗合作社","Haven Medical Cooperative","AAZ","CURATED_DEFAULT","DORMANT"
+"company.v1.b5218b2f3ed0961490bb318dfd4562cb1b9e8b97db65218353ec4ec78efa1304","company.brighton.frontier_candidate","HMI_brighton","brighton","frontier","新岸开发公司","Newshore Development","ABA","CURATED_DEFAULT","DORMANT"

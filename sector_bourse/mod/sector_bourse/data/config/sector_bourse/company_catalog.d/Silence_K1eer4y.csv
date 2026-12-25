@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.2e2d834ca80ffe499d048215b5607a190f3ddc955dc2ca419d2a6a63c1814519","company.imperium_of_man.novus_provision_group","Silence_K1eer4y","Imperium_of_Man","civil","诺维斯民生集团","Novus Provision Group","NPG","MANUAL","PUBLIC"
+"company.v1.47ddd48c82bd9c41d9947e7a3eb9c700db7a9d0930a817f45c568c0816e22de7","company.imperium_of_man.palladium_materials_group","Silence_K1eer4y","Imperium_of_Man","resources","钯金材料集团","Palladium Materials Group","PMG","MANUAL","PUBLIC"
+"company.v1.92d3ab1276f00a15a2f003153289d803210a976ccec1beba94f71ff2144fb2d3","company.imperium_of_man.veyra_industrial_group","Silence_K1eer4y","Imperium_of_Man","industry","维拉工业集团","Veyra Industrial Group","VEI","MANUAL","PUBLIC"
+"company.v1.2171e4ee5d53750b981ae4cee0ffa687591f9c4d705490f1742b079e6014c339","company.imperium_of_man.aetheric_systems_group","Silence_K1eer4y","Imperium_of_Man","medical_research","以太系统集团","Aetheric Systems Group","ASG","MANUAL","PUBLIC"
+"company.v1.38befa00952fdbe9715b802ec062f97e60e14320ce55d6b3e4c0759906978f67","company.imperium_of_man.frontier_candidate","Silence_K1eer4y","Imperium_of_Man","frontier","人类帝国诺维斯","Novus Ventures Group","AAN","DEFAULT_FACTION_TEMPLATE","DORMANT"

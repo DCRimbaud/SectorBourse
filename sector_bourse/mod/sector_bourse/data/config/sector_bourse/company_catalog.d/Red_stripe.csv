@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.39a312c58a9e34ed0202beb3a6bade7f98ea5828a0f6fb68eb3bff6f13811471","company.red_stripe.verity_consumer_group","Red_stripe","red_stripe","civil","真知消费集团","Verity Consumer Group","VER","MANUAL","ELIGIBLE_UNLISTED"
+"company.v1.d937d62255b1c5b5fe3b66091b6153eb53003ee47d6e5015757075cd1a1b5e29","company.red_stripe.vow_energy_group","Red_stripe","red_stripe","resources","誓约能源集团","Vow Energy Group","VEG","MANUAL","PUBLIC"
+"company.v1.42200078023be09c9720fd76251ec7f7a17564db45ada78e1e0159ef55e3588c","company.red_stripe.testament_industrial_group","Red_stripe","red_stripe","industry","圣约工业集团","Testament Industrial Group","TIG","MANUAL","PUBLIC"
+"company.v1.e5dfc4eb57a0c0368e4304b339118012040e31dd6ee4380d9522317b2fd1eeaf","company.red_stripe.medical_research_candidate","Red_stripe","red_stripe","medical_research","红条圣约军医","Testament Medical Systems","RSM","DEFAULT_FACTION_TEMPLATE","DORMANT"
+"company.v1.6b2f41c707e2688c430e548957e27739e519195123de3cffa860a65200bdcd1d","company.red_stripe.frontier_candidate","Red_stripe","red_stripe","frontier","红条信条新业","Creed Ventures Group","RSF","DEFAULT_FACTION_TEMPLATE","DORMANT"

@@ -36,6 +36,8 @@ class PreviewRuntimeParityContractTest {
       "src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json";
   private static final String CATALOG =
       "mod/sector_bourse/data/config/sector_bourse/company_catalog.csv";
+  private static final String CATALOG_DIRECTORY =
+      "mod/sector_bourse/data/config/sector_bourse/company_catalog.d";
   private static final Pattern QUOTED = Pattern.compile("\"([^\"]*)\"");
 
   @Test
@@ -55,13 +57,15 @@ class PreviewRuntimeParityContractTest {
 
     Map<String, String> tickerByName = new LinkedHashMap<String, String>();
     Map<String, String> stateByName = new LinkedHashMap<String, String>();
-    for (String line : read(CATALOG).split("\\r?\\n")) {
-      List<String> columns = quotedValues(line);
-      if (columns.size() < 10) {
-        continue;
+    for (Path path : catalogFiles()) {
+      for (String line : read(path.toString()).split("\\r?\\n")) {
+        List<String> columns = quotedValues(line);
+        if (columns.size() < 10) {
+          continue;
+        }
+        tickerByName.put(columns.get(5), columns.get(7));
+        stateByName.put(columns.get(5), columns.get(9));
       }
-      tickerByName.put(columns.get(5), columns.get(7));
-      stateByName.put(columns.get(5), columns.get(9));
     }
     assertFalse(tickerByName.isEmpty());
 
@@ -405,6 +409,21 @@ class PreviewRuntimeParityContractTest {
       result.append(read(path.toString())).append('\n');
     }
     return result.toString();
+  }
+
+  private static List<Path> catalogFiles() throws IOException {
+    List<Path> files = new ArrayList<Path>();
+    files.add(Paths.get(CATALOG));
+    Path directory = Paths.get(CATALOG_DIRECTORY);
+    if (!Files.isDirectory(directory)) {
+      return files;
+    }
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.csv")) {
+      for (Path path : stream) {
+        files.add(path);
+      }
+    }
+    return files;
   }
 
   private static String read(String path) throws IOException {
