@@ -458,6 +458,7 @@ OP_NAMES.update(
         105: "RETIRED_LIQUIDITY_CATALYST",
         112: "RETIRED_LEDGER_SNAPSHOT",
         150: "PROJECT_SESSION_PRESENTER",
+        153: "PROJECT_COMPANY_NEWS_ARCHIVE",
     }
 )
 
@@ -667,6 +668,7 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     150: (record_descriptor("live_runtime_session_presenter.rs", "PresenterRequest"), record_descriptor("live_runtime_session_presenter.rs", "ProjectionResult")),
     151: (record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndRequest"), record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndResponse")),
     152: (record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationRequest"), record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationResponse")),
+    153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
 }
 
 # These are filled in as the schema generator discovers actual tagged request/result shapes.

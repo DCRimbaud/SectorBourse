@@ -1,30 +1,29 @@
 /*
- * 职责：保存一条不依赖本地化或 UI 的公司历史新闻结构化事实。
- * 边界：只存公开来源身份、日期/价格口径必要字段、加权压力或生命周期原因，不存显示文案。
- * 失败语义：标识、哈希、日期、枚举/压力组合不一致时拒绝构造。
+ * 职责：承载 Rust ABI153 已校验的公司历史新闻条目及预计算 entryId。
+ * 边界：Java 只保存不可变字段并映射生成 DTO；字段闭合、枚举与 entryId 均由 Rust 单源计算。
  */
 package org.sectorbourse.contracts.journal;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.regex.Pattern;
-import org.sectorbourse.contracts.company.CompanyLifecycleEventV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.SxbCompanyNewsArchiveEntryRequestV1T;
+import sxb.protocol.SxbCompanyNewsArchiveEntryResponseV1T;
+import sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T;
+import sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1T;
+import sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1T;
 
 /** 公司历史新闻档案中的单条不可变事实。 */
 public final class CompanyNewsArchiveEntryV1 {
-  private static final Pattern STABLE_ID = Pattern.compile("^[A-Za-z0-9._:-]{1,160}$");
-  private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
-
   /** 历史条目来源类型。 */
   public enum KindV1 {
     PUBLIC_SIGNAL,
     LIFECYCLE_EVENT
   }
 
+  private final String entryId;
   private final String companyId;
   private final Optional<String> marketId;
   private final long gameDay;
@@ -37,6 +36,7 @@ public final class CompanyNewsArchiveEntryV1 {
   private final Optional<CompanyLifecycleReasonCodeV1> lifecycleReason;
 
   private CompanyNewsArchiveEntryV1(
+      String entryId,
       String companyId,
       Optional<String> marketId,
       long gameDay,
@@ -47,73 +47,21 @@ public final class CompanyNewsArchiveEntryV1 {
       Optional<PublicMarketSignalKindV1> signalKind,
       OptionalLong effectivePressureDeltaBps,
       Optional<CompanyLifecycleReasonCodeV1> lifecycleReason) {
-    this.companyId = requireStableId(companyId, "companyId");
-    this.marketId = requireOptionalStableId(marketId, "marketId");
-    if (gameDay < 0L || tick < 0L) {
-      throw new IllegalArgumentException("archive gameDay and tick must be non-negative");
-    }
+    this.entryId = Objects.requireNonNull(entryId, "entryId");
+    this.companyId = Objects.requireNonNull(companyId, "companyId");
+    this.marketId = Objects.requireNonNull(marketId, "marketId");
     this.gameDay = gameDay;
     this.tick = tick;
     this.kind = Objects.requireNonNull(kind, "kind");
-    this.sourceId = requireStableId(sourceId, "sourceId");
-    this.sourceHash = requireSha256(sourceHash, "sourceHash");
+    this.sourceId = Objects.requireNonNull(sourceId, "sourceId");
+    this.sourceHash = Objects.requireNonNull(sourceHash, "sourceHash");
     this.signalKind = Objects.requireNonNull(signalKind, "signalKind");
     this.effectivePressureDeltaBps =
         Objects.requireNonNull(effectivePressureDeltaBps, "effectivePressureDeltaBps");
     this.lifecycleReason = Objects.requireNonNull(lifecycleReason, "lifecycleReason");
-    if (kind == KindV1.PUBLIC_SIGNAL) {
-      if (!marketId.isPresent()
-          || !signalKind.isPresent()
-          || !effectivePressureDeltaBps.isPresent()
-          || lifecycleReason.isPresent()) {
-        throw new IllegalArgumentException("public signal archive entry fields do not close");
-      }
-    } else if (marketId.isPresent()
-        || signalKind.isPresent()
-        || effectivePressureDeltaBps.isPresent()
-        || !lifecycleReason.isPresent()) {
-      throw new IllegalArgumentException("lifecycle archive entry fields do not close");
-    }
   }
 
-  /** 从公开市场信号冻结一条公司历史新闻。 */
-  public static CompanyNewsArchiveEntryV1 fromSignal(
-      String companyId, PublicMarketSignalV1 signal, long observedDay, long observedTick) {
-    Objects.requireNonNull(signal, "signal");
-    if (observedDay < signal.sourceDay() || observedTick < 0L) {
-      throw new IllegalArgumentException("signal observation precedes its source day");
-    }
-    long eventTick = observedDay == signal.sourceDay() ? observedTick : 0L;
-    return new CompanyNewsArchiveEntryV1(
-        companyId,
-        Optional.of(signal.marketId()),
-        signal.sourceDay(),
-        eventTick,
-        KindV1.PUBLIC_SIGNAL,
-        signal.sourceId(),
-        signal.sourceHash(),
-        Optional.of(signal.kind()),
-        OptionalLong.of(signal.effectivePressureDeltaBps().minorUnits()),
-        Optional.<CompanyLifecycleReasonCodeV1>empty());
-  }
-
-  /** 从已提交公司生命周期事件冻结一条历史新闻。 */
-  public static CompanyNewsArchiveEntryV1 fromLifecycleEvent(CompanyLifecycleEventV1 event) {
-    Objects.requireNonNull(event, "event");
-    return new CompanyNewsArchiveEntryV1(
-        event.companyId(),
-        Optional.<String>empty(),
-        event.gameDay(),
-        0L,
-        KindV1.LIFECYCLE_EVENT,
-        event.eventId(),
-        event.eventHash(),
-        Optional.<PublicMarketSignalKindV1>empty(),
-        OptionalLong.empty(),
-        Optional.of(event.reasonCode()));
-  }
-
-  /** 从规范 codec 字段恢复一条已校验档案事实。 */
+  /** 通过 ABI153 校验原始字段并映射 Rust 返回的规范条目。 */
   public static CompanyNewsArchiveEntryV1 restore(
       String companyId,
       Optional<String> marketId,
@@ -125,7 +73,71 @@ public final class CompanyNewsArchiveEntryV1 {
       Optional<PublicMarketSignalKindV1> signalKind,
       OptionalLong effectivePressureDeltaBps,
       Optional<CompanyLifecycleReasonCodeV1> lifecycleReason) {
+    SxbOp153ProjectCompanyNewsArchiveRequestV1T request =
+        CompanyNewsArchiveProtocolV1.request(CompanyNewsArchiveProtocolV1.PROJECT_ENTRY);
+    request.setEntries(
+        new SxbCompanyNewsArchiveEntryRequestV1T[] {
+          CompanyNewsArchiveProtocolV1.candidate(
+              companyId,
+              marketId,
+              gameDay,
+              tick,
+              kind,
+              sourceId,
+              sourceHash,
+              signalKind,
+              effectivePressureDeltaBps,
+              lifecycleReason)
+        });
+    SxbOp153ProjectCompanyNewsArchiveResultV1T result =
+        CompanyNewsArchiveProtocolV1.invoke(request);
+    SxbCompanyNewsArchiveEntryResponseV1T[] entries = result.getEntries();
+    if (entries == null || entries.length != 1) {
+      throw new IllegalStateException("company news archive entry projection is incomplete");
+    }
+    return fromWire(entries[0]);
+  }
+
+  /** 将 ABI122 host snapshot 的 Rust 规范化条目映射为不可变 DTO。 */
+  public static CompanyNewsArchiveEntryV1 fromHostSnapshotEntry(
+      SxbHostSnapshotHostCompanyNewsEntryViewV1T value) {
+    Objects.requireNonNull(value, "value");
     return new CompanyNewsArchiveEntryV1(
+        Objects.requireNonNull(value.getEntryId(), "entryId"),
+        Objects.requireNonNull(value.getCompanyId(), "companyId"),
+        optionalText(value.getMarketId()),
+        value.getGameDay(),
+        value.getTick(),
+        parseKind(value.getKind()),
+        Objects.requireNonNull(value.getSourceId(), "sourceId"),
+        Objects.requireNonNull(value.getSourceHash(), "sourceHash"),
+        optionalSignalKind(value.getSignalKind()),
+        value.getHasEffectivePressureDeltaBps()
+            ? OptionalLong.of(value.getEffectivePressureDeltaBps())
+            : OptionalLong.empty(),
+        optionalLifecycleReason(value.getLifecycleReason()));
+  }
+
+  static CompanyNewsArchiveEntryV1 fromWire(SxbCompanyNewsArchiveEntryResponseV1T value) {
+    Objects.requireNonNull(value, "value");
+    return new CompanyNewsArchiveEntryV1(
+        Objects.requireNonNull(value.getEntryId(), "entryId"),
+        Objects.requireNonNull(value.getCompanyId(), "companyId"),
+        optionalText(value.getMarketId()),
+        value.getGameDay(),
+        value.getTick(),
+        parseKind(value.getKind()),
+        Objects.requireNonNull(value.getSourceId(), "sourceId"),
+        Objects.requireNonNull(value.getSourceHash(), "sourceHash"),
+        optionalSignalKind(value.getSignalKind()),
+        value.getHasEffectivePressureDeltaBps()
+            ? OptionalLong.of(value.getEffectivePressureDeltaBps())
+            : OptionalLong.empty(),
+        optionalLifecycleReason(value.getLifecycleReason()));
+  }
+
+  SxbCompanyNewsArchiveEntryRequestV1T encodeCandidate() {
+    return CompanyNewsArchiveProtocolV1.candidate(
         companyId,
         marketId,
         gameDay,
@@ -139,7 +151,7 @@ public final class CompanyNewsArchiveEntryV1 {
   }
 
   public String entryId() {
-    return companyId + ":" + kind.name() + ":" + sourceHash;
+    return entryId;
   }
 
   public String companyId() {
@@ -191,10 +203,11 @@ public final class CompanyNewsArchiveEntryV1 {
       return false;
     }
     CompanyNewsArchiveEntryV1 that = (CompanyNewsArchiveEntryV1) other;
-    return gameDay == that.gameDay
-        && tick == that.tick
+    return entryId.equals(that.entryId)
         && companyId.equals(that.companyId)
         && marketId.equals(that.marketId)
+        && gameDay == that.gameDay
+        && tick == that.tick
         && kind == that.kind
         && sourceId.equals(that.sourceId)
         && sourceHash.equals(that.sourceHash)
@@ -206,6 +219,7 @@ public final class CompanyNewsArchiveEntryV1 {
   @Override
   public int hashCode() {
     return Objects.hash(
+        entryId,
         companyId,
         marketId,
         gameDay,
@@ -218,24 +232,40 @@ public final class CompanyNewsArchiveEntryV1 {
         lifecycleReason);
   }
 
-  private static Optional<String> requireOptionalStableId(Optional<String> value, String field) {
-    Optional<String> checked = Objects.requireNonNull(value, field);
-    return checked.isPresent() ? Optional.of(requireStableId(checked.get(), field)) : checked;
+  private static Optional<String> optionalText(String value) {
+    return value == null || value.isEmpty() ? Optional.empty() : Optional.of(value);
   }
 
-  private static String requireStableId(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!STABLE_ID.matcher(value).matches()) {
-      throw new IllegalArgumentException(field + " must be a stable ASCII identifier");
+  private static KindV1 parseKind(String value) {
+    try {
+      return KindV1.valueOf(Objects.requireNonNull(value, "kind"));
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException(
+          "company news archive entry kind is invalid: " + value, failure);
     }
-    return value;
   }
 
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!SHA256.matcher(value).matches()) {
-      throw new IllegalArgumentException(field + " must be lower-case SHA-256");
+  private static Optional<PublicMarketSignalKindV1> optionalSignalKind(String value) {
+    if (value == null || value.isEmpty()) {
+      return Optional.empty();
     }
-    return value;
+    try {
+      return Optional.of(PublicMarketSignalKindV1.valueOf(value));
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException(
+          "company news archive signal kind is invalid: " + value, failure);
+    }
+  }
+
+  private static Optional<CompanyLifecycleReasonCodeV1> optionalLifecycleReason(String value) {
+    if (value == null || value.isEmpty()) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(CompanyLifecycleReasonCodeV1.valueOf(value));
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException(
+          "company news archive lifecycle reason is invalid: " + value, failure);
+    }
   }
 }

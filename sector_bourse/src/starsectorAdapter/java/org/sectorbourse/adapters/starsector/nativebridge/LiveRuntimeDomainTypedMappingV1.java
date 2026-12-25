@@ -71,7 +71,6 @@ import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.CircuitBreakerEvidenceV1;
 import org.sectorbourse.contracts.risk.CircuitBreakerModeV1;
@@ -3095,7 +3094,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
         new ArrayList<CompanyNewsArchiveEntryV1>(value.getNewsEntries().length);
     for (sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T newsValue :
         value.getNewsEntries()) {
-      news.add(typedCompanyNewsEntry(newsValue));
+      news.add(CompanyNewsArchiveEntryV1.fromHostSnapshotEntry(newsValue));
     }
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger =
         value.getIndustryDisruption() == null
@@ -3105,7 +3104,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
         Collections.unmodifiableList(states),
         Collections.unmodifiableMap(byInstrument),
         value.getBound()
-            ? Optional.of(new CompanyNewsArchiveSnapshotV1(news))
+            ? Optional.of(
+                CompanyNewsArchiveSnapshotV1.fromHostSnapshot(news, value.getNewsStateHash()))
             : Optional.<CompanyNewsArchiveSnapshotV1>empty(),
         ledger);
   }
@@ -3248,38 +3248,6 @@ final class LiveRuntimeDomainTypedMappingV1 {
             blockers,
             requireTypedText(value.getPolicyHash(), "policyHash"));
     return new ParsedCompanyState(requireTypedText(value.getInstrumentId(), "instrumentId"), state);
-  }
-
-  static CompanyNewsArchiveEntryV1 typedCompanyNewsEntry(
-      sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T value) {
-    if (value == null) {
-      throw envelopeFailure("host runtime company news entry is missing");
-    }
-    String signalKind = nullableTypedNonBlank(value.getSignalKind(), "signalKind");
-    String lifecycleReason = nullableTypedNonBlank(value.getLifecycleReason(), "lifecycleReason");
-    PublicMarketSignalKindV1 kind =
-        signalKind == null ? null : PublicMarketSignalKindV1.valueOf(signalKind);
-    org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1 reason =
-        lifecycleReason == null
-            ? null
-            : org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1.valueOf(
-                lifecycleReason);
-    OptionalLong pressure =
-        value.getHasEffectivePressureDeltaBps()
-            ? OptionalLong.of(value.getEffectivePressureDeltaBps())
-            : OptionalLong.empty();
-    return CompanyNewsArchiveEntryV1.restore(
-        requireTypedText(value.getCompanyId(), "companyId"),
-        Optional.ofNullable(nullableTypedNonBlank(value.getMarketId(), "marketId")),
-        requireTypedNonNegative(value.getGameDay(), "gameDay"),
-        requireTypedNonNegative(value.getTick(), "tick"),
-        CompanyNewsArchiveEntryV1.KindV1.valueOf(
-            requireTypedText(value.getKind(), "company news kind")),
-        requireTypedText(value.getSourceId(), "sourceId"),
-        requireTypedText(value.getSourceHash(), "sourceHash"),
-        Optional.ofNullable(kind),
-        pressure,
-        Optional.ofNullable(reason));
   }
 
   static IndustryDisruptionLedgerSnapshotV1 typedIndustryDisruptionLedger(

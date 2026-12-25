@@ -3,6 +3,7 @@
 //! 职责：把不可变市场观察、活跃公开信号和公司历史档案筛选、去重、排序为稳定只读行。
 //! 边界：不读取游戏 API、不生成模板新闻、不执行 UI 控件动作，也不修改信号或档案。
 
+use crate::company_news_archive::validate_company_news_archive_entry_identity;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -218,6 +219,41 @@ pub fn project_company_news_feed(
     }
     validate_signals(signals)?;
     validate_archive(archive.unwrap_or(&[]))?;
+    project_validated_company_news_feed(markets, signals, game_day, archive)
+}
+
+/// 投影指定公司的公开资讯流，并在 Rust 内按公司筛选和校验完整档案输入。
+pub fn project_company_news_feed_for_company(
+    markets: &[CompanyNewsMarketInputV1],
+    signals: &[CompanyNewsSignalInputV1],
+    game_day: i64,
+    company_id: &str,
+    archive: &[CompanyNewsArchiveInputV1],
+) -> Result<Vec<CompanyNewsFeedRowV1>, CompanyNewsProjectionErrorV1> {
+    if game_day < 0 {
+        return Err(CompanyNewsProjectionErrorV1::InvalidDay);
+    }
+    validate_signals(signals)?;
+    validate_archive(archive)?;
+    let company_entries = archive
+        .iter()
+        .filter(|entry| entry.company_id == company_id)
+        .cloned()
+        .collect::<Vec<_>>();
+    project_validated_company_news_feed(
+        markets,
+        signals,
+        game_day,
+        Some(company_entries.as_slice()),
+    )
+}
+
+fn project_validated_company_news_feed(
+    markets: &[CompanyNewsMarketInputV1],
+    signals: &[CompanyNewsSignalInputV1],
+    game_day: i64,
+    archive: Option<&[CompanyNewsArchiveInputV1]>,
+) -> Result<Vec<CompanyNewsFeedRowV1>, CompanyNewsProjectionErrorV1> {
     let conditions =
         project_company_condition_news_rows(markets, signals, game_day, true, usize::MAX)?;
     let mut rows = conditions
@@ -427,6 +463,13 @@ fn validate_archive(
         {
             return Err(CompanyNewsProjectionErrorV1::InvalidArchive);
         }
+        validate_company_news_archive_entry_identity(
+            &entry.entry_id,
+            &entry.company_id,
+            &entry.kind,
+            &entry.source_hash,
+        )
+        .map_err(|_| CompanyNewsProjectionErrorV1::InvalidArchive)?;
         match entry.kind.as_str() {
             "PUBLIC_SIGNAL" => {
                 if entry.signal_kind.as_deref().unwrap_or("").trim().is_empty()
@@ -578,7 +621,8 @@ const ECONOMIC_DAYS_MAX: i64 = 30;
 #[cfg(test)]
 mod tests {
     use super::{
-        project_company_condition_news_rows, project_company_news_feed, CompanyNewsArchiveInputV1,
+        project_company_condition_news_rows, project_company_news_feed,
+        project_company_news_feed_for_company, CompanyNewsArchiveInputV1,
         CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1, CompanyNewsMarketInputV1,
         CompanyNewsSignalInputV1,
     };
@@ -748,7 +792,11 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].kind.as_str(), "CURRENT_CONDITION");
         assert_eq!(rows[1].kind.as_str(), "ARCHIVED_SIGNAL");
-        assert_eq!(rows[1].archive_entry_id.as_deref(), Some("resolved"));
+        let expected_id = format!("company-a:PUBLIC_SIGNAL:{:064x}", 2);
+        assert_eq!(
+            rows[1].archive_entry_id.as_deref(),
+            Some(expected_id.as_str())
+        );
     }
 
     #[test]
@@ -817,6 +865,45 @@ mod tests {
             .any(|row| row.kind.as_str() == "LIFECYCLE_EVENT"));
     }
 
+    #[test]
+    fn filters_complete_archive_by_requested_company_in_rust() {
+        let company_a = archive(
+            "a",
+            "PUBLIC_SIGNAL",
+            Some("MARKET_STRESS"),
+            Some("market-a"),
+            None,
+            1,
+        );
+        let mut company_b = archive(
+            "b",
+            "PUBLIC_SIGNAL",
+            Some("MARKET_STRESS"),
+            Some("market-a"),
+            None,
+            2,
+        );
+        company_b.company_id = "company-b".to_owned();
+        company_b.entry_id = format!("company-b:PUBLIC_SIGNAL:{:064x}", 2);
+        let archive = vec![company_a.clone(), company_b.clone()];
+
+        let rows_a = project_company_news_feed_for_company(&[], &[], 40, "company-a", &archive)
+            .expect("company a feed");
+        assert_eq!(rows_a.len(), 1);
+        assert_eq!(
+            rows_a[0].archive_entry_id.as_deref(),
+            Some(company_a.entry_id.as_str())
+        );
+
+        let rows_b = project_company_news_feed_for_company(&[], &[], 40, "company-b", &archive)
+            .expect("company b feed");
+        assert_eq!(rows_b.len(), 1);
+        assert_eq!(
+            rows_b[0].archive_entry_id.as_deref(),
+            Some(company_b.entry_id.as_str())
+        );
+    }
+
     fn signal(
         source_id: &str,
         source_day: i64,
@@ -833,19 +920,20 @@ mod tests {
     }
 
     fn archive(
-        entry_id: &str,
+        _entry_id: &str,
         kind: &str,
         signal_kind: Option<&str>,
         market_id: Option<&str>,
         lifecycle_reason: Option<&str>,
         hash_seed: u8,
     ) -> CompanyNewsArchiveInputV1 {
+        let source_hash = format!("{:064x}", hash_seed);
         CompanyNewsArchiveInputV1 {
-            entry_id: entry_id.to_owned(),
+            entry_id: format!("company-a:{kind}:{source_hash}"),
             company_id: "company-a".to_owned(),
             game_day: 40,
             kind: kind.to_owned(),
-            source_hash: format!("{:064x}", hash_seed),
+            source_hash,
             signal_kind: signal_kind.map(str::to_owned),
             market_id: market_id.map(str::to_owned),
             lifecycle_reason: lifecycle_reason.map(str::to_owned),

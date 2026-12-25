@@ -16,10 +16,9 @@
 
 use crate::json::{parse_object, JsonObject, JsonValue};
 use crate::legacy_json::{required_array, required_bool, required_i64, required_string};
-use std::cmp::Ordering;
 use sxb_application::{
     decode_opening_journal, decode_wallet_journal, encode_opening_journal, encode_wallet_journal,
-    CompanyCatalogBindingV1,
+    CompanyCatalogBindingV1, CompanyNewsArchiveEntryV1, CompanyNewsArchiveSnapshotV1,
 };
 
 const ARCHIVE_KEYS: &[&str] = &["entries", "state_hash"];
@@ -71,49 +70,6 @@ const CAMPAIGN_KEYS: &[&str] = &[
     "maximum_market_cap_credits",
     "valuation_policy_hash",
     "configuration_hash",
-];
-const COMPANY_NEWS_KINDS: &[&str] = &["PUBLIC_SIGNAL", "LIFECYCLE_EVENT"];
-const SIGNAL_KINDS: &[&str] = &[
-    "MARKET_STRESS",
-    "MARKET_RECOVERY",
-    "INDUSTRY_DISRUPTION",
-    "INDUSTRY_ONLINE",
-    "INDUSTRY_UPGRADED",
-    "INDUSTRY_OFFLINE",
-    "COMMODITY_DEFICIT",
-    "COMMODITY_EXCESS",
-    "CAMPAIGN_EVENT",
-    "FACTION_HOSTILITY",
-    "COLONY_ESTABLISHED",
-    "COLONY_LOST",
-    "MARKET_UPGRADED",
-    "MARKET_DOWNGRADED",
-    "STATION_ADDED",
-    "STATION_REMOVED",
-    "GATEWAY_OPENED",
-    "TERRAFORMING_COMPLETED",
-];
-const LIFECYCLE_REASONS: &[&str] = &[
-    "COMPANY_REGISTERED",
-    "COMPANY_LISTED",
-    "OBSERVATION_UPDATED",
-    "QUALITY_DEGRADED",
-    "HISTORY_ADVANCED",
-    "OWNERSHIP_REVIEW_STARTED",
-    "OWNERSHIP_REVIEW_RESOLVED",
-    "MARKET_MISSING_CANDIDATE",
-    "MARKET_TOMBSTONE_CONFIRMED",
-    "MARKET_REBIRTH_CANDIDATE",
-    "MARKET_REBIRTH_CONFIRMED",
-    "MARKET_REPLACED",
-    "ENVIRONMENT_RESET",
-    "INSTRUMENT_SUSPENDED",
-    "DELIST_REVIEW_STARTED",
-    "INSTRUMENT_SETTLED",
-    "POLICY_CHANGED",
-    "SETTLED_MARKET_IGNORED",
-    "IDEMPOTENCY_CONFLICT",
-    "INVALID_OBSERVATION",
 ];
 const SECTOR_ROLES: &[&str] = &[
     "PRODUCTIVE",
@@ -380,79 +336,44 @@ fn decode_archive(value: &JsonValue) -> Result<JournalArchiveSummary, String> {
         .ok_or_else(|| "company_news_archive must be an object".to_owned())?;
     crate::legacy_json::exact_keys(object, ARCHIVE_KEYS)?;
     let entries = required_array(object, "entries")?;
-    let mut previous: Option<ArchiveSortKey> = None;
-    let mut previous_identity: Option<String> = None;
+    let mut decoded_entries = Vec::with_capacity(entries.len());
     for entry in entries {
         let item = entry
             .as_object()
             .ok_or_else(|| "company news archive entry must be an object".to_owned())?;
         crate::legacy_json::exact_keys(item, ARCHIVE_ENTRY_KEYS)?;
-        let company_id = required_string(item, "company_id")?;
-        validate_optional_string(item, "market_id")?;
+        let company_id = required_string(item, "company_id")?.to_owned();
+        let market_id = optional_string(item, "market_id")?;
         let game_day = non_negative(required_i64(item, "game_day")?, "archive game_day")?;
         let tick = non_negative(required_i64(item, "tick")?, "archive tick")?;
         let kind = required_string(item, "kind")?;
-        if !COMPANY_NEWS_KINDS.contains(&kind) {
-            return Err(format!("unknown company news archive kind {kind}"));
-        }
-        let source_id = required_string(item, "source_id")?;
-        let source_hash = required_string(item, "source_hash")?;
-        if !crate::encoding::is_raw_sha256(source_hash) {
-            return Err("archive source_hash must be 64 lower-case hex".to_owned());
-        }
-        let _ = validate_optional_enum(item, "signal_kind", SIGNAL_KINDS)?;
-        validate_optional_i64(item, "effective_pressure_delta_bps")?;
-        let _ = validate_optional_enum(item, "lifecycle_reason", LIFECYCLE_REASONS)?;
-        let identity = format!("{company_id}:{kind}:{source_hash}");
-        if previous_identity.as_deref() == Some(identity.as_str()) {
-            return Err("archive contains duplicate entry identity".to_owned());
-        }
-        previous_identity = Some(identity);
-        let key = ArchiveSortKey {
-            company_id: company_id.to_owned(),
-            game_day,
-            tick,
-            kind_ordinal: company_news_kind_ordinal(kind)?,
-            source_hash: source_hash.to_owned(),
-            source_id: source_id.to_owned(),
-        };
-        if let Some(previous) = &previous {
-            if compare_archive_key(previous, &key) != Ordering::Less {
-                return Err("archive entries are not strictly sorted".to_owned());
-            }
-        }
-        previous = Some(key);
+        let source_id = required_string(item, "source_id")?.to_owned();
+        let source_hash = required_string(item, "source_hash")?.to_owned();
+        let signal_kind = optional_string(item, "signal_kind")?;
+        let pressure = validate_optional_i64(item, "effective_pressure_delta_bps")?;
+        let lifecycle_reason = optional_string(item, "lifecycle_reason")?;
+        decoded_entries.push(
+            CompanyNewsArchiveEntryV1::new(
+                company_id,
+                market_id,
+                game_day,
+                tick,
+                kind,
+                source_id,
+                source_hash,
+                signal_kind,
+                pressure,
+                lifecycle_reason,
+            )
+            .map_err(|error| error.to_string())?,
+        );
     }
+    let snapshot = CompanyNewsArchiveSnapshotV1::from_ordered(decoded_entries)
+        .map_err(|error| error.to_string())?;
     Ok(JournalArchiveSummary {
-        entry_count: entries.len(),
+        entry_count: snapshot.entries().len(),
         state_hash: required_string(object, "state_hash")?.to_owned(),
     })
-}
-
-struct ArchiveSortKey {
-    company_id: String,
-    game_day: i64,
-    tick: i64,
-    kind_ordinal: usize,
-    source_hash: String,
-    source_id: String,
-}
-
-fn compare_archive_key(left: &ArchiveSortKey, right: &ArchiveSortKey) -> Ordering {
-    left.company_id
-        .cmp(&right.company_id)
-        .then_with(|| right.game_day.cmp(&left.game_day))
-        .then_with(|| right.tick.cmp(&left.tick))
-        .then_with(|| left.kind_ordinal.cmp(&right.kind_ordinal))
-        .then_with(|| left.source_hash.cmp(&right.source_hash))
-        .then_with(|| left.source_id.cmp(&right.source_id))
-}
-
-fn company_news_kind_ordinal(value: &str) -> Result<usize, String> {
-    COMPANY_NEWS_KINDS
-        .iter()
-        .position(|candidate| *candidate == value)
-        .ok_or_else(|| format!("unknown company news kind {value}"))
 }
 
 fn decode_disruption_ledger(value: &JsonValue) -> Result<JournalDisruptionSummary, String> {
@@ -583,25 +504,11 @@ fn ordered_enum_array(object: &JsonObject, key: &str, allowed: &[&str]) -> Resul
     Ok(values.len())
 }
 
-fn validate_optional_string(object: &JsonObject, key: &str) -> Result<(), String> {
-    match object.get(key) {
-        Some(JsonValue::Null) | Some(JsonValue::String(_)) => Ok(()),
-        Some(_) => Err(format!("{key} must be null or a string")),
-        None => Err(format!("{key} is missing")),
-    }
-}
-
-fn validate_optional_enum(
-    object: &JsonObject,
-    key: &str,
-    allowed: &[&str],
-) -> Result<Option<String>, String> {
+fn optional_string(object: &JsonObject, key: &str) -> Result<Option<String>, String> {
     match object.get(key) {
         Some(JsonValue::Null) => Ok(None),
-        Some(JsonValue::String(value)) if allowed.contains(&value.as_str()) => {
-            Ok(Some(value.clone()))
-        }
-        Some(JsonValue::String(value)) => Err(format!("{key} contains unknown enum {value}")),
+        Some(JsonValue::String(value)) if value.is_empty() => Ok(None),
+        Some(JsonValue::String(value)) => Ok(Some(value.clone())),
         Some(_) => Err(format!("{key} must be null or a string")),
         None => Err(format!("{key} is missing")),
     }

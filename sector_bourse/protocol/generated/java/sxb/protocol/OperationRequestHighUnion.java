@@ -64,6 +64,7 @@ public class OperationRequestHighUnion {
   public sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T asSxbOp150ProjectSessionPresenterRequestV1() { return (sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T) value; }
   public sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T asSxbOp151ProjectRuntimeDayEndRequestV1() { return (sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T) value; }
   public sxb.protocol.SxbOp152ProjectWalletObservationRequestV1T asSxbOp152ProjectWalletObservationRequestV1() { return (sxb.protocol.SxbOp152ProjectWalletObservationRequestV1T) value; }
+  public sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1T asSxbOp153ProjectCompanyNewsArchiveRequestV1() { return (sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationRequestHighUnion _o) {
     switch (_o.type) {
@@ -110,6 +111,7 @@ public class OperationRequestHighUnion {
       case OperationRequestHigh.SxbOp150ProjectSessionPresenterRequestV1: return sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1.pack(builder, _o.asSxbOp150ProjectSessionPresenterRequestV1());
       case OperationRequestHigh.SxbOp151ProjectRuntimeDayEndRequestV1: return sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1.pack(builder, _o.asSxbOp151ProjectRuntimeDayEndRequestV1());
       case OperationRequestHigh.SxbOp152ProjectWalletObservationRequestV1: return sxb.protocol.SxbOp152ProjectWalletObservationRequestV1.pack(builder, _o.asSxbOp152ProjectWalletObservationRequestV1());
+      case OperationRequestHigh.SxbOp153ProjectCompanyNewsArchiveRequestV1: return sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1.pack(builder, _o.asSxbOp153ProjectCompanyNewsArchiveRequestV1());
       default: return 0;
     }
   }

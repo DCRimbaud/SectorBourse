@@ -13,10 +13,10 @@ use super::{fence, host_view, run_handle, LiveFailure, Observation};
 use super::{guarded, parse_request, LiveHandleResponse};
 use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use sxb_application::{
-    LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, LiveMarketViewV1,
-    MAX_PRICE_HISTORY_READ_SAMPLES,
+    CompanyNewsArchiveEntryV1, CompanyNewsArchiveSnapshotV1, LiveMarketPriceHistoryV1,
+    LiveMarketPriceSampleV1, LiveMarketViewV1, MAX_PRICE_HISTORY_READ_SAMPLES,
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
@@ -103,6 +103,7 @@ pub(super) struct HostCompaniesView {
     pub(super) states: Vec<HostCompanyLifecycleStateView>,
     pub(super) news_entries: Vec<HostCompanyNewsEntryView>,
     pub(super) industry_disruption: Option<HostIndustryDisruptionLedgerView>,
+    pub(super) news_state_hash: String,
 }
 
 #[derive(Serialize)]
@@ -715,6 +716,7 @@ fn company_projection(
             states: Vec::new(),
             news_entries: Vec::new(),
             industry_disruption: None,
+            news_state_hash: String::new(),
         });
     };
     if !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
@@ -737,7 +739,7 @@ fn company_projection(
             )
         })
         .collect::<Vec<_>>();
-    let news_entries = company_news_entries(lifecycle, observation)?;
+    let (news_entries, news_state_hash) = company_news_entries(lifecycle, observation)?;
     let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
         None
     } else {
@@ -750,48 +752,82 @@ fn company_projection(
         states,
         news_entries,
         industry_disruption,
+        news_state_hash,
     })
 }
 
 fn company_news_entries(
     lifecycle: &CompanyLifecycleSnapshotV1,
     observation: &Observation,
-) -> Result<Vec<HostCompanyNewsEntryView>, LiveFailure> {
-    let mut entries = lifecycle
+) -> Result<(Vec<HostCompanyNewsEntryView>, String), LiveFailure> {
+    let entries = lifecycle
         .events()
         .iter()
-        .map(|event| HostCompanyNewsEntryView {
-            company_id: event.company_id().to_owned(),
-            market_id: None,
-            game_day: event.game_day(),
-            tick: 0,
-            kind: "LIFECYCLE_EVENT",
-            source_id: event.event_id().to_owned(),
-            source_hash: event.event_hash().to_owned(),
-            signal_kind: None,
-            effective_pressure_delta_bps: None,
-            lifecycle_reason: Some(event.reason_code().persisted_name()),
+        .map(|event| {
+            let game_day = i64::try_from(event.game_day()).map_err(|_| {
+                snapshot_failure(
+                    observation,
+                    "company lifecycle event day exceeds signed range",
+                )
+            })?;
+            CompanyNewsArchiveEntryV1::new(
+                event.company_id().to_owned(),
+                None,
+                game_day,
+                0,
+                "LIFECYCLE_EVENT",
+                event.event_id().to_owned(),
+                event.event_hash().to_owned(),
+                None,
+                None,
+                Some(event.reason_code().persisted_name().to_owned()),
+            )
+            .map_err(|error| {
+                snapshot_failure(
+                    observation,
+                    format!("company news archive entry is invalid: {error}"),
+                )
+            })
         })
-        .collect::<Vec<_>>();
-    entries.sort_by(|left, right| {
-        left.company_id
-            .cmp(&right.company_id)
-            .then_with(|| right.game_day.cmp(&left.game_day))
-            .then_with(|| right.tick.cmp(&left.tick))
-            .then_with(|| left.source_hash.cmp(&right.source_hash))
-            .then_with(|| left.source_id.cmp(&right.source_id))
-    });
-    let mut ids = BTreeSet::new();
-    for entry in &entries {
-        let id = format!("{}:{}:{}", entry.company_id, entry.kind, entry.source_hash);
-        if !ids.insert(id) {
-            return Err(snapshot_failure(
-                observation,
-                "company news projection contains duplicate entry identities",
-            ));
-        }
-    }
-    Ok(entries)
+        .collect::<Result<Vec<_>, _>>()?;
+    let snapshot = CompanyNewsArchiveSnapshotV1::new(entries).map_err(|error| {
+        snapshot_failure(
+            observation,
+            format!("company news archive projection is invalid: {error}"),
+        )
+    })?;
+    let entries = snapshot
+        .entries()
+        .iter()
+        .map(|entry| {
+            let game_day = u64::try_from(entry.game_day()).map_err(|_| {
+                snapshot_failure(
+                    observation,
+                    "company news archive day exceeds unsigned range",
+                )
+            })?;
+            let tick = u64::try_from(entry.tick()).map_err(|_| {
+                snapshot_failure(
+                    observation,
+                    "company news archive tick exceeds unsigned range",
+                )
+            })?;
+            Ok(HostCompanyNewsEntryView {
+                entry_id: entry.entry_id().to_owned(),
+                company_id: entry.company_id().to_owned(),
+                market_id: entry.market_id().map(str::to_owned),
+                game_day,
+                tick,
+                kind: entry.kind().as_str().to_owned(),
+                source_id: entry.source_id().to_owned(),
+                source_hash: entry.source_hash().to_owned(),
+                signal_kind: entry.signal_kind().map(str::to_owned),
+                effective_pressure_delta_bps: entry.effective_pressure_delta_bps(),
+                lifecycle_reason: entry.lifecycle_reason().map(str::to_owned),
+            })
+        })
+        .collect::<Result<Vec<_>, LiveFailure>>()?;
+    Ok((entries, snapshot.state_hash().to_owned()))
 }
 
 #[derive(Serialize)]
@@ -1192,16 +1228,17 @@ impl HostCompanyMarketObservationView {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct HostCompanyNewsEntryView {
+    entry_id: String,
     company_id: String,
     market_id: Option<String>,
     game_day: u64,
     tick: u64,
-    kind: &'static str,
+    kind: String,
     source_id: String,
     source_hash: String,
-    signal_kind: Option<&'static str>,
+    signal_kind: Option<String>,
     effective_pressure_delta_bps: Option<i64>,
-    lifecycle_reason: Option<&'static str>,
+    lifecycle_reason: Option<String>,
 }
 
 #[derive(Serialize)]

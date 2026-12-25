@@ -51,6 +51,9 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
   public String lifecycleReason() { int o = __offset(24); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer lifecycleReasonAsByteBuffer() { return __vector_as_bytebuffer(24, 1); }
   public ByteBuffer lifecycleReasonInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 24, 1); }
+  public String entryId() { int o = __offset(26); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer entryIdAsByteBuffer() { return __vector_as_bytebuffer(26, 1); }
+  public ByteBuffer entryIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 26, 1); }
 
   public static int createSxbHostSnapshotHostCompanyNewsEntryViewV1(FlatBufferBuilder builder,
       int companyIdOffset,
@@ -63,11 +66,13 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
       int signalKindOffset,
       boolean hasEffectivePressureDeltaBps,
       long effectivePressureDeltaBps,
-      int lifecycleReasonOffset) {
-    builder.startTable(11);
+      int lifecycleReasonOffset,
+      int entryIdOffset) {
+    builder.startTable(12);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addEffectivePressureDeltaBps(builder, effectivePressureDeltaBps);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addTick(builder, tick);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addGameDay(builder, gameDay);
+    SxbHostSnapshotHostCompanyNewsEntryViewV1.addEntryId(builder, entryIdOffset);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addLifecycleReason(builder, lifecycleReasonOffset);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addSignalKind(builder, signalKindOffset);
     SxbHostSnapshotHostCompanyNewsEntryViewV1.addSourceHash(builder, sourceHashOffset);
@@ -79,7 +84,7 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
     return SxbHostSnapshotHostCompanyNewsEntryViewV1.endSxbHostSnapshotHostCompanyNewsEntryViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostCompanyNewsEntryViewV1(FlatBufferBuilder builder) { builder.startTable(11); }
+  public static void startSxbHostSnapshotHostCompanyNewsEntryViewV1(FlatBufferBuilder builder) { builder.startTable(12); }
   public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(0, companyIdOffset, 0); }
   public static void addMarketId(FlatBufferBuilder builder, int marketIdOffset) { builder.addOffset(1, marketIdOffset, 0); }
   public static void addGameDay(FlatBufferBuilder builder, long gameDay) { builder.addLong(2, gameDay, 0L); }
@@ -91,6 +96,7 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
   public static void addHasEffectivePressureDeltaBps(FlatBufferBuilder builder, boolean hasEffectivePressureDeltaBps) { builder.addBoolean(8, hasEffectivePressureDeltaBps, false); }
   public static void addEffectivePressureDeltaBps(FlatBufferBuilder builder, long effectivePressureDeltaBps) { builder.addLong(9, effectivePressureDeltaBps, 0L); }
   public static void addLifecycleReason(FlatBufferBuilder builder, int lifecycleReasonOffset) { builder.addOffset(10, lifecycleReasonOffset, 0); }
+  public static void addEntryId(FlatBufferBuilder builder, int entryIdOffset) { builder.addOffset(11, entryIdOffset, 0); }
   public static int endSxbHostSnapshotHostCompanyNewsEntryViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -130,6 +136,8 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
     _o.setEffectivePressureDeltaBps(_oEffectivePressureDeltaBps);
     String _oLifecycleReason = lifecycleReason();
     _o.setLifecycleReason(_oLifecycleReason);
+    String _oEntryId = entryId();
+    _o.setEntryId(_oEntryId);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostCompanyNewsEntryViewV1T _o) {
     if (_o == null) return 0;
@@ -140,6 +148,7 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
     int _sourceHash = _o.getSourceHash() == null ? 0 : builder.createString(_o.getSourceHash());
     int _signalKind = _o.getSignalKind() == null ? 0 : builder.createString(_o.getSignalKind());
     int _lifecycleReason = _o.getLifecycleReason() == null ? 0 : builder.createString(_o.getLifecycleReason());
+    int _entryId = _o.getEntryId() == null ? 0 : builder.createString(_o.getEntryId());
     return createSxbHostSnapshotHostCompanyNewsEntryViewV1(
       builder,
       _companyId,
@@ -152,6 +161,7 @@ public final class SxbHostSnapshotHostCompanyNewsEntryViewV1 extends com.google.
       _signalKind,
       _o.getHasEffectivePressureDeltaBps(),
       _o.getEffectivePressureDeltaBps(),
-      _lifecycleReason);
+      _lifecycleReason,
+      _entryId);
   }
 }

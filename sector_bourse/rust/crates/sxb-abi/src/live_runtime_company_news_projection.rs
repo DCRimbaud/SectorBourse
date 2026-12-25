@@ -5,10 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 use sxb_application::{
-    project_company_condition_news_rows, project_company_news_feed, CompanyConditionNewsRowV1,
-    CompanyNewsArchiveInputV1, CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1,
-    CompanyNewsFeedRowV1, CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1,
-    CompanyNewsSignalInputV1,
+    project_company_condition_news_rows, project_company_news_feed,
+    project_company_news_feed_for_company, CompanyConditionNewsRowV1, CompanyNewsArchiveInputV1,
+    CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1, CompanyNewsFeedRowV1,
+    CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1, CompanyNewsSignalInputV1,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -208,28 +208,27 @@ pub(crate) fn project_condition_rows_json(source: &str) -> String {
 
 fn project_feed_typed(request: FeedRequest) -> FeedResult {
     let serialize_feed = |value: FeedResult| value;
-    if request.archive_entries.is_empty() && request.company_id.is_none() {
-        // 无历史模式合法；有归档但缺公司 ID 时才需要拒绝。
-    } else if request
-        .company_id
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .is_empty()
-    {
-        return serialize_feed(FeedResult::invalid(
-            CompanyNewsProjectionErrorV1::InvalidInput.diagnostic_code(),
-        ));
-    }
+    let company_id = match validate_company_scope(
+        request.company_id.as_deref(),
+        !request.archive_entries.is_empty(),
+    ) {
+        Ok(company_id) => company_id,
+        Err(error) => return serialize_feed(FeedResult::invalid(error.diagnostic_code())),
+    };
     let markets = market_inputs(request.markets);
     let signals = signal_inputs(request.signals);
     let archive = archive_inputs(request.archive_entries);
-    let history = if archive.is_empty() {
-        None
-    } else {
-        Some(archive.as_slice())
+    let projected = match company_id {
+        Some(company_id) => project_company_news_feed_for_company(
+            &markets,
+            &signals,
+            request.game_day,
+            company_id,
+            &archive,
+        ),
+        None => project_company_news_feed(&markets, &signals, request.game_day, None),
     };
-    match project_company_news_feed(&markets, &signals, request.game_day, history) {
+    match projected {
         Ok(rows) => serialize_feed(FeedResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
@@ -249,28 +248,27 @@ pub(crate) fn project_feed_json(source: &str) -> String {
         Ok(request) => request,
         Err(_) => return serialize_feed(FeedResult::invalid("SXB-COMPANY-NEWS-REQUEST")),
     };
-    if request.archive_entries.is_empty() && request.company_id.is_none() {
-        // 无历史模式合法；有归档但缺公司 ID 时才需要拒绝。
-    } else if request
-        .company_id
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .is_empty()
-    {
-        return serialize_feed(FeedResult::invalid(
-            CompanyNewsProjectionErrorV1::InvalidInput.diagnostic_code(),
-        ));
-    }
+    let company_id = match validate_company_scope(
+        request.company_id.as_deref(),
+        !request.archive_entries.is_empty(),
+    ) {
+        Ok(company_id) => company_id,
+        Err(error) => return serialize_feed(FeedResult::invalid(error.diagnostic_code())),
+    };
     let markets = market_inputs(request.markets);
     let signals = signal_inputs(request.signals);
     let archive = archive_inputs(request.archive_entries);
-    let history = if archive.is_empty() {
-        None
-    } else {
-        Some(archive.as_slice())
+    let projected = match company_id {
+        Some(company_id) => project_company_news_feed_for_company(
+            &markets,
+            &signals,
+            request.game_day,
+            company_id,
+            &archive,
+        ),
+        None => project_company_news_feed(&markets, &signals, request.game_day, None),
     };
-    match project_company_news_feed(&markets, &signals, request.game_day, history) {
+    match projected {
         Ok(rows) => serialize_feed(FeedResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
@@ -308,6 +306,18 @@ fn market_inputs(requests: Vec<MarketRequest>) -> Vec<CompanyNewsMarketInputV1> 
                 .collect(),
         })
         .collect()
+}
+
+fn validate_company_scope(
+    company_id: Option<&str>,
+    has_archive_entries: bool,
+) -> Result<Option<&str>, CompanyNewsProjectionErrorV1> {
+    match company_id {
+        Some(value) if value.trim().is_empty() => Err(CompanyNewsProjectionErrorV1::InvalidInput),
+        Some(value) => Ok(Some(value)),
+        None if has_archive_entries => Err(CompanyNewsProjectionErrorV1::InvalidInput),
+        None => Ok(None),
+    }
 }
 
 fn signal_inputs(requests: Vec<SignalRequest>) -> Vec<CompanyNewsSignalInputV1> {

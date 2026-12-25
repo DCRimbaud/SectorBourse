@@ -39,13 +39,18 @@ public final class SxbHostSnapshotHostCompaniesViewV1 extends com.google.flatbuf
   public sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1.Vector newsEntriesVector(sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1.Vector obj) { int o = __offset(8); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 industryDisruption() { return industryDisruption(new sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1()); }
   public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 industryDisruption(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1 obj) { int o = __offset(10); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public String newsStateHash() { int o = __offset(12); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer newsStateHashAsByteBuffer() { return __vector_as_bytebuffer(12, 1); }
+  public ByteBuffer newsStateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 12, 1); }
 
   public static int createSxbHostSnapshotHostCompaniesViewV1(FlatBufferBuilder builder,
       boolean bound,
       int statesOffset,
       int newsEntriesOffset,
-      int industryDisruptionOffset) {
-    builder.startTable(4);
+      int industryDisruptionOffset,
+      int newsStateHashOffset) {
+    builder.startTable(5);
+    SxbHostSnapshotHostCompaniesViewV1.addNewsStateHash(builder, newsStateHashOffset);
     SxbHostSnapshotHostCompaniesViewV1.addIndustryDisruption(builder, industryDisruptionOffset);
     SxbHostSnapshotHostCompaniesViewV1.addNewsEntries(builder, newsEntriesOffset);
     SxbHostSnapshotHostCompaniesViewV1.addStates(builder, statesOffset);
@@ -53,7 +58,7 @@ public final class SxbHostSnapshotHostCompaniesViewV1 extends com.google.flatbuf
     return SxbHostSnapshotHostCompaniesViewV1.endSxbHostSnapshotHostCompaniesViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostCompaniesViewV1(FlatBufferBuilder builder) { builder.startTable(4); }
+  public static void startSxbHostSnapshotHostCompaniesViewV1(FlatBufferBuilder builder) { builder.startTable(5); }
   public static void addBound(FlatBufferBuilder builder, boolean bound) { builder.addBoolean(0, bound, false); }
   public static void addStates(FlatBufferBuilder builder, int statesOffset) { builder.addOffset(1, statesOffset, 0); }
   public static int createStatesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
@@ -62,6 +67,7 @@ public final class SxbHostSnapshotHostCompaniesViewV1 extends com.google.flatbuf
   public static int createNewsEntriesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startNewsEntriesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static void addIndustryDisruption(FlatBufferBuilder builder, int industryDisruptionOffset) { builder.addOffset(3, industryDisruptionOffset, 0); }
+  public static void addNewsStateHash(FlatBufferBuilder builder, int newsStateHashOffset) { builder.addOffset(4, newsStateHashOffset, 0); }
   public static int endSxbHostSnapshotHostCompaniesViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -89,6 +95,8 @@ public final class SxbHostSnapshotHostCompaniesViewV1 extends com.google.flatbuf
     _o.setNewsEntries(_oNewsEntries);
     if (industryDisruption() != null) _o.setIndustryDisruption(industryDisruption().unpack());
     else _o.setIndustryDisruption(null);
+    String _oNewsStateHash = newsStateHash();
+    _o.setNewsStateHash(_oNewsStateHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostCompaniesViewV1T _o) {
     if (_o == null) return 0;
@@ -107,11 +115,13 @@ public final class SxbHostSnapshotHostCompaniesViewV1 extends com.google.flatbuf
       _newsEntries = createNewsEntriesVector(builder, __newsEntries);
     }
     int _industryDisruption = _o.getIndustryDisruption() == null ? 0 : sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1.pack(builder, _o.getIndustryDisruption());
+    int _newsStateHash = _o.getNewsStateHash() == null ? 0 : builder.createString(_o.getNewsStateHash());
     return createSxbHostSnapshotHostCompaniesViewV1(
       builder,
       _o.getBound(),
       _states,
       _newsEntries,
-      _industryDisruption);
+      _industryDisruption,
+      _newsStateHash);
   }
 }

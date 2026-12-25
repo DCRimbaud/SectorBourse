@@ -46,6 +46,7 @@ mod company_catalog_runtime_rekey;
 mod company_category;
 mod company_financial_projection;
 mod company_lifecycle_terminal_status;
+mod company_news_archive;
 mod company_news_projection;
 mod company_signal_balance;
 mod company_valuation_gap;
@@ -198,11 +199,17 @@ pub use company_lifecycle_terminal_status::{
     company_lifecycle_terminal_status, CompanyLifecycleTerminalStatusErrorV1,
     CompanyLifecycleTerminalStatusV1,
 };
+pub use company_news_archive::{
+    compare_company_news_archive_entries, validate_company_news_archive_entry_identity,
+    CompanyNewsArchiveEntryKindV1, CompanyNewsArchiveEntryV1, CompanyNewsArchiveErrorV1,
+    CompanyNewsArchivePageV1, CompanyNewsArchiveSnapshotV1,
+};
 pub use company_news_projection::{
-    project_company_condition_news_rows, project_company_news_feed, CompanyConditionNewsRowV1,
-    CompanyNewsArchiveInputV1, CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1,
-    CompanyNewsFeedRowV1, CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1,
-    CompanyNewsRowKindV1, CompanyNewsSignalInputV1,
+    project_company_condition_news_rows, project_company_news_feed,
+    project_company_news_feed_for_company, CompanyConditionNewsRowV1, CompanyNewsArchiveInputV1,
+    CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1, CompanyNewsFeedRowV1,
+    CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1, CompanyNewsRowKindV1,
+    CompanyNewsSignalInputV1,
 };
 pub use company_signal_balance::{
     company_signal_balance, CompanySignalBalanceErrorV1, CompanySignalBalanceV1,

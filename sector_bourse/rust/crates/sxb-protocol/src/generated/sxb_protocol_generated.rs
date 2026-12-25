@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 152;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 153;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 153] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 154] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1258,6 +1258,7 @@ pub mod sxb {
             LiveOperation::PROJECT_SESSION_PRESENTER,
             LiveOperation::PROJECT_RUNTIME_DAY_END,
             LiveOperation::PROJECT_WALLET_OBSERVATION,
+            LiveOperation::PROJECT_COMPANY_NEWS_ARCHIVE,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1419,9 +1420,10 @@ pub mod sxb {
             pub const PROJECT_SESSION_PRESENTER: Self = Self(150);
             pub const PROJECT_RUNTIME_DAY_END: Self = Self(151);
             pub const PROJECT_WALLET_OBSERVATION: Self = Self(152);
+            pub const PROJECT_COMPANY_NEWS_ARCHIVE: Self = Self(153);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 152;
+            pub const ENUM_MAX: u16 = 153;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1576,6 +1578,7 @@ pub mod sxb {
                 Self::PROJECT_SESSION_PRESENTER,
                 Self::PROJECT_RUNTIME_DAY_END,
                 Self::PROJECT_WALLET_OBSERVATION,
+                Self::PROJECT_COMPANY_NEWS_ARCHIVE,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1734,6 +1737,7 @@ pub mod sxb {
                     Self::PROJECT_SESSION_PRESENTER => Some("PROJECT_SESSION_PRESENTER"),
                     Self::PROJECT_RUNTIME_DAY_END => Some("PROJECT_RUNTIME_DAY_END"),
                     Self::PROJECT_WALLET_OBSERVATION => Some("PROJECT_WALLET_OBSERVATION"),
+                    Self::PROJECT_COMPANY_NEWS_ARCHIVE => Some("PROJECT_COMPANY_NEWS_ARCHIVE"),
                     _ => None,
                 }
             }
@@ -9669,11 +9673,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 43;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 44;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 44] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 45] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9718,6 +9722,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
+            OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9770,9 +9775,10 @@ pub mod sxb {
             pub const SxbOp150ProjectSessionPresenterRequestV1: Self = Self(41);
             pub const SxbOp151ProjectRuntimeDayEndRequestV1: Self = Self(42);
             pub const SxbOp152ProjectWalletObservationRequestV1: Self = Self(43);
+            pub const SxbOp153ProjectCompanyNewsArchiveRequestV1: Self = Self(44);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 43;
+            pub const ENUM_MAX: u8 = 44;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9818,6 +9824,7 @@ pub mod sxb {
                 Self::SxbOp150ProjectSessionPresenterRequestV1,
                 Self::SxbOp151ProjectRuntimeDayEndRequestV1,
                 Self::SxbOp152ProjectWalletObservationRequestV1,
+                Self::SxbOp153ProjectCompanyNewsArchiveRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9867,6 +9874,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterRequestV1 => Some("SxbOp150ProjectSessionPresenterRequestV1"),
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1 => Some("SxbOp151ProjectRuntimeDayEndRequestV1"),
                     Self::SxbOp152ProjectWalletObservationRequestV1 => Some("SxbOp152ProjectWalletObservationRequestV1"),
+                    Self::SxbOp153ProjectCompanyNewsArchiveRequestV1 => Some("SxbOp153ProjectCompanyNewsArchiveRequestV1"),
                     _ => None,
                 }
             }
@@ -9978,6 +9986,7 @@ pub mod sxb {
             SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterRequestV1T>),
             SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndRequestV1T>),
             SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationRequestV1T>),
+            SxbOp153ProjectCompanyNewsArchiveRequestV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10033,6 +10042,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterRequestV1(_) => OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(_) => OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
                     Self::SxbOp152ProjectWalletObservationRequestV1(_) => OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
+                    Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(_) => OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
                 }
             }
 
@@ -10082,6 +10092,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp152ProjectWalletObservationRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11115,6 +11126,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp152ProjectWalletObservationRequestV1T.
             pub fn as_sxb_op_152_project_wallet_observation_request_v1_mut(&mut self) -> Option<&mut SxbOp152ProjectWalletObservationRequestV1T> {
                 if let Self::SxbOp152ProjectWalletObservationRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp153ProjectCompanyNewsArchiveRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_153_project_company_news_archive_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveRequestV1T>> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp153ProjectCompanyNewsArchiveRequestV1T.
+            pub fn as_sxb_op_153_project_company_news_archive_request_v1(&self) -> Option<&SxbOp153ProjectCompanyNewsArchiveRequestV1T> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp153ProjectCompanyNewsArchiveRequestV1T.
+            pub fn as_sxb_op_153_project_company_news_archive_request_v1_mut(&mut self) -> Option<&mut SxbOp153ProjectCompanyNewsArchiveRequestV1T> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14654,11 +14689,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 43;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 44;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 44] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 45] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14703,6 +14738,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
+            OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14755,9 +14791,10 @@ pub mod sxb {
             pub const SxbOp150ProjectSessionPresenterResultV1: Self = Self(41);
             pub const SxbOp151ProjectRuntimeDayEndResultV1: Self = Self(42);
             pub const SxbOp152ProjectWalletObservationResultV1: Self = Self(43);
+            pub const SxbOp153ProjectCompanyNewsArchiveResultV1: Self = Self(44);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 43;
+            pub const ENUM_MAX: u8 = 44;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14803,6 +14840,7 @@ pub mod sxb {
                 Self::SxbOp150ProjectSessionPresenterResultV1,
                 Self::SxbOp151ProjectRuntimeDayEndResultV1,
                 Self::SxbOp152ProjectWalletObservationResultV1,
+                Self::SxbOp153ProjectCompanyNewsArchiveResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14852,6 +14890,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterResultV1 => Some("SxbOp150ProjectSessionPresenterResultV1"),
                     Self::SxbOp151ProjectRuntimeDayEndResultV1 => Some("SxbOp151ProjectRuntimeDayEndResultV1"),
                     Self::SxbOp152ProjectWalletObservationResultV1 => Some("SxbOp152ProjectWalletObservationResultV1"),
+                    Self::SxbOp153ProjectCompanyNewsArchiveResultV1 => Some("SxbOp153ProjectCompanyNewsArchiveResultV1"),
                     _ => None,
                 }
             }
@@ -14963,6 +15002,7 @@ pub mod sxb {
             SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterResultV1T>),
             SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndResultV1T>),
             SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationResultV1T>),
+            SxbOp153ProjectCompanyNewsArchiveResultV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15018,6 +15058,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterResultV1(_) => OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(_) => OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
                     Self::SxbOp152ProjectWalletObservationResultV1(_) => OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
+                    Self::SxbOp153ProjectCompanyNewsArchiveResultV1(_) => OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
                 }
             }
 
@@ -15067,6 +15108,7 @@ pub mod sxb {
                     Self::SxbOp150ProjectSessionPresenterResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp152ProjectWalletObservationResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16100,6 +16142,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp152ProjectWalletObservationResultV1T.
             pub fn as_sxb_op_152_project_wallet_observation_result_v1_mut(&mut self) -> Option<&mut SxbOp152ProjectWalletObservationResultV1T> {
                 if let Self::SxbOp152ProjectWalletObservationResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp153ProjectCompanyNewsArchiveResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_153_project_company_news_archive_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveResultV1T>> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp153ProjectCompanyNewsArchiveResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp153ProjectCompanyNewsArchiveResultV1T.
+            pub fn as_sxb_op_153_project_company_news_archive_result_v1(&self) -> Option<&SxbOp153ProjectCompanyNewsArchiveResultV1T> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp153ProjectCompanyNewsArchiveResultV1T.
+            pub fn as_sxb_op_153_project_company_news_archive_result_v1_mut(&mut self) -> Option<&mut SxbOp153ProjectCompanyNewsArchiveResultV1T> {
+                if let Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -141150,6 +141216,7 @@ pub mod sxb {
             pub const VT_STATES: ::flatbuffers::VOffsetT = 6;
             pub const VT_NEWS_ENTRIES: ::flatbuffers::VOffsetT = 8;
             pub const VT_INDUSTRY_DISRUPTION: ::flatbuffers::VOffsetT = 10;
+            pub const VT_NEWS_STATE_HASH: ::flatbuffers::VOffsetT = 12;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -141162,6 +141229,7 @@ pub mod sxb {
                 args: &'args SxbHostSnapshotHostCompaniesViewV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotHostCompaniesViewV1<'bldr>> {
                 let mut builder = SxbHostSnapshotHostCompaniesViewV1Builder::new(_fbb);
+                if let Some(x) = args.news_state_hash { builder.add_news_state_hash(x); }
                 if let Some(x) = args.industry_disruption { builder.add_industry_disruption(x); }
                 if let Some(x) = args.news_entries { builder.add_news_entries(x); }
                 if let Some(x) = args.states { builder.add_states(x); }
@@ -141180,11 +141248,15 @@ pub mod sxb {
                 let industry_disruption = self.industry_disruption().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let news_state_hash = self.news_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbHostSnapshotHostCompaniesViewV1T {
                     bound,
                     states,
                     news_entries,
                     industry_disruption,
+                    news_state_hash,
                 }
             }
 
@@ -141219,6 +141291,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1>>(SxbHostSnapshotHostCompaniesViewV1::VT_INDUSTRY_DISRUPTION, None)}
             }
+
+            #[inline]
+            pub fn news_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostCompaniesViewV1::VT_NEWS_STATE_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostCompaniesViewV1<'_> {
@@ -141231,6 +141311,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyLifecycleStateViewV1>>>>("states", Self::VT_STATES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyNewsEntryViewV1>>>>("news_entries", Self::VT_NEWS_ENTRIES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1>>("industry_disruption", Self::VT_INDUSTRY_DISRUPTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("news_state_hash", Self::VT_NEWS_STATE_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -141241,6 +141322,7 @@ pub mod sxb {
             pub states: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyLifecycleStateViewV1<'a>>>>>,
             pub news_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyNewsEntryViewV1<'a>>>>>,
             pub industry_disruption: Option<::flatbuffers::WIPOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1<'a>>>,
+            pub news_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostCompaniesViewV1Args<'a> {
@@ -141251,6 +141333,7 @@ pub mod sxb {
                     states: None,
                     news_entries: None,
                     industry_disruption: None,
+                    news_state_hash: None,
                 }
             }
         }
@@ -141282,6 +141365,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_news_state_hash(&mut self, news_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostCompaniesViewV1::VT_NEWS_STATE_HASH, news_state_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostCompaniesViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostCompaniesViewV1Builder {
@@ -141304,6 +141392,7 @@ pub mod sxb {
                 ds.field("states", &self.states());
                 ds.field("news_entries", &self.news_entries());
                 ds.field("industry_disruption", &self.industry_disruption());
+                ds.field("news_state_hash", &self.news_state_hash());
                 ds.finish()
             }
         }
@@ -141315,6 +141404,7 @@ pub mod sxb {
             pub states: Option<alloc::vec::Vec<SxbHostSnapshotHostCompanyLifecycleStateViewV1T>>,
             pub news_entries: Option<alloc::vec::Vec<SxbHostSnapshotHostCompanyNewsEntryViewV1T>>,
             pub industry_disruption: Option<alloc::boxed::Box<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T>>,
+            pub news_state_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbHostSnapshotHostCompaniesViewV1T {
@@ -141324,6 +141414,7 @@ pub mod sxb {
                     states: None,
                     news_entries: None,
                     industry_disruption: None,
+                    news_state_hash: None,
                 }
             }
         }
@@ -141343,11 +141434,15 @@ pub mod sxb {
                 let industry_disruption = self.industry_disruption.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let news_state_hash = self.news_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbHostSnapshotHostCompaniesViewV1::create(_fbb, &SxbHostSnapshotHostCompaniesViewV1Args{
                     bound,
                     states,
                     news_entries,
                     industry_disruption,
+                    news_state_hash,
                 })
             }
         }
@@ -143274,6 +143369,7 @@ pub mod sxb {
             pub const VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 20;
             pub const VT_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 22;
             pub const VT_LIFECYCLE_REASON: ::flatbuffers::VOffsetT = 24;
+            pub const VT_ENTRY_ID: ::flatbuffers::VOffsetT = 26;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -143289,6 +143385,7 @@ pub mod sxb {
                 builder.add_effective_pressure_delta_bps(args.effective_pressure_delta_bps);
                 builder.add_tick(args.tick);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.entry_id { builder.add_entry_id(x); }
                 if let Some(x) = args.lifecycle_reason { builder.add_lifecycle_reason(x); }
                 if let Some(x) = args.signal_kind { builder.add_signal_kind(x); }
                 if let Some(x) = args.source_hash { builder.add_source_hash(x); }
@@ -143326,6 +143423,9 @@ pub mod sxb {
                 let lifecycle_reason = self.lifecycle_reason().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let entry_id = self.entry_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbHostSnapshotHostCompanyNewsEntryViewV1T {
                     company_id,
                     market_id,
@@ -143338,6 +143438,7 @@ pub mod sxb {
                     has_effective_pressure_delta_bps,
                     effective_pressure_delta_bps,
                     lifecycle_reason,
+                    entry_id,
                 }
             }
 
@@ -143428,6 +143529,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostCompanyNewsEntryViewV1::VT_LIFECYCLE_REASON, None)}
             }
+
+            #[inline]
+            pub fn entry_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostCompanyNewsEntryViewV1::VT_ENTRY_ID, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostCompanyNewsEntryViewV1<'_> {
@@ -143447,6 +143556,7 @@ pub mod sxb {
                     .visit_field::<bool>("has_effective_pressure_delta_bps", Self::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
                     .visit_field::<i64>("effective_pressure_delta_bps", Self::VT_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("lifecycle_reason", Self::VT_LIFECYCLE_REASON, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("entry_id", Self::VT_ENTRY_ID, false)?
                     .finish();
                 Ok(())
             }
@@ -143464,6 +143574,7 @@ pub mod sxb {
             pub has_effective_pressure_delta_bps: bool,
             pub effective_pressure_delta_bps: i64,
             pub lifecycle_reason: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub entry_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostCompanyNewsEntryViewV1Args<'a> {
@@ -143481,6 +143592,7 @@ pub mod sxb {
                     has_effective_pressure_delta_bps: false,
                     effective_pressure_delta_bps: 0,
                     lifecycle_reason: None,
+                    entry_id: None,
                 }
             }
         }
@@ -143547,6 +143659,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_entry_id(&mut self, entry_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostCompanyNewsEntryViewV1::VT_ENTRY_ID, entry_id);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostCompanyNewsEntryViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostCompanyNewsEntryViewV1Builder {
@@ -143576,6 +143693,7 @@ pub mod sxb {
                 ds.field("has_effective_pressure_delta_bps", &self.has_effective_pressure_delta_bps());
                 ds.field("effective_pressure_delta_bps", &self.effective_pressure_delta_bps());
                 ds.field("lifecycle_reason", &self.lifecycle_reason());
+                ds.field("entry_id", &self.entry_id());
                 ds.finish()
             }
         }
@@ -143594,6 +143712,7 @@ pub mod sxb {
             pub has_effective_pressure_delta_bps: bool,
             pub effective_pressure_delta_bps: i64,
             pub lifecycle_reason: Option<alloc::string::String>,
+            pub entry_id: Option<alloc::string::String>,
         }
 
         impl Default for SxbHostSnapshotHostCompanyNewsEntryViewV1T {
@@ -143610,6 +143729,7 @@ pub mod sxb {
                     has_effective_pressure_delta_bps: false,
                     effective_pressure_delta_bps: 0,
                     lifecycle_reason: None,
+                    entry_id: None,
                 }
             }
         }
@@ -143644,6 +143764,9 @@ pub mod sxb {
                 let lifecycle_reason = self.lifecycle_reason.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let entry_id = self.entry_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbHostSnapshotHostCompanyNewsEntryViewV1::create(_fbb, &SxbHostSnapshotHostCompanyNewsEntryViewV1Args{
                     company_id,
                     market_id,
@@ -143656,6 +143779,7 @@ pub mod sxb {
                     has_effective_pressure_delta_bps,
                     effective_pressure_delta_bps,
                     lifecycle_reason,
+                    entry_id,
                 })
             }
         }
@@ -347429,6 +347553,1434 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbCompanyNewsArchiveEntryRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyNewsArchiveEntryRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyNewsArchiveEntryRequestV1<'a> {
+            type Inner = SxbCompanyNewsArchiveEntryRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyNewsArchiveEntryRequestV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 8;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 10;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SOURCE_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 16;
+            pub const VT_SIGNAL_KIND: ::flatbuffers::VOffsetT = 18;
+            pub const VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_LIFECYCLE_REASON: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyNewsArchiveEntryRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyNewsArchiveEntryRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryRequestV1<'bldr>> {
+                let mut builder = SxbCompanyNewsArchiveEntryRequestV1Builder::new(_fbb);
+                builder.add_effective_pressure_delta_bps(args.effective_pressure_delta_bps);
+                builder.add_tick(args.tick);
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.lifecycle_reason { builder.add_lifecycle_reason(x); }
+                if let Some(x) = args.signal_kind { builder.add_signal_kind(x); }
+                if let Some(x) = args.source_hash { builder.add_source_hash(x); }
+                if let Some(x) = args.source_id { builder.add_source_id(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.add_has_effective_pressure_delta_bps(args.has_effective_pressure_delta_bps);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyNewsArchiveEntryRequestV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let tick = self.tick();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_id = self.source_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_hash = self.source_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let signal_kind = self.signal_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_effective_pressure_delta_bps = self.has_effective_pressure_delta_bps();
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps();
+                let lifecycle_reason = self.lifecycle_reason().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbCompanyNewsArchiveEntryRequestV1T {
+                    company_id,
+                    market_id,
+                    game_day,
+                    tick,
+                    kind,
+                    source_id,
+                    source_hash,
+                    signal_kind,
+                    has_effective_pressure_delta_bps,
+                    effective_pressure_delta_bps,
+                    lifecycle_reason,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn source_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SOURCE_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SOURCE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn signal_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SIGNAL_KIND, None)}
+            }
+
+            #[inline]
+            pub fn has_effective_pressure_delta_bps(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyNewsArchiveEntryRequestV1::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn effective_pressure_delta_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn lifecycle_reason(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryRequestV1::VT_LIFECYCLE_REASON, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyNewsArchiveEntryRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<i64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_id", Self::VT_SOURCE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("signal_kind", Self::VT_SIGNAL_KIND, false)?
+                    .visit_field::<bool>("has_effective_pressure_delta_bps", Self::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
+                    .visit_field::<i64>("effective_pressure_delta_bps", Self::VT_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("lifecycle_reason", Self::VT_LIFECYCLE_REASON, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyNewsArchiveEntryRequestV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: i64,
+            pub tick: i64,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub signal_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_effective_pressure_delta_bps: bool,
+            pub effective_pressure_delta_bps: i64,
+            pub lifecycle_reason: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbCompanyNewsArchiveEntryRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyNewsArchiveEntryRequestV1Args {
+                    company_id: None,
+                    market_id: None,
+                    game_day: 0,
+                    tick: 0,
+                    kind: None,
+                    source_id: None,
+                    source_hash: None,
+                    signal_kind: None,
+                    has_effective_pressure_delta_bps: false,
+                    effective_pressure_delta_bps: 0,
+                    lifecycle_reason: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyNewsArchiveEntryRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyNewsArchiveEntryRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_source_id(&mut self, source_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SOURCE_ID, source_id);
+            }
+
+            #[inline]
+            pub fn add_source_hash(&mut self, source_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SOURCE_HASH, source_hash);
+            }
+
+            #[inline]
+            pub fn add_signal_kind(&mut self, signal_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_SIGNAL_KIND, signal_kind);
+            }
+
+            #[inline]
+            pub fn add_has_effective_pressure_delta_bps(&mut self, has_effective_pressure_delta_bps: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyNewsArchiveEntryRequestV1::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, has_effective_pressure_delta_bps, false);
+            }
+
+            #[inline]
+            pub fn add_effective_pressure_delta_bps(&mut self, effective_pressure_delta_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryRequestV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, effective_pressure_delta_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_lifecycle_reason(&mut self, lifecycle_reason: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryRequestV1::VT_LIFECYCLE_REASON, lifecycle_reason);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyNewsArchiveEntryRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyNewsArchiveEntryRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyNewsArchiveEntryRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyNewsArchiveEntryRequestV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("market_id", &self.market_id());
+                ds.field("game_day", &self.game_day());
+                ds.field("tick", &self.tick());
+                ds.field("kind", &self.kind());
+                ds.field("source_id", &self.source_id());
+                ds.field("source_hash", &self.source_hash());
+                ds.field("signal_kind", &self.signal_kind());
+                ds.field("has_effective_pressure_delta_bps", &self.has_effective_pressure_delta_bps());
+                ds.field("effective_pressure_delta_bps", &self.effective_pressure_delta_bps());
+                ds.field("lifecycle_reason", &self.lifecycle_reason());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyNewsArchiveEntryRequestV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub market_id: Option<alloc::string::String>,
+            pub game_day: i64,
+            pub tick: i64,
+            pub kind: Option<alloc::string::String>,
+            pub source_id: Option<alloc::string::String>,
+            pub source_hash: Option<alloc::string::String>,
+            pub signal_kind: Option<alloc::string::String>,
+            pub has_effective_pressure_delta_bps: bool,
+            pub effective_pressure_delta_bps: i64,
+            pub lifecycle_reason: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbCompanyNewsArchiveEntryRequestV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    market_id: None,
+                    game_day: 0,
+                    tick: 0,
+                    kind: None,
+                    source_id: None,
+                    source_hash: None,
+                    signal_kind: None,
+                    has_effective_pressure_delta_bps: false,
+                    effective_pressure_delta_bps: 0,
+                    lifecycle_reason: None,
+                }
+            }
+        }
+
+        impl SxbCompanyNewsArchiveEntryRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryRequestV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let tick = self.tick;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_id = self.source_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_hash = self.source_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let signal_kind = self.signal_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_effective_pressure_delta_bps = self.has_effective_pressure_delta_bps;
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps;
+                let lifecycle_reason = self.lifecycle_reason.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbCompanyNewsArchiveEntryRequestV1::create(_fbb, &SxbCompanyNewsArchiveEntryRequestV1Args{
+                    company_id,
+                    market_id,
+                    game_day,
+                    tick,
+                    kind,
+                    source_id,
+                    source_hash,
+                    signal_kind,
+                    has_effective_pressure_delta_bps,
+                    effective_pressure_delta_bps,
+                    lifecycle_reason,
+                })
+            }
+        }
+
+        pub enum SxbCompanyNewsArchiveEntryResponseV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyNewsArchiveEntryResponseV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyNewsArchiveEntryResponseV1<'a> {
+            type Inner = SxbCompanyNewsArchiveEntryResponseV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyNewsArchiveEntryResponseV1<'a> {
+            pub const VT_ENTRY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 10;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 12;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SOURCE_ID: ::flatbuffers::VOffsetT = 16;
+            pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_SIGNAL_KIND: ::flatbuffers::VOffsetT = 20;
+            pub const VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_EFFECTIVE_PRESSURE_DELTA_BPS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_LIFECYCLE_REASON: ::flatbuffers::VOffsetT = 26;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyNewsArchiveEntryResponseV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyNewsArchiveEntryResponseV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryResponseV1<'bldr>> {
+                let mut builder = SxbCompanyNewsArchiveEntryResponseV1Builder::new(_fbb);
+                builder.add_effective_pressure_delta_bps(args.effective_pressure_delta_bps);
+                builder.add_tick(args.tick);
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.lifecycle_reason { builder.add_lifecycle_reason(x); }
+                if let Some(x) = args.signal_kind { builder.add_signal_kind(x); }
+                if let Some(x) = args.source_hash { builder.add_source_hash(x); }
+                if let Some(x) = args.source_id { builder.add_source_id(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                if let Some(x) = args.entry_id { builder.add_entry_id(x); }
+                builder.add_has_effective_pressure_delta_bps(args.has_effective_pressure_delta_bps);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyNewsArchiveEntryResponseV1T {
+                let entry_id = self.entry_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let tick = self.tick();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_id = self.source_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_hash = self.source_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let signal_kind = self.signal_kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_effective_pressure_delta_bps = self.has_effective_pressure_delta_bps();
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps();
+                let lifecycle_reason = self.lifecycle_reason().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbCompanyNewsArchiveEntryResponseV1T {
+                    entry_id,
+                    company_id,
+                    market_id,
+                    game_day,
+                    tick,
+                    kind,
+                    source_id,
+                    source_hash,
+                    signal_kind,
+                    has_effective_pressure_delta_bps,
+                    effective_pressure_delta_bps,
+                    lifecycle_reason,
+                }
+            }
+
+            #[inline]
+            pub fn entry_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_ENTRY_ID, None)}
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn source_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SOURCE_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SOURCE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn signal_kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SIGNAL_KIND, None)}
+            }
+
+            #[inline]
+            pub fn has_effective_pressure_delta_bps(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyNewsArchiveEntryResponseV1::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn effective_pressure_delta_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn lifecycle_reason(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsArchiveEntryResponseV1::VT_LIFECYCLE_REASON, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyNewsArchiveEntryResponseV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("entry_id", Self::VT_ENTRY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<i64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_id", Self::VT_SOURCE_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("signal_kind", Self::VT_SIGNAL_KIND, false)?
+                    .visit_field::<bool>("has_effective_pressure_delta_bps", Self::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
+                    .visit_field::<i64>("effective_pressure_delta_bps", Self::VT_EFFECTIVE_PRESSURE_DELTA_BPS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("lifecycle_reason", Self::VT_LIFECYCLE_REASON, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyNewsArchiveEntryResponseV1Args<'a> {
+            pub entry_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: i64,
+            pub tick: i64,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub signal_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_effective_pressure_delta_bps: bool,
+            pub effective_pressure_delta_bps: i64,
+            pub lifecycle_reason: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbCompanyNewsArchiveEntryResponseV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyNewsArchiveEntryResponseV1Args {
+                    entry_id: None,
+                    company_id: None,
+                    market_id: None,
+                    game_day: 0,
+                    tick: 0,
+                    kind: None,
+                    source_id: None,
+                    source_hash: None,
+                    signal_kind: None,
+                    has_effective_pressure_delta_bps: false,
+                    effective_pressure_delta_bps: 0,
+                    lifecycle_reason: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyNewsArchiveEntryResponseV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyNewsArchiveEntryResponseV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_entry_id(&mut self, entry_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_ENTRY_ID, entry_id);
+            }
+
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_source_id(&mut self, source_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SOURCE_ID, source_id);
+            }
+
+            #[inline]
+            pub fn add_source_hash(&mut self, source_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SOURCE_HASH, source_hash);
+            }
+
+            #[inline]
+            pub fn add_signal_kind(&mut self, signal_kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_SIGNAL_KIND, signal_kind);
+            }
+
+            #[inline]
+            pub fn add_has_effective_pressure_delta_bps(&mut self, has_effective_pressure_delta_bps: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyNewsArchiveEntryResponseV1::VT_HAS_EFFECTIVE_PRESSURE_DELTA_BPS, has_effective_pressure_delta_bps, false);
+            }
+
+            #[inline]
+            pub fn add_effective_pressure_delta_bps(&mut self, effective_pressure_delta_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyNewsArchiveEntryResponseV1::VT_EFFECTIVE_PRESSURE_DELTA_BPS, effective_pressure_delta_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_lifecycle_reason(&mut self, lifecycle_reason: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsArchiveEntryResponseV1::VT_LIFECYCLE_REASON, lifecycle_reason);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyNewsArchiveEntryResponseV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyNewsArchiveEntryResponseV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryResponseV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyNewsArchiveEntryResponseV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyNewsArchiveEntryResponseV1");
+                ds.field("entry_id", &self.entry_id());
+                ds.field("company_id", &self.company_id());
+                ds.field("market_id", &self.market_id());
+                ds.field("game_day", &self.game_day());
+                ds.field("tick", &self.tick());
+                ds.field("kind", &self.kind());
+                ds.field("source_id", &self.source_id());
+                ds.field("source_hash", &self.source_hash());
+                ds.field("signal_kind", &self.signal_kind());
+                ds.field("has_effective_pressure_delta_bps", &self.has_effective_pressure_delta_bps());
+                ds.field("effective_pressure_delta_bps", &self.effective_pressure_delta_bps());
+                ds.field("lifecycle_reason", &self.lifecycle_reason());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyNewsArchiveEntryResponseV1T {
+            pub entry_id: Option<alloc::string::String>,
+            pub company_id: Option<alloc::string::String>,
+            pub market_id: Option<alloc::string::String>,
+            pub game_day: i64,
+            pub tick: i64,
+            pub kind: Option<alloc::string::String>,
+            pub source_id: Option<alloc::string::String>,
+            pub source_hash: Option<alloc::string::String>,
+            pub signal_kind: Option<alloc::string::String>,
+            pub has_effective_pressure_delta_bps: bool,
+            pub effective_pressure_delta_bps: i64,
+            pub lifecycle_reason: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbCompanyNewsArchiveEntryResponseV1T {
+            fn default() -> Self {
+                Self {
+                    entry_id: None,
+                    company_id: None,
+                    market_id: None,
+                    game_day: 0,
+                    tick: 0,
+                    kind: None,
+                    source_id: None,
+                    source_hash: None,
+                    signal_kind: None,
+                    has_effective_pressure_delta_bps: false,
+                    effective_pressure_delta_bps: 0,
+                    lifecycle_reason: None,
+                }
+            }
+        }
+
+        impl SxbCompanyNewsArchiveEntryResponseV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyNewsArchiveEntryResponseV1<'b>> {
+                let entry_id = self.entry_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let tick = self.tick;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_id = self.source_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_hash = self.source_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let signal_kind = self.signal_kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_effective_pressure_delta_bps = self.has_effective_pressure_delta_bps;
+                let effective_pressure_delta_bps = self.effective_pressure_delta_bps;
+                let lifecycle_reason = self.lifecycle_reason.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbCompanyNewsArchiveEntryResponseV1::create(_fbb, &SxbCompanyNewsArchiveEntryResponseV1Args{
+                    entry_id,
+                    company_id,
+                    market_id,
+                    game_day,
+                    tick,
+                    kind,
+                    source_id,
+                    source_hash,
+                    signal_kind,
+                    has_effective_pressure_delta_bps,
+                    effective_pressure_delta_bps,
+                    lifecycle_reason,
+                })
+            }
+        }
+
+        pub enum SxbOp153ProjectCompanyNewsArchiveRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp153ProjectCompanyNewsArchiveRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp153ProjectCompanyNewsArchiveRequestV1<'a> {
+            type Inner = SxbOp153ProjectCompanyNewsArchiveRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp153ProjectCompanyNewsArchiveRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ENTRIES: ::flatbuffers::VOffsetT = 8;
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_REQUESTED_PAGE: ::flatbuffers::VOffsetT = 12;
+            pub const VT_PAGE_SIZE: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp153ProjectCompanyNewsArchiveRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp153ProjectCompanyNewsArchiveRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1<'bldr>> {
+                let mut builder = SxbOp153ProjectCompanyNewsArchiveRequestV1Builder::new(_fbb);
+                builder.add_page_size(args.page_size);
+                builder.add_requested_page(args.requested_page);
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                if let Some(x) = args.entries { builder.add_entries(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp153ProjectCompanyNewsArchiveRequestV1T {
+                let schema_version = self.schema_version();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let entries = self.entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let requested_page = self.requested_page();
+                let page_size = self.page_size();
+                SxbOp153ProjectCompanyNewsArchiveRequestV1T {
+                    schema_version,
+                    kind,
+                    entries,
+                    company_id,
+                    requested_page,
+                    page_size,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryRequestV1>>>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn requested_page(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_REQUESTED_PAGE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn page_size(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_PAGE_SIZE, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp153ProjectCompanyNewsArchiveRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryRequestV1>>>>("entries", Self::VT_ENTRIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<i32>("requested_page", Self::VT_REQUESTED_PAGE, false)?
+                    .visit_field::<i32>("page_size", Self::VT_PAGE_SIZE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp153ProjectCompanyNewsArchiveRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryRequestV1<'a>>>>>,
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub requested_page: i32,
+            pub page_size: i32,
+        }
+
+        impl<'a> Default for SxbOp153ProjectCompanyNewsArchiveRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp153ProjectCompanyNewsArchiveRequestV1Args {
+                    schema_version: 0,
+                    kind: None,
+                    entries: None,
+                    company_id: None,
+                    requested_page: 0,
+                    page_size: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp153ProjectCompanyNewsArchiveRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp153ProjectCompanyNewsArchiveRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_entries(&mut self, entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_ENTRIES, entries);
+            }
+
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_requested_page(&mut self, requested_page: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_REQUESTED_PAGE, requested_page, 0);
+            }
+
+            #[inline]
+            pub fn add_page_size(&mut self, page_size: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveRequestV1::VT_PAGE_SIZE, page_size, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp153ProjectCompanyNewsArchiveRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp153ProjectCompanyNewsArchiveRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp153ProjectCompanyNewsArchiveRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp153ProjectCompanyNewsArchiveRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("kind", &self.kind());
+                ds.field("entries", &self.entries());
+                ds.field("company_id", &self.company_id());
+                ds.field("requested_page", &self.requested_page());
+                ds.field("page_size", &self.page_size());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp153ProjectCompanyNewsArchiveRequestV1T {
+            pub schema_version: u32,
+            pub kind: Option<alloc::string::String>,
+            pub entries: Option<alloc::vec::Vec<SxbCompanyNewsArchiveEntryRequestV1T>>,
+            pub company_id: Option<alloc::string::String>,
+            pub requested_page: i32,
+            pub page_size: i32,
+        }
+
+        impl Default for SxbOp153ProjectCompanyNewsArchiveRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    kind: None,
+                    entries: None,
+                    company_id: None,
+                    requested_page: 0,
+                    page_size: 0,
+                }
+            }
+        }
+
+        impl SxbOp153ProjectCompanyNewsArchiveRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let entries = self.entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let requested_page = self.requested_page;
+                let page_size = self.page_size;
+                SxbOp153ProjectCompanyNewsArchiveRequestV1::create(_fbb, &SxbOp153ProjectCompanyNewsArchiveRequestV1Args{
+                    schema_version,
+                    kind,
+                    entries,
+                    company_id,
+                    requested_page,
+                    page_size,
+                })
+            }
+        }
+
+        pub enum SxbOp153ProjectCompanyNewsArchiveResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp153ProjectCompanyNewsArchiveResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp153ProjectCompanyNewsArchiveResultV1<'a> {
+            type Inner = SxbOp153ProjectCompanyNewsArchiveResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp153ProjectCompanyNewsArchiveResultV1<'a> {
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 4;
+            pub const VT_ENTRY_COUNT: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ENTRIES: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PAGE_INDEX: ::flatbuffers::VOffsetT = 10;
+            pub const VT_PAGE_COUNT: ::flatbuffers::VOffsetT = 12;
+            pub const VT_TOTAL_ROWS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_ROWS: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp153ProjectCompanyNewsArchiveResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp153ProjectCompanyNewsArchiveResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveResultV1<'bldr>> {
+                let mut builder = SxbOp153ProjectCompanyNewsArchiveResultV1Builder::new(_fbb);
+                if let Some(x) = args.rows { builder.add_rows(x); }
+                builder.add_total_rows(args.total_rows);
+                builder.add_page_count(args.page_count);
+                builder.add_page_index(args.page_index);
+                if let Some(x) = args.entries { builder.add_entries(x); }
+                builder.add_entry_count(args.entry_count);
+                if let Some(x) = args.state_hash { builder.add_state_hash(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp153ProjectCompanyNewsArchiveResultV1T {
+                let state_hash = self.state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let entry_count = self.entry_count();
+                let entries = self.entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let page_index = self.page_index();
+                let page_count = self.page_count();
+                let total_rows = self.total_rows();
+                let rows = self.rows().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp153ProjectCompanyNewsArchiveResultV1T {
+                    state_hash,
+                    entry_count,
+                    entries,
+                    page_index,
+                    page_count,
+                    total_rows,
+                    rows,
+                }
+            }
+
+            #[inline]
+            pub fn state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn entry_count(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ENTRY_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1>>>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn page_index(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_PAGE_INDEX, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn page_count(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_PAGE_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn total_rows(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_TOTAL_ROWS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn rows(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1>>>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ROWS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp153ProjectCompanyNewsArchiveResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("state_hash", Self::VT_STATE_HASH, false)?
+                    .visit_field::<i32>("entry_count", Self::VT_ENTRY_COUNT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1>>>>("entries", Self::VT_ENTRIES, false)?
+                    .visit_field::<i32>("page_index", Self::VT_PAGE_INDEX, false)?
+                    .visit_field::<i32>("page_count", Self::VT_PAGE_COUNT, false)?
+                    .visit_field::<i32>("total_rows", Self::VT_TOTAL_ROWS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1>>>>("rows", Self::VT_ROWS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp153ProjectCompanyNewsArchiveResultV1Args<'a> {
+            pub state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub entry_count: i32,
+            pub entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'a>>>>>,
+            pub page_index: i32,
+            pub page_count: i32,
+            pub total_rows: i32,
+            pub rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp153ProjectCompanyNewsArchiveResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp153ProjectCompanyNewsArchiveResultV1Args {
+                    state_hash: None,
+                    entry_count: 0,
+                    entries: None,
+                    page_index: 0,
+                    page_count: 0,
+                    total_rows: 0,
+                    rows: None,
+                }
+            }
+        }
+
+        pub struct SxbOp153ProjectCompanyNewsArchiveResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp153ProjectCompanyNewsArchiveResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_state_hash(&mut self, state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_STATE_HASH, state_hash);
+            }
+
+            #[inline]
+            pub fn add_entry_count(&mut self, entry_count: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ENTRY_COUNT, entry_count, 0);
+            }
+
+            #[inline]
+            pub fn add_entries(&mut self, entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ENTRIES, entries);
+            }
+
+            #[inline]
+            pub fn add_page_index(&mut self, page_index: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_PAGE_INDEX, page_index, 0);
+            }
+
+            #[inline]
+            pub fn add_page_count(&mut self, page_count: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_PAGE_COUNT, page_count, 0);
+            }
+
+            #[inline]
+            pub fn add_total_rows(&mut self, total_rows: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_TOTAL_ROWS, total_rows, 0);
+            }
+
+            #[inline]
+            pub fn add_rows(&mut self, rows: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyNewsArchiveEntryResponseV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp153ProjectCompanyNewsArchiveResultV1::VT_ROWS, rows);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp153ProjectCompanyNewsArchiveResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp153ProjectCompanyNewsArchiveResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp153ProjectCompanyNewsArchiveResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp153ProjectCompanyNewsArchiveResultV1");
+                ds.field("state_hash", &self.state_hash());
+                ds.field("entry_count", &self.entry_count());
+                ds.field("entries", &self.entries());
+                ds.field("page_index", &self.page_index());
+                ds.field("page_count", &self.page_count());
+                ds.field("total_rows", &self.total_rows());
+                ds.field("rows", &self.rows());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp153ProjectCompanyNewsArchiveResultV1T {
+            pub state_hash: Option<alloc::string::String>,
+            pub entry_count: i32,
+            pub entries: Option<alloc::vec::Vec<SxbCompanyNewsArchiveEntryResponseV1T>>,
+            pub page_index: i32,
+            pub page_count: i32,
+            pub total_rows: i32,
+            pub rows: Option<alloc::vec::Vec<SxbCompanyNewsArchiveEntryResponseV1T>>,
+        }
+
+        impl Default for SxbOp153ProjectCompanyNewsArchiveResultV1T {
+            fn default() -> Self {
+                Self {
+                    state_hash: None,
+                    entry_count: 0,
+                    entries: None,
+                    page_index: 0,
+                    page_count: 0,
+                    total_rows: 0,
+                    rows: None,
+                }
+            }
+        }
+
+        impl SxbOp153ProjectCompanyNewsArchiveResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp153ProjectCompanyNewsArchiveResultV1<'b>> {
+                let state_hash = self.state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let entry_count = self.entry_count;
+                let entries = self.entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let page_index = self.page_index;
+                let page_count = self.page_count;
+                let total_rows = self.total_rows;
+                let rows = self.rows.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp153ProjectCompanyNewsArchiveResultV1::create(_fbb, &SxbOp153ProjectCompanyNewsArchiveResultV1Args{
+                    state_hash,
+                    entry_count,
+                    entries,
+                    page_index,
+                    page_count,
+                    total_rows,
+                    rows,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -349068,6 +350620,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => OperationRequestHighT::SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_152_project_wallet_observation_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => OperationRequestHighT::SxbOp153ProjectCompanyNewsArchiveRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_153_project_company_news_archive_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -351440,6 +352997,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_153_project_company_news_archive_request_v1(&self) -> Option<SxbOp153ProjectCompanyNewsArchiveRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp153ProjectCompanyNewsArchiveRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -351612,6 +353184,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterRequestV1>>("OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1", pos),
                             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndRequestV1>>("OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1", pos),
                             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationRequestV1>>("OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1", pos),
+                            OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1>>("OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -352796,6 +354369,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_153_project_company_news_archive_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -353701,6 +355281,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => OperationResultHighT::SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_152_project_wallet_observation_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp152ProjectWalletObservationResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => OperationResultHighT::SxbOp153ProjectCompanyNewsArchiveResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_153_project_company_news_archive_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -356133,6 +357718,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_153_project_company_news_archive_result_v1(&self) -> Option<SxbOp153ProjectCompanyNewsArchiveResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp153ProjectCompanyNewsArchiveResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -356309,6 +357909,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterResultV1>>("OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1", pos),
                             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndResultV1>>("OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1", pos),
                             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationResultV1>>("OperationResultHigh::SxbOp152ProjectWalletObservationResultV1", pos),
+                            OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveResultV1>>("OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -357536,6 +359137,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_152_project_wallet_observation_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_153_project_company_news_archive_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

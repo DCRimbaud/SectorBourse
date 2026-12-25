@@ -120,7 +120,7 @@ final class StarsectorCompanyNewsProjectionV1 {
     Objects.requireNonNull(signals, "signals");
     Map<String, PublicMarketSignalV1> signalsByHash = signalsByHash(signals);
     Map<String, CompanyNewsArchiveEntryV1> archiveById =
-        archive == null ? Collections.emptyMap() : archiveEntriesById(archive, companyId);
+        archive == null ? Collections.emptyMap() : archiveEntriesById(archive);
     SxbCompanyNewsProjectionFeedRequestV1T request =
         encodeFeedRequest(markets, signals, gameDay, archive, companyId);
     final ResponseEnvelopeV1T response;
@@ -160,7 +160,7 @@ final class StarsectorCompanyNewsProjectionV1 {
     request.setGameDay(gameDay);
     request.setCompanyId(companyId);
     List<CompanyNewsArchiveEntryV1> entries =
-        archive == null ? Collections.emptyList() : archive.entriesForCompany(companyId);
+        archive == null ? Collections.emptyList() : archive.entries();
     SxbCompanyNewsProjectionArchiveRequestV1T[] encoded =
         new SxbCompanyNewsProjectionArchiveRequestV1T[entries.size()];
     for (int index = 0; index < encoded.length; index++) {
@@ -343,10 +343,10 @@ final class StarsectorCompanyNewsProjectionV1 {
   }
 
   private static Map<String, CompanyNewsArchiveEntryV1> archiveEntriesById(
-      CompanyNewsArchiveSnapshotV1 archive, String companyId) {
+      CompanyNewsArchiveSnapshotV1 archive) {
     Map<String, CompanyNewsArchiveEntryV1> result =
         new LinkedHashMap<String, CompanyNewsArchiveEntryV1>();
-    for (CompanyNewsArchiveEntryV1 entry : archive.entriesForCompany(companyId)) {
+    for (CompanyNewsArchiveEntryV1 entry : archive.entries()) {
       result.put(entry.entryId(), entry);
     }
     return result;
