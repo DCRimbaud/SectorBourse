@@ -103,13 +103,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
 class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
-源文件、2,429 个生成源和 1 个协议自检类，release 8/17 各生成 3,678 个 class。
+源文件、2,433 个生成源和 1 个协议自检类，release 8/17 各生成 3,684 个 class。
 
 ## 生产接线
 
 - Rust `sxb-protocol` 负责握手、小帧、分片、严格校验和协议指纹。
 - Rust `sxb-abi` 的 `live_protocol_jni`、`live_protocol_dispatch` 与
-  `live_protocol_typed_arms` 执行 158 个操作的二进制分派，保留 operationContext、诊断会话
+  `live_protocol_typed_arms` 执行 159 个操作的二进制分派，保留 operationContext、诊断会话
   句柄、generation/sequence 栅栏、错误契约和旧 ABI fail-closed。
 - Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
   `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
