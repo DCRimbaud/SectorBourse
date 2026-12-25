@@ -1,7 +1,7 @@
 /*
  * 职责：承载 Rust 对一次原版月报股息刷新的权威归属结果与只读收益投影。
  * 边界：只保存 Rust 已校验的周期、入账域写入决定和逐标的金额，不计算收益率、日期或收益金额。
- * 失败语义：调用方仅在 outcome=APPLIED 且 writeReport=true 时写入原版 MonthlyReport；其余结果只读。
+ * 失败语义：调用方仅在 writeReport=true 时写入或幂等重写原版 MonthlyReport；DEFERRED 只读。
  * 最近修改：2026-12-22。
  */
 package org.sectorbourse.contracts.runtime;
@@ -21,7 +21,7 @@ public final class MonthlyReportDividendClaimV1 {
     DEFERRED,
     /** 首次登记该周期的月报域 claim，应按投影覆盖月报节点。 */
     APPLIED,
-    /** 同周期同载荷完全重放，不再次写入月报。 */
+    /** 同周期同载荷完全重放，可按同一幂等载荷重写月报。 */
     REPLAYED
   }
 
@@ -42,9 +42,9 @@ public final class MonthlyReportDividendClaimV1 {
    * @param reportingDay 非负且由宿主观察到的游戏日
    * @param period 零起算月度周期
    * @param outcome Rust 判定结果
-   * @param writeReport 是否应写入原版月报
+   * @param writeReport 是否应写入或幂等重写原版月报
    * @param policyVersion 收益策略版本
-   * @param monthlyYieldPpm 月度收益率 ppm
+   * @param monthlyYieldPpm 策略比例 ppm（旧模型为月度收益率，新模型为派息比例）
    * @param lines 逐标的非零金额投影
    * @param totalIncome 多头应收总额
    * @param totalUpkeep 空头应付总额
@@ -100,7 +100,7 @@ public final class MonthlyReportDividendClaimV1 {
     return policyVersion;
   }
 
-  /** 返回月度收益率 ppm。 */
+  /** 返回策略比例 ppm（旧模型为月度收益率，新模型为派息比例）。 */
   public long monthlyYieldPpm() {
     return monthlyYieldPpm;
   }

@@ -33,7 +33,8 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use sxb_application::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
-    LiveCashStockRuntimeV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
+    project_monthly_operating_dividend_income, LiveCashStockRuntimeV1,
+    MonthlyDividendCompanyInputV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
 };
 use sxb_corporate::{
     decode_dividend_runtime_snapshot_binary, encode_dividend_runtime_snapshot_binary,
@@ -137,7 +138,12 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                     )
                     .diagnostic_with("dividend runtime must be initialized first")
                 })?;
-            let result = apply_command(&mut candidate, &request, &before)?;
+            let company_inputs = if request.kind == "CLAIM_MONTHLY_REPORT_INCOME" {
+                monthly_dividend_company_inputs(entry)?
+            } else {
+                Vec::new()
+            };
+            let result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
             if request.kind == "SETTLE_PAYMENT" {
                 let claim_id = required(request.claim_id.clone(), "claimId", &before)?;
                 if let Some(receipt) = candidate.payment_receipt(&claim_id) {
@@ -318,7 +324,12 @@ fn dividend_command_live_typed(
                 LiveFailure::with_observation("SXB-LIVE-DIVIDEND-RUNTIME-REQUIRED", before.clone())
                     .diagnostic_with("dividend runtime must be initialized first")
             })?;
-        let result = apply_command(&mut candidate, &request, &before)?;
+        let company_inputs = if request.kind == "CLAIM_MONTHLY_REPORT_INCOME" {
+            monthly_dividend_company_inputs(entry)?
+        } else {
+            Vec::new()
+        };
+        let result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
         if request.kind == "SETTLE_PAYMENT" {
             let claim_id = required(request.claim_id.clone(), "claimId", &before)?;
             if let Some(receipt) = candidate.payment_receipt(&claim_id) {
@@ -629,6 +640,7 @@ fn apply_command(
     runtime: &mut DividendRuntimeOwnerV1,
     request: &FencedDividendCommandRequest,
     before: &Observation,
+    company_inputs: &[MonthlyDividendCompanyInputV1],
 ) -> Result<DividendCommandResult, LiveFailure> {
     let mut output = DividendCommandResult {
         kind: request.kind.clone(),
@@ -733,7 +745,9 @@ fn apply_command(
             // 本命令只通过校验并返回空响应；实际结算由同一个 handle 在命令返回后执行。
             Ok(output)
         }
-        "CLAIM_MONTHLY_REPORT_INCOME" => apply_monthly_report_claim(runtime, request, before),
+        "CLAIM_MONTHLY_REPORT_INCOME" => {
+            apply_monthly_report_claim(runtime, request, before, company_inputs)
+        }
         _ => Err(invalid_request("unknown dividend command", before)),
     }
 }
@@ -742,6 +756,7 @@ fn apply_monthly_report_claim(
     runtime: &mut DividendRuntimeOwnerV1,
     request: &FencedDividendCommandRequest,
     before: &Observation,
+    company_inputs: &[MonthlyDividendCompanyInputV1],
 ) -> Result<DividendCommandResult, LiveFailure> {
     let reporting_day = required_u64(request.game_day, "gameDay", before)?;
     let month_boundary_observed = request
@@ -770,9 +785,12 @@ fn apply_monthly_report_claim(
             price_raw: mark.price_raw,
         })
         .collect::<Vec<_>>();
-    let projection = match request.monthly_yield_ppm {
-        Some(yield_ppm) => project_monthly_dividend_income(&positions, &marks, yield_ppm),
-        None => default_monthly_dividend_income_projection(&positions, &marks),
+    let projection = match (request.monthly_yield_ppm, company_inputs.is_empty()) {
+        (None, false) => {
+            project_monthly_operating_dividend_income(&positions, &marks, company_inputs)
+        }
+        (Some(yield_ppm), _) => project_monthly_dividend_income(&positions, &marks, yield_ppm),
+        (None, true) => default_monthly_dividend_income_projection(&positions, &marks),
     }
     .map_err(|error| dividend_failure(error.diagnostic_code(), before))?;
     let resolution = resolve_monthly_report_period(reporting_day, month_boundary_observed)
@@ -803,7 +821,8 @@ fn apply_monthly_report_claim(
             .map_err(|error| dividend_failure(error, before))?;
         (
             outcome_name(result.outcome()),
-            result.outcome() == DividendRuntimeOutcomeV1::Applied || lines.is_empty(),
+            result.outcome() == DividendRuntimeOutcomeV1::Applied
+                || result.outcome() == DividendRuntimeOutcomeV1::Replayed,
         )
     } else {
         ("DEFERRED", false)
@@ -832,6 +851,46 @@ fn apply_monthly_report_claim(
         net_minor_units: Some(projection.net_minor_units),
         ..DividendCommandResult::default()
     })
+}
+
+fn monthly_dividend_company_inputs(
+    entry: &HandleEntry,
+) -> Result<Vec<MonthlyDividendCompanyInputV1>, LiveFailure> {
+    let Some(company_day) = entry.committed.company_day.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let Some(configuration) = entry.committed.campaign_start_configuration.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let shares_outstanding_units = configuration.bootstrap_shares_outstanding_units();
+    if shares_outstanding_units <= 0 {
+        return Ok(Vec::new());
+    }
+    let snapshot = company_day.domain.capture_snapshot().map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-DIVIDEND-COMPANY",
+            format!("company day snapshot failed: {error}"),
+        )
+    })?;
+    let mut inputs = Vec::new();
+    for state in snapshot.lifecycle().states() {
+        let monthly_operating_income_minor_units = if state.listed() {
+            i64::try_from(state.economic_flow_proxy()).map_err(|_| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-DIVIDEND-COMPANY",
+                    "company economic flow proxy exceeds i64",
+                )
+            })?
+        } else {
+            0
+        };
+        inputs.push(MonthlyDividendCompanyInputV1 {
+            instrument_id: super::host_view::company_instrument_id(state.identity().company_id()),
+            monthly_operating_income_minor_units,
+            shares_outstanding_units,
+        });
+    }
+    Ok(inputs)
 }
 
 fn find_payment_item(
@@ -1600,7 +1659,7 @@ mod tests {
         assert_eq!(replayed["sequence"], 2);
         assert_eq!(replayed["stateHash"], applied_hash);
         assert_eq!(replayed["result"]["outcome"], "REPLAYED");
-        assert_eq!(replayed["result"]["writeReport"], false);
+        assert_eq!(replayed["result"]["writeReport"], true);
 
         let mut changed_body = boundary_body;
         changed_body["signedUnits"][0]["signedUnits"] = json!(10001);
@@ -1812,6 +1871,72 @@ mod tests {
         assert_eq!(second_conflict["diagnosticCode"], "SXB-LIVE-DIVIDEND");
         dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
         dispatch(handle_id, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        Ok(())
+    }
+
+    #[test]
+    fn monthly_report_operating_income_dividend_uses_company_profit_and_share_ratio(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut runtime = DividendRuntimeOwnerV1::new("operating-income-test".to_owned())?;
+        runtime.advance_to(0)?;
+        let request: FencedDividendCommandRequest = serde_json::from_value(json!({
+            "expectedGeneration": "0000000001",
+            "expectedSequence": 0,
+            "kind": "CLAIM_MONTHLY_REPORT_INCOME",
+            "gameDay": 31,
+            "monthBoundaryObserved": true,
+            "accountId": "player",
+            "signedUnits": [{"instrumentId": "eq.company-a", "signedUnits": 10_000}],
+            "cleanMarks": [{"instrumentId": "eq.company-a", "priceRaw": 10_000_000}]
+        }))?;
+        let before = Observation {
+            sequence: 0,
+            generation: "0000000001".to_owned(),
+            day_id: 1,
+            tick: 0,
+            ledger_tick: 0,
+            state_hash: "before".to_owned(),
+        };
+        let company_inputs = vec![MonthlyDividendCompanyInputV1 {
+            instrument_id: "eq.company-a".to_owned(),
+            monthly_operating_income_minor_units: 1_000_000_000,
+            shares_outstanding_units: 1_000_000,
+        }];
+        let applied =
+            super::apply_monthly_report_claim(&mut runtime, &request, &before, &company_inputs)
+                .map_err(|failure| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        format!(
+                            "{}: {}",
+                            failure.code,
+                            failure.diagnostic.unwrap_or_default()
+                        ),
+                    )
+                })?;
+        assert_eq!(
+            applied.policy_version.as_deref(),
+            Some("monthly-dividend-operating-income-v1")
+        );
+        assert_eq!(applied.monthly_yield_ppm, Some(300_000));
+        assert_eq!(applied.lines.len(), 1);
+        assert_eq!(applied.lines[0].amount_minor_units, 3_000_000);
+        assert_eq!(applied.write_report, Some(true));
+        assert_eq!(applied.outcome.as_deref(), Some("APPLIED"));
+        let replayed =
+            super::apply_monthly_report_claim(&mut runtime, &request, &before, &company_inputs)
+                .map_err(|failure| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        format!(
+                            "{}: {}",
+                            failure.code,
+                            failure.diagnostic.unwrap_or_default()
+                        ),
+                    )
+                })?;
+        assert_eq!(replayed.outcome.as_deref(), Some("REPLAYED"));
+        assert_eq!(replayed.write_report, Some(true));
         Ok(())
     }
 }
