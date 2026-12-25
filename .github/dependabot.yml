@@ -29,6 +29,8 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # Gradle Wrapper 由发布工具链统一升级；自动生成的脚本曾破坏 POSIX 启动器。
+      - dependency-name: "gradle-wrapper"
 
   - package-ecosystem: "cargo"
     directory: "/sector_bourse/rust"
