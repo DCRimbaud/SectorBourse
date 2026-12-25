@@ -235,6 +235,11 @@ $profiles = [ordered]@{
         lifecycle = 'Pure immutable DTO, enum, and host-port interface; retains no journal, intent store, retry loop, or wallet authority state.'
         failureSemantics = 'Unknown or conflicting host results map to explicit fail-closed outcomes; Rust owns admission, commit, recovery, and amount decisions.'
     }
+    'pure-contract-enum' = [ordered]@{
+        threadModel = 'Caller thread reads immutable enum constants only; no game-object access or background work.'
+        lifecycle = 'Stateless constant table mirrored for Java host/UI typing and string-name mapping; retains no authority, state, or cache.'
+        failureSemantics = 'Unknown persisted names remain rejected by the caller or mapped to explicit unknown values; transitions, hashes, validation, and numeric rules live in Rust.'
+    }
     'bootstrap-retry-script' = [ordered]@{
         threadModel = 'Campaign main thread EveryFrameScript using monotonic real time for finite retry pacing.'
         lifecycle = 'Transient script ends on first success, exception, or 120 attempts; it does not enter a save or retain game objects.'
@@ -476,6 +481,20 @@ $profileByClass = @{
     'StarsectorTerminalDisplaySettingsResolverV1' = 'rust-projection-adapter'
     'TerminalAcceptanceReportV1' = 'ui-diagnostic-export'
     'TerminalUiDiagnosticBundle' = 'rust-incident-host-adapter'
+}
+
+$pureContractEnumListPath = Join-Path $repoRoot 'tools\java-pure-contract-enums.txt'
+if (-not (Test-Path -LiteralPath $pureContractEnumListPath -PathType Leaf)) {
+    throw "Pure contract enum allowlist is missing: $pureContractEnumListPath"
+}
+$pureContractEnums = @(
+    Get-Content -LiteralPath $pureContractEnumListPath |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#') }
+)
+foreach ($qualifiedEnum in $pureContractEnums) {
+    $simpleName = ($qualifiedEnum -split '\.')[-1]
+    $profileByClass[$simpleName] = 'pure-contract-enum'
 }
 
 function Get-ExternalApiKind {
