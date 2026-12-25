@@ -267,7 +267,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
         throw new IllegalStateException("participant derived tick observation hash disagrees");
       }
       ParticipantLiquidityInput liquidityInput =
-          ParticipantLiquidityInput.create(
+          ParticipantLiquidityInput.fromAuthoritativeFields(
               MarketSchemaVersions.SCHEMA_VERSION,
               tickInputId,
               open.inputId(),
@@ -295,10 +295,8 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
               pressure,
               attention,
               stress,
-              open.dataQuality());
-      if (!liquidityInput.inputHash().equals(expectedLiquidityInputHash)) {
-        throw new IllegalStateException("participant derived tick liquidity input hash disagrees");
-      }
+              open.dataQuality(),
+              expectedLiquidityInputHash);
       return ParticipantFlowProjectionV1.create(observation, coverage, liquidityInput);
     } catch (IllegalArgumentException | ArithmeticException failure) {
       throw new IllegalStateException(

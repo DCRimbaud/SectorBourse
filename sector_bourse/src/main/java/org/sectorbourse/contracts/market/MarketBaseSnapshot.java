@@ -1,8 +1,7 @@
-// 不可变的市场基础快照，表示参与者流动性处理之前的规范市场状态。
-// create() 校验各字段模式（非负 dayId/tick、十位代次 ID、严格升序事件标签），
-// 并通过 CanonicalMarketHash.marketBaseSnapshot 在构造时派生 SHA-256 哈希。
-// previousMarketBaseSnapshotHash 允许创世哨兵值，instrumentSpecHash 不允许；
-// 哈希在构造后固定，equals/hashCode 基于全部规范化字段。
+/*
+ * 职责：承载 Rust ABI154 已校验并派生哈希的市场基础快照 DTO。
+ * 边界：Java 只保存不可变字段；字段模式、事件标签排序与哈希均由 Rust 单源负责。
+ */
 
 package org.sectorbourse.contracts.market;
 
@@ -10,6 +9,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import sxb.protocol.SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 不可变的市场基础快照，位于参与者流动性处理之前。 */
 public final class MarketBaseSnapshot {
@@ -35,24 +37,23 @@ public final class MarketBaseSnapshot {
       VolatilityState volatilityState,
       List<String> eventTags,
       InstrumentAvailability instrumentAvailability,
-      String previousMarketBaseSnapshotHash) {
-    requireNonNegative(dayId, "dayId");
-    requireNonNegative(tick, "tick");
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
-    this.instrumentSpecHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(instrumentSpecHash, "instrumentSpecHash");
+      String previousMarketBaseSnapshotHash,
+      String marketBaseSnapshotHash) {
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.instrumentSpecHash = Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash");
     this.dayId = dayId;
     this.tick = tick;
-    this.generationId = MarketContractText.requireGenerationId(generationId, "generationId");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.cleanMark = Objects.requireNonNull(cleanMark, "cleanMark");
     this.volatilityState = Objects.requireNonNull(volatilityState, "volatilityState");
-    this.eventTags = MarketContractText.immutableEventTags(eventTags);
+    Objects.requireNonNull(eventTags, "eventTags");
+    this.eventTags = Collections.unmodifiableList(new ArrayList<String>(eventTags));
     this.instrumentAvailability =
         Objects.requireNonNull(instrumentAvailability, "instrumentAvailability");
     this.previousMarketBaseSnapshotHash =
-        MarketSnapshotHashes.requireHashRef(
-            previousMarketBaseSnapshotHash, "previousMarketBaseSnapshotHash");
-    this.marketBaseSnapshotHash = CanonicalMarketHash.marketBaseSnapshot(this);
+        Objects.requireNonNull(previousMarketBaseSnapshotHash, "previousMarketBaseSnapshotHash");
+    this.marketBaseSnapshotHash =
+        Objects.requireNonNull(marketBaseSnapshotHash, "marketBaseSnapshotHash");
   }
 
   /**
@@ -83,6 +84,25 @@ public final class MarketBaseSnapshot {
       List<String> eventTags,
       InstrumentAvailability instrumentAvailability,
       String previousMarketBaseSnapshotHash) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_MARKET_BASE_SNAPSHOT");
+    SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T input =
+        new SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T();
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setInstrumentSpecHash(Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash"));
+    input.setDayId(dayId);
+    input.setTick(tick);
+    input.setGenerationId(Objects.requireNonNull(generationId, "generationId"));
+    input.setCleanMark(Objects.requireNonNull(cleanMark, "cleanMark").raw());
+    input.setVolatilityState(Objects.requireNonNull(volatilityState, "volatilityState").name());
+    Objects.requireNonNull(eventTags, "eventTags");
+    input.setEventTags(eventTags.toArray(new String[0]));
+    input.setInstrumentAvailability(
+        Objects.requireNonNull(instrumentAvailability, "instrumentAvailability").name());
+    input.setPreviousMarketBaseSnapshotHash(
+        Objects.requireNonNull(previousMarketBaseSnapshotHash, "previousMarketBaseSnapshotHash"));
+    request.setMarketBaseSnapshot(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new MarketBaseSnapshot(
         instrumentId,
         instrumentSpecHash,
@@ -93,7 +113,35 @@ public final class MarketBaseSnapshot {
         volatilityState,
         eventTags,
         instrumentAvailability,
-        previousMarketBaseSnapshotHash);
+        previousMarketBaseSnapshotHash,
+        Objects.requireNonNull(result.getProjectedHash(), "marketBaseSnapshotHash"));
+  }
+
+  /** 映射 Rust 已校验并携带规范哈希的快照字段。 */
+  public static MarketBaseSnapshot fromAuthoritativeFields(
+      String instrumentId,
+      String instrumentSpecHash,
+      long dayId,
+      long tick,
+      String generationId,
+      Price cleanMark,
+      VolatilityState volatilityState,
+      List<String> eventTags,
+      InstrumentAvailability instrumentAvailability,
+      String previousMarketBaseSnapshotHash,
+      String marketBaseSnapshotHash) {
+    return new MarketBaseSnapshot(
+        instrumentId,
+        instrumentSpecHash,
+        dayId,
+        tick,
+        generationId,
+        cleanMark,
+        volatilityState,
+        eventTags,
+        instrumentAvailability,
+        previousMarketBaseSnapshotHash,
+        marketBaseSnapshotHash);
   }
 
   /**
@@ -240,11 +288,5 @@ public final class MarketBaseSnapshot {
         eventTags,
         instrumentAvailability,
         previousMarketBaseSnapshotHash);
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
   }
 }

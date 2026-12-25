@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 153;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 154;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 154] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 155] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1259,6 +1259,7 @@ pub mod sxb {
             LiveOperation::PROJECT_RUNTIME_DAY_END,
             LiveOperation::PROJECT_WALLET_OBSERVATION,
             LiveOperation::PROJECT_COMPANY_NEWS_ARCHIVE,
+            LiveOperation::PROJECT_MARKET_ORDER_RISK,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1421,9 +1422,10 @@ pub mod sxb {
             pub const PROJECT_RUNTIME_DAY_END: Self = Self(151);
             pub const PROJECT_WALLET_OBSERVATION: Self = Self(152);
             pub const PROJECT_COMPANY_NEWS_ARCHIVE: Self = Self(153);
+            pub const PROJECT_MARKET_ORDER_RISK: Self = Self(154);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 153;
+            pub const ENUM_MAX: u16 = 154;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1579,6 +1581,7 @@ pub mod sxb {
                 Self::PROJECT_RUNTIME_DAY_END,
                 Self::PROJECT_WALLET_OBSERVATION,
                 Self::PROJECT_COMPANY_NEWS_ARCHIVE,
+                Self::PROJECT_MARKET_ORDER_RISK,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1738,6 +1741,7 @@ pub mod sxb {
                     Self::PROJECT_RUNTIME_DAY_END => Some("PROJECT_RUNTIME_DAY_END"),
                     Self::PROJECT_WALLET_OBSERVATION => Some("PROJECT_WALLET_OBSERVATION"),
                     Self::PROJECT_COMPANY_NEWS_ARCHIVE => Some("PROJECT_COMPANY_NEWS_ARCHIVE"),
+                    Self::PROJECT_MARKET_ORDER_RISK => Some("PROJECT_MARKET_ORDER_RISK"),
                     _ => None,
                 }
             }
@@ -9673,11 +9677,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 44;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 45;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 45] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 46] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9723,6 +9727,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
             OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
+            OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9776,9 +9781,10 @@ pub mod sxb {
             pub const SxbOp151ProjectRuntimeDayEndRequestV1: Self = Self(42);
             pub const SxbOp152ProjectWalletObservationRequestV1: Self = Self(43);
             pub const SxbOp153ProjectCompanyNewsArchiveRequestV1: Self = Self(44);
+            pub const SxbOp154ProjectMarketOrderRiskRequestV1: Self = Self(45);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 44;
+            pub const ENUM_MAX: u8 = 45;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9825,6 +9831,7 @@ pub mod sxb {
                 Self::SxbOp151ProjectRuntimeDayEndRequestV1,
                 Self::SxbOp152ProjectWalletObservationRequestV1,
                 Self::SxbOp153ProjectCompanyNewsArchiveRequestV1,
+                Self::SxbOp154ProjectMarketOrderRiskRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9875,6 +9882,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1 => Some("SxbOp151ProjectRuntimeDayEndRequestV1"),
                     Self::SxbOp152ProjectWalletObservationRequestV1 => Some("SxbOp152ProjectWalletObservationRequestV1"),
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1 => Some("SxbOp153ProjectCompanyNewsArchiveRequestV1"),
+                    Self::SxbOp154ProjectMarketOrderRiskRequestV1 => Some("SxbOp154ProjectMarketOrderRiskRequestV1"),
                     _ => None,
                 }
             }
@@ -9987,6 +9995,7 @@ pub mod sxb {
             SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndRequestV1T>),
             SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationRequestV1T>),
             SxbOp153ProjectCompanyNewsArchiveRequestV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveRequestV1T>),
+            SxbOp154ProjectMarketOrderRiskRequestV1(alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10043,6 +10052,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(_) => OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
                     Self::SxbOp152ProjectWalletObservationRequestV1(_) => OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(_) => OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1,
+                    Self::SxbOp154ProjectMarketOrderRiskRequestV1(_) => OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1,
                 }
             }
 
@@ -10093,6 +10103,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp152ProjectWalletObservationRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp154ProjectMarketOrderRiskRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11150,6 +11161,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp153ProjectCompanyNewsArchiveRequestV1T.
             pub fn as_sxb_op_153_project_company_news_archive_request_v1_mut(&mut self) -> Option<&mut SxbOp153ProjectCompanyNewsArchiveRequestV1T> {
                 if let Self::SxbOp153ProjectCompanyNewsArchiveRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp154ProjectMarketOrderRiskRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_154_project_market_order_risk_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskRequestV1T>> {
+                if let Self::SxbOp154ProjectMarketOrderRiskRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp154ProjectMarketOrderRiskRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp154ProjectMarketOrderRiskRequestV1T.
+            pub fn as_sxb_op_154_project_market_order_risk_request_v1(&self) -> Option<&SxbOp154ProjectMarketOrderRiskRequestV1T> {
+                if let Self::SxbOp154ProjectMarketOrderRiskRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp154ProjectMarketOrderRiskRequestV1T.
+            pub fn as_sxb_op_154_project_market_order_risk_request_v1_mut(&mut self) -> Option<&mut SxbOp154ProjectMarketOrderRiskRequestV1T> {
+                if let Self::SxbOp154ProjectMarketOrderRiskRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14689,11 +14724,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 44;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 45;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 45] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 46] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14739,6 +14774,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
             OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
+            OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14792,9 +14828,10 @@ pub mod sxb {
             pub const SxbOp151ProjectRuntimeDayEndResultV1: Self = Self(42);
             pub const SxbOp152ProjectWalletObservationResultV1: Self = Self(43);
             pub const SxbOp153ProjectCompanyNewsArchiveResultV1: Self = Self(44);
+            pub const SxbOp154ProjectMarketOrderRiskResultV1: Self = Self(45);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 44;
+            pub const ENUM_MAX: u8 = 45;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14841,6 +14878,7 @@ pub mod sxb {
                 Self::SxbOp151ProjectRuntimeDayEndResultV1,
                 Self::SxbOp152ProjectWalletObservationResultV1,
                 Self::SxbOp153ProjectCompanyNewsArchiveResultV1,
+                Self::SxbOp154ProjectMarketOrderRiskResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14891,6 +14929,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndResultV1 => Some("SxbOp151ProjectRuntimeDayEndResultV1"),
                     Self::SxbOp152ProjectWalletObservationResultV1 => Some("SxbOp152ProjectWalletObservationResultV1"),
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1 => Some("SxbOp153ProjectCompanyNewsArchiveResultV1"),
+                    Self::SxbOp154ProjectMarketOrderRiskResultV1 => Some("SxbOp154ProjectMarketOrderRiskResultV1"),
                     _ => None,
                 }
             }
@@ -15003,6 +15042,7 @@ pub mod sxb {
             SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndResultV1T>),
             SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationResultV1T>),
             SxbOp153ProjectCompanyNewsArchiveResultV1(alloc::boxed::Box<SxbOp153ProjectCompanyNewsArchiveResultV1T>),
+            SxbOp154ProjectMarketOrderRiskResultV1(alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15059,6 +15099,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(_) => OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
                     Self::SxbOp152ProjectWalletObservationResultV1(_) => OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1(_) => OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1,
+                    Self::SxbOp154ProjectMarketOrderRiskResultV1(_) => OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1,
                 }
             }
 
@@ -15109,6 +15150,7 @@ pub mod sxb {
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp152ProjectWalletObservationResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp154ProjectMarketOrderRiskResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16166,6 +16208,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp153ProjectCompanyNewsArchiveResultV1T.
             pub fn as_sxb_op_153_project_company_news_archive_result_v1_mut(&mut self) -> Option<&mut SxbOp153ProjectCompanyNewsArchiveResultV1T> {
                 if let Self::SxbOp153ProjectCompanyNewsArchiveResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp154ProjectMarketOrderRiskResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_154_project_market_order_risk_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp154ProjectMarketOrderRiskResultV1T>> {
+                if let Self::SxbOp154ProjectMarketOrderRiskResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp154ProjectMarketOrderRiskResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp154ProjectMarketOrderRiskResultV1T.
+            pub fn as_sxb_op_154_project_market_order_risk_result_v1(&self) -> Option<&SxbOp154ProjectMarketOrderRiskResultV1T> {
+                if let Self::SxbOp154ProjectMarketOrderRiskResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp154ProjectMarketOrderRiskResultV1T.
+            pub fn as_sxb_op_154_project_market_order_risk_result_v1_mut(&mut self) -> Option<&mut SxbOp154ProjectMarketOrderRiskResultV1T> {
+                if let Self::SxbOp154ProjectMarketOrderRiskResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -129090,15 +129156,17 @@ pub mod sxb {
             pub const VT_RESERVED_QUANTITY_UNITS: ::flatbuffers::VOffsetT = 16;
             pub const VT_REFERENCE_PRICE_RAW: ::flatbuffers::VOffsetT = 18;
             pub const VT_MARGIN_AMOUNT_MINOR_UNITS: ::flatbuffers::VOffsetT = 20;
-            pub const VT_FEE_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 22;
-            pub const VT_IMPACT_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 24;
-            pub const VT_CASH_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 26;
-            pub const VT_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 28;
-            pub const VT_RISK_POLICY_ID: ::flatbuffers::VOffsetT = 30;
-            pub const VT_RISK_POLICY_HASH: ::flatbuffers::VOffsetT = 32;
-            pub const VT_RESERVATION_VERSION: ::flatbuffers::VOffsetT = 34;
-            pub const VT_CREATED_MOMENT: ::flatbuffers::VOffsetT = 36;
-            pub const VT_STATE: ::flatbuffers::VOffsetT = 38;
+            pub const VT_MARGIN_CAPACITY_AMOUNT_MINOR_UNITS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_FEE_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_IMPACT_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_CASH_BUFFER_MINOR_UNITS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_TOTAL_CASH_RESERVATION_MINOR_UNITS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 32;
+            pub const VT_RISK_POLICY_ID: ::flatbuffers::VOffsetT = 34;
+            pub const VT_RISK_POLICY_HASH: ::flatbuffers::VOffsetT = 36;
+            pub const VT_RESERVATION_VERSION: ::flatbuffers::VOffsetT = 38;
+            pub const VT_CREATED_MOMENT: ::flatbuffers::VOffsetT = 40;
+            pub const VT_STATE: ::flatbuffers::VOffsetT = 42;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -129114,9 +129182,11 @@ pub mod sxb {
                 builder.add_created_moment(args.created_moment);
                 builder.add_reservation_version(args.reservation_version);
                 builder.add_margin_leverage_half_units(args.margin_leverage_half_units);
+                builder.add_total_cash_reservation_minor_units(args.total_cash_reservation_minor_units);
                 builder.add_cash_buffer_minor_units(args.cash_buffer_minor_units);
                 builder.add_impact_buffer_minor_units(args.impact_buffer_minor_units);
                 builder.add_fee_buffer_minor_units(args.fee_buffer_minor_units);
+                builder.add_margin_capacity_amount_minor_units(args.margin_capacity_amount_minor_units);
                 builder.add_margin_amount_minor_units(args.margin_amount_minor_units);
                 builder.add_reference_price_raw(args.reference_price_raw);
                 builder.add_reserved_quantity_units(args.reserved_quantity_units);
@@ -129154,9 +129224,11 @@ pub mod sxb {
                 let reserved_quantity_units = self.reserved_quantity_units();
                 let reference_price_raw = self.reference_price_raw();
                 let margin_amount_minor_units = self.margin_amount_minor_units();
+                let margin_capacity_amount_minor_units = self.margin_capacity_amount_minor_units();
                 let fee_buffer_minor_units = self.fee_buffer_minor_units();
                 let impact_buffer_minor_units = self.impact_buffer_minor_units();
                 let cash_buffer_minor_units = self.cash_buffer_minor_units();
+                let total_cash_reservation_minor_units = self.total_cash_reservation_minor_units();
                 let margin_leverage_half_units = self.margin_leverage_half_units();
                 let risk_policy_id = self.risk_policy_id().map(|x| {
                     alloc::string::ToString::to_string(x)
@@ -129179,9 +129251,11 @@ pub mod sxb {
                     reserved_quantity_units,
                     reference_price_raw,
                     margin_amount_minor_units,
+                    margin_capacity_amount_minor_units,
                     fee_buffer_minor_units,
                     impact_buffer_minor_units,
                     cash_buffer_minor_units,
+                    total_cash_reservation_minor_units,
                     margin_leverage_half_units,
                     risk_policy_id,
                     risk_policy_hash,
@@ -129264,6 +129338,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn margin_capacity_amount_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbHandleReservationViewV1::VT_MARGIN_CAPACITY_AMOUNT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
             pub fn fee_buffer_minor_units(&self) -> i64 {
                 // Safety:
                 // Created from valid Table for this object
@@ -129285,6 +129367,14 @@ pub mod sxb {
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbHandleReservationViewV1::VT_CASH_BUFFER_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn total_cash_reservation_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbHandleReservationViewV1::VT_TOTAL_CASH_RESERVATION_MINOR_UNITS, Some(0)).unwrap()}
             }
 
             #[inline]
@@ -129351,9 +129441,11 @@ pub mod sxb {
                     .visit_field::<i64>("reserved_quantity_units", Self::VT_RESERVED_QUANTITY_UNITS, false)?
                     .visit_field::<i64>("reference_price_raw", Self::VT_REFERENCE_PRICE_RAW, false)?
                     .visit_field::<i64>("margin_amount_minor_units", Self::VT_MARGIN_AMOUNT_MINOR_UNITS, false)?
+                    .visit_field::<i64>("margin_capacity_amount_minor_units", Self::VT_MARGIN_CAPACITY_AMOUNT_MINOR_UNITS, false)?
                     .visit_field::<i64>("fee_buffer_minor_units", Self::VT_FEE_BUFFER_MINOR_UNITS, false)?
                     .visit_field::<i64>("impact_buffer_minor_units", Self::VT_IMPACT_BUFFER_MINOR_UNITS, false)?
                     .visit_field::<i64>("cash_buffer_minor_units", Self::VT_CASH_BUFFER_MINOR_UNITS, false)?
+                    .visit_field::<i64>("total_cash_reservation_minor_units", Self::VT_TOTAL_CASH_RESERVATION_MINOR_UNITS, false)?
                     .visit_field::<i64>("margin_leverage_half_units", Self::VT_MARGIN_LEVERAGE_HALF_UNITS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("risk_policy_id", Self::VT_RISK_POLICY_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("risk_policy_hash", Self::VT_RISK_POLICY_HASH, false)?
@@ -129375,9 +129467,11 @@ pub mod sxb {
             pub reserved_quantity_units: i64,
             pub reference_price_raw: i64,
             pub margin_amount_minor_units: i64,
+            pub margin_capacity_amount_minor_units: i64,
             pub fee_buffer_minor_units: i64,
             pub impact_buffer_minor_units: i64,
             pub cash_buffer_minor_units: i64,
+            pub total_cash_reservation_minor_units: i64,
             pub margin_leverage_half_units: i64,
             pub risk_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub risk_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
@@ -129399,9 +129493,11 @@ pub mod sxb {
                     reserved_quantity_units: 0,
                     reference_price_raw: 0,
                     margin_amount_minor_units: 0,
+                    margin_capacity_amount_minor_units: 0,
                     fee_buffer_minor_units: 0,
                     impact_buffer_minor_units: 0,
                     cash_buffer_minor_units: 0,
+                    total_cash_reservation_minor_units: 0,
                     margin_leverage_half_units: 0,
                     risk_policy_id: None,
                     risk_policy_hash: None,
@@ -129464,6 +129560,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_margin_capacity_amount_minor_units(&mut self, margin_capacity_amount_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbHandleReservationViewV1::VT_MARGIN_CAPACITY_AMOUNT_MINOR_UNITS, margin_capacity_amount_minor_units, 0);
+            }
+
+            #[inline]
             pub fn add_fee_buffer_minor_units(&mut self, fee_buffer_minor_units: i64) {
                 self.fbb_.push_slot::<i64>(SxbHandleReservationViewV1::VT_FEE_BUFFER_MINOR_UNITS, fee_buffer_minor_units, 0);
             }
@@ -129476,6 +129577,11 @@ pub mod sxb {
             #[inline]
             pub fn add_cash_buffer_minor_units(&mut self, cash_buffer_minor_units: i64) {
                 self.fbb_.push_slot::<i64>(SxbHandleReservationViewV1::VT_CASH_BUFFER_MINOR_UNITS, cash_buffer_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_total_cash_reservation_minor_units(&mut self, total_cash_reservation_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbHandleReservationViewV1::VT_TOTAL_CASH_RESERVATION_MINOR_UNITS, total_cash_reservation_minor_units, 0);
             }
 
             #[inline]
@@ -129536,9 +129642,11 @@ pub mod sxb {
                 ds.field("reserved_quantity_units", &self.reserved_quantity_units());
                 ds.field("reference_price_raw", &self.reference_price_raw());
                 ds.field("margin_amount_minor_units", &self.margin_amount_minor_units());
+                ds.field("margin_capacity_amount_minor_units", &self.margin_capacity_amount_minor_units());
                 ds.field("fee_buffer_minor_units", &self.fee_buffer_minor_units());
                 ds.field("impact_buffer_minor_units", &self.impact_buffer_minor_units());
                 ds.field("cash_buffer_minor_units", &self.cash_buffer_minor_units());
+                ds.field("total_cash_reservation_minor_units", &self.total_cash_reservation_minor_units());
                 ds.field("margin_leverage_half_units", &self.margin_leverage_half_units());
                 ds.field("risk_policy_id", &self.risk_policy_id());
                 ds.field("risk_policy_hash", &self.risk_policy_hash());
@@ -129561,9 +129669,11 @@ pub mod sxb {
             pub reserved_quantity_units: i64,
             pub reference_price_raw: i64,
             pub margin_amount_minor_units: i64,
+            pub margin_capacity_amount_minor_units: i64,
             pub fee_buffer_minor_units: i64,
             pub impact_buffer_minor_units: i64,
             pub cash_buffer_minor_units: i64,
+            pub total_cash_reservation_minor_units: i64,
             pub margin_leverage_half_units: i64,
             pub risk_policy_id: Option<alloc::string::String>,
             pub risk_policy_hash: Option<alloc::string::String>,
@@ -129584,9 +129694,11 @@ pub mod sxb {
                     reserved_quantity_units: 0,
                     reference_price_raw: 0,
                     margin_amount_minor_units: 0,
+                    margin_capacity_amount_minor_units: 0,
                     fee_buffer_minor_units: 0,
                     impact_buffer_minor_units: 0,
                     cash_buffer_minor_units: 0,
+                    total_cash_reservation_minor_units: 0,
                     margin_leverage_half_units: 0,
                     risk_policy_id: None,
                     risk_policy_hash: None,
@@ -129623,9 +129735,11 @@ pub mod sxb {
                 let reserved_quantity_units = self.reserved_quantity_units;
                 let reference_price_raw = self.reference_price_raw;
                 let margin_amount_minor_units = self.margin_amount_minor_units;
+                let margin_capacity_amount_minor_units = self.margin_capacity_amount_minor_units;
                 let fee_buffer_minor_units = self.fee_buffer_minor_units;
                 let impact_buffer_minor_units = self.impact_buffer_minor_units;
                 let cash_buffer_minor_units = self.cash_buffer_minor_units;
+                let total_cash_reservation_minor_units = self.total_cash_reservation_minor_units;
                 let margin_leverage_half_units = self.margin_leverage_half_units;
                 let risk_policy_id = self.risk_policy_id.as_ref().map(|x|{
                     _fbb.create_string(x)
@@ -129648,9 +129762,11 @@ pub mod sxb {
                     reserved_quantity_units,
                     reference_price_raw,
                     margin_amount_minor_units,
+                    margin_capacity_amount_minor_units,
                     fee_buffer_minor_units,
                     impact_buffer_minor_units,
                     cash_buffer_minor_units,
+                    total_cash_reservation_minor_units,
                     margin_leverage_half_units,
                     risk_policy_id,
                     risk_policy_hash,
@@ -143814,6 +143930,7 @@ pub mod sxb {
             pub const VT_LAST_FILL_SEQ: ::flatbuffers::VOffsetT = 24;
             pub const VT_MATH_ALGORITHM_VERSION: ::flatbuffers::VOffsetT = 26;
             pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 28;
+            pub const VT_IMPACT_STATE_HASH: ::flatbuffers::VOffsetT = 30;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -143833,6 +143950,7 @@ pub mod sxb {
                 builder.add_inventory_pressure_bps(args.inventory_pressure_bps);
                 builder.add_permanent_impact_cap_bps(args.permanent_impact_cap_bps);
                 builder.add_permanent_impact(args.permanent_impact);
+                if let Some(x) = args.impact_state_hash { builder.add_impact_state_hash(x); }
                 if let Some(x) = args.math_algorithm_version { builder.add_math_algorithm_version(x); }
                 if let Some(x) = args.last_pressure_fill_id { builder.add_last_pressure_fill_id(x); }
                 if let Some(x) = args.last_pressure_input_hash { builder.add_last_pressure_input_hash(x); }
@@ -143864,6 +143982,9 @@ pub mod sxb {
                     alloc::string::ToString::to_string(x)
                 });
                 let state_version = self.state_version();
+                let impact_state_hash = self.impact_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbHostSnapshotHostImpactStateViewV1T {
                     schema_version,
                     canonical_encoding_version,
@@ -143878,6 +143999,7 @@ pub mod sxb {
                     last_fill_seq,
                     math_algorithm_version,
                     state_version,
+                    impact_state_hash,
                 }
             }
 
@@ -143984,6 +144106,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<u64>(SxbHostSnapshotHostImpactStateViewV1::VT_STATE_VERSION, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn impact_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostImpactStateViewV1::VT_IMPACT_STATE_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostImpactStateViewV1<'_> {
@@ -144005,6 +144135,7 @@ pub mod sxb {
                     .visit_field::<u64>("last_fill_seq", Self::VT_LAST_FILL_SEQ, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("math_algorithm_version", Self::VT_MATH_ALGORITHM_VERSION, false)?
                     .visit_field::<u64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("impact_state_hash", Self::VT_IMPACT_STATE_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -144024,6 +144155,7 @@ pub mod sxb {
             pub last_fill_seq: u64,
             pub math_algorithm_version: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub state_version: u64,
+            pub impact_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostImpactStateViewV1Args<'a> {
@@ -144043,6 +144175,7 @@ pub mod sxb {
                     last_fill_seq: 0,
                     math_algorithm_version: None,
                     state_version: 0,
+                    impact_state_hash: None,
                 }
             }
         }
@@ -144119,6 +144252,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_impact_state_hash(&mut self, impact_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostImpactStateViewV1::VT_IMPACT_STATE_HASH, impact_state_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostImpactStateViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostImpactStateViewV1Builder {
@@ -144150,6 +144288,7 @@ pub mod sxb {
                 ds.field("last_fill_seq", &self.last_fill_seq());
                 ds.field("math_algorithm_version", &self.math_algorithm_version());
                 ds.field("state_version", &self.state_version());
+                ds.field("impact_state_hash", &self.impact_state_hash());
                 ds.finish()
             }
         }
@@ -144170,6 +144309,7 @@ pub mod sxb {
             pub last_fill_seq: u64,
             pub math_algorithm_version: Option<alloc::string::String>,
             pub state_version: u64,
+            pub impact_state_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbHostSnapshotHostImpactStateViewV1T {
@@ -144188,6 +144328,7 @@ pub mod sxb {
                     last_fill_seq: 0,
                     math_algorithm_version: None,
                     state_version: 0,
+                    impact_state_hash: None,
                 }
             }
         }
@@ -144218,6 +144359,9 @@ pub mod sxb {
                     _fbb.create_string(x)
                 });
                 let state_version = self.state_version;
+                let impact_state_hash = self.impact_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbHostSnapshotHostImpactStateViewV1::create(_fbb, &SxbHostSnapshotHostImpactStateViewV1Args{
                     schema_version,
                     canonical_encoding_version,
@@ -144232,6 +144376,7 @@ pub mod sxb {
                     last_fill_seq,
                     math_algorithm_version,
                     state_version,
+                    impact_state_hash,
                 })
             }
         }
@@ -144831,6 +144976,7 @@ pub mod sxb {
             pub const VT_TICK_CURSOR: ::flatbuffers::VOffsetT = 44;
             pub const VT_LAST_COMMITTED_FILL_SEQ: ::flatbuffers::VOffsetT = 46;
             pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 48;
+            pub const VT_LIQUIDITY_DAY_STATE_HASH: ::flatbuffers::VOffsetT = 50;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -144853,6 +144999,7 @@ pub mod sxb {
                 builder.add_base_volume_at_open_units(args.base_volume_at_open_units);
                 builder.add_liquidity_policy_version(args.liquidity_policy_version);
                 builder.add_day_id(args.day_id);
+                if let Some(x) = args.liquidity_day_state_hash { builder.add_liquidity_day_state_hash(x); }
                 if let Some(x) = args.tick_consumed_units { builder.add_tick_consumed_units(x); }
                 if let Some(x) = args.tick_allocation_curve_hash { builder.add_tick_allocation_curve_hash(x); }
                 if let Some(x) = args.tick_budget_units { builder.add_tick_budget_units(x); }
@@ -144913,6 +145060,9 @@ pub mod sxb {
                 let tick_cursor = self.tick_cursor();
                 let last_committed_fill_seq = self.last_committed_fill_seq();
                 let state_version = self.state_version();
+                let liquidity_day_state_hash = self.liquidity_day_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbHostSnapshotHostLiquidityDayStateViewV1T {
                     schema_version,
                     canonical_encoding_version,
@@ -144937,6 +145087,7 @@ pub mod sxb {
                     tick_cursor,
                     last_committed_fill_seq,
                     state_version,
+                    liquidity_day_state_hash,
                 }
             }
 
@@ -145123,6 +145274,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<u64>(SxbHostSnapshotHostLiquidityDayStateViewV1::VT_STATE_VERSION, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn liquidity_day_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostLiquidityDayStateViewV1::VT_LIQUIDITY_DAY_STATE_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostLiquidityDayStateViewV1<'_> {
@@ -145154,6 +145313,7 @@ pub mod sxb {
                     .visit_field::<u64>("tick_cursor", Self::VT_TICK_CURSOR, false)?
                     .visit_field::<u64>("last_committed_fill_seq", Self::VT_LAST_COMMITTED_FILL_SEQ, false)?
                     .visit_field::<u64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("liquidity_day_state_hash", Self::VT_LIQUIDITY_DAY_STATE_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -145183,6 +145343,7 @@ pub mod sxb {
             pub tick_cursor: u64,
             pub last_committed_fill_seq: u64,
             pub state_version: u64,
+            pub liquidity_day_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostLiquidityDayStateViewV1Args<'a> {
@@ -145212,6 +145373,7 @@ pub mod sxb {
                     tick_cursor: 0,
                     last_committed_fill_seq: 0,
                     state_version: 0,
+                    liquidity_day_state_hash: None,
                 }
             }
         }
@@ -145338,6 +145500,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_liquidity_day_state_hash(&mut self, liquidity_day_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostLiquidityDayStateViewV1::VT_LIQUIDITY_DAY_STATE_HASH, liquidity_day_state_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostLiquidityDayStateViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostLiquidityDayStateViewV1Builder {
@@ -145379,6 +145546,7 @@ pub mod sxb {
                 ds.field("tick_cursor", &self.tick_cursor());
                 ds.field("last_committed_fill_seq", &self.last_committed_fill_seq());
                 ds.field("state_version", &self.state_version());
+                ds.field("liquidity_day_state_hash", &self.liquidity_day_state_hash());
                 ds.finish()
             }
         }
@@ -145409,6 +145577,7 @@ pub mod sxb {
             pub tick_cursor: u64,
             pub last_committed_fill_seq: u64,
             pub state_version: u64,
+            pub liquidity_day_state_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbHostSnapshotHostLiquidityDayStateViewV1T {
@@ -145437,6 +145606,7 @@ pub mod sxb {
                     tick_cursor: 0,
                     last_committed_fill_seq: 0,
                     state_version: 0,
+                    liquidity_day_state_hash: None,
                 }
             }
         }
@@ -145489,6 +145659,9 @@ pub mod sxb {
                 let tick_cursor = self.tick_cursor;
                 let last_committed_fill_seq = self.last_committed_fill_seq;
                 let state_version = self.state_version;
+                let liquidity_day_state_hash = self.liquidity_day_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbHostSnapshotHostLiquidityDayStateViewV1::create(_fbb, &SxbHostSnapshotHostLiquidityDayStateViewV1Args{
                     schema_version,
                     canonical_encoding_version,
@@ -145513,6 +145686,7 @@ pub mod sxb {
                     tick_cursor,
                     last_committed_fill_seq,
                     state_version,
+                    liquidity_day_state_hash,
                 })
             }
         }
@@ -145565,6 +145739,7 @@ pub mod sxb {
             pub const VT_PARTICIPANT_LIQUIDITY_INPUT_ID: ::flatbuffers::VOffsetT = 60;
             pub const VT_PARTICIPANT_LIQUIDITY_INPUT_HASH: ::flatbuffers::VOffsetT = 62;
             pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 64;
+            pub const VT_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 66;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -145597,6 +145772,7 @@ pub mod sxb {
                 builder.add_clean_mark_raw(args.clean_mark_raw);
                 builder.add_day_id(args.day_id);
                 builder.add_tick(args.tick);
+                if let Some(x) = args.snapshot_hash { builder.add_snapshot_hash(x); }
                 if let Some(x) = args.participant_liquidity_input_hash { builder.add_participant_liquidity_input_hash(x); }
                 if let Some(x) = args.participant_liquidity_input_id { builder.add_participant_liquidity_input_id(x); }
                 if let Some(x) = args.participant_open_input_hash { builder.add_participant_open_input_hash(x); }
@@ -145661,6 +145837,9 @@ pub mod sxb {
                     alloc::string::ToString::to_string(x)
                 });
                 let state_version = self.state_version();
+                let snapshot_hash = self.snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbHostSnapshotHostLiquiditySnapshotViewV1T {
                     schema_version,
                     canonical_encoding_version,
@@ -145693,6 +145872,7 @@ pub mod sxb {
                     participant_liquidity_input_id,
                     participant_liquidity_input_hash,
                     state_version,
+                    snapshot_hash,
                 }
             }
 
@@ -145943,6 +146123,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<u64>(SxbHostSnapshotHostLiquiditySnapshotViewV1::VT_STATE_VERSION, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotHostLiquiditySnapshotViewV1::VT_SNAPSHOT_HASH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostLiquiditySnapshotViewV1<'_> {
@@ -145982,6 +146170,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_liquidity_input_id", Self::VT_PARTICIPANT_LIQUIDITY_INPUT_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_liquidity_input_hash", Self::VT_PARTICIPANT_LIQUIDITY_INPUT_HASH, false)?
                     .visit_field::<u64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("snapshot_hash", Self::VT_SNAPSHOT_HASH, false)?
                     .finish();
                 Ok(())
             }
@@ -146019,6 +146208,7 @@ pub mod sxb {
             pub participant_liquidity_input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub participant_liquidity_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub state_version: u64,
+            pub snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbHostSnapshotHostLiquiditySnapshotViewV1Args<'a> {
@@ -146056,6 +146246,7 @@ pub mod sxb {
                     participant_liquidity_input_id: None,
                     participant_liquidity_input_hash: None,
                     state_version: 0,
+                    snapshot_hash: None,
                 }
             }
         }
@@ -146222,6 +146413,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_snapshot_hash(&mut self, snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostLiquiditySnapshotViewV1::VT_SNAPSHOT_HASH, snapshot_hash);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostLiquiditySnapshotViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostLiquiditySnapshotViewV1Builder {
@@ -146271,6 +146467,7 @@ pub mod sxb {
                 ds.field("participant_liquidity_input_id", &self.participant_liquidity_input_id());
                 ds.field("participant_liquidity_input_hash", &self.participant_liquidity_input_hash());
                 ds.field("state_version", &self.state_version());
+                ds.field("snapshot_hash", &self.snapshot_hash());
                 ds.finish()
             }
         }
@@ -146309,6 +146506,7 @@ pub mod sxb {
             pub participant_liquidity_input_id: Option<alloc::string::String>,
             pub participant_liquidity_input_hash: Option<alloc::string::String>,
             pub state_version: u64,
+            pub snapshot_hash: Option<alloc::string::String>,
         }
 
         impl Default for SxbHostSnapshotHostLiquiditySnapshotViewV1T {
@@ -146345,6 +146543,7 @@ pub mod sxb {
                     participant_liquidity_input_id: None,
                     participant_liquidity_input_hash: None,
                     state_version: 0,
+                    snapshot_hash: None,
                 }
             }
         }
@@ -146403,6 +146602,9 @@ pub mod sxb {
                     _fbb.create_string(x)
                 });
                 let state_version = self.state_version;
+                let snapshot_hash = self.snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbHostSnapshotHostLiquiditySnapshotViewV1::create(_fbb, &SxbHostSnapshotHostLiquiditySnapshotViewV1Args{
                     schema_version,
                     canonical_encoding_version,
@@ -146435,6 +146637,7 @@ pub mod sxb {
                     participant_liquidity_input_id,
                     participant_liquidity_input_hash,
                     state_version,
+                    snapshot_hash,
                 })
             }
         }
@@ -348981,6 +349184,7004 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbMarketOrderRiskInstrumentSpecProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskInstrumentSpecProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskInstrumentSpecProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskInstrumentSpecProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskInstrumentSpecProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 10;
+            pub const VT_CODE: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TICK_SIZE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_HAS_EXPIRY_DAY: ::flatbuffers::VOffsetT = 18;
+            pub const VT_EXPIRY_DAY: ::flatbuffers::VOffsetT = 20;
+            pub const VT_SETTLEMENT_MODE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_MARGIN_POLICY_ID: ::flatbuffers::VOffsetT = 24;
+            pub const VT_LIQUIDITY_POLICY_ID: ::flatbuffers::VOffsetT = 26;
+            pub const VT_DISPLAY_NAME_KEY: ::flatbuffers::VOffsetT = 28;
+            pub const VT_STATUS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_TERMINATION_POLICY_ID: ::flatbuffers::VOffsetT = 32;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskInstrumentSpecProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskInstrumentSpecProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskInstrumentSpecProjectionV1Builder::new(_fbb);
+                builder.add_expiry_day(args.expiry_day);
+                builder.add_tick_size(args.tick_size);
+                builder.add_lot_size_units(args.lot_size_units);
+                if let Some(x) = args.termination_policy_id { builder.add_termination_policy_id(x); }
+                if let Some(x) = args.status { builder.add_status(x); }
+                if let Some(x) = args.display_name_key { builder.add_display_name_key(x); }
+                if let Some(x) = args.liquidity_policy_id { builder.add_liquidity_policy_id(x); }
+                if let Some(x) = args.margin_policy_id { builder.add_margin_policy_id(x); }
+                if let Some(x) = args.settlement_mode { builder.add_settlement_mode(x); }
+                if let Some(x) = args.code { builder.add_code(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_expiry_day(args.has_expiry_day);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskInstrumentSpecProjectionV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let code = self.code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let lot_size_units = self.lot_size_units();
+                let tick_size = self.tick_size();
+                let has_expiry_day = self.has_expiry_day();
+                let expiry_day = self.expiry_day();
+                let settlement_mode = self.settlement_mode().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let margin_policy_id = self.margin_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let liquidity_policy_id = self.liquidity_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name_key = self.display_name_key().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let status = self.status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let termination_policy_id = self.termination_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskInstrumentSpecProjectionV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    kind,
+                    code,
+                    lot_size_units,
+                    tick_size,
+                    has_expiry_day,
+                    expiry_day,
+                    settlement_mode,
+                    margin_policy_id,
+                    liquidity_policy_id,
+                    display_name_key,
+                    status,
+                    termination_policy_id,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_CODE, None)}
+            }
+
+            #[inline]
+            pub fn lot_size_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_LOT_SIZE_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick_size(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_TICK_SIZE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_expiry_day(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_HAS_EXPIRY_DAY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expiry_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_EXPIRY_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn settlement_mode(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_SETTLEMENT_MODE, None)}
+            }
+
+            #[inline]
+            pub fn margin_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_MARGIN_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_LIQUIDITY_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_name_key(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_DISPLAY_NAME_KEY, None)}
+            }
+
+            #[inline]
+            pub fn status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn termination_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_TERMINATION_POLICY_ID, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskInstrumentSpecProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("code", Self::VT_CODE, false)?
+                    .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<i64>("tick_size", Self::VT_TICK_SIZE, false)?
+                    .visit_field::<bool>("has_expiry_day", Self::VT_HAS_EXPIRY_DAY, false)?
+                    .visit_field::<i64>("expiry_day", Self::VT_EXPIRY_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("settlement_mode", Self::VT_SETTLEMENT_MODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("margin_policy_id", Self::VT_MARGIN_POLICY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("liquidity_policy_id", Self::VT_LIQUIDITY_POLICY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name_key", Self::VT_DISPLAY_NAME_KEY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("status", Self::VT_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("termination_policy_id", Self::VT_TERMINATION_POLICY_ID, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskInstrumentSpecProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub lot_size_units: i64,
+            pub tick_size: i64,
+            pub has_expiry_day: bool,
+            pub expiry_day: i64,
+            pub settlement_mode: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub margin_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub liquidity_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name_key: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub termination_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskInstrumentSpecProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskInstrumentSpecProjectionV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    kind: None,
+                    code: None,
+                    lot_size_units: 0,
+                    tick_size: 0,
+                    has_expiry_day: false,
+                    expiry_day: 0,
+                    settlement_mode: None,
+                    margin_policy_id: None,
+                    liquidity_policy_id: None,
+                    display_name_key: None,
+                    status: None,
+                    termination_policy_id: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskInstrumentSpecProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskInstrumentSpecProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_code(&mut self, code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_CODE, code);
+            }
+
+            #[inline]
+            pub fn add_lot_size_units(&mut self, lot_size_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_LOT_SIZE_UNITS, lot_size_units, 0);
+            }
+
+            #[inline]
+            pub fn add_tick_size(&mut self, tick_size: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_TICK_SIZE, tick_size, 0);
+            }
+
+            #[inline]
+            pub fn add_has_expiry_day(&mut self, has_expiry_day: bool) {
+                self.fbb_.push_slot::<bool>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_HAS_EXPIRY_DAY, has_expiry_day, false);
+            }
+
+            #[inline]
+            pub fn add_expiry_day(&mut self, expiry_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_EXPIRY_DAY, expiry_day, 0);
+            }
+
+            #[inline]
+            pub fn add_settlement_mode(&mut self, settlement_mode: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_SETTLEMENT_MODE, settlement_mode);
+            }
+
+            #[inline]
+            pub fn add_margin_policy_id(&mut self, margin_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_MARGIN_POLICY_ID, margin_policy_id);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_id(&mut self, liquidity_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_LIQUIDITY_POLICY_ID, liquidity_policy_id);
+            }
+
+            #[inline]
+            pub fn add_display_name_key(&mut self, display_name_key: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_DISPLAY_NAME_KEY, display_name_key);
+            }
+
+            #[inline]
+            pub fn add_status(&mut self, status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_STATUS, status);
+            }
+
+            #[inline]
+            pub fn add_termination_policy_id(&mut self, termination_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskInstrumentSpecProjectionV1::VT_TERMINATION_POLICY_ID, termination_policy_id);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskInstrumentSpecProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskInstrumentSpecProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskInstrumentSpecProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskInstrumentSpecProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("kind", &self.kind());
+                ds.field("code", &self.code());
+                ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("tick_size", &self.tick_size());
+                ds.field("has_expiry_day", &self.has_expiry_day());
+                ds.field("expiry_day", &self.expiry_day());
+                ds.field("settlement_mode", &self.settlement_mode());
+                ds.field("margin_policy_id", &self.margin_policy_id());
+                ds.field("liquidity_policy_id", &self.liquidity_policy_id());
+                ds.field("display_name_key", &self.display_name_key());
+                ds.field("status", &self.status());
+                ds.field("termination_policy_id", &self.termination_policy_id());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskInstrumentSpecProjectionV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub kind: Option<alloc::string::String>,
+            pub code: Option<alloc::string::String>,
+            pub lot_size_units: i64,
+            pub tick_size: i64,
+            pub has_expiry_day: bool,
+            pub expiry_day: i64,
+            pub settlement_mode: Option<alloc::string::String>,
+            pub margin_policy_id: Option<alloc::string::String>,
+            pub liquidity_policy_id: Option<alloc::string::String>,
+            pub display_name_key: Option<alloc::string::String>,
+            pub status: Option<alloc::string::String>,
+            pub termination_policy_id: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskInstrumentSpecProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    kind: None,
+                    code: None,
+                    lot_size_units: 0,
+                    tick_size: 0,
+                    has_expiry_day: false,
+                    expiry_day: 0,
+                    settlement_mode: None,
+                    margin_policy_id: None,
+                    liquidity_policy_id: None,
+                    display_name_key: None,
+                    status: None,
+                    termination_policy_id: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskInstrumentSpecProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let code = self.code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let lot_size_units = self.lot_size_units;
+                let tick_size = self.tick_size;
+                let has_expiry_day = self.has_expiry_day;
+                let expiry_day = self.expiry_day;
+                let settlement_mode = self.settlement_mode.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let margin_policy_id = self.margin_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let liquidity_policy_id = self.liquidity_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name_key = self.display_name_key.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let status = self.status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let termination_policy_id = self.termination_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskInstrumentSpecProjectionV1::create(_fbb, &SxbMarketOrderRiskInstrumentSpecProjectionV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    kind,
+                    code,
+                    lot_size_units,
+                    tick_size,
+                    has_expiry_day,
+                    expiry_day,
+                    settlement_mode,
+                    margin_policy_id,
+                    liquidity_policy_id,
+                    display_name_key,
+                    status,
+                    termination_policy_id,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INSTRUMENT_SPEC_HASH: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 10;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_CLEAN_MARK: ::flatbuffers::VOffsetT = 14;
+            pub const VT_VOLATILITY_STATE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_EVENT_TAGS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_INSTRUMENT_AVAILABILITY: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PREVIOUS_MARKET_BASE_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 22;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskMarketBaseSnapshotProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Builder::new(_fbb);
+                builder.add_clean_mark(args.clean_mark);
+                builder.add_tick(args.tick);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.previous_market_base_snapshot_hash { builder.add_previous_market_base_snapshot_hash(x); }
+                if let Some(x) = args.instrument_availability { builder.add_instrument_availability(x); }
+                if let Some(x) = args.event_tags { builder.add_event_tags(x); }
+                if let Some(x) = args.volatility_state { builder.add_volatility_state(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_spec_hash { builder.add_instrument_spec_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let tick = self.tick();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let clean_mark = self.clean_mark();
+                let volatility_state = self.volatility_state().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let event_tags = self.event_tags().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let instrument_availability = self.instrument_availability().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let previous_market_base_snapshot_hash = self.previous_market_base_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T {
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    tick,
+                    generation_id,
+                    clean_mark,
+                    volatility_state,
+                    event_tags,
+                    instrument_availability,
+                    previous_market_base_snapshot_hash,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_spec_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_SPEC_HASH, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn clean_mark(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_CLEAN_MARK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn volatility_state(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_VOLATILITY_STATE, None)}
+            }
+
+            #[inline]
+            pub fn event_tags(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_EVENT_TAGS, None)}
+            }
+
+            #[inline]
+            pub fn instrument_availability(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_AVAILABILITY, None)}
+            }
+
+            #[inline]
+            pub fn previous_market_base_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_PREVIOUS_MARKET_BASE_SNAPSHOT_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_spec_hash", Self::VT_INSTRUMENT_SPEC_HASH, false)?
+                    .visit_field::<i64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<i64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("clean_mark", Self::VT_CLEAN_MARK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("volatility_state", Self::VT_VOLATILITY_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("event_tags", Self::VT_EVENT_TAGS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_availability", Self::VT_INSTRUMENT_AVAILABILITY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("previous_market_base_snapshot_hash", Self::VT_PREVIOUS_MARKET_BASE_SNAPSHOT_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_spec_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: i64,
+            pub tick: i64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub clean_mark: i64,
+            pub volatility_state: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub event_tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub instrument_availability: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub previous_market_base_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Args {
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    tick: 0,
+                    generation_id: None,
+                    clean_mark: 0,
+                    volatility_state: None,
+                    event_tags: None,
+                    instrument_availability: None,
+                    previous_market_base_snapshot_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_spec_hash(&mut self, instrument_spec_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_SPEC_HASH, instrument_spec_hash);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_clean_mark(&mut self, clean_mark: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_CLEAN_MARK, clean_mark, 0);
+            }
+
+            #[inline]
+            pub fn add_volatility_state(&mut self, volatility_state: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_VOLATILITY_STATE, volatility_state);
+            }
+
+            #[inline]
+            pub fn add_event_tags(&mut self, event_tags: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_EVENT_TAGS, event_tags);
+            }
+
+            #[inline]
+            pub fn add_instrument_availability(&mut self, instrument_availability: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_INSTRUMENT_AVAILABILITY, instrument_availability);
+            }
+
+            #[inline]
+            pub fn add_previous_market_base_snapshot_hash(&mut self, previous_market_base_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::VT_PREVIOUS_MARKET_BASE_SNAPSHOT_HASH, previous_market_base_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskMarketBaseSnapshotProjectionV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("instrument_spec_hash", &self.instrument_spec_hash());
+                ds.field("day_id", &self.day_id());
+                ds.field("tick", &self.tick());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("clean_mark", &self.clean_mark());
+                ds.field("volatility_state", &self.volatility_state());
+                ds.field("event_tags", &self.event_tags());
+                ds.field("instrument_availability", &self.instrument_availability());
+                ds.field("previous_market_base_snapshot_hash", &self.previous_market_base_snapshot_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub instrument_spec_hash: Option<alloc::string::String>,
+            pub day_id: i64,
+            pub tick: i64,
+            pub generation_id: Option<alloc::string::String>,
+            pub clean_mark: i64,
+            pub volatility_state: Option<alloc::string::String>,
+            pub event_tags: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub instrument_availability: Option<alloc::string::String>,
+            pub previous_market_base_snapshot_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    tick: 0,
+                    generation_id: None,
+                    clean_mark: 0,
+                    volatility_state: None,
+                    event_tags: None,
+                    instrument_availability: None,
+                    previous_market_base_snapshot_hash: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let tick = self.tick;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let clean_mark = self.clean_mark;
+                let volatility_state = self.volatility_state.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let event_tags = self.event_tags.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let instrument_availability = self.instrument_availability.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let previous_market_base_snapshot_hash = self.previous_market_base_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskMarketBaseSnapshotProjectionV1::create(_fbb, &SxbMarketOrderRiskMarketBaseSnapshotProjectionV1Args{
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    tick,
+                    generation_id,
+                    clean_mark,
+                    volatility_state,
+                    event_tags,
+                    instrument_availability,
+                    previous_market_base_snapshot_hash,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskParticipantOpenInputProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INPUT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_INSTRUMENT_SPEC_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SEED: ::flatbuffers::VOffsetT = 16;
+            pub const VT_CONFIG_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_PARTICIPANT_POLICY_VERSION: ::flatbuffers::VOffsetT = 20;
+            pub const VT_INSTRUMENT_STATE_VERSION: ::flatbuffers::VOffsetT = 22;
+            pub const VT_PARTICIPANT_STATE_HASH: ::flatbuffers::VOffsetT = 24;
+            pub const VT_PREVIOUS_DAY_SUMMARY_HASH: ::flatbuffers::VOffsetT = 26;
+            pub const VT_MARKET_OPEN_BASE_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 28;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 30;
+            pub const VT_RETAIL_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 32;
+            pub const VT_INSTITUTION_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 34;
+            pub const VT_FACTION_ACTIVITY_DELTA_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_RETAIL_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 38;
+            pub const VT_INSTITUTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 40;
+            pub const VT_FACTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 42;
+            pub const VT_EXTERNAL_FLOW_PRESSURE_BPS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_ATTENTION_PPM: ::flatbuffers::VOffsetT = 46;
+            pub const VT_LIQUIDITY_STRESS_PPM: ::flatbuffers::VOffsetT = 48;
+            pub const VT_BORROW_SUPPLY_HINT_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_DATA_QUALITY: ::flatbuffers::VOffsetT = 52;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskParticipantOpenInputProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskParticipantOpenInputProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskParticipantOpenInputProjectionV1Builder::new(_fbb);
+                builder.add_borrow_supply_hint_units(args.borrow_supply_hint_units);
+                builder.add_liquidity_stress_ppm(args.liquidity_stress_ppm);
+                builder.add_attention_ppm(args.attention_ppm);
+                builder.add_external_flow_pressure_bps(args.external_flow_pressure_bps);
+                builder.add_faction_participation_ppm(args.faction_participation_ppm);
+                builder.add_institution_participation_ppm(args.institution_participation_ppm);
+                builder.add_retail_participation_ppm(args.retail_participation_ppm);
+                builder.add_faction_activity_delta_ppm(args.faction_activity_delta_ppm);
+                builder.add_institution_activity_delta_ppm(args.institution_activity_delta_ppm);
+                builder.add_retail_activity_delta_ppm(args.retail_activity_delta_ppm);
+                builder.add_instrument_state_version(args.instrument_state_version);
+                builder.add_participant_policy_version(args.participant_policy_version);
+                builder.add_seed(args.seed);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.data_quality { builder.add_data_quality(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                if let Some(x) = args.market_open_base_snapshot_hash { builder.add_market_open_base_snapshot_hash(x); }
+                if let Some(x) = args.previous_day_summary_hash { builder.add_previous_day_summary_hash(x); }
+                if let Some(x) = args.participant_state_hash { builder.add_participant_state_hash(x); }
+                if let Some(x) = args.config_hash { builder.add_config_hash(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_spec_hash { builder.add_instrument_spec_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.input_id { builder.add_input_id(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskParticipantOpenInputProjectionV1T {
+                let schema_version = self.schema_version();
+                let input_id = self.input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let seed = self.seed();
+                let config_hash = self.config_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version();
+                let instrument_state_version = self.instrument_state_version();
+                let participant_state_hash = self.participant_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let previous_day_summary_hash = self.previous_day_summary_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_open_base_snapshot_hash = self.market_open_base_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let retail_activity_delta_ppm = self.retail_activity_delta_ppm();
+                let institution_activity_delta_ppm = self.institution_activity_delta_ppm();
+                let faction_activity_delta_ppm = self.faction_activity_delta_ppm();
+                let retail_participation_ppm = self.retail_participation_ppm();
+                let institution_participation_ppm = self.institution_participation_ppm();
+                let faction_participation_ppm = self.faction_participation_ppm();
+                let external_flow_pressure_bps = self.external_flow_pressure_bps();
+                let attention_ppm = self.attention_ppm();
+                let liquidity_stress_ppm = self.liquidity_stress_ppm();
+                let borrow_supply_hint_units = self.borrow_supply_hint_units();
+                let data_quality = self.data_quality().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskParticipantOpenInputProjectionV1T {
+                    schema_version,
+                    input_id,
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    previous_day_summary_hash,
+                    market_open_base_snapshot_hash,
+                    canonical_encoding_version,
+                    retail_activity_delta_ppm,
+                    institution_activity_delta_ppm,
+                    faction_activity_delta_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    external_flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    borrow_supply_hint_units,
+                    data_quality,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_spec_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_SPEC_HASH, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn seed(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_SEED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn config_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_CONFIG_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_policy_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PARTICIPANT_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn participant_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PARTICIPANT_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn previous_day_summary_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PREVIOUS_DAY_SUMMARY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn market_open_base_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_RETAIL_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTITUTION_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_activity_delta_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_FACTION_ACTIVITY_DELTA_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_RETAIL_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTITUTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_FACTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn external_flow_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_EXTERNAL_FLOW_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn attention_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_ATTENTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_stress_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_LIQUIDITY_STRESS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn borrow_supply_hint_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_BORROW_SUPPLY_HINT_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn data_quality(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_DATA_QUALITY, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskParticipantOpenInputProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_id", Self::VT_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_spec_hash", Self::VT_INSTRUMENT_SPEC_HASH, false)?
+                    .visit_field::<i64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("seed", Self::VT_SEED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("config_hash", Self::VT_CONFIG_HASH, false)?
+                    .visit_field::<i64>("participant_policy_version", Self::VT_PARTICIPANT_POLICY_VERSION, false)?
+                    .visit_field::<i64>("instrument_state_version", Self::VT_INSTRUMENT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_state_hash", Self::VT_PARTICIPANT_STATE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("previous_day_summary_hash", Self::VT_PREVIOUS_DAY_SUMMARY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_open_base_snapshot_hash", Self::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<i64>("retail_activity_delta_ppm", Self::VT_RETAIL_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("institution_activity_delta_ppm", Self::VT_INSTITUTION_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("faction_activity_delta_ppm", Self::VT_FACTION_ACTIVITY_DELTA_PPM, false)?
+                    .visit_field::<i64>("retail_participation_ppm", Self::VT_RETAIL_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("institution_participation_ppm", Self::VT_INSTITUTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("faction_participation_ppm", Self::VT_FACTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("external_flow_pressure_bps", Self::VT_EXTERNAL_FLOW_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("attention_ppm", Self::VT_ATTENTION_PPM, false)?
+                    .visit_field::<i64>("liquidity_stress_ppm", Self::VT_LIQUIDITY_STRESS_PPM, false)?
+                    .visit_field::<i64>("borrow_supply_hint_units", Self::VT_BORROW_SUPPLY_HINT_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("data_quality", Self::VT_DATA_QUALITY, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskParticipantOpenInputProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_spec_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: i64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub seed: i64,
+            pub config_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_policy_version: i64,
+            pub instrument_state_version: i64,
+            pub participant_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub previous_day_summary_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_open_base_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub canonical_encoding_version: u32,
+            pub retail_activity_delta_ppm: i64,
+            pub institution_activity_delta_ppm: i64,
+            pub faction_activity_delta_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub external_flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub data_quality: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskParticipantOpenInputProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskParticipantOpenInputProjectionV1Args {
+                    schema_version: 0,
+                    input_id: None,
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    previous_day_summary_hash: None,
+                    market_open_base_snapshot_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_activity_delta_ppm: 0,
+                    institution_activity_delta_ppm: 0,
+                    faction_activity_delta_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    external_flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    data_quality: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskParticipantOpenInputProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskParticipantOpenInputProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_input_id(&mut self, input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INPUT_ID, input_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_spec_hash(&mut self, instrument_spec_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_SPEC_HASH, instrument_spec_hash);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_seed(&mut self, seed: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_SEED, seed, 0);
+            }
+
+            #[inline]
+            pub fn add_config_hash(&mut self, config_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_CONFIG_HASH, config_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_policy_version(&mut self, participant_policy_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PARTICIPANT_POLICY_VERSION, participant_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_state_version(&mut self, instrument_state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTRUMENT_STATE_VERSION, instrument_state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_participant_state_hash(&mut self, participant_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PARTICIPANT_STATE_HASH, participant_state_hash);
+            }
+
+            #[inline]
+            pub fn add_previous_day_summary_hash(&mut self, previous_day_summary_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_PREVIOUS_DAY_SUMMARY_HASH, previous_day_summary_hash);
+            }
+
+            #[inline]
+            pub fn add_market_open_base_snapshot_hash(&mut self, market_open_base_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_MARKET_OPEN_BASE_SNAPSHOT_HASH, market_open_base_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_activity_delta_ppm(&mut self, retail_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_RETAIL_ACTIVITY_DELTA_PPM, retail_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_activity_delta_ppm(&mut self, institution_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTITUTION_ACTIVITY_DELTA_PPM, institution_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_activity_delta_ppm(&mut self, faction_activity_delta_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_FACTION_ACTIVITY_DELTA_PPM, faction_activity_delta_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_participation_ppm(&mut self, retail_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_RETAIL_PARTICIPATION_PPM, retail_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_participation_ppm(&mut self, institution_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_INSTITUTION_PARTICIPATION_PPM, institution_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_participation_ppm(&mut self, faction_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_FACTION_PARTICIPATION_PPM, faction_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_external_flow_pressure_bps(&mut self, external_flow_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_EXTERNAL_FLOW_PRESSURE_BPS, external_flow_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_attention_ppm(&mut self, attention_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_ATTENTION_PPM, attention_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_stress_ppm(&mut self, liquidity_stress_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_LIQUIDITY_STRESS_PPM, liquidity_stress_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_borrow_supply_hint_units(&mut self, borrow_supply_hint_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_BORROW_SUPPLY_HINT_UNITS, borrow_supply_hint_units, 0);
+            }
+
+            #[inline]
+            pub fn add_data_quality(&mut self, data_quality: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantOpenInputProjectionV1::VT_DATA_QUALITY, data_quality);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskParticipantOpenInputProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskParticipantOpenInputProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskParticipantOpenInputProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskParticipantOpenInputProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("input_id", &self.input_id());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("instrument_spec_hash", &self.instrument_spec_hash());
+                ds.field("day_id", &self.day_id());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("seed", &self.seed());
+                ds.field("config_hash", &self.config_hash());
+                ds.field("participant_policy_version", &self.participant_policy_version());
+                ds.field("instrument_state_version", &self.instrument_state_version());
+                ds.field("participant_state_hash", &self.participant_state_hash());
+                ds.field("previous_day_summary_hash", &self.previous_day_summary_hash());
+                ds.field("market_open_base_snapshot_hash", &self.market_open_base_snapshot_hash());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("retail_activity_delta_ppm", &self.retail_activity_delta_ppm());
+                ds.field("institution_activity_delta_ppm", &self.institution_activity_delta_ppm());
+                ds.field("faction_activity_delta_ppm", &self.faction_activity_delta_ppm());
+                ds.field("retail_participation_ppm", &self.retail_participation_ppm());
+                ds.field("institution_participation_ppm", &self.institution_participation_ppm());
+                ds.field("faction_participation_ppm", &self.faction_participation_ppm());
+                ds.field("external_flow_pressure_bps", &self.external_flow_pressure_bps());
+                ds.field("attention_ppm", &self.attention_ppm());
+                ds.field("liquidity_stress_ppm", &self.liquidity_stress_ppm());
+                ds.field("borrow_supply_hint_units", &self.borrow_supply_hint_units());
+                ds.field("data_quality", &self.data_quality());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskParticipantOpenInputProjectionV1T {
+            pub schema_version: u32,
+            pub input_id: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub instrument_spec_hash: Option<alloc::string::String>,
+            pub day_id: i64,
+            pub generation_id: Option<alloc::string::String>,
+            pub seed: i64,
+            pub config_hash: Option<alloc::string::String>,
+            pub participant_policy_version: i64,
+            pub instrument_state_version: i64,
+            pub participant_state_hash: Option<alloc::string::String>,
+            pub previous_day_summary_hash: Option<alloc::string::String>,
+            pub market_open_base_snapshot_hash: Option<alloc::string::String>,
+            pub canonical_encoding_version: u32,
+            pub retail_activity_delta_ppm: i64,
+            pub institution_activity_delta_ppm: i64,
+            pub faction_activity_delta_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub external_flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub data_quality: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskParticipantOpenInputProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    input_id: None,
+                    instrument_id: None,
+                    instrument_spec_hash: None,
+                    day_id: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    previous_day_summary_hash: None,
+                    market_open_base_snapshot_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_activity_delta_ppm: 0,
+                    institution_activity_delta_ppm: 0,
+                    faction_activity_delta_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    external_flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    data_quality: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskParticipantOpenInputProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let input_id = self.input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_spec_hash = self.instrument_spec_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let seed = self.seed;
+                let config_hash = self.config_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version;
+                let instrument_state_version = self.instrument_state_version;
+                let participant_state_hash = self.participant_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let previous_day_summary_hash = self.previous_day_summary_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_open_base_snapshot_hash = self.market_open_base_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let retail_activity_delta_ppm = self.retail_activity_delta_ppm;
+                let institution_activity_delta_ppm = self.institution_activity_delta_ppm;
+                let faction_activity_delta_ppm = self.faction_activity_delta_ppm;
+                let retail_participation_ppm = self.retail_participation_ppm;
+                let institution_participation_ppm = self.institution_participation_ppm;
+                let faction_participation_ppm = self.faction_participation_ppm;
+                let external_flow_pressure_bps = self.external_flow_pressure_bps;
+                let attention_ppm = self.attention_ppm;
+                let liquidity_stress_ppm = self.liquidity_stress_ppm;
+                let borrow_supply_hint_units = self.borrow_supply_hint_units;
+                let data_quality = self.data_quality.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskParticipantOpenInputProjectionV1::create(_fbb, &SxbMarketOrderRiskParticipantOpenInputProjectionV1Args{
+                    schema_version,
+                    input_id,
+                    instrument_id,
+                    instrument_spec_hash,
+                    day_id,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    previous_day_summary_hash,
+                    market_open_base_snapshot_hash,
+                    canonical_encoding_version,
+                    retail_activity_delta_ppm,
+                    institution_activity_delta_ppm,
+                    faction_activity_delta_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    external_flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    borrow_supply_hint_units,
+                    data_quality,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INPUT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_OPEN_INPUT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_OPEN_INPUT_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 16;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_SEED: ::flatbuffers::VOffsetT = 20;
+            pub const VT_CONFIG_HASH: ::flatbuffers::VOffsetT = 22;
+            pub const VT_PARTICIPANT_POLICY_VERSION: ::flatbuffers::VOffsetT = 24;
+            pub const VT_INSTRUMENT_STATE_VERSION: ::flatbuffers::VOffsetT = 26;
+            pub const VT_PARTICIPANT_STATE_HASH: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MARKET_BASE_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 30;
+            pub const VT_PREVIOUS_LIQUIDITY_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 32;
+            pub const VT_TASK_SET_HASH: ::flatbuffers::VOffsetT = 34;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 36;
+            pub const VT_RETAIL_FLOW_PPM: ::flatbuffers::VOffsetT = 38;
+            pub const VT_INSTITUTION_FLOW_PPM: ::flatbuffers::VOffsetT = 40;
+            pub const VT_FACTION_FLOW_PPM: ::flatbuffers::VOffsetT = 42;
+            pub const VT_RETAIL_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 44;
+            pub const VT_INSTITUTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 46;
+            pub const VT_FACTION_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 48;
+            pub const VT_BORROW_SUPPLY_HINT_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_FLOW_PRESSURE_BPS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_ATTENTION_PPM: ::flatbuffers::VOffsetT = 54;
+            pub const VT_LIQUIDITY_STRESS_PPM: ::flatbuffers::VOffsetT = 56;
+            pub const VT_DATA_QUALITY: ::flatbuffers::VOffsetT = 58;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskParticipantLiquidityInputProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Builder::new(_fbb);
+                builder.add_liquidity_stress_ppm(args.liquidity_stress_ppm);
+                builder.add_attention_ppm(args.attention_ppm);
+                builder.add_flow_pressure_bps(args.flow_pressure_bps);
+                builder.add_borrow_supply_hint_units(args.borrow_supply_hint_units);
+                builder.add_faction_participation_ppm(args.faction_participation_ppm);
+                builder.add_institution_participation_ppm(args.institution_participation_ppm);
+                builder.add_retail_participation_ppm(args.retail_participation_ppm);
+                builder.add_faction_flow_ppm(args.faction_flow_ppm);
+                builder.add_institution_flow_ppm(args.institution_flow_ppm);
+                builder.add_retail_flow_ppm(args.retail_flow_ppm);
+                builder.add_instrument_state_version(args.instrument_state_version);
+                builder.add_participant_policy_version(args.participant_policy_version);
+                builder.add_seed(args.seed);
+                builder.add_tick(args.tick);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.data_quality { builder.add_data_quality(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                if let Some(x) = args.task_set_hash { builder.add_task_set_hash(x); }
+                if let Some(x) = args.previous_liquidity_snapshot_hash { builder.add_previous_liquidity_snapshot_hash(x); }
+                if let Some(x) = args.market_base_snapshot_hash { builder.add_market_base_snapshot_hash(x); }
+                if let Some(x) = args.participant_state_hash { builder.add_participant_state_hash(x); }
+                if let Some(x) = args.config_hash { builder.add_config_hash(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.open_input_hash { builder.add_open_input_hash(x); }
+                if let Some(x) = args.open_input_id { builder.add_open_input_id(x); }
+                if let Some(x) = args.input_id { builder.add_input_id(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T {
+                let schema_version = self.schema_version();
+                let input_id = self.input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let open_input_id = self.open_input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let open_input_hash = self.open_input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let tick = self.tick();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let seed = self.seed();
+                let config_hash = self.config_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version();
+                let instrument_state_version = self.instrument_state_version();
+                let participant_state_hash = self.participant_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_base_snapshot_hash = self.market_base_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let previous_liquidity_snapshot_hash = self.previous_liquidity_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let task_set_hash = self.task_set_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let retail_flow_ppm = self.retail_flow_ppm();
+                let institution_flow_ppm = self.institution_flow_ppm();
+                let faction_flow_ppm = self.faction_flow_ppm();
+                let retail_participation_ppm = self.retail_participation_ppm();
+                let institution_participation_ppm = self.institution_participation_ppm();
+                let faction_participation_ppm = self.faction_participation_ppm();
+                let borrow_supply_hint_units = self.borrow_supply_hint_units();
+                let flow_pressure_bps = self.flow_pressure_bps();
+                let attention_ppm = self.attention_ppm();
+                let liquidity_stress_ppm = self.liquidity_stress_ppm();
+                let data_quality = self.data_quality().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T {
+                    schema_version,
+                    input_id,
+                    open_input_id,
+                    open_input_hash,
+                    instrument_id,
+                    day_id,
+                    tick,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    market_base_snapshot_hash,
+                    previous_liquidity_snapshot_hash,
+                    task_set_hash,
+                    canonical_encoding_version,
+                    retail_flow_ppm,
+                    institution_flow_ppm,
+                    faction_flow_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    borrow_supply_hint_units,
+                    flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    data_quality,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn open_input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_OPEN_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn open_input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_OPEN_INPUT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn seed(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_SEED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn config_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_CONFIG_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_policy_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PARTICIPANT_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTRUMENT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn participant_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PARTICIPANT_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn market_base_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_MARKET_BASE_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn previous_liquidity_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PREVIOUS_LIQUIDITY_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn task_set_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_TASK_SET_HASH, None)}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_flow_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_RETAIL_FLOW_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_flow_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTITUTION_FLOW_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_flow_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FACTION_FLOW_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn retail_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_RETAIL_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn institution_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTITUTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn faction_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FACTION_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn borrow_supply_hint_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_BORROW_SUPPLY_HINT_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn flow_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FLOW_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn attention_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_ATTENTION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_stress_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_LIQUIDITY_STRESS_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn data_quality(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_DATA_QUALITY, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("input_id", Self::VT_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("open_input_id", Self::VT_OPEN_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("open_input_hash", Self::VT_OPEN_INPUT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<i64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("seed", Self::VT_SEED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("config_hash", Self::VT_CONFIG_HASH, false)?
+                    .visit_field::<i64>("participant_policy_version", Self::VT_PARTICIPANT_POLICY_VERSION, false)?
+                    .visit_field::<i64>("instrument_state_version", Self::VT_INSTRUMENT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_state_hash", Self::VT_PARTICIPANT_STATE_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_base_snapshot_hash", Self::VT_MARKET_BASE_SNAPSHOT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("previous_liquidity_snapshot_hash", Self::VT_PREVIOUS_LIQUIDITY_SNAPSHOT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("task_set_hash", Self::VT_TASK_SET_HASH, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<i64>("retail_flow_ppm", Self::VT_RETAIL_FLOW_PPM, false)?
+                    .visit_field::<i64>("institution_flow_ppm", Self::VT_INSTITUTION_FLOW_PPM, false)?
+                    .visit_field::<i64>("faction_flow_ppm", Self::VT_FACTION_FLOW_PPM, false)?
+                    .visit_field::<i64>("retail_participation_ppm", Self::VT_RETAIL_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("institution_participation_ppm", Self::VT_INSTITUTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("faction_participation_ppm", Self::VT_FACTION_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("borrow_supply_hint_units", Self::VT_BORROW_SUPPLY_HINT_UNITS, false)?
+                    .visit_field::<i64>("flow_pressure_bps", Self::VT_FLOW_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("attention_ppm", Self::VT_ATTENTION_PPM, false)?
+                    .visit_field::<i64>("liquidity_stress_ppm", Self::VT_LIQUIDITY_STRESS_PPM, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("data_quality", Self::VT_DATA_QUALITY, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub open_input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub open_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: i64,
+            pub tick: i64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub seed: i64,
+            pub config_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_policy_version: i64,
+            pub instrument_state_version: i64,
+            pub participant_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_base_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub previous_liquidity_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub task_set_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub canonical_encoding_version: u32,
+            pub retail_flow_ppm: i64,
+            pub institution_flow_ppm: i64,
+            pub faction_flow_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub data_quality: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Args {
+                    schema_version: 0,
+                    input_id: None,
+                    open_input_id: None,
+                    open_input_hash: None,
+                    instrument_id: None,
+                    day_id: 0,
+                    tick: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    market_base_snapshot_hash: None,
+                    previous_liquidity_snapshot_hash: None,
+                    task_set_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_flow_ppm: 0,
+                    institution_flow_ppm: 0,
+                    faction_flow_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    data_quality: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_input_id(&mut self, input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INPUT_ID, input_id);
+            }
+
+            #[inline]
+            pub fn add_open_input_id(&mut self, open_input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_OPEN_INPUT_ID, open_input_id);
+            }
+
+            #[inline]
+            pub fn add_open_input_hash(&mut self, open_input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_OPEN_INPUT_HASH, open_input_hash);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_seed(&mut self, seed: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_SEED, seed, 0);
+            }
+
+            #[inline]
+            pub fn add_config_hash(&mut self, config_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_CONFIG_HASH, config_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_policy_version(&mut self, participant_policy_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PARTICIPANT_POLICY_VERSION, participant_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_state_version(&mut self, instrument_state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTRUMENT_STATE_VERSION, instrument_state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_participant_state_hash(&mut self, participant_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PARTICIPANT_STATE_HASH, participant_state_hash);
+            }
+
+            #[inline]
+            pub fn add_market_base_snapshot_hash(&mut self, market_base_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_MARKET_BASE_SNAPSHOT_HASH, market_base_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_previous_liquidity_snapshot_hash(&mut self, previous_liquidity_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_PREVIOUS_LIQUIDITY_SNAPSHOT_HASH, previous_liquidity_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_task_set_hash(&mut self, task_set_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_TASK_SET_HASH, task_set_hash);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_flow_ppm(&mut self, retail_flow_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_RETAIL_FLOW_PPM, retail_flow_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_flow_ppm(&mut self, institution_flow_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTITUTION_FLOW_PPM, institution_flow_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_flow_ppm(&mut self, faction_flow_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FACTION_FLOW_PPM, faction_flow_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_retail_participation_ppm(&mut self, retail_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_RETAIL_PARTICIPATION_PPM, retail_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_institution_participation_ppm(&mut self, institution_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_INSTITUTION_PARTICIPATION_PPM, institution_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_faction_participation_ppm(&mut self, faction_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FACTION_PARTICIPATION_PPM, faction_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_borrow_supply_hint_units(&mut self, borrow_supply_hint_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_BORROW_SUPPLY_HINT_UNITS, borrow_supply_hint_units, 0);
+            }
+
+            #[inline]
+            pub fn add_flow_pressure_bps(&mut self, flow_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_FLOW_PRESSURE_BPS, flow_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_attention_ppm(&mut self, attention_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_ATTENTION_PPM, attention_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_stress_ppm(&mut self, liquidity_stress_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_LIQUIDITY_STRESS_PPM, liquidity_stress_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_data_quality(&mut self, data_quality: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::VT_DATA_QUALITY, data_quality);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskParticipantLiquidityInputProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("input_id", &self.input_id());
+                ds.field("open_input_id", &self.open_input_id());
+                ds.field("open_input_hash", &self.open_input_hash());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("day_id", &self.day_id());
+                ds.field("tick", &self.tick());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("seed", &self.seed());
+                ds.field("config_hash", &self.config_hash());
+                ds.field("participant_policy_version", &self.participant_policy_version());
+                ds.field("instrument_state_version", &self.instrument_state_version());
+                ds.field("participant_state_hash", &self.participant_state_hash());
+                ds.field("market_base_snapshot_hash", &self.market_base_snapshot_hash());
+                ds.field("previous_liquidity_snapshot_hash", &self.previous_liquidity_snapshot_hash());
+                ds.field("task_set_hash", &self.task_set_hash());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("retail_flow_ppm", &self.retail_flow_ppm());
+                ds.field("institution_flow_ppm", &self.institution_flow_ppm());
+                ds.field("faction_flow_ppm", &self.faction_flow_ppm());
+                ds.field("retail_participation_ppm", &self.retail_participation_ppm());
+                ds.field("institution_participation_ppm", &self.institution_participation_ppm());
+                ds.field("faction_participation_ppm", &self.faction_participation_ppm());
+                ds.field("borrow_supply_hint_units", &self.borrow_supply_hint_units());
+                ds.field("flow_pressure_bps", &self.flow_pressure_bps());
+                ds.field("attention_ppm", &self.attention_ppm());
+                ds.field("liquidity_stress_ppm", &self.liquidity_stress_ppm());
+                ds.field("data_quality", &self.data_quality());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T {
+            pub schema_version: u32,
+            pub input_id: Option<alloc::string::String>,
+            pub open_input_id: Option<alloc::string::String>,
+            pub open_input_hash: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub day_id: i64,
+            pub tick: i64,
+            pub generation_id: Option<alloc::string::String>,
+            pub seed: i64,
+            pub config_hash: Option<alloc::string::String>,
+            pub participant_policy_version: i64,
+            pub instrument_state_version: i64,
+            pub participant_state_hash: Option<alloc::string::String>,
+            pub market_base_snapshot_hash: Option<alloc::string::String>,
+            pub previous_liquidity_snapshot_hash: Option<alloc::string::String>,
+            pub task_set_hash: Option<alloc::string::String>,
+            pub canonical_encoding_version: u32,
+            pub retail_flow_ppm: i64,
+            pub institution_flow_ppm: i64,
+            pub faction_flow_ppm: i64,
+            pub retail_participation_ppm: i64,
+            pub institution_participation_ppm: i64,
+            pub faction_participation_ppm: i64,
+            pub borrow_supply_hint_units: i64,
+            pub flow_pressure_bps: i64,
+            pub attention_ppm: i64,
+            pub liquidity_stress_ppm: i64,
+            pub data_quality: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    input_id: None,
+                    open_input_id: None,
+                    open_input_hash: None,
+                    instrument_id: None,
+                    day_id: 0,
+                    tick: 0,
+                    generation_id: None,
+                    seed: 0,
+                    config_hash: None,
+                    participant_policy_version: 0,
+                    instrument_state_version: 0,
+                    participant_state_hash: None,
+                    market_base_snapshot_hash: None,
+                    previous_liquidity_snapshot_hash: None,
+                    task_set_hash: None,
+                    canonical_encoding_version: 0,
+                    retail_flow_ppm: 0,
+                    institution_flow_ppm: 0,
+                    faction_flow_ppm: 0,
+                    retail_participation_ppm: 0,
+                    institution_participation_ppm: 0,
+                    faction_participation_ppm: 0,
+                    borrow_supply_hint_units: 0,
+                    flow_pressure_bps: 0,
+                    attention_ppm: 0,
+                    liquidity_stress_ppm: 0,
+                    data_quality: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let input_id = self.input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let open_input_id = self.open_input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let open_input_hash = self.open_input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let tick = self.tick;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let seed = self.seed;
+                let config_hash = self.config_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_policy_version = self.participant_policy_version;
+                let instrument_state_version = self.instrument_state_version;
+                let participant_state_hash = self.participant_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_base_snapshot_hash = self.market_base_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let previous_liquidity_snapshot_hash = self.previous_liquidity_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let task_set_hash = self.task_set_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let retail_flow_ppm = self.retail_flow_ppm;
+                let institution_flow_ppm = self.institution_flow_ppm;
+                let faction_flow_ppm = self.faction_flow_ppm;
+                let retail_participation_ppm = self.retail_participation_ppm;
+                let institution_participation_ppm = self.institution_participation_ppm;
+                let faction_participation_ppm = self.faction_participation_ppm;
+                let borrow_supply_hint_units = self.borrow_supply_hint_units;
+                let flow_pressure_bps = self.flow_pressure_bps;
+                let attention_ppm = self.attention_ppm;
+                let liquidity_stress_ppm = self.liquidity_stress_ppm;
+                let data_quality = self.data_quality.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskParticipantLiquidityInputProjectionV1::create(_fbb, &SxbMarketOrderRiskParticipantLiquidityInputProjectionV1Args{
+                    schema_version,
+                    input_id,
+                    open_input_id,
+                    open_input_hash,
+                    instrument_id,
+                    day_id,
+                    tick,
+                    generation_id,
+                    seed,
+                    config_hash,
+                    participant_policy_version,
+                    instrument_state_version,
+                    participant_state_hash,
+                    market_base_snapshot_hash,
+                    previous_liquidity_snapshot_hash,
+                    task_set_hash,
+                    canonical_encoding_version,
+                    retail_flow_ppm,
+                    institution_flow_ppm,
+                    faction_flow_ppm,
+                    retail_participation_ppm,
+                    institution_participation_ppm,
+                    faction_participation_ppm,
+                    borrow_supply_hint_units,
+                    flow_pressure_bps,
+                    attention_ppm,
+                    liquidity_stress_ppm,
+                    data_quality,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskImpactStateProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskImpactStateProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskImpactStateProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskImpactStateProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskImpactStateProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PERMANENT_IMPACT: ::flatbuffers::VOffsetT = 10;
+            pub const VT_PERMANENT_IMPACT_CAP_BPS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_INVENTORY_PRESSURE_BPS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_INVENTORY_PRESSURE_CAP_BPS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_LAST_PRESSURE_INPUT_HASH: ::flatbuffers::VOffsetT = 18;
+            pub const VT_LAST_PRESSURE_FILL_ID: ::flatbuffers::VOffsetT = 20;
+            pub const VT_LAST_DECAY_TICK: ::flatbuffers::VOffsetT = 22;
+            pub const VT_LAST_FILL_SEQ: ::flatbuffers::VOffsetT = 24;
+            pub const VT_MATH_ALGORITHM_VERSION: ::flatbuffers::VOffsetT = 26;
+            pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 28;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskImpactStateProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskImpactStateProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskImpactStateProjectionV1Builder::new(_fbb);
+                builder.add_state_version(args.state_version);
+                builder.add_last_fill_seq(args.last_fill_seq);
+                builder.add_last_decay_tick(args.last_decay_tick);
+                builder.add_inventory_pressure_cap_bps(args.inventory_pressure_cap_bps);
+                builder.add_inventory_pressure_bps(args.inventory_pressure_bps);
+                builder.add_permanent_impact_cap_bps(args.permanent_impact_cap_bps);
+                builder.add_permanent_impact(args.permanent_impact);
+                if let Some(x) = args.math_algorithm_version { builder.add_math_algorithm_version(x); }
+                if let Some(x) = args.last_pressure_fill_id { builder.add_last_pressure_fill_id(x); }
+                if let Some(x) = args.last_pressure_input_hash { builder.add_last_pressure_input_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskImpactStateProjectionV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let permanent_impact = self.permanent_impact();
+                let permanent_impact_cap_bps = self.permanent_impact_cap_bps();
+                let inventory_pressure_bps = self.inventory_pressure_bps();
+                let inventory_pressure_cap_bps = self.inventory_pressure_cap_bps();
+                let last_pressure_input_hash = self.last_pressure_input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let last_pressure_fill_id = self.last_pressure_fill_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let last_decay_tick = self.last_decay_tick();
+                let last_fill_seq = self.last_fill_seq();
+                let math_algorithm_version = self.math_algorithm_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let state_version = self.state_version();
+                SxbMarketOrderRiskImpactStateProjectionV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    permanent_impact,
+                    permanent_impact_cap_bps,
+                    inventory_pressure_bps,
+                    inventory_pressure_cap_bps,
+                    last_pressure_input_hash,
+                    last_pressure_fill_id,
+                    last_decay_tick,
+                    last_fill_seq,
+                    math_algorithm_version,
+                    state_version,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskImpactStateProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskImpactStateProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn permanent_impact(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_PERMANENT_IMPACT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn permanent_impact_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_PERMANENT_IMPACT_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn inventory_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INVENTORY_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn inventory_pressure_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INVENTORY_PRESSURE_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_pressure_input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_PRESSURE_INPUT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn last_pressure_fill_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_PRESSURE_FILL_ID, None)}
+            }
+
+            #[inline]
+            pub fn last_decay_tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_DECAY_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_fill_seq(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_FILL_SEQ, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn math_algorithm_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_MATH_ALGORITHM_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_STATE_VERSION, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskImpactStateProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("permanent_impact", Self::VT_PERMANENT_IMPACT, false)?
+                    .visit_field::<i64>("permanent_impact_cap_bps", Self::VT_PERMANENT_IMPACT_CAP_BPS, false)?
+                    .visit_field::<i64>("inventory_pressure_bps", Self::VT_INVENTORY_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("inventory_pressure_cap_bps", Self::VT_INVENTORY_PRESSURE_CAP_BPS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("last_pressure_input_hash", Self::VT_LAST_PRESSURE_INPUT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("last_pressure_fill_id", Self::VT_LAST_PRESSURE_FILL_ID, false)?
+                    .visit_field::<i64>("last_decay_tick", Self::VT_LAST_DECAY_TICK, false)?
+                    .visit_field::<i64>("last_fill_seq", Self::VT_LAST_FILL_SEQ, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("math_algorithm_version", Self::VT_MATH_ALGORITHM_VERSION, false)?
+                    .visit_field::<i64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskImpactStateProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub permanent_impact: i64,
+            pub permanent_impact_cap_bps: i64,
+            pub inventory_pressure_bps: i64,
+            pub inventory_pressure_cap_bps: i64,
+            pub last_pressure_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub last_pressure_fill_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub last_decay_tick: i64,
+            pub last_fill_seq: i64,
+            pub math_algorithm_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub state_version: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskImpactStateProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskImpactStateProjectionV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    permanent_impact: 0,
+                    permanent_impact_cap_bps: 0,
+                    inventory_pressure_bps: 0,
+                    inventory_pressure_cap_bps: 0,
+                    last_pressure_input_hash: None,
+                    last_pressure_fill_id: None,
+                    last_decay_tick: 0,
+                    last_fill_seq: 0,
+                    math_algorithm_version: None,
+                    state_version: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskImpactStateProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskImpactStateProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskImpactStateProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskImpactStateProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_permanent_impact(&mut self, permanent_impact: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_PERMANENT_IMPACT, permanent_impact, 0);
+            }
+
+            #[inline]
+            pub fn add_permanent_impact_cap_bps(&mut self, permanent_impact_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_PERMANENT_IMPACT_CAP_BPS, permanent_impact_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_inventory_pressure_bps(&mut self, inventory_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INVENTORY_PRESSURE_BPS, inventory_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_inventory_pressure_cap_bps(&mut self, inventory_pressure_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_INVENTORY_PRESSURE_CAP_BPS, inventory_pressure_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_last_pressure_input_hash(&mut self, last_pressure_input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_PRESSURE_INPUT_HASH, last_pressure_input_hash);
+            }
+
+            #[inline]
+            pub fn add_last_pressure_fill_id(&mut self, last_pressure_fill_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_PRESSURE_FILL_ID, last_pressure_fill_id);
+            }
+
+            #[inline]
+            pub fn add_last_decay_tick(&mut self, last_decay_tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_DECAY_TICK, last_decay_tick, 0);
+            }
+
+            #[inline]
+            pub fn add_last_fill_seq(&mut self, last_fill_seq: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_LAST_FILL_SEQ, last_fill_seq, 0);
+            }
+
+            #[inline]
+            pub fn add_math_algorithm_version(&mut self, math_algorithm_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskImpactStateProjectionV1::VT_MATH_ALGORITHM_VERSION, math_algorithm_version);
+            }
+
+            #[inline]
+            pub fn add_state_version(&mut self, state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskImpactStateProjectionV1::VT_STATE_VERSION, state_version, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskImpactStateProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskImpactStateProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskImpactStateProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskImpactStateProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("permanent_impact", &self.permanent_impact());
+                ds.field("permanent_impact_cap_bps", &self.permanent_impact_cap_bps());
+                ds.field("inventory_pressure_bps", &self.inventory_pressure_bps());
+                ds.field("inventory_pressure_cap_bps", &self.inventory_pressure_cap_bps());
+                ds.field("last_pressure_input_hash", &self.last_pressure_input_hash());
+                ds.field("last_pressure_fill_id", &self.last_pressure_fill_id());
+                ds.field("last_decay_tick", &self.last_decay_tick());
+                ds.field("last_fill_seq", &self.last_fill_seq());
+                ds.field("math_algorithm_version", &self.math_algorithm_version());
+                ds.field("state_version", &self.state_version());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskImpactStateProjectionV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub permanent_impact: i64,
+            pub permanent_impact_cap_bps: i64,
+            pub inventory_pressure_bps: i64,
+            pub inventory_pressure_cap_bps: i64,
+            pub last_pressure_input_hash: Option<alloc::string::String>,
+            pub last_pressure_fill_id: Option<alloc::string::String>,
+            pub last_decay_tick: i64,
+            pub last_fill_seq: i64,
+            pub math_algorithm_version: Option<alloc::string::String>,
+            pub state_version: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskImpactStateProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    permanent_impact: 0,
+                    permanent_impact_cap_bps: 0,
+                    inventory_pressure_bps: 0,
+                    inventory_pressure_cap_bps: 0,
+                    last_pressure_input_hash: None,
+                    last_pressure_fill_id: None,
+                    last_decay_tick: 0,
+                    last_fill_seq: 0,
+                    math_algorithm_version: None,
+                    state_version: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskImpactStateProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let permanent_impact = self.permanent_impact;
+                let permanent_impact_cap_bps = self.permanent_impact_cap_bps;
+                let inventory_pressure_bps = self.inventory_pressure_bps;
+                let inventory_pressure_cap_bps = self.inventory_pressure_cap_bps;
+                let last_pressure_input_hash = self.last_pressure_input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let last_pressure_fill_id = self.last_pressure_fill_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let last_decay_tick = self.last_decay_tick;
+                let last_fill_seq = self.last_fill_seq;
+                let math_algorithm_version = self.math_algorithm_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let state_version = self.state_version;
+                SxbMarketOrderRiskImpactStateProjectionV1::create(_fbb, &SxbMarketOrderRiskImpactStateProjectionV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    permanent_impact,
+                    permanent_impact_cap_bps,
+                    inventory_pressure_bps,
+                    inventory_pressure_cap_bps,
+                    last_pressure_input_hash,
+                    last_pressure_fill_id,
+                    last_decay_tick,
+                    last_fill_seq,
+                    math_algorithm_version,
+                    state_version,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskLiquiditySnapshotProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_TICK: ::flatbuffers::VOffsetT = 10;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CLEAN_MARK: ::flatbuffers::VOffsetT = 16;
+            pub const VT_BID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_ASK: ::flatbuffers::VOffsetT = 20;
+            pub const VT_SPREAD_BPS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_EFFECTIVE_SPREAD_BPS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_BASE_VOLUME_AT_OPEN: ::flatbuffers::VOffsetT = 28;
+            pub const VT_TICK_BUDGET: ::flatbuffers::VOffsetT = 30;
+            pub const VT_DAILY_PLAYER_BUDGET: ::flatbuffers::VOffsetT = 32;
+            pub const VT_DAILY_PLAYER_CONSUMED: ::flatbuffers::VOffsetT = 34;
+            pub const VT_PERMANENT_IMPACT: ::flatbuffers::VOffsetT = 36;
+            pub const VT_TEMPORARY_IMPACT_CAP_BPS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_PERMANENT_IMPACT_CAP_BPS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_INVENTORY_PRESSURE_BPS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_INVENTORY_PRESSURE_CAP_BPS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_IMPACT_STATE_VERSION: ::flatbuffers::VOffsetT = 46;
+            pub const VT_IMPACT_STATE_HASH: ::flatbuffers::VOffsetT = 48;
+            pub const VT_LIQUIDITY_POLICY_VERSION: ::flatbuffers::VOffsetT = 50;
+            pub const VT_LIQUIDITY_POLICY_HASH: ::flatbuffers::VOffsetT = 52;
+            pub const VT_MARKET_BASE_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 54;
+            pub const VT_PARTICIPANT_OPEN_INPUT_ID: ::flatbuffers::VOffsetT = 56;
+            pub const VT_PARTICIPANT_OPEN_INPUT_HASH: ::flatbuffers::VOffsetT = 58;
+            pub const VT_PARTICIPANT_LIQUIDITY_INPUT_ID: ::flatbuffers::VOffsetT = 60;
+            pub const VT_PARTICIPANT_LIQUIDITY_INPUT_HASH: ::flatbuffers::VOffsetT = 62;
+            pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 64;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskLiquiditySnapshotProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskLiquiditySnapshotProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskLiquiditySnapshotProjectionV1Builder::new(_fbb);
+                builder.add_state_version(args.state_version);
+                builder.add_liquidity_policy_version(args.liquidity_policy_version);
+                builder.add_impact_state_version(args.impact_state_version);
+                builder.add_inventory_pressure_cap_bps(args.inventory_pressure_cap_bps);
+                builder.add_inventory_pressure_bps(args.inventory_pressure_bps);
+                builder.add_permanent_impact_cap_bps(args.permanent_impact_cap_bps);
+                builder.add_temporary_impact_cap_bps(args.temporary_impact_cap_bps);
+                builder.add_permanent_impact(args.permanent_impact);
+                builder.add_daily_player_consumed(args.daily_player_consumed);
+                builder.add_daily_player_budget(args.daily_player_budget);
+                builder.add_tick_budget(args.tick_budget);
+                builder.add_base_volume_at_open(args.base_volume_at_open);
+                builder.add_lot_size_units(args.lot_size_units);
+                builder.add_effective_spread_bps(args.effective_spread_bps);
+                builder.add_spread_bps(args.spread_bps);
+                builder.add_ask(args.ask);
+                builder.add_bid(args.bid);
+                builder.add_clean_mark(args.clean_mark);
+                builder.add_day_id(args.day_id);
+                builder.add_tick(args.tick);
+                if let Some(x) = args.participant_liquidity_input_hash { builder.add_participant_liquidity_input_hash(x); }
+                if let Some(x) = args.participant_liquidity_input_id { builder.add_participant_liquidity_input_id(x); }
+                if let Some(x) = args.participant_open_input_hash { builder.add_participant_open_input_hash(x); }
+                if let Some(x) = args.participant_open_input_id { builder.add_participant_open_input_id(x); }
+                if let Some(x) = args.market_base_snapshot_hash { builder.add_market_base_snapshot_hash(x); }
+                if let Some(x) = args.liquidity_policy_hash { builder.add_liquidity_policy_hash(x); }
+                if let Some(x) = args.impact_state_hash { builder.add_impact_state_hash(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskLiquiditySnapshotProjectionV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let tick = self.tick();
+                let day_id = self.day_id();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let clean_mark = self.clean_mark();
+                let bid = self.bid();
+                let ask = self.ask();
+                let spread_bps = self.spread_bps();
+                let effective_spread_bps = self.effective_spread_bps();
+                let lot_size_units = self.lot_size_units();
+                let base_volume_at_open = self.base_volume_at_open();
+                let tick_budget = self.tick_budget();
+                let daily_player_budget = self.daily_player_budget();
+                let daily_player_consumed = self.daily_player_consumed();
+                let permanent_impact = self.permanent_impact();
+                let temporary_impact_cap_bps = self.temporary_impact_cap_bps();
+                let permanent_impact_cap_bps = self.permanent_impact_cap_bps();
+                let inventory_pressure_bps = self.inventory_pressure_bps();
+                let inventory_pressure_cap_bps = self.inventory_pressure_cap_bps();
+                let impact_state_version = self.impact_state_version();
+                let impact_state_hash = self.impact_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version();
+                let liquidity_policy_hash = self.liquidity_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_base_snapshot_hash = self.market_base_snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_open_input_id = self.participant_open_input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_open_input_hash = self.participant_open_input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_liquidity_input_id = self.participant_liquidity_input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_liquidity_input_hash = self.participant_liquidity_input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let state_version = self.state_version();
+                SxbMarketOrderRiskLiquiditySnapshotProjectionV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    tick,
+                    day_id,
+                    generation_id,
+                    clean_mark,
+                    bid,
+                    ask,
+                    spread_bps,
+                    effective_spread_bps,
+                    lot_size_units,
+                    base_volume_at_open,
+                    tick_budget,
+                    daily_player_budget,
+                    daily_player_consumed,
+                    permanent_impact,
+                    temporary_impact_cap_bps,
+                    permanent_impact_cap_bps,
+                    inventory_pressure_bps,
+                    inventory_pressure_cap_bps,
+                    impact_state_version,
+                    impact_state_hash,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    market_base_snapshot_hash,
+                    participant_open_input_id,
+                    participant_open_input_hash,
+                    participant_liquidity_input_id,
+                    participant_liquidity_input_hash,
+                    state_version,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn tick(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TICK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn clean_mark(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_CLEAN_MARK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn bid(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_BID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ask(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_ASK, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn spread_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_SPREAD_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn effective_spread_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_EFFECTIVE_SPREAD_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn lot_size_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LOT_SIZE_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn base_volume_at_open(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_BASE_VOLUME_AT_OPEN, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick_budget(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TICK_BUDGET, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn daily_player_budget(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAILY_PLAYER_BUDGET, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn daily_player_consumed(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAILY_PLAYER_CONSUMED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn permanent_impact(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PERMANENT_IMPACT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn temporary_impact_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TEMPORARY_IMPACT_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn permanent_impact_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PERMANENT_IMPACT_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn inventory_pressure_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INVENTORY_PRESSURE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn inventory_pressure_cap_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INVENTORY_PRESSURE_CAP_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn impact_state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_IMPACT_STATE_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn impact_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_IMPACT_STATE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LIQUIDITY_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LIQUIDITY_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn market_base_snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_MARKET_BASE_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_open_input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_OPEN_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn participant_open_input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_OPEN_INPUT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_liquidity_input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_LIQUIDITY_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn participant_liquidity_input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_LIQUIDITY_INPUT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_STATE_VERSION, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("tick", Self::VT_TICK, false)?
+                    .visit_field::<i64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("clean_mark", Self::VT_CLEAN_MARK, false)?
+                    .visit_field::<i64>("bid", Self::VT_BID, false)?
+                    .visit_field::<i64>("ask", Self::VT_ASK, false)?
+                    .visit_field::<i64>("spread_bps", Self::VT_SPREAD_BPS, false)?
+                    .visit_field::<i64>("effective_spread_bps", Self::VT_EFFECTIVE_SPREAD_BPS, false)?
+                    .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<i64>("base_volume_at_open", Self::VT_BASE_VOLUME_AT_OPEN, false)?
+                    .visit_field::<i64>("tick_budget", Self::VT_TICK_BUDGET, false)?
+                    .visit_field::<i64>("daily_player_budget", Self::VT_DAILY_PLAYER_BUDGET, false)?
+                    .visit_field::<i64>("daily_player_consumed", Self::VT_DAILY_PLAYER_CONSUMED, false)?
+                    .visit_field::<i64>("permanent_impact", Self::VT_PERMANENT_IMPACT, false)?
+                    .visit_field::<i64>("temporary_impact_cap_bps", Self::VT_TEMPORARY_IMPACT_CAP_BPS, false)?
+                    .visit_field::<i64>("permanent_impact_cap_bps", Self::VT_PERMANENT_IMPACT_CAP_BPS, false)?
+                    .visit_field::<i64>("inventory_pressure_bps", Self::VT_INVENTORY_PRESSURE_BPS, false)?
+                    .visit_field::<i64>("inventory_pressure_cap_bps", Self::VT_INVENTORY_PRESSURE_CAP_BPS, false)?
+                    .visit_field::<i64>("impact_state_version", Self::VT_IMPACT_STATE_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("impact_state_hash", Self::VT_IMPACT_STATE_HASH, false)?
+                    .visit_field::<i64>("liquidity_policy_version", Self::VT_LIQUIDITY_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("liquidity_policy_hash", Self::VT_LIQUIDITY_POLICY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_base_snapshot_hash", Self::VT_MARKET_BASE_SNAPSHOT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_open_input_id", Self::VT_PARTICIPANT_OPEN_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_open_input_hash", Self::VT_PARTICIPANT_OPEN_INPUT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_liquidity_input_id", Self::VT_PARTICIPANT_LIQUIDITY_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_liquidity_input_hash", Self::VT_PARTICIPANT_LIQUIDITY_INPUT_HASH, false)?
+                    .visit_field::<i64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskLiquiditySnapshotProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub tick: i64,
+            pub day_id: i64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub clean_mark: i64,
+            pub bid: i64,
+            pub ask: i64,
+            pub spread_bps: i64,
+            pub effective_spread_bps: i64,
+            pub lot_size_units: i64,
+            pub base_volume_at_open: i64,
+            pub tick_budget: i64,
+            pub daily_player_budget: i64,
+            pub daily_player_consumed: i64,
+            pub permanent_impact: i64,
+            pub temporary_impact_cap_bps: i64,
+            pub permanent_impact_cap_bps: i64,
+            pub inventory_pressure_bps: i64,
+            pub inventory_pressure_cap_bps: i64,
+            pub impact_state_version: i64,
+            pub impact_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub liquidity_policy_version: i64,
+            pub liquidity_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_base_snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_open_input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_open_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_liquidity_input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_liquidity_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub state_version: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskLiquiditySnapshotProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskLiquiditySnapshotProjectionV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    tick: 0,
+                    day_id: 0,
+                    generation_id: None,
+                    clean_mark: 0,
+                    bid: 0,
+                    ask: 0,
+                    spread_bps: 0,
+                    effective_spread_bps: 0,
+                    lot_size_units: 0,
+                    base_volume_at_open: 0,
+                    tick_budget: 0,
+                    daily_player_budget: 0,
+                    daily_player_consumed: 0,
+                    permanent_impact: 0,
+                    temporary_impact_cap_bps: 0,
+                    permanent_impact_cap_bps: 0,
+                    inventory_pressure_bps: 0,
+                    inventory_pressure_cap_bps: 0,
+                    impact_state_version: 0,
+                    impact_state_hash: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    market_base_snapshot_hash: None,
+                    participant_open_input_id: None,
+                    participant_open_input_hash: None,
+                    participant_liquidity_input_id: None,
+                    participant_liquidity_input_hash: None,
+                    state_version: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskLiquiditySnapshotProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskLiquiditySnapshotProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_tick(&mut self, tick: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TICK, tick, 0);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_clean_mark(&mut self, clean_mark: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_CLEAN_MARK, clean_mark, 0);
+            }
+
+            #[inline]
+            pub fn add_bid(&mut self, bid: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_BID, bid, 0);
+            }
+
+            #[inline]
+            pub fn add_ask(&mut self, ask: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_ASK, ask, 0);
+            }
+
+            #[inline]
+            pub fn add_spread_bps(&mut self, spread_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_SPREAD_BPS, spread_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_effective_spread_bps(&mut self, effective_spread_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_EFFECTIVE_SPREAD_BPS, effective_spread_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_lot_size_units(&mut self, lot_size_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LOT_SIZE_UNITS, lot_size_units, 0);
+            }
+
+            #[inline]
+            pub fn add_base_volume_at_open(&mut self, base_volume_at_open: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_BASE_VOLUME_AT_OPEN, base_volume_at_open, 0);
+            }
+
+            #[inline]
+            pub fn add_tick_budget(&mut self, tick_budget: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TICK_BUDGET, tick_budget, 0);
+            }
+
+            #[inline]
+            pub fn add_daily_player_budget(&mut self, daily_player_budget: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAILY_PLAYER_BUDGET, daily_player_budget, 0);
+            }
+
+            #[inline]
+            pub fn add_daily_player_consumed(&mut self, daily_player_consumed: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_DAILY_PLAYER_CONSUMED, daily_player_consumed, 0);
+            }
+
+            #[inline]
+            pub fn add_permanent_impact(&mut self, permanent_impact: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PERMANENT_IMPACT, permanent_impact, 0);
+            }
+
+            #[inline]
+            pub fn add_temporary_impact_cap_bps(&mut self, temporary_impact_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_TEMPORARY_IMPACT_CAP_BPS, temporary_impact_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_permanent_impact_cap_bps(&mut self, permanent_impact_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PERMANENT_IMPACT_CAP_BPS, permanent_impact_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_inventory_pressure_bps(&mut self, inventory_pressure_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INVENTORY_PRESSURE_BPS, inventory_pressure_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_inventory_pressure_cap_bps(&mut self, inventory_pressure_cap_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_INVENTORY_PRESSURE_CAP_BPS, inventory_pressure_cap_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_impact_state_version(&mut self, impact_state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_IMPACT_STATE_VERSION, impact_state_version, 0);
+            }
+
+            #[inline]
+            pub fn add_impact_state_hash(&mut self, impact_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_IMPACT_STATE_HASH, impact_state_hash);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_version(&mut self, liquidity_policy_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LIQUIDITY_POLICY_VERSION, liquidity_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_hash(&mut self, liquidity_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_LIQUIDITY_POLICY_HASH, liquidity_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_market_base_snapshot_hash(&mut self, market_base_snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_MARKET_BASE_SNAPSHOT_HASH, market_base_snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_open_input_id(&mut self, participant_open_input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_OPEN_INPUT_ID, participant_open_input_id);
+            }
+
+            #[inline]
+            pub fn add_participant_open_input_hash(&mut self, participant_open_input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_OPEN_INPUT_HASH, participant_open_input_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_liquidity_input_id(&mut self, participant_liquidity_input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_LIQUIDITY_INPUT_ID, participant_liquidity_input_id);
+            }
+
+            #[inline]
+            pub fn add_participant_liquidity_input_hash(&mut self, participant_liquidity_input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_PARTICIPANT_LIQUIDITY_INPUT_HASH, participant_liquidity_input_hash);
+            }
+
+            #[inline]
+            pub fn add_state_version(&mut self, state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquiditySnapshotProjectionV1::VT_STATE_VERSION, state_version, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskLiquiditySnapshotProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskLiquiditySnapshotProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskLiquiditySnapshotProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("tick", &self.tick());
+                ds.field("day_id", &self.day_id());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("clean_mark", &self.clean_mark());
+                ds.field("bid", &self.bid());
+                ds.field("ask", &self.ask());
+                ds.field("spread_bps", &self.spread_bps());
+                ds.field("effective_spread_bps", &self.effective_spread_bps());
+                ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("base_volume_at_open", &self.base_volume_at_open());
+                ds.field("tick_budget", &self.tick_budget());
+                ds.field("daily_player_budget", &self.daily_player_budget());
+                ds.field("daily_player_consumed", &self.daily_player_consumed());
+                ds.field("permanent_impact", &self.permanent_impact());
+                ds.field("temporary_impact_cap_bps", &self.temporary_impact_cap_bps());
+                ds.field("permanent_impact_cap_bps", &self.permanent_impact_cap_bps());
+                ds.field("inventory_pressure_bps", &self.inventory_pressure_bps());
+                ds.field("inventory_pressure_cap_bps", &self.inventory_pressure_cap_bps());
+                ds.field("impact_state_version", &self.impact_state_version());
+                ds.field("impact_state_hash", &self.impact_state_hash());
+                ds.field("liquidity_policy_version", &self.liquidity_policy_version());
+                ds.field("liquidity_policy_hash", &self.liquidity_policy_hash());
+                ds.field("market_base_snapshot_hash", &self.market_base_snapshot_hash());
+                ds.field("participant_open_input_id", &self.participant_open_input_id());
+                ds.field("participant_open_input_hash", &self.participant_open_input_hash());
+                ds.field("participant_liquidity_input_id", &self.participant_liquidity_input_id());
+                ds.field("participant_liquidity_input_hash", &self.participant_liquidity_input_hash());
+                ds.field("state_version", &self.state_version());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskLiquiditySnapshotProjectionV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub tick: i64,
+            pub day_id: i64,
+            pub generation_id: Option<alloc::string::String>,
+            pub clean_mark: i64,
+            pub bid: i64,
+            pub ask: i64,
+            pub spread_bps: i64,
+            pub effective_spread_bps: i64,
+            pub lot_size_units: i64,
+            pub base_volume_at_open: i64,
+            pub tick_budget: i64,
+            pub daily_player_budget: i64,
+            pub daily_player_consumed: i64,
+            pub permanent_impact: i64,
+            pub temporary_impact_cap_bps: i64,
+            pub permanent_impact_cap_bps: i64,
+            pub inventory_pressure_bps: i64,
+            pub inventory_pressure_cap_bps: i64,
+            pub impact_state_version: i64,
+            pub impact_state_hash: Option<alloc::string::String>,
+            pub liquidity_policy_version: i64,
+            pub liquidity_policy_hash: Option<alloc::string::String>,
+            pub market_base_snapshot_hash: Option<alloc::string::String>,
+            pub participant_open_input_id: Option<alloc::string::String>,
+            pub participant_open_input_hash: Option<alloc::string::String>,
+            pub participant_liquidity_input_id: Option<alloc::string::String>,
+            pub participant_liquidity_input_hash: Option<alloc::string::String>,
+            pub state_version: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskLiquiditySnapshotProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    tick: 0,
+                    day_id: 0,
+                    generation_id: None,
+                    clean_mark: 0,
+                    bid: 0,
+                    ask: 0,
+                    spread_bps: 0,
+                    effective_spread_bps: 0,
+                    lot_size_units: 0,
+                    base_volume_at_open: 0,
+                    tick_budget: 0,
+                    daily_player_budget: 0,
+                    daily_player_consumed: 0,
+                    permanent_impact: 0,
+                    temporary_impact_cap_bps: 0,
+                    permanent_impact_cap_bps: 0,
+                    inventory_pressure_bps: 0,
+                    inventory_pressure_cap_bps: 0,
+                    impact_state_version: 0,
+                    impact_state_hash: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    market_base_snapshot_hash: None,
+                    participant_open_input_id: None,
+                    participant_open_input_hash: None,
+                    participant_liquidity_input_id: None,
+                    participant_liquidity_input_hash: None,
+                    state_version: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskLiquiditySnapshotProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let tick = self.tick;
+                let day_id = self.day_id;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let clean_mark = self.clean_mark;
+                let bid = self.bid;
+                let ask = self.ask;
+                let spread_bps = self.spread_bps;
+                let effective_spread_bps = self.effective_spread_bps;
+                let lot_size_units = self.lot_size_units;
+                let base_volume_at_open = self.base_volume_at_open;
+                let tick_budget = self.tick_budget;
+                let daily_player_budget = self.daily_player_budget;
+                let daily_player_consumed = self.daily_player_consumed;
+                let permanent_impact = self.permanent_impact;
+                let temporary_impact_cap_bps = self.temporary_impact_cap_bps;
+                let permanent_impact_cap_bps = self.permanent_impact_cap_bps;
+                let inventory_pressure_bps = self.inventory_pressure_bps;
+                let inventory_pressure_cap_bps = self.inventory_pressure_cap_bps;
+                let impact_state_version = self.impact_state_version;
+                let impact_state_hash = self.impact_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version;
+                let liquidity_policy_hash = self.liquidity_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_base_snapshot_hash = self.market_base_snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_open_input_id = self.participant_open_input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_open_input_hash = self.participant_open_input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_liquidity_input_id = self.participant_liquidity_input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_liquidity_input_hash = self.participant_liquidity_input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let state_version = self.state_version;
+                SxbMarketOrderRiskLiquiditySnapshotProjectionV1::create(_fbb, &SxbMarketOrderRiskLiquiditySnapshotProjectionV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    tick,
+                    day_id,
+                    generation_id,
+                    clean_mark,
+                    bid,
+                    ask,
+                    spread_bps,
+                    effective_spread_bps,
+                    lot_size_units,
+                    base_volume_at_open,
+                    tick_budget,
+                    daily_player_budget,
+                    daily_player_consumed,
+                    permanent_impact,
+                    temporary_impact_cap_bps,
+                    permanent_impact_cap_bps,
+                    inventory_pressure_bps,
+                    inventory_pressure_cap_bps,
+                    impact_state_version,
+                    impact_state_hash,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    market_base_snapshot_hash,
+                    participant_open_input_id,
+                    participant_open_input_hash,
+                    participant_liquidity_input_id,
+                    participant_liquidity_input_hash,
+                    state_version,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskLiquidityDayStateProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_ENCODING_VERSION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DAY_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LIQUIDITY_POLICY_VERSION: ::flatbuffers::VOffsetT = 14;
+            pub const VT_LIQUIDITY_POLICY_HASH: ::flatbuffers::VOffsetT = 16;
+            pub const VT_PARTICIPANT_OPEN_INPUT_ID: ::flatbuffers::VOffsetT = 18;
+            pub const VT_PARTICIPANT_OPEN_INPUT_HASH: ::flatbuffers::VOffsetT = 20;
+            pub const VT_BASE_VOLUME_AT_OPEN: ::flatbuffers::VOffsetT = 22;
+            pub const VT_TICKS_PER_DAY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_TICK_ALLOCATION_POLICY_VERSION: ::flatbuffers::VOffsetT = 26;
+            pub const VT_TICK_ALLOCATION_POLICY_HASH: ::flatbuffers::VOffsetT = 28;
+            pub const VT_TICK_CUMULATIVE_BUDGET: ::flatbuffers::VOffsetT = 30;
+            pub const VT_TICK_BUDGET: ::flatbuffers::VOffsetT = 32;
+            pub const VT_TICK_ALLOCATION_CURVE_HASH: ::flatbuffers::VOffsetT = 34;
+            pub const VT_EFFECTIVE_PLAYER_PARTICIPATION_PPM: ::flatbuffers::VOffsetT = 36;
+            pub const VT_DAILY_PLAYER_BUDGET: ::flatbuffers::VOffsetT = 38;
+            pub const VT_DAILY_PLAYER_CONSUMED: ::flatbuffers::VOffsetT = 40;
+            pub const VT_TICK_CONSUMED: ::flatbuffers::VOffsetT = 42;
+            pub const VT_TICK_CURSOR: ::flatbuffers::VOffsetT = 44;
+            pub const VT_LAST_COMMITTED_FILL_SEQ: ::flatbuffers::VOffsetT = 46;
+            pub const VT_STATE_VERSION: ::flatbuffers::VOffsetT = 48;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskLiquidityDayStateProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskLiquidityDayStateProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskLiquidityDayStateProjectionV1Builder::new(_fbb);
+                builder.add_state_version(args.state_version);
+                builder.add_last_committed_fill_seq(args.last_committed_fill_seq);
+                builder.add_tick_cursor(args.tick_cursor);
+                builder.add_daily_player_consumed(args.daily_player_consumed);
+                builder.add_daily_player_budget(args.daily_player_budget);
+                builder.add_effective_player_participation_ppm(args.effective_player_participation_ppm);
+                builder.add_tick_allocation_policy_version(args.tick_allocation_policy_version);
+                builder.add_base_volume_at_open(args.base_volume_at_open);
+                builder.add_liquidity_policy_version(args.liquidity_policy_version);
+                builder.add_day_id(args.day_id);
+                if let Some(x) = args.tick_consumed { builder.add_tick_consumed(x); }
+                if let Some(x) = args.tick_allocation_curve_hash { builder.add_tick_allocation_curve_hash(x); }
+                if let Some(x) = args.tick_budget { builder.add_tick_budget(x); }
+                if let Some(x) = args.tick_cumulative_budget { builder.add_tick_cumulative_budget(x); }
+                if let Some(x) = args.tick_allocation_policy_hash { builder.add_tick_allocation_policy_hash(x); }
+                builder.add_ticks_per_day(args.ticks_per_day);
+                if let Some(x) = args.participant_open_input_hash { builder.add_participant_open_input_hash(x); }
+                if let Some(x) = args.participant_open_input_id { builder.add_participant_open_input_id(x); }
+                if let Some(x) = args.liquidity_policy_hash { builder.add_liquidity_policy_hash(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.add_canonical_encoding_version(args.canonical_encoding_version);
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskLiquidityDayStateProjectionV1T {
+                let schema_version = self.schema_version();
+                let canonical_encoding_version = self.canonical_encoding_version();
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let day_id = self.day_id();
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version();
+                let liquidity_policy_hash = self.liquidity_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_open_input_id = self.participant_open_input_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_open_input_hash = self.participant_open_input_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let base_volume_at_open = self.base_volume_at_open();
+                let ticks_per_day = self.ticks_per_day();
+                let tick_allocation_policy_version = self.tick_allocation_policy_version();
+                let tick_allocation_policy_hash = self.tick_allocation_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let tick_cumulative_budget = self.tick_cumulative_budget().map(|x| {
+                    x.into_iter().collect()
+                });
+                let tick_budget = self.tick_budget().map(|x| {
+                    x.into_iter().collect()
+                });
+                let tick_allocation_curve_hash = self.tick_allocation_curve_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let effective_player_participation_ppm = self.effective_player_participation_ppm();
+                let daily_player_budget = self.daily_player_budget();
+                let daily_player_consumed = self.daily_player_consumed();
+                let tick_consumed = self.tick_consumed().map(|x| {
+                    x.into_iter().collect()
+                });
+                let tick_cursor = self.tick_cursor();
+                let last_committed_fill_seq = self.last_committed_fill_seq();
+                let state_version = self.state_version();
+                SxbMarketOrderRiskLiquidityDayStateProjectionV1T {
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    generation_id,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    participant_open_input_id,
+                    participant_open_input_hash,
+                    base_volume_at_open,
+                    ticks_per_day,
+                    tick_allocation_policy_version,
+                    tick_allocation_policy_hash,
+                    tick_cumulative_budget,
+                    tick_budget,
+                    tick_allocation_curve_hash,
+                    effective_player_participation_ppm,
+                    daily_player_budget,
+                    daily_player_consumed,
+                    tick_consumed,
+                    tick_cursor,
+                    last_committed_fill_seq,
+                    state_version,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn canonical_encoding_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_CANONICAL_ENCODING_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn day_id(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAY_ID, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LIQUIDITY_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidity_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LIQUIDITY_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_open_input_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_PARTICIPANT_OPEN_INPUT_ID, None)}
+            }
+
+            #[inline]
+            pub fn participant_open_input_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_PARTICIPANT_OPEN_INPUT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn base_volume_at_open(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_BASE_VOLUME_AT_OPEN, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ticks_per_day(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICKS_PER_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick_allocation_policy_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_POLICY_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick_allocation_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn tick_cumulative_budget(&self) -> Option<::flatbuffers::Vector<'a, i64>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, i64>>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CUMULATIVE_BUDGET, None)}
+            }
+
+            #[inline]
+            pub fn tick_budget(&self) -> Option<::flatbuffers::Vector<'a, i64>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, i64>>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_BUDGET, None)}
+            }
+
+            #[inline]
+            pub fn tick_allocation_curve_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_CURVE_HASH, None)}
+            }
+
+            #[inline]
+            pub fn effective_player_participation_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_EFFECTIVE_PLAYER_PARTICIPATION_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn daily_player_budget(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAILY_PLAYER_BUDGET, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn daily_player_consumed(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAILY_PLAYER_CONSUMED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tick_consumed(&self) -> Option<::flatbuffers::Vector<'a, i64>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, i64>>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CONSUMED, None)}
+            }
+
+            #[inline]
+            pub fn tick_cursor(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CURSOR, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_committed_fill_seq(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LAST_COMMITTED_FILL_SEQ, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_STATE_VERSION, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskLiquidityDayStateProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<u32>("canonical_encoding_version", Self::VT_CANONICAL_ENCODING_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("day_id", Self::VT_DAY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<i64>("liquidity_policy_version", Self::VT_LIQUIDITY_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("liquidity_policy_hash", Self::VT_LIQUIDITY_POLICY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_open_input_id", Self::VT_PARTICIPANT_OPEN_INPUT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("participant_open_input_hash", Self::VT_PARTICIPANT_OPEN_INPUT_HASH, false)?
+                    .visit_field::<i64>("base_volume_at_open", Self::VT_BASE_VOLUME_AT_OPEN, false)?
+                    .visit_field::<i32>("ticks_per_day", Self::VT_TICKS_PER_DAY, false)?
+                    .visit_field::<i64>("tick_allocation_policy_version", Self::VT_TICK_ALLOCATION_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("tick_allocation_policy_hash", Self::VT_TICK_ALLOCATION_POLICY_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, i64>>>("tick_cumulative_budget", Self::VT_TICK_CUMULATIVE_BUDGET, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, i64>>>("tick_budget", Self::VT_TICK_BUDGET, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("tick_allocation_curve_hash", Self::VT_TICK_ALLOCATION_CURVE_HASH, false)?
+                    .visit_field::<i64>("effective_player_participation_ppm", Self::VT_EFFECTIVE_PLAYER_PARTICIPATION_PPM, false)?
+                    .visit_field::<i64>("daily_player_budget", Self::VT_DAILY_PLAYER_BUDGET, false)?
+                    .visit_field::<i64>("daily_player_consumed", Self::VT_DAILY_PLAYER_CONSUMED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, i64>>>("tick_consumed", Self::VT_TICK_CONSUMED, false)?
+                    .visit_field::<i64>("tick_cursor", Self::VT_TICK_CURSOR, false)?
+                    .visit_field::<i64>("last_committed_fill_seq", Self::VT_LAST_COMMITTED_FILL_SEQ, false)?
+                    .visit_field::<i64>("state_version", Self::VT_STATE_VERSION, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskLiquidityDayStateProjectionV1Args<'a> {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub day_id: i64,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub liquidity_policy_version: i64,
+            pub liquidity_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_open_input_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_open_input_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub base_volume_at_open: i64,
+            pub ticks_per_day: i32,
+            pub tick_allocation_policy_version: i64,
+            pub tick_allocation_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub tick_cumulative_budget: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, i64>>>,
+            pub tick_budget: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, i64>>>,
+            pub tick_allocation_curve_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub effective_player_participation_ppm: i64,
+            pub daily_player_budget: i64,
+            pub daily_player_consumed: i64,
+            pub tick_consumed: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, i64>>>,
+            pub tick_cursor: i64,
+            pub last_committed_fill_seq: i64,
+            pub state_version: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskLiquidityDayStateProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskLiquidityDayStateProjectionV1Args {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    generation_id: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    participant_open_input_id: None,
+                    participant_open_input_hash: None,
+                    base_volume_at_open: 0,
+                    ticks_per_day: 0,
+                    tick_allocation_policy_version: 0,
+                    tick_allocation_policy_hash: None,
+                    tick_cumulative_budget: None,
+                    tick_budget: None,
+                    tick_allocation_curve_hash: None,
+                    effective_player_participation_ppm: 0,
+                    daily_player_budget: 0,
+                    daily_player_consumed: 0,
+                    tick_consumed: None,
+                    tick_cursor: 0,
+                    last_committed_fill_seq: 0,
+                    state_version: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskLiquidityDayStateProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskLiquidityDayStateProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_canonical_encoding_version(&mut self, canonical_encoding_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_CANONICAL_ENCODING_VERSION, canonical_encoding_version, 0);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_day_id(&mut self, day_id: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAY_ID, day_id, 0);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_version(&mut self, liquidity_policy_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LIQUIDITY_POLICY_VERSION, liquidity_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidity_policy_hash(&mut self, liquidity_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LIQUIDITY_POLICY_HASH, liquidity_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_open_input_id(&mut self, participant_open_input_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_PARTICIPANT_OPEN_INPUT_ID, participant_open_input_id);
+            }
+
+            #[inline]
+            pub fn add_participant_open_input_hash(&mut self, participant_open_input_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_PARTICIPANT_OPEN_INPUT_HASH, participant_open_input_hash);
+            }
+
+            #[inline]
+            pub fn add_base_volume_at_open(&mut self, base_volume_at_open: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_BASE_VOLUME_AT_OPEN, base_volume_at_open, 0);
+            }
+
+            #[inline]
+            pub fn add_ticks_per_day(&mut self, ticks_per_day: i32) {
+                self.fbb_.push_slot::<i32>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICKS_PER_DAY, ticks_per_day, 0);
+            }
+
+            #[inline]
+            pub fn add_tick_allocation_policy_version(&mut self, tick_allocation_policy_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_POLICY_VERSION, tick_allocation_policy_version, 0);
+            }
+
+            #[inline]
+            pub fn add_tick_allocation_policy_hash(&mut self, tick_allocation_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_POLICY_HASH, tick_allocation_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_tick_cumulative_budget(&mut self, tick_cumulative_budget: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , i64>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CUMULATIVE_BUDGET, tick_cumulative_budget);
+            }
+
+            #[inline]
+            pub fn add_tick_budget(&mut self, tick_budget: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , i64>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_BUDGET, tick_budget);
+            }
+
+            #[inline]
+            pub fn add_tick_allocation_curve_hash(&mut self, tick_allocation_curve_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_ALLOCATION_CURVE_HASH, tick_allocation_curve_hash);
+            }
+
+            #[inline]
+            pub fn add_effective_player_participation_ppm(&mut self, effective_player_participation_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_EFFECTIVE_PLAYER_PARTICIPATION_PPM, effective_player_participation_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_daily_player_budget(&mut self, daily_player_budget: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAILY_PLAYER_BUDGET, daily_player_budget, 0);
+            }
+
+            #[inline]
+            pub fn add_daily_player_consumed(&mut self, daily_player_consumed: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_DAILY_PLAYER_CONSUMED, daily_player_consumed, 0);
+            }
+
+            #[inline]
+            pub fn add_tick_consumed(&mut self, tick_consumed: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , i64>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CONSUMED, tick_consumed);
+            }
+
+            #[inline]
+            pub fn add_tick_cursor(&mut self, tick_cursor: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_TICK_CURSOR, tick_cursor, 0);
+            }
+
+            #[inline]
+            pub fn add_last_committed_fill_seq(&mut self, last_committed_fill_seq: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_LAST_COMMITTED_FILL_SEQ, last_committed_fill_seq, 0);
+            }
+
+            #[inline]
+            pub fn add_state_version(&mut self, state_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskLiquidityDayStateProjectionV1::VT_STATE_VERSION, state_version, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskLiquidityDayStateProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskLiquidityDayStateProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskLiquidityDayStateProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskLiquidityDayStateProjectionV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("canonical_encoding_version", &self.canonical_encoding_version());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("day_id", &self.day_id());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("liquidity_policy_version", &self.liquidity_policy_version());
+                ds.field("liquidity_policy_hash", &self.liquidity_policy_hash());
+                ds.field("participant_open_input_id", &self.participant_open_input_id());
+                ds.field("participant_open_input_hash", &self.participant_open_input_hash());
+                ds.field("base_volume_at_open", &self.base_volume_at_open());
+                ds.field("ticks_per_day", &self.ticks_per_day());
+                ds.field("tick_allocation_policy_version", &self.tick_allocation_policy_version());
+                ds.field("tick_allocation_policy_hash", &self.tick_allocation_policy_hash());
+                ds.field("tick_cumulative_budget", &self.tick_cumulative_budget());
+                ds.field("tick_budget", &self.tick_budget());
+                ds.field("tick_allocation_curve_hash", &self.tick_allocation_curve_hash());
+                ds.field("effective_player_participation_ppm", &self.effective_player_participation_ppm());
+                ds.field("daily_player_budget", &self.daily_player_budget());
+                ds.field("daily_player_consumed", &self.daily_player_consumed());
+                ds.field("tick_consumed", &self.tick_consumed());
+                ds.field("tick_cursor", &self.tick_cursor());
+                ds.field("last_committed_fill_seq", &self.last_committed_fill_seq());
+                ds.field("state_version", &self.state_version());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskLiquidityDayStateProjectionV1T {
+            pub schema_version: u32,
+            pub canonical_encoding_version: u32,
+            pub instrument_id: Option<alloc::string::String>,
+            pub day_id: i64,
+            pub generation_id: Option<alloc::string::String>,
+            pub liquidity_policy_version: i64,
+            pub liquidity_policy_hash: Option<alloc::string::String>,
+            pub participant_open_input_id: Option<alloc::string::String>,
+            pub participant_open_input_hash: Option<alloc::string::String>,
+            pub base_volume_at_open: i64,
+            pub ticks_per_day: i32,
+            pub tick_allocation_policy_version: i64,
+            pub tick_allocation_policy_hash: Option<alloc::string::String>,
+            pub tick_cumulative_budget: Option<alloc::vec::Vec<i64>>,
+            pub tick_budget: Option<alloc::vec::Vec<i64>>,
+            pub tick_allocation_curve_hash: Option<alloc::string::String>,
+            pub effective_player_participation_ppm: i64,
+            pub daily_player_budget: i64,
+            pub daily_player_consumed: i64,
+            pub tick_consumed: Option<alloc::vec::Vec<i64>>,
+            pub tick_cursor: i64,
+            pub last_committed_fill_seq: i64,
+            pub state_version: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskLiquidityDayStateProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    canonical_encoding_version: 0,
+                    instrument_id: None,
+                    day_id: 0,
+                    generation_id: None,
+                    liquidity_policy_version: 0,
+                    liquidity_policy_hash: None,
+                    participant_open_input_id: None,
+                    participant_open_input_hash: None,
+                    base_volume_at_open: 0,
+                    ticks_per_day: 0,
+                    tick_allocation_policy_version: 0,
+                    tick_allocation_policy_hash: None,
+                    tick_cumulative_budget: None,
+                    tick_budget: None,
+                    tick_allocation_curve_hash: None,
+                    effective_player_participation_ppm: 0,
+                    daily_player_budget: 0,
+                    daily_player_consumed: 0,
+                    tick_consumed: None,
+                    tick_cursor: 0,
+                    last_committed_fill_seq: 0,
+                    state_version: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskLiquidityDayStateProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'b>> {
+                let schema_version = self.schema_version;
+                let canonical_encoding_version = self.canonical_encoding_version;
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let day_id = self.day_id;
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let liquidity_policy_version = self.liquidity_policy_version;
+                let liquidity_policy_hash = self.liquidity_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_open_input_id = self.participant_open_input_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_open_input_hash = self.participant_open_input_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let base_volume_at_open = self.base_volume_at_open;
+                let ticks_per_day = self.ticks_per_day;
+                let tick_allocation_policy_version = self.tick_allocation_policy_version;
+                let tick_allocation_policy_hash = self.tick_allocation_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let tick_cumulative_budget = self.tick_cumulative_budget.as_ref().map(|x|{
+                    _fbb.create_vector(x)
+                });
+                let tick_budget = self.tick_budget.as_ref().map(|x|{
+                    _fbb.create_vector(x)
+                });
+                let tick_allocation_curve_hash = self.tick_allocation_curve_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let effective_player_participation_ppm = self.effective_player_participation_ppm;
+                let daily_player_budget = self.daily_player_budget;
+                let daily_player_consumed = self.daily_player_consumed;
+                let tick_consumed = self.tick_consumed.as_ref().map(|x|{
+                    _fbb.create_vector(x)
+                });
+                let tick_cursor = self.tick_cursor;
+                let last_committed_fill_seq = self.last_committed_fill_seq;
+                let state_version = self.state_version;
+                SxbMarketOrderRiskLiquidityDayStateProjectionV1::create(_fbb, &SxbMarketOrderRiskLiquidityDayStateProjectionV1Args{
+                    schema_version,
+                    canonical_encoding_version,
+                    instrument_id,
+                    day_id,
+                    generation_id,
+                    liquidity_policy_version,
+                    liquidity_policy_hash,
+                    participant_open_input_id,
+                    participant_open_input_hash,
+                    base_volume_at_open,
+                    ticks_per_day,
+                    tick_allocation_policy_version,
+                    tick_allocation_policy_hash,
+                    tick_cumulative_budget,
+                    tick_budget,
+                    tick_allocation_curve_hash,
+                    effective_player_participation_ppm,
+                    daily_player_budget,
+                    daily_player_consumed,
+                    tick_consumed,
+                    tick_cursor,
+                    last_committed_fill_seq,
+                    state_version,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskOrderReservationPolicyProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a> {
+            pub const VT_POLICY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_PRICE_BUFFER_BPS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_IMPACT_BUFFER_BPS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FEE_RATE_BPS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MINIMUM_FEE: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskOrderReservationPolicyProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskOrderReservationPolicyProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskOrderReservationPolicyProjectionV1Builder::new(_fbb);
+                builder.add_minimum_fee(args.minimum_fee);
+                builder.add_fee_rate_bps(args.fee_rate_bps);
+                builder.add_impact_buffer_bps(args.impact_buffer_bps);
+                builder.add_price_buffer_bps(args.price_buffer_bps);
+                if let Some(x) = args.policy_id { builder.add_policy_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskOrderReservationPolicyProjectionV1T {
+                let policy_id = self.policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let price_buffer_bps = self.price_buffer_bps();
+                let impact_buffer_bps = self.impact_buffer_bps();
+                let fee_rate_bps = self.fee_rate_bps();
+                let minimum_fee = self.minimum_fee();
+                SxbMarketOrderRiskOrderReservationPolicyProjectionV1T {
+                    policy_id,
+                    price_buffer_bps,
+                    impact_buffer_bps,
+                    fee_rate_bps,
+                    minimum_fee,
+                }
+            }
+
+            #[inline]
+            pub fn policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn price_buffer_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_PRICE_BUFFER_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn impact_buffer_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_IMPACT_BUFFER_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fee_rate_bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_FEE_RATE_BPS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn minimum_fee(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_MINIMUM_FEE, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_id", Self::VT_POLICY_ID, false)?
+                    .visit_field::<i64>("price_buffer_bps", Self::VT_PRICE_BUFFER_BPS, false)?
+                    .visit_field::<i64>("impact_buffer_bps", Self::VT_IMPACT_BUFFER_BPS, false)?
+                    .visit_field::<i64>("fee_rate_bps", Self::VT_FEE_RATE_BPS, false)?
+                    .visit_field::<i64>("minimum_fee", Self::VT_MINIMUM_FEE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskOrderReservationPolicyProjectionV1Args<'a> {
+            pub policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub price_buffer_bps: i64,
+            pub impact_buffer_bps: i64,
+            pub fee_rate_bps: i64,
+            pub minimum_fee: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskOrderReservationPolicyProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskOrderReservationPolicyProjectionV1Args {
+                    policy_id: None,
+                    price_buffer_bps: 0,
+                    impact_buffer_bps: 0,
+                    fee_rate_bps: 0,
+                    minimum_fee: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskOrderReservationPolicyProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskOrderReservationPolicyProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_policy_id(&mut self, policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_POLICY_ID, policy_id);
+            }
+
+            #[inline]
+            pub fn add_price_buffer_bps(&mut self, price_buffer_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_PRICE_BUFFER_BPS, price_buffer_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_impact_buffer_bps(&mut self, impact_buffer_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_IMPACT_BUFFER_BPS, impact_buffer_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_fee_rate_bps(&mut self, fee_rate_bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_FEE_RATE_BPS, fee_rate_bps, 0);
+            }
+
+            #[inline]
+            pub fn add_minimum_fee(&mut self, minimum_fee: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskOrderReservationPolicyProjectionV1::VT_MINIMUM_FEE, minimum_fee, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskOrderReservationPolicyProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskOrderReservationPolicyProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskOrderReservationPolicyProjectionV1");
+                ds.field("policy_id", &self.policy_id());
+                ds.field("price_buffer_bps", &self.price_buffer_bps());
+                ds.field("impact_buffer_bps", &self.impact_buffer_bps());
+                ds.field("fee_rate_bps", &self.fee_rate_bps());
+                ds.field("minimum_fee", &self.minimum_fee());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskOrderReservationPolicyProjectionV1T {
+            pub policy_id: Option<alloc::string::String>,
+            pub price_buffer_bps: i64,
+            pub impact_buffer_bps: i64,
+            pub fee_rate_bps: i64,
+            pub minimum_fee: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskOrderReservationPolicyProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    policy_id: None,
+                    price_buffer_bps: 0,
+                    impact_buffer_bps: 0,
+                    fee_rate_bps: 0,
+                    minimum_fee: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskOrderReservationPolicyProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'b>> {
+                let policy_id = self.policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let price_buffer_bps = self.price_buffer_bps;
+                let impact_buffer_bps = self.impact_buffer_bps;
+                let fee_rate_bps = self.fee_rate_bps;
+                let minimum_fee = self.minimum_fee;
+                SxbMarketOrderRiskOrderReservationPolicyProjectionV1::create(_fbb, &SxbMarketOrderRiskOrderReservationPolicyProjectionV1Args{
+                    policy_id,
+                    price_buffer_bps,
+                    impact_buffer_bps,
+                    fee_rate_bps,
+                    minimum_fee,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskStockRiskPolicyProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a> {
+            pub const VT_POLICY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INITIAL_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 6;
+            pub const VT_MAINTENANCE_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 8;
+            pub const VT_WARNING_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 10;
+            pub const VT_LIQUIDATION_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 14;
+            pub const VT_MAXIMUM_MARK_AGE_TICKS: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskStockRiskPolicyProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskStockRiskPolicyProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskStockRiskPolicyProjectionV1Builder::new(_fbb);
+                builder.add_maximum_mark_age_ticks(args.maximum_mark_age_ticks);
+                builder.add_liquidation_target_margin_rate_ppm(args.liquidation_target_margin_rate_ppm);
+                builder.add_liquidation_margin_rate_ppm(args.liquidation_margin_rate_ppm);
+                builder.add_warning_margin_rate_ppm(args.warning_margin_rate_ppm);
+                builder.add_maintenance_margin_rate_ppm(args.maintenance_margin_rate_ppm);
+                builder.add_initial_margin_rate_ppm(args.initial_margin_rate_ppm);
+                if let Some(x) = args.policy_id { builder.add_policy_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskStockRiskPolicyProjectionV1T {
+                let policy_id = self.policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let initial_margin_rate_ppm = self.initial_margin_rate_ppm();
+                let maintenance_margin_rate_ppm = self.maintenance_margin_rate_ppm();
+                let warning_margin_rate_ppm = self.warning_margin_rate_ppm();
+                let liquidation_margin_rate_ppm = self.liquidation_margin_rate_ppm();
+                let liquidation_target_margin_rate_ppm = self.liquidation_target_margin_rate_ppm();
+                let maximum_mark_age_ticks = self.maximum_mark_age_ticks();
+                SxbMarketOrderRiskStockRiskPolicyProjectionV1T {
+                    policy_id,
+                    initial_margin_rate_ppm,
+                    maintenance_margin_rate_ppm,
+                    warning_margin_rate_ppm,
+                    liquidation_margin_rate_ppm,
+                    liquidation_target_margin_rate_ppm,
+                    maximum_mark_age_ticks,
+                }
+            }
+
+            #[inline]
+            pub fn policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn initial_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_INITIAL_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn maintenance_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_MAINTENANCE_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn warning_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_WARNING_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidation_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_LIQUIDATION_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidation_target_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn maximum_mark_age_ticks(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_MAXIMUM_MARK_AGE_TICKS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskStockRiskPolicyProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_id", Self::VT_POLICY_ID, false)?
+                    .visit_field::<i64>("initial_margin_rate_ppm", Self::VT_INITIAL_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("maintenance_margin_rate_ppm", Self::VT_MAINTENANCE_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("warning_margin_rate_ppm", Self::VT_WARNING_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("liquidation_margin_rate_ppm", Self::VT_LIQUIDATION_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("liquidation_target_margin_rate_ppm", Self::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("maximum_mark_age_ticks", Self::VT_MAXIMUM_MARK_AGE_TICKS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskStockRiskPolicyProjectionV1Args<'a> {
+            pub policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub initial_margin_rate_ppm: i64,
+            pub maintenance_margin_rate_ppm: i64,
+            pub warning_margin_rate_ppm: i64,
+            pub liquidation_margin_rate_ppm: i64,
+            pub liquidation_target_margin_rate_ppm: i64,
+            pub maximum_mark_age_ticks: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskStockRiskPolicyProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskStockRiskPolicyProjectionV1Args {
+                    policy_id: None,
+                    initial_margin_rate_ppm: 0,
+                    maintenance_margin_rate_ppm: 0,
+                    warning_margin_rate_ppm: 0,
+                    liquidation_margin_rate_ppm: 0,
+                    liquidation_target_margin_rate_ppm: 0,
+                    maximum_mark_age_ticks: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskStockRiskPolicyProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskStockRiskPolicyProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_policy_id(&mut self, policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_POLICY_ID, policy_id);
+            }
+
+            #[inline]
+            pub fn add_initial_margin_rate_ppm(&mut self, initial_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_INITIAL_MARGIN_RATE_PPM, initial_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_maintenance_margin_rate_ppm(&mut self, maintenance_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_MAINTENANCE_MARGIN_RATE_PPM, maintenance_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_warning_margin_rate_ppm(&mut self, warning_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_WARNING_MARGIN_RATE_PPM, warning_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidation_margin_rate_ppm(&mut self, liquidation_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_LIQUIDATION_MARGIN_RATE_PPM, liquidation_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidation_target_margin_rate_ppm(&mut self, liquidation_target_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, liquidation_target_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_maximum_mark_age_ticks(&mut self, maximum_mark_age_ticks: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyProjectionV1::VT_MAXIMUM_MARK_AGE_TICKS, maximum_mark_age_ticks, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskStockRiskPolicyProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskStockRiskPolicyProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskStockRiskPolicyProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskStockRiskPolicyProjectionV1");
+                ds.field("policy_id", &self.policy_id());
+                ds.field("initial_margin_rate_ppm", &self.initial_margin_rate_ppm());
+                ds.field("maintenance_margin_rate_ppm", &self.maintenance_margin_rate_ppm());
+                ds.field("warning_margin_rate_ppm", &self.warning_margin_rate_ppm());
+                ds.field("liquidation_margin_rate_ppm", &self.liquidation_margin_rate_ppm());
+                ds.field("liquidation_target_margin_rate_ppm", &self.liquidation_target_margin_rate_ppm());
+                ds.field("maximum_mark_age_ticks", &self.maximum_mark_age_ticks());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskStockRiskPolicyProjectionV1T {
+            pub policy_id: Option<alloc::string::String>,
+            pub initial_margin_rate_ppm: i64,
+            pub maintenance_margin_rate_ppm: i64,
+            pub warning_margin_rate_ppm: i64,
+            pub liquidation_margin_rate_ppm: i64,
+            pub liquidation_target_margin_rate_ppm: i64,
+            pub maximum_mark_age_ticks: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskStockRiskPolicyProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    policy_id: None,
+                    initial_margin_rate_ppm: 0,
+                    maintenance_margin_rate_ppm: 0,
+                    warning_margin_rate_ppm: 0,
+                    liquidation_margin_rate_ppm: 0,
+                    liquidation_target_margin_rate_ppm: 0,
+                    maximum_mark_age_ticks: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskStockRiskPolicyProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'b>> {
+                let policy_id = self.policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let initial_margin_rate_ppm = self.initial_margin_rate_ppm;
+                let maintenance_margin_rate_ppm = self.maintenance_margin_rate_ppm;
+                let warning_margin_rate_ppm = self.warning_margin_rate_ppm;
+                let liquidation_margin_rate_ppm = self.liquidation_margin_rate_ppm;
+                let liquidation_target_margin_rate_ppm = self.liquidation_target_margin_rate_ppm;
+                let maximum_mark_age_ticks = self.maximum_mark_age_ticks;
+                SxbMarketOrderRiskStockRiskPolicyProjectionV1::create(_fbb, &SxbMarketOrderRiskStockRiskPolicyProjectionV1Args{
+                    policy_id,
+                    initial_margin_rate_ppm,
+                    maintenance_margin_rate_ppm,
+                    warning_margin_rate_ppm,
+                    liquidation_margin_rate_ppm,
+                    liquidation_target_margin_rate_ppm,
+                    maximum_mark_age_ticks,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskReservationProjectionV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskReservationProjectionV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskReservationProjectionV1<'a> {
+            type Inner = SxbMarketOrderRiskReservationProjectionV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskReservationProjectionV1<'a> {
+            pub const VT_RESERVATION_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_GENERATION_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ORDER_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 12;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 14;
+            pub const VT_RESERVED_QUANTITY: ::flatbuffers::VOffsetT = 16;
+            pub const VT_REFERENCE_PRICE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MARGIN_AMOUNT: ::flatbuffers::VOffsetT = 20;
+            pub const VT_FEE_BUFFER: ::flatbuffers::VOffsetT = 22;
+            pub const VT_IMPACT_BUFFER: ::flatbuffers::VOffsetT = 24;
+            pub const VT_CASH_BUFFER: ::flatbuffers::VOffsetT = 26;
+            pub const VT_HAS_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MARGIN_LEVERAGE_HALF_UNITS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_RISK_POLICY_ID: ::flatbuffers::VOffsetT = 32;
+            pub const VT_RISK_POLICY_HASH: ::flatbuffers::VOffsetT = 34;
+            pub const VT_RESERVATION_VERSION: ::flatbuffers::VOffsetT = 36;
+            pub const VT_CREATED_MOMENT: ::flatbuffers::VOffsetT = 38;
+            pub const VT_STATE: ::flatbuffers::VOffsetT = 40;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskReservationProjectionV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskReservationProjectionV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskReservationProjectionV1Builder::new(_fbb);
+                builder.add_created_moment(args.created_moment);
+                builder.add_reservation_version(args.reservation_version);
+                builder.add_cash_buffer(args.cash_buffer);
+                builder.add_impact_buffer(args.impact_buffer);
+                builder.add_fee_buffer(args.fee_buffer);
+                builder.add_margin_amount(args.margin_amount);
+                builder.add_reference_price(args.reference_price);
+                builder.add_reserved_quantity(args.reserved_quantity);
+                if let Some(x) = args.state { builder.add_state(x); }
+                if let Some(x) = args.risk_policy_hash { builder.add_risk_policy_hash(x); }
+                if let Some(x) = args.risk_policy_id { builder.add_risk_policy_id(x); }
+                builder.add_margin_leverage_half_units(args.margin_leverage_half_units);
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.order_id { builder.add_order_id(x); }
+                if let Some(x) = args.generation_id { builder.add_generation_id(x); }
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.reservation_id { builder.add_reservation_id(x); }
+                builder.add_has_margin_leverage_half_units(args.has_margin_leverage_half_units);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskReservationProjectionV1T {
+                let reservation_id = self.reservation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let generation_id = self.generation_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let order_id = self.order_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let reserved_quantity = self.reserved_quantity();
+                let reference_price = self.reference_price();
+                let margin_amount = self.margin_amount();
+                let fee_buffer = self.fee_buffer();
+                let impact_buffer = self.impact_buffer();
+                let cash_buffer = self.cash_buffer();
+                let has_margin_leverage_half_units = self.has_margin_leverage_half_units();
+                let margin_leverage_half_units = self.margin_leverage_half_units();
+                let risk_policy_id = self.risk_policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let risk_policy_hash = self.risk_policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let reservation_version = self.reservation_version();
+                let created_moment = self.created_moment();
+                let state = self.state().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskReservationProjectionV1T {
+                    reservation_id,
+                    account_id,
+                    generation_id,
+                    order_id,
+                    instrument_id,
+                    kind,
+                    reserved_quantity,
+                    reference_price,
+                    margin_amount,
+                    fee_buffer,
+                    impact_buffer,
+                    cash_buffer,
+                    has_margin_leverage_half_units,
+                    margin_leverage_half_units,
+                    risk_policy_id,
+                    risk_policy_hash,
+                    reservation_version,
+                    created_moment,
+                    state,
+                }
+            }
+
+            #[inline]
+            pub fn reservation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_ACCOUNT_ID, None)}
+            }
+
+            #[inline]
+            pub fn generation_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_GENERATION_ID, None)}
+            }
+
+            #[inline]
+            pub fn order_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_ORDER_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn reserved_quantity(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVED_QUANTITY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn reference_price(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_REFERENCE_PRICE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn margin_amount(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_MARGIN_AMOUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn fee_buffer(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_FEE_BUFFER, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn impact_buffer(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_IMPACT_BUFFER, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cash_buffer(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_CASH_BUFFER, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_margin_leverage_half_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbMarketOrderRiskReservationProjectionV1::VT_HAS_MARGIN_LEVERAGE_HALF_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn margin_leverage_half_units(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbMarketOrderRiskReservationProjectionV1::VT_MARGIN_LEVERAGE_HALF_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn risk_policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_RISK_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn risk_policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_RISK_POLICY_HASH, None)}
+            }
+
+            #[inline]
+            pub fn reservation_version(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVATION_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn created_moment(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_CREATED_MOMENT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskReservationProjectionV1::VT_STATE, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskReservationProjectionV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("reservation_id", Self::VT_RESERVATION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("generation_id", Self::VT_GENERATION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("order_id", Self::VT_ORDER_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<i64>("reserved_quantity", Self::VT_RESERVED_QUANTITY, false)?
+                    .visit_field::<i64>("reference_price", Self::VT_REFERENCE_PRICE, false)?
+                    .visit_field::<i64>("margin_amount", Self::VT_MARGIN_AMOUNT, false)?
+                    .visit_field::<i64>("fee_buffer", Self::VT_FEE_BUFFER, false)?
+                    .visit_field::<i64>("impact_buffer", Self::VT_IMPACT_BUFFER, false)?
+                    .visit_field::<i64>("cash_buffer", Self::VT_CASH_BUFFER, false)?
+                    .visit_field::<bool>("has_margin_leverage_half_units", Self::VT_HAS_MARGIN_LEVERAGE_HALF_UNITS, false)?
+                    .visit_field::<i32>("margin_leverage_half_units", Self::VT_MARGIN_LEVERAGE_HALF_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("risk_policy_id", Self::VT_RISK_POLICY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("risk_policy_hash", Self::VT_RISK_POLICY_HASH, false)?
+                    .visit_field::<i64>("reservation_version", Self::VT_RESERVATION_VERSION, false)?
+                    .visit_field::<i64>("created_moment", Self::VT_CREATED_MOMENT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("state", Self::VT_STATE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskReservationProjectionV1Args<'a> {
+            pub reservation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub generation_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub order_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub reserved_quantity: i64,
+            pub reference_price: i64,
+            pub margin_amount: i64,
+            pub fee_buffer: i64,
+            pub impact_buffer: i64,
+            pub cash_buffer: i64,
+            pub has_margin_leverage_half_units: bool,
+            pub margin_leverage_half_units: i32,
+            pub risk_policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub risk_policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub reservation_version: i64,
+            pub created_moment: i64,
+            pub state: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskReservationProjectionV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskReservationProjectionV1Args {
+                    reservation_id: None,
+                    account_id: None,
+                    generation_id: None,
+                    order_id: None,
+                    instrument_id: None,
+                    kind: None,
+                    reserved_quantity: 0,
+                    reference_price: 0,
+                    margin_amount: 0,
+                    fee_buffer: 0,
+                    impact_buffer: 0,
+                    cash_buffer: 0,
+                    has_margin_leverage_half_units: false,
+                    margin_leverage_half_units: 0,
+                    risk_policy_id: None,
+                    risk_policy_hash: None,
+                    reservation_version: 0,
+                    created_moment: 0,
+                    state: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskReservationProjectionV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskReservationProjectionV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_reservation_id(&mut self, reservation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVATION_ID, reservation_id);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn add_generation_id(&mut self, generation_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_GENERATION_ID, generation_id);
+            }
+
+            #[inline]
+            pub fn add_order_id(&mut self, order_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_ORDER_ID, order_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_reserved_quantity(&mut self, reserved_quantity: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVED_QUANTITY, reserved_quantity, 0);
+            }
+
+            #[inline]
+            pub fn add_reference_price(&mut self, reference_price: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_REFERENCE_PRICE, reference_price, 0);
+            }
+
+            #[inline]
+            pub fn add_margin_amount(&mut self, margin_amount: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_MARGIN_AMOUNT, margin_amount, 0);
+            }
+
+            #[inline]
+            pub fn add_fee_buffer(&mut self, fee_buffer: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_FEE_BUFFER, fee_buffer, 0);
+            }
+
+            #[inline]
+            pub fn add_impact_buffer(&mut self, impact_buffer: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_IMPACT_BUFFER, impact_buffer, 0);
+            }
+
+            #[inline]
+            pub fn add_cash_buffer(&mut self, cash_buffer: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_CASH_BUFFER, cash_buffer, 0);
+            }
+
+            #[inline]
+            pub fn add_has_margin_leverage_half_units(&mut self, has_margin_leverage_half_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbMarketOrderRiskReservationProjectionV1::VT_HAS_MARGIN_LEVERAGE_HALF_UNITS, has_margin_leverage_half_units, false);
+            }
+
+            #[inline]
+            pub fn add_margin_leverage_half_units(&mut self, margin_leverage_half_units: i32) {
+                self.fbb_.push_slot::<i32>(SxbMarketOrderRiskReservationProjectionV1::VT_MARGIN_LEVERAGE_HALF_UNITS, margin_leverage_half_units, 0);
+            }
+
+            #[inline]
+            pub fn add_risk_policy_id(&mut self, risk_policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_RISK_POLICY_ID, risk_policy_id);
+            }
+
+            #[inline]
+            pub fn add_risk_policy_hash(&mut self, risk_policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_RISK_POLICY_HASH, risk_policy_hash);
+            }
+
+            #[inline]
+            pub fn add_reservation_version(&mut self, reservation_version: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_RESERVATION_VERSION, reservation_version, 0);
+            }
+
+            #[inline]
+            pub fn add_created_moment(&mut self, created_moment: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationProjectionV1::VT_CREATED_MOMENT, created_moment, 0);
+            }
+
+            #[inline]
+            pub fn add_state(&mut self, state: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskReservationProjectionV1::VT_STATE, state);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskReservationProjectionV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskReservationProjectionV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskReservationProjectionV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskReservationProjectionV1");
+                ds.field("reservation_id", &self.reservation_id());
+                ds.field("account_id", &self.account_id());
+                ds.field("generation_id", &self.generation_id());
+                ds.field("order_id", &self.order_id());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("kind", &self.kind());
+                ds.field("reserved_quantity", &self.reserved_quantity());
+                ds.field("reference_price", &self.reference_price());
+                ds.field("margin_amount", &self.margin_amount());
+                ds.field("fee_buffer", &self.fee_buffer());
+                ds.field("impact_buffer", &self.impact_buffer());
+                ds.field("cash_buffer", &self.cash_buffer());
+                ds.field("has_margin_leverage_half_units", &self.has_margin_leverage_half_units());
+                ds.field("margin_leverage_half_units", &self.margin_leverage_half_units());
+                ds.field("risk_policy_id", &self.risk_policy_id());
+                ds.field("risk_policy_hash", &self.risk_policy_hash());
+                ds.field("reservation_version", &self.reservation_version());
+                ds.field("created_moment", &self.created_moment());
+                ds.field("state", &self.state());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskReservationProjectionV1T {
+            pub reservation_id: Option<alloc::string::String>,
+            pub account_id: Option<alloc::string::String>,
+            pub generation_id: Option<alloc::string::String>,
+            pub order_id: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub kind: Option<alloc::string::String>,
+            pub reserved_quantity: i64,
+            pub reference_price: i64,
+            pub margin_amount: i64,
+            pub fee_buffer: i64,
+            pub impact_buffer: i64,
+            pub cash_buffer: i64,
+            pub has_margin_leverage_half_units: bool,
+            pub margin_leverage_half_units: i32,
+            pub risk_policy_id: Option<alloc::string::String>,
+            pub risk_policy_hash: Option<alloc::string::String>,
+            pub reservation_version: i64,
+            pub created_moment: i64,
+            pub state: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskReservationProjectionV1T {
+            fn default() -> Self {
+                Self {
+                    reservation_id: None,
+                    account_id: None,
+                    generation_id: None,
+                    order_id: None,
+                    instrument_id: None,
+                    kind: None,
+                    reserved_quantity: 0,
+                    reference_price: 0,
+                    margin_amount: 0,
+                    fee_buffer: 0,
+                    impact_buffer: 0,
+                    cash_buffer: 0,
+                    has_margin_leverage_half_units: false,
+                    margin_leverage_half_units: 0,
+                    risk_policy_id: None,
+                    risk_policy_hash: None,
+                    reservation_version: 0,
+                    created_moment: 0,
+                    state: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskReservationProjectionV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1<'b>> {
+                let reservation_id = self.reservation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let generation_id = self.generation_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let order_id = self.order_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let reserved_quantity = self.reserved_quantity;
+                let reference_price = self.reference_price;
+                let margin_amount = self.margin_amount;
+                let fee_buffer = self.fee_buffer;
+                let impact_buffer = self.impact_buffer;
+                let cash_buffer = self.cash_buffer;
+                let has_margin_leverage_half_units = self.has_margin_leverage_half_units;
+                let margin_leverage_half_units = self.margin_leverage_half_units;
+                let risk_policy_id = self.risk_policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let risk_policy_hash = self.risk_policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let reservation_version = self.reservation_version;
+                let created_moment = self.created_moment;
+                let state = self.state.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskReservationProjectionV1::create(_fbb, &SxbMarketOrderRiskReservationProjectionV1Args{
+                    reservation_id,
+                    account_id,
+                    generation_id,
+                    order_id,
+                    instrument_id,
+                    kind,
+                    reserved_quantity,
+                    reference_price,
+                    margin_amount,
+                    fee_buffer,
+                    impact_buffer,
+                    cash_buffer,
+                    has_margin_leverage_half_units,
+                    margin_leverage_half_units,
+                    risk_policy_id,
+                    risk_policy_hash,
+                    reservation_version,
+                    created_moment,
+                    state,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskStockRiskPolicyResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskStockRiskPolicyResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskStockRiskPolicyResultV1<'a> {
+            type Inner = SxbMarketOrderRiskStockRiskPolicyResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskStockRiskPolicyResultV1<'a> {
+            pub const VT_POLICY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INITIAL_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 6;
+            pub const VT_MAINTENANCE_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 8;
+            pub const VT_WARNING_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 10;
+            pub const VT_LIQUIDATION_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM: ::flatbuffers::VOffsetT = 14;
+            pub const VT_MAXIMUM_MARK_AGE_TICKS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskStockRiskPolicyResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskStockRiskPolicyResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskStockRiskPolicyResultV1Builder::new(_fbb);
+                builder.add_maximum_mark_age_ticks(args.maximum_mark_age_ticks);
+                builder.add_liquidation_target_margin_rate_ppm(args.liquidation_target_margin_rate_ppm);
+                builder.add_liquidation_margin_rate_ppm(args.liquidation_margin_rate_ppm);
+                builder.add_warning_margin_rate_ppm(args.warning_margin_rate_ppm);
+                builder.add_maintenance_margin_rate_ppm(args.maintenance_margin_rate_ppm);
+                builder.add_initial_margin_rate_ppm(args.initial_margin_rate_ppm);
+                if let Some(x) = args.policy_hash { builder.add_policy_hash(x); }
+                if let Some(x) = args.policy_id { builder.add_policy_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskStockRiskPolicyResultV1T {
+                let policy_id = self.policy_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let initial_margin_rate_ppm = self.initial_margin_rate_ppm();
+                let maintenance_margin_rate_ppm = self.maintenance_margin_rate_ppm();
+                let warning_margin_rate_ppm = self.warning_margin_rate_ppm();
+                let liquidation_margin_rate_ppm = self.liquidation_margin_rate_ppm();
+                let liquidation_target_margin_rate_ppm = self.liquidation_target_margin_rate_ppm();
+                let maximum_mark_age_ticks = self.maximum_mark_age_ticks();
+                let policy_hash = self.policy_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbMarketOrderRiskStockRiskPolicyResultV1T {
+                    policy_id,
+                    initial_margin_rate_ppm,
+                    maintenance_margin_rate_ppm,
+                    warning_margin_rate_ppm,
+                    liquidation_margin_rate_ppm,
+                    liquidation_target_margin_rate_ppm,
+                    maximum_mark_age_ticks,
+                    policy_hash,
+                }
+            }
+
+            #[inline]
+            pub fn policy_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_POLICY_ID, None)}
+            }
+
+            #[inline]
+            pub fn initial_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_INITIAL_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn maintenance_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_MAINTENANCE_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn warning_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_WARNING_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidation_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_LIQUIDATION_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn liquidation_target_margin_rate_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn maximum_mark_age_ticks(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_MAXIMUM_MARK_AGE_TICKS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn policy_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_POLICY_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskStockRiskPolicyResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_id", Self::VT_POLICY_ID, false)?
+                    .visit_field::<i64>("initial_margin_rate_ppm", Self::VT_INITIAL_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("maintenance_margin_rate_ppm", Self::VT_MAINTENANCE_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("warning_margin_rate_ppm", Self::VT_WARNING_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("liquidation_margin_rate_ppm", Self::VT_LIQUIDATION_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("liquidation_target_margin_rate_ppm", Self::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, false)?
+                    .visit_field::<i64>("maximum_mark_age_ticks", Self::VT_MAXIMUM_MARK_AGE_TICKS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_hash", Self::VT_POLICY_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskStockRiskPolicyResultV1Args<'a> {
+            pub policy_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub initial_margin_rate_ppm: i64,
+            pub maintenance_margin_rate_ppm: i64,
+            pub warning_margin_rate_ppm: i64,
+            pub liquidation_margin_rate_ppm: i64,
+            pub liquidation_target_margin_rate_ppm: i64,
+            pub maximum_mark_age_ticks: i64,
+            pub policy_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskStockRiskPolicyResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskStockRiskPolicyResultV1Args {
+                    policy_id: None,
+                    initial_margin_rate_ppm: 0,
+                    maintenance_margin_rate_ppm: 0,
+                    warning_margin_rate_ppm: 0,
+                    liquidation_margin_rate_ppm: 0,
+                    liquidation_target_margin_rate_ppm: 0,
+                    maximum_mark_age_ticks: 0,
+                    policy_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskStockRiskPolicyResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskStockRiskPolicyResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_policy_id(&mut self, policy_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_POLICY_ID, policy_id);
+            }
+
+            #[inline]
+            pub fn add_initial_margin_rate_ppm(&mut self, initial_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_INITIAL_MARGIN_RATE_PPM, initial_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_maintenance_margin_rate_ppm(&mut self, maintenance_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_MAINTENANCE_MARGIN_RATE_PPM, maintenance_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_warning_margin_rate_ppm(&mut self, warning_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_WARNING_MARGIN_RATE_PPM, warning_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidation_margin_rate_ppm(&mut self, liquidation_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_LIQUIDATION_MARGIN_RATE_PPM, liquidation_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_liquidation_target_margin_rate_ppm(&mut self, liquidation_target_margin_rate_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_LIQUIDATION_TARGET_MARGIN_RATE_PPM, liquidation_target_margin_rate_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_maximum_mark_age_ticks(&mut self, maximum_mark_age_ticks: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_MAXIMUM_MARK_AGE_TICKS, maximum_mark_age_ticks, 0);
+            }
+
+            #[inline]
+            pub fn add_policy_hash(&mut self, policy_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketOrderRiskStockRiskPolicyResultV1::VT_POLICY_HASH, policy_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskStockRiskPolicyResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskStockRiskPolicyResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskStockRiskPolicyResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskStockRiskPolicyResultV1");
+                ds.field("policy_id", &self.policy_id());
+                ds.field("initial_margin_rate_ppm", &self.initial_margin_rate_ppm());
+                ds.field("maintenance_margin_rate_ppm", &self.maintenance_margin_rate_ppm());
+                ds.field("warning_margin_rate_ppm", &self.warning_margin_rate_ppm());
+                ds.field("liquidation_margin_rate_ppm", &self.liquidation_margin_rate_ppm());
+                ds.field("liquidation_target_margin_rate_ppm", &self.liquidation_target_margin_rate_ppm());
+                ds.field("maximum_mark_age_ticks", &self.maximum_mark_age_ticks());
+                ds.field("policy_hash", &self.policy_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskStockRiskPolicyResultV1T {
+            pub policy_id: Option<alloc::string::String>,
+            pub initial_margin_rate_ppm: i64,
+            pub maintenance_margin_rate_ppm: i64,
+            pub warning_margin_rate_ppm: i64,
+            pub liquidation_margin_rate_ppm: i64,
+            pub liquidation_target_margin_rate_ppm: i64,
+            pub maximum_mark_age_ticks: i64,
+            pub policy_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbMarketOrderRiskStockRiskPolicyResultV1T {
+            fn default() -> Self {
+                Self {
+                    policy_id: None,
+                    initial_margin_rate_ppm: 0,
+                    maintenance_margin_rate_ppm: 0,
+                    warning_margin_rate_ppm: 0,
+                    liquidation_margin_rate_ppm: 0,
+                    liquidation_target_margin_rate_ppm: 0,
+                    maximum_mark_age_ticks: 0,
+                    policy_hash: None,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskStockRiskPolicyResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1<'b>> {
+                let policy_id = self.policy_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let initial_margin_rate_ppm = self.initial_margin_rate_ppm;
+                let maintenance_margin_rate_ppm = self.maintenance_margin_rate_ppm;
+                let warning_margin_rate_ppm = self.warning_margin_rate_ppm;
+                let liquidation_margin_rate_ppm = self.liquidation_margin_rate_ppm;
+                let liquidation_target_margin_rate_ppm = self.liquidation_target_margin_rate_ppm;
+                let maximum_mark_age_ticks = self.maximum_mark_age_ticks;
+                let policy_hash = self.policy_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbMarketOrderRiskStockRiskPolicyResultV1::create(_fbb, &SxbMarketOrderRiskStockRiskPolicyResultV1Args{
+                    policy_id,
+                    initial_margin_rate_ppm,
+                    maintenance_margin_rate_ppm,
+                    warning_margin_rate_ppm,
+                    liquidation_margin_rate_ppm,
+                    liquidation_target_margin_rate_ppm,
+                    maximum_mark_age_ticks,
+                    policy_hash,
+                })
+            }
+        }
+
+        pub enum SxbMarketOrderRiskReservationSummaryV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskReservationSummaryV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbMarketOrderRiskReservationSummaryV1<'a> {
+            type Inner = SxbMarketOrderRiskReservationSummaryV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbMarketOrderRiskReservationSummaryV1<'a> {
+            pub const VT_MARGIN_CAPACITY_AMOUNT: ::flatbuffers::VOffsetT = 4;
+            pub const VT_TOTAL_CASH_RESERVATION: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbMarketOrderRiskReservationSummaryV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbMarketOrderRiskReservationSummaryV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1<'bldr>> {
+                let mut builder = SxbMarketOrderRiskReservationSummaryV1Builder::new(_fbb);
+                builder.add_total_cash_reservation(args.total_cash_reservation);
+                builder.add_margin_capacity_amount(args.margin_capacity_amount);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbMarketOrderRiskReservationSummaryV1T {
+                let margin_capacity_amount = self.margin_capacity_amount();
+                let total_cash_reservation = self.total_cash_reservation();
+                SxbMarketOrderRiskReservationSummaryV1T {
+                    margin_capacity_amount,
+                    total_cash_reservation,
+                }
+            }
+
+            #[inline]
+            pub fn margin_capacity_amount(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationSummaryV1::VT_MARGIN_CAPACITY_AMOUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn total_cash_reservation(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbMarketOrderRiskReservationSummaryV1::VT_TOTAL_CASH_RESERVATION, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbMarketOrderRiskReservationSummaryV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<i64>("margin_capacity_amount", Self::VT_MARGIN_CAPACITY_AMOUNT, false)?
+                    .visit_field::<i64>("total_cash_reservation", Self::VT_TOTAL_CASH_RESERVATION, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbMarketOrderRiskReservationSummaryV1Args {
+            pub margin_capacity_amount: i64,
+            pub total_cash_reservation: i64,
+        }
+
+        impl<'a> Default for SxbMarketOrderRiskReservationSummaryV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbMarketOrderRiskReservationSummaryV1Args {
+                    margin_capacity_amount: 0,
+                    total_cash_reservation: 0,
+                }
+            }
+        }
+
+        pub struct SxbMarketOrderRiskReservationSummaryV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbMarketOrderRiskReservationSummaryV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_margin_capacity_amount(&mut self, margin_capacity_amount: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationSummaryV1::VT_MARGIN_CAPACITY_AMOUNT, margin_capacity_amount, 0);
+            }
+
+            #[inline]
+            pub fn add_total_cash_reservation(&mut self, total_cash_reservation: i64) {
+                self.fbb_.push_slot::<i64>(SxbMarketOrderRiskReservationSummaryV1::VT_TOTAL_CASH_RESERVATION, total_cash_reservation, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketOrderRiskReservationSummaryV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbMarketOrderRiskReservationSummaryV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbMarketOrderRiskReservationSummaryV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbMarketOrderRiskReservationSummaryV1");
+                ds.field("margin_capacity_amount", &self.margin_capacity_amount());
+                ds.field("total_cash_reservation", &self.total_cash_reservation());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbMarketOrderRiskReservationSummaryV1T {
+            pub margin_capacity_amount: i64,
+            pub total_cash_reservation: i64,
+        }
+
+        impl Default for SxbMarketOrderRiskReservationSummaryV1T {
+            fn default() -> Self {
+                Self {
+                    margin_capacity_amount: 0,
+                    total_cash_reservation: 0,
+                }
+            }
+        }
+
+        impl SxbMarketOrderRiskReservationSummaryV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1<'b>> {
+                let margin_capacity_amount = self.margin_capacity_amount;
+                let total_cash_reservation = self.total_cash_reservation;
+                SxbMarketOrderRiskReservationSummaryV1::create(_fbb, &SxbMarketOrderRiskReservationSummaryV1Args{
+                    margin_capacity_amount,
+                    total_cash_reservation,
+                })
+            }
+        }
+
+        pub enum SxbOp154ProjectMarketOrderRiskRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp154ProjectMarketOrderRiskRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp154ProjectMarketOrderRiskRequestV1<'a> {
+            type Inner = SxbOp154ProjectMarketOrderRiskRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp154ProjectMarketOrderRiskRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INSTRUMENT_SPEC: ::flatbuffers::VOffsetT = 8;
+            pub const VT_MARKET_BASE_SNAPSHOT: ::flatbuffers::VOffsetT = 10;
+            pub const VT_PARTICIPANT_OPEN_INPUT: ::flatbuffers::VOffsetT = 12;
+            pub const VT_PARTICIPANT_LIQUIDITY_INPUT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_IMPACT_STATE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_LIQUIDITY_SNAPSHOT: ::flatbuffers::VOffsetT = 18;
+            pub const VT_LIQUIDITY_DAY_STATE: ::flatbuffers::VOffsetT = 20;
+            pub const VT_ORDER_RESERVATION_POLICY: ::flatbuffers::VOffsetT = 22;
+            pub const VT_STOCK_RISK_POLICY: ::flatbuffers::VOffsetT = 24;
+            pub const VT_RESERVATION: ::flatbuffers::VOffsetT = 26;
+            pub const VT_BPS: ::flatbuffers::VOffsetT = 28;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp154ProjectMarketOrderRiskRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp154ProjectMarketOrderRiskRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskRequestV1<'bldr>> {
+                let mut builder = SxbOp154ProjectMarketOrderRiskRequestV1Builder::new(_fbb);
+                builder.add_bps(args.bps);
+                if let Some(x) = args.reservation { builder.add_reservation(x); }
+                if let Some(x) = args.stock_risk_policy { builder.add_stock_risk_policy(x); }
+                if let Some(x) = args.order_reservation_policy { builder.add_order_reservation_policy(x); }
+                if let Some(x) = args.liquidity_day_state { builder.add_liquidity_day_state(x); }
+                if let Some(x) = args.liquidity_snapshot { builder.add_liquidity_snapshot(x); }
+                if let Some(x) = args.impact_state { builder.add_impact_state(x); }
+                if let Some(x) = args.participant_liquidity_input { builder.add_participant_liquidity_input(x); }
+                if let Some(x) = args.participant_open_input { builder.add_participant_open_input(x); }
+                if let Some(x) = args.market_base_snapshot { builder.add_market_base_snapshot(x); }
+                if let Some(x) = args.instrument_spec { builder.add_instrument_spec(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp154ProjectMarketOrderRiskRequestV1T {
+                let schema_version = self.schema_version();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_spec = self.instrument_spec().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let market_base_snapshot = self.market_base_snapshot().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let participant_open_input = self.participant_open_input().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let participant_liquidity_input = self.participant_liquidity_input().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let impact_state = self.impact_state().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let liquidity_snapshot = self.liquidity_snapshot().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let liquidity_day_state = self.liquidity_day_state().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let order_reservation_policy = self.order_reservation_policy().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let stock_risk_policy = self.stock_risk_policy().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let reservation = self.reservation().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let bps = self.bps();
+                SxbOp154ProjectMarketOrderRiskRequestV1T {
+                    schema_version,
+                    kind,
+                    instrument_spec,
+                    market_base_snapshot,
+                    participant_open_input,
+                    participant_liquidity_input,
+                    impact_state,
+                    liquidity_snapshot,
+                    liquidity_day_state,
+                    order_reservation_policy,
+                    stock_risk_policy,
+                    reservation,
+                    bps,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn instrument_spec(&self) -> Option<SxbMarketOrderRiskInstrumentSpecProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_INSTRUMENT_SPEC, None)}
+            }
+
+            #[inline]
+            pub fn market_base_snapshot(&self) -> Option<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_MARKET_BASE_SNAPSHOT, None)}
+            }
+
+            #[inline]
+            pub fn participant_open_input(&self) -> Option<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_PARTICIPANT_OPEN_INPUT, None)}
+            }
+
+            #[inline]
+            pub fn participant_liquidity_input(&self) -> Option<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_PARTICIPANT_LIQUIDITY_INPUT, None)}
+            }
+
+            #[inline]
+            pub fn impact_state(&self) -> Option<SxbMarketOrderRiskImpactStateProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskImpactStateProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_IMPACT_STATE, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_snapshot(&self) -> Option<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_LIQUIDITY_SNAPSHOT, None)}
+            }
+
+            #[inline]
+            pub fn liquidity_day_state(&self) -> Option<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_LIQUIDITY_DAY_STATE, None)}
+            }
+
+            #[inline]
+            pub fn order_reservation_policy(&self) -> Option<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_ORDER_RESERVATION_POLICY, None)}
+            }
+
+            #[inline]
+            pub fn stock_risk_policy(&self) -> Option<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_STOCK_RISK_POLICY, None)}
+            }
+
+            #[inline]
+            pub fn reservation(&self) -> Option<SxbMarketOrderRiskReservationProjectionV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskReservationProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_RESERVATION, None)}
+            }
+
+            #[inline]
+            pub fn bps(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_BPS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp154ProjectMarketOrderRiskRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1>>("instrument_spec", Self::VT_INSTRUMENT_SPEC, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1>>("market_base_snapshot", Self::VT_MARKET_BASE_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1>>("participant_open_input", Self::VT_PARTICIPANT_OPEN_INPUT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1>>("participant_liquidity_input", Self::VT_PARTICIPANT_LIQUIDITY_INPUT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskImpactStateProjectionV1>>("impact_state", Self::VT_IMPACT_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1>>("liquidity_snapshot", Self::VT_LIQUIDITY_SNAPSHOT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1>>("liquidity_day_state", Self::VT_LIQUIDITY_DAY_STATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1>>("order_reservation_policy", Self::VT_ORDER_RESERVATION_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1>>("stock_risk_policy", Self::VT_STOCK_RISK_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskReservationProjectionV1>>("reservation", Self::VT_RESERVATION, false)?
+                    .visit_field::<i64>("bps", Self::VT_BPS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp154ProjectMarketOrderRiskRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_spec: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1<'a>>>,
+            pub market_base_snapshot: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'a>>>,
+            pub participant_open_input: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'a>>>,
+            pub participant_liquidity_input: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'a>>>,
+            pub impact_state: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1<'a>>>,
+            pub liquidity_snapshot: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'a>>>,
+            pub liquidity_day_state: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'a>>>,
+            pub order_reservation_policy: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'a>>>,
+            pub stock_risk_policy: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'a>>>,
+            pub reservation: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1<'a>>>,
+            pub bps: i64,
+        }
+
+        impl<'a> Default for SxbOp154ProjectMarketOrderRiskRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp154ProjectMarketOrderRiskRequestV1Args {
+                    schema_version: 0,
+                    kind: None,
+                    instrument_spec: None,
+                    market_base_snapshot: None,
+                    participant_open_input: None,
+                    participant_liquidity_input: None,
+                    impact_state: None,
+                    liquidity_snapshot: None,
+                    liquidity_day_state: None,
+                    order_reservation_policy: None,
+                    stock_risk_policy: None,
+                    reservation: None,
+                    bps: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp154ProjectMarketOrderRiskRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp154ProjectMarketOrderRiskRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_instrument_spec(&mut self, instrument_spec: ::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskInstrumentSpecProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_INSTRUMENT_SPEC, instrument_spec);
+            }
+
+            #[inline]
+            pub fn add_market_base_snapshot(&mut self, market_base_snapshot: ::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_MARKET_BASE_SNAPSHOT, market_base_snapshot);
+            }
+
+            #[inline]
+            pub fn add_participant_open_input(&mut self, participant_open_input: ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantOpenInputProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_PARTICIPANT_OPEN_INPUT, participant_open_input);
+            }
+
+            #[inline]
+            pub fn add_participant_liquidity_input(&mut self, participant_liquidity_input: ::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_PARTICIPANT_LIQUIDITY_INPUT, participant_liquidity_input);
+            }
+
+            #[inline]
+            pub fn add_impact_state(&mut self, impact_state: ::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskImpactStateProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_IMPACT_STATE, impact_state);
+            }
+
+            #[inline]
+            pub fn add_liquidity_snapshot(&mut self, liquidity_snapshot: ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquiditySnapshotProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_LIQUIDITY_SNAPSHOT, liquidity_snapshot);
+            }
+
+            #[inline]
+            pub fn add_liquidity_day_state(&mut self, liquidity_day_state: ::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskLiquidityDayStateProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_LIQUIDITY_DAY_STATE, liquidity_day_state);
+            }
+
+            #[inline]
+            pub fn add_order_reservation_policy(&mut self, order_reservation_policy: ::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskOrderReservationPolicyProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_ORDER_RESERVATION_POLICY, order_reservation_policy);
+            }
+
+            #[inline]
+            pub fn add_stock_risk_policy(&mut self, stock_risk_policy: ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_STOCK_RISK_POLICY, stock_risk_policy);
+            }
+
+            #[inline]
+            pub fn add_reservation(&mut self, reservation: ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationProjectionV1>>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_RESERVATION, reservation);
+            }
+
+            #[inline]
+            pub fn add_bps(&mut self, bps: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp154ProjectMarketOrderRiskRequestV1::VT_BPS, bps, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp154ProjectMarketOrderRiskRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp154ProjectMarketOrderRiskRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp154ProjectMarketOrderRiskRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp154ProjectMarketOrderRiskRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("kind", &self.kind());
+                ds.field("instrument_spec", &self.instrument_spec());
+                ds.field("market_base_snapshot", &self.market_base_snapshot());
+                ds.field("participant_open_input", &self.participant_open_input());
+                ds.field("participant_liquidity_input", &self.participant_liquidity_input());
+                ds.field("impact_state", &self.impact_state());
+                ds.field("liquidity_snapshot", &self.liquidity_snapshot());
+                ds.field("liquidity_day_state", &self.liquidity_day_state());
+                ds.field("order_reservation_policy", &self.order_reservation_policy());
+                ds.field("stock_risk_policy", &self.stock_risk_policy());
+                ds.field("reservation", &self.reservation());
+                ds.field("bps", &self.bps());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp154ProjectMarketOrderRiskRequestV1T {
+            pub schema_version: u32,
+            pub kind: Option<alloc::string::String>,
+            pub instrument_spec: Option<alloc::boxed::Box<SxbMarketOrderRiskInstrumentSpecProjectionV1T>>,
+            pub market_base_snapshot: Option<alloc::boxed::Box<SxbMarketOrderRiskMarketBaseSnapshotProjectionV1T>>,
+            pub participant_open_input: Option<alloc::boxed::Box<SxbMarketOrderRiskParticipantOpenInputProjectionV1T>>,
+            pub participant_liquidity_input: Option<alloc::boxed::Box<SxbMarketOrderRiskParticipantLiquidityInputProjectionV1T>>,
+            pub impact_state: Option<alloc::boxed::Box<SxbMarketOrderRiskImpactStateProjectionV1T>>,
+            pub liquidity_snapshot: Option<alloc::boxed::Box<SxbMarketOrderRiskLiquiditySnapshotProjectionV1T>>,
+            pub liquidity_day_state: Option<alloc::boxed::Box<SxbMarketOrderRiskLiquidityDayStateProjectionV1T>>,
+            pub order_reservation_policy: Option<alloc::boxed::Box<SxbMarketOrderRiskOrderReservationPolicyProjectionV1T>>,
+            pub stock_risk_policy: Option<alloc::boxed::Box<SxbMarketOrderRiskStockRiskPolicyProjectionV1T>>,
+            pub reservation: Option<alloc::boxed::Box<SxbMarketOrderRiskReservationProjectionV1T>>,
+            pub bps: i64,
+        }
+
+        impl Default for SxbOp154ProjectMarketOrderRiskRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    kind: None,
+                    instrument_spec: None,
+                    market_base_snapshot: None,
+                    participant_open_input: None,
+                    participant_liquidity_input: None,
+                    impact_state: None,
+                    liquidity_snapshot: None,
+                    liquidity_day_state: None,
+                    order_reservation_policy: None,
+                    stock_risk_policy: None,
+                    reservation: None,
+                    bps: 0,
+                }
+            }
+        }
+
+        impl SxbOp154ProjectMarketOrderRiskRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_spec = self.instrument_spec.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let market_base_snapshot = self.market_base_snapshot.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let participant_open_input = self.participant_open_input.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let participant_liquidity_input = self.participant_liquidity_input.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let impact_state = self.impact_state.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let liquidity_snapshot = self.liquidity_snapshot.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let liquidity_day_state = self.liquidity_day_state.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let order_reservation_policy = self.order_reservation_policy.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let stock_risk_policy = self.stock_risk_policy.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let reservation = self.reservation.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let bps = self.bps;
+                SxbOp154ProjectMarketOrderRiskRequestV1::create(_fbb, &SxbOp154ProjectMarketOrderRiskRequestV1Args{
+                    schema_version,
+                    kind,
+                    instrument_spec,
+                    market_base_snapshot,
+                    participant_open_input,
+                    participant_liquidity_input,
+                    impact_state,
+                    liquidity_snapshot,
+                    liquidity_day_state,
+                    order_reservation_policy,
+                    stock_risk_policy,
+                    reservation,
+                    bps,
+                })
+            }
+        }
+
+        pub enum SxbOp154ProjectMarketOrderRiskResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp154ProjectMarketOrderRiskResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp154ProjectMarketOrderRiskResultV1<'a> {
+            type Inner = SxbOp154ProjectMarketOrderRiskResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp154ProjectMarketOrderRiskResultV1<'a> {
+            pub const VT_PROJECTED_HASH: ::flatbuffers::VOffsetT = 4;
+            pub const VT_POLICY_RESULT: ::flatbuffers::VOffsetT = 6;
+            pub const VT_RESERVATION_SUMMARY: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_RATE_BPS_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_RATE_BPS_MINOR_UNITS: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp154ProjectMarketOrderRiskResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp154ProjectMarketOrderRiskResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskResultV1<'bldr>> {
+                let mut builder = SxbOp154ProjectMarketOrderRiskResultV1Builder::new(_fbb);
+                builder.add_rate_bps_minor_units(args.rate_bps_minor_units);
+                if let Some(x) = args.reservation_summary { builder.add_reservation_summary(x); }
+                if let Some(x) = args.policy_result { builder.add_policy_result(x); }
+                if let Some(x) = args.projected_hash { builder.add_projected_hash(x); }
+                builder.add_has_rate_bps_minor_units(args.has_rate_bps_minor_units);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp154ProjectMarketOrderRiskResultV1T {
+                let projected_hash = self.projected_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let policy_result = self.policy_result().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let reservation_summary = self.reservation_summary().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let has_rate_bps_minor_units = self.has_rate_bps_minor_units();
+                let rate_bps_minor_units = self.rate_bps_minor_units();
+                SxbOp154ProjectMarketOrderRiskResultV1T {
+                    projected_hash,
+                    policy_result,
+                    reservation_summary,
+                    has_rate_bps_minor_units,
+                    rate_bps_minor_units,
+                }
+            }
+
+            #[inline]
+            pub fn projected_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_PROJECTED_HASH, None)}
+            }
+
+            #[inline]
+            pub fn policy_result(&self) -> Option<SxbMarketOrderRiskStockRiskPolicyResultV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskStockRiskPolicyResultV1>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_POLICY_RESULT, None)}
+            }
+
+            #[inline]
+            pub fn reservation_summary(&self) -> Option<SxbMarketOrderRiskReservationSummaryV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskReservationSummaryV1>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_RESERVATION_SUMMARY, None)}
+            }
+
+            #[inline]
+            pub fn has_rate_bps_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp154ProjectMarketOrderRiskResultV1::VT_HAS_RATE_BPS_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn rate_bps_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp154ProjectMarketOrderRiskResultV1::VT_RATE_BPS_MINOR_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp154ProjectMarketOrderRiskResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("projected_hash", Self::VT_PROJECTED_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskStockRiskPolicyResultV1>>("policy_result", Self::VT_POLICY_RESULT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarketOrderRiskReservationSummaryV1>>("reservation_summary", Self::VT_RESERVATION_SUMMARY, false)?
+                    .visit_field::<bool>("has_rate_bps_minor_units", Self::VT_HAS_RATE_BPS_MINOR_UNITS, false)?
+                    .visit_field::<i64>("rate_bps_minor_units", Self::VT_RATE_BPS_MINOR_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp154ProjectMarketOrderRiskResultV1Args<'a> {
+            pub projected_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub policy_result: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1<'a>>>,
+            pub reservation_summary: Option<::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1<'a>>>,
+            pub has_rate_bps_minor_units: bool,
+            pub rate_bps_minor_units: i64,
+        }
+
+        impl<'a> Default for SxbOp154ProjectMarketOrderRiskResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp154ProjectMarketOrderRiskResultV1Args {
+                    projected_hash: None,
+                    policy_result: None,
+                    reservation_summary: None,
+                    has_rate_bps_minor_units: false,
+                    rate_bps_minor_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp154ProjectMarketOrderRiskResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp154ProjectMarketOrderRiskResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_projected_hash(&mut self, projected_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_PROJECTED_HASH, projected_hash);
+            }
+
+            #[inline]
+            pub fn add_policy_result(&mut self, policy_result: ::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskStockRiskPolicyResultV1>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_POLICY_RESULT, policy_result);
+            }
+
+            #[inline]
+            pub fn add_reservation_summary(&mut self, reservation_summary: ::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbMarketOrderRiskReservationSummaryV1>>(SxbOp154ProjectMarketOrderRiskResultV1::VT_RESERVATION_SUMMARY, reservation_summary);
+            }
+
+            #[inline]
+            pub fn add_has_rate_bps_minor_units(&mut self, has_rate_bps_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp154ProjectMarketOrderRiskResultV1::VT_HAS_RATE_BPS_MINOR_UNITS, has_rate_bps_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_rate_bps_minor_units(&mut self, rate_bps_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp154ProjectMarketOrderRiskResultV1::VT_RATE_BPS_MINOR_UNITS, rate_bps_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp154ProjectMarketOrderRiskResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp154ProjectMarketOrderRiskResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp154ProjectMarketOrderRiskResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp154ProjectMarketOrderRiskResultV1");
+                ds.field("projected_hash", &self.projected_hash());
+                ds.field("policy_result", &self.policy_result());
+                ds.field("reservation_summary", &self.reservation_summary());
+                ds.field("has_rate_bps_minor_units", &self.has_rate_bps_minor_units());
+                ds.field("rate_bps_minor_units", &self.rate_bps_minor_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp154ProjectMarketOrderRiskResultV1T {
+            pub projected_hash: Option<alloc::string::String>,
+            pub policy_result: Option<alloc::boxed::Box<SxbMarketOrderRiskStockRiskPolicyResultV1T>>,
+            pub reservation_summary: Option<alloc::boxed::Box<SxbMarketOrderRiskReservationSummaryV1T>>,
+            pub has_rate_bps_minor_units: bool,
+            pub rate_bps_minor_units: i64,
+        }
+
+        impl Default for SxbOp154ProjectMarketOrderRiskResultV1T {
+            fn default() -> Self {
+                Self {
+                    projected_hash: None,
+                    policy_result: None,
+                    reservation_summary: None,
+                    has_rate_bps_minor_units: false,
+                    rate_bps_minor_units: 0,
+                }
+            }
+        }
+
+        impl SxbOp154ProjectMarketOrderRiskResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp154ProjectMarketOrderRiskResultV1<'b>> {
+                let projected_hash = self.projected_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let policy_result = self.policy_result.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let reservation_summary = self.reservation_summary.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let has_rate_bps_minor_units = self.has_rate_bps_minor_units;
+                let rate_bps_minor_units = self.rate_bps_minor_units;
+                SxbOp154ProjectMarketOrderRiskResultV1::create(_fbb, &SxbOp154ProjectMarketOrderRiskResultV1Args{
+                    projected_hash,
+                    policy_result,
+                    reservation_summary,
+                    has_rate_bps_minor_units,
+                    rate_bps_minor_units,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -350625,6 +357826,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => OperationRequestHighT::SxbOp153ProjectCompanyNewsArchiveRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_153_project_company_news_archive_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 => OperationRequestHighT::SxbOp154ProjectMarketOrderRiskRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_154_project_market_order_risk_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -353012,6 +360218,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_154_project_market_order_risk_request_v1(&self) -> Option<SxbOp154ProjectMarketOrderRiskRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp154ProjectMarketOrderRiskRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -353185,6 +360406,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndRequestV1>>("OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1", pos),
                             OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationRequestV1>>("OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1", pos),
                             OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveRequestV1>>("OperationRequestHigh::SxbOp153ProjectCompanyNewsArchiveRequestV1", pos),
+                            OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp154ProjectMarketOrderRiskRequestV1>>("OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -354376,6 +361598,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp154ProjectMarketOrderRiskRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_154_project_market_order_risk_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -355286,6 +362515,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => OperationResultHighT::SxbOp153ProjectCompanyNewsArchiveResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_153_project_company_news_archive_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => OperationResultHighT::SxbOp154ProjectMarketOrderRiskResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_154_project_market_order_risk_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -357733,6 +364967,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_154_project_market_order_risk_result_v1(&self) -> Option<SxbOp154ProjectMarketOrderRiskResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp154ProjectMarketOrderRiskResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -357910,6 +365159,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndResultV1>>("OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1", pos),
                             OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationResultV1>>("OperationResultHigh::SxbOp152ProjectWalletObservationResultV1", pos),
                             OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp153ProjectCompanyNewsArchiveResultV1>>("OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1", pos),
+                            OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp154ProjectMarketOrderRiskResultV1>>("OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -359144,6 +366394,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp153ProjectCompanyNewsArchiveResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_153_project_company_news_archive_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp154ProjectMarketOrderRiskResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_154_project_market_order_risk_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

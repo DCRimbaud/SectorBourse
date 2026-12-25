@@ -1178,7 +1178,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
       throw envelopeFailure("reservation is missing");
     }
     try {
-      return new ReservationV1(
+      return ReservationV1.fromAuthoritativeFields(
           requireTypedText(value.getReservationId(), "reservationId"),
           requireTypedText(value.getAccountId(), "accountId"),
           new GenerationId(requireTypedText(value.getGenerationId(), "generationId")),
@@ -1201,7 +1201,11 @@ final class LiveRuntimeDomainTypedMappingV1 {
           requireTypedSha256(value.getRiskPolicyHash(), "riskPolicyHash"),
           value.getReservationVersion(),
           requireTypedNonNegative(value.getCreatedMoment(), "createdMoment"),
-          ReservationState.valueOf(requireTypedText(value.getState(), "reservation state")));
+          ReservationState.valueOf(requireTypedText(value.getState(), "reservation state")),
+          requireTypedNonNegative(
+              value.getMarginCapacityAmountMinorUnits(), "marginCapacityAmountMinorUnits"),
+          requireTypedNonNegative(
+              value.getTotalCashReservationMinorUnits(), "totalCashReservationMinorUnits"));
     } catch (LiveRuntimeClientException failure) {
       throw failure;
     } catch (RuntimeException failure) {
@@ -2903,7 +2907,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
     if (value == null) {
       throw envelopeFailure("host runtime liquidity snapshot is missing");
     }
-    return LiquiditySnapshot.create(
+    return LiquiditySnapshot.fromAuthoritativeFields(
         preciseInt(
             requireTypedPositive(value.getSchemaVersion(), "liquidity schemaVersion"),
             "schemaVersion"),
@@ -2947,7 +2951,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
         requireTypedText(value.getParticipantOpenInputHash(), "participantOpenInputHash"),
         requireTypedText(value.getParticipantLiquidityInputId(), "participantLiquidityInputId"),
         requireTypedText(value.getParticipantLiquidityInputHash(), "participantLiquidityInputHash"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
+        requireTypedNonNegative(value.getStateVersion(), "stateVersion"),
+        requireTypedText(value.getSnapshotHash(), "snapshotHash"));
   }
 
   static LiquidityDayState typedLiquidityDayState(
@@ -2955,7 +2960,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
     if (value == null) {
       throw envelopeFailure("host runtime liquidity day state is missing");
     }
-    return LiquidityDayState.create(
+    return LiquidityDayState.fromAuthoritativeFields(
         preciseInt(
             requireTypedPositive(value.getSchemaVersion(), "day state schemaVersion"),
             "schemaVersion"),
@@ -2990,14 +2995,15 @@ final class LiveRuntimeDomainTypedMappingV1 {
         typedQuantities(value.getTickConsumedUnits(), "tickConsumedUnits"),
         requireTypedNonNegative(value.getTickCursor(), "tickCursor"),
         requireTypedNonNegative(value.getLastCommittedFillSeq(), "lastCommittedFillSeq"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
+        requireTypedNonNegative(value.getStateVersion(), "stateVersion"),
+        requireTypedText(value.getLiquidityDayStateHash(), "liquidityDayStateHash"));
   }
 
   static ImpactState typedImpactState(sxb.protocol.SxbHostSnapshotHostImpactStateViewV1T value) {
     if (value == null) {
       throw envelopeFailure("host runtime impact state is missing");
     }
-    return ImpactState.create(
+    return ImpactState.fromAuthoritativeFields(
         preciseInt(
             requireTypedPositive(value.getSchemaVersion(), "impact schemaVersion"),
             "schemaVersion"),
@@ -3019,7 +3025,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
         requireTypedNonNegative(value.getLastDecayTick(), "lastDecayTick"),
         requireTypedNonNegative(value.getLastFillSeq(), "lastFillSeq"),
         requireTypedText(value.getMathAlgorithmVersion(), "mathAlgorithmVersion"),
-        requireTypedNonNegative(value.getStateVersion(), "stateVersion"));
+        requireTypedNonNegative(value.getStateVersion(), "stateVersion"),
+        requireTypedText(value.getImpactStateHash(), "impactStateHash"));
   }
 
   static List<Quantity> typedQuantities(long[] values, String label) {

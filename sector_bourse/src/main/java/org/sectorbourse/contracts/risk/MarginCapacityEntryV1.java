@@ -1,23 +1,6 @@
 /*
- * SXB-FILE-HEADER:BEGIN
- * 文件：MarginCapacityEntryV1.java
- * 模块：org.sectorbourse.contracts.risk
- * 主要类型：MarginCapacityEntryV1
- *
- * 职责：
- *   表示一个订单在影子保证金容量 journal 中的不可变预占快照，保存原金额、账户账本版本、
- *   创建与结算 tick、消费和释放金额及命令幂等身份。
- *
- * 边界与不变量：
- *   活动条目不得携带结算字段；终态条目必须恰好结算一次并保存与状态一致的消费、释放金额。
- *   该类只读，不预留容量、不消费资金，也不替代 Rust journal 的组装与命令校验。
- *
- * 已知风险：
- *   该 DTO 已通过 ABI10 margin reserve/settle 和 live snapshot 暴露，但尚未接入生产订单或
- *   风险 UI；字段一旦进入持久化即构成跨语言 wire 契约。
- *
- * 最近修改：2026-12-08 00:02:00 +08:00
- * SXB-FILE-HEADER:END
+ * 职责：承载 Rust 保证金容量 journal 条目的不可变快照 DTO。
+ * 边界：Java 只保存字段；生命周期耦合、消费与释放金额闭合由 Rust journal 校验。
  */
 package org.sectorbourse.contracts.risk;
 
@@ -43,7 +26,7 @@ public final class MarginCapacityEntryV1 {
   private final String settleCommandId;
 
   /**
-   * 创建一个经过状态闭合校验的容量预占条目。
+   * 承载 Rust journal 已投影的容量预占条目字段。
    *
    * @param reservationId 稳定预占身份
    * @param orderId 对应订单身份
@@ -58,7 +41,6 @@ public final class MarginCapacityEntryV1 {
    * @param version 条目版本
    * @param reserveCommandId 原预占命令身份
    * @param settleCommandId 可选的结算命令身份
-   * @throws IllegalArgumentException 身份、金额或状态耦合无效时抛出
    */
   public MarginCapacityEntryV1(
       String reservationId,
@@ -74,25 +56,19 @@ public final class MarginCapacityEntryV1 {
       long version,
       String reserveCommandId,
       String settleCommandId) {
-    this.reservationId =
-        StockRiskContractText.requireIdentifier(reservationId, "reservationId", 128);
-    this.orderId = StockRiskContractText.requireIdentifier(orderId, "orderId", 128);
-    this.instrumentId = StockRiskContractText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.amount = requirePositive(amount, "amount");
-    this.accountLedgerVersion = requireNonNegative(accountLedgerVersion, "accountLedgerVersion");
-    this.createdTick = requireNonNegative(createdTick, "createdTick");
+    this.reservationId = Objects.requireNonNull(reservationId, "reservationId");
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.amount = Objects.requireNonNull(amount, "amount");
+    this.accountLedgerVersion = accountLedgerVersion;
+    this.createdTick = createdTick;
     this.status = Objects.requireNonNull(status, "status");
-    this.consumedAmount = requireNonNegative(consumedAmount, "consumedAmount");
-    this.releasedAmount = requireNonNegative(releasedAmount, "releasedAmount");
-    this.settlementTick = requireOptionalNonNegative(settlementTick, "settlementTick");
-    this.version = requireNonNegative(version, "version");
-    this.reserveCommandId =
-        StockRiskContractText.requireIdentifier(reserveCommandId, "reserveCommandId", 256);
-    this.settleCommandId =
-        settleCommandId == null
-            ? null
-            : StockRiskContractText.requireIdentifier(settleCommandId, "settleCommandId", 256);
-    validateLifecycle();
+    this.consumedAmount = Objects.requireNonNull(consumedAmount, "consumedAmount");
+    this.releasedAmount = Objects.requireNonNull(releasedAmount, "releasedAmount");
+    this.settlementTick = settlementTick;
+    this.version = version;
+    this.reserveCommandId = Objects.requireNonNull(reserveCommandId, "reserveCommandId");
+    this.settleCommandId = settleCommandId;
   }
 
   /**
@@ -263,93 +239,5 @@ public final class MarginCapacityEntryV1 {
         Long.valueOf(version),
         reserveCommandId,
         settleCommandId);
-  }
-
-  private void validateLifecycle() {
-    switch (status) {
-      case HELD:
-        requireHeldState();
-        return;
-      case RELEASED:
-        requireReleasedState();
-        return;
-      case CONSUMED:
-        requireConsumedState();
-        return;
-      default:
-        throw new IllegalStateException("unsupported margin capacity entry status");
-    }
-  }
-
-  private void requireHeldState() {
-    if (version != 0L
-        || !consumedAmount.isZero()
-        || releasedAmount.compareTo(amount) >= 0
-        || settlementTick != null
-        || settleCommandId != null) {
-      throw new IllegalArgumentException("held entry has invalid lifecycle fields");
-    }
-  }
-
-  private void requireReleasedState() {
-    if (version != 1L
-        || !consumedAmount.isZero()
-        || !releasedAmount.equals(amount)
-        || settleCommandId == null
-        || !settlementTickPresentAndOrdered()) {
-      throw new IllegalArgumentException("released entry has inconsistent terminal fields");
-    }
-  }
-
-  private void requireConsumedState() {
-    long expectedReleased;
-    try {
-      expectedReleased = Math.subtractExact(amount.minorUnits(), consumedAmount.minorUnits());
-    } catch (ArithmeticException exception) {
-      throw new IllegalArgumentException("consumed amount exceeds reserved amount", exception);
-    }
-    if (version != 1L
-        || !consumedAmount.isPositive()
-        || expectedReleased < 0L
-        || releasedAmount.minorUnits() != expectedReleased
-        || settleCommandId == null
-        || !settlementTickPresentAndOrdered()) {
-      throw new IllegalArgumentException("consumed entry has inconsistent terminal fields");
-    }
-  }
-
-  private boolean settlementTickPresentAndOrdered() {
-    return settlementTick != null && settlementTick.longValue() >= createdTick;
-  }
-
-  private static Money requirePositive(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (!value.isPositive()) {
-      throw new IllegalArgumentException(label + " must be positive");
-    }
-    return value;
-  }
-
-  private static Money requireNonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static long requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static Long requireOptionalNonNegative(Long value, String label) {
-    if (value == null) {
-      return null;
-    }
-    requireNonNegative(value.longValue(), label);
-    return value;
   }
 }

@@ -1,8 +1,6 @@
 /*
- * 职责：保存 ABI12 返回的股票借券合同只读视图。
- * 边界：验证身份、数量、tick、召回/BUY_IN 字段、费用汇总和生命周期耦合，不执行合同命令。
- * 失败语义：空标识符、负数量、非法 tick、错误状态证据或哈希格式均拒绝。
- * 最近修改：2026-12-08 03:30:00 +08:00
+ * 职责：承载 ABI12 返回的股票借券合同只读视图 DTO。
+ * 边界：Java 只保存 Rust 已校验的合同字段，不重复数量、证据或生命周期校验。
  */
 package org.sectorbourse.contracts.risk;
 
@@ -33,7 +31,7 @@ public final class StockBorrowContractViewV1 {
   private final long closeRecordCount;
 
   /**
-   * 创建一个经过状态闭合校验的合同视图。
+   * 承载 Rust 已投影的合同字段。
    *
    * @param borrowId 稳定合同身份
    * @param accountId 借券账户
@@ -75,32 +73,25 @@ public final class StockBorrowContractViewV1 {
       Long lastCloseTick,
       long accrualCount,
       long closeRecordCount) {
-    this.borrowId = StockRiskContractText.requireIdentifier(borrowId, "borrowId", 128);
-    this.accountId = StockRiskContractText.requireIdentifier(accountId, "accountId", 64);
-    this.instrumentId = StockRiskContractText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.lenderPoolId = StockRiskContractText.requireIdentifier(lenderPoolId, "lenderPoolId", 128);
-    this.originalQuantityUnits = requirePositive(originalQuantityUnits, "originalQuantityUnits");
-    this.remainingQuantityUnits =
-        requireNonNegative(remainingQuantityUnits, "remainingQuantityUnits");
-    this.dailyFeeRateBps = requireNonNegative(dailyFeeRateBps, "dailyFeeRateBps");
-    this.openedTick = requireNonNegative(openedTick, "openedTick");
-    this.recallEligibleTick = requireNonNegative(recallEligibleTick, "recallEligibleTick");
+    this.borrowId = Objects.requireNonNull(borrowId, "borrowId");
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.lenderPoolId = Objects.requireNonNull(lenderPoolId, "lenderPoolId");
+    this.originalQuantityUnits = originalQuantityUnits;
+    this.remainingQuantityUnits = remainingQuantityUnits;
+    this.dailyFeeRateBps = dailyFeeRateBps;
+    this.openedTick = openedTick;
+    this.recallEligibleTick = recallEligibleTick;
     this.status = Objects.requireNonNull(status, "status");
-    this.recallTick = requireOptionalTick(recallTick, "recallTick", openedTick);
-    this.buyInDeadlineTick =
-        requireOptionalTick(buyInDeadlineTick, "buyInDeadlineTick", openedTick);
-    this.buyInTick = requireOptionalTick(buyInTick, "buyInTick", openedTick);
-    this.buyInEvidenceHash =
-        buyInEvidenceHash == null
-            ? null
-            : StockRiskContractText.requireSha256(buyInEvidenceHash, "buyInEvidenceHash");
-    this.totalAccruedFeeMinorUnits =
-        requireNonNegative(totalAccruedFeeMinorUnits, "totalAccruedFeeMinorUnits");
-    this.lastAccrualDay = requireOptionalNonNegative(lastAccrualDay, "lastAccrualDay");
-    this.lastCloseTick = requireOptionalTick(lastCloseTick, "lastCloseTick", openedTick);
-    this.accrualCount = requireNonNegative(accrualCount, "accrualCount");
-    this.closeRecordCount = requireNonNegative(closeRecordCount, "closeRecordCount");
-    validateState();
+    this.recallTick = recallTick;
+    this.buyInDeadlineTick = buyInDeadlineTick;
+    this.buyInTick = buyInTick;
+    this.buyInEvidenceHash = buyInEvidenceHash;
+    this.totalAccruedFeeMinorUnits = totalAccruedFeeMinorUnits;
+    this.lastAccrualDay = lastAccrualDay;
+    this.lastCloseTick = lastCloseTick;
+    this.accrualCount = accrualCount;
+    this.closeRecordCount = closeRecordCount;
   }
 
   /** 返回合同身份。 */
@@ -198,93 +189,8 @@ public final class StockBorrowContractViewV1 {
     return closeRecordCount;
   }
 
-  private void validateState() {
-    boolean recallState =
-        status == StockBorrowContractStatusV1.RECALLED
-            || status == StockBorrowContractStatusV1.BUY_IN_REQUIRED;
-    if (remainingQuantityUnits > originalQuantityUnits
-        || recallEligibleTick < openedTick
-        || ((status == StockBorrowContractStatusV1.CLOSED) != (remainingQuantityUnits == 0L))) {
-      throw new IllegalArgumentException("stock borrow contract quantity or state is invalid");
-    }
-    if (recallState && (recallTick == null || buyInDeadlineTick == null)) {
-      throw new IllegalArgumentException("recalled contract lacks recall evidence");
-    }
-    if (status == StockBorrowContractStatusV1.ACTIVE
-        && (recallTick != null
-            || buyInDeadlineTick != null
-            || buyInTick != null
-            || buyInEvidenceHash != null)) {
-      throw new IllegalArgumentException("ACTIVE contract exposes recall fields");
-    }
-    if (status == StockBorrowContractStatusV1.BUY_IN_REQUIRED
-        && (buyInDeadlineTick == null || buyInTick == null || buyInEvidenceHash == null)) {
-      throw new IllegalArgumentException("BUY_IN_REQUIRED contract lacks buy-in evidence");
-    }
-    if (status == StockBorrowContractStatusV1.RECALLED
-        && (buyInTick != null || buyInEvidenceHash != null)) {
-      throw new IllegalArgumentException("RECALLED contract exposes buy-in application evidence");
-    }
-    if (buyInTick != null && buyInDeadlineTick == null) {
-      throw new IllegalArgumentException("buyInTick requires buyInDeadlineTick");
-    }
-    if (recallTick != null && recallTick.longValue() < recallEligibleTick) {
-      throw new IllegalArgumentException("recallTick precedes recallEligibleTick");
-    }
-    if (buyInTick != null
-        && buyInDeadlineTick != null
-        && buyInTick.longValue() < buyInDeadlineTick.longValue()) {
-      throw new IllegalArgumentException("buyInTick precedes buyInDeadlineTick");
-    }
-    if ((lastAccrualDay != null) != (accrualCount > 0L)) {
-      throw new IllegalArgumentException("lastAccrualDay and accrualCount disagree");
-    }
-    if ((lastCloseTick != null) != (closeRecordCount > 0L)) {
-      throw new IllegalArgumentException("lastCloseTick and closeRecordCount disagree");
-    }
-    if ((status == StockBorrowContractStatusV1.CLOSED
-            || remainingQuantityUnits < originalQuantityUnits)
-        && closeRecordCount == 0L) {
-      throw new IllegalArgumentException("closed or reduced contract lacks close records");
-    }
-    if (totalAccruedFeeMinorUnits > 0L && accrualCount == 0L) {
-      throw new IllegalArgumentException("accrued fee requires accrual records");
-    }
-  }
-
   private static OptionalLong optionalLong(Long value) {
     return value == null ? OptionalLong.empty() : OptionalLong.of(value.longValue());
-  }
-
-  private static Long requireOptionalTick(Long value, String label, long minimum) {
-    if (value == null) {
-      return null;
-    }
-    if (value.longValue() < minimum) {
-      throw new IllegalArgumentException(label + " precedes openedTick");
-    }
-    return value;
-  }
-
-  private static Long requireOptionalNonNegative(Long value, String label) {
-    if (value != null) {
-      requireNonNegative(value.longValue(), label);
-    }
-    return value;
-  }
-
-  private static long requirePositive(long value, String label) {
-    if (value <= 0L) {
-      throw new IllegalArgumentException(label + " must be positive");
-    }
-    return value;
-  }
-
-  private static long requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 
   @Override

@@ -1,7 +1,7 @@
-// 不可变的订单生命周期命令结果，封装状态、可选订单读视图、原因码与恢复证据。
-// 不变式：拒绝与要求恢复的结果只携带原因码且不含订单视图；其余状态必须携带订单视图。
-// 恢复证据仅允许出现在 RECOVERY_REQUIRED 结果中且必须非空白。
-// 提供静态工厂 rejected 与 recoveryRequired 保证合法配对。
+/*
+ * 职责：承载 Rust 订单生命周期命令结果的不可变 DTO。
+ * 边界：Java 只保存状态、订单视图、原因与恢复证据，不重复配对或状态规则校验。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -33,7 +33,6 @@ public final class OrderResultV1 {
    * @param orderView 非拒绝结果的已提交订单视图
    * @param reasonCode 可选的稳定原因
    * @throws NullPointerException 如果 {@code status} 为 {@code null}
-   * @throws IllegalArgumentException 如果状态与载荷不一致
    */
   public OrderResultV1(
       OrderCommandStatusV1 status, OrderReadViewV1 orderView, OrderReasonCode reasonCode) {
@@ -48,7 +47,6 @@ public final class OrderResultV1 {
    * @param reasonCode 可选的稳定原因
    * @param recoveryEvidence 仅当结果要求恢复时提供非空白证据
    * @throws NullPointerException 如果 {@code status} 为 {@code null}
-   * @throws IllegalArgumentException 如果状态与载荷不一致
    */
   public OrderResultV1(
       OrderCommandStatusV1 status,
@@ -59,21 +57,6 @@ public final class OrderResultV1 {
     this.orderView = orderView;
     this.reasonCode = reasonCode;
     this.recoveryEvidence = recoveryEvidence;
-    if (status == OrderCommandStatusV1.REJECTED
-        || status == OrderCommandStatusV1.RECOVERY_REQUIRED) {
-      if (orderView != null || reasonCode == null) {
-        throw new IllegalArgumentException("failed order result requires only a reason");
-      }
-    } else if (orderView == null) {
-      throw new IllegalArgumentException("successful order result requires an order view");
-    }
-    if (status == OrderCommandStatusV1.RECOVERY_REQUIRED) {
-      if (recoveryEvidence == null || recoveryEvidence.trim().isEmpty()) {
-        throw new IllegalArgumentException("recovery-required result requires evidence");
-      }
-    } else if (recoveryEvidence != null) {
-      throw new IllegalArgumentException("recovery evidence is only valid for recovery-required");
-    }
   }
 
   /**

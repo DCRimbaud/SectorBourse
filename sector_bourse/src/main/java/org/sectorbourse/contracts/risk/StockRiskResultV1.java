@@ -1,5 +1,7 @@
-// 股票风险结果：返回净值、保证金、风险率和最终状态。
-// 计算失败仍返回结构化原因，不得伪造健康状态；强平结论必须由当前策略和已提交证据共同支持。
+/*
+ * 职责：承载 Rust 股票风险评估的封闭结果 DTO。
+ * 边界：Java 只映射可用快照或稳定不可用原因，不重新推导风险状态或结果配对。
+ */
 package org.sectorbourse.contracts.risk;
 
 import java.util.Objects;
@@ -29,12 +31,6 @@ public final class StockRiskResultV1 {
     this.status = Objects.requireNonNull(status, "status");
     this.snapshot = snapshot;
     this.reasonCode = reasonCode;
-    boolean available = status == Status.AVAILABLE;
-    // 在构造时保持成功与失败载荷互斥。
-    if (available != (snapshot != null && reasonCode == null)
-        || (!available && (snapshot != null || reasonCode == null))) {
-      throw new IllegalArgumentException("stock-risk result has an invalid payload");
-    }
   }
 
   /**

@@ -1,14 +1,16 @@
-// 不可变的 Stage 2A 工具规格，构造时校验全部字段并派生规范 SHA-256 哈希。
-// 关键约束：schemaVersion 与 canonicalEncodingVersion 固定为 1，lotSize 与 tickSize 必须为正，
-// expiryDay 必须为空、settlementMode 必须为 NONE，LEGACY_PRICE_CONTRACT 状态不可达。
-// DELIST_PENDING、TERMINATION_PENDING、SETTLED 状态要求非占位符的 terminationPolicyId。
-// equals/hashCode 基于全部规范字段，哈希在构造时一次性计算。
+/*
+ * 职责：承载 Rust ABI154 已校验并计算哈希的 Stage 2A 工具规格 DTO。
+ * 边界：构造工厂只转交规范字段与哈希结果；映射工厂只保存 Rust 已校验字段。
+ */
 
 package org.sectorbourse.contracts.market;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import sxb.protocol.SxbMarketOrderRiskInstrumentSpecProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 不可变的 Stage 2A 工具规格，带有派生的规范哈希。 */
 public final class InstrumentSpec {
@@ -42,88 +44,23 @@ public final class InstrumentSpec {
       String liquidityPolicyId,
       String displayNameKey,
       InstrumentStatus status,
-      Optional<String> terminationPolicyId) {
-    this(
-        schemaVersion,
-        canonicalEncodingVersion,
-        instrumentId,
-        kind,
-        code,
-        lotSizeUnits,
-        tickSize,
-        expiryDay,
-        settlementMode,
-        marginPolicyId,
-        liquidityPolicyId,
-        displayNameKey,
-        status,
-        terminationPolicyId,
-        null);
-  }
-
-  private InstrumentSpec(
-      int schemaVersion,
-      int canonicalEncodingVersion,
-      String instrumentId,
-      InstrumentKind kind,
-      String code,
-      Quantity lotSizeUnits,
-      Price tickSize,
-      OptionalLong expiryDay,
-      SettlementMode settlementMode,
-      String marginPolicyId,
-      String liquidityPolicyId,
-      String displayNameKey,
-      InstrumentStatus status,
       Optional<String> terminationPolicyId,
-      String explicitInstrumentSpecHash) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-    if (Objects.requireNonNull(lotSizeUnits, "lotSizeUnits").units() <= 0L) {
-      throw new IllegalArgumentException("lotSizeUnits must be positive");
-    }
+      String instrumentSpecHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.kind = Objects.requireNonNull(kind, "kind");
-    this.code = MarketContractText.requireCode(code, "code");
-    this.lotSizeUnits = lotSizeUnits;
+    this.code = Objects.requireNonNull(code, "code");
+    this.lotSizeUnits = Objects.requireNonNull(lotSizeUnits, "lotSizeUnits");
     this.tickSize = Objects.requireNonNull(tickSize, "tickSize");
     this.expiryDay = Objects.requireNonNull(expiryDay, "expiryDay");
-    if (expiryDay.isPresent()) {
-      throw new IllegalArgumentException("Stage 2A expiryDay must be empty");
-    }
     this.settlementMode = Objects.requireNonNull(settlementMode, "settlementMode");
-    if (settlementMode != SettlementMode.NONE) {
-      throw new IllegalArgumentException("STOCK and INDEX require settlementMode NONE");
-    }
-    this.marginPolicyId = MarketContractText.requireStableId(marginPolicyId, "marginPolicyId");
-    this.liquidityPolicyId =
-        MarketContractText.requireStableId(liquidityPolicyId, "liquidityPolicyId");
-    this.displayNameKey =
-        MarketContractText.requireDisplayNameKey(displayNameKey, "displayNameKey");
+    this.marginPolicyId = Objects.requireNonNull(marginPolicyId, "marginPolicyId");
+    this.liquidityPolicyId = Objects.requireNonNull(liquidityPolicyId, "liquidityPolicyId");
+    this.displayNameKey = Objects.requireNonNull(displayNameKey, "displayNameKey");
     this.status = Objects.requireNonNull(status, "status");
-    if (status == InstrumentStatus.LEGACY_PRICE_CONTRACT) {
-      throw new IllegalArgumentException("LEGACY_PRICE_CONTRACT is not reachable in Stage 2A");
-    }
     this.terminationPolicyId = Objects.requireNonNull(terminationPolicyId, "terminationPolicyId");
-    if (terminationPolicyId.isPresent()) {
-      MarketContractText.requireStableId(terminationPolicyId.get(), "terminationPolicyId");
-      if (isTerminationPolicyPlaceholder(terminationPolicyId.get())) {
-        throw new IllegalArgumentException("terminationPolicyId must not be a placeholder value");
-      }
-    }
-    if (requiresTerminationPolicy(status) && !terminationPolicyId.isPresent()) {
-      throw new IllegalArgumentException("status requires terminationPolicyId");
-    }
-    this.instrumentSpecHash =
-        explicitInstrumentSpecHash == null
-            ? CanonicalMarketHash.instrumentSpec(this)
-            : requireSha256(explicitInstrumentSpecHash, "instrumentSpecHash");
+    this.instrumentSpecHash = Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash");
   }
 
   /**
@@ -162,6 +99,29 @@ public final class InstrumentSpec {
       String displayNameKey,
       InstrumentStatus status,
       Optional<String> terminationPolicyId) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_INSTRUMENT_SPEC");
+    SxbMarketOrderRiskInstrumentSpecProjectionV1T input =
+        new SxbMarketOrderRiskInstrumentSpecProjectionV1T();
+    input.setSchemaVersion(schemaVersion);
+    input.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setKind(Objects.requireNonNull(kind, "kind").name());
+    input.setCode(Objects.requireNonNull(code, "code"));
+    input.setLotSizeUnits(Objects.requireNonNull(lotSizeUnits, "lotSizeUnits").units());
+    input.setTickSize(Objects.requireNonNull(tickSize, "tickSize").raw());
+    Objects.requireNonNull(expiryDay, "expiryDay");
+    input.setHasExpiryDay(expiryDay.isPresent());
+    input.setExpiryDay(expiryDay.isPresent() ? expiryDay.getAsLong() : 0L);
+    input.setSettlementMode(Objects.requireNonNull(settlementMode, "settlementMode").name());
+    input.setMarginPolicyId(Objects.requireNonNull(marginPolicyId, "marginPolicyId"));
+    input.setLiquidityPolicyId(Objects.requireNonNull(liquidityPolicyId, "liquidityPolicyId"));
+    input.setDisplayNameKey(Objects.requireNonNull(displayNameKey, "displayNameKey"));
+    input.setStatus(Objects.requireNonNull(status, "status").name());
+    Objects.requireNonNull(terminationPolicyId, "terminationPolicyId");
+    input.setTerminationPolicyId(terminationPolicyId.orElse(null));
+    request.setInstrumentSpec(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new InstrumentSpec(
         schemaVersion,
         canonicalEncodingVersion,
@@ -176,7 +136,8 @@ public final class InstrumentSpec {
         liquidityPolicyId,
         displayNameKey,
         status,
-        terminationPolicyId);
+        terminationPolicyId,
+        Objects.requireNonNull(result.getProjectedHash(), "instrumentSpecHash"));
   }
 
   /**
@@ -214,8 +175,8 @@ public final class InstrumentSpec {
         liquidityPolicyId,
         displayNameKey,
         status,
-        Objects.requireNonNull(terminationPolicyId, "terminationPolicyId"),
-        Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash"));
+        terminationPolicyId,
+        instrumentSpecHash);
   }
 
   /**
@@ -406,23 +367,5 @@ public final class InstrumentSpec {
         displayNameKey,
         status,
         terminationPolicyId);
-  }
-
-  private static boolean requiresTerminationPolicy(InstrumentStatus value) {
-    return value == InstrumentStatus.DELIST_PENDING
-        || value == InstrumentStatus.TERMINATION_PENDING
-        || value == InstrumentStatus.SETTLED;
-  }
-
-  private static boolean isTerminationPolicyPlaceholder(String value) {
-    return "none".equals(value) || "null".equals(value) || "tbd".equals(value);
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }

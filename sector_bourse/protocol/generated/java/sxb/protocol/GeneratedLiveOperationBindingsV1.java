@@ -1405,6 +1405,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union153.setValue(body);
         envelope.setHighBody(union153);
         break;
+      case LiveOperation.PROJECT_MARKET_ORDER_RISK:
+        if (!(body instanceof SxbOp154ProjectMarketOrderRiskRequestV1T)) {
+          throw new IllegalArgumentException("operation 154 requires SxbOp154ProjectMarketOrderRiskRequestV1T");
+        }
+        OperationRequestHighUnion union154 = new OperationRequestHighUnion();
+        union154.setType(OperationRequestHigh.SxbOp154ProjectMarketOrderRiskRequestV1);
+        union154.setValue(body);
+        envelope.setHighBody(union154);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2811,6 +2820,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion153.setType(OperationResultHigh.SxbOp153ProjectCompanyNewsArchiveResultV1);
         resultUnion153.setValue(body);
         envelope.setHighResult(resultUnion153);
+        break;
+      case LiveOperation.PROJECT_MARKET_ORDER_RISK:
+        if (!(body instanceof SxbOp154ProjectMarketOrderRiskResultV1T)) {
+          throw new IllegalArgumentException("operation 154 requires SxbOp154ProjectMarketOrderRiskResultV1T");
+        }
+        OperationResultHighUnion resultUnion154 = new OperationResultHighUnion();
+        resultUnion154.setType(OperationResultHigh.SxbOp154ProjectMarketOrderRiskResultV1);
+        resultUnion154.setValue(body);
+        envelope.setHighResult(resultUnion154);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5741,6 +5759,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp153ProjectCompanyNewsArchiveResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 153", failure);
+    }
+  }
+
+  /** 校验并返回 ABI154 的生成 typed result。 */
+  public static SxbOp154ProjectMarketOrderRiskResultV1T requireResultOp154(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.PROJECT_MARKET_ORDER_RISK) {
+      throw new IllegalArgumentException("response operation mismatch for 154");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 154");
+    }
+    try {
+      return result.asSxbOp154ProjectMarketOrderRiskResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 154", failure);
     }
   }
 

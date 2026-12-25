@@ -55,7 +55,7 @@ public final class ParticipantTestContextFactoryV1 {
             RatePpm.ofUnitInterval(0L),
             policy.policyHash());
     ParticipantOpenInput open =
-        ParticipantOpenInput.create(
+        ParticipantOpenInput.fromAuthoritativeFields(
             MarketSchemaVersions.SCHEMA_VERSION,
             "test-open",
             instrumentId,
@@ -80,7 +80,8 @@ public final class ParticipantTestContextFactoryV1 {
             RatePpm.ofUnitInterval(0L),
             RatePpm.ofUnitInterval(0L),
             Quantity.ofUnits(100_000L),
-            DataQuality.VALID);
+            DataQuality.VALID,
+            repeat('f'));
     ConflictAdaptationStateV1 conflict =
         TestConflictAdaptationEngineV1.INSTANCE.initialize(
             ConflictAdaptationPolicyV1.currentDefault(), instrumentId, dayId, copied);

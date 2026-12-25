@@ -117,7 +117,7 @@ public final class ParticipantMarketContextCodecV1 {
   }
 
   private static ParticipantOpenInput readOpen(ParticipantCanonicalBinaryV1.Reader input) {
-    return ParticipantOpenInput.create(
+    return ParticipantOpenInput.fromAuthoritativeFields(
         input.readInt(),
         input.readUTF(),
         input.readUTF(),
@@ -142,7 +142,8 @@ public final class ParticipantMarketContextCodecV1 {
         RatePpm.ofUnitInterval(input.readLong()),
         RatePpm.ofUnitInterval(input.readLong()),
         Quantity.ofUnits(input.readLong()),
-        DataQuality.valueOf(input.readUTF()));
+        DataQuality.valueOf(input.readUTF()),
+        repeat('f'));
   }
 
   private static void writeState(
@@ -376,5 +377,11 @@ public final class ParticipantMarketContextCodecV1 {
     return input.readBoolean()
         ? Optional.of(RateBps.ofMinorUnits(input.readLong()))
         : Optional.<RateBps>empty();
+  }
+
+  private static String repeat(char value) {
+    char[] characters = new char[64];
+    java.util.Arrays.fill(characters, value);
+    return new String(characters);
   }
 }

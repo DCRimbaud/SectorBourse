@@ -181,7 +181,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
         construct(
             "reservationPolicy",
             () ->
-                new OrderReservationPolicyV1(
+                OrderReservationPolicyV1.fromAuthoritative(
                     requireText(reservation.getPolicyId(), "policyId"),
                     RateBps.ofMinorUnits(
                         checkedLong(
@@ -206,12 +206,8 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
                             reservation.getMinimumFeeMinorUnits(),
                             "minimumFeeMinorUnits",
                             0L,
-                            Long.MAX_VALUE))));
-    if (!reservationPolicy
-        .policyHash()
-        .equals(requireSha256(reservation.getPolicyHash(), "policyHash"))) {
-      throw new IllegalStateException("reservation policy hash does not match Java projection");
-    }
+                            Long.MAX_VALUE)),
+                    requireSha256(reservation.getPolicyHash(), "policyHash")));
     OrderCapacityPolicyV1 capacityPolicy =
         construct(
             "capacityPolicy",

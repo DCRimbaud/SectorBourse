@@ -1,8 +1,6 @@
 /*
- * 职责：保存 ABI13 股票空头开仓预览的报价、借券、担保、费用和风险容量证据。
- * 边界：只读票据，不预留借券、不冻结现金、不创建订单或空头批次。
- * 失败语义：身份、价格、数量、金额、池哈希或原因字段不一致均拒绝。
- * 最近修改：2026-12-08 03:55:00 +08:00
+ * 职责：承载 ABI13 股票空头开仓预览的只读 DTO。
+ * 边界：Java 只保存 Rust 已投影的报价、借券、担保、费用和风险证据，不重复校验。
  */
 package org.sectorbourse.contracts.risk;
 
@@ -42,7 +40,7 @@ public final class StockShortPreviewV1 {
   private final boolean canOpen;
   private final String reasonCode;
 
-  /** 创建一个经过字段和原因耦合校验的空头预览。 */
+  /** 承载 Rust 已投影的空头预览字段。 */
   public StockShortPreviewV1(
       String orderId,
       String accountId,
@@ -72,66 +70,34 @@ public final class StockShortPreviewV1 {
       String riskReasonCode,
       boolean canOpen,
       String reasonCode) {
-    this.orderId = StockRiskContractText.requireIdentifier(orderId, "orderId", 128);
-    this.accountId = StockRiskContractText.requireIdentifier(accountId, "accountId", 64);
-    this.instrumentId = StockRiskContractText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.generationId = StockRiskContractText.requireIdentifier(generationId, "generationId", 64);
-    this.dayId = requireNonNegative(dayId, "dayId");
-    this.tick = requireNonNegative(tick, "tick");
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
+    this.dayId = dayId;
+    this.tick = tick;
     this.orderType = Objects.requireNonNull(orderType, "orderType");
-    if (orderType != OrderType.MARKET && orderType != OrderType.LIMIT) {
-      throw new IllegalArgumentException("short preview accepts MARKET and LIMIT only");
-    }
-    this.requestedQuantityUnits = requirePositive(requestedQuantityUnits, "requestedQuantityUnits");
-    this.limitPriceRaw = requireOptionalPositive(limitPriceRaw, "limitPriceRaw");
-    if ((orderType == OrderType.LIMIT) != (limitPriceRaw != null)) {
-      throw new IllegalArgumentException("short preview limit presence differs from order type");
-    }
-    this.referencePriceRaw = requirePositive(referencePriceRaw, "referencePriceRaw");
-    this.expectedFillPriceRaw = requirePositive(expectedFillPriceRaw, "expectedFillPriceRaw");
+    this.requestedQuantityUnits = requestedQuantityUnits;
+    this.limitPriceRaw = limitPriceRaw;
+    this.referencePriceRaw = referencePriceRaw;
+    this.expectedFillPriceRaw = expectedFillPriceRaw;
     this.limitSatisfied = limitSatisfied;
-    this.grossProceedsMinorUnits =
-        requireNonNegative(grossProceedsMinorUnits, "grossProceedsMinorUnits");
-    this.estimatedOrderFeeMinorUnits =
-        requireNonNegative(estimatedOrderFeeMinorUnits, "estimatedOrderFeeMinorUnits");
-    this.borrowPoolId =
-        borrowPoolId == null
-            ? null
-            : StockRiskContractText.requireIdentifier(borrowPoolId, "borrowPoolId", 128);
-    this.borrowPoolStateHash =
-        borrowPoolStateHash == null
-            ? null
-            : StockRiskContractText.requireSha256(borrowPoolStateHash, "borrowPoolStateHash");
-    this.borrowDailyFeeRateBps =
-        requireOptionalNonNegative(borrowDailyFeeRateBps, "borrowDailyFeeRateBps");
-    if ((borrowPoolId == null) != (borrowPoolStateHash == null)
-        || (borrowPoolId == null) != (borrowDailyFeeRateBps == null)) {
-      throw new IllegalArgumentException("short preview borrow pool fields disagree");
-    }
-    this.estimatedDailyBorrowFeeMinorUnits =
-        requireNonNegative(estimatedDailyBorrowFeeMinorUnits, "estimatedDailyBorrowFeeMinorUnits");
-    this.availableBorrowUnits = requireNonNegative(availableBorrowUnits, "availableBorrowUnits");
-    this.cashFreeMinorUnits = requireNonNegative(cashFreeMinorUnits, "cashFreeMinorUnits");
-    this.estimatedInitialMarginMinorUnits =
-        requireNonNegative(estimatedInitialMarginMinorUnits, "estimatedInitialMarginMinorUnits");
-    this.estimatedMaintenanceMarginMinorUnits =
-        requireNonNegative(
-            estimatedMaintenanceMarginMinorUnits, "estimatedMaintenanceMarginMinorUnits");
-    if (estimatedMaintenanceMarginMinorUnits > estimatedInitialMarginMinorUnits) {
-      throw new IllegalArgumentException("maintenance margin exceeds initial margin");
-    }
-    this.riskPolicyId = StockRiskContractText.requireIdentifier(riskPolicyId, "riskPolicyId", 128);
-    this.riskPolicyHash = StockRiskContractText.requireSha256(riskPolicyHash, "riskPolicyHash");
-    this.riskStatus = optionalIdentifier(riskStatus, "riskStatus", 64);
-    this.riskReasonCode = optionalIdentifier(riskReasonCode, "riskReasonCode", 64);
+    this.grossProceedsMinorUnits = grossProceedsMinorUnits;
+    this.estimatedOrderFeeMinorUnits = estimatedOrderFeeMinorUnits;
+    this.borrowPoolId = borrowPoolId;
+    this.borrowPoolStateHash = borrowPoolStateHash;
+    this.borrowDailyFeeRateBps = borrowDailyFeeRateBps;
+    this.estimatedDailyBorrowFeeMinorUnits = estimatedDailyBorrowFeeMinorUnits;
+    this.availableBorrowUnits = availableBorrowUnits;
+    this.cashFreeMinorUnits = cashFreeMinorUnits;
+    this.estimatedInitialMarginMinorUnits = estimatedInitialMarginMinorUnits;
+    this.estimatedMaintenanceMarginMinorUnits = estimatedMaintenanceMarginMinorUnits;
+    this.riskPolicyId = Objects.requireNonNull(riskPolicyId, "riskPolicyId");
+    this.riskPolicyHash = Objects.requireNonNull(riskPolicyHash, "riskPolicyHash");
+    this.riskStatus = riskStatus;
+    this.riskReasonCode = riskReasonCode;
     this.canOpen = canOpen;
-    this.reasonCode = optionalIdentifier(reasonCode, "reasonCode", 64);
-    if (canOpen == (reasonCode != null)) {
-      throw new IllegalArgumentException("short preview canOpen and reasonCode disagree");
-    }
-    if ((riskReasonCode != null) != (riskStatus == null)) {
-      throw new IllegalArgumentException("short preview risk status and reason disagree");
-    }
+    this.reasonCode = reasonCode;
   }
 
   /** 返回确定性订单身份。 */
@@ -276,37 +242,5 @@ public final class StockShortPreviewV1 {
 
   private static OptionalLong optionalLong(Long value) {
     return value == null ? OptionalLong.empty() : OptionalLong.of(value.longValue());
-  }
-
-  private static String optionalIdentifier(String value, String label, int maximum) {
-    return value == null ? null : StockRiskContractText.requireIdentifier(value, label, maximum);
-  }
-
-  private static Long requireOptionalNonNegative(Long value, String label) {
-    if (value != null) {
-      requireNonNegative(value.longValue(), label);
-    }
-    return value;
-  }
-
-  private static Long requireOptionalPositive(Long value, String label) {
-    if (value != null) {
-      requirePositive(value.longValue(), label);
-    }
-    return value;
-  }
-
-  private static long requirePositive(long value, String label) {
-    if (value <= 0L) {
-      throw new IllegalArgumentException(label + " must be positive");
-    }
-    return value;
-  }
-
-  private static long requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 }

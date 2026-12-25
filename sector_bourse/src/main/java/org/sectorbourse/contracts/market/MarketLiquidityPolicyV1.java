@@ -1,7 +1,6 @@
 /*
- * 职责：保存每只股票的每日流动性率、完整买卖价差和单日数量安全上限。
- * 边界：每日流动性率同时决定玩家可成交量和冲击参考池，不再拆分自由流通率或参与率。
- * 失败语义：任一比率非正或越出单位区间、数量上限非正时拒绝构造。
+ * 职责：承载每日流动性率、完整买卖价差和单日数量上限 DTO。
+ * 边界：Java 只保存不可变字段与协议常量，不重复范围校验或策略计算。
  */
 package org.sectorbourse.contracts.market;
 
@@ -26,7 +25,7 @@ public final class MarketLiquidityPolicyV1 {
   private final long maximumDailyVolumeUnits;
 
   /**
-   * 创建经过校验的单只股票流动性策略。
+   * 承载单只股票流动性策略字段。
    *
    * @param dailyLiquidityRate 每日可交易量占总股本的比例
    * @param totalSpreadRate 完整买卖价差占参考价的比例
@@ -34,11 +33,8 @@ public final class MarketLiquidityPolicyV1 {
    */
   public MarketLiquidityPolicyV1(
       RatePpm dailyLiquidityRate, RatePpm totalSpreadRate, long maximumDailyVolumeUnits) {
-    this.dailyLiquidityRate = requirePositiveRate(dailyLiquidityRate, "dailyLiquidityRate");
-    this.totalSpreadRate = requirePositiveRate(totalSpreadRate, "totalSpreadRate");
-    if (maximumDailyVolumeUnits <= 0L) {
-      throw new IllegalArgumentException("maximumDailyVolumeUnits must be positive");
-    }
+    this.dailyLiquidityRate = Objects.requireNonNull(dailyLiquidityRate, "dailyLiquidityRate");
+    this.totalSpreadRate = Objects.requireNonNull(totalSpreadRate, "totalSpreadRate");
     this.maximumDailyVolumeUnits = maximumDailyVolumeUnits;
   }
 
@@ -80,13 +76,5 @@ public final class MarketLiquidityPolicyV1 {
   @Override
   public int hashCode() {
     return Objects.hash(dailyLiquidityRate, totalSpreadRate, maximumDailyVolumeUnits);
-  }
-
-  private static RatePpm requirePositiveRate(RatePpm value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.ppm() <= 0L || value.ppm() > RatePpm.UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException(label + " must be greater than zero and at most one");
-    }
-    return value;
   }
 }
