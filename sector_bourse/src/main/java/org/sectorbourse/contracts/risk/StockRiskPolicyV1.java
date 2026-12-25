@@ -1,27 +1,16 @@
 /*
- * SXB-FILE-HEADER:BEGIN
- * 文件：StockRiskPolicyV1.java
- * 模块：org.sectorbourse.contracts.risk
- * 主要类型：StockRiskPolicyV1
- *
- * 职责：
- *   冻结股票保证金的初始、维持、预警、强平和目标阈值，并计算覆盖全部字段的跨语言共享规范
- *   SHA-256。该哈希用于阻止同一 policyId 下不同阈值复用既有风险结论或保证金预占。
- *
- * 边界与不变量：
- *   阈值必须严格有序且位于单位区间；策略对象不可变，哈希只由当前 schema、policyId、全部 ppm
- *   阈值和 mark 时效决定，不读取账户、市场、配置或运行时状态。
- *
- * 已知风险：
- *   字段顺序或领域标签变化会使所有已持久化风险证据失配；旧策略只能新增迁移规则，不能重算旧哈希。
- *
- * 最近修改：2026-12-19 15:26:51 +08:00
- * SXB-FILE-HEADER:END
+ * 职责：承载 Rust ABI154 已校验并计算规范哈希的股票风险策略 DTO。
+ * 边界：Java 只编码策略字段并映射 Rust 结果，不重复阈值顺序校验或 SHA-256 计算。
  */
 package org.sectorbourse.contracts.risk;
 
 import java.util.Objects;
+import org.sectorbourse.contracts.market.MarketOrderRiskTransportV1;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbMarketOrderRiskStockRiskPolicyProjectionV1T;
+import sxb.protocol.SxbMarketOrderRiskStockRiskPolicyResultV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /**
  * 股票保证金风险的不可变阈值策略。
@@ -45,6 +34,28 @@ public final class StockRiskPolicyV1 {
   private final long maximumMarkAgeTicks;
   private final String policyHash;
 
+  private StockRiskPolicyV1(
+      String policyId,
+      RatePpm initialMarginRate,
+      RatePpm maintenanceMarginRate,
+      RatePpm warningMarginRate,
+      RatePpm liquidationMarginRate,
+      RatePpm liquidationTargetMarginRate,
+      long maximumMarkAgeTicks,
+      String policyHash) {
+    this.policyId = Objects.requireNonNull(policyId, "policyId");
+    this.initialMarginRate = Objects.requireNonNull(initialMarginRate, "initialMarginRate");
+    this.maintenanceMarginRate =
+        Objects.requireNonNull(maintenanceMarginRate, "maintenanceMarginRate");
+    this.warningMarginRate = Objects.requireNonNull(warningMarginRate, "warningMarginRate");
+    this.liquidationMarginRate =
+        Objects.requireNonNull(liquidationMarginRate, "liquidationMarginRate");
+    this.liquidationTargetMarginRate =
+        Objects.requireNonNull(liquidationTargetMarginRate, "liquidationTargetMarginRate");
+    this.maximumMarkAgeTicks = maximumMarkAgeTicks;
+    this.policyHash = Objects.requireNonNull(policyHash, "policyHash");
+  }
+
   /**
    * 创建一个经过校验的股票风险策略。
    *
@@ -65,37 +76,35 @@ public final class StockRiskPolicyV1 {
       RatePpm liquidationMarginRate,
       RatePpm liquidationTargetMarginRate,
       long maximumMarkAgeTicks) {
-    this.policyId = StockRiskContractText.requireIdentifier(policyId, "policyId", 96);
-    this.initialMarginRate = nonNullUnitInterval(initialMarginRate, "initialMarginRate");
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_STOCK_RISK_POLICY");
+    SxbMarketOrderRiskStockRiskPolicyProjectionV1T input =
+        new SxbMarketOrderRiskStockRiskPolicyProjectionV1T();
+    input.setPolicyId(Objects.requireNonNull(policyId, "policyId"));
+    input.setInitialMarginRatePpm(
+        Objects.requireNonNull(initialMarginRate, "initialMarginRate").ppm());
+    input.setMaintenanceMarginRatePpm(
+        Objects.requireNonNull(maintenanceMarginRate, "maintenanceMarginRate").ppm());
+    input.setWarningMarginRatePpm(
+        Objects.requireNonNull(warningMarginRate, "warningMarginRate").ppm());
+    input.setLiquidationMarginRatePpm(
+        Objects.requireNonNull(liquidationMarginRate, "liquidationMarginRate").ppm());
+    input.setLiquidationTargetMarginRatePpm(
+        Objects.requireNonNull(liquidationTargetMarginRate, "liquidationTargetMarginRate").ppm());
+    input.setMaximumMarkAgeTicks(maximumMarkAgeTicks);
+    request.setStockRiskPolicy(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
+    this.policyId = Objects.requireNonNull(policyId, "policyId");
+    this.initialMarginRate = Objects.requireNonNull(initialMarginRate, "initialMarginRate");
     this.maintenanceMarginRate =
-        nonNullUnitInterval(maintenanceMarginRate, "maintenanceMarginRate");
-    this.warningMarginRate = nonNullUnitInterval(warningMarginRate, "warningMarginRate");
+        Objects.requireNonNull(maintenanceMarginRate, "maintenanceMarginRate");
+    this.warningMarginRate = Objects.requireNonNull(warningMarginRate, "warningMarginRate");
     this.liquidationMarginRate =
-        nonNullUnitInterval(liquidationMarginRate, "liquidationMarginRate");
+        Objects.requireNonNull(liquidationMarginRate, "liquidationMarginRate");
     this.liquidationTargetMarginRate =
-        nonNullUnitInterval(liquidationTargetMarginRate, "liquidationTargetMarginRate");
-    // 该顺序是一条可执行的不变量：状态评估有意将相等视为
-    // 更严格的状态。无效策略会使快照校验产生歧义。
-    if (liquidationMarginRate.compareTo(maintenanceMarginRate) >= 0
-        || maintenanceMarginRate.compareTo(warningMarginRate) >= 0
-        || warningMarginRate.compareTo(initialMarginRate) >= 0
-        || liquidationTargetMarginRate.compareTo(warningMarginRate) <= 0
-        || liquidationTargetMarginRate.compareTo(initialMarginRate) > 0) {
-      throw new IllegalArgumentException("stock-risk thresholds have invalid ordering");
-    }
-    if (maximumMarkAgeTicks < 0L) {
-      throw new IllegalArgumentException("maximumMarkAgeTicks must be non-negative");
-    }
+        Objects.requireNonNull(liquidationTargetMarginRate, "liquidationTargetMarginRate");
     this.maximumMarkAgeTicks = maximumMarkAgeTicks;
-    this.policyHash =
-        StockRiskPolicyHash.compute(
-            this.policyId,
-            this.initialMarginRate.ppm(),
-            this.maintenanceMarginRate.ppm(),
-            this.warningMarginRate.ppm(),
-            this.liquidationMarginRate.ppm(),
-            this.liquidationTargetMarginRate.ppm(),
-            this.maximumMarkAgeTicks);
+    this.policyHash = Objects.requireNonNull(result.getProjectedHash(), "policyHash");
   }
 
   /**
@@ -104,19 +113,43 @@ public final class StockRiskPolicyV1 {
    * @return 当前默认策略
    */
   public static StockRiskPolicyV1 currentRetailDefault() {
+    SxbOp154ProjectMarketOrderRiskResultV1T result =
+        MarketOrderRiskTransportV1.project(
+            MarketOrderRiskTransportV1.request("STOCK_RISK_POLICY_DEFAULT"));
+    SxbMarketOrderRiskStockRiskPolicyResultV1T policy = result.getPolicyResult();
+    if (policy == null) {
+      throw new IllegalStateException("stock risk default policy projection is incomplete");
+    }
     return new StockRiskPolicyV1(
-        "stock-risk-retail-2x-v1",
-        // 50% 的初始要求将普通股票敞口上限限制为账户权益的 2 倍。
-        RatePpm.ofUnitInterval(500_000L),
-        // 维持保证金低于警戒线，因此用户会先收到追加保证金通知。
-        RatePpm.ofUnitInterval(300_000L),
-        // 35% 的比率触发暂停与警戒流程。
-        RatePpm.ofUnitInterval(350_000L),
-        // 23% 的比率是硬风险边界；运行时确认是另一个独立关注点。
-        RatePpm.ofUnitInterval(230_000L),
-        // 强平目标为 40%，在维持线和警戒阈值之上留有缓冲。
-        RatePpm.ofUnitInterval(400_000L),
-        DEFAULT_MAX_MARK_AGE_TICKS);
+        policy.getPolicyId(),
+        RatePpm.ofUnitInterval(policy.getInitialMarginRatePpm()),
+        RatePpm.ofUnitInterval(policy.getMaintenanceMarginRatePpm()),
+        RatePpm.ofUnitInterval(policy.getWarningMarginRatePpm()),
+        RatePpm.ofUnitInterval(policy.getLiquidationMarginRatePpm()),
+        RatePpm.ofUnitInterval(policy.getLiquidationTargetMarginRatePpm()),
+        policy.getMaximumMarkAgeTicks(),
+        policy.getPolicyHash());
+  }
+
+  /** 映射 Rust 已校验并携带策略哈希的字段。 */
+  public static StockRiskPolicyV1 fromAuthoritativeFields(
+      String policyId,
+      RatePpm initialMarginRate,
+      RatePpm maintenanceMarginRate,
+      RatePpm warningMarginRate,
+      RatePpm liquidationMarginRate,
+      RatePpm liquidationTargetMarginRate,
+      long maximumMarkAgeTicks,
+      String policyHash) {
+    return new StockRiskPolicyV1(
+        policyId,
+        initialMarginRate,
+        maintenanceMarginRate,
+        warningMarginRate,
+        liquidationMarginRate,
+        liquidationTargetMarginRate,
+        maximumMarkAgeTicks,
+        policyHash);
   }
 
   /**
@@ -221,13 +254,5 @@ public final class StockRiskPolicyV1 {
         liquidationTargetMarginRate,
         Long.valueOf(maximumMarkAgeTicks),
         policyHash);
-  }
-
-  private static RatePpm nonNullUnitInterval(RatePpm value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.ppm() < 0L || value.ppm() > RatePpm.UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException(label + " must be a unit-interval rate");
-    }
-    return value;
   }
 }

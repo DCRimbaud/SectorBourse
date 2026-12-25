@@ -1,7 +1,7 @@
 /*
  * 职责：保存当前设施的期限化停产现金流暴露、1/60/120 日场景与显式永久损失。
- * 边界：只做覆盖感知汇总，不用零填补缺失值；所有设施按稳定身份排序。
- * 失败语义：重复设施、非法 policy version 或汇总溢出时拒绝构造。
+ * 边界：期限损失、覆盖汇总、排序与缺失语义均由 Rust ABI106 单源完成，本 DTO 只映射结果。
+ * 失败语义：重复设施、非法 policy version 或汇总溢出由 Rust 拒绝。
  */
 package org.sectorbourse.contracts.economy;
 
@@ -31,7 +31,7 @@ public final class IndustryDisruptionProjectionV1 {
   private final boolean allRestartCostKnown;
   private final boolean fullyComplete;
 
-  /** 创建由 Rust 单源计算并严格回传的不可变停产暴露投影。 */
+  /** 映射由 Rust 单源计算并严格回传的不可变停产暴露投影。 */
   public IndustryDisruptionProjectionV1(
       String policyVersion,
       List<FacilityValuationV1> facilities,
@@ -48,45 +48,31 @@ public final class IndustryDisruptionProjectionV1 {
       boolean allPermanentDamageKnown,
       boolean allRestartCostKnown,
       boolean fullyComplete) {
-    this.policyVersion = EconomyContractText.requireIdentifier(policyVersion, "policyVersion");
+    this.policyVersion = Objects.requireNonNull(policyVersion, "policyVersion");
     Objects.requireNonNull(facilities, "facilities");
     List<FacilityValuationV1> copied = new ArrayList<FacilityValuationV1>(facilities.size());
     for (FacilityValuationV1 facility : facilities) {
       copied.add(Objects.requireNonNull(facility, "facility"));
     }
-    for (int index = 1; index < copied.size(); index++) {
-      int order = copied.get(index - 1).facilityId().compareTo(copied.get(index).facilityId());
-      if (order >= 0) {
-        throw new IllegalArgumentException(
-            order == 0
-                ? "duplicate disruption facility identity"
-                : "disruption facilities must be canonically sorted");
-      }
-    }
-    if (completeFacilityCount < 0 || completeFacilityCount > copied.size()) {
-      throw new IllegalArgumentException("completeFacilityCount is outside facility range");
-    }
     this.facilities = Collections.unmodifiableList(copied);
     this.knownCurrentRemainingLossMinorUnits =
-        requireOptionalNonNegative(
+        Objects.requireNonNull(
             knownCurrentRemainingLossMinorUnits, "knownCurrentRemainingLossMinorUnits");
     this.knownOneDayIncomeLossMinorUnits =
-        requireOptionalNonNegative(
-            knownOneDayIncomeLossMinorUnits, "knownOneDayIncomeLossMinorUnits");
+        Objects.requireNonNull(knownOneDayIncomeLossMinorUnits, "knownOneDayIncomeLossMinorUnits");
     this.knownSixtyDayIncomeLossMinorUnits =
-        requireOptionalNonNegative(
+        Objects.requireNonNull(
             knownSixtyDayIncomeLossMinorUnits, "knownSixtyDayIncomeLossMinorUnits");
     this.knownOneHundredTwentyDayIncomeLossMinorUnits =
-        requireOptionalNonNegative(
+        Objects.requireNonNull(
             knownOneHundredTwentyDayIncomeLossMinorUnits,
             "knownOneHundredTwentyDayIncomeLossMinorUnits");
     this.knownPermanentDamageMinorUnits =
-        requireOptionalNonNegative(
-            knownPermanentDamageMinorUnits, "knownPermanentDamageMinorUnits");
+        Objects.requireNonNull(knownPermanentDamageMinorUnits, "knownPermanentDamageMinorUnits");
     this.knownRestartCostMinorUnits =
-        requireOptionalNonNegative(knownRestartCostMinorUnits, "knownRestartCostMinorUnits");
+        Objects.requireNonNull(knownRestartCostMinorUnits, "knownRestartCostMinorUnits");
     this.knownTotalExposureMinorUnits =
-        requireOptionalNonNegative(knownTotalExposureMinorUnits, "knownTotalExposureMinorUnits");
+        Objects.requireNonNull(knownTotalExposureMinorUnits, "knownTotalExposureMinorUnits");
     this.completeFacilityCount = completeFacilityCount;
     this.allCurrentRemainingLossKnown = allCurrentRemainingLossKnown;
     this.allScenariosKnown = allScenariosKnown;
@@ -179,14 +165,6 @@ public final class IndustryDisruptionProjectionV1 {
     return fullyComplete;
   }
 
-  private static OptionalLong requireOptionalNonNegative(OptionalLong value, String field) {
-    OptionalLong checked = Objects.requireNonNull(value, field);
-    if (checked.isPresent() && checked.getAsLong() < 0L) {
-      throw new IllegalArgumentException(field + " must be non-negative");
-    }
-    return checked;
-  }
-
   /** 单个设施的停产现金流估值与显式缺失原因。 */
   public static final class FacilityValuationV1 {
     /** 缺失证据原因，不以默认零替代。 */
@@ -221,26 +199,26 @@ public final class IndustryDisruptionProjectionV1 {
         OptionalLong permanentDamageMinorUnits,
         OptionalLong restartCostMinorUnits,
         EnumSet<ReasonV1> reasons) {
-      this.facilityId = EconomyContractText.requireIdentifier(facilityId, "facilityId");
+      this.facilityId = Objects.requireNonNull(facilityId, "facilityId");
       this.monthlyIncomeMinorUnits =
-          requireOptionalNonNegative(monthlyIncomeMinorUnits, "monthlyIncomeMinorUnits");
+          Objects.requireNonNull(monthlyIncomeMinorUnits, "monthlyIncomeMinorUnits");
       this.effectiveRemainingDisruptedDaysMilli =
-          requireOptionalNonNegative(
+          Objects.requireNonNull(
               effectiveRemainingDisruptedDaysMilli, "effectiveRemainingDisruptedDaysMilli");
       this.currentRemainingLostIncomeMinorUnits =
-          requireOptionalNonNegative(
+          Objects.requireNonNull(
               currentRemainingLostIncomeMinorUnits, "currentRemainingLostIncomeMinorUnits");
       this.oneDayIncomeLossMinorUnits =
-          requireOptionalNonNegative(oneDayIncomeLossMinorUnits, "oneDayIncomeLossMinorUnits");
+          Objects.requireNonNull(oneDayIncomeLossMinorUnits, "oneDayIncomeLossMinorUnits");
       this.sixtyDayIncomeLossMinorUnits =
-          requireOptionalNonNegative(sixtyDayIncomeLossMinorUnits, "sixtyDayIncomeLossMinorUnits");
+          Objects.requireNonNull(sixtyDayIncomeLossMinorUnits, "sixtyDayIncomeLossMinorUnits");
       this.oneHundredTwentyDayIncomeLossMinorUnits =
-          requireOptionalNonNegative(
+          Objects.requireNonNull(
               oneHundredTwentyDayIncomeLossMinorUnits, "oneHundredTwentyDayIncomeLossMinorUnits");
       this.permanentDamageMinorUnits =
-          requireOptionalNonNegative(permanentDamageMinorUnits, "permanentDamageMinorUnits");
+          Objects.requireNonNull(permanentDamageMinorUnits, "permanentDamageMinorUnits");
       this.restartCostMinorUnits =
-          requireOptionalNonNegative(restartCostMinorUnits, "restartCostMinorUnits");
+          Objects.requireNonNull(restartCostMinorUnits, "restartCostMinorUnits");
       Objects.requireNonNull(reasons, "reasons");
       this.reasons = Collections.unmodifiableList(new ArrayList<ReasonV1>(EnumSet.copyOf(reasons)));
     }
@@ -287,14 +265,6 @@ public final class IndustryDisruptionProjectionV1 {
 
     public boolean complete() {
       return reasons.isEmpty();
-    }
-
-    private static OptionalLong requireOptionalNonNegative(OptionalLong value, String field) {
-      OptionalLong checked = Objects.requireNonNull(value, field);
-      if (checked.isPresent() && checked.getAsLong() < 0L) {
-        throw new IllegalArgumentException(field + " must be non-negative");
-      }
-      return checked;
     }
   }
 }

@@ -20,19 +20,31 @@ import java.nio.ByteOrder;
 
 public class SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T {
   private long lastGameDay;
+  private String observationHash;
   private sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T[] facilities;
+  private String stateHash;
 
   public long getLastGameDay() { return lastGameDay; }
 
   public void setLastGameDay(long lastGameDay) { this.lastGameDay = lastGameDay; }
 
+  public String getObservationHash() { return observationHash; }
+
+  public void setObservationHash(String observationHash) { this.observationHash = observationHash; }
+
   public sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T[] getFacilities() { return facilities; }
 
   public void setFacilities(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionFacilityViewV1T[] facilities) { this.facilities = facilities; }
 
+  public String getStateHash() { return stateHash; }
+
+  public void setStateHash(String stateHash) { this.stateHash = stateHash; }
+
 
   public SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T() {
     this.lastGameDay = 0L;
+    this.observationHash = null;
     this.facilities = null;
+    this.stateHash = null;
   }
 }

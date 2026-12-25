@@ -141,6 +141,7 @@ pub(crate) struct ContextSignalView {
     pub(crate) war_intensity_ppm: Option<i64>,
     pub(crate) expires_after_days: i32,
     pub(crate) source_hash: String,
+    pub(crate) effective_pressure_delta_bps: i64,
 }
 
 /// 完整参与者上下文投影；规范载荷字符串仅用于现有派生 tick 与状态哈希链路。
@@ -165,7 +166,11 @@ impl ContextView {
             flow_state: flow_state_view(context.flow_state()),
             flow_policy: flow_policy_view(context.flow_policy()),
             conflict_state: conflict_state_view(context.conflict_state()),
-            source_signals: context.source_signals().iter().map(signal_view).collect(),
+            source_signals: context
+                .source_signals()
+                .iter()
+                .map(signal_view)
+                .collect::<Result<Vec<_>, _>>()?,
             context_hash: context.context_hash().to_owned(),
             canonical_payload: context.canonical_payload().to_owned(),
         })
@@ -325,8 +330,13 @@ fn conflict_state_view(value: &ConflictAdaptationStateV1) -> ContextConflictStat
     }
 }
 
-fn signal_view(value: &PublicMarketSignalV1) -> ContextSignalView {
-    ContextSignalView {
+fn signal_view(value: &PublicMarketSignalV1) -> Result<ContextSignalView, String> {
+    let effective_pressure_delta_bps = sxb_application::effective_pressure_delta_bps(
+        value.pressure_delta_bps,
+        value.source_weight_ppm,
+    )
+    .ok_or_else(|| "participant signal effective pressure overflow".to_owned())?;
+    Ok(ContextSignalView {
         schema_version: value.schema_version,
         canonical_encoding_version: value.canonical_encoding_version,
         kind: value.kind.persisted_name().to_owned(),
@@ -348,7 +358,8 @@ fn signal_view(value: &PublicMarketSignalV1) -> ContextSignalView {
         war_intensity_ppm: value.war_intensity_ppm,
         expires_after_days: value.expires_after_days,
         source_hash: value.source_hash.clone(),
-    }
+        effective_pressure_delta_bps,
+    })
 }
 
 // @sxb-wire-bindings-begin live_runtime_participant_market.rs

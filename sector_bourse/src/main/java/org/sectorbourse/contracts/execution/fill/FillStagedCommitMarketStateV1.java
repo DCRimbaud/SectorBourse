@@ -1,8 +1,7 @@
-// 不可变组合：参与分阶段成交的流动性快照、日状态、影响状态、工具状态、可用性与可执行价格。
-// 构造时校验跨对象标识一致：instrumentId、dayId、generationId、impactStateHash 与 stateVersion 必须匹配，否则抛
-// IllegalArgumentException。
-// executablePrice 默认取快照 cleanMark，必须与分阶段报价前像匹配；equals/hashCode 基于全部六个字段。
-// 任何参数为 null 时抛 NullPointerException。
+/*
+ * 职责：承载 Rust 已校验并投影的分阶段成交市场状态组合。
+ * 边界：Java 只保存不可变 DTO 字段，不重复执行跨对象身份、哈希或状态闭合校验。
+ */
 
 package org.sectorbourse.contracts.execution.fill;
 
@@ -46,7 +45,6 @@ public final class FillStagedCommitMarketStateV1 {
    * @param dayState 每日流动性状态
    * @param impactState 规范影响状态
    * @throws NullPointerException 如果某个参数为 {@code null}
-   * @throws IllegalArgumentException 如果明显的跨对象标识不一致
    */
   public FillStagedCommitMarketStateV1(
       LiquiditySnapshot snapshot, LiquidityDayState dayState, ImpactState impactState) {
@@ -68,7 +66,6 @@ public final class FillStagedCommitMarketStateV1 {
    * @param instrumentStatus 已提交的工具状态
    * @param availability 已提交的执行可用性
    * @throws NullPointerException 如果某个参数为 {@code null}
-   * @throws IllegalArgumentException 如果明显的跨对象标识不一致
    */
   public FillStagedCommitMarketStateV1(
       LiquiditySnapshot snapshot,
@@ -89,7 +86,6 @@ public final class FillStagedCommitMarketStateV1 {
    * @param availability 已提交的执行可用性
    * @param executablePrice 已提交的可执行价格
    * @throws NullPointerException 如果某个参数为 {@code null}
-   * @throws IllegalArgumentException 如果明显的跨对象标识不一致
    */
   public FillStagedCommitMarketStateV1(
       LiquiditySnapshot snapshot,
@@ -124,25 +120,6 @@ public final class FillStagedCommitMarketStateV1 {
     this.availability = Objects.requireNonNull(availability, "availability");
     this.executablePrice = Objects.requireNonNull(executablePrice, "executablePrice");
     this.participantContext = Objects.requireNonNull(participantContext, "participantContext");
-    if (!snapshot.instrumentId().equals(dayState.instrumentId())
-        || !snapshot.instrumentId().equals(impactState.instrumentId())
-        || snapshot.dayId() != dayState.dayId()
-        || !snapshot.generationId().equals(dayState.generationId())
-        || !snapshot.impactStateHash().equals(impactState.impactStateHash())
-        || snapshot.impactStateVersion() != impactState.stateVersion()) {
-      throw new IllegalArgumentException("market-state composite identities disagree");
-    }
-    if (this.participantContext.isPresent()) {
-      ParticipantMarketContextV1 context = this.participantContext.get();
-      if (!context.openInput().inputId().equals(snapshot.participantOpenInputId())
-          || !context.openInput().inputHash().equals(snapshot.participantOpenInputHash())
-          || !context.openInput().instrumentId().equals(snapshot.instrumentId())
-          || !context.openInput().generationId().equals(snapshot.generationId())
-          || context.openInput().dayId() != snapshot.dayId()) {
-        throw new IllegalArgumentException(
-            "participant context does not match the liquidity snapshot");
-      }
-    }
   }
 
   /**

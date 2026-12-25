@@ -65,9 +65,10 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T asSxbOp151ProjectRuntimeDayEndResultV1() { return (sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T) value; }
   public sxb.protocol.SxbOp152ProjectWalletObservationResultV1T asSxbOp152ProjectWalletObservationResultV1() { return (sxb.protocol.SxbOp152ProjectWalletObservationResultV1T) value; }
   public sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1T asSxbOp153ProjectCompanyNewsArchiveResultV1() { return (sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1T) value; }
-  public sxb.protocol.SxbOp154Reserved154ResultV1T asSxbOp154Reserved154ResultV1() { return (sxb.protocol.SxbOp154Reserved154ResultV1T) value; }
-  public sxb.protocol.SxbOp155Reserved155ResultV1T asSxbOp155Reserved155ResultV1() { return (sxb.protocol.SxbOp155Reserved155ResultV1T) value; }
+  public sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T asSxbOp154ProjectMarketOrderRiskResultV1() { return (sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T) value; }
+  public sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T asSxbOp155ProjectCompanyEconomyEquityContractsResultV1() { return (sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T) value; }
   public sxb.protocol.SxbOp156ProjectContractClosureResultV1T asSxbOp156ProjectContractClosureResultV1() { return (sxb.protocol.SxbOp156ProjectContractClosureResultV1T) value; }
+  public sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T asSxbOp157NormalizeMergedSettingsJsonResultV1() { return (sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -115,9 +116,10 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp151ProjectRuntimeDayEndResultV1: return sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1.pack(builder, _o.asSxbOp151ProjectRuntimeDayEndResultV1());
       case OperationResultHigh.SxbOp152ProjectWalletObservationResultV1: return sxb.protocol.SxbOp152ProjectWalletObservationResultV1.pack(builder, _o.asSxbOp152ProjectWalletObservationResultV1());
       case OperationResultHigh.SxbOp153ProjectCompanyNewsArchiveResultV1: return sxb.protocol.SxbOp153ProjectCompanyNewsArchiveResultV1.pack(builder, _o.asSxbOp153ProjectCompanyNewsArchiveResultV1());
-      case OperationResultHigh.SxbOp154Reserved154ResultV1: return sxb.protocol.SxbOp154Reserved154ResultV1.pack(builder, _o.asSxbOp154Reserved154ResultV1());
-      case OperationResultHigh.SxbOp155Reserved155ResultV1: return sxb.protocol.SxbOp155Reserved155ResultV1.pack(builder, _o.asSxbOp155Reserved155ResultV1());
+      case OperationResultHigh.SxbOp154ProjectMarketOrderRiskResultV1: return sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1.pack(builder, _o.asSxbOp154ProjectMarketOrderRiskResultV1());
+      case OperationResultHigh.SxbOp155ProjectCompanyEconomyEquityContractsResultV1: return sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1.pack(builder, _o.asSxbOp155ProjectCompanyEconomyEquityContractsResultV1());
       case OperationResultHigh.SxbOp156ProjectContractClosureResultV1: return sxb.protocol.SxbOp156ProjectContractClosureResultV1.pack(builder, _o.asSxbOp156ProjectContractClosureResultV1());
+      case OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1: return sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1.pack(builder, _o.asSxbOp157NormalizeMergedSettingsJsonResultV1());
       default: return 0;
     }
   }

@@ -15,8 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
@@ -33,8 +31,6 @@ import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.market.RateBps;
-import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
@@ -340,18 +336,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     if (selection == null) {
       return Optional.empty();
     }
-    List<org.sectorbourse.contracts.participant.PublicMarketSignalV1> signals =
-        mergeActiveSignals(
-            current == null
-                ? Optional
-                    .<org.sectorbourse.contracts.participant.ParticipantMarketContextV1>empty()
-                : current.participantContext(),
-            signalBatch,
-            dayId);
-    Optional<PublicMarketSignalBatchV1> effectiveSignals =
-        signals.isEmpty()
-            ? Optional.<PublicMarketSignalBatchV1>empty()
-            : Optional.of(new PublicMarketSignalBatchV1(selection.instrumentId(), signals));
+    Optional<PublicMarketSignalBatchV1> effectiveSignals = Optional.ofNullable(signalBatch);
     StarsectorMarketLiquidityBootstrapProjectionV1.ResultV1 baseLiquidity =
         LIQUIDITY_BOOTSTRAP_PROJECTION.calculate(
             selection.sharesOutstandingUnits(),
@@ -382,111 +367,6 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
                 ? Optional
                     .<org.sectorbourse.contracts.participant.ParticipantMarketContextV1>empty()
                 : current.participantContext()));
-  }
-
-  static List<org.sectorbourse.contracts.participant.PublicMarketSignalV1> mergeActiveSignals(
-      Optional<org.sectorbourse.contracts.participant.ParticipantMarketContextV1> previousContext,
-      PublicMarketSignalBatchV1 signalBatch,
-      long dayId) {
-    Map<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1> previousSignals =
-        new TreeMap<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1>();
-    Map<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1> currentSignals =
-        new TreeMap<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1>();
-    if (previousContext.isPresent()) {
-      for (org.sectorbourse.contracts.participant.PublicMarketSignalV1 signal :
-          previousContext.get().sourceSignals()) {
-        if (signal.activeOn(dayId)) {
-          previousSignals.put(signal.sourceId(), signal);
-        }
-      }
-    }
-    if (signalBatch != null) {
-      for (org.sectorbourse.contracts.participant.PublicMarketSignalV1 signal :
-          signalBatch.signals()) {
-        if (signal.activeOn(dayId)) {
-          currentSignals.put(signal.sourceId(), signal);
-        }
-      }
-    }
-
-    TreeSet<String> currentConditionSources = new TreeSet<String>();
-    for (String sourceId : currentSignals.keySet()) {
-      if (isMarketConditionSource(sourceId) && !isMarketConditionRecovery(sourceId)) {
-        currentConditionSources.add(sourceId);
-      }
-    }
-
-    Map<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1> mergedSignals =
-        new TreeMap<String, org.sectorbourse.contracts.participant.PublicMarketSignalV1>();
-    for (org.sectorbourse.contracts.participant.PublicMarketSignalV1 previous :
-        previousSignals.values()) {
-      if (isMarketConditionSource(previous.sourceId())) {
-        if (isMarketConditionRecovery(previous.sourceId())) {
-          String recoveredSource = baseMarketConditionSource(previous.sourceId());
-          if (!currentConditionSources.contains(recoveredSource)) {
-            mergedSignals.put(previous.sourceId(), previous);
-          }
-        } else if (currentConditionSources.contains(previous.sourceId())) {
-          mergedSignals.put(previous.sourceId(), previous);
-        }
-      } else {
-        mergedSignals.put(previous.sourceId(), previous);
-      }
-    }
-    mergedSignals.putAll(currentSignals);
-
-    for (org.sectorbourse.contracts.participant.PublicMarketSignalV1 previous :
-        previousSignals.values()) {
-      if (isMarketConditionSource(previous.sourceId())
-          && !isMarketConditionRecovery(previous.sourceId())
-          && !currentConditionSources.contains(previous.sourceId())) {
-        String recoverySource = recoverySourceId(previous.sourceId());
-        if (!mergedSignals.containsKey(recoverySource)) {
-          mergedSignals.put(recoverySource, recoverySignal(previous, dayId));
-        }
-      }
-    }
-    return Collections.unmodifiableList(
-        new ArrayList<org.sectorbourse.contracts.participant.PublicMarketSignalV1>(
-            mergedSignals.values()));
-  }
-
-  private static boolean isMarketConditionSource(String sourceId) {
-    return sourceId.startsWith("sxb.condition.");
-  }
-
-  private static boolean isMarketConditionRecovery(String sourceId) {
-    return sourceId.endsWith(".recovery");
-  }
-
-  private static String baseMarketConditionSource(String recoverySourceId) {
-    return recoverySourceId.substring(0, recoverySourceId.length() - ".recovery".length());
-  }
-
-  private static String recoverySourceId(String sourceId) {
-    return sourceId + ".recovery";
-  }
-
-  private static org.sectorbourse.contracts.participant.PublicMarketSignalV1 recoverySignal(
-      org.sectorbourse.contracts.participant.PublicMarketSignalV1 previous, long dayId) {
-    long pressure = previous.pressureDeltaBps().minorUnits();
-    long inversePressure =
-        Math.max(-RateBps.MAX_MINOR_UNITS, Math.min(RateBps.MAX_MINOR_UNITS, -pressure));
-    return org.sectorbourse.contracts.participant.PublicMarketSignalV1.create(
-        previous.schemaVersion(),
-        previous.canonicalEncodingVersion(),
-        org.sectorbourse.contracts.participant.PublicMarketSignalKindV1.MARKET_RECOVERY,
-        recoverySourceId(previous.sourceId()),
-        dayId,
-        previous.marketId(),
-        previous.factionId(),
-        previous.relatedCommodityId(),
-        previous.attentionDeltaPpm(),
-        RateBps.ofMinorUnits(inversePressure),
-        RatePpm.ofUnitInterval(0L),
-        RatePpm.ofUnitInterval(0L),
-        previous.sourceWeightPpm(),
-        5);
   }
 
   /** 下一市场日的原始观察计划和仅用于后续参与者规划的上下文。 */

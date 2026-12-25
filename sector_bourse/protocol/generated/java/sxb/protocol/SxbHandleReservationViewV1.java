@@ -47,21 +47,23 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
   public long reservedQuantityUnits() { int o = __offset(16); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long referencePriceRaw() { int o = __offset(18); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long marginAmountMinorUnits() { int o = __offset(20); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long feeBufferMinorUnits() { int o = __offset(22); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long impactBufferMinorUnits() { int o = __offset(24); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long cashBufferMinorUnits() { int o = __offset(26); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long marginLeverageHalfUnits() { int o = __offset(28); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public String riskPolicyId() { int o = __offset(30); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer riskPolicyIdAsByteBuffer() { return __vector_as_bytebuffer(30, 1); }
-  public ByteBuffer riskPolicyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 30, 1); }
-  public String riskPolicyHash() { int o = __offset(32); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer riskPolicyHashAsByteBuffer() { return __vector_as_bytebuffer(32, 1); }
-  public ByteBuffer riskPolicyHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 32, 1); }
-  public long reservationVersion() { int o = __offset(34); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long createdMoment() { int o = __offset(36); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public String state() { int o = __offset(38); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer stateAsByteBuffer() { return __vector_as_bytebuffer(38, 1); }
-  public ByteBuffer stateInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 38, 1); }
+  public long marginCapacityAmountMinorUnits() { int o = __offset(22); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long feeBufferMinorUnits() { int o = __offset(24); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long impactBufferMinorUnits() { int o = __offset(26); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long cashBufferMinorUnits() { int o = __offset(28); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long totalCashReservationMinorUnits() { int o = __offset(30); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long marginLeverageHalfUnits() { int o = __offset(32); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String riskPolicyId() { int o = __offset(34); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer riskPolicyIdAsByteBuffer() { return __vector_as_bytebuffer(34, 1); }
+  public ByteBuffer riskPolicyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 34, 1); }
+  public String riskPolicyHash() { int o = __offset(36); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer riskPolicyHashAsByteBuffer() { return __vector_as_bytebuffer(36, 1); }
+  public ByteBuffer riskPolicyHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 36, 1); }
+  public long reservationVersion() { int o = __offset(38); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long createdMoment() { int o = __offset(40); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String state() { int o = __offset(42); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer stateAsByteBuffer() { return __vector_as_bytebuffer(42, 1); }
+  public ByteBuffer stateInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 42, 1); }
 
   public static int createSxbHandleReservationViewV1(FlatBufferBuilder builder,
       int reservationIdOffset,
@@ -73,22 +75,26 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
       long reservedQuantityUnits,
       long referencePriceRaw,
       long marginAmountMinorUnits,
+      long marginCapacityAmountMinorUnits,
       long feeBufferMinorUnits,
       long impactBufferMinorUnits,
       long cashBufferMinorUnits,
+      long totalCashReservationMinorUnits,
       long marginLeverageHalfUnits,
       int riskPolicyIdOffset,
       int riskPolicyHashOffset,
       long reservationVersion,
       long createdMoment,
       int stateOffset) {
-    builder.startTable(18);
+    builder.startTable(20);
     SxbHandleReservationViewV1.addCreatedMoment(builder, createdMoment);
     SxbHandleReservationViewV1.addReservationVersion(builder, reservationVersion);
     SxbHandleReservationViewV1.addMarginLeverageHalfUnits(builder, marginLeverageHalfUnits);
+    SxbHandleReservationViewV1.addTotalCashReservationMinorUnits(builder, totalCashReservationMinorUnits);
     SxbHandleReservationViewV1.addCashBufferMinorUnits(builder, cashBufferMinorUnits);
     SxbHandleReservationViewV1.addImpactBufferMinorUnits(builder, impactBufferMinorUnits);
     SxbHandleReservationViewV1.addFeeBufferMinorUnits(builder, feeBufferMinorUnits);
+    SxbHandleReservationViewV1.addMarginCapacityAmountMinorUnits(builder, marginCapacityAmountMinorUnits);
     SxbHandleReservationViewV1.addMarginAmountMinorUnits(builder, marginAmountMinorUnits);
     SxbHandleReservationViewV1.addReferencePriceRaw(builder, referencePriceRaw);
     SxbHandleReservationViewV1.addReservedQuantityUnits(builder, reservedQuantityUnits);
@@ -104,7 +110,7 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
     return SxbHandleReservationViewV1.endSxbHandleReservationViewV1(builder);
   }
 
-  public static void startSxbHandleReservationViewV1(FlatBufferBuilder builder) { builder.startTable(18); }
+  public static void startSxbHandleReservationViewV1(FlatBufferBuilder builder) { builder.startTable(20); }
   public static void addReservationId(FlatBufferBuilder builder, int reservationIdOffset) { builder.addOffset(0, reservationIdOffset, 0); }
   public static void addAccountId(FlatBufferBuilder builder, int accountIdOffset) { builder.addOffset(1, accountIdOffset, 0); }
   public static void addGenerationId(FlatBufferBuilder builder, int generationIdOffset) { builder.addOffset(2, generationIdOffset, 0); }
@@ -114,15 +120,17 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
   public static void addReservedQuantityUnits(FlatBufferBuilder builder, long reservedQuantityUnits) { builder.addLong(6, reservedQuantityUnits, 0L); }
   public static void addReferencePriceRaw(FlatBufferBuilder builder, long referencePriceRaw) { builder.addLong(7, referencePriceRaw, 0L); }
   public static void addMarginAmountMinorUnits(FlatBufferBuilder builder, long marginAmountMinorUnits) { builder.addLong(8, marginAmountMinorUnits, 0L); }
-  public static void addFeeBufferMinorUnits(FlatBufferBuilder builder, long feeBufferMinorUnits) { builder.addLong(9, feeBufferMinorUnits, 0L); }
-  public static void addImpactBufferMinorUnits(FlatBufferBuilder builder, long impactBufferMinorUnits) { builder.addLong(10, impactBufferMinorUnits, 0L); }
-  public static void addCashBufferMinorUnits(FlatBufferBuilder builder, long cashBufferMinorUnits) { builder.addLong(11, cashBufferMinorUnits, 0L); }
-  public static void addMarginLeverageHalfUnits(FlatBufferBuilder builder, long marginLeverageHalfUnits) { builder.addLong(12, marginLeverageHalfUnits, 0L); }
-  public static void addRiskPolicyId(FlatBufferBuilder builder, int riskPolicyIdOffset) { builder.addOffset(13, riskPolicyIdOffset, 0); }
-  public static void addRiskPolicyHash(FlatBufferBuilder builder, int riskPolicyHashOffset) { builder.addOffset(14, riskPolicyHashOffset, 0); }
-  public static void addReservationVersion(FlatBufferBuilder builder, long reservationVersion) { builder.addLong(15, reservationVersion, 0L); }
-  public static void addCreatedMoment(FlatBufferBuilder builder, long createdMoment) { builder.addLong(16, createdMoment, 0L); }
-  public static void addState(FlatBufferBuilder builder, int stateOffset) { builder.addOffset(17, stateOffset, 0); }
+  public static void addMarginCapacityAmountMinorUnits(FlatBufferBuilder builder, long marginCapacityAmountMinorUnits) { builder.addLong(9, marginCapacityAmountMinorUnits, 0L); }
+  public static void addFeeBufferMinorUnits(FlatBufferBuilder builder, long feeBufferMinorUnits) { builder.addLong(10, feeBufferMinorUnits, 0L); }
+  public static void addImpactBufferMinorUnits(FlatBufferBuilder builder, long impactBufferMinorUnits) { builder.addLong(11, impactBufferMinorUnits, 0L); }
+  public static void addCashBufferMinorUnits(FlatBufferBuilder builder, long cashBufferMinorUnits) { builder.addLong(12, cashBufferMinorUnits, 0L); }
+  public static void addTotalCashReservationMinorUnits(FlatBufferBuilder builder, long totalCashReservationMinorUnits) { builder.addLong(13, totalCashReservationMinorUnits, 0L); }
+  public static void addMarginLeverageHalfUnits(FlatBufferBuilder builder, long marginLeverageHalfUnits) { builder.addLong(14, marginLeverageHalfUnits, 0L); }
+  public static void addRiskPolicyId(FlatBufferBuilder builder, int riskPolicyIdOffset) { builder.addOffset(15, riskPolicyIdOffset, 0); }
+  public static void addRiskPolicyHash(FlatBufferBuilder builder, int riskPolicyHashOffset) { builder.addOffset(16, riskPolicyHashOffset, 0); }
+  public static void addReservationVersion(FlatBufferBuilder builder, long reservationVersion) { builder.addLong(17, reservationVersion, 0L); }
+  public static void addCreatedMoment(FlatBufferBuilder builder, long createdMoment) { builder.addLong(18, createdMoment, 0L); }
+  public static void addState(FlatBufferBuilder builder, int stateOffset) { builder.addOffset(19, stateOffset, 0); }
   public static int endSxbHandleReservationViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -158,12 +166,16 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
     _o.setReferencePriceRaw(_oReferencePriceRaw);
     long _oMarginAmountMinorUnits = marginAmountMinorUnits();
     _o.setMarginAmountMinorUnits(_oMarginAmountMinorUnits);
+    long _oMarginCapacityAmountMinorUnits = marginCapacityAmountMinorUnits();
+    _o.setMarginCapacityAmountMinorUnits(_oMarginCapacityAmountMinorUnits);
     long _oFeeBufferMinorUnits = feeBufferMinorUnits();
     _o.setFeeBufferMinorUnits(_oFeeBufferMinorUnits);
     long _oImpactBufferMinorUnits = impactBufferMinorUnits();
     _o.setImpactBufferMinorUnits(_oImpactBufferMinorUnits);
     long _oCashBufferMinorUnits = cashBufferMinorUnits();
     _o.setCashBufferMinorUnits(_oCashBufferMinorUnits);
+    long _oTotalCashReservationMinorUnits = totalCashReservationMinorUnits();
+    _o.setTotalCashReservationMinorUnits(_oTotalCashReservationMinorUnits);
     long _oMarginLeverageHalfUnits = marginLeverageHalfUnits();
     _o.setMarginLeverageHalfUnits(_oMarginLeverageHalfUnits);
     String _oRiskPolicyId = riskPolicyId();
@@ -199,9 +211,11 @@ public final class SxbHandleReservationViewV1 extends com.google.flatbuffers.Tab
       _o.getReservedQuantityUnits(),
       _o.getReferencePriceRaw(),
       _o.getMarginAmountMinorUnits(),
+      _o.getMarginCapacityAmountMinorUnits(),
       _o.getFeeBufferMinorUnits(),
       _o.getImpactBufferMinorUnits(),
       _o.getCashBufferMinorUnits(),
+      _o.getTotalCashReservationMinorUnits(),
       _o.getMarginLeverageHalfUnits(),
       _riskPolicyId,
       _riskPolicyHash,

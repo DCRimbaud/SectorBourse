@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -19,6 +20,7 @@ import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbOp127ResolveWalletCreditLimitResultV1T;
 import sxb.protocol.SxbOp128EvaluateWalletCreditLimitResultV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 import sxb.protocol.SxbWalletCreditLimitPolicyEvaluateRequestV1T;
 import sxb.protocol.SxbWalletCreditLimitPolicyResolveRequestV1T;
 
@@ -35,7 +37,8 @@ class StarsectorWalletCreditLimitPolicyProjectionV1Test {
             },
             request -> {
               throw new AssertionError("unexpected evaluate call");
-            });
+            },
+            normalizer(true, false));
     WalletCreditLimitPolicyV1 policy =
         projection.resolve(
             "{\"wallet\":{\""
@@ -62,7 +65,8 @@ class StarsectorWalletCreditLimitPolicyProjectionV1Test {
             },
             request -> {
               throw new AssertionError("unexpected evaluate call");
-            });
+            },
+            normalizer(false, false));
 
     WalletCreditLimitPolicyV1 policy =
         projection.resolve(
@@ -159,5 +163,17 @@ class StarsectorWalletCreditLimitPolicyProjectionV1Test {
     result.setAllowed(allowed);
     return GeneratedLiveOperationBindingsV1.response(
         LiveOperation.EVALUATE_WALLET_CREDIT_LIMIT, LiveStatus.EVALUATED, null, result);
+  }
+
+  private static LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer(
+      boolean present, boolean value) {
+    SxbOp157NormalizeMergedSettingsJsonResultV1T result =
+        new SxbOp157NormalizeMergedSettingsJsonResultV1T();
+    result.setSchemaVersion(1L);
+    result.setStatus("NORMALIZED");
+    result.setSettings(new sxb.protocol.SxbMergedPlayerSettingsInputV1T());
+    result.setHasWalletExtendCreditLimit(present);
+    result.setWalletExtendCreditLimit(value);
+    return mergedSettings -> result;
   }
 }

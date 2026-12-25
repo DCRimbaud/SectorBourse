@@ -44,12 +44,9 @@ public final class CompanyDisplayNameOverridesV1 {
     Objects.requireNonNull(source, label);
     Map<String, String> copied = new LinkedHashMap<String, String>();
     for (Map.Entry<String, String> entry : source.entrySet()) {
-      String key = Objects.requireNonNull(entry.getKey(), label + " key");
-      String value = Objects.requireNonNull(entry.getValue(), label + " value");
-      if (key.isEmpty() || value.isEmpty()) {
-        throw new IllegalArgumentException(label + " entries must be non-empty");
-      }
-      copied.put(key, value);
+      copied.put(
+          Objects.requireNonNull(entry.getKey(), label + " key"),
+          Objects.requireNonNull(entry.getValue(), label + " value"));
     }
     return Collections.unmodifiableMap(copied);
   }

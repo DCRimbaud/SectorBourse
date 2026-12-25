@@ -1,19 +1,20 @@
-// 公司生命周期状态：聚合市场存在性、观察质量、历史成熟度、上市状态和退市审查证据。
-// 跨字段规则覆盖计数器、覆盖率、缺失市场、阻塞项、策略哈希和状态哈希；缺失数据不得当作零值。
-// 权威映射：fromAuthoritativeFields 保留 Rust wire 的列表顺序、集合顺序和显式 stateHash，不重排或重算。
-// 最近修改：2026-12-21。
+// 公司生命周期状态不可变 DTO。
+// 跨字段规则、列表顺序、阻塞项与 stateHash 由 Rust ABI155 单源校验和计算，Java 只映射权威字段。
 package org.sectorbourse.contracts.company;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /**
  * 不可变的公司生命周期状态，包含五个独立维度。
@@ -21,9 +22,6 @@ import org.sectorbourse.contracts.market.RatePpm;
  * <p>该对象还携带确定性计数器、覆盖证据、阻塞项和上市 资格证据。它不包含玩家发行、股份、索赔、股息、债务或 游戏/UI 对象。
  */
 public final class CompanyLifecycleStateV1 {
-  private static final Comparator<CompanyMarketObservationV1> MARKET_OBSERVATION_ORDER =
-      Comparator.comparing(CompanyMarketObservationV1::marketId);
-
   private final CompanyIdentityV1 identity;
   private final MarketExistence marketExistence;
   private final ObservationQuality observationQuality;
@@ -82,7 +80,6 @@ public final class CompanyLifecycleStateV1 {
    * @param blockers 稳定的阻塞原因
    * @param policyHash 生命周期策略哈希
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果计数器、哈希、金额或集合不变量无效
    */
   public CompanyLifecycleStateV1(
       CompanyIdentityV1 identity,
@@ -111,104 +108,67 @@ public final class CompanyLifecycleStateV1 {
       Set<String> missingMarketIds,
       Set<CompanyLifecycleBlockerV1> blockers,
       String policyHash) {
-    this.identity = Objects.requireNonNull(identity, "identity");
-    this.marketExistence = Objects.requireNonNull(marketExistence, "marketExistence");
-    this.observationQuality = Objects.requireNonNull(observationQuality, "observationQuality");
-    this.historyMaturity = Objects.requireNonNull(historyMaturity, "historyMaturity");
-    this.ownershipReview = Objects.requireNonNull(ownershipReview, "ownershipReview");
-    this.instrumentLifecycle = Objects.requireNonNull(instrumentLifecycle, "instrumentLifecycle");
-    CompanyContractText.requireNonNegative(lifecycleVersion, "lifecycleVersion");
-    CompanyContractText.requireNonNegative(validObservationWindows, "validObservationWindows");
-    CompanyContractText.requireNonNegative(
-        consecutiveCompletePresentScans, "consecutiveCompletePresentScans");
-    CompanyContractText.requireNonNegative(
-        consecutiveCompleteMissingScans, "consecutiveCompleteMissingScans");
-    CompanyContractText.requireNonNegative(consecutiveRebirthScans, "consecutiveRebirthScans");
-    CompanyContractText.requireNonNegative(
-        consecutiveOwnershipStableScans, "consecutiveOwnershipStableScans");
-    CompanyContractText.requireNonNegative(
-        consecutiveBelowDelistScans, "consecutiveBelowDelistScans");
-    if (lastValidObservationGameDay < -1L) {
-      throw new IllegalArgumentException("lastValidObservationGameDay must be at least -1");
-    }
-    CompanyContractText.requireNonNegative(economicFlowProxy, "economicFlowProxy");
-    CompanyContractText.requireNonNegative(assetProxy, "assetProxy");
-    this.listed = listed;
-    this.lifecycleVersion = lifecycleVersion;
-    this.validObservationWindows = validObservationWindows;
-    this.consecutiveCompletePresentScans = consecutiveCompletePresentScans;
-    this.consecutiveCompleteMissingScans = consecutiveCompleteMissingScans;
-    this.consecutiveRebirthScans = consecutiveRebirthScans;
-    this.consecutiveOwnershipStableScans = consecutiveOwnershipStableScans;
-    this.consecutiveBelowDelistScans = consecutiveBelowDelistScans;
-    this.lastValidObservationGameDay = lastValidObservationGameDay;
-    this.lastSourceObservationHash =
-        Objects.requireNonNull(lastSourceObservationHash, "lastSourceObservationHash");
-    this.ownershipEvidenceHash =
-        CompanyContractText.requireSha256(ownershipEvidenceHash, "ownershipEvidenceHash");
-    if (lastSourceObservationHash.isPresent()) {
-      CompanyContractText.requireSha256(
-          lastSourceObservationHash.get(), "lastSourceObservationHash");
-    }
-    this.marketFingerprintSetHash =
-        CompanyContractText.requireSha256(marketFingerprintSetHash, "marketFingerprintSetHash");
-    this.coverage = Objects.requireNonNull(coverage, "coverage");
-    this.economicFlowProxy = economicFlowProxy;
-    this.assetProxy = assetProxy;
-    Objects.requireNonNull(coveredMarketIds, "coveredMarketIds");
-    if (coveredMarketIds.isEmpty()) {
-      throw new IllegalArgumentException("company lifecycle state requires covered markets");
-    }
-    Set<String> orderedMarkets = new TreeSet<String>();
-    for (String marketId : coveredMarketIds) {
-      orderedMarkets.add(CompanyContractText.requireIdentifier(marketId, "marketId", 128));
-    }
-    this.coveredMarketIds = Collections.unmodifiableList(new ArrayList<String>(orderedMarkets));
-    Objects.requireNonNull(marketObservations, "marketObservations");
-    List<CompanyMarketObservationV1> orderedObservations =
-        new ArrayList<CompanyMarketObservationV1>(marketObservations.size());
-    Set<String> observedMarketIds = new TreeSet<String>();
-    for (CompanyMarketObservationV1 observation : marketObservations) {
-      CompanyMarketObservationV1 checked = Objects.requireNonNull(observation, "marketObservation");
-      if (!observedMarketIds.add(checked.marketId())) {
-        throw new IllegalArgumentException("company lifecycle state has duplicate market evidence");
-      }
-      orderedObservations.add(checked);
-    }
-    Collections.sort(orderedObservations, MARKET_OBSERVATION_ORDER);
-    if (!observedMarketIds.equals(orderedMarkets)) {
-      throw new IllegalArgumentException(
-          "company lifecycle covered markets must match market observations");
-    }
-    this.marketObservations = Collections.unmodifiableList(orderedObservations);
-    Objects.requireNonNull(missingMarketIds, "missingMarketIds");
-    Set<String> orderedMissingMarkets = new TreeSet<String>();
-    for (String marketId : missingMarketIds) {
-      orderedMissingMarkets.add(
-          CompanyContractText.requireIdentifier(marketId, "missingMarketId", 128));
-    }
-    if (!orderedMarkets.containsAll(orderedMissingMarkets)) {
-      throw new IllegalArgumentException("missing market evidence must be covered");
-    }
-    this.missingMarketIds = Collections.unmodifiableSet(orderedMissingMarkets);
-    Objects.requireNonNull(blockers, "blockers");
-    List<CompanyLifecycleBlockerV1> orderedBlockers =
-        new ArrayList<CompanyLifecycleBlockerV1>(blockers);
-    Collections.sort(
-        orderedBlockers,
-        new Comparator<CompanyLifecycleBlockerV1>() {
-          @Override
-          public int compare(CompanyLifecycleBlockerV1 left, CompanyLifecycleBlockerV1 right) {
-            return left.name().compareTo(right.name());
-          }
-        });
-    this.blockers =
-        Collections.unmodifiableSet(new LinkedHashSet<CompanyLifecycleBlockerV1>(orderedBlockers));
-    if (listed && !this.blockers.isEmpty()) {
-      throw new IllegalArgumentException("listed company cannot carry lifecycle blockers");
-    }
-    this.policyHash = CompanyContractText.requireSha256(policyHash, "policyHash");
-    this.stateHash = CompanyCanonicalHash.stateHash(this);
+    this(
+        project(
+            candidate(
+                identity,
+                marketExistence,
+                observationQuality,
+                historyMaturity,
+                ownershipReview,
+                instrumentLifecycle,
+                listed,
+                lifecycleVersion,
+                validObservationWindows,
+                consecutiveCompletePresentScans,
+                consecutiveCompleteMissingScans,
+                consecutiveRebirthScans,
+                consecutiveOwnershipStableScans,
+                consecutiveBelowDelistScans,
+                lastValidObservationGameDay,
+                lastSourceObservationHash,
+                marketFingerprintSetHash,
+                ownershipEvidenceHash,
+                coverage,
+                economicFlowProxy,
+                assetProxy,
+                coveredMarketIds,
+                marketObservations,
+                missingMarketIds,
+                blockers,
+                policyHash)));
+  }
+
+  private CompanyLifecycleStateV1(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T source) {
+    this(
+        identityFromWire(source.getIdentity()),
+        MarketExistence.valueOf(source.getMarketExistence()),
+        ObservationQuality.valueOf(source.getObservationQuality()),
+        HistoryMaturity.valueOf(source.getHistoryMaturity()),
+        OwnershipReview.valueOf(source.getOwnershipReview()),
+        InstrumentLifecycle.valueOf(source.getInstrumentLifecycle()),
+        source.getListed(),
+        source.getLifecycleVersion(),
+        Math.toIntExact(source.getValidObservationWindows()),
+        Math.toIntExact(source.getConsecutiveCompletePresentScans()),
+        Math.toIntExact(source.getConsecutiveCompleteMissingScans()),
+        Math.toIntExact(source.getConsecutiveRebirthScans()),
+        Math.toIntExact(source.getConsecutiveOwnershipStableScans()),
+        Math.toIntExact(source.getConsecutiveBelowDelistScans()),
+        source.getLastValidObservationGameDay(),
+        Optional.ofNullable(source.getLastSourceObservationHash()),
+        source.getMarketFingerprintSetHash(),
+        source.getOwnershipEvidenceHash(),
+        RatePpm.fromAuthoritativePpm(source.getCoveragePpm()),
+        source.getEconomicFlowProxy(),
+        source.getAssetProxy(),
+        stringList(source.getCoveredMarketIds(), "coveredMarketIds"),
+        observationList(source.getMarketObservations()),
+        new LinkedHashSet<String>(stringList(source.getMissingMarketIds(), "missingMarketIds")),
+        blockerSet(source.getBlockers()),
+        source.getPolicyHash(),
+        source.getStateHash());
   }
 
   private CompanyLifecycleStateV1(
@@ -593,5 +553,261 @@ public final class CompanyLifecycleStateV1 {
   @Override
   public int hashCode() {
     return stateHash.hashCode();
+  }
+
+  static SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T encodeWire(
+      CompanyLifecycleStateV1 value) {
+    return candidate(
+        value.identity(),
+        value.marketExistence(),
+        value.observationQuality(),
+        value.historyMaturity(),
+        value.ownershipReview(),
+        value.instrumentLifecycle(),
+        value.listed(),
+        value.lifecycleVersion(),
+        value.validObservationWindows(),
+        value.consecutiveCompletePresentScans(),
+        value.consecutiveCompleteMissingScans(),
+        value.consecutiveRebirthScans(),
+        value.consecutiveOwnershipStableScans(),
+        value.consecutiveBelowDelistScans(),
+        value.lastValidObservationGameDay(),
+        value.lastSourceObservationHash(),
+        value.marketFingerprintSetHash(),
+        value.ownershipEvidenceHash(),
+        value.coverage(),
+        value.economicFlowProxy(),
+        value.assetProxy(),
+        value.coveredMarketIds(),
+        value.marketObservations(),
+        value.missingMarketIds(),
+        value.blockers(),
+        value.policyHash());
+  }
+
+  static CompanyLifecycleStateV1 fromWire(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T source) {
+    return new CompanyLifecycleStateV1(source);
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T candidate(
+      CompanyIdentityV1 identity,
+      MarketExistence marketExistence,
+      ObservationQuality observationQuality,
+      HistoryMaturity historyMaturity,
+      OwnershipReview ownershipReview,
+      InstrumentLifecycle instrumentLifecycle,
+      boolean listed,
+      long lifecycleVersion,
+      int validObservationWindows,
+      int consecutiveCompletePresentScans,
+      int consecutiveCompleteMissingScans,
+      int consecutiveRebirthScans,
+      int consecutiveOwnershipStableScans,
+      int consecutiveBelowDelistScans,
+      long lastValidObservationGameDay,
+      Optional<String> lastSourceObservationHash,
+      String marketFingerprintSetHash,
+      String ownershipEvidenceHash,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      List<String> coveredMarketIds,
+      List<CompanyMarketObservationV1> marketObservations,
+      Set<String> missingMarketIds,
+      Set<CompanyLifecycleBlockerV1> blockers,
+      String policyHash) {
+    SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T();
+    target.setIdentity(encodeIdentity(identity));
+    target.setMarketExistence(marketExistence.name());
+    target.setObservationQuality(observationQuality.name());
+    target.setHistoryMaturity(historyMaturity.name());
+    target.setOwnershipReview(ownershipReview.name());
+    target.setInstrumentLifecycle(instrumentLifecycle.name());
+    target.setListed(listed);
+    target.setLifecycleVersion(lifecycleVersion);
+    target.setValidObservationWindows(validObservationWindows);
+    target.setConsecutiveCompletePresentScans(consecutiveCompletePresentScans);
+    target.setConsecutiveCompleteMissingScans(consecutiveCompleteMissingScans);
+    target.setConsecutiveRebirthScans(consecutiveRebirthScans);
+    target.setConsecutiveOwnershipStableScans(consecutiveOwnershipStableScans);
+    target.setConsecutiveBelowDelistScans(consecutiveBelowDelistScans);
+    target.setLastValidObservationGameDay(lastValidObservationGameDay);
+    target.setLastSourceObservationHash(
+        Objects.requireNonNull(lastSourceObservationHash, "lastSourceObservationHash")
+            .orElse(null));
+    target.setMarketFingerprintSetHash(
+        Objects.requireNonNull(marketFingerprintSetHash, "marketFingerprintSetHash"));
+    target.setOwnershipEvidenceHash(
+        Objects.requireNonNull(ownershipEvidenceHash, "ownershipEvidenceHash"));
+    target.setCoveragePpm(Objects.requireNonNull(coverage, "coverage").ppm());
+    target.setEconomicFlowProxy(economicFlowProxy);
+    target.setAssetProxy(assetProxy);
+    target.setCoveredMarketIds(
+        Objects.requireNonNull(coveredMarketIds, "coveredMarketIds").toArray(new String[0]));
+    SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T[] encodedObservations =
+        new SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T
+            [marketObservations.size()];
+    for (int index = 0; index < encodedObservations.length; index++) {
+      encodedObservations[index] =
+          encodeObservation(
+              Objects.requireNonNull(marketObservations.get(index), "marketObservation"));
+    }
+    target.setMarketObservations(encodedObservations);
+    target.setMissingMarketIds(
+        Objects.requireNonNull(missingMarketIds, "missingMarketIds").toArray(new String[0]));
+    CompanyLifecycleBlockerV1[] encodedBlockers =
+        Objects.requireNonNull(blockers, "blockers").toArray(new CompanyLifecycleBlockerV1[0]);
+    String[] blockerNames = new String[encodedBlockers.length];
+    for (int index = 0; index < encodedBlockers.length; index++) {
+      blockerNames[index] = encodedBlockers[index].name();
+    }
+    target.setBlockers(blockerNames);
+    target.setPolicyHash(Objects.requireNonNull(policyHash, "policyHash"));
+    return target;
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T project(
+      SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        CompanyEconomyEquityContractProtocolV1.request("COMPANY_LIFECYCLE_STATE");
+    request.setCompanyLifecycleState(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getLifecycleState() == null) {
+      throw new IllegalStateException("company lifecycle state projection is missing");
+    }
+    return result.getLifecycleState();
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T encodeIdentity(
+      CompanyIdentityV1 identity) {
+    SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T();
+    target.setCompanyId(identity.companyId());
+    target.setAggregationKind(identity.aggregationKind().name());
+    target.setFactionId(identity.factionId());
+    target.setNormalizedSector(identity.normalizedSector());
+    target.setIndependentMarketId(identity.independentMarketId().orElse(null));
+    target.setGeneration(identity.generation());
+    target.setDisplayNameKey(identity.displayNameKey());
+    identity
+        .catalogOrigin()
+        .ifPresent(
+            origin -> {
+              sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogOriginV1T wire =
+                  new sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogOriginV1T();
+              wire.setSourceModId(origin.sourceModId());
+              wire.setFactionId(origin.factionId());
+              wire.setCategoryId(origin.categoryId());
+              wire.setProfileId(origin.profileId());
+              target.setCatalogOrigin(wire);
+            });
+    return target;
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T
+      encodeObservation(CompanyMarketObservationV1 source) {
+    SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T();
+    target.setMarketId(source.marketId());
+    target.setMarketInstanceId(source.marketInstanceId());
+    target.setMarketFingerprintHash(source.marketFingerprintHash());
+    target.setOwnerFactionId(source.ownerFactionId().orElse(null));
+    target.setOwnership(source.ownership().name());
+    target.setVisibility(source.visibility().name());
+    target.setNormalizedSector(source.normalizedSector());
+    target.setSectorClassified(source.sectorClassified());
+    target.setCoveragePpm(source.coverage().ppm());
+    target.setEconomicFlowProxy(source.economicFlowProxy());
+    target.setAssetProxy(source.assetProxy());
+    target.setReadable(source.readable());
+    target.setActiveEconomy(source.activeEconomy());
+    target.setMarketGeneration(source.marketGeneration());
+    target.setReplacementEvidence(source.replacementEvidence());
+    return target;
+  }
+
+  private static CompanyIdentityV1 identityFromWire(
+      SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T source) {
+    if (source == null) {
+      throw new IllegalStateException("company lifecycle state identity is missing");
+    }
+    sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogOriginV1T origin =
+        source.getCatalogOrigin();
+    Optional<CompanyCatalogOriginV1> catalogOrigin =
+        origin == null
+            ? Optional.<CompanyCatalogOriginV1>empty()
+            : Optional.of(
+                CompanyCatalogOriginV1.fromAuthoritativeFields(
+                    origin.getSourceModId(),
+                    origin.getFactionId(),
+                    origin.getCategoryId(),
+                    origin.getProfileId()));
+    return CompanyIdentityV1.fromAuthoritativeFields(
+        source.getCompanyId(),
+        CompanyAggregationKindV1.valueOf(source.getAggregationKind()),
+        source.getFactionId(),
+        source.getNormalizedSector(),
+        Optional.ofNullable(source.getIndependentMarketId()),
+        source.getGeneration(),
+        source.getDisplayNameKey(),
+        catalogOrigin);
+  }
+
+  private static List<CompanyMarketObservationV1> observationList(
+      SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T[] source) {
+    if (source == null) {
+      throw new IllegalStateException("marketObservations is missing");
+    }
+    List<CompanyMarketObservationV1> output =
+        new ArrayList<CompanyMarketObservationV1>(source.length);
+    for (SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T item : source) {
+      if (item == null) {
+        throw new IllegalStateException("marketObservation is missing");
+      }
+      output.add(
+          CompanyMarketObservationV1.fromAuthoritativeFields(
+              item.getMarketId(),
+              item.getMarketInstanceId(),
+              item.getMarketFingerprintHash(),
+              Optional.ofNullable(item.getOwnerFactionId()),
+              CompanyMarketOwnership.valueOf(item.getOwnership()),
+              CompanyMarketVisibility.valueOf(item.getVisibility()),
+              item.getNormalizedSector(),
+              item.getSectorClassified(),
+              RatePpm.fromAuthoritativePpm(item.getCoveragePpm()),
+              item.getEconomicFlowProxy(),
+              item.getAssetProxy(),
+              item.getReadable(),
+              item.getActiveEconomy(),
+              item.getMarketGeneration(),
+              item.getReplacementEvidence()));
+    }
+    return output;
+  }
+
+  private static List<String> stringList(String[] source, String label) {
+    if (source == null) {
+      throw new IllegalStateException(label + " is missing");
+    }
+    List<String> output = new ArrayList<String>(source.length);
+    for (String value : source) {
+      output.add(Objects.requireNonNull(value, label + " item"));
+    }
+    return output;
+  }
+
+  private static Set<CompanyLifecycleBlockerV1> blockerSet(String[] source) {
+    if (source == null) {
+      throw new IllegalStateException("blockers is missing");
+    }
+    Set<CompanyLifecycleBlockerV1> output = new LinkedHashSet<CompanyLifecycleBlockerV1>();
+    for (String value : source) {
+      output.add(CompanyLifecycleBlockerV1.valueOf(value));
+    }
+    return output;
   }
 }

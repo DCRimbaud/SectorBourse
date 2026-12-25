@@ -5,7 +5,6 @@
 package org.sectorbourse.contracts.company;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -61,15 +60,12 @@ class CompanyDisplayNameOverridesV1Test {
   }
 
   @Test
-  void copiesCanonicalMapsAndRejectsEmptyEntries() {
+  void copiesCanonicalMapsWithoutMutatingSource() {
     Map<String, String> source = map("company.a", "蓝海一号");
     CompanyDisplayNameOverridesV1 overrides =
         CompanyDisplayNameOverridesV1.ofCanonicalMaps(source, map());
     source.put("company.a", "被外部改写");
     assertEquals("蓝海一号", overrides.resolve("company.a", "zh-Hans", "fallback"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> CompanyDisplayNameOverridesV1.ofCanonicalMaps(map("company.a", ""), map()));
   }
 
   private static Map<String, String> map(String... entries) {

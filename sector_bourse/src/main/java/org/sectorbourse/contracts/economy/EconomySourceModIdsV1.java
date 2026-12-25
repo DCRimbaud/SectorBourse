@@ -1,5 +1,5 @@
-// 一次经济读取中观察到的源模组标识符集合的规范化值对象。
-// 不变量：内部列表按字典序排序、去重、不可变，剔除 null、空白及 unknown 值。
+// 一次经济读取中观察到的源模组标识符不可变 DTO。
+// 空白与 unknown 过滤、去重、字典序排序由 Rust ABI155 单源完成；Java 只映射结果。
 
 package org.sectorbourse.contracts.economy;
 
@@ -8,10 +8,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 在一次经济读取中观察到的稳定源模组标识符。 */
 public final class EconomySourceModIdsV1 {
@@ -32,19 +32,30 @@ public final class EconomySourceModIdsV1 {
    */
   public static EconomySourceModIdsV1 of(Collection<String> sourceModIds) {
     Objects.requireNonNull(sourceModIds, "sourceModIds");
-    Set<String> normalized = new TreeSet<String>();
+    List<String> values = new ArrayList<String>();
     for (String value : sourceModIds) {
-      if (value == null) {
-        continue;
+      if (value != null) {
+        values.add(value);
       }
-      String trimmed = value.trim();
-      if (trimmed.isEmpty() || UNKNOWN.equals(trimmed.toLowerCase(Locale.ROOT))) {
-        continue;
-      }
-      normalized.add(trimmed);
     }
-    return new EconomySourceModIdsV1(
-        Collections.unmodifiableList(new ArrayList<String>(normalized)));
+    SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T payload =
+        new SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T();
+    payload.setSourceModIds(values.toArray(new String[0]));
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "ECONOMY_SOURCE_MOD_IDS");
+    request.setEconomySourceModIds(payload);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    String[] projected = result.getSourceModIds();
+    if (projected == null) {
+      throw new IllegalStateException("economy source mod ids projection is missing");
+    }
+    List<String> canonical = new ArrayList<String>(projected.length);
+    for (String value : projected) {
+      canonical.add(Objects.requireNonNull(value, "sourceModId"));
+    }
+    return new EconomySourceModIdsV1(Collections.unmodifiableList(canonical));
   }
 
   /**

@@ -27,6 +27,7 @@ public class SxbParticipantMarketBootstrapEventViewV1T {
   private long pressureDeltaBps;
   private long factionActivationPpm;
   private long liquidityReductionPpm;
+  private String inputHash;
 
   public String getEventId() { return eventId; }
 
@@ -60,6 +61,10 @@ public class SxbParticipantMarketBootstrapEventViewV1T {
 
   public void setLiquidityReductionPpm(long liquidityReductionPpm) { this.liquidityReductionPpm = liquidityReductionPpm; }
 
+  public String getInputHash() { return inputHash; }
+
+  public void setInputHash(String inputHash) { this.inputHash = inputHash; }
+
 
   public SxbParticipantMarketBootstrapEventViewV1T() {
     this.eventId = null;
@@ -70,5 +75,6 @@ public class SxbParticipantMarketBootstrapEventViewV1T {
     this.pressureDeltaBps = 0L;
     this.factionActivationPpm = 0L;
     this.liquidityReductionPpm = 0L;
+    this.inputHash = null;
   }
 }

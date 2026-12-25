@@ -1,9 +1,6 @@
 /*
- * 职责：保存一家公司候选的稳定身份、双语名称、势力、商品类别和预留 Ticker。
- * 输入/输出：规范化字符串输出不可变目录条目；displayName 按语言选择中文或英文名称。
- * 边界：目录条目只描述配置，不证明公司已在当前存档成立、上市或拥有市场。
- * 失败语义：空字段、非法 Ticker 或缺失稳定编号直接拒绝构造。
- * 最近修改：2026-12-13。
+ * 职责：保存 Rust 已校验的公司目录条目不可变 DTO，并提供简单语言回退显示。
+ * 边界：目录字段校验、规范化、重复检测和策略约束由 Rust ABI155/目录投影完成。
  */
 package org.sectorbourse.contracts.company;
 
@@ -28,7 +25,7 @@ public final class CompanyCatalogEntryV1 {
   private final String runtimeState;
   private final String displayNameOverride;
 
-  /** 创建并校验一条公司目录记录。 */
+  /** 创建目录条目 DTO；原始输入在 Rust ABI155 中校验与规范化。 */
   public CompanyCatalogEntryV1(
       String companyId,
       String profileId,
@@ -66,20 +63,16 @@ public final class CompanyCatalogEntryV1 {
       String catalogSource,
       String runtimeState,
       String displayNameOverride) {
-    this.companyId = required(companyId, "companyId", 192);
-    this.profileId = required(profileId, "profileId", 192);
-    this.sourceModId = required(sourceModId, "sourceModId", 128);
-    this.factionId = required(factionId, "factionId", 128);
-    this.categoryId = required(categoryId, "categoryId", 64);
-    this.chineseName = requiredName(chineseName, "chineseName", MAX_CHINESE_NAME_CODE_POINTS);
-    this.englishName = requiredName(englishName, "englishName", MAX_ENGLISH_NAME_CODE_POINTS);
-    this.ticker = required(ticker, "ticker", 5);
-    if (!ticker.matches("[A-Z0-9]{2,5}")) {
-      throw new IllegalArgumentException(
-          "ticker must contain 2 to 5 uppercase ASCII letters or digits");
-    }
-    this.catalogSource = required(catalogSource, "catalogSource", 64);
-    this.runtimeState = required(runtimeState, "runtimeState", 64);
+    this.companyId = Objects.requireNonNull(companyId, "companyId");
+    this.profileId = Objects.requireNonNull(profileId, "profileId");
+    this.sourceModId = Objects.requireNonNull(sourceModId, "sourceModId");
+    this.factionId = Objects.requireNonNull(factionId, "factionId");
+    this.categoryId = Objects.requireNonNull(categoryId, "categoryId");
+    this.chineseName = Objects.requireNonNull(chineseName, "chineseName");
+    this.englishName = Objects.requireNonNull(englishName, "englishName");
+    this.ticker = Objects.requireNonNull(ticker, "ticker");
+    this.catalogSource = Objects.requireNonNull(catalogSource, "catalogSource");
+    this.runtimeState = Objects.requireNonNull(runtimeState, "runtimeState");
     this.displayNameOverride = displayNameOverride;
   }
 
@@ -123,12 +116,11 @@ public final class CompanyCatalogEntryV1 {
     return runtimeState;
   }
 
-  /** 返回仅覆盖玩家可见名称、不改写稳定公司身份的配置值。 */
   public Optional<String> displayNameOverride() {
     return Optional.ofNullable(displayNameOverride);
   }
 
-  /** 返回带玩家显示名覆盖的副本；空白输入恢复目录默认名。 */
+  /** 返回带显示名覆盖的 DTO；规范化由后续 ABI155 目录投影完成。 */
   public CompanyCatalogEntryV1 withDisplayNameOverride(String value) {
     if (value == null || value.trim().isEmpty()) {
       return displayNameOverride == null
@@ -146,25 +138,23 @@ public final class CompanyCatalogEntryV1 {
               runtimeState,
               null);
     }
-    String checked = requiredName(value, "displayNameOverride", MAX_ENGLISH_NAME_CODE_POINTS);
-    if (checked.equals(displayNameOverride)) {
-      return this;
-    }
-    return new CompanyCatalogEntryV1(
-        companyId,
-        profileId,
-        sourceModId,
-        factionId,
-        categoryId,
-        chineseName,
-        englishName,
-        ticker,
-        catalogSource,
-        runtimeState,
-        checked);
+    return value.equals(displayNameOverride)
+        ? this
+        : new CompanyCatalogEntryV1(
+            companyId,
+            profileId,
+            sourceModId,
+            factionId,
+            categoryId,
+            chineseName,
+            englishName,
+            ticker,
+            catalogSource,
+            runtimeState,
+            value);
   }
 
-  /** 返回当前语言的目录默认名称。 */
+  /** 返回当前语言的目录名称。 */
   public String displayName(String locale) {
     if (displayNameOverride != null) {
       return displayNameOverride;
@@ -172,34 +162,5 @@ public final class CompanyCatalogEntryV1 {
     return locale != null && locale.toLowerCase(Locale.ROOT).startsWith("zh")
         ? chineseName
         : englishName;
-  }
-
-  private static String required(String value, String field, int maximumLength) {
-    String checked = Objects.requireNonNull(value, field).trim();
-    if (checked.isEmpty() || checked.length() > maximumLength) {
-      throw new IllegalArgumentException(
-          field + " must contain 1 to " + maximumLength + " characters");
-    }
-    for (int index = 0; index < checked.length(); index++) {
-      if (Character.isISOControl(checked.charAt(index))) {
-        throw new IllegalArgumentException(field + " contains a control character");
-      }
-    }
-    return checked;
-  }
-
-  private static String requiredName(String value, String field, int maximumCodePoints) {
-    String checked = Objects.requireNonNull(value, field).trim();
-    int codePoints = checked.codePointCount(0, checked.length());
-    if (codePoints < 1 || codePoints > maximumCodePoints) {
-      throw new IllegalArgumentException(
-          field + " must contain 1 to " + maximumCodePoints + " code points");
-    }
-    for (int index = 0; index < checked.length(); index++) {
-      if (Character.isISOControl(checked.charAt(index))) {
-        throw new IllegalArgumentException(field + " contains a control character");
-      }
-    }
-    return checked;
   }
 }

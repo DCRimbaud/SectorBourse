@@ -32,19 +32,25 @@ public final class SxbEconomySectorClassifierSectorViewV1 extends com.google.fla
   public String role() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer roleAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
   public ByteBuffer roleInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
+  public String definitionHash() { int o = __offset(8); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer definitionHashAsByteBuffer() { return __vector_as_bytebuffer(8, 1); }
+  public ByteBuffer definitionHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 8, 1); }
 
   public static int createSxbEconomySectorClassifierSectorViewV1(FlatBufferBuilder builder,
       int sectorIdOffset,
-      int roleOffset) {
-    builder.startTable(2);
+      int roleOffset,
+      int definitionHashOffset) {
+    builder.startTable(3);
+    SxbEconomySectorClassifierSectorViewV1.addDefinitionHash(builder, definitionHashOffset);
     SxbEconomySectorClassifierSectorViewV1.addRole(builder, roleOffset);
     SxbEconomySectorClassifierSectorViewV1.addSectorId(builder, sectorIdOffset);
     return SxbEconomySectorClassifierSectorViewV1.endSxbEconomySectorClassifierSectorViewV1(builder);
   }
 
-  public static void startSxbEconomySectorClassifierSectorViewV1(FlatBufferBuilder builder) { builder.startTable(2); }
+  public static void startSxbEconomySectorClassifierSectorViewV1(FlatBufferBuilder builder) { builder.startTable(3); }
   public static void addSectorId(FlatBufferBuilder builder, int sectorIdOffset) { builder.addOffset(0, sectorIdOffset, 0); }
   public static void addRole(FlatBufferBuilder builder, int roleOffset) { builder.addOffset(1, roleOffset, 0); }
+  public static void addDefinitionHash(FlatBufferBuilder builder, int definitionHashOffset) { builder.addOffset(2, definitionHashOffset, 0); }
   public static int endSxbEconomySectorClassifierSectorViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -66,14 +72,18 @@ public final class SxbEconomySectorClassifierSectorViewV1 extends com.google.fla
     _o.setSectorId(_oSectorId);
     String _oRole = role();
     _o.setRole(_oRole);
+    String _oDefinitionHash = definitionHash();
+    _o.setDefinitionHash(_oDefinitionHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbEconomySectorClassifierSectorViewV1T _o) {
     if (_o == null) return 0;
     int _sectorId = _o.getSectorId() == null ? 0 : builder.createString(_o.getSectorId());
     int _role = _o.getRole() == null ? 0 : builder.createString(_o.getRole());
+    int _definitionHash = _o.getDefinitionHash() == null ? 0 : builder.createString(_o.getDefinitionHash());
     return createSxbEconomySectorClassifierSectorViewV1(
       builder,
       _sectorId,
-      _role);
+      _role,
+      _definitionHash);
   }
 }

@@ -1067,6 +1067,30 @@ pub(crate) fn dispatch_typed_arms(
                 high_result: OperationResultHighT::SxbOp153ProjectCompanyNewsArchiveResultV1(Box::new(result)),
             })
         }
+        (154, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp154ProjectMarketOrderRiskRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::market_order_risk::invoke_op_154(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp154ProjectMarketOrderRiskResultV1(Box::new(result)),
+            })
+        }
+        (155, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp155ProjectCompanyEconomyEquityContractsRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::company_economy_equity_closure::invoke_op_155(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp155ProjectCompanyEconomyEquityContractsResultV1(Box::new(result)),
+            })
+        }
         (156, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp156ProjectContractClosureRequestV1(request)) => {
             let (status, diagnostic_code, diagnostic, result) = super::super::contract_closure::invoke_op_156(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
             Ok(super::TypedSuccess {
@@ -1078,6 +1102,9 @@ pub(crate) fn dispatch_typed_arms(
                 result: OperationResultLowT::NONE,
                 high_result: OperationResultHighT::SxbOp156ProjectContractClosureResultV1(Box::new(result)),
             })
+        }
+        (157, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(request)) => {
+            super::super::merged_settings_json::op_157_normalize_merged_settings_json_wire_typed(handle_id, &request)
         }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }

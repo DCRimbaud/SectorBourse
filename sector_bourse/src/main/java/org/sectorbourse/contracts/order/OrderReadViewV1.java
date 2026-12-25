@@ -1,6 +1,7 @@
-// 不可变的已提交订单只读视图，对订单、预占和事件列表做防御性复制。
-// 不变量：事件序列严格递增、均属于同一订单，且末尾事件序列必须等于订单版本；
-// 预占若存在必须指向同一订单，否则构造器抛出 IllegalArgumentException。
+/*
+ * 职责：承载 Rust 已提交订单、预占与只追加事件的不可变只读 DTO。
+ * 边界：Java 只做列表防御性复制，不排序或校验事件序列与订单归属。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -32,29 +33,16 @@ public final class OrderReadViewV1 {
    * @param reservation 可选预占
    * @param events 只追加事件历史
    * @throws NullPointerException 如果必需参数或事件为 {@code null}
-   * @throws IllegalArgumentException 如果标识或事件序列无法闭合
    */
   public OrderReadViewV1(OrderV2 order, ReservationV1 reservation, List<OrderEventV1> events) {
     this.order = Objects.requireNonNull(order, "order");
     this.reservation = reservation;
-    if (reservation != null && !order.orderId().equals(reservation.orderId())) {
-      throw new IllegalArgumentException("reservation must belong to the order");
-    }
     Objects.requireNonNull(events, "events");
     List<OrderEventV1> copied = new ArrayList<OrderEventV1>(events.size());
-    long previousSequence = 0L;
     for (OrderEventV1 event : events) {
-      Objects.requireNonNull(event, "event");
-      if (!order.orderId().equals(event.orderId()) || event.eventSequence() <= previousSequence) {
-        throw new IllegalArgumentException("order event history is not monotonic");
-      }
-      previousSequence = event.eventSequence();
-      copied.add(event);
+      copied.add(Objects.requireNonNull(event, "event"));
     }
     this.events = Collections.unmodifiableList(copied);
-    if (!copied.isEmpty() && copied.get(copied.size() - 1).eventSequence() != order.version()) {
-      throw new IllegalArgumentException("last event sequence must equal the order version");
-    }
   }
 
   /**

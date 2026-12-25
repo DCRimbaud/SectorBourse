@@ -213,6 +213,7 @@ pub(crate) struct SignalView {
     war_intensity_ppm: Option<i64>,
     expires_after_days: i32,
     source_hash: String,
+    effective_pressure_delta_bps: i64,
 }
 
 impl SignalView {
@@ -239,6 +240,7 @@ impl SignalView {
             war_intensity_ppm: None,
             expires_after_days: signal.expires_after_days,
             source_hash: signal.source_hash.clone(),
+            effective_pressure_delta_bps: signal.effective_pressure_delta_bps,
         }
     }
 }

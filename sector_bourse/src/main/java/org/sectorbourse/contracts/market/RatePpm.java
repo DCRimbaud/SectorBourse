@@ -1,8 +1,7 @@
-// 不可变的有符号百万分率（ppm）值对象，一般范围 [-100000000, 100000000]。
-// ofPpm 创建一般比率，ofUnitInterval 创建单位区间因子并额外限制在 [0, 1000000]；
-// fromAuthoritativePpm 只用于 Rust 已校验 typed wire 的原样值映射，不重复范围校验。
-// RATIO_DENOMINATOR=1000000 为单位区间比值的固定分母，越界抛出 IllegalArgumentException。
-// 最近修改：2026-12-21。
+/*
+ * 职责：承载有符号百万分率的不可变原始值 DTO。
+ * 边界：Java 只保存与比较 ppm 值；范围与单位区间含义由 Rust 合同边界校验。
+ */
 
 package org.sectorbourse.contracts.market;
 
@@ -11,8 +10,7 @@ import java.util.Objects;
 /**
  * 不可变的带符号百万分率（ppm）。
  *
- * <p>一般范围为 {@code [-100000000, 100000000]}。用作单位区间因子的比率 还必须通过 {@link #ofUnitInterval(long)} 创建，且限制在
- * {@code [0, 1000000]} 内。
+ * <p>一般语义范围为 {@code [-100000000, 100000000]}，单位区间因子语义范围为 {@code [0, 1000000]}；具体范围由 Rust 合同边界校验。
  */
 public final class RatePpm implements Comparable<RatePpm> {
   /** 单位区间百万分率比值的固定分母。 */
@@ -27,39 +25,31 @@ public final class RatePpm implements Comparable<RatePpm> {
   /** 单位区间因子允许的最大 ppm 值。 */
   public static final long UNIT_INTERVAL_MAX_PPM = 1000000L;
 
-  /** 已校验的规范 ppm 值。 */
+  /** 规范 ppm 值。 */
   private final long ppm;
 
-  /** 创建一个经过校验的 ppm 比率。 */
+  /** 保存 ppm 值。 */
   private RatePpm(long ppm) {
     this.ppm = ppm;
   }
 
   /**
-   * 创建一个带符号的一般 ppm 比率。
+   * 承载带符号的一般 ppm 值。
    *
-   * @param ppm 范围在 {@code [MIN_PPM, MAX_PPM]} 内的带符号 ppm
-   * @return 不可变的已校验 ppm 比率
-   * @throws IllegalArgumentException 如果 {@code ppm} 超出带符号一般范围
+   * @param ppm 带符号 ppm 值
+   * @return 不可变的 ppm DTO
    */
   public static RatePpm ofPpm(long ppm) {
-    if (ppm < MIN_PPM || ppm > MAX_PPM) {
-      throw new IllegalArgumentException("rate ppm is outside the supported range");
-    }
     return new RatePpm(ppm);
   }
 
   /**
-   * 创建一个单位区间 ppm 因子。
+   * 承载单位区间 ppm 因子。
    *
-   * @param ppm 范围在 {@code [0, 1000000]} 内的单位区间 ppm
-   * @return 不可变的已校验单位区间比率
-   * @throws IllegalArgumentException 如果 {@code ppm} 为负数或大于一百万
+   * @param ppm 单位区间 ppm 值
+   * @return 不可变的单位区间 ppm DTO
    */
   public static RatePpm ofUnitInterval(long ppm) {
-    if (ppm < 0L || ppm > UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException("unit-interval rate ppm must be in [0, 1000000]");
-    }
     return new RatePpm(ppm);
   }
 
@@ -76,7 +66,7 @@ public final class RatePpm implements Comparable<RatePpm> {
   }
 
   /**
-   * 返回已校验的规范 ppm 值。
+   * 返回规范 ppm 值。
    *
    * @return 带符号 ppm 值
    */

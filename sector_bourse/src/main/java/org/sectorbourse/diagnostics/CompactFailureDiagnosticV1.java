@@ -12,8 +12,6 @@ import sxb.protocol.SxbOp140ResolveDiagnosticsRequestV1T;
 
 /** 紧凑失败诊断文本与去重指纹的稳定入口。 */
 public final class CompactFailureDiagnosticV1 {
-  public static final int MAX_FORMAT_CHARS = 96;
-
   private static final int MAX_FAILURE_TYPE_NODES = 5;
 
   private CompactFailureDiagnosticV1() {}

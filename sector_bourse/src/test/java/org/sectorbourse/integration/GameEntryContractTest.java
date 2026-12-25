@@ -950,6 +950,8 @@ class GameEntryContractTest {
     assertFalse(adapterSettings.contains("WalletCreditLimitPolicyV1.fromExtendedBoolean"));
     assertTrue(projection.contains("LiveOperation.RESOLVE_WALLET_CREDIT_LIMIT"));
     assertTrue(projection.contains("LiveOperation.EVALUATE_WALLET_CREDIT_LIMIT"));
+    assertTrue(projection.contains("SxbOp157NormalizeMergedSettingsJsonResultV1T"));
+    assertTrue(projection.contains("normalizer.normalize(mergedSettingsJson)"));
     assertTrue(projection.contains("\"wallet-credit-limit-v1\""));
     assertTrue(wallet.contains("WalletCreditLimitPolicyV1"));
     assertTrue(wallet.contains("creditLimitEvaluator.test"));
@@ -1002,7 +1004,9 @@ class GameEntryContractTest {
     assertTrue(projection.contains("\"PRODUCT_INDEX\""));
     assertTrue(projection.contains("\"TERMINAL_TRADING\""));
     assertTrue(projection.contains("\"COMMODITY_CONTRACT\""));
-    assertTrue(projection.contains("encodeSettings(root)"));
+    assertTrue(projection.contains("SxbOp157NormalizeMergedSettingsJsonResultV1T"));
+    assertTrue(projection.contains("normalizer.normalize(mergedSettingsJson)"));
+    assertFalse(projection.contains("encodeSettings(root)"));
     assertTrue(projection.contains("fail-closed"));
     assertTrue(rust.contains("resolve_json"));
     assertTrue(rust.contains("SXB-PLAYER-SETTINGS-OPERATION"));
@@ -1034,6 +1038,9 @@ class GameEntryContractTest {
 
     assertTrue(projection.contains("LiveOperation.CAMPAIGN_START_CONFIGURATION"));
     assertTrue(projection.contains("SxbOp130CampaignStartConfigurationRequestV1T"));
+    assertTrue(projection.contains("SxbOp157NormalizeMergedSettingsJsonResultV1T"));
+    assertTrue(projection.contains("normalizer.normalize(mergedSettingsJson)"));
+    assertFalse(projection.contains("parseSettings"));
     assertTrue(rust.contains("fn resolve_typed"));
     assertTrue(rust.contains("\"FREEZE\""));
     assertTrue(rust.contains("\"ENCODE\""));

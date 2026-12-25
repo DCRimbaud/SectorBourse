@@ -71,11 +71,14 @@ struct EventResult {
     pressure_delta_bps: i64,
     faction_activation_ppm: i64,
     liquidity_reduction_ppm: i64,
+    input_hash: String,
 }
 
-impl From<PublicMarketSignalEventV1> for EventResult {
-    fn from(value: PublicMarketSignalEventV1) -> Self {
-        Self {
+impl EventResult {
+    fn from_event(value: PublicMarketSignalEventV1) -> Result<Self, ()> {
+        let input_hash =
+            sxb_application::public_market_signal_event_hash(&value).map_err(|_| ())?;
+        Ok(Self {
             event_id: value.event_id,
             instrument_id: value.instrument_id,
             day_id: value.day_id,
@@ -84,7 +87,8 @@ impl From<PublicMarketSignalEventV1> for EventResult {
             pressure_delta_bps: value.pressure_delta_bps,
             faction_activation_ppm: value.faction_activation_ppm,
             liquidity_reduction_ppm: value.liquidity_reduction_ppm,
-        }
+            input_hash,
+        })
     }
 }
 
@@ -114,12 +118,15 @@ fn interpret_typed(request: InterpreterRequest) -> InterpreterResult {
         request.tick,
         &batch,
     ) {
-        Ok(Some(event)) => serialize(InterpreterResult {
-            schema_version: SCHEMA_VERSION,
-            status: "INTERPRETED",
-            event: Some(event.into()),
-            diagnostic_code: None,
-        }),
+        Ok(Some(event)) => match EventResult::from_event(event) {
+            Ok(event) => serialize(InterpreterResult {
+                schema_version: SCHEMA_VERSION,
+                status: "INTERPRETED",
+                event: Some(event),
+                diagnostic_code: None,
+            }),
+            Err(()) => serialize(InterpreterResult::invalid("SXB-PUBLIC-SIGNAL-FIELD")),
+        },
         Ok(None) => serialize(InterpreterResult {
             schema_version: SCHEMA_VERSION,
             status: "EMPTY",
@@ -163,12 +170,15 @@ pub(crate) fn interpret_json(source: &str) -> String {
         request.tick,
         &batch,
     ) {
-        Ok(Some(event)) => serialize(InterpreterResult {
-            schema_version: SCHEMA_VERSION,
-            status: "INTERPRETED",
-            event: Some(event.into()),
-            diagnostic_code: None,
-        }),
+        Ok(Some(event)) => match EventResult::from_event(event) {
+            Ok(event) => serialize(InterpreterResult {
+                schema_version: SCHEMA_VERSION,
+                status: "INTERPRETED",
+                event: Some(event),
+                diagnostic_code: None,
+            }),
+            Err(()) => serialize(InterpreterResult::invalid("SXB-PUBLIC-SIGNAL-FIELD")),
+        },
         Ok(None) => serialize(InterpreterResult {
             schema_version: SCHEMA_VERSION,
             status: "EMPTY",

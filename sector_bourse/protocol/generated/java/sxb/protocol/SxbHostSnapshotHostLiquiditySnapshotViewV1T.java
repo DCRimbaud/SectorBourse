@@ -50,6 +50,7 @@ public class SxbHostSnapshotHostLiquiditySnapshotViewV1T {
   private String participantLiquidityInputId;
   private String participantLiquidityInputHash;
   private long stateVersion;
+  private String snapshotHash;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -175,6 +176,10 @@ public class SxbHostSnapshotHostLiquiditySnapshotViewV1T {
 
   public void setStateVersion(long stateVersion) { this.stateVersion = stateVersion; }
 
+  public String getSnapshotHash() { return snapshotHash; }
+
+  public void setSnapshotHash(String snapshotHash) { this.snapshotHash = snapshotHash; }
+
 
   public SxbHostSnapshotHostLiquiditySnapshotViewV1T() {
     this.schemaVersion = 0L;
@@ -208,5 +213,6 @@ public class SxbHostSnapshotHostLiquiditySnapshotViewV1T {
     this.participantLiquidityInputId = null;
     this.participantLiquidityInputHash = null;
     this.stateVersion = 0L;
+    this.snapshotHash = null;
   }
 }

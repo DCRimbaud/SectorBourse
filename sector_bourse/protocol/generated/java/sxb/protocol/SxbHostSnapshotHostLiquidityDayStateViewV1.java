@@ -78,6 +78,9 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
   public long tickCursor() { int o = __offset(44); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long lastCommittedFillSeq() { int o = __offset(46); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long stateVersion() { int o = __offset(48); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String liquidityDayStateHash() { int o = __offset(50); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer liquidityDayStateHashAsByteBuffer() { return __vector_as_bytebuffer(50, 1); }
+  public ByteBuffer liquidityDayStateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 50, 1); }
 
   public static int createSxbHostSnapshotHostLiquidityDayStateViewV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -102,8 +105,9 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
       int tickConsumedUnitsOffset,
       long tickCursor,
       long lastCommittedFillSeq,
-      long stateVersion) {
-    builder.startTable(23);
+      long stateVersion,
+      int liquidityDayStateHashOffset) {
+    builder.startTable(24);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addStateVersion(builder, stateVersion);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addLastCommittedFillSeq(builder, lastCommittedFillSeq);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addTickCursor(builder, tickCursor);
@@ -114,6 +118,7 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
     SxbHostSnapshotHostLiquidityDayStateViewV1.addBaseVolumeAtOpenUnits(builder, baseVolumeAtOpenUnits);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addLiquidityPolicyVersion(builder, liquidityPolicyVersion);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addDayId(builder, dayId);
+    SxbHostSnapshotHostLiquidityDayStateViewV1.addLiquidityDayStateHash(builder, liquidityDayStateHashOffset);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addTickConsumedUnits(builder, tickConsumedUnitsOffset);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addTickAllocationCurveHash(builder, tickAllocationCurveHashOffset);
     SxbHostSnapshotHostLiquidityDayStateViewV1.addTickBudgetUnits(builder, tickBudgetUnitsOffset);
@@ -130,7 +135,7 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
     return SxbHostSnapshotHostLiquidityDayStateViewV1.endSxbHostSnapshotHostLiquidityDayStateViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostLiquidityDayStateViewV1(FlatBufferBuilder builder) { builder.startTable(23); }
+  public static void startSxbHostSnapshotHostLiquidityDayStateViewV1(FlatBufferBuilder builder) { builder.startTable(24); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addCanonicalEncodingVersion(FlatBufferBuilder builder, long canonicalEncodingVersion) { builder.addInt(1, (int) canonicalEncodingVersion, (int) 0L); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(2, instrumentIdOffset, 0); }
@@ -160,6 +165,7 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
   public static void addTickCursor(FlatBufferBuilder builder, long tickCursor) { builder.addLong(20, tickCursor, 0L); }
   public static void addLastCommittedFillSeq(FlatBufferBuilder builder, long lastCommittedFillSeq) { builder.addLong(21, lastCommittedFillSeq, 0L); }
   public static void addStateVersion(FlatBufferBuilder builder, long stateVersion) { builder.addLong(22, stateVersion, 0L); }
+  public static void addLiquidityDayStateHash(FlatBufferBuilder builder, int liquidityDayStateHashOffset) { builder.addOffset(23, liquidityDayStateHashOffset, 0); }
   public static int endSxbHostSnapshotHostLiquidityDayStateViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -226,6 +232,8 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
     _o.setLastCommittedFillSeq(_oLastCommittedFillSeq);
     long _oStateVersion = stateVersion();
     _o.setStateVersion(_oStateVersion);
+    String _oLiquidityDayStateHash = liquidityDayStateHash();
+    _o.setLiquidityDayStateHash(_oLiquidityDayStateHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostLiquidityDayStateViewV1T _o) {
     if (_o == null) return 0;
@@ -248,6 +256,7 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
     if (_o.getTickConsumedUnits() != null) {
       _tickConsumedUnits = createTickConsumedUnitsVector(builder, _o.getTickConsumedUnits());
     }
+    int _liquidityDayStateHash = _o.getLiquidityDayStateHash() == null ? 0 : builder.createString(_o.getLiquidityDayStateHash());
     return createSxbHostSnapshotHostLiquidityDayStateViewV1(
       builder,
       _o.getSchemaVersion(),
@@ -272,6 +281,7 @@ public final class SxbHostSnapshotHostLiquidityDayStateViewV1 extends com.google
       _tickConsumedUnits,
       _o.getTickCursor(),
       _o.getLastCommittedFillSeq(),
-      _o.getStateVersion());
+      _o.getStateVersion(),
+      _liquidityDayStateHash);
   }
 }

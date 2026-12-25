@@ -46,6 +46,7 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
   private String[] missingMarketIds;
   private int[] blockers;
   private String policyHash;
+  private String stateHash;
 
   public String getInstrumentId() { return instrumentId; }
 
@@ -155,6 +156,10 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
 
   public void setPolicyHash(String policyHash) { this.policyHash = policyHash; }
 
+  public String getStateHash() { return stateHash; }
+
+  public void setStateHash(String stateHash) { this.stateHash = stateHash; }
+
 
   public SxbHostSnapshotHostCompanyLifecycleStateViewV1T() {
     this.instrumentId = null;
@@ -184,5 +189,6 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
     this.missingMarketIds = null;
     this.blockers = null;
     this.policyHash = null;
+    this.stateHash = null;
   }
 }

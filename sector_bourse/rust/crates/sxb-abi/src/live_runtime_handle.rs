@@ -53,6 +53,8 @@ mod company_catalog_instrument_eligibility;
 mod company_catalog_lifecycle_migration;
 #[path = "live_runtime_company_day.rs"]
 mod company_day;
+#[path = "live_runtime_company_economy_equity_closure.rs"]
+mod company_economy_equity_closure;
 #[path = "live_runtime_company_lifecycle.rs"]
 mod company_lifecycle;
 #[path = "live_runtime_company_news_archive.rs"]
@@ -105,6 +107,8 @@ mod market_advance;
 mod market_day_open_quote;
 #[path = "live_runtime_market_liquidity_bootstrap.rs"]
 mod market_liquidity_bootstrap;
+#[path = "live_runtime_market_order_risk.rs"]
+mod market_order_risk;
 #[path = "live_runtime_market_performance_period.rs"]
 mod market_performance_period;
 #[path = "live_runtime_market_performance_period_profile.rs"]
@@ -115,6 +119,8 @@ mod market_period_return;
 mod market_price_transition;
 #[path = "live_runtime_market_return_presentation.rs"]
 mod market_return_presentation;
+#[path = "live_runtime_merged_settings_json.rs"]
+mod merged_settings_json;
 #[path = "live_runtime_monthly_dividend_income_projection.rs"]
 mod monthly_dividend_income_projection;
 #[path = "live_runtime_official_close.rs"]
@@ -5242,9 +5248,11 @@ pub(crate) struct ReservationView {
     reserved_quantity_units: i64,
     reference_price_raw: i64,
     margin_amount_minor_units: i64,
+    margin_capacity_amount_minor_units: i64,
     fee_buffer_minor_units: i64,
     impact_buffer_minor_units: i64,
     cash_buffer_minor_units: i64,
+    total_cash_reservation_minor_units: i64,
     margin_leverage_half_units: i64,
     risk_policy_id: String,
     risk_policy_hash: String,
@@ -5320,9 +5328,16 @@ fn reservation_view(
         reserved_quantity_units: reservation.reserved_quantity().units(),
         reference_price_raw: reservation.reference_price().raw(),
         margin_amount_minor_units: reservation.margin_amount().minor_units(),
+        margin_capacity_amount_minor_units: reservation.margin_capacity_amount().minor_units(),
         fee_buffer_minor_units: reservation.fee_buffer().minor_units(),
         impact_buffer_minor_units: reservation.impact_buffer().minor_units(),
         cash_buffer_minor_units: reservation.cash_buffer().minor_units(),
+        total_cash_reservation_minor_units: reservation
+            .total_cash_reservation()
+            .map_err(|_| {
+                LiveFailure::with_observation("SXB-LIVE-RESERVATION", observation.clone())
+            })?
+            .minor_units(),
         margin_leverage_half_units: reservation.margin_leverage().half_units(),
         risk_policy_id: reservation.risk_policy_id().to_owned(),
         risk_policy_hash: reservation.risk_policy_hash().to_owned(),

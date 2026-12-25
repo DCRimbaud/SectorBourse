@@ -324,6 +324,8 @@ struct ProjectionView {
     upkeep: MetricView,
     disruption: MetricView,
     sources: Vec<SourceView>,
+    market_ids: Vec<String>,
+    source_classification_hashes: Vec<String>,
     projection_hash: String,
 }
 
@@ -343,6 +345,20 @@ impl ProjectionView {
                 .sources
                 .iter()
                 .map(SourceView::from_source)
+                .collect(),
+            market_ids: projection
+                .sources
+                .iter()
+                .map(|source| source.market_id.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+            source_classification_hashes: projection
+                .sources
+                .iter()
+                .map(|source| source.classification_hash.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
                 .collect(),
             projection_hash: projection.projection_hash.clone(),
         })
@@ -378,6 +394,7 @@ struct MetricView {
     source_count: i64,
     present_source_count: i64,
     aggregate_hash: String,
+    complete: bool,
 }
 
 impl MetricView {
@@ -387,6 +404,7 @@ impl MetricView {
             source_count: i64::from(metric.source_count),
             present_source_count: i64::from(metric.present_source_count),
             aggregate_hash: metric.aggregate_hash.clone(),
+            complete: metric.present_source_count == metric.source_count,
         }
     }
 }

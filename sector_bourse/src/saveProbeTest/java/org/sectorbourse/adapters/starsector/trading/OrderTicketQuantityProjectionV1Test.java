@@ -37,19 +37,20 @@ class OrderTicketQuantityProjectionV1Test {
               return projectedResponse();
             });
     OrderReservationPolicyV1 policy =
-        new OrderReservationPolicyV1(
+        OrderReservationPolicyV1.fromAuthoritative(
             "cash-reservation-v1",
-            RateBps.ofBps(50L),
-            RateBps.ofBps(100L),
-            RateBps.ofBps(10L),
-            Money.ofCredits(1L));
+            RateBps.ofMinorUnits(500_000L),
+            RateBps.ofMinorUnits(1_000_000L),
+            RateBps.ofMinorUnits(100_000L),
+            Money.ofCredits(1L),
+            repeat('a'));
     OrderTicketQuantityProjectionV1.CashReservationInputV1 financing =
         new OrderTicketQuantityProjectionV1.CashReservationInputV1(
             Price.ofRaw(100_000L),
             10_000L,
-            RateBps.ofBps(20L),
+            RateBps.ofMinorUnits(200_000L),
             policy,
-            RateBps.ofBps(800L),
+            RateBps.ofMinorUnits(8_000_000L),
             Long.valueOf(100_000_000L));
 
     OrderTicketQuantityProjectionV1.ProjectionV1 result =
@@ -163,5 +164,11 @@ class OrderTicketQuantityProjectionV1Test {
       int status, SxbOp143ProjectOrderTicketQuantityResultV1T result) {
     return GeneratedLiveOperationBindingsV1.response(
         LiveOperation.PROJECT_ORDER_TICKET_QUANTITY, status, null, result);
+  }
+
+  private static String repeat(char value) {
+    char[] characters = new char[64];
+    java.util.Arrays.fill(characters, value);
+    return new String(characters);
   }
 }

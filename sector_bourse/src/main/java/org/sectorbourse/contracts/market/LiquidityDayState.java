@@ -1,8 +1,7 @@
-// 不可变的每日流动性预算、分配与消耗状态，构造时校验并派生规范哈希。
-// 维护每 tick 累计预算、每 tick 预算与消耗列表，tickCursor 指向下一个未处理 tick。
-// 校验预算代数：tickBudget 不超过 dailyPlayerBudget，消耗不超过预算，运算溢出抛 ArithmeticException。
-// withProgress 推进游标与消耗，当消耗列表未替换时复用原不可变列表走快速路径。
-// 策略与输入哈希必须为非创世哈希引用，stateVersion 单调非负。
+/*
+ * 职责：承载 Rust ABI154 已校验代数并派生哈希的每日流动性状态 DTO。
+ * 边界：Java 只复制不可变字段与列表，不计算预算差额、消耗合计或规范哈希。
+ */
 
 package org.sectorbourse.contracts.market;
 
@@ -10,6 +9,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import sxb.protocol.SxbMarketOrderRiskLiquidityDayStateProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 不可变的每日流动性预算、分配与消耗状态。 */
 public final class LiquidityDayState {
@@ -62,61 +64,37 @@ public final class LiquidityDayState {
       long tickCursor,
       long lastCommittedFillSeq,
       long stateVersion,
-      boolean reuseImmutableQuantities) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-    requireNonNegative(dayId, "dayId");
-    requireNonNegative(liquidityPolicyVersion, "liquidityPolicyVersion");
-    requireNonNegative(tickAllocationPolicyVersion, "tickAllocationPolicyVersion");
-    requireNonNegative(tickCursor, "tickCursor");
-    requireNonNegative(lastCommittedFillSeq, "lastCommittedFillSeq");
-    requireNonNegative(stateVersion, "stateVersion");
-    if (ticksPerDay <= 0) {
-      throw new IllegalArgumentException("ticksPerDay must be positive");
-    }
+      String liquidityDayStateHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.dayId = dayId;
-    this.generationId = MarketContractText.requireGenerationId(generationId, "generationId");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.liquidityPolicyVersion = liquidityPolicyVersion;
-    this.liquidityPolicyHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(liquidityPolicyHash, "liquidityPolicyHash");
+    this.liquidityPolicyHash = Objects.requireNonNull(liquidityPolicyHash, "liquidityPolicyHash");
     this.participantOpenInputId =
-        MarketContractText.requireStableId(participantOpenInputId, "participantOpenInputId");
+        Objects.requireNonNull(participantOpenInputId, "participantOpenInputId");
     this.participantOpenInputHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            participantOpenInputHash, "participantOpenInputHash");
+        Objects.requireNonNull(participantOpenInputHash, "participantOpenInputHash");
     this.baseVolumeAtOpen = Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen");
     this.ticksPerDay = ticksPerDay;
     this.tickAllocationPolicyVersion = tickAllocationPolicyVersion;
     this.tickAllocationPolicyHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            tickAllocationPolicyHash, "tickAllocationPolicyHash");
-    this.tickCumulativeBudget =
-        reuseImmutableQuantities
-            ? tickCumulativeBudget
-            : immutableQuantities(tickCumulativeBudget, "tickCumulativeBudget");
-    this.tickBudget =
-        reuseImmutableQuantities ? tickBudget : immutableQuantities(tickBudget, "tickBudget");
+        Objects.requireNonNull(tickAllocationPolicyHash, "tickAllocationPolicyHash");
+    this.tickCumulativeBudget = immutableQuantities(tickCumulativeBudget, "tickCumulativeBudget");
+    this.tickBudget = immutableQuantities(tickBudget, "tickBudget");
     this.tickAllocationCurveHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            tickAllocationCurveHash, "tickAllocationCurveHash");
+        Objects.requireNonNull(tickAllocationCurveHash, "tickAllocationCurveHash");
     this.effectivePlayerParticipationPpm =
-        requireUnitInterval(effectivePlayerParticipationPpm, "effectivePlayerParticipationPpm");
+        Objects.requireNonNull(effectivePlayerParticipationPpm, "effectivePlayerParticipationPpm");
     this.dailyPlayerBudget = Objects.requireNonNull(dailyPlayerBudget, "dailyPlayerBudget");
     this.dailyPlayerConsumed = Objects.requireNonNull(dailyPlayerConsumed, "dailyPlayerConsumed");
-    this.tickConsumed =
-        reuseImmutableQuantities ? tickConsumed : immutableQuantities(tickConsumed, "tickConsumed");
+    this.tickConsumed = immutableQuantities(tickConsumed, "tickConsumed");
     this.tickCursor = tickCursor;
     this.lastCommittedFillSeq = lastCommittedFillSeq;
     this.stateVersion = stateVersion;
-    validateAlgebra();
-    this.liquidityDayStateHash = CanonicalMarketHash.liquidityDayState(this);
+    this.liquidityDayStateHash =
+        Objects.requireNonNull(liquidityDayStateHash, "liquidityDayStateHash");
   }
 
   /**
@@ -147,8 +125,7 @@ public final class LiquidityDayState {
    * @param stateVersion 非负的状态版本
    * @return 带有派生哈希的不可变日状态
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果某个字段或校验的 DayState 等式无效
-   * @throws ArithmeticException 如果校验的预算代数运算溢出有符号 long
+   * @throws IllegalArgumentException 如果 Rust 拒绝字段或 DayState 代数
    */
   public static LiquidityDayState create(
       int schemaVersion,
@@ -174,6 +151,44 @@ public final class LiquidityDayState {
       long tickCursor,
       long lastCommittedFillSeq,
       long stateVersion) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_LIQUIDITY_DAY_STATE");
+    SxbMarketOrderRiskLiquidityDayStateProjectionV1T input =
+        new SxbMarketOrderRiskLiquidityDayStateProjectionV1T();
+    input.setSchemaVersion(schemaVersion);
+    input.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setDayId(dayId);
+    input.setGenerationId(Objects.requireNonNull(generationId, "generationId"));
+    input.setLiquidityPolicyVersion(liquidityPolicyVersion);
+    input.setLiquidityPolicyHash(
+        Objects.requireNonNull(liquidityPolicyHash, "liquidityPolicyHash"));
+    input.setParticipantOpenInputId(
+        Objects.requireNonNull(participantOpenInputId, "participantOpenInputId"));
+    input.setParticipantOpenInputHash(
+        Objects.requireNonNull(participantOpenInputHash, "participantOpenInputHash"));
+    input.setBaseVolumeAtOpen(Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen").units());
+    input.setTicksPerDay(ticksPerDay);
+    input.setTickAllocationPolicyVersion(tickAllocationPolicyVersion);
+    input.setTickAllocationPolicyHash(
+        Objects.requireNonNull(tickAllocationPolicyHash, "tickAllocationPolicyHash"));
+    input.setTickCumulativeBudget(units(tickCumulativeBudget, "tickCumulativeBudget"));
+    input.setTickBudget(units(tickBudget, "tickBudget"));
+    input.setTickAllocationCurveHash(
+        Objects.requireNonNull(tickAllocationCurveHash, "tickAllocationCurveHash"));
+    input.setEffectivePlayerParticipationPpm(
+        Objects.requireNonNull(effectivePlayerParticipationPpm, "effectivePlayerParticipationPpm")
+            .ppm());
+    input.setDailyPlayerBudget(
+        Objects.requireNonNull(dailyPlayerBudget, "dailyPlayerBudget").units());
+    input.setDailyPlayerConsumed(
+        Objects.requireNonNull(dailyPlayerConsumed, "dailyPlayerConsumed").units());
+    input.setTickConsumed(units(tickConsumed, "tickConsumed"));
+    input.setTickCursor(tickCursor);
+    input.setLastCommittedFillSeq(lastCommittedFillSeq);
+    input.setStateVersion(stateVersion);
+    request.setLiquidityDayState(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new LiquidityDayState(
         schemaVersion,
         canonicalEncodingVersion,
@@ -198,55 +213,35 @@ public final class LiquidityDayState {
         tickCursor,
         lastCommittedFillSeq,
         stateVersion,
-        false);
+        Objects.requireNonNull(result.getProjectedHash(), "liquidityDayStateHash"));
   }
 
-  /**
-   * 返回一个游标和消耗已推进的新状态，同时安全地共享此状态的 不可变数量列表。
-   *
-   * <p>仅当 {@code tickConsumed} 正是此状态拥有的列表时才走快速路径。 任何替换列表都会通过常规的防御性拷贝构造器处理。
-   *
-   * @param dailyPlayerConsumed 非负的已消耗每日预算
-   * @param tickConsumed 每个 tick 的已消耗预算
-   * @param tickCursor 下一个未处理的 tick，从 0 到 {@code ticksPerDay}
-   * @param lastCommittedFillSeq 非负的最后成交序号
-   * @param stateVersion 非负的状态版本
-   * @return 带有派生哈希的不可变派生日状态
-   */
-  public LiquidityDayState withProgress(
+  /** 映射 Rust 已校验并携带规范哈希的每日流动性状态字段。 */
+  public static LiquidityDayState fromAuthoritativeFields(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String instrumentId,
+      long dayId,
+      String generationId,
+      long liquidityPolicyVersion,
+      String liquidityPolicyHash,
+      String participantOpenInputId,
+      String participantOpenInputHash,
+      Quantity baseVolumeAtOpen,
+      int ticksPerDay,
+      long tickAllocationPolicyVersion,
+      String tickAllocationPolicyHash,
+      List<Quantity> tickCumulativeBudget,
+      List<Quantity> tickBudget,
+      String tickAllocationCurveHash,
+      RatePpm effectivePlayerParticipationPpm,
+      Quantity dailyPlayerBudget,
       Quantity dailyPlayerConsumed,
       List<Quantity> tickConsumed,
       long tickCursor,
       long lastCommittedFillSeq,
-      long stateVersion) {
-    Objects.requireNonNull(dailyPlayerConsumed, "dailyPlayerConsumed");
-    Objects.requireNonNull(tickConsumed, "tickConsumed");
-    if (tickConsumed != this.tickConsumed) {
-      return create(
-          schemaVersion,
-          canonicalEncodingVersion,
-          instrumentId,
-          dayId,
-          generationId,
-          liquidityPolicyVersion,
-          liquidityPolicyHash,
-          participantOpenInputId,
-          participantOpenInputHash,
-          baseVolumeAtOpen,
-          ticksPerDay,
-          tickAllocationPolicyVersion,
-          tickAllocationPolicyHash,
-          tickCumulativeBudget,
-          tickBudget,
-          tickAllocationCurveHash,
-          effectivePlayerParticipationPpm,
-          dailyPlayerBudget,
-          dailyPlayerConsumed,
-          tickConsumed,
-          tickCursor,
-          lastCommittedFillSeq,
-          stateVersion);
-    }
+      long stateVersion,
+      String liquidityDayStateHash) {
     return new LiquidityDayState(
         schemaVersion,
         canonicalEncodingVersion,
@@ -271,24 +266,7 @@ public final class LiquidityDayState {
         tickCursor,
         lastCommittedFillSeq,
         stateVersion,
-        true);
-  }
-
-  /**
-   * 返回一个游标已推进且每个 tick 消耗不变的新状态。
-   *
-   * <p>当前不可变的消耗列表被复用，不会创建另一个防御性拷贝。
-   *
-   * @param dailyPlayerConsumed 非负的已消耗每日预算
-   * @param tickCursor 下一个未处理的 tick，从 0 到 {@code ticksPerDay}
-   * @param lastCommittedFillSeq 非负的最后成交序号
-   * @param stateVersion 非负的状态版本
-   * @return 带有派生哈希的不可变派生日状态
-   */
-  public LiquidityDayState withProgress(
-      Quantity dailyPlayerConsumed, long tickCursor, long lastCommittedFillSeq, long stateVersion) {
-    return withProgress(
-        dailyPlayerConsumed, tickConsumed, tickCursor, lastCommittedFillSeq, stateVersion);
+        liquidityDayStateHash);
   }
 
   /**
@@ -507,18 +485,6 @@ public final class LiquidityDayState {
     return liquidityDayStateHash;
   }
 
-  List<Quantity> rawTickCumulativeBudget() {
-    return tickCumulativeBudget;
-  }
-
-  List<Quantity> rawTickBudget() {
-    return tickBudget;
-  }
-
-  List<Quantity> rawTickConsumed() {
-    return tickConsumed;
-  }
-
   /**
    * 比较每个规范字段。
    *
@@ -592,62 +558,6 @@ public final class LiquidityDayState {
         stateVersion);
   }
 
-  private void validateAlgebra() {
-    int count = tickCumulativeBudget.size();
-    if (tickBudget.size() != count || tickConsumed.size() != count) {
-      throw new IllegalArgumentException("tick budget lists must have equal lengths");
-    }
-    if (count != ticksPerDay) {
-      throw new IllegalArgumentException("tick budget list lengths must equal ticksPerDay");
-    }
-    if (tickCursor < 0L || tickCursor > (long) ticksPerDay) {
-      throw new IllegalArgumentException("tickCursor must be in [0, ticksPerDay]");
-    }
-    long previousCumulative = 0L;
-    long budgetTotal = 0L;
-    long consumedTotal = 0L;
-    for (int index = 0; index < count; index++) {
-      long cumulative = tickCumulativeBudget.get(index).units();
-      long budget = tickBudget.get(index).units();
-      long consumed = tickConsumed.get(index).units();
-      if (index > 0 && cumulative < previousCumulative) {
-        throw new IllegalArgumentException("tickCumulativeBudget must be non-decreasing");
-      }
-      long expectedBudget =
-          index == 0 ? cumulative : FixedPointMath.checkedSubtract(cumulative, previousCumulative);
-      if (budget != expectedBudget) {
-        throw new IllegalArgumentException(
-            "tickBudget must be the adjacent cumulative-budget difference");
-      }
-      if (consumed > budget) {
-        throw new IllegalArgumentException("tickConsumed must not exceed tickBudget");
-      }
-      if ((long) index >= tickCursor && consumed != 0L) {
-        throw new IllegalArgumentException("tickConsumed must be zero at and after tickCursor");
-      }
-      budgetTotal = FixedPointMath.checkedAdd(budgetTotal, budget);
-      consumedTotal = FixedPointMath.checkedAdd(consumedTotal, consumed);
-      previousCumulative = cumulative;
-    }
-    long dailyBudget = dailyPlayerBudget.units();
-    long dailyConsumed = dailyPlayerConsumed.units();
-    if (budgetTotal != dailyBudget) {
-      throw new IllegalArgumentException("tickBudget sum must equal dailyPlayerBudget");
-    }
-    if (previousCumulative != dailyBudget) {
-      throw new IllegalArgumentException("last cumulative budget must equal dailyPlayerBudget");
-    }
-    if (dailyBudget > baseVolumeAtOpen.units()) {
-      throw new IllegalArgumentException("dailyPlayerBudget must not exceed baseVolumeAtOpen");
-    }
-    if (consumedTotal != dailyConsumed) {
-      throw new IllegalArgumentException("tickConsumed sum must equal dailyPlayerConsumed");
-    }
-    if (dailyConsumed > dailyBudget) {
-      throw new IllegalArgumentException("dailyPlayerConsumed must not exceed dailyPlayerBudget");
-    }
-  }
-
   private static List<Quantity> immutableQuantities(List<Quantity> values, String label) {
     Objects.requireNonNull(values, label);
     List<Quantity> copied = new ArrayList<Quantity>(values.size());
@@ -657,17 +567,12 @@ public final class LiquidityDayState {
     return Collections.unmodifiableList(copied);
   }
 
-  private static RatePpm requireUnitInterval(RatePpm value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.ppm() < 0L || value.ppm() > RatePpm.UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException(label + " must be in [0, 1000000]");
+  private static long[] units(List<Quantity> values, String label) {
+    Objects.requireNonNull(values, label);
+    long[] output = new long[values.size()];
+    for (int index = 0; index < values.size(); index++) {
+      output[index] = Objects.requireNonNull(values.get(index), label).units();
     }
-    return value;
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
+    return output;
   }
 }

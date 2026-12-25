@@ -172,6 +172,7 @@ public final class ParticipantTestContextWireFactoryV1 {
     setOptionalPpm(value.warIntensityPpm(), view::setHasWarIntensityPpm, view::setWarIntensityPpm);
     view.setExpiresAfterDays(value.expiresAfterDays());
     view.setSourceHash(value.sourceHash());
+    view.setEffectivePressureDeltaBps(value.effectivePressureDeltaBps().minorUnits());
     return view;
   }
 

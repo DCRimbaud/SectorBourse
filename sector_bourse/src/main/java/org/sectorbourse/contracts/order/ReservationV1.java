@@ -1,15 +1,20 @@
-// 不可变类 ReservationV1 表示保守的 MVP 订单预占，含现金本金、手续费、冲击缓冲和逐单杠杆。
-// 不变量：预占数量与版本严格为正，现金卖出不得预占任何现金缓冲。
-// 失败条件：标识非可见 ASCII、金额为负或买入缺少正现金本金时构造抛出异常。
-// 最近修改：2026-12-11
+/*
+ * 职责：承载 Rust 已校验的保守订单预占 DTO，并保存 Rust 计算的派生现金金额。
+ * 边界：Java 只编码构造字段或映射 Rust 结果，不重复金额、状态或现金预占公式。
+ */
 
 package org.sectorbourse.contracts.order;
 
 import java.util.Objects;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.market.MarketOrderRiskTransportV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.persistence.GenerationId;
+import sxb.protocol.SxbMarketOrderRiskReservationProjectionV1T;
+import sxb.protocol.SxbMarketOrderRiskReservationSummaryV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /**
  * 不可变的保守订单预占。
@@ -71,6 +76,12 @@ public final class ReservationV1 {
   /** 当前预占状态。 */
   private final ReservationState state;
 
+  /** Rust 计算的影子保证金容量占用金额。 */
+  private final Money marginCapacityAmount;
+
+  /** Rust 计算的买方总现金预占金额。 */
+  private final Money totalCashReservation;
+
   /**
    * 创建一个不可变的 MVP 预占。
    *
@@ -130,7 +141,26 @@ public final class ReservationV1 {
         riskPolicyHash,
         reservationVersion,
         createdMoment,
-        state);
+        state,
+        projectSummary(
+            reservationId,
+            accountId,
+            generationId,
+            orderId,
+            instrumentId,
+            kind,
+            reservedQuantity,
+            referencePrice,
+            marginAmount,
+            feeBuffer,
+            impactBuffer,
+            cashBuffer,
+            defaultLeverageFor(kind),
+            riskPolicyId,
+            riskPolicyHash,
+            reservationVersion,
+            createdMoment,
+            state));
   }
 
   /**
@@ -174,51 +204,177 @@ public final class ReservationV1 {
       long reservationVersion,
       long createdMoment,
       ReservationState state) {
-    this.reservationId = OrderContractText.requireIdentifier(reservationId, "reservationId", 128);
-    this.accountId = OrderContractText.requireIdentifier(accountId, "accountId", 64);
+    this(
+        reservationId,
+        accountId,
+        generationId,
+        orderId,
+        instrumentId,
+        kind,
+        reservedQuantity,
+        referencePrice,
+        marginAmount,
+        feeBuffer,
+        impactBuffer,
+        cashBuffer,
+        marginLeverage,
+        riskPolicyId,
+        riskPolicyHash,
+        reservationVersion,
+        createdMoment,
+        state,
+        projectSummary(
+            reservationId,
+            accountId,
+            generationId,
+            orderId,
+            instrumentId,
+            kind,
+            reservedQuantity,
+            referencePrice,
+            marginAmount,
+            feeBuffer,
+            impactBuffer,
+            cashBuffer,
+            marginLeverage,
+            riskPolicyId,
+            riskPolicyHash,
+            reservationVersion,
+            createdMoment,
+            state));
+  }
+
+  private ReservationV1(
+      String reservationId,
+      String accountId,
+      GenerationId generationId,
+      String orderId,
+      String instrumentId,
+      ReservationKind kind,
+      Quantity reservedQuantity,
+      Price referencePrice,
+      Money marginAmount,
+      Money feeBuffer,
+      Money impactBuffer,
+      Money cashBuffer,
+      MarginLeverageV1 marginLeverage,
+      String riskPolicyId,
+      String riskPolicyHash,
+      long reservationVersion,
+      long createdMoment,
+      ReservationState state,
+      SxbMarketOrderRiskReservationSummaryV1T summary) {
+    this(
+        reservationId,
+        accountId,
+        generationId,
+        orderId,
+        instrumentId,
+        kind,
+        reservedQuantity,
+        referencePrice,
+        marginAmount,
+        feeBuffer,
+        impactBuffer,
+        cashBuffer,
+        marginLeverage,
+        riskPolicyId,
+        riskPolicyHash,
+        reservationVersion,
+        createdMoment,
+        state,
+        Money.ofMinorUnits(Objects.requireNonNull(summary, "summary").getMarginCapacityAmount()),
+        Money.ofMinorUnits(summary.getTotalCashReservation()));
+  }
+
+  private ReservationV1(
+      String reservationId,
+      String accountId,
+      GenerationId generationId,
+      String orderId,
+      String instrumentId,
+      ReservationKind kind,
+      Quantity reservedQuantity,
+      Price referencePrice,
+      Money marginAmount,
+      Money feeBuffer,
+      Money impactBuffer,
+      Money cashBuffer,
+      MarginLeverageV1 marginLeverage,
+      String riskPolicyId,
+      String riskPolicyHash,
+      long reservationVersion,
+      long createdMoment,
+      ReservationState state,
+      Money marginCapacityAmount,
+      Money totalCashReservation) {
+    this.reservationId = Objects.requireNonNull(reservationId, "reservationId");
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    this.orderId = OrderContractText.requireIdentifier(orderId, "orderId", 128);
-    this.instrumentId = OrderContractText.requireIdentifier(instrumentId, "instrumentId", 128);
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.kind = Objects.requireNonNull(kind, "kind");
     this.reservedQuantity = Objects.requireNonNull(reservedQuantity, "reservedQuantity");
-    if (reservedQuantity.units() <= 0L) {
-      throw new IllegalArgumentException("reservedQuantity must be strictly positive");
-    }
     this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
-    this.marginAmount = nonNegative(marginAmount, "marginAmount");
-    this.feeBuffer = nonNegative(feeBuffer, "feeBuffer");
-    this.impactBuffer = nonNegative(impactBuffer, "impactBuffer");
-    this.cashBuffer = nonNegative(cashBuffer, "cashBuffer");
+    this.marginAmount = Objects.requireNonNull(marginAmount, "marginAmount");
+    this.feeBuffer = Objects.requireNonNull(feeBuffer, "feeBuffer");
+    this.impactBuffer = Objects.requireNonNull(impactBuffer, "impactBuffer");
+    this.cashBuffer = Objects.requireNonNull(cashBuffer, "cashBuffer");
     this.marginLeverage = Objects.requireNonNull(marginLeverage, "marginLeverage");
-    if (kind != ReservationKind.OPEN_MARGIN_LONG
-        && !marginLeverage.equals(defaultLeverageFor(kind))) {
-      throw new IllegalArgumentException("reservation kind does not support custom leverage");
-    }
-    this.riskPolicyId = OrderContractText.requireIdentifier(riskPolicyId, "riskPolicyId", 128);
-    this.riskPolicyHash = OrderContractText.requireSha256(riskPolicyHash, "riskPolicyHash");
-    if (reservationVersion <= 0L) {
-      throw new IllegalArgumentException("reservationVersion must be strictly positive");
-    }
-    if (createdMoment < 0L) {
-      throw new IllegalArgumentException("createdMoment must be non-negative");
-    }
+    this.riskPolicyId = Objects.requireNonNull(riskPolicyId, "riskPolicyId");
+    this.riskPolicyHash = Objects.requireNonNull(riskPolicyHash, "riskPolicyHash");
     this.reservationVersion = reservationVersion;
     this.createdMoment = createdMoment;
     this.state = Objects.requireNonNull(state, "state");
-    if (kind == ReservationKind.CLOSE_LONG
-        && (marginAmount.isPositive()
-            || feeBuffer.isPositive()
-            || impactBuffer.isPositive()
-            || cashBuffer.isPositive())) {
-      throw new IllegalArgumentException("cash sell reservation must not reserve cash buffers");
-    }
-    if ((kind == ReservationKind.OPEN_CASH_BUY
-            || kind == ReservationKind.OPEN_MARGIN_LONG
-            || kind == ReservationKind.OPEN_SHORT
-            || kind == ReservationKind.CLOSE_SHORT)
-        && !marginAmount.isPositive()) {
-      throw new IllegalArgumentException("open reservation requires positive principal or margin");
-    }
+    this.marginCapacityAmount =
+        Objects.requireNonNull(marginCapacityAmount, "marginCapacityAmount");
+    this.totalCashReservation =
+        Objects.requireNonNull(totalCashReservation, "totalCashReservation");
+  }
+
+  /** 映射 Rust 已校验并携带派生金额的预占字段。 */
+  public static ReservationV1 fromAuthoritativeFields(
+      String reservationId,
+      String accountId,
+      GenerationId generationId,
+      String orderId,
+      String instrumentId,
+      ReservationKind kind,
+      Quantity reservedQuantity,
+      Price referencePrice,
+      Money marginAmount,
+      Money feeBuffer,
+      Money impactBuffer,
+      Money cashBuffer,
+      MarginLeverageV1 marginLeverage,
+      String riskPolicyId,
+      String riskPolicyHash,
+      long reservationVersion,
+      long createdMoment,
+      ReservationState state,
+      long marginCapacityAmountMinorUnits,
+      long totalCashReservationMinorUnits) {
+    return new ReservationV1(
+        reservationId,
+        accountId,
+        generationId,
+        orderId,
+        instrumentId,
+        kind,
+        reservedQuantity,
+        referencePrice,
+        marginAmount,
+        feeBuffer,
+        impactBuffer,
+        cashBuffer,
+        marginLeverage,
+        riskPolicyId,
+        riskPolicyHash,
+        reservationVersion,
+        createdMoment,
+        state,
+        Money.ofMinorUnits(marginCapacityAmountMinorUnits),
+        Money.ofMinorUnits(totalCashReservationMinorUnits));
   }
 
   /**
@@ -304,9 +460,7 @@ public final class ReservationV1 {
 
   /** 返回占用影子保证金 journal 的金额；现金买入和卖出预占为零。 */
   public Money marginCapacityAmount() {
-    return kind == ReservationKind.OPEN_MARGIN_LONG || kind == ReservationKind.OPEN_SHORT
-        ? marginAmount
-        : Money.zero();
+    return marginCapacityAmount;
   }
 
   /**
@@ -351,11 +505,7 @@ public final class ReservationV1 {
    * @return 非负的总现金预占
    */
   public Money totalCashReservation() {
-    Money principal =
-        kind == ReservationKind.OPEN_CASH_BUY || kind == ReservationKind.CLOSE_SHORT
-            ? marginAmount
-            : Money.zero();
-    return principal.plus(feeBuffer).plus(impactBuffer).plus(cashBuffer);
+    return totalCashReservation;
   }
 
   /**
@@ -401,35 +551,6 @@ public final class ReservationV1 {
    */
   public ReservationState state() {
     return state;
-  }
-
-  /**
-   * 返回处于另一生命周期状态的副本。
-   *
-   * @param nextState 下一个预占状态
-   * @return 状态已更新的不可变预占
-   */
-  public ReservationV1 withState(ReservationState nextState) {
-    requireTransition(state, nextState);
-    return new ReservationV1(
-        reservationId,
-        accountId,
-        generationId,
-        orderId,
-        instrumentId,
-        kind,
-        reservedQuantity,
-        referencePrice,
-        marginAmount,
-        feeBuffer,
-        impactBuffer,
-        cashBuffer,
-        marginLeverage,
-        riskPolicyId,
-        riskPolicyHash,
-        reservationVersion + 1L,
-        createdMoment,
-        nextState);
   }
 
   /** 比较所有持久化的预占字段。 */
@@ -492,40 +613,55 @@ public final class ReservationV1 {
         : MarginLeverageV1.cash();
   }
 
-  /** 强制执行预占状态转换矩阵。 */
-  private static void requireTransition(ReservationState fromState, ReservationState toState) {
-    if (toState == null) {
-      throw new NullPointerException("nextState");
+  private static SxbMarketOrderRiskReservationSummaryV1T projectSummary(
+      String reservationId,
+      String accountId,
+      GenerationId generationId,
+      String orderId,
+      String instrumentId,
+      ReservationKind kind,
+      Quantity reservedQuantity,
+      Price referencePrice,
+      Money marginAmount,
+      Money feeBuffer,
+      Money impactBuffer,
+      Money cashBuffer,
+      MarginLeverageV1 marginLeverage,
+      String riskPolicyId,
+      String riskPolicyHash,
+      long reservationVersion,
+      long createdMoment,
+      ReservationState state) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_RESERVATION");
+    SxbMarketOrderRiskReservationProjectionV1T input =
+        new SxbMarketOrderRiskReservationProjectionV1T();
+    input.setReservationId(Objects.requireNonNull(reservationId, "reservationId"));
+    input.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    input.setGenerationId(Objects.requireNonNull(generationId, "generationId").value());
+    input.setOrderId(Objects.requireNonNull(orderId, "orderId"));
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setKind(Objects.requireNonNull(kind, "kind").name());
+    input.setReservedQuantity(Objects.requireNonNull(reservedQuantity, "reservedQuantity").units());
+    input.setReferencePrice(Objects.requireNonNull(referencePrice, "referencePrice").raw());
+    input.setMarginAmount(Objects.requireNonNull(marginAmount, "marginAmount").minorUnits());
+    input.setFeeBuffer(Objects.requireNonNull(feeBuffer, "feeBuffer").minorUnits());
+    input.setImpactBuffer(Objects.requireNonNull(impactBuffer, "impactBuffer").minorUnits());
+    input.setCashBuffer(Objects.requireNonNull(cashBuffer, "cashBuffer").minorUnits());
+    input.setHasMarginLeverageHalfUnits(true);
+    input.setMarginLeverageHalfUnits(
+        Objects.requireNonNull(marginLeverage, "marginLeverage").halfUnits());
+    input.setRiskPolicyId(Objects.requireNonNull(riskPolicyId, "riskPolicyId"));
+    input.setRiskPolicyHash(Objects.requireNonNull(riskPolicyHash, "riskPolicyHash"));
+    input.setReservationVersion(reservationVersion);
+    input.setCreatedMoment(createdMoment);
+    input.setState(Objects.requireNonNull(state, "state").name());
+    request.setReservation(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
+    SxbMarketOrderRiskReservationSummaryV1T summary = result.getReservationSummary();
+    if (summary == null) {
+      throw new IllegalStateException("reservation summary projection is incomplete");
     }
-    final boolean allowed;
-    switch (fromState) {
-      case HELD:
-        allowed =
-            toState == ReservationState.CONSUMED
-                || toState == ReservationState.RELEASED
-                || toState == ReservationState.QUARANTINED;
-        break;
-      case QUARANTINED:
-        allowed = toState == ReservationState.RELEASED;
-        break;
-      case CONSUMED:
-      case RELEASED:
-      default:
-        allowed = false;
-        break;
-    }
-    if (!allowed) {
-      throw new IllegalArgumentException(
-          "illegal reservation transition from " + fromState + " to " + toState);
-    }
-  }
-
-  /** 要求一个非负金额。 */
-  private static Money nonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
+    return summary;
   }
 }

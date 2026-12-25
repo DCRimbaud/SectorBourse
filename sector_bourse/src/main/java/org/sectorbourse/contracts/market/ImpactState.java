@@ -1,12 +1,15 @@
-// 不可变的规范市场冲击状态，含永久冲击与库存压力及其非负上限。
-// 不变量：冲击绝对值不得超过对应上限；lastPressureInputHash 与 lastPressureFillId 必须成对出现且哈希非创世。
-// lastDecayTick、lastFillSeq、stateVersion 均非负，mathAlgorithmVersion 为冻结的稳定算法标识。
-// 构造时经 CanonicalMarketHash.impactState 派生 impactStateHash，equals 比较全部规范字段。
+/*
+ * 职责：承载 Rust ABI154 已校验并派生哈希的规范市场冲击状态 DTO。
+ * 边界：Java 只保存不可变字段，冲击上限、成对证据与哈希均由 Rust 单源负责。
+ */
 
 package org.sectorbourse.contracts.market;
 
 import java.util.Objects;
 import java.util.Optional;
+import sxb.protocol.SxbMarketOrderRiskImpactStateProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 不可变的规范市场冲击状态。 */
 public final class ImpactState {
@@ -38,45 +41,27 @@ public final class ImpactState {
       long lastDecayTick,
       long lastFillSeq,
       String mathAlgorithmVersion,
-      long stateVersion) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-    requireNonNegative(lastDecayTick, "lastDecayTick");
-    requireNonNegative(lastFillSeq, "lastFillSeq");
-    requireNonNegative(stateVersion, "stateVersion");
+      long stateVersion,
+      String impactStateHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.permanentImpact = Objects.requireNonNull(permanentImpact, "permanentImpact");
     this.permanentImpactCapBps =
-        requireNonNegativeRate(permanentImpactCapBps, "permanentImpactCapBps");
+        Objects.requireNonNull(permanentImpactCapBps, "permanentImpactCapBps");
     this.inventoryPressureBps =
         Objects.requireNonNull(inventoryPressureBps, "inventoryPressureBps");
     this.inventoryPressureCapBps =
-        requireNonNegativeRate(inventoryPressureCapBps, "inventoryPressureCapBps");
-    requireWithinCap(
-        permanentImpact.minorUnits(), permanentImpactCapBps.minorUnits(), "permanentImpact");
-    requireWithinCap(
-        inventoryPressureBps.minorUnits(),
-        inventoryPressureCapBps.minorUnits(),
-        "inventoryPressureBps");
+        Objects.requireNonNull(inventoryPressureCapBps, "inventoryPressureCapBps");
     this.lastPressureInputHash =
-        requireNonGenesisOptional(lastPressureInputHash, "lastPressureInputHash");
-    this.lastPressureFillId = requireStableIdOptional(lastPressureFillId, "lastPressureFillId");
-    if (lastPressureInputHash.isPresent() != lastPressureFillId.isPresent()) {
-      throw new IllegalArgumentException(
-          "lastPressureInputHash and lastPressureFillId must be paired");
-    }
+        Objects.requireNonNull(lastPressureInputHash, "lastPressureInputHash");
+    this.lastPressureFillId = Objects.requireNonNull(lastPressureFillId, "lastPressureFillId");
     this.lastDecayTick = lastDecayTick;
     this.lastFillSeq = lastFillSeq;
     this.mathAlgorithmVersion =
-        MarketContractText.requireStableId(mathAlgorithmVersion, "mathAlgorithmVersion");
+        Objects.requireNonNull(mathAlgorithmVersion, "mathAlgorithmVersion");
     this.stateVersion = stateVersion;
-    this.impactStateHash = CanonicalMarketHash.impactState(this);
+    this.impactStateHash = Objects.requireNonNull(impactStateHash, "impactStateHash");
   }
 
   /**
@@ -113,6 +98,32 @@ public final class ImpactState {
       long lastFillSeq,
       String mathAlgorithmVersion,
       long stateVersion) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_IMPACT_STATE");
+    SxbMarketOrderRiskImpactStateProjectionV1T input =
+        new SxbMarketOrderRiskImpactStateProjectionV1T();
+    input.setSchemaVersion(schemaVersion);
+    input.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setPermanentImpact(
+        Objects.requireNonNull(permanentImpact, "permanentImpact").minorUnits());
+    input.setPermanentImpactCapBps(
+        Objects.requireNonNull(permanentImpactCapBps, "permanentImpactCapBps").minorUnits());
+    input.setInventoryPressureBps(
+        Objects.requireNonNull(inventoryPressureBps, "inventoryPressureBps").minorUnits());
+    input.setInventoryPressureCapBps(
+        Objects.requireNonNull(inventoryPressureCapBps, "inventoryPressureCapBps").minorUnits());
+    Objects.requireNonNull(lastPressureInputHash, "lastPressureInputHash");
+    input.setLastPressureInputHash(lastPressureInputHash.orElse(null));
+    Objects.requireNonNull(lastPressureFillId, "lastPressureFillId");
+    input.setLastPressureFillId(lastPressureFillId.orElse(null));
+    input.setLastDecayTick(lastDecayTick);
+    input.setLastFillSeq(lastFillSeq);
+    input.setMathAlgorithmVersion(
+        Objects.requireNonNull(mathAlgorithmVersion, "mathAlgorithmVersion"));
+    input.setStateVersion(stateVersion);
+    request.setImpactState(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new ImpactState(
         schemaVersion,
         canonicalEncodingVersion,
@@ -126,7 +137,41 @@ public final class ImpactState {
         lastDecayTick,
         lastFillSeq,
         mathAlgorithmVersion,
-        stateVersion);
+        stateVersion,
+        Objects.requireNonNull(result.getProjectedHash(), "impactStateHash"));
+  }
+
+  /** 映射 Rust 已校验并携带规范哈希的冲击状态字段。 */
+  public static ImpactState fromAuthoritativeFields(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String instrumentId,
+      RateBps permanentImpact,
+      RateBps permanentImpactCapBps,
+      RateBps inventoryPressureBps,
+      RateBps inventoryPressureCapBps,
+      Optional<String> lastPressureInputHash,
+      Optional<String> lastPressureFillId,
+      long lastDecayTick,
+      long lastFillSeq,
+      String mathAlgorithmVersion,
+      long stateVersion,
+      String impactStateHash) {
+    return new ImpactState(
+        schemaVersion,
+        canonicalEncodingVersion,
+        instrumentId,
+        permanentImpact,
+        permanentImpactCapBps,
+        inventoryPressureBps,
+        inventoryPressureCapBps,
+        lastPressureInputHash,
+        lastPressureFillId,
+        lastDecayTick,
+        lastFillSeq,
+        mathAlgorithmVersion,
+        stateVersion,
+        impactStateHash);
   }
 
   /**
@@ -306,41 +351,5 @@ public final class ImpactState {
         lastFillSeq,
         mathAlgorithmVersion,
         stateVersion);
-  }
-
-  private static RateBps requireNonNegativeRate(RateBps value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.minorUnits() < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static void requireWithinCap(long value, long cap, String label) {
-    if (value > cap || value < -cap) {
-      throw new IllegalArgumentException(label + " absolute value exceeds its cap");
-    }
-  }
-
-  private static Optional<String> requireNonGenesisOptional(Optional<String> value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isPresent()) {
-      MarketSnapshotHashes.requireNonGenesisHashRef(value.get(), label);
-    }
-    return value;
-  }
-
-  private static Optional<String> requireStableIdOptional(Optional<String> value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isPresent()) {
-      MarketContractText.requireStableId(value.get(), label);
-    }
-    return value;
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
   }
 }

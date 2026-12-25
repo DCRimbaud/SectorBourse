@@ -1,126 +1,97 @@
-// 行业分类批次：把一组原始行业观察与分类结果按稳定身份组合。
-// 重复分类和重复聚合键必须 fail closed；批次哈希绑定完整有序记录。
+/*
+ * 职责：承载 Rust ABI155 已排序、去重并计算批次哈希的行业分类批次 DTO。
+ * 边界：来源唯一性、排序与 observationSetHash/classificationHash 由 Rust 单源完成。
+ */
 package org.sectorbourse.contracts.economy;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalLong;
-import java.util.Set;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomySectorClassificationV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 针对任意观测集的不可变确定性分类结果。 */
 public final class EconomySectorClassificationBatchV1 {
-  private static final Comparator<EconomySectorClassificationV1> RESULT_ORDER =
-      new Comparator<EconomySectorClassificationV1>() {
-        @Override
-        public int compare(
-            EconomySectorClassificationV1 left, EconomySectorClassificationV1 right) {
-          EconomyIndustryObservationV1 leftObservation = left.observation();
-          EconomyIndustryObservationV1 rightObservation = right.observation();
-          int comparison = leftObservation.marketId().compareTo(rightObservation.marketId());
-          if (comparison != 0) {
-            return comparison;
-          }
-          comparison = leftObservation.factionId().compareTo(rightObservation.factionId());
-          if (comparison != 0) {
-            return comparison;
-          }
-          comparison = leftObservation.industryId().compareTo(rightObservation.industryId());
-          if (comparison != 0) {
-            return comparison;
-          }
-          comparison =
-              compareOptionalLong(
-                  leftObservation.sourceQuantity(), rightObservation.sourceQuantity());
-          if (comparison != 0) {
-            return comparison;
-          }
-          return leftObservation.observationHash().compareTo(rightObservation.observationHash());
-        }
-      };
-
   private final List<EconomySectorClassificationV1> results;
   private final String observationSetHash;
   private final String classificationHash;
 
-  /**
-   * 创建一个稳定批次，并对结果排序，与调用方顺序无关。
-   *
-   * @param results 要复制并排序的分类结果
-   * @throws NullPointerException 如果集合或任何结果为 {@code null}
-   */
+  /** 通过 ABI155 拒绝重复来源并按权威顺序排列。 */
   public EconomySectorClassificationBatchV1(List<EconomySectorClassificationV1> results) {
-    Objects.requireNonNull(results, "results");
-    List<EconomySectorClassificationV1> copied =
-        new ArrayList<EconomySectorClassificationV1>(results.size());
-    for (EconomySectorClassificationV1 result : results) {
-      copied.add(Objects.requireNonNull(result, "result"));
-    }
-    ensureUniqueSourceIdentity(copied);
-    Collections.sort(copied, RESULT_ORDER);
-    this.results = Collections.unmodifiableList(copied);
-    List<EconomyIndustryObservationV1> observations =
-        new ArrayList<EconomyIndustryObservationV1>(copied.size());
-    for (EconomySectorClassificationV1 result : copied) {
-      observations.add(result.observation());
-    }
-    this.observationSetHash = EconomyCanonicalHash.observationSet(observations);
-    this.classificationHash = EconomyCanonicalHash.classificationBatch(this);
+    this(project(candidate(results)));
   }
 
-  /**
-   * 按确定性的市场、阵营、行业和证据顺序返回结果。
-   *
-   * @return 不可变的已排序分类结果
-   */
+  private EconomySectorClassificationBatchV1(
+      SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T source) {
+    SxbCompanyEconomyEquityClosureContractEconomySectorClassificationV1T[] rows =
+        source.getResults();
+    if (rows == null) {
+      throw new IllegalStateException("classification batch results are missing");
+    }
+    List<EconomySectorClassificationV1> decoded =
+        new ArrayList<EconomySectorClassificationV1>(rows.length);
+    for (SxbCompanyEconomyEquityClosureContractEconomySectorClassificationV1T row : rows) {
+      decoded.add(
+          EconomySectorClassificationV1.fromWire(Objects.requireNonNull(row, "classification")));
+    }
+    this.results = Collections.unmodifiableList(decoded);
+    this.observationSetHash =
+        Objects.requireNonNull(source.getObservationSetHash(), "observationSetHash");
+    this.classificationHash =
+        Objects.requireNonNull(source.getClassificationHash(), "classificationHash");
+  }
+
+  private EconomySectorClassificationBatchV1(
+      List<EconomySectorClassificationV1> results,
+      String observationSetHash,
+      String classificationHash) {
+    this.results =
+        Collections.unmodifiableList(new ArrayList<EconomySectorClassificationV1>(results));
+    this.observationSetHash = Objects.requireNonNull(observationSetHash, "observationSetHash");
+    this.classificationHash = Objects.requireNonNull(classificationHash, "classificationHash");
+  }
+
+  /** 原样映射 Rust 已排序结果与显式哈希。 */
+  public static EconomySectorClassificationBatchV1 fromAuthoritativeFields(
+      List<EconomySectorClassificationV1> results,
+      String observationSetHash,
+      String classificationHash) {
+    return new EconomySectorClassificationBatchV1(results, observationSetHash, classificationHash);
+  }
+
+  static SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T encodeWire(
+      EconomySectorClassificationBatchV1 value) {
+    return candidate(value.results);
+  }
+
+  static EconomySectorClassificationBatchV1 fromWire(
+      SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T source) {
+    return new EconomySectorClassificationBatchV1(source);
+  }
+
   public List<EconomySectorClassificationV1> results() {
     return results;
   }
 
-  /**
-   * 返回所有保留的原始观测的规范哈希。
-   *
-   * @return 小写 SHA-256 观测集哈希
-   */
   public String observationSetHash() {
     return observationSetHash;
   }
 
-  /**
-   * 返回观测、规则证据、状态和聚合键的规范哈希。
-   *
-   * @return 小写 SHA-256 分类批次哈希
-   */
   public String classificationHash() {
     return classificationHash;
   }
 
-  /**
-   * 统计成功的语义分类数量。
-   *
-   * @return 已分类计数
-   */
   public int classifiedCount() {
     return count(EconomyClassificationStatusV1.CLASSIFIED);
   }
 
-  /**
-   * 统计没有匹配规则的观测数量。
-   *
-   * @return 未分类计数
-   */
   public int unclassifiedCount() {
     return count(EconomyClassificationStatusV1.UNCLASSIFIED);
   }
 
-  /**
-   * 统计保守冲突结果的数量。
-   *
-   * @return 冲突计数
-   */
   public int conflictCount() {
     return count(EconomyClassificationStatusV1.CONFLICT);
   }
@@ -135,30 +106,33 @@ public final class EconomySectorClassificationBatchV1 {
     return count;
   }
 
-  private static void ensureUniqueSourceIdentity(List<EconomySectorClassificationV1> results) {
-    Set<String> sourceIdentities = new HashSet<String>();
-    for (EconomySectorClassificationV1 result : results) {
-      EconomyIndustryObservationV1 observation = result.observation();
-      String identity =
-          observation.marketId()
-              + '\u0000'
-              + observation.normalizedFactionId()
-              + '\u0000'
-              + observation.normalizedIndustryId();
-      if (!sourceIdentities.add(identity)) {
-        throw new IllegalArgumentException(
-            "classification batch contains duplicate industry source identity");
-      }
+  private static SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T candidate(
+      List<EconomySectorClassificationV1> results) {
+    Objects.requireNonNull(results, "results");
+    SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T target =
+        new SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T();
+    SxbCompanyEconomyEquityClosureContractEconomySectorClassificationV1T[] encoded =
+        new SxbCompanyEconomyEquityClosureContractEconomySectorClassificationV1T[results.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      encoded[index] =
+          EconomySectorClassificationV1.encodeWire(
+              Objects.requireNonNull(results.get(index), "result"));
     }
+    target.setResults(encoded);
+    return target;
   }
 
-  private static int compareOptionalLong(OptionalLong left, OptionalLong right) {
-    if (!left.isPresent()) {
-      return right.isPresent() ? -1 : 0;
+  private static SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T project(
+      SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "ECONOMY_CLASSIFICATION_BATCH");
+    request.setEconomyClassificationBatch(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getClassificationBatch() == null) {
+      throw new IllegalStateException("economy classification batch projection is missing");
     }
-    if (!right.isPresent()) {
-      return 1;
-    }
-    return Long.compare(left.getAsLong(), right.getAsLong());
+    return result.getClassificationBatch();
   }
 }

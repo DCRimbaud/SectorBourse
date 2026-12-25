@@ -1,15 +1,14 @@
-// 供公司生命周期内核消费的单市场不可变规范化观测，携带市场标识、指纹哈希、所有权、可见性、扇区、覆盖率与经济/资产代理值。
-// 不变量：标识与扇区经长度校验，指纹哈希必须为 SHA-256 格式，代理值与市场代数非负；NPC 所有权必须提供所有者派系标识，否则构造失败。
-// equals/hashCode 覆盖全部十五个字段，观测值相等即视为同一证据，可安全用于幂等比较与哈希派生。
-// eligibleForDefaultNpcAggregation 定义默认聚合准入：NPC 所有、可见、可读且经济活跃，四条件缺一不可。
-// 权威映射：fromAuthoritativeFields 原样保留 Rust 已校验字段，不重复标识、范围或所有权校验。
-// 最近修改：2026-12-21。
+// 供公司生命周期内核消费的单市场不可变观测 DTO。
+// 标识、哈希、范围、所有权闭包与默认聚合准入由 Rust ABI155 单源校验和计算，Java 只保存权威字段。
 
 package org.sectorbourse.contracts.company;
 
 import java.util.Objects;
 import java.util.Optional;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 供 NPC 公司生命周期内核使用的单个市场的不可变规范化观测。 */
 public final class CompanyMarketObservationV1 {
@@ -48,7 +47,6 @@ public final class CompanyMarketObservationV1 {
    * @param marketGeneration 非负的源市场代数
    * @param replacementEvidence 是否存在明确的替换证据
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果标识、哈希、比率或代理无效
    */
   public CompanyMarketObservationV1(
       String marketId,
@@ -66,33 +64,45 @@ public final class CompanyMarketObservationV1 {
       boolean activeEconomy,
       long marketGeneration,
       boolean replacementEvidence) {
-    this.marketId = CompanyContractText.requireIdentifier(marketId, "marketId", 128);
-    this.marketInstanceId =
-        CompanyContractText.requireIdentifier(marketInstanceId, "marketInstanceId", 128);
-    this.marketFingerprintHash =
-        CompanyContractText.requireSha256(marketFingerprintHash, "marketFingerprintHash");
-    this.ownerFactionId = Objects.requireNonNull(ownerFactionId, "ownerFactionId");
-    if (ownerFactionId.isPresent()) {
-      CompanyContractText.requireIdentifier(ownerFactionId.get(), "ownerFactionId", 128);
-    }
-    this.ownership = Objects.requireNonNull(ownership, "ownership");
-    this.visibility = Objects.requireNonNull(visibility, "visibility");
-    this.normalizedSector =
-        CompanyContractText.requireIdentifier(normalizedSector, "normalizedSector", 128);
-    this.sectorClassified = sectorClassified;
-    this.coverage = Objects.requireNonNull(coverage, "coverage");
-    CompanyContractText.requireNonNegative(economicFlowProxy, "economicFlowProxy");
-    CompanyContractText.requireNonNegative(assetProxy, "assetProxy");
-    CompanyContractText.requireNonNegative(marketGeneration, "marketGeneration");
-    this.economicFlowProxy = economicFlowProxy;
-    this.assetProxy = assetProxy;
-    this.readable = readable;
-    this.activeEconomy = activeEconomy;
-    this.marketGeneration = marketGeneration;
-    this.replacementEvidence = replacementEvidence;
-    if (ownership == CompanyMarketOwnership.NPC && !ownerFactionId.isPresent()) {
-      throw new IllegalArgumentException("NPC market observations require an owner faction");
-    }
+    this(
+        project(
+            candidate(
+                marketId,
+                marketInstanceId,
+                marketFingerprintHash,
+                ownerFactionId,
+                ownership,
+                visibility,
+                normalizedSector,
+                sectorClassified,
+                coverage,
+                economicFlowProxy,
+                assetProxy,
+                readable,
+                activeEconomy,
+                marketGeneration,
+                replacementEvidence)));
+  }
+
+  private CompanyMarketObservationV1(
+      SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T source) {
+    this(
+        source.getMarketId(),
+        source.getMarketInstanceId(),
+        source.getMarketFingerprintHash(),
+        Optional.ofNullable(source.getOwnerFactionId()),
+        CompanyMarketOwnership.valueOf(source.getOwnership()),
+        CompanyMarketVisibility.valueOf(source.getVisibility()),
+        source.getNormalizedSector(),
+        source.getSectorClassified(),
+        RatePpm.fromAuthoritativePpm(source.getCoveragePpm()),
+        source.getEconomicFlowProxy(),
+        source.getAssetProxy(),
+        source.getReadable(),
+        source.getActiveEconomy(),
+        source.getMarketGeneration(),
+        source.getReplacementEvidence(),
+        true);
   }
 
   private CompanyMarketObservationV1(
@@ -306,10 +316,24 @@ public final class CompanyMarketObservationV1 {
    * @return 此观测是否有资格进行默认 NPC 聚合
    */
   public boolean eligibleForDefaultNpcAggregation() {
-    return ownership == CompanyMarketOwnership.NPC
-        && visibility == CompanyMarketVisibility.VISIBLE
-        && readable
-        && activeEconomy;
+    return project(
+            candidate(
+                marketId,
+                marketInstanceId,
+                marketFingerprintHash,
+                ownerFactionId,
+                ownership,
+                visibility,
+                normalizedSector,
+                sectorClassified,
+                coverage,
+                economicFlowProxy,
+                assetProxy,
+                readable,
+                activeEconomy,
+                marketGeneration,
+                replacementEvidence))
+        .getEligibleForDefaultNpcAggregation();
   }
 
   @Override
@@ -356,5 +380,55 @@ public final class CompanyMarketObservationV1 {
         activeEconomy,
         marketGeneration,
         replacementEvidence);
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T candidate(
+      String marketId,
+      String marketInstanceId,
+      String marketFingerprintHash,
+      Optional<String> ownerFactionId,
+      CompanyMarketOwnership ownership,
+      CompanyMarketVisibility visibility,
+      String normalizedSector,
+      boolean sectorClassified,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      boolean readable,
+      boolean activeEconomy,
+      long marketGeneration,
+      boolean replacementEvidence) {
+    SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T();
+    target.setMarketId(Objects.requireNonNull(marketId, "marketId"));
+    target.setMarketInstanceId(Objects.requireNonNull(marketInstanceId, "marketInstanceId"));
+    target.setMarketFingerprintHash(
+        Objects.requireNonNull(marketFingerprintHash, "marketFingerprintHash"));
+    target.setOwnerFactionId(Objects.requireNonNull(ownerFactionId, "ownerFactionId").orElse(null));
+    target.setOwnership(Objects.requireNonNull(ownership, "ownership").name());
+    target.setVisibility(Objects.requireNonNull(visibility, "visibility").name());
+    target.setNormalizedSector(Objects.requireNonNull(normalizedSector, "normalizedSector"));
+    target.setSectorClassified(sectorClassified);
+    target.setCoveragePpm(Objects.requireNonNull(coverage, "coverage").ppm());
+    target.setEconomicFlowProxy(economicFlowProxy);
+    target.setAssetProxy(assetProxy);
+    target.setReadable(readable);
+    target.setActiveEconomy(activeEconomy);
+    target.setMarketGeneration(marketGeneration);
+    target.setReplacementEvidence(replacementEvidence);
+    return target;
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T project(
+      SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T candidate) {
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        CompanyEconomyEquityContractProtocolV1.request("COMPANY_MARKET_OBSERVATION");
+    request.setCompanyMarketObservation(candidate);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getMarketObservation() == null) {
+      throw new IllegalStateException("company market observation projection is missing");
+    }
+    return result.getMarketObservation();
   }
 }

@@ -44,6 +44,7 @@ mod company_catalog_instrument_eligibility;
 mod company_catalog_lifecycle_migration;
 mod company_catalog_runtime_rekey;
 mod company_category;
+mod company_contract_rules;
 mod company_financial_projection;
 mod company_lifecycle_terminal_status;
 mod company_news_archive;
@@ -95,6 +96,7 @@ mod market_period_return;
 mod market_return_presentation;
 mod market_session_codec;
 mod market_wave_dynamics;
+mod merged_settings_json;
 mod monthly_dividend_income_projection;
 mod monthly_dividend_wallet_candidates;
 mod npc_equity_bootstrap;
@@ -192,6 +194,11 @@ pub use company_catalog_lifecycle_migration::{
     CompanyCatalogLifecyclePlanItemV1, CompanyCatalogLifecyclePlanV1,
 };
 pub use company_catalog_runtime_rekey::CompanyCatalogRustRekeyV1;
+pub use company_contract_rules::{
+    company_catalog_continuation_enabled, company_catalog_market_set,
+    company_identity_requires_legacy_continuation, resolve_company_category_v1,
+    CompanyContractRuleErrorV1,
+};
 pub use company_financial_projection::{
     company_financial_projection, CompanyFinancialMetricV1, CompanyFinancialProjectionV1,
 };
@@ -274,7 +281,11 @@ pub use economy_company_projection::{
 pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
 pub use economy_observation_assembly::{
     assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
-    classify_economy_market_observations, EconomyCommodityObservationProjectionV1,
+    canonicalize_economy_aggregation_key_v1, canonicalize_economy_classification_batch_v1,
+    canonicalize_economy_commodity_observation_v1, canonicalize_economy_industry_observation_v1,
+    canonicalize_economy_sector_classification_v1, canonicalize_economy_sector_definition_v1,
+    canonicalize_economy_source_mod_ids_v1, classify_economy_market_observations,
+    operating_npc_industry_v1, EconomyCommodityObservationProjectionV1,
     EconomyCompanyBootstrapFallbackFactV1, EconomyCompanyCoverageFactV1,
     EconomyCompanyDayObservationAssemblyV1, EconomyHostCommodityObservationV1,
     EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1,
@@ -395,6 +406,12 @@ pub use market_session_codec::{
     encode_market_impact_policy, encode_market_impact_policy_binary, encode_market_session_clock,
     encode_market_session_clock_binary, market_advance_request_hash,
 };
+pub use merged_settings_json::{
+    parse_merged_settings_json, MergedCommodityContractSettingsV1, MergedCompanyNamesSettingsV1,
+    MergedCompanySettingsV1, MergedMarketSettingsV1, MergedOrderSettingsV1,
+    MergedPlayerSettingsSnapshotV1, MergedProductIndexSettingsV1, MergedProductsSettingsV1,
+    MergedSettingsJsonErrorV1, MergedSettingsJsonSnapshotV1, MergedTerminalTradingSettingsV1,
+};
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
     MonthlyDividendIncomeLineV1, MonthlyDividendIncomeProjectionErrorV1,
@@ -442,6 +459,7 @@ pub use participant_attribution_projection::{
     ParticipantAttributionInputV1, ParticipantAttributionProjectionV1,
     ParticipantAttributionSignalV1, ParticipantAttributionSourceV1, MAX_VISIBLE_SOURCES,
 };
+pub use participant_contract_hashes::public_market_signal_event_hash;
 pub use participant_day_accumulator::{
     accumulate_participant_day, ParticipantDayAccumulatedStateV1,
     ParticipantDayAccumulationEntryFactV1, ParticipantDayAccumulationErrorV1,
@@ -597,6 +615,7 @@ pub use sector_bourse_journal::{
     decode_sector_bourse_journal, encode_sector_bourse_journal, CompanyCatalogBindingV1,
     SectorBourseJournalSnapshotV1,
 };
+pub use source_pressure::effective_pressure_delta_bps;
 pub use terminal_acceptance_report_projection::{
     normalize_acceptance_check, project_acceptance_report, AcceptanceCheckInputV1,
     AcceptanceCheckStatusV1, AcceptanceCheckV1, AcceptanceReportErrorV1,

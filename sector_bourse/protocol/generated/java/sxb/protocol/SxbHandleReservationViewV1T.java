@@ -28,9 +28,11 @@ public class SxbHandleReservationViewV1T {
   private long reservedQuantityUnits;
   private long referencePriceRaw;
   private long marginAmountMinorUnits;
+  private long marginCapacityAmountMinorUnits;
   private long feeBufferMinorUnits;
   private long impactBufferMinorUnits;
   private long cashBufferMinorUnits;
+  private long totalCashReservationMinorUnits;
   private long marginLeverageHalfUnits;
   private String riskPolicyId;
   private String riskPolicyHash;
@@ -74,6 +76,10 @@ public class SxbHandleReservationViewV1T {
 
   public void setMarginAmountMinorUnits(long marginAmountMinorUnits) { this.marginAmountMinorUnits = marginAmountMinorUnits; }
 
+  public long getMarginCapacityAmountMinorUnits() { return marginCapacityAmountMinorUnits; }
+
+  public void setMarginCapacityAmountMinorUnits(long marginCapacityAmountMinorUnits) { this.marginCapacityAmountMinorUnits = marginCapacityAmountMinorUnits; }
+
   public long getFeeBufferMinorUnits() { return feeBufferMinorUnits; }
 
   public void setFeeBufferMinorUnits(long feeBufferMinorUnits) { this.feeBufferMinorUnits = feeBufferMinorUnits; }
@@ -85,6 +91,10 @@ public class SxbHandleReservationViewV1T {
   public long getCashBufferMinorUnits() { return cashBufferMinorUnits; }
 
   public void setCashBufferMinorUnits(long cashBufferMinorUnits) { this.cashBufferMinorUnits = cashBufferMinorUnits; }
+
+  public long getTotalCashReservationMinorUnits() { return totalCashReservationMinorUnits; }
+
+  public void setTotalCashReservationMinorUnits(long totalCashReservationMinorUnits) { this.totalCashReservationMinorUnits = totalCashReservationMinorUnits; }
 
   public long getMarginLeverageHalfUnits() { return marginLeverageHalfUnits; }
 
@@ -121,9 +131,11 @@ public class SxbHandleReservationViewV1T {
     this.reservedQuantityUnits = 0L;
     this.referencePriceRaw = 0L;
     this.marginAmountMinorUnits = 0L;
+    this.marginCapacityAmountMinorUnits = 0L;
     this.feeBufferMinorUnits = 0L;
     this.impactBufferMinorUnits = 0L;
     this.cashBufferMinorUnits = 0L;
+    this.totalCashReservationMinorUnits = 0L;
     this.marginLeverageHalfUnits = 0L;
     this.riskPolicyId = null;
     this.riskPolicyHash = null;

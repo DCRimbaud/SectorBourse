@@ -1,6 +1,6 @@
 /*
- * 职责：承载 Stage 5 止盈、GTD、OCO 和移动止损的不可变客户端参数。
- * 边界：只做字段组合校验，不实现触发、预占或账本；最终语义由 Rust 订单 owner 校验。
+ * 职责：承载 Stage 5 止盈、GTD、OCO 和移动止损的不可变客户端参数 DTO。
+ * 边界：Java 只保存字段；字段组合、标识与触发语义由 Rust 订单 owner 校验。
  */
 package org.sectorbourse.contracts.order;
 
@@ -25,19 +25,9 @@ public final class AdvancedOrderSpecV1 {
 
   private AdvancedOrderSpecV1(
       Kind kind, Long expiresAtMoment, String ocoGroupId, TrailingStopParameters trailing) {
-    if (kind == null && expiresAtMoment == null && ocoGroupId == null) {
-      throw new IllegalArgumentException("advanced order parameters cannot all be absent");
-    }
-    if ((kind == Kind.TRAILING_STOP) != (trailing != null)) {
-      throw new IllegalArgumentException(
-          "trailing parameters are required exactly for TRAILING_STOP");
-    }
-    if (expiresAtMoment != null && expiresAtMoment.longValue() < 0L) {
-      throw new IllegalArgumentException("expiresAtMoment must be non-negative");
-    }
     this.kind = kind;
     this.expiresAtMoment = expiresAtMoment;
-    this.ocoGroupId = requireOptionalIdentifier(ocoGroupId, "ocoGroupId");
+    this.ocoGroupId = ocoGroupId;
     this.trailing = trailing;
   }
 
@@ -60,8 +50,7 @@ public final class AdvancedOrderSpecV1 {
 
   /** 创建 OCO 的基础止损腿。 */
   public static AdvancedOrderSpecV1 ocoBasicStop(String ocoGroupId, Long expiresAtMoment) {
-    return new AdvancedOrderSpecV1(
-        null, expiresAtMoment, requireOptionalIdentifier(ocoGroupId, "ocoGroupId"), null);
+    return new AdvancedOrderSpecV1(null, expiresAtMoment, ocoGroupId, null);
   }
 
   /** 返回高级类型。 */
@@ -84,20 +73,6 @@ public final class AdvancedOrderSpecV1 {
     return trailing;
   }
 
-  private static String requireOptionalIdentifier(String value, String label) {
-    if (value == null) {
-      return null;
-    }
-    String checked = value.trim();
-    if (checked.isEmpty() || checked.length() > 128) {
-      throw new IllegalArgumentException(label + " must be a bounded non-empty identifier");
-    }
-    if (!checked.equals(value) || !checked.matches("[\\x21-\\x7e]+")) {
-      throw new IllegalArgumentException(label + " must be visible ASCII without spaces");
-    }
-    return checked;
-  }
-
   /** 移动止损参数。 */
   public static final class TrailingStopParameters {
     private final Price activationPrice;
@@ -110,13 +85,6 @@ public final class AdvancedOrderSpecV1 {
       this.activationPrice = Objects.requireNonNull(activationPrice, "activationPrice");
       this.trailingDistanceBps = Objects.requireNonNull(trailingDistanceBps, "trailingDistanceBps");
       this.minimumStepBps = Objects.requireNonNull(minimumStepBps, "minimumStepBps");
-      if (trailingDistanceBps.minorUnits() <= 0L
-          || trailingDistanceBps.minorUnits() >= 100_000_000L
-          || minimumStepBps.minorUnits() < 0L
-          || minimumStepBps.minorUnits() >= 100_000_000L) {
-        throw new IllegalArgumentException(
-            "trailing rates must be in [0, 100%) with positive distance");
-      }
     }
 
     /** 返回激活参考价。 */

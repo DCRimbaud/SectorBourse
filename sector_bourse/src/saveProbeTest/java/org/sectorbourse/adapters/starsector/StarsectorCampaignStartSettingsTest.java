@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.StarsectorCampaignStartConfigurationProjectionV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -23,9 +24,13 @@ import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbCampaignStartConfigurationConfigurationViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationProjectionPolicyViewV1T;
 import sxb.protocol.SxbCampaignStartConfigurationValuationPolicyViewV1T;
+import sxb.protocol.SxbCompanySettingsInputV1T;
+import sxb.protocol.SxbMarketSettingsInputV1T;
+import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationRequestV1T;
 import sxb.protocol.SxbOp130CampaignStartConfigurationResultV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 
 class StarsectorCampaignStartSettingsTest {
   private static final String CONFIG_HASH =
@@ -46,7 +51,8 @@ class StarsectorCampaignStartSettingsTest {
               requests.add(request);
               return configurationResponse(
                   request.getOperation(), configurationView(), Arrays.asList("SETTINGS_WARNING"));
-            });
+            },
+            campaignNormalizer());
 
     StarsectorCampaignStartConfigurationProjectionV1.FreezeResultV1 freeze =
         projection.freezeCurrent(
@@ -193,5 +199,26 @@ class StarsectorCampaignStartSettingsTest {
 
   private static String repeat(char value) {
     return new String(new char[64]).replace('\0', value);
+  }
+
+  private static LunaSettingsBridge.MergedSettingsNormalizerV1 campaignNormalizer() {
+    SxbMarketSettingsInputV1T market = new SxbMarketSettingsInputV1T();
+    market.setHasTicksPerDay(true);
+    market.setTicksPerDay(0L);
+    market.setHasBoardLotSize(true);
+    market.setBoardLotSize(25L);
+    SxbCompanySettingsInputV1T company = new SxbCompanySettingsInputV1T();
+    company.setHasIncludePlayerOwned(true);
+    company.setIncludePlayerOwned(true);
+    SxbMergedPlayerSettingsInputV1T settings = new SxbMergedPlayerSettingsInputV1T();
+    settings.setMarket(market);
+    settings.setCompany(company);
+    SxbOp157NormalizeMergedSettingsJsonResultV1T result =
+        new SxbOp157NormalizeMergedSettingsJsonResultV1T();
+    result.setSchemaVersion(1L);
+    result.setStatus("NORMALIZED");
+    result.setSettings(settings);
+    result.setCampaignStartValid(true);
+    return mergedSettings -> result;
   }
 }

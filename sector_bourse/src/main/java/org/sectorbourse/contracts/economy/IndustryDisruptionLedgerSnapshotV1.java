@@ -1,67 +1,92 @@
 /*
- * 职责：保存最近一次完整产业观察的停产基线、观察日与规范哈希。
- * 边界：只保存可证明的设施证据，不补造永久损伤或重启成本，不读取游戏对象或写存档。
- * 失败语义：负观察日、重复设施或非法证据在构造时拒绝。
+ * 职责：承载 Rust ABI155 已校验、排序并计算观察/状态哈希的停产基线 DTO。
+ * 边界：设施唯一性、排序、哈希与日期校验由 Rust 单源完成。
  */
 package org.sectorbourse.contracts.economy;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
+import java.util.OptionalLong;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
+import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 停产恢复差分使用的不可变已提交基线。 */
 public final class IndustryDisruptionLedgerSnapshotV1 {
-  private static final Comparator<IndustryDisruptionFacilityEvidenceV1> FACILITY_ORDER =
-      Comparator.comparing(IndustryDisruptionFacilityEvidenceV1::facilityId);
-
   private final long lastGameDay;
   private final String observationHash;
   private final List<IndustryDisruptionFacilityEvidenceV1> facilities;
   private final String stateHash;
 
-  private IndustryDisruptionLedgerSnapshotV1() {
-    this.lastGameDay = -1L;
-    this.observationHash = "";
-    this.facilities = Collections.emptyList();
-    this.stateHash = EconomyCanonicalHash.disruptionLedger(this);
-  }
-
-  /** 创建最近一次完整设施观察的不可变基线。 */
   public IndustryDisruptionLedgerSnapshotV1(
       long lastGameDay, List<IndustryDisruptionFacilityEvidenceV1> source) {
-    if (lastGameDay < 0L) {
-      throw new IllegalArgumentException("lastGameDay must be non-negative");
-    }
-    Objects.requireNonNull(source, "facilities");
-    List<IndustryDisruptionFacilityEvidenceV1> copied =
-        new ArrayList<IndustryDisruptionFacilityEvidenceV1>(source.size());
-    Set<String> seen = new HashSet<String>();
-    for (IndustryDisruptionFacilityEvidenceV1 value : source) {
-      IndustryDisruptionFacilityEvidenceV1 checked =
-          Objects.requireNonNull(value, "facilityEvidence");
-      if (!seen.add(checked.facilityId())) {
-        throw new IllegalArgumentException("duplicate disruption facility identity");
-      }
-      copied.add(checked);
-    }
-    Collections.sort(copied, FACILITY_ORDER);
-    this.lastGameDay = lastGameDay;
-    this.facilities = Collections.unmodifiableList(copied);
-    this.observationHash =
-        EconomyCanonicalHash.disruptionObservationSet(lastGameDay, this.facilities);
-    this.stateHash = EconomyCanonicalHash.disruptionLedger(this);
+    this(project("CREATE", ledgerInput(lastGameDay, source)));
   }
 
-  /** 返回尚未记录任何观察的空基线。 */
+  private IndustryDisruptionLedgerSnapshotV1(
+      SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T source) {
+    this.lastGameDay = source.getLastGameDay();
+    this.observationHash = Objects.requireNonNull(source.getObservationHash(), "observationHash");
+    SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T[] rows =
+        source.getFacilities();
+    if (rows == null) {
+      throw new IllegalStateException("industry disruption facilities are missing");
+    }
+    List<IndustryDisruptionFacilityEvidenceV1> copied =
+        new ArrayList<IndustryDisruptionFacilityEvidenceV1>(rows.length);
+    for (SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T row : rows) {
+      if (row == null) {
+        throw new IllegalStateException("industry disruption facility is missing");
+      }
+      copied.add(
+          IndustryDisruptionFacilityEvidenceV1.of(
+              row.getFacilityId(),
+              optionalLong(row.getHasMonthlyIncomeMinorUnits(), row.getMonthlyIncomeMinorUnits()),
+              optionalLong(
+                  row.getHasRemainingDisruptedDaysMilli(), row.getRemainingDisruptedDaysMilli()),
+              optionalLong(
+                  row.getHasPermanentDamageMinorUnits(), row.getPermanentDamageMinorUnits()),
+              optionalLong(row.getHasRestartCostMinorUnits(), row.getRestartCostMinorUnits()),
+              row.getFunctional(),
+              row.getDisrupted()));
+    }
+    this.facilities = Collections.unmodifiableList(copied);
+    this.stateHash = Objects.requireNonNull(source.getStateHash(), "stateHash");
+  }
+
+  private IndustryDisruptionLedgerSnapshotV1(
+      long lastGameDay,
+      String observationHash,
+      List<IndustryDisruptionFacilityEvidenceV1> facilities,
+      String stateHash) {
+    this.lastGameDay = lastGameDay;
+    this.observationHash = Objects.requireNonNull(observationHash, "observationHash");
+    this.facilities =
+        Collections.unmodifiableList(
+            new ArrayList<IndustryDisruptionFacilityEvidenceV1>(facilities));
+    this.stateHash = Objects.requireNonNull(stateHash, "stateHash");
+  }
+
+  /** 原样映射 Rust 已校验的基线字段与哈希。 */
+  public static IndustryDisruptionLedgerSnapshotV1 fromAuthoritativeFields(
+      long lastGameDay,
+      String observationHash,
+      List<IndustryDisruptionFacilityEvidenceV1> facilities,
+      String stateHash) {
+    return new IndustryDisruptionLedgerSnapshotV1(
+        lastGameDay, observationHash, facilities, stateHash);
+  }
+
   public static IndustryDisruptionLedgerSnapshotV1 empty() {
-    return new IndustryDisruptionLedgerSnapshotV1();
+    return new IndustryDisruptionLedgerSnapshotV1(project("EMPTY", null));
   }
 
   public long lastGameDay() {
@@ -97,31 +122,97 @@ public final class IndustryDisruptionLedgerSnapshotV1 {
     return stateHash.hashCode();
   }
 
+  private static SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T project(
+      String operation,
+      SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T ledger) {
+    SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T payload =
+        new SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T();
+    payload.setOperation(operation);
+    payload.setLedger(ledger);
+    SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.request(
+            "INDUSTRY_DISRUPTION_LEDGER");
+    request.setIndustryDisruptionLedger(payload);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T result =
+        org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1.project(request);
+    if (result.getDisruptionLedger() == null) {
+      throw new IllegalStateException("industry disruption ledger projection is missing");
+    }
+    return result.getDisruptionLedger();
+  }
+
+  private static SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T ledgerInput(
+      long lastGameDay, List<IndustryDisruptionFacilityEvidenceV1> source) {
+    SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T target =
+        new SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T();
+    target.setLastGameDay(lastGameDay);
+    Objects.requireNonNull(source, "facilities");
+    SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T[] encoded =
+        new SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T[source.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      IndustryDisruptionFacilityEvidenceV1 facility =
+          Objects.requireNonNull(source.get(index), "facilityEvidence");
+      SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T item =
+          new SxbCompanyEconomyEquityClosureContractIndustryDisruptionFacilityV1T();
+      item.setFacilityId(facility.facilityId());
+      setOptionalLong(
+          facility.monthlyIncomeMinorUnits(),
+          item::setHasMonthlyIncomeMinorUnits,
+          item::setMonthlyIncomeMinorUnits);
+      setOptionalLong(
+          facility.remainingDisruptedDaysMilli(),
+          item::setHasRemainingDisruptedDaysMilli,
+          item::setRemainingDisruptedDaysMilli);
+      setOptionalLong(
+          facility.permanentDamageMinorUnits(),
+          item::setHasPermanentDamageMinorUnits,
+          item::setPermanentDamageMinorUnits);
+      setOptionalLong(
+          facility.restartCostMinorUnits(),
+          item::setHasRestartCostMinorUnits,
+          item::setRestartCostMinorUnits);
+      item.setFunctional(facility.functional());
+      item.setDisrupted(facility.disrupted());
+      encoded[index] = item;
+    }
+    target.setFacilities(encoded);
+    return target;
+  }
+
+  private static void setOptionalLong(
+      OptionalLong value,
+      java.util.function.Consumer<Boolean> hasSetter,
+      java.util.function.LongConsumer valueSetter) {
+    Objects.requireNonNull(value, "optionalLong");
+    hasSetter.accept(Boolean.valueOf(value.isPresent()));
+    if (value.isPresent()) {
+      valueSetter.accept(value.getAsLong());
+    }
+  }
+
+  private static OptionalLong optionalLong(boolean present, long value) {
+    return present ? OptionalLong.of(value) : OptionalLong.empty();
+  }
+
   /** 停产现金流暴露与差分重估的窄 Rust 权威端口。 */
   public interface IndustryDisruptionValuationPortV1 {
-    /** 从显式设施证据构建停产投影。 */
     IndustryDisruptionProjectionV1 project(List<IndustryDisruptionFacilityEvidenceV1> evidence);
 
-    /** 从真实行业观察构建停产投影。 */
     IndustryDisruptionProjectionV1 projectFromObservations(
         List<EconomyIndustryObservationV1> observations);
 
-    /** 从与公司投影来源哈希闭合的分类结果构建停产投影。 */
     IndustryDisruptionProjectionV1 projectForCompany(
         EconomyCompanyProjectionV1 projection, EconomySectorClassificationBatchV1 classifications);
 
-    /** 一次索引分类批次并为全部公司投影构建停产投影。 */
     Map<String, IndustryDisruptionProjectionV1> projectForCompanies(
         EconomyCompanyProjectionBatchV1 projections,
         EconomySectorClassificationBatchV1 classifications);
 
-    /** 计算相邻停产投影的期限、永久损伤与重启成本差分。 */
     IndustryDisruptionRevaluationV1 revalue(
         IndustryDisruptionProjectionV1 previous,
         IndustryDisruptionProjectionV1 current,
         long elapsedDays);
 
-    /** 返回未绑定端口；任何方法调用都会显式失败。 */
     static IndustryDisruptionValuationPortV1 unbound() {
       return new IndustryDisruptionValuationPortV1() {
         @Override

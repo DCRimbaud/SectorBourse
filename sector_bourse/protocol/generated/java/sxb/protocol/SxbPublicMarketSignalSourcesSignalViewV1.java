@@ -65,6 +65,7 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
   public String sourceHash() { int o = __offset(56); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer sourceHashAsByteBuffer() { return __vector_as_bytebuffer(56, 1); }
   public ByteBuffer sourceHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 56, 1); }
+  public long effectivePressureDeltaBps() { int o = __offset(58); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
 
   public static int createSxbPublicMarketSignalSourcesSignalViewV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -93,8 +94,10 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
       boolean hasWarIntensityPpm,
       long warIntensityPpm,
       int expiresAfterDays,
-      int sourceHashOffset) {
-    builder.startTable(27);
+      int sourceHashOffset,
+      long effectivePressureDeltaBps) {
+    builder.startTable(28);
+    SxbPublicMarketSignalSourcesSignalViewV1.addEffectivePressureDeltaBps(builder, effectivePressureDeltaBps);
     SxbPublicMarketSignalSourcesSignalViewV1.addWarIntensityPpm(builder, warIntensityPpm);
     SxbPublicMarketSignalSourcesSignalViewV1.addExpectedDamageBps(builder, expectedDamageBps);
     SxbPublicMarketSignalSourcesSignalViewV1.addMarketAccessLossPpm(builder, marketAccessLossPpm);
@@ -125,7 +128,7 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
     return SxbPublicMarketSignalSourcesSignalViewV1.endSxbPublicMarketSignalSourcesSignalViewV1(builder);
   }
 
-  public static void startSxbPublicMarketSignalSourcesSignalViewV1(FlatBufferBuilder builder) { builder.startTable(27); }
+  public static void startSxbPublicMarketSignalSourcesSignalViewV1(FlatBufferBuilder builder) { builder.startTable(28); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addCanonicalEncodingVersion(FlatBufferBuilder builder, long canonicalEncodingVersion) { builder.addInt(1, (int) canonicalEncodingVersion, (int) 0L); }
   public static void addKind(FlatBufferBuilder builder, int kindOffset) { builder.addOffset(2, kindOffset, 0); }
@@ -153,6 +156,7 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
   public static void addWarIntensityPpm(FlatBufferBuilder builder, long warIntensityPpm) { builder.addLong(24, warIntensityPpm, 0L); }
   public static void addExpiresAfterDays(FlatBufferBuilder builder, int expiresAfterDays) { builder.addInt(25, expiresAfterDays, 0); }
   public static void addSourceHash(FlatBufferBuilder builder, int sourceHashOffset) { builder.addOffset(26, sourceHashOffset, 0); }
+  public static void addEffectivePressureDeltaBps(FlatBufferBuilder builder, long effectivePressureDeltaBps) { builder.addLong(27, effectivePressureDeltaBps, 0L); }
   public static int endSxbPublicMarketSignalSourcesSignalViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -224,6 +228,8 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
     _o.setExpiresAfterDays(_oExpiresAfterDays);
     String _oSourceHash = sourceHash();
     _o.setSourceHash(_oSourceHash);
+    long _oEffectivePressureDeltaBps = effectivePressureDeltaBps();
+    _o.setEffectivePressureDeltaBps(_oEffectivePressureDeltaBps);
   }
   public static int pack(FlatBufferBuilder builder, SxbPublicMarketSignalSourcesSignalViewV1T _o) {
     if (_o == null) return 0;
@@ -261,6 +267,7 @@ public final class SxbPublicMarketSignalSourcesSignalViewV1 extends com.google.f
       _o.getHasWarIntensityPpm(),
       _o.getWarIntensityPpm(),
       _o.getExpiresAfterDays(),
-      _sourceHash);
+      _sourceHash,
+      _o.getEffectivePressureDeltaBps());
   }
 }

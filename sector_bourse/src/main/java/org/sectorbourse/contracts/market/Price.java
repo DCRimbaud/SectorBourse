@@ -1,6 +1,7 @@
-// 不可变固定精度价格，规范表示为标度 10000 的原始单位，仅支持整数原始值。
-// 边界：raw 必须严格为正且不超过 MAX_RAW（1e12），ofRaw 越界抛出 IllegalArgumentException。
-// 实现 Comparable 按原始值排序，equals/hashCode/toString 均基于原始值，无区域设置相关格式化。
+/*
+ * 职责：承载固定精度价格的不可变原始值 DTO。
+ * 边界：Java 只保存与比较原始值；价格范围与业务合法性由 Rust 合同边界校验。
+ */
 
 package org.sectorbourse.contracts.market;
 
@@ -9,7 +10,8 @@ import java.util.Objects;
 /**
  * 不可变的固定精度价格。
  *
- * <p>规范表示使用标度为 {@link #SCALE} 的原始单位。每个有效价格都 严格为正且不大于 {@link #MAX_RAW}；有意不支持小数或浮点状态。 （无内容，见上）
+ * <p>规范表示使用标度为 {@link #SCALE} 的原始单位。每个有效价格都严格为正且不大于 {@link #MAX_RAW}，具体合法性由 Rust
+ * 合同边界校验；有意不支持小数或浮点状态。
  */
 public final class Price implements Comparable<Price> {
   /** 一个完整价格单位中的原始单位数量。 */
@@ -18,30 +20,26 @@ public final class Price implements Comparable<Price> {
   /** 最大的规范原始价格。 */
   public static final long MAX_RAW = 1000000000000L;
 
-  /** 已校验的规范原始价格。 */
+  /** 规范原始价格。 */
   private final long raw;
 
-  /** 创建一个经过校验的原始价格。 */
+  /** 保存规范原始价格值。 */
   private Price(long raw) {
     this.raw = raw;
   }
 
   /**
-   * 从规范原始单位创建价格。
+   * 承载规范原始单位价格。
    *
-   * @param raw 范围在 {@code (0, MAX_RAW]} 内的原始价格
-   * @return 不可变的已校验价格
-   * @throws IllegalArgumentException 如果 {@code raw} 非正或超过 {@link #MAX_RAW}
+   * @param raw 原始价格值
+   * @return 不可变的原始价格 DTO
    */
   public static Price ofRaw(long raw) {
-    if (raw <= 0L || raw > MAX_RAW) {
-      throw new IllegalArgumentException("price raw must be in (0, MAX_RAW]");
-    }
     return new Price(raw);
   }
 
   /**
-   * 返回已校验的规范原始价格。
+   * 返回规范原始价格。
    *
    * @return 严格为正的原始价格
    */

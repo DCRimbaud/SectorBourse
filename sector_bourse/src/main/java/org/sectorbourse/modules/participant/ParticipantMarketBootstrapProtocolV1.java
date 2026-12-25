@@ -7,7 +7,6 @@
  */
 package org.sectorbourse.modules.participant;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -36,13 +35,11 @@ import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbOp137BootstrapParticipantMarketDayRequestV1T;
 import sxb.protocol.SxbOp137BootstrapParticipantMarketDayResultV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapBootstrapResultViewV1T;
-import sxb.protocol.SxbParticipantMarketBootstrapConflictStateViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapDayPlanViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapEventViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapFlowMetricsViewV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapSignalBatchRequestV1T;
 import sxb.protocol.SxbParticipantMarketBootstrapSignalRequestV1T;
-import sxb.protocol.SxbParticipantMarketBootstrapSignalViewV1T;
 
 /** ABI137 typed 请求/结果与领域 DTO 的薄映射器。 */
 public final class ParticipantMarketBootstrapProtocolV1 {
@@ -120,18 +117,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
       String previousLiquiditySnapshotHash,
       Optional<PublicMarketSignalBatchV1> signalBatch,
       Optional<ParticipantMarketContextV1> previousContext) {
-    Objects.requireNonNull(previousDaySummaryHash, "previousDaySummaryHash");
-    Objects.requireNonNull(signalBatch, "signalBatch");
-    Objects.requireNonNull(previousContext, "previousContext");
-    String expectedPriorSummaryHash =
-        previousDaySummaryHash.orElse(
-            previousContext.isPresent() ? previousContext.get().contextHash() : null);
-    List<String> expectedSourceSignalHashes = new ArrayList<String>();
-    if (signalBatch.isPresent()) {
-      for (PublicMarketSignalV1 signal : signalBatch.get().signals()) {
-        expectedSourceSignalHashes.add(signal.sourceHash());
-      }
-    }
     return new RequestContext(
         generationId,
         instrumentId,
@@ -139,9 +124,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         seed,
         instrumentSpecHash,
         marketOpenBaseHash,
-        previousLiquiditySnapshotHash,
-        expectedPriorSummaryHash,
-        Collections.unmodifiableList(expectedSourceSignalHashes));
+        previousLiquiditySnapshotHash);
   }
 
   static ParticipantMarketBootstrapServiceV1.ResultV1 parseResponse(
@@ -220,7 +203,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     if (plan == null) {
       throw new IllegalStateException("participant day plan is missing");
     }
-    validatePlan(plan, context, open, state, policy);
 
     String eventInputHash = nullableHash(values.getEventInputHash(), "eventInputHash");
     ParticipantEventInputV1 event = typedEvent(values.getEvent());
@@ -228,13 +210,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         || event != null && !event.inputHash().equals(eventInputHash)) {
       throw new IllegalStateException("participant event hash/presence is inconsistent");
     }
-    if (event != null
-        && (!event.instrumentId().equals(context.instrumentId)
-            || event.dayId() != context.dayId
-            || event.tick() != 0L)) {
-      throw new IllegalStateException("participant event identity is inconsistent");
-    }
-
     SxbParticipantMarketBootstrapFlowMetricsViewV1T metrics = values.getFlowMetrics();
     if (metrics == null) {
       throw new IllegalStateException("participant flow metrics are missing");
@@ -243,8 +218,9 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     if (eventCount < 0L || eventCount > 1L || eventCount != (event == null ? 0L : 1L)) {
       throw new IllegalStateException("participant event count is inconsistent");
     }
+    String coverageHash = requireHash(values.getCoverageHash(), "coverageHash");
     ParticipantCoverageV1 coverage =
-        ParticipantCoverageV1.create(
+        ParticipantCoverageV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             requireText(metrics.getCoverageId(), "coverageId"),
@@ -254,12 +230,11 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             context.generationId,
             COVERED_CLASSES,
             (int) eventCount,
-            DataQuality.VALID);
-    if (!requireHash(values.getCoverageHash(), "coverageHash").equals(coverage.coverageHash())) {
-      throw new IllegalStateException("participant coverage hash disagrees with typed result");
-    }
+            DataQuality.VALID,
+            coverageHash);
+    String observationHash = requireHash(values.getObservationHash(), "observationHash");
     ParticipantTickObservationV1 observation =
-        ParticipantTickObservationV1.create(
+        ParticipantTickObservationV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             context.instrumentId,
@@ -277,11 +252,8 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             RatePpm.ofUnitInterval(metrics.getAttentionPpm()),
             RatePpm.ofUnitInterval(metrics.getLiquidityStressPpm()),
             DataQuality.VALID,
-            coverage.coverageHash());
-    if (!requireHash(values.getObservationHash(), "observationHash")
-        .equals(observation.observationHash())) {
-      throw new IllegalStateException("participant observation hash disagrees with typed result");
-    }
+            coverageHash,
+            observationHash);
     ParticipantLiquidityInput liquidity =
         ParticipantLiquidityInput.create(
             MarketSchemaVersions.SCHEMA_VERSION,
@@ -312,11 +284,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             observation.attentionPpm(),
             observation.liquidityStressPpm(),
             observation.dataQuality());
-    if (!requireHash(values.getLiquidityInputHash(), "liquidityInputHash")
-        .equals(liquidity.inputHash())) {
-      throw new IllegalStateException(
-          "participant liquidity-input hash disagrees with typed result");
-    }
+    requireHash(values.getLiquidityInputHash(), "liquidityInputHash");
     ParticipantFlowProjectionV1 projection =
         ParticipantFlowProjectionV1.create(observation, coverage, liquidity);
 
@@ -325,54 +293,8 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         .equals(conflict.stateHash())) {
       throw new IllegalStateException("participant conflict-state hash is inconsistent");
     }
-    validateConflictView(values.getConflictState(), conflict);
-    List<PublicMarketSignalV1> sourceSignals = participantContext.sourceSignals();
-    validateSourceSignalViews(values.getSourceSignals(), sourceSignals);
-    if (!sourceSignalHashes(sourceSignals).equals(context.expectedSourceSignalHashes)) {
-      throw new IllegalStateException(
-          "participant source signals disagree with request signal batch");
-    }
     return new ParticipantMarketBootstrapServiceV1.ResultV1(
         open, state, policy, event, projection, participantContext);
-  }
-
-  private static void validatePlan(
-      SxbParticipantMarketBootstrapDayPlanViewV1T plan,
-      RequestContext context,
-      ParticipantOpenInput open,
-      ParticipantFlowStateV1 state,
-      ParticipantFlowPolicyV1 policy) {
-    if (plan.getStateVersion() != state.stateVersion()
-        || plan.getRetailAttentionPpm() != state.retailAttentionPpm().ppm()
-        || plan.getRetailSentimentPpm() != state.retailSentimentPpm().ppm()
-        || plan.getInstitutionValuationGapPpm() != state.institutionValuationGapPpm().ppm()
-        || plan.getInstitutionTargetExposurePpm() != state.institutionTargetExposurePpm().ppm()
-        || plan.getInstitutionRebalanceRatePpm() != state.institutionRebalanceRatePpm().ppm()
-        || plan.getFactionBudgetUnits() != state.factionBudgetUnits().units()
-        || plan.getFactionStrategicTargetPpm() != state.factionStrategicTargetPpm().ppm()
-        || plan.getFactionStrategicPressureBps() != state.factionStrategicPressureBps().minorUnits()
-        || plan.getExternalSavingsRatePpm() != state.externalSavingsRatePpm().ppm()
-        || plan.getExternalWithdrawalRatePpm() != state.externalWithdrawalRatePpm().ppm()
-        || !plan.getOpenInputId().equals(open.inputId())
-        || plan.getInstrumentStateVersion() != open.instrumentStateVersion()
-        || plan.getOpenRetailActivityDeltaPpm() != open.retailActivityDeltaPpm().ppm()
-        || plan.getOpenInstitutionActivityDeltaPpm() != open.institutionActivityDeltaPpm().ppm()
-        || plan.getOpenFactionActivityDeltaPpm() != open.factionActivityDeltaPpm().ppm()
-        || plan.getOpenRetailParticipationPpm() != open.retailParticipationPpm().ppm()
-        || plan.getOpenInstitutionParticipationPpm() != open.institutionParticipationPpm().ppm()
-        || plan.getOpenFactionParticipationPpm() != open.factionParticipationPpm().ppm()
-        || plan.getOpenExternalFlowPressureBps() != open.externalFlowPressureBps().minorUnits()
-        || plan.getOpenAttentionPpm() != open.attentionPpm().ppm()
-        || plan.getOpenLiquidityStressPpm() != open.liquidityStressPpm().ppm()
-        || plan.getOpenBorrowSupplyHintUnits() != open.borrowSupplyHintUnits().units()
-        || !state.lastPolicyHash().equals(policy.policyHash())) {
-      throw new IllegalStateException("participant day plan disagrees with typed context");
-    }
-    String priorSummaryHash = nullableText(plan.getPriorSummaryHash(), "priorSummaryHash");
-    if (!Objects.equals(priorSummaryHash, context.expectedPriorSummaryHash)) {
-      throw new IllegalStateException(
-          "participant prior summary hash disagrees with request context");
-    }
   }
 
   private static ParticipantEventInputV1 typedEvent(
@@ -380,7 +302,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     if (value == null) {
       return null;
     }
-    return ParticipantEventInputV1.create(
+    return ParticipantEventInputV1.fromRustProjection(
         MarketSchemaVersions.SCHEMA_VERSION,
         MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
         requireText(value.getEventId(), "eventId"),
@@ -390,51 +312,8 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         RatePpm.ofPpm(value.getAttentionDeltaPpm()),
         RateBps.ofMinorUnits(value.getPressureDeltaBps()),
         RatePpm.ofUnitInterval(value.getFactionActivationPpm()),
-        RatePpm.ofUnitInterval(value.getLiquidityReductionPpm()));
-  }
-
-  private static void validateConflictView(
-      SxbParticipantMarketBootstrapConflictStateViewV1T value, ConflictAdaptationStateV1 expected) {
-    if (value == null
-        || !value.getInstrumentId().equals(expected.instrumentId())
-        || value.getDayId() != expected.dayId()
-        || value.getStateVersion() != expected.stateVersion()
-        || !value.getPolicyHash().equals(expected.policyHash())
-        || value.getWarIntensityPpm() != expected.warIntensityPpm().ppm()
-        || value.getExpectedWarRiskBps() != expected.expectedWarRiskBps().minorUnits()
-        || value.getWarAdaptationPpm() != expected.warAdaptationPpm().ppm()
-        || value.getWarFatiguePpm() != expected.warFatiguePpm().ppm()
-        || value.getMaterialDamageSurpriseBps()
-            != expected.materialDamageSurpriseBps().minorUnits()) {
-      throw new IllegalStateException("participant conflict view disagrees with typed context");
-    }
-    String[] hashes = value.getAppliedDamageSourceHashes();
-    if (hashes == null || hashes.length != expected.appliedDamageSourceHashes().size()) {
-      throw new IllegalStateException("participant conflict hashes are inconsistent");
-    }
-    for (int index = 0; index < hashes.length; index++) {
-      if (!expected.appliedDamageSourceHashes().get(index).equals(hashes[index])) {
-        throw new IllegalStateException("participant conflict hashes are inconsistent");
-      }
-    }
-  }
-
-  private static void validateSourceSignalViews(
-      SxbParticipantMarketBootstrapSignalViewV1T[] views, List<PublicMarketSignalV1> signals) {
-    if (views == null || views.length != signals.size()) {
-      throw new IllegalStateException("participant source signal count is inconsistent");
-    }
-    for (int index = 0; index < views.length; index++) {
-      SxbParticipantMarketBootstrapSignalViewV1T view = views[index];
-      PublicMarketSignalV1 signal = signals.get(index);
-      if (view == null
-          || !signal.kind().name().equals(view.getKind())
-          || !signal.sourceId().equals(view.getSourceId())
-          || signal.sourceDay() != view.getSourceDay()
-          || !signal.sourceHash().equals(view.getSourceHash())) {
-        throw new IllegalStateException("participant source signal view is inconsistent");
-      }
-    }
+        RatePpm.ofUnitInterval(value.getLiquidityReductionPpm()),
+        requireHash(value.getInputHash(), "event.inputHash"));
   }
 
   private static SxbParticipantMarketBootstrapSignalBatchRequestV1T toSignalBatch(
@@ -531,13 +410,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     }
   }
 
-  private static String nullableText(String value, String label) {
-    if (value == null) {
-      return null;
-    }
-    return requireText(value, label);
-  }
-
   private static String nullableHash(String value, String label) {
     return value == null ? null : requireHash(value, label);
   }
@@ -561,14 +433,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
       }
     }
     return checked;
-  }
-
-  private static List<String> sourceSignalHashes(List<PublicMarketSignalV1> signals) {
-    List<String> hashes = new ArrayList<String>(signals.size());
-    for (PublicMarketSignalV1 signal : signals) {
-      hashes.add(signal.sourceHash());
-    }
-    return Collections.unmodifiableList(hashes);
   }
 
   private static RuntimeException domainFailure(String diagnosticCode) {
@@ -610,8 +474,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     final String instrumentSpecHash;
     final String marketOpenBaseHash;
     final String previousLiquiditySnapshotHash;
-    final String expectedPriorSummaryHash;
-    final List<String> expectedSourceSignalHashes;
 
     private RequestContext(
         String generationId,
@@ -620,9 +482,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         long seed,
         String instrumentSpecHash,
         String marketOpenBaseHash,
-        String previousLiquiditySnapshotHash,
-        String expectedPriorSummaryHash,
-        List<String> expectedSourceSignalHashes) {
+        String previousLiquiditySnapshotHash) {
       this.generationId = generationId;
       this.instrumentId = instrumentId;
       this.dayId = dayId;
@@ -630,8 +490,6 @@ public final class ParticipantMarketBootstrapProtocolV1 {
       this.instrumentSpecHash = instrumentSpecHash;
       this.marketOpenBaseHash = marketOpenBaseHash;
       this.previousLiquiditySnapshotHash = previousLiquiditySnapshotHash;
-      this.expectedPriorSummaryHash = expectedPriorSummaryHash;
-      this.expectedSourceSignalHashes = expectedSourceSignalHashes;
     }
   }
 }

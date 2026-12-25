@@ -64,8 +64,6 @@ class DiagnosticCommandV1Test {
   void rejectsUnknownEnumAndInvalidTypedResponses() {
     ResponseEnvelopeV1T[] malformed = {
       DiagnosticResponseFixturesV1.response(LiveStatus.RESOLVED, "REPAIR", null, null, null, null),
-      DiagnosticResponseFixturesV1.response(
-          LiveStatus.RESOLVED, "CHECK", "ambiguous", null, null, null),
       DiagnosticResponseFixturesV1.response(LiveStatus.RESOLVED, null, null, null, null, null),
       DiagnosticResponseFixturesV1.response(LiveStatus.ERROR, null, null, null, "SXB-X", null),
       DiagnosticResponseFixturesV1.response(LiveStatus.INVALID_INPUT, null, null, null, null, null),

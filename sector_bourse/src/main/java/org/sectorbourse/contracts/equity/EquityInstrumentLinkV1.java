@@ -1,5 +1,5 @@
-// 公司到股票的发行链接：绑定公司身份、标的身份、代际、生命周期和证据哈希。
-// 链接只能引用同一公司生命周期状态；退市或身份冲突时不得继续生成可交易股票。
+// 公司到股票的发行链接不可变 DTO。
+// 身份闭包、上市日范围与 linkHash 由 Rust ABI102 单源校验和计算。
 package org.sectorbourse.contracts.equity;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -15,13 +15,12 @@ public final class EquityInstrumentLinkV1 {
   private final String linkHash;
 
   /**
-   * 创建一个经过校验的公司到工具的链接。
+   * 映射一个由 Rust 校验的公司到工具链接。
    *
    * @param company 稳定的公司身份
    * @param instrumentSpec 不可变的权益规范
    * @param listingGameDay 非负的上市游戏日
    * @throws NullPointerException 如果必需的参数为 {@code null}
-   * @throws IllegalArgumentException 如果上市日为负数
    */
   public EquityInstrumentLinkV1(
       CompanyIdentityV1 company,
@@ -30,11 +29,8 @@ public final class EquityInstrumentLinkV1 {
       String linkHash) {
     this.company = Objects.requireNonNull(company, "company");
     this.instrumentSpec = Objects.requireNonNull(instrumentSpec, "instrumentSpec");
-    if (listingGameDay < 0L) {
-      throw new IllegalArgumentException("listingGameDay must be non-negative");
-    }
     this.listingGameDay = listingGameDay;
-    this.linkHash = requireSha256(linkHash, "linkHash");
+    this.linkHash = Objects.requireNonNull(linkHash, "linkHash");
   }
 
   /**
@@ -93,13 +89,5 @@ public final class EquityInstrumentLinkV1 {
   @Override
   public int hashCode() {
     return Objects.hash(company, instrumentSpec, listingGameDay);
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }
