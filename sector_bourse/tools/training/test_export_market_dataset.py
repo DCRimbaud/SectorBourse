@@ -2,13 +2,162 @@
 
 from __future__ import annotations
 
+import copy
 import csv
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 import export_market_dataset as exporter
+
+FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "market-dataset-v1"
+
+EXPECTED_CORE_COLUMNS = (
+    "cleanMarkRaw",
+    "bidRaw",
+    "askRaw",
+    "spreadBps",
+    "effectiveSpreadBps",
+    "lotSizeUnits",
+    "baseVolumeAtOpenUnits",
+    "tickBudgetUnits",
+    "dailyPlayerBudgetUnits",
+    "dailyPlayerConsumedUnits",
+    "permanentImpactBps",
+    "inventoryPressureBps",
+    "inventoryPressureCapBps",
+    "previousCleanMarkRaw",
+)
+
+EXPECTED_PARTICIPANT_COLUMNS = (
+    "seed",
+    "retailAttentionPpm",
+    "retailSentimentPpm",
+    "institutionValuationGapPpm",
+    "institutionTargetExposurePpm",
+    "institutionRebalanceRatePpm",
+    "factionBudgetUnits",
+    "factionStrategicTargetPpm",
+    "factionStrategicPressureBps",
+    "externalSavingsRatePpm",
+    "externalWithdrawalRatePpm",
+    "retailActivityDeltaPpm",
+    "institutionActivityDeltaPpm",
+    "factionActivityDeltaPpm",
+    "retailParticipationPpm",
+    "institutionParticipationPpm",
+    "factionParticipationPpm",
+    "externalFlowPressureBps",
+    "attentionPpm",
+    "liquidityStressPpm",
+    "borrowSupplyHintUnits",
+)
+
+EXPECTED_SIGNAL_COLUMNS = (
+    "signalCount",
+    "signalEffectivePressureSum",
+    "signalPositiveCount",
+    "signalNegativeCount",
+    "signalAttentionSum",
+    "signalLiquiditySum",
+)
+
+EXPECTED_ONE_DAY_COLUMNS = (
+    "generationId",
+    "instrumentId",
+    "windowIndex",
+    "windowStartDay",
+    "windowEndDay",
+    "dayId",
+    "tick",
+    "snapshotHash",
+    "instrumentStatus",
+    "availability",
+    *EXPECTED_CORE_COLUMNS,
+    *EXPECTED_PARTICIPANT_COLUMNS,
+    *EXPECTED_SIGNAL_COLUMNS,
+    "future_return_ppm_1",
+    "max_drawdown_ppm_1",
+    "target_day_1",
+)
+
+EXPECTED_FULL_CORE = {
+    "cleanMarkRaw": "1250000",
+    "bidRaw": "1249500",
+    "askRaw": "1250500",
+    "spreadBps": "800",
+    "effectiveSpreadBps": "950",
+    "lotSizeUnits": "100",
+    "baseVolumeAtOpenUnits": "50000",
+    "tickBudgetUnits": "12000",
+    "dailyPlayerBudgetUnits": "240000",
+    "dailyPlayerConsumedUnits": "30000",
+    "permanentImpactBps": "17",
+    "inventoryPressureBps": "-23",
+    "inventoryPressureCapBps": "40000",
+    "previousCleanMarkRaw": "1240000",
+}
+
+EXPECTED_FULL_PARTICIPANT = {
+    "seed": "424242",
+    "retailAttentionPpm": "150000",
+    "retailSentimentPpm": "-25000",
+    "institutionValuationGapPpm": "12500",
+    "institutionTargetExposurePpm": "510000",
+    "institutionRebalanceRatePpm": "75000",
+    "factionBudgetUnits": "123456",
+    "factionStrategicTargetPpm": "480000",
+    "factionStrategicPressureBps": "-75",
+    "externalSavingsRatePpm": "12000",
+    "externalWithdrawalRatePpm": "8000",
+    "retailActivityDeltaPpm": "1100",
+    "institutionActivityDeltaPpm": "-2200",
+    "factionActivityDeltaPpm": "3300",
+    "retailParticipationPpm": "120000",
+    "institutionParticipationPpm": "210000",
+    "factionParticipationPpm": "310000",
+    "externalFlowPressureBps": "45",
+    "attentionPpm": "400000",
+    "liquidityStressPpm": "90000",
+    "borrowSupplyHintUnits": "777",
+}
+
+EXPECTED_FULL_SIGNALS = {
+    "signalCount": "2",
+    "signalEffectivePressureSum": "2250",
+    "signalPositiveCount": "1",
+    "signalNegativeCount": "1",
+    "signalAttentionSum": "9500",
+    "signalLiquiditySum": "0",
+}
+
+
+def _fixture_paths() -> list[Path]:
+    paths = sorted(FIXTURE_DIR.glob("observations-*.json"))
+    if len(paths) != 2:
+        raise AssertionError(f"expected two market-dataset fixtures, found {len(paths)}")
+    return paths
+
+
+def _fixture_document(day: int) -> dict:
+    for path in _fixture_paths():
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document["dayId"] == day:
+            return document
+    raise AssertionError(f"fixture for day {day} was not found")
+
+
+def _write_fixture_dataset(directory: Path, suffix: str) -> list[Path]:
+    directory.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for source in _fixture_paths():
+        name = source.name if suffix == ".json" else source.name + ".data"
+        destination = directory / name
+        destination.write_bytes(source.read_bytes())
+        written.append(destination)
+    return written
 
 
 def _record(generation: str, instrument: str, day: int, tick: int, mark: int, digest: str) -> dict:
@@ -38,7 +187,6 @@ def _record(generation: str, instrument: str, day: int, tick: int, mark: int, di
             {
                 "effectivePressureDeltaBps": -2000,
                 "attentionDeltaPpm": 10000,
-                "liquidityReductionPpm": 5000,
             }
         ],
     }
@@ -49,7 +197,7 @@ def _record(generation: str, instrument: str, day: int, tick: int, mark: int, di
         "tick": tick,
         "snapshotHash": digest * 64,
         "instrumentStatus": "ACTIVE",
-        "availability": "OPEN",
+        "availability": "TRADABLE",
         "cleanMarkRaw": mark,
         "bidRaw": mark - 10,
         "askRaw": mark + 10,
@@ -86,6 +234,347 @@ def _write_dataset(directory: Path, records: list[dict], suffix: str = ".json") 
 
 
 class ExportMarketDatasetTest(unittest.TestCase):
+    def test_full_recorder_fixture_exports_stable_columns_manifest_and_signal_features(self) -> None:
+        full_day = _fixture_document(10)
+        full_record = full_day["records"][0]
+        self.assertEqual("TRADABLE", full_record["availability"])
+        self.assertEqual("VALID", full_record["participant"]["dataQuality"])
+        signals = full_record["participant"]["sourceSignals"]
+        self.assertEqual(2, len(signals))
+        self.assertNotIn("liquidityReductionPpm", signals[0])
+        self.assertNotIn("liquidityReductionPpm", signals[1])
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            input_dir = root / "input"
+            input_paths = _write_fixture_dataset(input_dir, ".json")
+            output = root / "training.csv"
+            manifest = exporter.export_dataset(input_dir, output, (1,))
+
+            self.assertEqual(1, manifest["seriesCount"])
+            self.assertEqual(2, manifest["rowCount"])
+            self.assertEqual(366, manifest["windowDays"])
+            self.assertEqual(365, manifest["windowStrideDays"])
+            self.assertEqual([1], manifest["horizons"])
+            self.assertEqual(list(EXPECTED_ONE_DAY_COLUMNS), manifest["columns"])
+            self.assertEqual(
+                list(EXPECTED_CORE_COLUMNS),
+                manifest["schema"]["featureGroups"]["core"],
+            )
+            self.assertEqual(
+                list(EXPECTED_PARTICIPANT_COLUMNS),
+                manifest["schema"]["featureGroups"]["participant"],
+            )
+            self.assertEqual(
+                list(EXPECTED_SIGNAL_COLUMNS),
+                manifest["schema"]["featureGroups"]["signal"],
+            )
+            self.assertEqual(
+                ["generationId", "instrumentId", "dayId"],
+                manifest["schema"]["identityColumns"],
+            )
+            self.assertEqual(
+                [
+                    {
+                        "name": path.name,
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    }
+                    for path in input_paths
+                ],
+                manifest["inputFiles"],
+            )
+            self.assertEqual(
+                hashlib.sha256(output.read_bytes()).hexdigest(),
+                manifest["outputSha256"],
+            )
+            manifest_path = root / "training.csv.manifest.json"
+            reloaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+            claimed_payload_sha = reloaded.pop("manifestPayloadSha256")
+            canonical = (
+                json.dumps(
+                    reloaded,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=True,
+                )
+                + "\n"
+            ).encode("utf-8")
+            self.assertEqual(
+                hashlib.sha256(canonical).hexdigest(),
+                claimed_payload_sha,
+            )
+            self.assertEqual(manifest, json.loads(manifest_path.read_text(encoding="utf-8")))
+
+            exported_columns = set(manifest["columns"])
+            market_domains = [
+                domain
+                for domain in manifest["parameterDomains"]
+                if domain["sourceDataset"] == "market-dataset-v1"
+            ]
+            self.assertGreaterEqual(len(market_domains), 3)
+            for domain in market_domains:
+                self.assertTrue(
+                    set(domain["requiredColumns"]).issubset(exported_columns),
+                    domain["domainId"],
+                )
+
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(list(EXPECTED_ONE_DAY_COLUMNS), reader.fieldnames)
+                rows = list(reader)
+
+            self.assertEqual(2, len(rows))
+            first = rows[0]
+            self.assertEqual("generation-full-a", first["generationId"])
+            self.assertEqual("equity:full", first["instrumentId"])
+            self.assertEqual("0", first["windowIndex"])
+            self.assertEqual("10", first["windowStartDay"])
+            self.assertEqual("11", first["windowEndDay"])
+            self.assertEqual("10", first["dayId"])
+            self.assertEqual("42", first["tick"])
+            self.assertEqual(
+                "1111111111111111111111111111111111111111111111111111111111111111",
+                first["snapshotHash"],
+            )
+            self.assertEqual("ACTIVE", first["instrumentStatus"])
+            self.assertEqual("TRADABLE", first["availability"])
+            for column, expected in EXPECTED_FULL_CORE.items():
+                self.assertEqual(expected, first[column], column)
+            for column, expected in EXPECTED_FULL_PARTICIPANT.items():
+                self.assertEqual(expected, first[column], column)
+            for column, expected in EXPECTED_FULL_SIGNALS.items():
+                self.assertEqual(expected, first[column], column)
+            self.assertEqual("40000", first["future_return_ppm_1"])
+            self.assertEqual("0", first["max_drawdown_ppm_1"])
+            self.assertEqual("11", first["target_day_1"])
+
+            second = rows[1]
+            self.assertEqual("11", second["dayId"])
+            self.assertEqual("43", second["tick"])
+            self.assertEqual("1300000", second["cleanMarkRaw"])
+            self.assertEqual("TRADABLE", second["availability"])
+            for column in EXPECTED_PARTICIPANT_COLUMNS:
+                self.assertEqual("", second[column], column)
+            for column in EXPECTED_SIGNAL_COLUMNS:
+                self.assertEqual("0", second[column], column)
+            self.assertEqual("", second["future_return_ppm_1"])
+            self.assertEqual("", second["max_drawdown_ppm_1"])
+            self.assertEqual("", second["target_day_1"])
+
+    def test_starsector_data_suffix_matches_json_export_for_full_fixture(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            json_dir = root / "json"
+            data_dir = root / "data"
+            json_inputs = _write_fixture_dataset(json_dir, ".json")
+            data_inputs = _write_fixture_dataset(data_dir, ".json.data")
+            json_output = root / "json.csv"
+            data_output = root / "data.csv"
+
+            json_manifest = exporter.export_dataset(json_dir, json_output, (1,))
+            data_manifest = exporter.export_dataset(data_dir, data_output, (1,))
+
+            self.assertEqual(json_output.read_bytes(), data_output.read_bytes())
+            self.assertEqual(json_manifest["columns"], data_manifest["columns"])
+            self.assertEqual(json_manifest["rowCount"], data_manifest["rowCount"])
+            self.assertEqual(
+                json_manifest["outputSha256"],
+                data_manifest["outputSha256"],
+            )
+            self.assertEqual(
+                [path.name for path in json_inputs],
+                [entry["name"] for entry in json_manifest["inputFiles"]],
+            )
+            self.assertEqual(
+                [path.name for path in data_inputs],
+                [entry["name"] for entry in data_manifest["inputFiles"]],
+            )
+            self.assertTrue(
+                all(entry["name"].endswith(".json.data") for entry in data_manifest["inputFiles"])
+            )
+
+    def test_participant_with_empty_signals_keeps_numeric_columns_and_zero_features(self) -> None:
+        document = copy.deepcopy(_fixture_document(10))
+        document["records"][0]["participant"]["sourceSignals"] = []
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "observations-generation-full-a-10-42.json").write_text(
+                json.dumps(document),
+                encoding="utf-8",
+            )
+            output = root / "training.csv"
+            exporter.export_dataset(root, output, (1,))
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                row = next(csv.DictReader(handle))
+            for column, expected in EXPECTED_FULL_PARTICIPANT.items():
+                self.assertEqual(expected, row[column], column)
+            for column in EXPECTED_SIGNAL_COLUMNS:
+                self.assertEqual("0", row[column], column)
+
+    def test_optional_liquidity_reduction_extension_aggregates_and_rejects_invalid_values(
+        self,
+    ) -> None:
+        base = copy.deepcopy(_fixture_document(10))
+        base_signals = base["records"][0]["participant"]["sourceSignals"]
+        for signal in base_signals:
+            self.assertNotIn("liquidityReductionPpm", signal)
+
+        def export_single(document: dict) -> dict:
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "observations-generation-full-a-10-42.json").write_text(
+                    json.dumps(document),
+                    encoding="utf-8",
+                )
+                output = root / "training.csv"
+                exporter.export_dataset(root, output, (1,))
+                with output.open("r", encoding="utf-8", newline="") as handle:
+                    return next(csv.DictReader(handle))
+
+        self.assertEqual("0", export_single(base)["signalLiquiditySum"])
+
+        extended = copy.deepcopy(base)
+        extended["records"][0]["participant"]["sourceSignals"][0][
+            "liquidityReductionPpm"
+        ] = 750
+        self.assertEqual("750", export_single(extended)["signalLiquiditySum"])
+
+        for label, invalid_value in (
+            ("string", "750"),
+            ("null", None),
+            ("float", 750.0),
+            ("boolean", True),
+        ):
+            with self.subTest(label=label):
+                invalid = copy.deepcopy(base)
+                invalid["records"][0]["participant"]["sourceSignals"][0][
+                    "liquidityReductionPpm"
+                ] = invalid_value
+                with self.assertRaisesRegex(
+                    exporter.DatasetError,
+                    r"liquidityReductionPpm must be an integer",
+                ):
+                    export_single(invalid)
+
+    def test_rejects_missing_or_wrong_typed_critical_fields(self) -> None:
+        cases = (
+            (
+                "wrong dataset",
+                lambda document: document.__setitem__("dataset", "other"),
+                "unexpected dataset id",
+            ),
+            (
+                "missing schema version",
+                lambda document: document.pop("schemaVersion"),
+                "schemaVersion must be an integer",
+            ),
+            (
+                "boolean schema version",
+                lambda document: document.__setitem__("schemaVersion", True),
+                "schemaVersion must be an integer",
+            ),
+            (
+                "missing document generation",
+                lambda document: document.pop("generationId"),
+                "generationId must be non-empty text",
+            ),
+            (
+                "records not array",
+                lambda document: document.__setitem__("records", {}),
+                "records must be an array",
+            ),
+            (
+                "missing record instrument",
+                lambda document: document["records"][0].pop("instrumentId"),
+                "instrumentId must be non-empty text",
+            ),
+            (
+                "missing record generation",
+                lambda document: document["records"][0].pop("generationId"),
+                "generationId must be non-empty text",
+            ),
+            (
+                "record generation mismatch",
+                lambda document: document["records"][0].__setitem__(
+                    "generationId", "generation-other"
+                ),
+                "record generation differs from document",
+            ),
+            (
+                "boolean record day",
+                lambda document: document["records"][0].__setitem__("dayId", True),
+                "dayId must be an integer",
+            ),
+            (
+                "string record tick",
+                lambda document: document["records"][0].__setitem__("tick", "42"),
+                "tick must be an integer",
+            ),
+            (
+                "missing snapshot hash",
+                lambda document: document["records"][0].pop("snapshotHash"),
+                "snapshotHash must be non-empty text",
+            ),
+            (
+                "missing core mark",
+                lambda document: document["records"][0].pop("cleanMarkRaw"),
+                "cleanMarkRaw must be an integer",
+            ),
+            (
+                "boolean core amount",
+                lambda document: document["records"][0].__setitem__(
+                    "dailyPlayerConsumedUnits", True
+                ),
+                "dailyPlayerConsumedUnits must be an integer",
+            ),
+            (
+                "participant not object",
+                lambda document: document["records"][0].__setitem__("participant", []),
+                "participant must be a JSON object",
+            ),
+            (
+                "participant numeric type",
+                lambda document: document["records"][0]["participant"].__setitem__(
+                    "seed", "424242"
+                ),
+                "seed must be an integer",
+            ),
+            (
+                "source signals not array",
+                lambda document: document["records"][0]["participant"].__setitem__(
+                    "sourceSignals", {}
+                ),
+                "participant.sourceSignals must be an array",
+            ),
+            (
+                "missing signal pressure",
+                lambda document: document["records"][0]["participant"]["sourceSignals"][0].pop(
+                    "effectivePressureDeltaBps"
+                ),
+                "sourceSignals[0].effectivePressureDeltaBps must be an integer",
+            ),
+            (
+                "float signal attention",
+                lambda document: document["records"][0]["participant"]["sourceSignals"][0].__setitem__(
+                    "attentionDeltaPpm", 12500.0
+                ),
+                "sourceSignals[0].attentionDeltaPpm must be an integer",
+            ),
+        )
+        for label, mutate, expected_message in cases:
+            with self.subTest(label=label):
+                document = copy.deepcopy(_fixture_document(10))
+                mutate(document)
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    (root / "observations-generation-full-a-10-42.json").write_text(
+                        json.dumps(document),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(exporter.DatasetError) as raised:
+                        exporter.export_dataset(root, root / "training.csv", (1,))
+                self.assertIn(expected_message, str(raised.exception))
+
     def test_reads_starsector_data_suffix(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

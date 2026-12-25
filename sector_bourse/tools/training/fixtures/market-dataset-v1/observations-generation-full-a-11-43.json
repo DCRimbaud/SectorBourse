@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "dataset": "market-dataset-v1",
+  "recordedAt": "2026-12-21T00:00:00Z",
+  "generationId": "generation-full-a",
+  "dayId": 11,
+  "tick": 43,
+  "records": [
+    {
+      "instrumentId": "equity:full",
+      "generationId": "generation-full-a",
+      "dayId": 11,
+      "tick": 43,
+      "snapshotHash": "4444444444444444444444444444444444444444444444444444444444444444",
+      "dayStateHash": "5555555555555555555555555555555555555555555555555555555555555555",
+      "impactStateHash": "6666666666666666666666666666666666666666666666666666666666666666",
+      "stateVersion": 8,
+      "cleanMarkRaw": 1300000,
+      "bidRaw": 1299500,
+      "askRaw": 1300500,
+      "spreadBps": 760,
+      "effectiveSpreadBps": 900,
+      "lotSizeUnits": 100,
+      "baseVolumeAtOpenUnits": 50000,
+      "tickBudgetUnits": 12000,
+      "dailyPlayerBudgetUnits": 240000,
+      "dailyPlayerConsumedUnits": 36000,
+      "permanentImpactBps": 19,
+      "inventoryPressureBps": 31,
+      "inventoryPressureCapBps": 40000,
+      "instrumentStatus": "ACTIVE",
+      "availability": "TRADABLE",
+      "participantOpenInputId": "participant-open-full-a-11",
+      "participantLiquidityInputId": "participant-liquidity-full-a-11",
+      "previousCleanMarkRaw": 1250000,
+      "recentCleanMarks": [
+        1245000,
+        1250000,
+        1300000
+      ]
+    }
+  ]
+}
