@@ -14,6 +14,7 @@
 ## 现有机制 Wiki
 
 - [返回 Wiki 首页](../README.md)
+- [Mod 元数据与双语安装包](mod-metadata.md)
 - [市场与价格](../mechanics/market-and-pricing.md)
 - [交易、订单与执行](../mechanics/trading-and-execution.md)
 - [公司与公开信息](../mechanics/companies-and-information.md)

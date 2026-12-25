@@ -1,10 +1,8 @@
 {
+  "schemaVersion": 2,
   "id": "sector_bourse",
-  "name": "星区交易所 / Sector Bourse",
   "author": "Rimbaud",
-  "version": "0.9.12-preview",
   "gameVersion": "0.98a-RC8",
-  "description": "星区交易所：由原版经济数据驱动的股票、公司、交易与风险系统。\n\nSector Bourse: an economy-driven stock, company, trading and risk system for Starsector.",
   "dependencies": [
     {
       "id": "lunalib",
@@ -15,5 +13,29 @@
   "jars": [
     "jars/SectorBourse.jar",
     "jars/SectorBourse-starsector.jar"
+  ],
+  "version": "0.9.12-preview",
+  "name": "Sector Bourse",
+  "description": "Sector Bourse is an economy-driven stock, company, trading, and risk system for Starsector, built from the game's own economic data.",
+  "shortDescription": "Economy-driven stocks, companies, trading, and risk for Starsector.",
+  "tagline": "Trade the sector, not a scripted market.",
+  "features": [
+    "Company listings and equity markets driven by vanilla economic data",
+    "Orders, fills, positions, cash, and margin accounts",
+    "Short selling, borrowing, liquidation, and circuit breakers",
+    "Company actions and save compatibility"
+  ],
+  "links": {
+    "documentation": "docs/modding/mod-metadata.md"
+  },
+  "credits": [
+    "Rimbaud - design and implementation"
+  ],
+  "keywords": [
+    "economy",
+    "stocks",
+    "trading",
+    "risk",
+    "starsector"
   ]
 }

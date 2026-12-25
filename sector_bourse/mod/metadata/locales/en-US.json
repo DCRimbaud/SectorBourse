@@ -1,0 +1,25 @@
+{
+  "name": "Sector Bourse",
+  "description": "Sector Bourse is an economy-driven stock, company, trading, and risk system for Starsector, built from the game's own economic data.",
+  "shortDescription": "Economy-driven stocks, companies, trading, and risk for Starsector.",
+  "tagline": "Trade the sector, not a scripted market.",
+  "features": [
+    "Company listings and equity markets driven by vanilla economic data",
+    "Orders, fills, positions, cash, and margin accounts",
+    "Short selling, borrowing, liquidation, and circuit breakers",
+    "Company actions and save compatibility"
+  ],
+  "links": {
+    "documentation": "docs/modding/mod-metadata.md"
+  },
+  "credits": [
+    "Rimbaud - design and implementation"
+  ],
+  "keywords": [
+    "economy",
+    "stocks",
+    "trading",
+    "risk",
+    "starsector"
+  ]
+}

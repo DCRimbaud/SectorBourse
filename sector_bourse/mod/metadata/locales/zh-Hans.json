@@ -1,0 +1,25 @@
+{
+  "name": "星区交易所",
+  "description": "《星区交易所》是面向 Starsector 的经济驱动型股票、公司、交易与风险系统，市场与公司数据来自原版经济事实。",
+  "shortDescription": "由原版经济数据驱动的股票、公司与风险交易系统。",
+  "tagline": "交易真实的星区经济。",
+  "features": [
+    "由原版经济数据驱动的公司上市与股票市场",
+    "订单、成交、持仓、现金与保证金账户",
+    "做空、借券、强平与熔断",
+    "公司行动与存档兼容"
+  ],
+  "links": {
+    "documentation": "docs/modding/mod-metadata.md"
+  },
+  "credits": [
+    "Rimbaud - 设计与实现"
+  ],
+  "keywords": [
+    "经济",
+    "股票",
+    "交易",
+    "风险",
+    "starsector"
+  ]
+}
