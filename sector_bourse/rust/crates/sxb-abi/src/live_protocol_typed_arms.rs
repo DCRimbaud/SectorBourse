@@ -1043,6 +1043,18 @@ pub(crate) fn dispatch_typed_arms(
                 high_result: OperationResultHighT::SxbOp151ProjectRuntimeDayEndResultV1(Box::new(result)),
             })
         }
+        (152, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp152ProjectWalletObservationRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::wallet_observation::invoke_op_152(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp152ProjectWalletObservationResultV1(Box::new(result)),
+            })
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

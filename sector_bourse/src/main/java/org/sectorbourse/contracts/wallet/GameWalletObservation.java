@@ -1,5 +1,7 @@
-// 游戏钱包观察：保存只读余额文本、binary32 位模式、金额换算、量子、哈希和战役时间。
-// 不可用或无效输入必须保持显式分类，不能被下游 Saga 当作零余额；转账量子不代表浮点精度保证。
+/*
+ * 职责：承载 Rust ABI152 投影的钱包观察状态、原始证据、战役时间和规范 SHA-256。
+ * 边界：Java 只保存不可变字段；分类、有效性和哈希均由 Rust 单源计算。
+ */
 package org.sectorbourse.contracts.wallet;
 
 import java.util.Objects;
@@ -7,6 +9,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import org.sectorbourse.contracts.ledger.Money;
+import sxb.protocol.SxbOp152ProjectWalletObservationRequestV1T;
+import sxb.protocol.SxbOp152ProjectWalletObservationResultV1T;
 
 /**
  * 一次只读玩家舰队钱包观察的不可变证据。
@@ -84,18 +88,18 @@ public final class GameWalletObservation {
       Long minorUnits,
       long walletQuantum,
       Long gameDay,
-      String gameDate) {
+      String gameDate,
+      String sourceHash) {
     this.status = Objects.requireNonNull(status, "status");
     this.issue = Objects.requireNonNull(issue, "issue");
     this.rawCreditsText = rawCreditsText;
     this.rawCreditsBits = rawCreditsBits;
     this.rawFloatRoundTripsExactly = rawFloatRoundTripsExactly;
     this.minorUnits = minorUnits;
-    this.walletQuantum = requireValidWalletQuantum(walletQuantum);
+    this.walletQuantum = walletQuantum;
     this.gameDay = gameDay;
     this.gameDate = gameDate == null ? "" : gameDate;
-    validateState();
-    this.sourceHash = GameWalletObservationHash.hash(this);
+    this.sourceHash = requireText(sourceHash, "sourceHash");
   }
 
   /**
@@ -112,28 +116,15 @@ public final class GameWalletObservation {
   public static GameWalletObservation fromConversion(
       WalletFloatConversion conversion, long walletQuantum, long gameDay, String gameDate) {
     Objects.requireNonNull(conversion, "conversion");
-    requireGameDate(gameDate);
-    switch (conversion.status()) {
-      case OBSERVED:
-        return new GameWalletObservation(
-            Status.OBSERVED,
-            Issue.NONE,
-            conversion.canonicalText(),
-            conversion.rawBits(),
-            conversion.roundTripsExactly(),
-            conversion.requireMinorUnits(),
-            walletQuantum,
-            gameDay,
-            gameDate);
-      case NON_FINITE:
-        return invalid(conversion, Issue.NON_FINITE, walletQuantum, gameDay, gameDate);
-      case NEGATIVE:
-        return invalid(conversion, Issue.NEGATIVE, walletQuantum, gameDay, gameDate);
-      case OUT_OF_RANGE:
-        return invalid(conversion, Issue.OUT_OF_RANGE, walletQuantum, gameDay, gameDate);
-      default:
-        throw new IllegalArgumentException("Unsupported conversion status: " + conversion.status());
-    }
+    SxbOp152ProjectWalletObservationRequestV1T request =
+        WalletObservationProtocolV1.request("PROJECT_OBSERVATION_FLOAT");
+    request.setHasObservedValue(true);
+    request.setObservedValue(Float.intBitsToFloat(conversion.rawBits()));
+    request.setWalletQuantum(walletQuantum);
+    request.setHasGameDay(true);
+    request.setGameDay(gameDay);
+    request.setGameDate(gameDate == null ? "" : gameDate);
+    return fromWire(WalletObservationProtocolV1.invoke(request), walletQuantum);
   }
 
   /**
@@ -148,8 +139,17 @@ public final class GameWalletObservation {
    */
   public static GameWalletObservation unavailable(
       Issue issue, long walletQuantum, Long gameDay, String gameDate) {
-    return new GameWalletObservation(
-        Status.UNAVAILABLE, issue, null, null, false, null, walletQuantum, gameDay, gameDate);
+    Objects.requireNonNull(issue, "issue");
+    SxbOp152ProjectWalletObservationRequestV1T request =
+        WalletObservationProtocolV1.request("PROJECT_OBSERVATION_UNAVAILABLE");
+    request.setWalletQuantum(walletQuantum);
+    request.setUnavailableIssue(issue.name());
+    if (gameDay != null) {
+      request.setHasGameDay(true);
+      request.setGameDay(gameDay.longValue());
+    }
+    request.setGameDate(gameDate == null ? "" : gameDate);
+    return fromWire(WalletObservationProtocolV1.invoke(request), walletQuantum);
   }
 
   /**
@@ -160,9 +160,10 @@ public final class GameWalletObservation {
    * @throws IllegalArgumentException 当量子不为正时
    */
   public static long requireValidWalletQuantum(long walletQuantum) {
-    if (walletQuantum <= 0L) {
-      throw new IllegalArgumentException("walletQuantum must be positive");
-    }
+    SxbOp152ProjectWalletObservationRequestV1T request =
+        WalletObservationProtocolV1.request("VALIDATE_WALLET_QUANTUM");
+    request.setWalletQuantum(walletQuantum);
+    WalletObservationProtocolV1.invoke(request);
     return walletQuantum;
   }
 
@@ -355,59 +356,53 @@ public final class GameWalletObservation {
         + '}';
   }
 
-  private static GameWalletObservation invalid(
-      WalletFloatConversion conversion,
-      Issue issue,
-      long walletQuantum,
-      long gameDay,
-      String gameDate) {
+  private static GameWalletObservation fromWire(
+      SxbOp152ProjectWalletObservationResultV1T source, long walletQuantum) {
+    Objects.requireNonNull(source, "source");
+    Status status = parseStatus(source.getObservationStatus());
+    Issue issue = parseIssue(source.getObservationIssue());
+    String rawText = source.getHasObservationRawText() ? source.getObservationRawText() : null;
+    Integer rawBits =
+        source.getHasObservationRawBits() ? Integer.valueOf(source.getObservationRawBits()) : null;
+    Long minorUnits =
+        source.getHasObservationMinorUnits()
+            ? Long.valueOf(source.getObservationMinorUnits())
+            : null;
+    Long gameDay = source.getHasGameDay() ? Long.valueOf(source.getGameDay()) : null;
     return new GameWalletObservation(
-        Status.INVALID,
+        status,
         issue,
-        conversion.canonicalText(),
-        conversion.rawBits(),
-        conversion.roundTripsExactly(),
-        null,
+        rawText,
+        rawBits,
+        source.getRawFloatRoundTripsExactly(),
+        minorUnits,
         walletQuantum,
         gameDay,
-        gameDate);
+        source.getGameDate(),
+        source.getSourceHash());
   }
 
-  private void validateState() {
-    if (status == Status.OBSERVED) {
-      requireState(minorUnits != null, "Observed wallet must carry minor units");
-      requireState(issue == Issue.NONE, "Observed wallet cannot carry an issue");
-    } else if (status == Status.INVALID) {
-      requireState(minorUnits == null, "Invalid wallet cannot carry minor units");
-      requireState(issue != Issue.NONE, "Invalid wallet must carry an issue");
-    } else {
-      requireState(minorUnits == null, "Unavailable wallet cannot carry minor units");
-      requireState(
-          issue == Issue.WALLET_UNAVAILABLE
-              || issue == Issue.WALLET_READ_FAILED
-              || issue == Issue.CLOCK_UNAVAILABLE,
-          "Unavailable wallet issue is invalid: " + issue);
-    }
-    requireState(
-        (rawCreditsText == null) == (rawCreditsBits == null),
-        "Raw wallet text and bits must be present together");
-    requireState(gameDay == null || gameDay.longValue() >= 0L, "Game day must be non-negative");
-    if (status != Status.UNAVAILABLE) {
-      requireState(rawCreditsText != null, "Read wallet must carry raw text");
-      requireState(gameDay != null, "Read wallet must carry a campaign day");
-      requireGameDate(gameDate);
+  private static Status parseStatus(String value) {
+    try {
+      return Status.valueOf(requireText(value, "observationStatus"));
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("unknown wallet observation status: " + value, failure);
     }
   }
 
-  private static void requireGameDate(String gameDate) {
-    if (gameDate == null || gameDate.trim().isEmpty()) {
-      throw new IllegalArgumentException("gameDate must not be blank");
+  private static Issue parseIssue(String value) {
+    try {
+      return Issue.valueOf(requireText(value, "observationIssue"));
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("unknown wallet observation issue: " + value, failure);
     }
   }
 
-  private static void requireState(boolean condition, String message) {
-    if (!condition) {
-      throw new IllegalArgumentException(message);
+  private static String requireText(String value, String label) {
+    Objects.requireNonNull(value, label);
+    if (value.trim().isEmpty()) {
+      throw new IllegalStateException(label + " must not be blank");
     }
+    return value;
   }
 }

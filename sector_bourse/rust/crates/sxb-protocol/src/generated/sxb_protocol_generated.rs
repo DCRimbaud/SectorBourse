@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 151;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 152;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 152] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 153] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1257,6 +1257,7 @@ pub mod sxb {
             LiveOperation::PROJECT_SESSION_WORKSTATION_CONTEXT,
             LiveOperation::PROJECT_SESSION_PRESENTER,
             LiveOperation::PROJECT_RUNTIME_DAY_END,
+            LiveOperation::PROJECT_WALLET_OBSERVATION,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1417,9 +1418,10 @@ pub mod sxb {
             pub const PROJECT_SESSION_WORKSTATION_CONTEXT: Self = Self(149);
             pub const PROJECT_SESSION_PRESENTER: Self = Self(150);
             pub const PROJECT_RUNTIME_DAY_END: Self = Self(151);
+            pub const PROJECT_WALLET_OBSERVATION: Self = Self(152);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 151;
+            pub const ENUM_MAX: u16 = 152;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1573,6 +1575,7 @@ pub mod sxb {
                 Self::PROJECT_SESSION_WORKSTATION_CONTEXT,
                 Self::PROJECT_SESSION_PRESENTER,
                 Self::PROJECT_RUNTIME_DAY_END,
+                Self::PROJECT_WALLET_OBSERVATION,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1730,6 +1733,7 @@ pub mod sxb {
                     Self::PROJECT_SESSION_WORKSTATION_CONTEXT => Some("PROJECT_SESSION_WORKSTATION_CONTEXT"),
                     Self::PROJECT_SESSION_PRESENTER => Some("PROJECT_SESSION_PRESENTER"),
                     Self::PROJECT_RUNTIME_DAY_END => Some("PROJECT_RUNTIME_DAY_END"),
+                    Self::PROJECT_WALLET_OBSERVATION => Some("PROJECT_WALLET_OBSERVATION"),
                     _ => None,
                 }
             }
@@ -9665,11 +9669,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 42;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 43;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 43] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 44] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9713,6 +9717,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
+            OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9764,9 +9769,10 @@ pub mod sxb {
             pub const SxbOp149ProjectSessionWorkstationContextRequestV1: Self = Self(40);
             pub const SxbOp150ProjectSessionPresenterRequestV1: Self = Self(41);
             pub const SxbOp151ProjectRuntimeDayEndRequestV1: Self = Self(42);
+            pub const SxbOp152ProjectWalletObservationRequestV1: Self = Self(43);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 42;
+            pub const ENUM_MAX: u8 = 43;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9811,6 +9817,7 @@ pub mod sxb {
                 Self::SxbOp149ProjectSessionWorkstationContextRequestV1,
                 Self::SxbOp150ProjectSessionPresenterRequestV1,
                 Self::SxbOp151ProjectRuntimeDayEndRequestV1,
+                Self::SxbOp152ProjectWalletObservationRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9859,6 +9866,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1 => Some("SxbOp149ProjectSessionWorkstationContextRequestV1"),
                     Self::SxbOp150ProjectSessionPresenterRequestV1 => Some("SxbOp150ProjectSessionPresenterRequestV1"),
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1 => Some("SxbOp151ProjectRuntimeDayEndRequestV1"),
+                    Self::SxbOp152ProjectWalletObservationRequestV1 => Some("SxbOp152ProjectWalletObservationRequestV1"),
                     _ => None,
                 }
             }
@@ -9969,6 +9977,7 @@ pub mod sxb {
             SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextRequestV1T>),
             SxbOp150ProjectSessionPresenterRequestV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterRequestV1T>),
             SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndRequestV1T>),
+            SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10023,6 +10032,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(_) => OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
                     Self::SxbOp150ProjectSessionPresenterRequestV1(_) => OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1,
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(_) => OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1,
+                    Self::SxbOp152ProjectWalletObservationRequestV1(_) => OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1,
                 }
             }
 
@@ -10071,6 +10081,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp150ProjectSessionPresenterRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp152ProjectWalletObservationRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11080,6 +11091,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp151ProjectRuntimeDayEndRequestV1T.
             pub fn as_sxb_op_151_project_runtime_day_end_request_v1_mut(&mut self) -> Option<&mut SxbOp151ProjectRuntimeDayEndRequestV1T> {
                 if let Self::SxbOp151ProjectRuntimeDayEndRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp152ProjectWalletObservationRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_152_project_wallet_observation_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp152ProjectWalletObservationRequestV1T>> {
+                if let Self::SxbOp152ProjectWalletObservationRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp152ProjectWalletObservationRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp152ProjectWalletObservationRequestV1T.
+            pub fn as_sxb_op_152_project_wallet_observation_request_v1(&self) -> Option<&SxbOp152ProjectWalletObservationRequestV1T> {
+                if let Self::SxbOp152ProjectWalletObservationRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp152ProjectWalletObservationRequestV1T.
+            pub fn as_sxb_op_152_project_wallet_observation_request_v1_mut(&mut self) -> Option<&mut SxbOp152ProjectWalletObservationRequestV1T> {
+                if let Self::SxbOp152ProjectWalletObservationRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14619,11 +14654,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 42;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 43;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 43] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 44] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14667,6 +14702,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
+            OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14718,9 +14754,10 @@ pub mod sxb {
             pub const SxbOp149ProjectSessionWorkstationContextResultV1: Self = Self(40);
             pub const SxbOp150ProjectSessionPresenterResultV1: Self = Self(41);
             pub const SxbOp151ProjectRuntimeDayEndResultV1: Self = Self(42);
+            pub const SxbOp152ProjectWalletObservationResultV1: Self = Self(43);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 42;
+            pub const ENUM_MAX: u8 = 43;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14765,6 +14802,7 @@ pub mod sxb {
                 Self::SxbOp149ProjectSessionWorkstationContextResultV1,
                 Self::SxbOp150ProjectSessionPresenterResultV1,
                 Self::SxbOp151ProjectRuntimeDayEndResultV1,
+                Self::SxbOp152ProjectWalletObservationResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14813,6 +14851,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1 => Some("SxbOp149ProjectSessionWorkstationContextResultV1"),
                     Self::SxbOp150ProjectSessionPresenterResultV1 => Some("SxbOp150ProjectSessionPresenterResultV1"),
                     Self::SxbOp151ProjectRuntimeDayEndResultV1 => Some("SxbOp151ProjectRuntimeDayEndResultV1"),
+                    Self::SxbOp152ProjectWalletObservationResultV1 => Some("SxbOp152ProjectWalletObservationResultV1"),
                     _ => None,
                 }
             }
@@ -14923,6 +14962,7 @@ pub mod sxb {
             SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextResultV1T>),
             SxbOp150ProjectSessionPresenterResultV1(alloc::boxed::Box<SxbOp150ProjectSessionPresenterResultV1T>),
             SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box<SxbOp151ProjectRuntimeDayEndResultV1T>),
+            SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box<SxbOp152ProjectWalletObservationResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -14977,6 +15017,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(_) => OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
                     Self::SxbOp150ProjectSessionPresenterResultV1(_) => OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1,
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(_) => OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1,
+                    Self::SxbOp152ProjectWalletObservationResultV1(_) => OperationResultHigh::SxbOp152ProjectWalletObservationResultV1,
                 }
             }
 
@@ -15025,6 +15066,7 @@ pub mod sxb {
                     Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp150ProjectSessionPresenterResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp151ProjectRuntimeDayEndResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp152ProjectWalletObservationResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16034,6 +16076,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp151ProjectRuntimeDayEndResultV1T.
             pub fn as_sxb_op_151_project_runtime_day_end_result_v1_mut(&mut self) -> Option<&mut SxbOp151ProjectRuntimeDayEndResultV1T> {
                 if let Self::SxbOp151ProjectRuntimeDayEndResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp152ProjectWalletObservationResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_152_project_wallet_observation_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp152ProjectWalletObservationResultV1T>> {
+                if let Self::SxbOp152ProjectWalletObservationResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp152ProjectWalletObservationResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp152ProjectWalletObservationResultV1T.
+            pub fn as_sxb_op_152_project_wallet_observation_result_v1(&self) -> Option<&SxbOp152ProjectWalletObservationResultV1T> {
+                if let Self::SxbOp152ProjectWalletObservationResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp152ProjectWalletObservationResultV1T.
+            pub fn as_sxb_op_152_project_wallet_observation_result_v1_mut(&mut self) -> Option<&mut SxbOp152ProjectWalletObservationResultV1T> {
+                if let Self::SxbOp152ProjectWalletObservationResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -346426,6 +346492,943 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbOp152ProjectWalletObservationRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp152ProjectWalletObservationRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp152ProjectWalletObservationRequestV1<'a> {
+            type Inner = SxbOp152ProjectWalletObservationRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp152ProjectWalletObservationRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 6;
+            pub const VT_HAS_OBSERVED_VALUE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_OBSERVED_VALUE: ::flatbuffers::VOffsetT = 10;
+            pub const VT_WALLET_QUANTUM: ::flatbuffers::VOffsetT = 12;
+            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 14;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
+            pub const VT_GAME_DATE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_UNAVAILABLE_ISSUE: ::flatbuffers::VOffsetT = 20;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp152ProjectWalletObservationRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp152ProjectWalletObservationRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationRequestV1<'bldr>> {
+                let mut builder = SxbOp152ProjectWalletObservationRequestV1Builder::new(_fbb);
+                builder.add_game_day(args.game_day);
+                builder.add_wallet_quantum(args.wallet_quantum);
+                if let Some(x) = args.unavailable_issue { builder.add_unavailable_issue(x); }
+                if let Some(x) = args.game_date { builder.add_game_date(x); }
+                builder.add_observed_value(args.observed_value);
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.add_has_game_day(args.has_game_day);
+                builder.add_has_observed_value(args.has_observed_value);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp152ProjectWalletObservationRequestV1T {
+                let schema_version = self.schema_version();
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_observed_value = self.has_observed_value();
+                let observed_value = self.observed_value();
+                let wallet_quantum = self.wallet_quantum();
+                let has_game_day = self.has_game_day();
+                let game_day = self.game_day();
+                let game_date = self.game_date().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let unavailable_issue = self.unavailable_issue().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp152ProjectWalletObservationRequestV1T {
+                    schema_version,
+                    kind,
+                    has_observed_value,
+                    observed_value,
+                    wallet_quantum,
+                    has_game_day,
+                    game_day,
+                    game_date,
+                    unavailable_issue,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp152ProjectWalletObservationRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationRequestV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn has_observed_value(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationRequestV1::VT_HAS_OBSERVED_VALUE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observed_value(&self) -> f32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<f32>(SxbOp152ProjectWalletObservationRequestV1::VT_OBSERVED_VALUE, Some(0.0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn wallet_quantum(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp152ProjectWalletObservationRequestV1::VT_WALLET_QUANTUM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_game_day(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationRequestV1::VT_HAS_GAME_DAY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp152ProjectWalletObservationRequestV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn game_date(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationRequestV1::VT_GAME_DATE, None)}
+            }
+
+            #[inline]
+            pub fn unavailable_issue(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationRequestV1::VT_UNAVAILABLE_ISSUE, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp152ProjectWalletObservationRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<bool>("has_observed_value", Self::VT_HAS_OBSERVED_VALUE, false)?
+                    .visit_field::<f32>("observed_value", Self::VT_OBSERVED_VALUE, false)?
+                    .visit_field::<i64>("wallet_quantum", Self::VT_WALLET_QUANTUM, false)?
+                    .visit_field::<bool>("has_game_day", Self::VT_HAS_GAME_DAY, false)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("game_date", Self::VT_GAME_DATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("unavailable_issue", Self::VT_UNAVAILABLE_ISSUE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp152ProjectWalletObservationRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_observed_value: bool,
+            pub observed_value: f32,
+            pub wallet_quantum: i64,
+            pub has_game_day: bool,
+            pub game_day: i64,
+            pub game_date: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub unavailable_issue: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp152ProjectWalletObservationRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp152ProjectWalletObservationRequestV1Args {
+                    schema_version: 0,
+                    kind: None,
+                    has_observed_value: false,
+                    observed_value: 0.0,
+                    wallet_quantum: 0,
+                    has_game_day: false,
+                    game_day: 0,
+                    game_date: None,
+                    unavailable_issue: None,
+                }
+            }
+        }
+
+        pub struct SxbOp152ProjectWalletObservationRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp152ProjectWalletObservationRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp152ProjectWalletObservationRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationRequestV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_has_observed_value(&mut self, has_observed_value: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationRequestV1::VT_HAS_OBSERVED_VALUE, has_observed_value, false);
+            }
+
+            #[inline]
+            pub fn add_observed_value(&mut self, observed_value: f32) {
+                self.fbb_.push_slot::<f32>(SxbOp152ProjectWalletObservationRequestV1::VT_OBSERVED_VALUE, observed_value, 0.0);
+            }
+
+            #[inline]
+            pub fn add_wallet_quantum(&mut self, wallet_quantum: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp152ProjectWalletObservationRequestV1::VT_WALLET_QUANTUM, wallet_quantum, 0);
+            }
+
+            #[inline]
+            pub fn add_has_game_day(&mut self, has_game_day: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationRequestV1::VT_HAS_GAME_DAY, has_game_day, false);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp152ProjectWalletObservationRequestV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_game_date(&mut self, game_date: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationRequestV1::VT_GAME_DATE, game_date);
+            }
+
+            #[inline]
+            pub fn add_unavailable_issue(&mut self, unavailable_issue: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationRequestV1::VT_UNAVAILABLE_ISSUE, unavailable_issue);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp152ProjectWalletObservationRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp152ProjectWalletObservationRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp152ProjectWalletObservationRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp152ProjectWalletObservationRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("kind", &self.kind());
+                ds.field("has_observed_value", &self.has_observed_value());
+                ds.field("observed_value", &self.observed_value());
+                ds.field("wallet_quantum", &self.wallet_quantum());
+                ds.field("has_game_day", &self.has_game_day());
+                ds.field("game_day", &self.game_day());
+                ds.field("game_date", &self.game_date());
+                ds.field("unavailable_issue", &self.unavailable_issue());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp152ProjectWalletObservationRequestV1T {
+            pub schema_version: u32,
+            pub kind: Option<alloc::string::String>,
+            pub has_observed_value: bool,
+            pub observed_value: f32,
+            pub wallet_quantum: i64,
+            pub has_game_day: bool,
+            pub game_day: i64,
+            pub game_date: Option<alloc::string::String>,
+            pub unavailable_issue: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp152ProjectWalletObservationRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    kind: None,
+                    has_observed_value: false,
+                    observed_value: 0.0,
+                    wallet_quantum: 0,
+                    has_game_day: false,
+                    game_day: 0,
+                    game_date: None,
+                    unavailable_issue: None,
+                }
+            }
+        }
+
+        impl SxbOp152ProjectWalletObservationRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_observed_value = self.has_observed_value;
+                let observed_value = self.observed_value;
+                let wallet_quantum = self.wallet_quantum;
+                let has_game_day = self.has_game_day;
+                let game_day = self.game_day;
+                let game_date = self.game_date.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let unavailable_issue = self.unavailable_issue.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp152ProjectWalletObservationRequestV1::create(_fbb, &SxbOp152ProjectWalletObservationRequestV1Args{
+                    schema_version,
+                    kind,
+                    has_observed_value,
+                    observed_value,
+                    wallet_quantum,
+                    has_game_day,
+                    game_day,
+                    game_date,
+                    unavailable_issue,
+                })
+            }
+        }
+
+        pub enum SxbOp152ProjectWalletObservationResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp152ProjectWalletObservationResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp152ProjectWalletObservationResultV1<'a> {
+            type Inner = SxbOp152ProjectWalletObservationResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp152ProjectWalletObservationResultV1<'a> {
+            pub const VT_CONVERSION_STATUS: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CANONICAL_TEXT: ::flatbuffers::VOffsetT = 6;
+            pub const VT_RAW_BITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MINOR_UNITS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_RAW_FLOAT_ROUND_TRIPS_EXACTLY: ::flatbuffers::VOffsetT = 14;
+            pub const VT_OBSERVATION_STATUS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_OBSERVATION_ISSUE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_HAS_OBSERVATION_RAW_TEXT: ::flatbuffers::VOffsetT = 20;
+            pub const VT_OBSERVATION_RAW_TEXT: ::flatbuffers::VOffsetT = 22;
+            pub const VT_HAS_OBSERVATION_RAW_BITS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_OBSERVATION_RAW_BITS: ::flatbuffers::VOffsetT = 26;
+            pub const VT_HAS_OBSERVATION_MINOR_UNITS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_OBSERVATION_MINOR_UNITS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 32;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 34;
+            pub const VT_GAME_DATE: ::flatbuffers::VOffsetT = 36;
+            pub const VT_SOURCE_HASH: ::flatbuffers::VOffsetT = 38;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp152ProjectWalletObservationResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp152ProjectWalletObservationResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationResultV1<'bldr>> {
+                let mut builder = SxbOp152ProjectWalletObservationResultV1Builder::new(_fbb);
+                builder.add_game_day(args.game_day);
+                builder.add_observation_minor_units(args.observation_minor_units);
+                builder.add_minor_units(args.minor_units);
+                if let Some(x) = args.source_hash { builder.add_source_hash(x); }
+                if let Some(x) = args.game_date { builder.add_game_date(x); }
+                builder.add_observation_raw_bits(args.observation_raw_bits);
+                if let Some(x) = args.observation_raw_text { builder.add_observation_raw_text(x); }
+                if let Some(x) = args.observation_issue { builder.add_observation_issue(x); }
+                if let Some(x) = args.observation_status { builder.add_observation_status(x); }
+                builder.add_raw_bits(args.raw_bits);
+                if let Some(x) = args.canonical_text { builder.add_canonical_text(x); }
+                if let Some(x) = args.conversion_status { builder.add_conversion_status(x); }
+                builder.add_has_game_day(args.has_game_day);
+                builder.add_has_observation_minor_units(args.has_observation_minor_units);
+                builder.add_has_observation_raw_bits(args.has_observation_raw_bits);
+                builder.add_has_observation_raw_text(args.has_observation_raw_text);
+                builder.add_raw_float_round_trips_exactly(args.raw_float_round_trips_exactly);
+                builder.add_has_minor_units(args.has_minor_units);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp152ProjectWalletObservationResultV1T {
+                let conversion_status = self.conversion_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let canonical_text = self.canonical_text().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let raw_bits = self.raw_bits();
+                let has_minor_units = self.has_minor_units();
+                let minor_units = self.minor_units();
+                let raw_float_round_trips_exactly = self.raw_float_round_trips_exactly();
+                let observation_status = self.observation_status().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let observation_issue = self.observation_issue().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_observation_raw_text = self.has_observation_raw_text();
+                let observation_raw_text = self.observation_raw_text().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_observation_raw_bits = self.has_observation_raw_bits();
+                let observation_raw_bits = self.observation_raw_bits();
+                let has_observation_minor_units = self.has_observation_minor_units();
+                let observation_minor_units = self.observation_minor_units();
+                let has_game_day = self.has_game_day();
+                let game_day = self.game_day();
+                let game_date = self.game_date().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_hash = self.source_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp152ProjectWalletObservationResultV1T {
+                    conversion_status,
+                    canonical_text,
+                    raw_bits,
+                    has_minor_units,
+                    minor_units,
+                    raw_float_round_trips_exactly,
+                    observation_status,
+                    observation_issue,
+                    has_observation_raw_text,
+                    observation_raw_text,
+                    has_observation_raw_bits,
+                    observation_raw_bits,
+                    has_observation_minor_units,
+                    observation_minor_units,
+                    has_game_day,
+                    game_day,
+                    game_date,
+                    source_hash,
+                }
+            }
+
+            #[inline]
+            pub fn conversion_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_CONVERSION_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn canonical_text(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_CANONICAL_TEXT, None)}
+            }
+
+            #[inline]
+            pub fn raw_bits(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp152ProjectWalletObservationResultV1::VT_RAW_BITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn raw_float_round_trips_exactly(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_RAW_FLOAT_ROUND_TRIPS_EXACTLY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_status(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_STATUS, None)}
+            }
+
+            #[inline]
+            pub fn observation_issue(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_ISSUE, None)}
+            }
+
+            #[inline]
+            pub fn has_observation_raw_text(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_RAW_TEXT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_raw_text(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_RAW_TEXT, None)}
+            }
+
+            #[inline]
+            pub fn has_observation_raw_bits(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_RAW_BITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_raw_bits(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_RAW_BITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_observation_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn observation_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_game_day(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_GAME_DAY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn game_date(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_GAME_DATE, None)}
+            }
+
+            #[inline]
+            pub fn source_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp152ProjectWalletObservationResultV1::VT_SOURCE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp152ProjectWalletObservationResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("conversion_status", Self::VT_CONVERSION_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("canonical_text", Self::VT_CANONICAL_TEXT, false)?
+                    .visit_field::<i32>("raw_bits", Self::VT_RAW_BITS, false)?
+                    .visit_field::<bool>("has_minor_units", Self::VT_HAS_MINOR_UNITS, false)?
+                    .visit_field::<i64>("minor_units", Self::VT_MINOR_UNITS, false)?
+                    .visit_field::<bool>("raw_float_round_trips_exactly", Self::VT_RAW_FLOAT_ROUND_TRIPS_EXACTLY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("observation_status", Self::VT_OBSERVATION_STATUS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("observation_issue", Self::VT_OBSERVATION_ISSUE, false)?
+                    .visit_field::<bool>("has_observation_raw_text", Self::VT_HAS_OBSERVATION_RAW_TEXT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("observation_raw_text", Self::VT_OBSERVATION_RAW_TEXT, false)?
+                    .visit_field::<bool>("has_observation_raw_bits", Self::VT_HAS_OBSERVATION_RAW_BITS, false)?
+                    .visit_field::<i32>("observation_raw_bits", Self::VT_OBSERVATION_RAW_BITS, false)?
+                    .visit_field::<bool>("has_observation_minor_units", Self::VT_HAS_OBSERVATION_MINOR_UNITS, false)?
+                    .visit_field::<i64>("observation_minor_units", Self::VT_OBSERVATION_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_game_day", Self::VT_HAS_GAME_DAY, false)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("game_date", Self::VT_GAME_DATE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_hash", Self::VT_SOURCE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp152ProjectWalletObservationResultV1Args<'a> {
+            pub conversion_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub canonical_text: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub raw_bits: i32,
+            pub has_minor_units: bool,
+            pub minor_units: i64,
+            pub raw_float_round_trips_exactly: bool,
+            pub observation_status: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub observation_issue: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_observation_raw_text: bool,
+            pub observation_raw_text: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_observation_raw_bits: bool,
+            pub observation_raw_bits: i32,
+            pub has_observation_minor_units: bool,
+            pub observation_minor_units: i64,
+            pub has_game_day: bool,
+            pub game_day: i64,
+            pub game_date: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp152ProjectWalletObservationResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp152ProjectWalletObservationResultV1Args {
+                    conversion_status: None,
+                    canonical_text: None,
+                    raw_bits: 0,
+                    has_minor_units: false,
+                    minor_units: 0,
+                    raw_float_round_trips_exactly: false,
+                    observation_status: None,
+                    observation_issue: None,
+                    has_observation_raw_text: false,
+                    observation_raw_text: None,
+                    has_observation_raw_bits: false,
+                    observation_raw_bits: 0,
+                    has_observation_minor_units: false,
+                    observation_minor_units: 0,
+                    has_game_day: false,
+                    game_day: 0,
+                    game_date: None,
+                    source_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbOp152ProjectWalletObservationResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp152ProjectWalletObservationResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_conversion_status(&mut self, conversion_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_CONVERSION_STATUS, conversion_status);
+            }
+
+            #[inline]
+            pub fn add_canonical_text(&mut self, canonical_text: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_CANONICAL_TEXT, canonical_text);
+            }
+
+            #[inline]
+            pub fn add_raw_bits(&mut self, raw_bits: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp152ProjectWalletObservationResultV1::VT_RAW_BITS, raw_bits, 0);
+            }
+
+            #[inline]
+            pub fn add_has_minor_units(&mut self, has_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_MINOR_UNITS, has_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_minor_units(&mut self, minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_MINOR_UNITS, minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_raw_float_round_trips_exactly(&mut self, raw_float_round_trips_exactly: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_RAW_FLOAT_ROUND_TRIPS_EXACTLY, raw_float_round_trips_exactly, false);
+            }
+
+            #[inline]
+            pub fn add_observation_status(&mut self, observation_status: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_STATUS, observation_status);
+            }
+
+            #[inline]
+            pub fn add_observation_issue(&mut self, observation_issue: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_ISSUE, observation_issue);
+            }
+
+            #[inline]
+            pub fn add_has_observation_raw_text(&mut self, has_observation_raw_text: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_RAW_TEXT, has_observation_raw_text, false);
+            }
+
+            #[inline]
+            pub fn add_observation_raw_text(&mut self, observation_raw_text: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_RAW_TEXT, observation_raw_text);
+            }
+
+            #[inline]
+            pub fn add_has_observation_raw_bits(&mut self, has_observation_raw_bits: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_RAW_BITS, has_observation_raw_bits, false);
+            }
+
+            #[inline]
+            pub fn add_observation_raw_bits(&mut self, observation_raw_bits: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_RAW_BITS, observation_raw_bits, 0);
+            }
+
+            #[inline]
+            pub fn add_has_observation_minor_units(&mut self, has_observation_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_OBSERVATION_MINOR_UNITS, has_observation_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_observation_minor_units(&mut self, observation_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_OBSERVATION_MINOR_UNITS, observation_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_game_day(&mut self, has_game_day: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp152ProjectWalletObservationResultV1::VT_HAS_GAME_DAY, has_game_day, false);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp152ProjectWalletObservationResultV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_game_date(&mut self, game_date: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_GAME_DATE, game_date);
+            }
+
+            #[inline]
+            pub fn add_source_hash(&mut self, source_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp152ProjectWalletObservationResultV1::VT_SOURCE_HASH, source_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp152ProjectWalletObservationResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp152ProjectWalletObservationResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp152ProjectWalletObservationResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp152ProjectWalletObservationResultV1");
+                ds.field("conversion_status", &self.conversion_status());
+                ds.field("canonical_text", &self.canonical_text());
+                ds.field("raw_bits", &self.raw_bits());
+                ds.field("has_minor_units", &self.has_minor_units());
+                ds.field("minor_units", &self.minor_units());
+                ds.field("raw_float_round_trips_exactly", &self.raw_float_round_trips_exactly());
+                ds.field("observation_status", &self.observation_status());
+                ds.field("observation_issue", &self.observation_issue());
+                ds.field("has_observation_raw_text", &self.has_observation_raw_text());
+                ds.field("observation_raw_text", &self.observation_raw_text());
+                ds.field("has_observation_raw_bits", &self.has_observation_raw_bits());
+                ds.field("observation_raw_bits", &self.observation_raw_bits());
+                ds.field("has_observation_minor_units", &self.has_observation_minor_units());
+                ds.field("observation_minor_units", &self.observation_minor_units());
+                ds.field("has_game_day", &self.has_game_day());
+                ds.field("game_day", &self.game_day());
+                ds.field("game_date", &self.game_date());
+                ds.field("source_hash", &self.source_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp152ProjectWalletObservationResultV1T {
+            pub conversion_status: Option<alloc::string::String>,
+            pub canonical_text: Option<alloc::string::String>,
+            pub raw_bits: i32,
+            pub has_minor_units: bool,
+            pub minor_units: i64,
+            pub raw_float_round_trips_exactly: bool,
+            pub observation_status: Option<alloc::string::String>,
+            pub observation_issue: Option<alloc::string::String>,
+            pub has_observation_raw_text: bool,
+            pub observation_raw_text: Option<alloc::string::String>,
+            pub has_observation_raw_bits: bool,
+            pub observation_raw_bits: i32,
+            pub has_observation_minor_units: bool,
+            pub observation_minor_units: i64,
+            pub has_game_day: bool,
+            pub game_day: i64,
+            pub game_date: Option<alloc::string::String>,
+            pub source_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp152ProjectWalletObservationResultV1T {
+            fn default() -> Self {
+                Self {
+                    conversion_status: None,
+                    canonical_text: None,
+                    raw_bits: 0,
+                    has_minor_units: false,
+                    minor_units: 0,
+                    raw_float_round_trips_exactly: false,
+                    observation_status: None,
+                    observation_issue: None,
+                    has_observation_raw_text: false,
+                    observation_raw_text: None,
+                    has_observation_raw_bits: false,
+                    observation_raw_bits: 0,
+                    has_observation_minor_units: false,
+                    observation_minor_units: 0,
+                    has_game_day: false,
+                    game_day: 0,
+                    game_date: None,
+                    source_hash: None,
+                }
+            }
+        }
+
+        impl SxbOp152ProjectWalletObservationResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp152ProjectWalletObservationResultV1<'b>> {
+                let conversion_status = self.conversion_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let canonical_text = self.canonical_text.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let raw_bits = self.raw_bits;
+                let has_minor_units = self.has_minor_units;
+                let minor_units = self.minor_units;
+                let raw_float_round_trips_exactly = self.raw_float_round_trips_exactly;
+                let observation_status = self.observation_status.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let observation_issue = self.observation_issue.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_observation_raw_text = self.has_observation_raw_text;
+                let observation_raw_text = self.observation_raw_text.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_observation_raw_bits = self.has_observation_raw_bits;
+                let observation_raw_bits = self.observation_raw_bits;
+                let has_observation_minor_units = self.has_observation_minor_units;
+                let observation_minor_units = self.observation_minor_units;
+                let has_game_day = self.has_game_day;
+                let game_day = self.game_day;
+                let game_date = self.game_date.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_hash = self.source_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp152ProjectWalletObservationResultV1::create(_fbb, &SxbOp152ProjectWalletObservationResultV1Args{
+                    conversion_status,
+                    canonical_text,
+                    raw_bits,
+                    has_minor_units,
+                    minor_units,
+                    raw_float_round_trips_exactly,
+                    observation_status,
+                    observation_issue,
+                    has_observation_raw_text,
+                    observation_raw_text,
+                    has_observation_raw_bits,
+                    observation_raw_bits,
+                    has_observation_minor_units,
+                    observation_minor_units,
+                    has_game_day,
+                    game_day,
+                    game_date,
+                    source_hash,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -348060,6 +349063,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => OperationRequestHighT::SxbOp151ProjectRuntimeDayEndRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_151_project_runtime_day_end_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => OperationRequestHighT::SxbOp152ProjectWalletObservationRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_152_project_wallet_observation_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -350417,6 +351425,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_152_project_wallet_observation_request_v1(&self) -> Option<SxbOp152ProjectWalletObservationRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp152ProjectWalletObservationRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -350588,6 +351611,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextRequestV1>>("OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1", pos),
                             OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterRequestV1>>("OperationRequestHigh::SxbOp150ProjectSessionPresenterRequestV1", pos),
                             OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndRequestV1>>("OperationRequestHigh::SxbOp151ProjectRuntimeDayEndRequestV1", pos),
+                            OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationRequestV1>>("OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -351765,6 +352789,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp152ProjectWalletObservationRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_152_project_wallet_observation_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -352665,6 +353696,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => OperationResultHighT::SxbOp151ProjectRuntimeDayEndResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_151_project_runtime_day_end_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => OperationResultHighT::SxbOp152ProjectWalletObservationResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_152_project_wallet_observation_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp152ProjectWalletObservationResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -355082,6 +356118,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_152_project_wallet_observation_result_v1(&self) -> Option<SxbOp152ProjectWalletObservationResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp152ProjectWalletObservationResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -355257,6 +356308,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextResultV1>>("OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1", pos),
                             OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp150ProjectSessionPresenterResultV1>>("OperationResultHigh::SxbOp150ProjectSessionPresenterResultV1", pos),
                             OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp151ProjectRuntimeDayEndResultV1>>("OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1", pos),
+                            OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp152ProjectWalletObservationResultV1>>("OperationResultHigh::SxbOp152ProjectWalletObservationResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -356477,6 +357529,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp151ProjectRuntimeDayEndResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_151_project_runtime_day_end_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp152ProjectWalletObservationResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_152_project_wallet_observation_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

@@ -63,6 +63,7 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1T asSxbOp149ProjectSessionWorkstationContextResultV1() { return (sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1T) value; }
   public sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T asSxbOp150ProjectSessionPresenterResultV1() { return (sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T) value; }
   public sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T asSxbOp151ProjectRuntimeDayEndResultV1() { return (sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1T) value; }
+  public sxb.protocol.SxbOp152ProjectWalletObservationResultV1T asSxbOp152ProjectWalletObservationResultV1() { return (sxb.protocol.SxbOp152ProjectWalletObservationResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -108,6 +109,7 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp149ProjectSessionWorkstationContextResultV1: return sxb.protocol.SxbOp149ProjectSessionWorkstationContextResultV1.pack(builder, _o.asSxbOp149ProjectSessionWorkstationContextResultV1());
       case OperationResultHigh.SxbOp150ProjectSessionPresenterResultV1: return sxb.protocol.SxbOp150ProjectSessionPresenterResultV1.pack(builder, _o.asSxbOp150ProjectSessionPresenterResultV1());
       case OperationResultHigh.SxbOp151ProjectRuntimeDayEndResultV1: return sxb.protocol.SxbOp151ProjectRuntimeDayEndResultV1.pack(builder, _o.asSxbOp151ProjectRuntimeDayEndResultV1());
+      case OperationResultHigh.SxbOp152ProjectWalletObservationResultV1: return sxb.protocol.SxbOp152ProjectWalletObservationResultV1.pack(builder, _o.asSxbOp152ProjectWalletObservationResultV1());
       default: return 0;
     }
   }

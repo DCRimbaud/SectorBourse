@@ -1,20 +1,15 @@
-// 将 Starsector 钱包 float 观测值转换为账本最小单位的不可变结果，同时携带状态分类、规范文本与原始 binary32 位模式。
-// 规范文本是 Float.toString 对观测值的确切输出；roundTripsExactly 证明重新解析可重现捕获的位模式，保障持久化后的可复现性。
-// 不变量：仅 OBSERVED 状态携带 minorUnits，构造器强制二者一一对应；非观测结果刻意不含金额。
-// 失败语义：NaN、无穷、负数与超出 long 表示范围的输入分别归类为 NON_FINITE、NEGATIVE、OUT_OF_RANGE，调用方不得以零替代不可用观测。
+/*
+ * 职责：承载 Rust ABI152 已计算的 binary32 规范文本、位模式、HALF_UP 定点金额与状态。
+ * 边界：Java 只保存不可变字段并映射生成枚举，不解析规范文本、不重新舍入或判定状态。
+ */
 
 package org.sectorbourse.contracts.wallet;
 
 import java.util.Objects;
 import java.util.OptionalLong;
+import sxb.protocol.SxbOp152ProjectWalletObservationResultV1T;
 
-/**
- * 将一个 Starsector 钱包 {@code float} 转换为账本单位的不可变结果。
- *
- * <p>规范文本是 {@link Float#toString(float)} 对所观测值返回的确切字符串。
- * 保留原始位模式，以便调用者能证明解析规范文本会重现相同的二进制值。非观测结果刻意没有最小单位； 调用者不得用零替代不可用、负数、非有限或超出范围的输入。
- * 调用者不得用零替代不可用、负数、非有限或超出范围的输入。
- */
+/** Rust ABI152 转换结果的无计算只读承载。 */
 public final class WalletFloatConversion {
   /** 对一次钱包值转换的分类。 */
   public enum Status {
@@ -43,6 +38,9 @@ public final class WalletFloatConversion {
   /** 观测到时的固定精度金额；每个非观测状态均为 {@code null}。 */
   private final Long minorUnits;
 
+  /** Rust 已验证规范文本可精确往返原始 binary32 位。 */
+  private final boolean roundTripsExactly;
+
   /**
    * 创建一个经过校验的转换结果。
    *
@@ -50,15 +48,41 @@ public final class WalletFloatConversion {
    * @param canonicalText 规范源文本
    * @param rawBits 原始 binary32 位
    * @param minorUnits 固定精度金额，非观测结果时为 {@code null}
+   * @param roundTripsExactly 规范文本往返证明
    */
-  WalletFloatConversion(Status status, String canonicalText, int rawBits, Long minorUnits) {
+  WalletFloatConversion(
+      Status status,
+      String canonicalText,
+      int rawBits,
+      Long minorUnits,
+      boolean roundTripsExactly) {
     this.status = Objects.requireNonNull(status, "status");
     this.canonicalText = Objects.requireNonNull(canonicalText, "canonicalText");
     this.rawBits = rawBits;
     this.minorUnits = minorUnits;
+    this.roundTripsExactly = roundTripsExactly;
     if ((status == Status.OBSERVED) != (minorUnits != null)) {
       throw new IllegalArgumentException("Only observed conversions may carry minor units");
     }
+  }
+
+  /** 从 ABI152 生成结果无损映射转换 DTO。 */
+  static WalletFloatConversion fromWire(SxbOp152ProjectWalletObservationResultV1T source) {
+    Objects.requireNonNull(source, "source");
+    String statusText = Objects.requireNonNull(source.getConversionStatus(), "conversionStatus");
+    Status parsed;
+    try {
+      parsed = Status.valueOf(statusText);
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("unknown wallet conversion status: " + statusText, failure);
+    }
+    Long minorUnits = source.getHasMinorUnits() ? Long.valueOf(source.getMinorUnits()) : null;
+    return new WalletFloatConversion(
+        parsed,
+        Objects.requireNonNull(source.getCanonicalText(), "canonicalText"),
+        source.getRawBits(),
+        minorUnits,
+        source.getRawFloatRoundTripsExactly());
   }
 
   /**
@@ -103,11 +127,7 @@ public final class WalletFloatConversion {
    * @return 当规范文本能精确往返到捕获的位时为 {@code true}
    */
   public boolean roundTripsExactly() {
-    try {
-      return Float.floatToIntBits(Float.parseFloat(canonicalText)) == rawBits;
-    } catch (NumberFormatException exception) {
-      return false;
-    }
+    return roundTripsExactly;
   }
 
   /**

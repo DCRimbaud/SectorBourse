@@ -14,6 +14,7 @@ import org.sectorbourse.bootstrap.runtime.OpeningBalanceBootstrapResultV1;
 import org.sectorbourse.contracts.opening.OpeningBalanceClaimApplyStatusV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import org.sectorbourse.contracts.wallet.WalletFloatConverter;
+import org.sectorbourse.contracts.wallet.WalletObservationTestSupportV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -24,6 +25,10 @@ import sxb.protocol.SxbOpeningBalanceBootstrapBootstrapViewV1T;
 import sxb.protocol.SxbOpeningBalanceBootstrapTransactionViewV1T;
 
 class StarsectorOpeningBalanceBootstrapPortV1Test {
+  static {
+    WalletObservationTestSupportV1.bind();
+  }
+
   private static final String JOURNAL_TEXT =
       "{\"schema\":\"sector_bourse.journal.v1\",\"opening_balance\":{"
           + "\"schema\":\"sector_bourse.opening_intent_journal.v1\","
