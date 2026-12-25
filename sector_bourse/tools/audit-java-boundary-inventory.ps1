@@ -134,6 +134,17 @@ function Get-JavaBoundaryDecision {
                     return New-Decision 'host-required' 'WP1/WP4' 'Wallet binary32 conversion, HALF_UP scaling, observation classification, canonical hashing, credit-limit policy, and recovery decisions live in Rust ABI125/127/128/152; the remaining Java classes are immutable DTO, enum, protocol transport, or host-port boundaries only.'
                 }
             }
+            if ($Package -eq 'org.sectorbourse.contracts.journal') {
+                $journalHostBoundary = @(
+                    'CompanyNewsArchiveEntryV1',
+                    'CompanyNewsArchiveProtocolV1',
+                    'CompanyNewsArchiveSnapshotV1',
+                    'CompanyNewsArchiveTransportV1'
+                )
+                if ($journalHostBoundary -contains $ClassName) {
+                    return New-Decision 'host-required' 'WP1/WP3' 'Company news archive entry validation, stable entryId, sorting, deduplication, company filtering, pagination clamping, and canonical stateHash live in Rust ABI122/153; the remaining Java classes are immutable DTOs, generated mappings, or protocol transport only.'
+                }
+            }
             return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten contract contains validation, canonical hashing, state semantics, or protocol fields that move to Rust and generated IDL types.'
         }
         if ($Package -match '^org\.sectorbourse\.uireadmodel(\.|$)') {
