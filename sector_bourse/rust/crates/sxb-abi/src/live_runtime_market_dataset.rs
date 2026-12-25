@@ -7,11 +7,13 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+use sxb_corporate::{CompanyDaySnapshotV1, IndustryDisruptionLedgerSnapshotV1};
 use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_market::ParticipantMarketContextV1;
 
@@ -20,9 +22,13 @@ use super::{run_handle, HandleEntry, LiveFailure, Observation};
 const SCHEMA_VERSION: u32 = 1;
 const DATASET_ID: &str = "market-dataset-v1";
 const DATASET_RELATIVE_ROOT: &str = "sector_bourse/datasets/market-dataset-v1";
+const COMPANY_DISRUPTION_DATASET_ID: &str = "company-disruption-observation-v1";
+const COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT: &str =
+    "sector_bourse/datasets/company-disruption-observation-v1";
 const MANIFEST_FILE: &str = "dataset.json";
 const MANIFEST_FORMAT: &str = "one JSON document per committed generation/day/tick";
 const MANIFEST_RECORDS: &str = "one market observation per instrument";
+const COMPANY_MANIFEST_RECORDS: &str = "one disruption observation per company";
 const STATUS_RECORDED: &str = "RECORDED";
 const STATUS_ALREADY_RECORDED: &str = "ALREADY_RECORDED";
 const STATUS_PROJECTED: &str = "PROJECTED";
@@ -171,6 +177,54 @@ struct MarketDatasetManifest {
     records: &'static str,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyDisruptionDatasetDocument {
+    schema_version: u32,
+    dataset: &'static str,
+    recorded_at: String,
+    generation_id: String,
+    day_id: u64,
+    tick: u64,
+    records: Vec<CompanyDisruptionDatasetRecord>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyDisruptionDatasetRecord {
+    company_id: String,
+    instrument_id: String,
+    generation_id: String,
+    day_id: u64,
+    tick: u64,
+    monthly_operating_income_raw: i64,
+    remaining_disruption_days: Option<i64>,
+    remaining_disruption_days_milli: Option<i64>,
+    elapsed_observation_days: Option<i64>,
+    permanent_damage_cost_raw: Option<i64>,
+    restart_cost_raw: Option<i64>,
+    clean_mark_raw: Option<i64>,
+    company_state_hash: String,
+    shutdown_baseline_state_hash: Option<String>,
+    last_valid_observation_day: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyDisruptionDatasetManifest {
+    schema_version: u32,
+    dataset: &'static str,
+    created_at: String,
+    format: &'static str,
+    records: &'static str,
+}
+
+struct AggregatedFacilityMetrics {
+    remaining_disruption_days_milli: Option<i64>,
+    permanent_damage_cost_raw: Option<i64>,
+    restart_cost_raw: Option<i64>,
+}
+
 pub(crate) fn op_158_record_market_dataset_live_typed(
     handle_id: u64,
     request: RecordMarketDatasetRequest,
@@ -194,6 +248,7 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
         };
         if let Some(existing_bytes) = existing {
             let manifest_written = ensure_manifest(&manifest_path, &recorded_at)?;
+            record_company_disruption_dataset(entry, &observation, &common_root, &recorded_at)?;
             return Ok((
                 observation.clone(),
                 STATUS_REPLAYED,
@@ -228,6 +283,7 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
             validate_existing_document(&observation_path, &document)?
         };
         let already_recorded = !created;
+        record_company_disruption_dataset(entry, &observation, &common_root, &recorded_at)?;
         Ok((
             observation.clone(),
             if already_recorded {
@@ -256,6 +312,313 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
             )?,
         ))
     })
+}
+
+fn record_company_disruption_dataset(
+    entry: &HandleEntry,
+    observation: &Observation,
+    common_root: &Path,
+    recorded_at: &str,
+) -> Result<(), LiveFailure> {
+    let Some(company_day) = entry.committed.company_day.as_ref() else {
+        return Ok(());
+    };
+    let snapshot = company_day.domain.capture_snapshot().map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-SNAPSHOT",
+            format!("company day snapshot failed: {error}"),
+        )
+    })?;
+    if snapshot.lifecycle().states().is_empty() {
+        return Ok(());
+    }
+    let market = entry.committed.market.view();
+    let mut clean_marks = BTreeMap::new();
+    for (instrument_id, lane) in market.clock().lanes().markets() {
+        clean_marks.insert(instrument_id.as_str(), lane.snapshot().clean_mark().raw());
+    }
+    let document =
+        build_company_disruption_document(observation, &snapshot, &clean_marks, recorded_at)?;
+    let dataset_root = common_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
+    let manifest_path = dataset_root.join(MANIFEST_FILE);
+    let observation_path = observation_path(&dataset_root, observation);
+    fs::create_dir_all(&dataset_root).map_err(|error| {
+        write_failure("create disruption dataset directory", &dataset_root, error)
+    })?;
+    if observation_path.exists() {
+        validate_existing_company_document(&observation_path, &document)?;
+        ensure_company_manifest(&manifest_path, recorded_at)?;
+        return Ok(());
+    }
+    let document_bytes = serde_json::to_vec_pretty(&document).map_err(|error| {
+        LiveFailure::diagnostic("SXB-DISRUPTION-DATASET-SERIALIZE", error.to_string())
+    })?;
+    ensure_company_manifest(&manifest_path, recorded_at)?;
+    let created = write_new_atomic(&observation_path, &document_bytes)
+        .map_err(|error| write_failure("write disruption observation", &observation_path, error))?;
+    if !created {
+        validate_existing_company_document(&observation_path, &document)?;
+    }
+    Ok(())
+}
+
+fn build_company_disruption_document(
+    observation: &Observation,
+    snapshot: &CompanyDaySnapshotV1,
+    clean_marks: &BTreeMap<&str, i64>,
+    recorded_at: &str,
+) -> Result<CompanyDisruptionDatasetDocument, LiveFailure> {
+    let baseline = snapshot.shutdown_baseline();
+    let baseline_state_hash = if baseline.is_empty() {
+        None
+    } else {
+        Some(baseline.state_hash().to_owned())
+    };
+    let elapsed_observation_days = if baseline.is_empty() || baseline.last_game_day() < 0 {
+        None
+    } else {
+        let last_game_day = u64::try_from(baseline.last_game_day()).map_err(|_| {
+            LiveFailure::diagnostic(
+                "SXB-DISRUPTION-DATASET-OVERFLOW",
+                "shutdown baseline day exceeds u64",
+            )
+        })?;
+        let elapsed = observation.day_id.saturating_sub(last_game_day);
+        Some(i64::try_from(elapsed).map_err(|_| {
+            LiveFailure::diagnostic(
+                "SXB-DISRUPTION-DATASET-OVERFLOW",
+                "elapsed observation days exceed i64",
+            )
+        })?)
+    };
+    let mut records = Vec::with_capacity(snapshot.lifecycle().states().len());
+    for state in snapshot.lifecycle().states() {
+        let company_id = state.identity().company_id().to_owned();
+        let instrument_id = super::host_view::company_instrument_id(&company_id);
+        let monthly_operating_income_raw =
+            i64::try_from(state.economic_flow_proxy()).map_err(|_| {
+                LiveFailure::diagnostic(
+                    "SXB-DISRUPTION-DATASET-OVERFLOW",
+                    "company economic flow proxy exceeds i64",
+                )
+            })?;
+        let metrics = aggregate_facility_metrics(baseline, state.covered_market_ids())?;
+        let remaining_milli = metrics.remaining_disruption_days_milli;
+        let permanent_damage = metrics.permanent_damage_cost_raw;
+        let restart_cost = metrics.restart_cost_raw;
+        let remaining_disruption_days = match remaining_milli {
+            Some(value) => Some(
+                value
+                    .checked_add(999)
+                    .and_then(|value| value.checked_div(1000))
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic(
+                            "SXB-DISRUPTION-DATASET-OVERFLOW",
+                            "remaining disruption days overflow",
+                        )
+                    })?,
+            ),
+            None => None,
+        };
+        let last_valid = state.last_valid_observation_game_day();
+        records.push(CompanyDisruptionDatasetRecord {
+            company_id,
+            instrument_id: instrument_id.clone(),
+            generation_id: observation.generation.clone(),
+            day_id: observation.day_id,
+            tick: observation.tick,
+            monthly_operating_income_raw,
+            remaining_disruption_days,
+            remaining_disruption_days_milli: remaining_milli,
+            elapsed_observation_days,
+            permanent_damage_cost_raw: permanent_damage,
+            restart_cost_raw: restart_cost,
+            clean_mark_raw: clean_marks.get(instrument_id.as_str()).copied(),
+            company_state_hash: state.state_hash().to_owned(),
+            shutdown_baseline_state_hash: baseline_state_hash.clone(),
+            last_valid_observation_day: (last_valid >= 0).then_some(last_valid),
+        });
+    }
+    records.sort_by(|left, right| left.company_id.cmp(&right.company_id));
+    Ok(CompanyDisruptionDatasetDocument {
+        schema_version: SCHEMA_VERSION,
+        dataset: COMPANY_DISRUPTION_DATASET_ID,
+        recorded_at: recorded_at.to_owned(),
+        generation_id: observation.generation.clone(),
+        day_id: observation.day_id,
+        tick: observation.tick,
+        records,
+    })
+}
+
+fn aggregate_facility_metrics(
+    baseline: &IndustryDisruptionLedgerSnapshotV1,
+    covered_market_ids: &[String],
+) -> Result<AggregatedFacilityMetrics, LiveFailure> {
+    let mut matched = false;
+    let mut remaining_sum = 0i64;
+    let mut remaining_complete = true;
+    let mut permanent_sum = 0i64;
+    let mut permanent_complete = true;
+    let mut restart_sum = 0i64;
+    let mut restart_complete = true;
+    for facility in baseline.facilities() {
+        let Some((market_id, _)) = facility.facility_id().split_once(':') else {
+            continue;
+        };
+        if !covered_market_ids.iter().any(|value| value == market_id) {
+            continue;
+        }
+        matched = true;
+        match facility.remaining_disrupted_days_milli() {
+            Some(value) => {
+                remaining_sum = remaining_sum.checked_add(value).ok_or_else(|| {
+                    LiveFailure::diagnostic(
+                        "SXB-DISRUPTION-DATASET-OVERFLOW",
+                        "remaining disruption days sum overflow",
+                    )
+                })?;
+            }
+            None => remaining_complete = false,
+        }
+        match facility.permanent_damage_minor_units() {
+            Some(value) => {
+                permanent_sum = permanent_sum.checked_add(value).ok_or_else(|| {
+                    LiveFailure::diagnostic(
+                        "SXB-DISRUPTION-DATASET-OVERFLOW",
+                        "permanent damage sum overflow",
+                    )
+                })?;
+            }
+            None => permanent_complete = false,
+        }
+        match facility.restart_cost_minor_units() {
+            Some(value) => {
+                restart_sum = restart_sum.checked_add(value).ok_or_else(|| {
+                    LiveFailure::diagnostic(
+                        "SXB-DISRUPTION-DATASET-OVERFLOW",
+                        "restart cost sum overflow",
+                    )
+                })?;
+            }
+            None => restart_complete = false,
+        }
+    }
+    if !matched {
+        return Ok(AggregatedFacilityMetrics {
+            remaining_disruption_days_milli: None,
+            permanent_damage_cost_raw: None,
+            restart_cost_raw: None,
+        });
+    }
+    Ok(AggregatedFacilityMetrics {
+        remaining_disruption_days_milli: remaining_complete.then_some(remaining_sum),
+        permanent_damage_cost_raw: permanent_complete.then_some(permanent_sum),
+        restart_cost_raw: restart_complete.then_some(restart_sum),
+    })
+}
+
+fn ensure_company_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFailure> {
+    if path.exists() {
+        validate_company_manifest(path)?;
+        return Ok(false);
+    }
+    let manifest = CompanyDisruptionDatasetManifest {
+        schema_version: SCHEMA_VERSION,
+        dataset: COMPANY_DISRUPTION_DATASET_ID,
+        created_at: created_at.to_owned(),
+        format: MANIFEST_FORMAT,
+        records: COMPANY_MANIFEST_RECORDS,
+    };
+    let bytes = serde_json::to_vec_pretty(&manifest).map_err(|error| {
+        LiveFailure::diagnostic("SXB-DISRUPTION-DATASET-SERIALIZE", error.to_string())
+    })?;
+    let created = write_new_atomic(path, &bytes)
+        .map_err(|error| write_failure("write disruption manifest", path, error))?;
+    if !created {
+        validate_company_manifest(path)?;
+    }
+    Ok(created)
+}
+
+fn validate_company_manifest(path: &Path) -> Result<(), LiveFailure> {
+    let bytes = fs::read(path).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-MANIFEST",
+            format!("read manifest: {error}"),
+        )
+    })?;
+    let value: Value = serde_json::from_slice(&bytes).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-MANIFEST",
+            format!("parse manifest: {error}"),
+        )
+    })?;
+    let object = value.as_object().ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-MANIFEST",
+            "manifest is not a JSON object",
+        )
+    })?;
+    if object.get("schemaVersion").and_then(Value::as_u64) != Some(u64::from(SCHEMA_VERSION))
+        || object.get("dataset").and_then(Value::as_str) != Some(COMPANY_DISRUPTION_DATASET_ID)
+        || object.get("createdAt").and_then(Value::as_str).is_none()
+        || object.get("format").and_then(Value::as_str) != Some(MANIFEST_FORMAT)
+        || object.get("records").and_then(Value::as_str) != Some(COMPANY_MANIFEST_RECORDS)
+    {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-MANIFEST",
+            "manifest fields do not match company-disruption-observation-v1",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_existing_company_document(
+    path: &Path,
+    expected: &CompanyDisruptionDatasetDocument,
+) -> Result<(), LiveFailure> {
+    let bytes = fs::read(path).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-READ",
+            format!("read observation: {error}"),
+        )
+    })?;
+    let mut existing: Value = serde_json::from_slice(&bytes).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-CONFLICT",
+            format!("parse observation: {error}"),
+        )
+    })?;
+    let existing_object = existing.as_object_mut().ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-CONFLICT",
+            "observation is not a JSON object",
+        )
+    })?;
+    if !matches!(existing_object.remove("recordedAt"), Some(Value::String(_))) {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-CONFLICT",
+            "existing observation has no recordedAt",
+        ));
+    }
+    let mut expected_value = serde_json::to_value(expected).map_err(|error| {
+        LiveFailure::diagnostic("SXB-DISRUPTION-DATASET-SERIALIZE", error.to_string())
+    })?;
+    let expected_object = expected_value.as_object_mut().ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-SERIALIZE",
+            "expected document is not an object",
+        )
+    })?;
+    expected_object.remove("recordedAt");
+    if existing != expected_value {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DISRUPTION-DATASET-CONFLICT",
+            "existing observation differs from committed handle state",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_request(
@@ -1219,5 +1582,56 @@ mod tests {
             "2023-11-14T22:13:20.123Z"
         );
         assert_eq!(safe_token("gen/a-b_1.json"), "gen_a-b_1_json");
+    }
+
+    #[test]
+    fn company_disruption_aggregation_preserves_missing_evidence_and_sums_complete_metrics(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        use sxb_corporate::IndustryDisruptionFacilityEvidenceV1;
+
+        let baseline = IndustryDisruptionLedgerSnapshotV1::new(
+            10,
+            vec![
+                IndustryDisruptionFacilityEvidenceV1::new(
+                    "market-a:industry-a".to_owned(),
+                    Some(100),
+                    Some(1_500),
+                    Some(200),
+                    Some(300),
+                    false,
+                    true,
+                )?,
+                IndustryDisruptionFacilityEvidenceV1::new(
+                    "market-a:industry-b".to_owned(),
+                    Some(100),
+                    Some(2_500),
+                    None,
+                    Some(400),
+                    false,
+                    true,
+                )?,
+                IndustryDisruptionFacilityEvidenceV1::new(
+                    "market-b:industry-a".to_owned(),
+                    Some(100),
+                    Some(5_000),
+                    Some(1),
+                    Some(2),
+                    false,
+                    true,
+                )?,
+            ],
+        )?;
+        let covered = ["market-a".to_owned()];
+        let metrics =
+            aggregate_facility_metrics(&baseline, &covered).map_err(|failure| failure.code)?;
+        assert_eq!(metrics.remaining_disruption_days_milli, Some(4_000));
+        assert_eq!(metrics.permanent_damage_cost_raw, None);
+        assert_eq!(metrics.restart_cost_raw, Some(700));
+        let missing = aggregate_facility_metrics(&baseline, &["market-c".to_owned()])
+            .map_err(|failure| failure.code)?;
+        assert_eq!(missing.remaining_disruption_days_milli, None);
+        assert_eq!(missing.permanent_damage_cost_raw, None);
+        assert_eq!(missing.restart_cost_raw, None);
+        Ok(())
     }
 }

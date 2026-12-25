@@ -37,6 +37,20 @@ Run the exporter tests:
 python -m unittest discover -s tools/training -p "test_*.py"
 ```
 
+Export the developer-mode company disruption observations:
+
+```powershell
+python tools/training/export_company_disruption_dataset.py `
+  --input C:\YXXH\Starsector\saves\common\sector_bourse\datasets\company-disruption-observation-v1 `
+  --output build\training\company-disruption.csv
+```
+
+The exporter validates `company-disruption-observation-v1` documents, preserves missing
+facility evidence as empty CSV cells (never zero), rejects market-only input, and writes a
+manifest with source/output SHA-256, required training columns, and complete/incomplete row
+counts. The producer records this dataset from committed company lifecycle and shutdown
+baseline state whenever developer mode market dataset recording runs.
+
 Run the base-MATLAB offline ridge/event-response analysis:
 
 ```matlab

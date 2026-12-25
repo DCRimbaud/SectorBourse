@@ -1,5 +1,5 @@
 /*
- * 职责：在开发者模式下把 committed 市场推进转交给 ABI158，由 Rust 生成并落盘数据集。
+ * 职责：在开发者模式下把 committed 市场推进转交给 ABI158，由 Rust 生成并落盘市场与公司停产观察数据集。
  * 边界：Java 只解析 common 根、检查 developerMode 与当前 authority/session 身份；不序列化 JSON、
  *       不计算哈希、不写文件，也不保留可写权威。
  * 失败语义：关闭、迟到或普通模式直接跳过；Rust/传输失败只做受控诊断，绝不阻断市场推进。
@@ -27,6 +27,14 @@ public final class MarketDatasetRecorderV1 {
 
   /** 数据集 schema 标识。 */
   public static final String DATASET_ID = "market-dataset-v1";
+
+  /** 公司停产观察数据集在 common 下的固定相对根路径。 */
+  public static final String COMPANY_DISRUPTION_ROOT_PATH =
+      "sector_bourse/datasets/company-disruption-observation-v1";
+
+  /** 公司停产观察数据集标识。 */
+  public static final String COMPANY_DISRUPTION_DATASET_ID =
+      "company-disruption-observation-v1";
 
   private static final long SCHEMA_VERSION = 1L;
   private static final Logger LOG = Logger.getLogger(MarketDatasetRecorderV1.class);

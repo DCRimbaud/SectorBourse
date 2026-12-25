@@ -132,6 +132,12 @@ class MarketDatasetRecorderV1Test {
     assertTrue(path.endsWith(Paths.get("common")));
     assertEquals("sector_bourse/datasets/market-dataset-v1", MarketDatasetRecorderV1.ROOT_PATH);
     assertEquals("market-dataset-v1", MarketDatasetRecorderV1.DATASET_ID);
+    assertEquals(
+        "sector_bourse/datasets/company-disruption-observation-v1",
+        MarketDatasetRecorderV1.COMPANY_DISRUPTION_ROOT_PATH);
+    assertEquals(
+        "company-disruption-observation-v1",
+        MarketDatasetRecorderV1.COMPANY_DISRUPTION_DATASET_ID);
   }
 
   private static SxbOp158RecordMarketDatasetResultV1T result(
