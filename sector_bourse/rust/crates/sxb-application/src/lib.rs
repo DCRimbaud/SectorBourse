@@ -414,9 +414,11 @@ pub use merged_settings_json::{
 };
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
+    project_monthly_operating_dividend_income, MonthlyDividendCompanyInputV1,
     MonthlyDividendIncomeLineV1, MonthlyDividendIncomeProjectionErrorV1,
     MonthlyDividendIncomeProjectionV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
     DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM, MONTHLY_DIVIDEND_INCOME_POLICY_VERSION,
+    MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION, MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM,
 };
 pub use monthly_dividend_wallet_candidates::{
     freeze_monthly_dividend_wallet_candidates, MonthlyDividendWalletCandidateErrorV1,

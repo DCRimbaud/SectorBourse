@@ -12,6 +12,13 @@ pub const MONTHLY_DIVIDEND_INCOME_POLICY_VERSION: &str = "monthly-dividend-value
 /// 默认每月 0.10% 模拟股息率（百万分率）。
 pub const DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM: i64 = 1_000;
 
+/// 按公司月经营利润分红的策略版本。
+pub const MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION: &str =
+    "monthly-dividend-operating-income-v1";
+
+/// 公司月经营利润中用于分红的比例：30%。
+pub const MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM: i64 = 300_000;
+
 /// 一条带符号净持仓输入。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MonthlyDividendPositionInputV1 {
@@ -28,6 +35,17 @@ pub struct MonthlyDividendMarkInputV1 {
     pub instrument_id: String,
     /// 固定点价格原始单位。
     pub price_raw: i64,
+}
+
+/// 一家公司的月经营利润与总股本输入。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MonthlyDividendCompanyInputV1 {
+    /// 标的稳定标识。
+    pub instrument_id: String,
+    /// 已提交的月经营利润原始最小货币单位。
+    pub monthly_operating_income_minor_units: i64,
+    /// 公司总股本。
+    pub shares_outstanding_units: i64,
 }
 
 /// 一条非零金额的月度股息投影行。
@@ -73,6 +91,12 @@ pub enum MonthlyDividendIncomeProjectionErrorV1 {
     DuplicatePosition,
     /// 同一标的重复出现在价格输入中。
     DuplicateMark,
+    /// 同一标的重复出现在公司经营输入中。
+    DuplicateCompany,
+    /// 公司月经营利润为负数或超出规范范围。
+    InvalidOperatingIncome,
+    /// 公司总股本不是正数。
+    InvalidSharesOutstanding,
     /// 持有仓位没有已提交收盘价。
     MissingMark,
     /// 收盘价为零、负数或超过规范价格上限。
@@ -92,6 +116,9 @@ impl MonthlyDividendIncomeProjectionErrorV1 {
             Self::InvalidInstrumentId => "SXB-DIVIDEND-INCOME-INSTRUMENT",
             Self::DuplicatePosition => "SXB-DIVIDEND-INCOME-DUPLICATE-POSITION",
             Self::DuplicateMark => "SXB-DIVIDEND-INCOME-DUPLICATE-MARK",
+            Self::DuplicateCompany => "SXB-DIVIDEND-INCOME-DUPLICATE-COMPANY",
+            Self::InvalidOperatingIncome => "SXB-DIVIDEND-INCOME-OPERATING-INCOME",
+            Self::InvalidSharesOutstanding => "SXB-DIVIDEND-INCOME-SHARES",
             Self::MissingMark => "SXB-DIVIDEND-INCOME-MARK-MISSING",
             Self::InvalidMark => "SXB-DIVIDEND-INCOME-MARK",
             Self::AmountOverflow => "SXB-DIVIDEND-INCOME-AMOUNT",
@@ -189,6 +216,119 @@ pub fn project_monthly_dividend_income(
     })
 }
 
+/// 按公司月经营利润的 30% 与持股比例投影月报股息。
+///
+/// 输入公司存在月经营利润时使用利润口径；缺失公司输入或请求显式指定收益率时，
+/// 保留旧市值收益率口径，以兼容历史快照与无公司映射的测试标的。
+pub fn project_monthly_operating_dividend_income(
+    positions: &[MonthlyDividendPositionInputV1],
+    marks: &[MonthlyDividendMarkInputV1],
+    companies: &[MonthlyDividendCompanyInputV1],
+) -> Result<MonthlyDividendIncomeProjectionV1, MonthlyDividendIncomeProjectionErrorV1> {
+    RatePpm::from_unit_interval(MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM)
+        .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::InvalidYield)?;
+
+    let mut positions_by_id = BTreeMap::new();
+    for position in positions {
+        let instrument_id = normalize_instrument_id(&position.instrument_id)?;
+        if position.signed_units == 0 {
+            continue;
+        }
+        if positions_by_id
+            .insert(instrument_id, position.signed_units)
+            .is_some()
+        {
+            return Err(MonthlyDividendIncomeProjectionErrorV1::DuplicatePosition);
+        }
+    }
+
+    let mut marks_by_id = BTreeMap::new();
+    for mark in marks {
+        let price = Price::from_raw(mark.price_raw)
+            .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::InvalidMark)?;
+        if marks_by_id
+            .insert(mark.instrument_id.clone(), price)
+            .is_some()
+        {
+            return Err(MonthlyDividendIncomeProjectionErrorV1::DuplicateMark);
+        }
+    }
+
+    let mut companies_by_id = BTreeMap::new();
+    for company in companies {
+        let instrument_id = normalize_instrument_id(&company.instrument_id)?;
+        if company.monthly_operating_income_minor_units < 0 {
+            return Err(MonthlyDividendIncomeProjectionErrorV1::InvalidOperatingIncome);
+        }
+        if company.shares_outstanding_units <= 0 {
+            return Err(MonthlyDividendIncomeProjectionErrorV1::InvalidSharesOutstanding);
+        }
+        if companies_by_id.insert(instrument_id, company).is_some() {
+            return Err(MonthlyDividendIncomeProjectionErrorV1::DuplicateCompany);
+        }
+    }
+
+    let mut lines = Vec::new();
+    let mut total_income = Money::zero();
+    let mut total_upkeep = Money::zero();
+    let mut used_operating_income = false;
+    for (instrument_id, signed_units) in positions_by_id {
+        let mark = marks_by_id
+            .get(&instrument_id)
+            .copied()
+            .ok_or(MonthlyDividendIncomeProjectionErrorV1::MissingMark)?;
+        let amount_minor_units = if let Some(company) = companies_by_id.get(&instrument_id) {
+            used_operating_income = true;
+            operating_dividend_minor_units(
+                signed_units,
+                company.monthly_operating_income_minor_units,
+                company.shares_outstanding_units,
+            )?
+        } else {
+            dividend_minor_units(signed_units, mark, DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM)?
+        };
+        if amount_minor_units == 0 {
+            continue;
+        }
+        let amount = Money::from_minor_units(amount_minor_units);
+        if signed_units > 0 {
+            total_income = total_income
+                .checked_add(amount)
+                .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::TotalOverflow)?;
+        } else {
+            total_upkeep = total_upkeep
+                .checked_add(amount)
+                .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::TotalOverflow)?;
+        }
+        lines.push(MonthlyDividendIncomeLineV1 {
+            instrument_id,
+            signed_units,
+            clean_mark_raw: mark.raw(),
+            amount_minor_units,
+            payable: signed_units < 0,
+        });
+    }
+    let net = total_income
+        .checked_sub(total_upkeep)
+        .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::TotalOverflow)?;
+    Ok(MonthlyDividendIncomeProjectionV1 {
+        policy_version: if used_operating_income {
+            MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION.to_owned()
+        } else {
+            MONTHLY_DIVIDEND_INCOME_POLICY_VERSION.to_owned()
+        },
+        monthly_yield_ppm: if used_operating_income {
+            MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM
+        } else {
+            DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM
+        },
+        lines,
+        total_income_minor_units: total_income.minor_units(),
+        total_upkeep_minor_units: total_upkeep.minor_units(),
+        net_minor_units: net.minor_units(),
+    })
+}
+
 fn normalize_instrument_id(value: &str) -> Result<String, MonthlyDividendIncomeProjectionErrorV1> {
     let checked = value.trim_matches(|character: char| character <= '\u{20}');
     if checked.is_empty()
@@ -216,11 +356,41 @@ fn dividend_minor_units(
     i64::try_from(amount).map_err(|_| MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)
 }
 
+fn operating_dividend_minor_units(
+    signed_units: i64,
+    monthly_operating_income_minor_units: i64,
+    shares_outstanding_units: i64,
+) -> Result<i64, MonthlyDividendIncomeProjectionErrorV1> {
+    if monthly_operating_income_minor_units < 0 {
+        return Err(MonthlyDividendIncomeProjectionErrorV1::InvalidOperatingIncome);
+    }
+    if shares_outstanding_units <= 0 {
+        return Err(MonthlyDividendIncomeProjectionErrorV1::InvalidSharesOutstanding);
+    }
+    if monthly_operating_income_minor_units == 0 || signed_units == 0 {
+        return Ok(0);
+    }
+    let numerator = i128::from(signed_units)
+        .checked_abs()
+        .and_then(|units| units.checked_mul(i128::from(monthly_operating_income_minor_units)))
+        .and_then(|value| value.checked_mul(i128::from(MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM)))
+        .ok_or(MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)?;
+    let denominator = i128::from(sxb_types::RATE_PPM_UNIT_DENOMINATOR)
+        .checked_mul(i128::from(shares_outstanding_units))
+        .ok_or(MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)?;
+    let amount = numerator
+        .checked_div(denominator)
+        .ok_or(MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)?;
+    i64::try_from(amount).map_err(|_| MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        project_monthly_dividend_income, MonthlyDividendIncomeProjectionErrorV1,
+        project_monthly_dividend_income, project_monthly_operating_dividend_income,
+        MonthlyDividendCompanyInputV1, MonthlyDividendIncomeProjectionErrorV1,
         MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
+        MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION,
     };
 
     fn position(instrument_id: &str, signed_units: i64) -> MonthlyDividendPositionInputV1 {
@@ -234,6 +404,18 @@ mod tests {
         MonthlyDividendMarkInputV1 {
             instrument_id: instrument_id.to_owned(),
             price_raw,
+        }
+    }
+
+    fn company(
+        instrument_id: &str,
+        monthly_operating_income_minor_units: i64,
+        shares_outstanding_units: i64,
+    ) -> MonthlyDividendCompanyInputV1 {
+        MonthlyDividendCompanyInputV1 {
+            instrument_id: instrument_id.to_owned(),
+            monthly_operating_income_minor_units,
+            shares_outstanding_units,
         }
     }
 
@@ -315,6 +497,61 @@ mod tests {
                 1_000_000
             ),
             Err(MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)
+        );
+    }
+
+    #[test]
+    fn operating_income_dividend_uses_thirty_percent_pool_and_share_ratio() {
+        let result = project_monthly_operating_dividend_income(
+            &[position("eq.company", 10_000), position("eq.loss", 5_000)],
+            &[mark("eq.company", 10_000_000), mark("eq.loss", 10_000_000)],
+            &[
+                company("eq.company", 1_000_000_000, 1_000_000),
+                company("eq.loss", 0, 1_000_000),
+            ],
+        )
+        .expect("projection");
+        assert_eq!(
+            result.policy_version,
+            MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION
+        );
+        assert_eq!(result.monthly_yield_ppm, 300_000);
+        assert_eq!(result.lines.len(), 1);
+        assert_eq!(result.lines[0].instrument_id, "eq.company");
+        assert_eq!(result.lines[0].amount_minor_units, 3_000_000);
+        assert_eq!(result.total_income_minor_units, 3_000_000);
+        assert_eq!(result.total_upkeep_minor_units, 0);
+        assert_eq!(result.net_minor_units, 3_000_000);
+    }
+
+    #[test]
+    fn operating_income_dividend_short_is_payable_and_invalid_company_fails_closed() {
+        let short = project_monthly_operating_dividend_income(
+            &[position("eq.company", -10_000)],
+            &[mark("eq.company", 10_000_000)],
+            &[company("eq.company", 1_000_000_000, 1_000_000)],
+        )
+        .expect("short projection");
+        assert_eq!(short.total_income_minor_units, 0);
+        assert_eq!(short.total_upkeep_minor_units, 3_000_000);
+        assert_eq!(short.net_minor_units, -3_000_000);
+        assert!(short.lines[0].payable);
+
+        assert_eq!(
+            project_monthly_operating_dividend_income(
+                &[position("eq.company", 10_000)],
+                &[mark("eq.company", 10_000_000)],
+                &[company("eq.company", 1_000_000_000, 0)],
+            ),
+            Err(MonthlyDividendIncomeProjectionErrorV1::InvalidSharesOutstanding)
+        );
+        assert_eq!(
+            project_monthly_operating_dividend_income(
+                &[position("eq.company", 10_000)],
+                &[mark("eq.company", 10_000_000)],
+                &[company("eq.company", -1, 1_000_000)],
+            ),
+            Err(MonthlyDividendIncomeProjectionErrorV1::InvalidOperatingIncome)
         );
     }
 }

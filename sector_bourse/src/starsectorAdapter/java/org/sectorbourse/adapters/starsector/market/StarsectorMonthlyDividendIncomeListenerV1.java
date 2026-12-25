@@ -2,8 +2,8 @@
  * 职责：在原版月度报告结算前，把 Rust 已领取月报域的模拟股息写入当前月报收入和支出。
  * 输入/输出：经济 tick 读取公开回调索引、宿主绝对月份与游戏日，由 Rust 判定月末归属、登记 claim 并返回投影。
  * 刷新契约：公开回调不暴露引擎固化的月迭代数；首个完整周期刷新每个 tick，观察到下月索引 0 后只刷新上一月最后索引，避免读取可变设置造成漏写。
- * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；只有 Rust 返回 APPLIED 才对原版月报执行一次覆盖写。
- * 失败语义：缺少运行时、Rust 拒绝、域冲突或返回重放时均不写月报，避免陈旧或重复股息进入原版结算。
+ * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；只有 Rust 返回 writeReport 才对原版月报执行幂等覆盖写。
+ * 失败语义：缺少运行时、Rust 拒绝、域冲突或返回 DEFERRED 时均不写月报；REPLAYED 可用同一载荷安全重写，修复上次写入失败。
  * 生命周期：每个实例只响应创建时所属 Campaign 会话，换会话后旧实例的迟到回调直接返回。
  * 最近修改：2026-12-22。
  */
@@ -116,7 +116,7 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
     }
   }
 
-  /** 只在 Rust 返回 APPLIED 时放行月报写入；DEFERRED、REPLAYED、空结果和异常都 fail closed。 */
+  /** 只在 Rust 返回 writeReport 时放行月报写入；DEFERRED、空结果和异常都 fail closed。 */
   static Optional<MonthlyReportDividendClaimV1> authoritativeReportClaim(
       TradingRuntimeSessionV1 runtime,
       long gameDay,

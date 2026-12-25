@@ -1190,7 +1190,9 @@ final class LiveRuntimeDomainCorporateV1 {
             MonthlyReportDividendClaimV1.OutcomeV1.class,
             requireTypedText(result.getOutcome(), "outcome"),
             "monthly report claim outcome");
-    if (result.getWriteReport() != (outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED)) {
+    if ((outcome == MonthlyReportDividendClaimV1.OutcomeV1.DEFERRED && result.getWriteReport())
+        || (outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED
+            && !result.getWriteReport())) {
       throw envelopeFailure("monthly report writeReport disagrees with outcome");
     }
     String policyVersion =

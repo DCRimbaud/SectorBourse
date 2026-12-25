@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证月报写入只接受 Rust APPLIED 结果，并保持节点覆盖写不重复累计。
+ * 测试职责：验证月报写入只接受 Rust writeReport 结果，并保持节点覆盖写不重复累计。
  * 边界：使用真实 MonthlyReport API 形状和交易会话接口代理，不启动游戏、不读取存档、不修改钱包。
  */
 package org.sectorbourse.adapters.starsector.market;
@@ -92,7 +92,7 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
   }
 
   @Test
-  void authoritativeReportClaimOnlyPassesAppliedAndSendsRawFacts() {
+  void authoritativeReportClaimOnlyPassesWriteReportAndSendsRawFacts() {
     Map<String, Long> positions = new LinkedHashMap<String, Long>();
     positions.put("equity:aaa", 10_000L);
     Map<String, Price> marks = new LinkedHashMap<String, Price>();
@@ -145,12 +145,12 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
         claim(
             30L,
             MonthlyReportDividendClaimV1.OutcomeV1.REPLAYED,
-            false,
+            true,
             applied.lines(),
             applied.totalIncome(),
             applied.totalUpkeep(),
             applied.net());
-    assertFalse(
+    assertTrue(
         StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
                 runtimeReturning(Optional.of(replayed), null), 30L, true, positions, marks)
             .isPresent());
