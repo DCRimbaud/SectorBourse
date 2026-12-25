@@ -109,6 +109,25 @@ pub struct MarketDayOpenBundleV1 {
     bundle_hash: String,
 }
 
+/// 次日开盘包规范哈希所需的单通道摘要证据。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketDayOpenBundleLaneEvidenceV1 {
+    /// 按字典序参与哈希的通道标识。
+    pub instrument_id: String,
+    /// 已提交市场快照哈希。
+    pub snapshot_hash: String,
+    /// 已提交日状态哈希。
+    pub day_state_hash: String,
+    /// 已提交冲击状态哈希。
+    pub impact_state_hash: String,
+    /// 持久化工具状态名称。
+    pub instrument_status: String,
+    /// 持久化可交易性名称。
+    pub availability: String,
+    /// 已提交可执行价格 raw。
+    pub executable_price_raw: i64,
+}
+
 impl MarketDayOpenBundleV1 {
     /// 校验并创建一个完整的次日开盘 bundle。
     pub fn new(
@@ -910,6 +929,26 @@ fn compute_day_open_bundle_hash(
     day_id: u64,
     markets: &BTreeMap<String, FillStagedCommitMarketStateV1>,
 ) -> Result<String, MarketLaneErrorV1> {
+    let lanes = markets
+        .iter()
+        .map(|(instrument_id, state)| MarketDayOpenBundleLaneEvidenceV1 {
+            instrument_id: instrument_id.clone(),
+            snapshot_hash: state.snapshot().snapshot_hash().to_owned(),
+            day_state_hash: state.day_state().liquidity_day_state_hash().to_owned(),
+            impact_state_hash: state.impact_state().impact_state_hash().to_owned(),
+            instrument_status: state.instrument_status().persisted_name().to_owned(),
+            availability: state.availability().persisted_name().to_owned(),
+            executable_price_raw: state.executable_price().raw(),
+        })
+        .collect::<Vec<_>>();
+    hash_market_day_open_bundle_lanes_v1(day_id, &lanes)
+}
+
+/// 对按通道标识排序的摘要证据计算规范开盘包哈希。
+pub fn hash_market_day_open_bundle_lanes_v1(
+    day_id: u64,
+    lanes: &[MarketDayOpenBundleLaneEvidenceV1],
+) -> Result<String, MarketLaneErrorV1> {
     let mut writer =
         CanonicalWriter::new(MARKET_DAY_OPEN_BUNDLE_HASH_DOMAIN_V1).map_err(|error| {
             failure(
@@ -918,15 +957,15 @@ fn compute_day_open_bundle_hash(
             )
         })?;
     write_hash_text(&mut writer, &day_id.to_string())?;
-    write_hash_text(&mut writer, &markets.len().to_string())?;
-    for (instrument_id, state) in markets {
-        write_hash_text(&mut writer, instrument_id)?;
-        write_hash_text(&mut writer, state.snapshot().snapshot_hash())?;
-        write_hash_text(&mut writer, state.day_state().liquidity_day_state_hash())?;
-        write_hash_text(&mut writer, state.impact_state().impact_state_hash())?;
-        write_hash_text(&mut writer, state.instrument_status().persisted_name())?;
-        write_hash_text(&mut writer, state.availability().persisted_name())?;
-        write_hash_text(&mut writer, &state.executable_price().raw().to_string())?;
+    write_hash_text(&mut writer, &lanes.len().to_string())?;
+    for lane in lanes {
+        write_hash_text(&mut writer, &lane.instrument_id)?;
+        write_hash_text(&mut writer, &lane.snapshot_hash)?;
+        write_hash_text(&mut writer, &lane.day_state_hash)?;
+        write_hash_text(&mut writer, &lane.impact_state_hash)?;
+        write_hash_text(&mut writer, &lane.instrument_status)?;
+        write_hash_text(&mut writer, &lane.availability)?;
+        write_hash_text(&mut writer, &lane.executable_price_raw.to_string())?;
     }
     Ok(writer.finish_hex())
 }

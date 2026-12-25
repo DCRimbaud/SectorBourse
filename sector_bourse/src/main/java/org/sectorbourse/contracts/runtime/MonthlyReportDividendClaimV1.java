@@ -61,16 +61,9 @@ public final class MonthlyReportDividendClaimV1 {
       Money totalIncome,
       Money totalUpkeep,
       Money net) {
-    if (reportingDay < 0L || period < 0L || monthlyYieldPpm <= 0L) {
-      throw new IllegalArgumentException("monthly report claim counters must be valid");
-    }
     this.reportingDay = reportingDay;
     this.period = period;
     this.outcome = Objects.requireNonNull(outcome, "outcome");
-    if (writeReport != (outcome == OutcomeV1.APPLIED)) {
-      throw new IllegalArgumentException(
-          "only an applied monthly report claim may write the report");
-    }
     this.writeReport = writeReport;
     this.policyVersion = requireText(policyVersion, "policyVersion");
     this.monthlyYieldPpm = monthlyYieldPpm;
@@ -152,12 +145,6 @@ public final class MonthlyReportDividendClaimV1 {
     public IncomeLineV1(
         String instrumentId, long signedUnits, Price cleanMark, Money amount, boolean payable) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
-      if (signedUnits == 0L
-          || payable != (signedUnits < 0L)
-          || amount.isZero()
-          || amount.isNegative()) {
-        throw new IllegalArgumentException("monthly report income line direction is inconsistent");
-      }
       this.signedUnits = signedUnits;
       this.cleanMark = Objects.requireNonNull(cleanMark, "cleanMark");
       this.amount = Objects.requireNonNull(amount, "amount");
@@ -191,10 +178,6 @@ public final class MonthlyReportDividendClaimV1 {
   }
 
   private static String requireText(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.trim().isEmpty()) {
-      throw new IllegalArgumentException(label + " must not be blank");
-    }
-    return value;
+    return Objects.requireNonNull(value, label);
   }
 }

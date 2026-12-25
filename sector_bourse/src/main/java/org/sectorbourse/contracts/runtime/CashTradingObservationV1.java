@@ -1,5 +1,5 @@
-// 不可变的权威观测值对象，绑定代际、命令序列、游戏日、市场 tick、全局账本 tick 与状态哈希。
-// 计数器必须非负，状态哈希须为 64 位小写十六进制 SHA-256；equals/hashCode 覆盖全部字段。
+// 不可变的权威观测字段 DTO，绑定代际、命令序列、游戏日、市场 tick、全局账本 tick 与状态哈希。
+// 非负计数与 64 位小写十六进制状态哈希由 Rust 权威投影校验；本类仅做不可变字段映射。
 
 package org.sectorbourse.contracts.runtime;
 
@@ -16,7 +16,7 @@ public final class CashTradingObservationV1 {
   private final String stateHash;
 
   /**
-   * 创建一个经过校验的权威观测。
+   * 保存一份权威观测字段副本。
    *
    * @param generationId 持久化代际
    * @param sequence 非负命令序列
@@ -24,7 +24,6 @@ public final class CashTradingObservationV1 {
    * @param tick 非负市场tick
    * @param stateHash 小写 SHA-256 状态哈希
    * @throws NullPointerException 如果代际或哈希为 {@code null}
-   * @throws IllegalArgumentException 如果某个计数器或状态哈希无效
    */
   public CashTradingObservationV1(
       GenerationId generationId, long sequence, long dayId, long tick, String stateHash) {
@@ -32,7 +31,7 @@ public final class CashTradingObservationV1 {
   }
 
   /**
-   * 创建包含运行时会话全局账本 tick 的权威观测。
+   * 保存包含运行时会话全局账本 tick 的权威观测字段副本。
    *
    * @param generationId 持久化代际
    * @param sequence 非负命令序列
@@ -49,14 +48,11 @@ public final class CashTradingObservationV1 {
       long ledgerTick,
       String stateHash) {
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    if (sequence < 0L || dayId < 0L || tick < 0L || ledgerTick < 0L) {
-      throw new IllegalArgumentException("observation counters must be non-negative");
-    }
     this.sequence = sequence;
     this.dayId = dayId;
     this.tick = tick;
     this.ledgerTick = ledgerTick;
-    this.stateHash = requireHash(stateHash);
+    this.stateHash = Objects.requireNonNull(stateHash, "stateHash");
   }
 
   /**
@@ -129,19 +125,5 @@ public final class CashTradingObservationV1 {
   @Override
   public int hashCode() {
     return Objects.hash(generationId, sequence, dayId, tick, ledgerTick, stateHash);
-  }
-
-  private static String requireHash(String value) {
-    Objects.requireNonNull(value, "stateHash");
-    if (value.length() != 64) {
-      throw new IllegalArgumentException("stateHash must contain 64 lower-case hex characters");
-    }
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
-        throw new IllegalArgumentException("stateHash must contain 64 lower-case hex characters");
-      }
-    }
-    return value;
   }
 }

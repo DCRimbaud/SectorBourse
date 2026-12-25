@@ -135,6 +135,11 @@ impl TerminationFeePolicyV1 {
         &self.fee_policy_hash
     }
 
+    /// 重新计算费用策略的规范哈希。
+    pub fn recompute_hash(&self) -> Result<String, SettlementError> {
+        self.compute_hash()
+    }
+
     fn compute_hash(&self) -> Result<String, SettlementError> {
         let mut writer = writer("TERMINATION_FEE_POLICY_V1")?;
         text(&mut writer, &self.fee_policy_id)?;
@@ -397,6 +402,97 @@ impl TerminationExecutionPlanV1 {
     /// 重新计算规范计划哈希。
     pub fn recompute_hash(&self) -> Result<String, SettlementError> {
         self.compute_hash()
+    }
+
+    /// 从已持久化字段重新计算计划哈希；标识、哈希和版本在计算前闭合校验。
+    #[allow(clippy::too_many_arguments)]
+    pub fn recompute_hash_from_fields(
+        plan_schema_version: u32,
+        canonical_encoding_version: u32,
+        plan_id: String,
+        idempotency_key: String,
+        plan_policy_version: u32,
+        termination_event_id: String,
+        termination_price_record_id: String,
+        record_series_id: String,
+        record_version: u32,
+        record_hash: String,
+        instrument_id: String,
+        scope_kind: TerminationPlanScopeKindV1,
+        scope_id: String,
+        termination_kind: TerminationKindV1,
+        game_day: u64,
+        settlement_mode: TerminationSettlementModeV1,
+        fee_policy_id: String,
+        fee_policy_version: u32,
+        fee_policy_hash: String,
+        settlement_fee_rate: RatePpm,
+        fixed_fee: Money,
+        explicit_termination_haircut: RateBps,
+        settlement_budget_policy_id: String,
+        settlement_queue_policy_version: u32,
+        settlement_budget_policy_hash: String,
+        issued_tick: u64,
+        state_generation: u64,
+    ) -> Result<String, SettlementError> {
+        if plan_schema_version != 1
+            || canonical_encoding_version != 1
+            || plan_policy_version == 0
+            || record_version == 0
+            || fee_policy_version == 0
+            || settlement_queue_policy_version == 0
+        {
+            return Err(SettlementError::new(
+                "termination execution plan versions are invalid",
+            ));
+        }
+        let plan = Self {
+            plan_schema_version,
+            canonical_encoding_version,
+            plan_id: require_identifier(plan_id, "plan_id", 160)?,
+            idempotency_key: require_identifier(idempotency_key, "idempotency_key", 256)?,
+            plan_policy_version,
+            termination_event_id: require_identifier(
+                termination_event_id,
+                "termination_event_id",
+                160,
+            )?,
+            termination_price_record_id: require_identifier(
+                termination_price_record_id,
+                "termination_price_record_id",
+                160,
+            )?,
+            record_series_id: require_identifier(record_series_id, "record_series_id", 160)?,
+            record_version,
+            record_hash: require_hash(record_hash, "record_hash")?,
+            instrument_id: require_identifier(instrument_id, "instrument_id", 128)?,
+            scope_kind,
+            scope_id: require_identifier(scope_id, "scope_id", 128)?,
+            termination_kind,
+            game_day,
+            settlement_mode,
+            fee_policy_id: require_identifier(fee_policy_id, "fee_policy_id", 128)?,
+            fee_policy_version,
+            fee_policy_hash: require_hash(fee_policy_hash, "fee_policy_hash")?,
+            settlement_fee_rate,
+            fixed_fee,
+            explicit_termination_haircut,
+            settlement_budget_policy_id: require_identifier(
+                settlement_budget_policy_id,
+                "settlement_budget_policy_id",
+                128,
+            )?,
+            settlement_queue_policy_version,
+            settlement_budget_policy_hash: require_hash(
+                settlement_budget_policy_hash,
+                "settlement_budget_policy_hash",
+            )?,
+            issued_tick,
+            state_generation,
+            status: TerminationExecutionPlanStatusV1::Issued,
+            plan_hash: String::new(),
+        };
+        plan.compute_hash()
     }
 
     /// 返回计划 schema 版本。

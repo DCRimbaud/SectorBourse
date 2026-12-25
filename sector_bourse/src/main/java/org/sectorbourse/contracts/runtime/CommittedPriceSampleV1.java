@@ -1,10 +1,4 @@
-/*
- * 职责：表示一个带市场和游戏日/tick 身份的已提交 clean-mark 样本。
- * 输入输出：保存价格、时间身份、可选的模型市场活动量和可选的模型日线高/低点。
- * 边界：活动量只用于图表解释，不包含可成交预算；模型高/低点只用于日线影线，不是可成交报价；
- * 旧样本缺失时用零表示未知。
- * 不变量：day/tick 与活动量非负，价格为正，高/低点成对出现且覆盖样本价；对象不可变且不持有市场或 UI 对象。
- */
+/* 职责：承载 Rust 已校验的 committed 价格样本，并委托 Rust 执行规范时间顺序比较。 */
 package org.sectorbourse.contracts.runtime;
 
 import java.util.Objects;
@@ -60,28 +54,9 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
       long marketActivityVolumeUnits,
       long sessionHighRaw,
       long sessionLowRaw) {
-    if (dayId < 0L || tick < 0L) {
-      throw new IllegalArgumentException("dayId and tick must be non-negative");
-    }
-    if (marketActivityVolumeUnits < 0L) {
-      throw new IllegalArgumentException("marketActivityVolumeUnits must be non-negative");
-    }
-    Objects.requireNonNull(price, "price");
-    if ((sessionHighRaw == 0L) != (sessionLowRaw == 0L)) {
-      throw new IllegalArgumentException("session high and low must be provided together");
-    }
-    if (sessionHighRaw != 0L) {
-      if (sessionHighRaw < price.raw()
-          || sessionLowRaw > price.raw()
-          || sessionLowRaw < 1L
-          || sessionHighRaw > Price.MAX_RAW) {
-        throw new IllegalArgumentException(
-            "session high and low must contain the sample price within the price domain");
-      }
-    }
     this.dayId = dayId;
     this.tick = tick;
-    this.price = price;
+    this.price = Objects.requireNonNull(price, "price");
     this.marketActivityVolumeUnits = marketActivityVolumeUnits;
     this.sessionHighRaw = sessionHighRaw;
     this.sessionLowRaw = sessionLowRaw;
@@ -120,8 +95,7 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
   @Override
   public int compareTo(CommittedPriceSampleV1 other) {
     Objects.requireNonNull(other, "other");
-    int dayComparison = Long.compare(dayId, other.dayId);
-    return dayComparison != 0 ? dayComparison : Long.compare(tick, other.tick);
+    return RuntimeContractProtocolV1.comparePriceSample(dayId, tick, other.dayId, other.tick);
   }
 
   @Override

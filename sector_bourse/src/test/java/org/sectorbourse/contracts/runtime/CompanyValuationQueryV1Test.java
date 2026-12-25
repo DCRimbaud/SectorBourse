@@ -1,12 +1,8 @@
-/*
- * 测试职责：验证公司估值查询与只读结果载体只复制 Rust 输出并拒绝不一致字段。
- * 边界：不计算财务、参考价、估值缺口或收敛，不读取游戏、存档或 UI。
- */
+/* 测试职责：验证公司估值查询与只读结果 DTO 原样复制 Rust 投影字段。 */
 package org.sectorbourse.contracts.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
@@ -76,34 +72,5 @@ class CompanyValuationQueryV1Test {
     assertEquals(
         3_750_000_000_000L, combined.financial().income().completeSumMinorUnits().getAsLong());
     assertTrue(combined.financial().assetBaseMinorUnits().isPresent());
-  }
-
-  @Test
-  void rejectsInconsistentQueryAndReadViewFields() {
-    assertThrows(
-        IllegalArgumentException.class, () -> new CompanyValuationQueryV1.MetricV1(1L, 1, 2));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new CompanyFinancialProjectionReadViewV1.MetricV1(100L, 1, 1, null));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new CompanyFinancialProjectionReadViewV1.MetricV1(100L, 1, 1, 90L));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new CompanyFinancialProjectionReadViewV1(
-                new CompanyFinancialProjectionReadViewV1.MetricV1(100L, 1, 1, 100L),
-                new CompanyFinancialProjectionReadViewV1.MetricV1(50L, 1, 1, 50L),
-                null,
-                null,
-                null,
-                Long.valueOf(1_000L),
-                true,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null));
   }
 }

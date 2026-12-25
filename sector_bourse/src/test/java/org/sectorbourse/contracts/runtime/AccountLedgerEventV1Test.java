@@ -1,11 +1,10 @@
 /*
- * 测试职责：验证账户账本流水投影的字段校验、稳定倒序和重复身份拒绝。
- * 失败不变量：非法 tick、空白身份、零数量、重复事件和错误排序均不得进入账户读视图。
+ * 测试职责：验证账户账本流水只读 DTO 精确保留 Rust 投影顺序与字段。
+ * 边界：字段校验已由 Rust committed 投影负责，Java 不再复制第二套状态机。
  */
 package org.sectorbourse.contracts.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -26,49 +25,6 @@ class AccountLedgerEventV1Test {
 
     assertEquals(Arrays.asList(newer, older), view.recentLedgerEvents());
     assertEquals(125L, view.recentLedgerEvents().get(0).cashFreeMinorDelta());
-  }
-
-  @Test
-  void invalidLedgerEventsFailClosed() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new AccountLedgerEventV1(
-                "event",
-                LedgerTransactionKind.DEPOSIT,
-                -1L,
-                0L,
-                null,
-                null,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new AccountLedgerEventV1(
-                "event",
-                LedgerTransactionKind.DEPOSIT,
-                1L,
-                -1L,
-                null,
-                null,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L,
-                0L));
-    assertThrows(IllegalArgumentException.class, () -> event("event", 1L, 1L, "equity:test", 0L));
-    AccountLedgerEventV1 first = event("event-a", 1L, 1L, null, null);
-    assertThrows(IllegalArgumentException.class, () -> view(Arrays.asList(first, first)));
-    AccountLedgerEventV1 newer = event("event-b", 2L, 1L, null, null);
-    assertThrows(IllegalArgumentException.class, () -> view(Arrays.asList(first, newer)));
   }
 
   private static CashTradingAccountReadViewV1 view(

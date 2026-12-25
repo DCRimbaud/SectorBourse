@@ -1,7 +1,7 @@
 /*
- * 职责：承载 Rust 已计算的公司市值尺度财务、经营结果与停产暴露只读结果。
- * 边界：只保存并校验 Rust 输出，不在 Java 中计算市值、缩放、覆盖率或经营结果。
- * 失败语义：字段组合不一致或覆盖计数非法时拒绝构造。
+ * 职责：承载 Rust 与 ABI156 投影的公司市值尺度财务、经营结果和停产暴露只读结果。
+ * 边界：Java 仅保存不可变投影字段，不计算市值、缩放、覆盖率或经营结果，也不重复领域校验。
+ * 失败语义：字段组合与覆盖计数由 Rust 投影校验；本类仅拒绝缺失的必需子对象。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -17,24 +17,12 @@ public final class CompanyFinancialProjectionReadViewV1 {
     private final int presentSourceCount;
     private final Long completeSumMinorUnits;
 
-    /** 创建经字段一致性校验的指标结果。 */
+    /** 保存 Rust 已计算的单个财务指标及其覆盖结果。 */
     public MetricV1(
         long knownSumMinorUnits,
         int sourceCount,
         int presentSourceCount,
         Long completeSumMinorUnits) {
-      if (sourceCount < 0 || presentSourceCount < 0 || presentSourceCount > sourceCount) {
-        throw new IllegalArgumentException("metric source counts are invalid");
-      }
-      boolean complete = presentSourceCount == sourceCount;
-      if (complete != (completeSumMinorUnits != null)) {
-        throw new IllegalArgumentException("metric completeness differs from complete sum");
-      }
-      if (complete
-          && completeSumMinorUnits != null
-          && completeSumMinorUnits.longValue() != knownSumMinorUnits) {
-        throw new IllegalArgumentException("complete metric sum differs from known sum");
-      }
       this.knownSumMinorUnits = knownSumMinorUnits;
       this.sourceCount = sourceCount;
       this.presentSourceCount = presentSourceCount;
@@ -78,7 +66,7 @@ public final class CompanyFinancialProjectionReadViewV1 {
   private final Long scaledPermanentDamageMinorUnits;
   private final Long scaledRestartCostMinorUnits;
 
-  /** 创建 Rust 财务投影只读载体。 */
+  /** 保存 Rust 财务投影只读字段。 */
   public CompanyFinancialProjectionReadViewV1(
       MetricV1 income,
       MetricV1 upkeep,
@@ -95,15 +83,6 @@ public final class CompanyFinancialProjectionReadViewV1 {
       Long scaledRestartCostMinorUnits) {
     this.income = Objects.requireNonNull(income, "income");
     this.upkeep = Objects.requireNonNull(upkeep, "upkeep");
-    if (income.sourceCount() != upkeep.sourceCount()) {
-      throw new IllegalArgumentException("income and upkeep source counts differ");
-    }
-    if (marketCapScaled
-        && (marketCapMinorUnits == null
-            || assetBaseMinorUnits == null
-            || sharesOutstandingUnits == null)) {
-      throw new IllegalArgumentException("scaled financial projection is missing base fields");
-    }
     this.operatingResultMinorUnits = operatingResultMinorUnits;
     this.marketCapMinorUnits = marketCapMinorUnits;
     this.assetBaseMinorUnits = assetBaseMinorUnits;

@@ -1,12 +1,10 @@
-// 单个 NPC 长股票纯现金终止结算批次的不可变命令，携带幂等键、账户/公司/标的/计划/报价身份。
-// 通过预期公司状态哈希、市场证据哈希和保存代（GenerationId）实现乐观围栏，防止在过期状态上执行。
-// 构造时校验各标识长度与 SHA-256 格式，结算日与执行代必须非负，并即时计算规范命令哈希。
-// hashCode 基于命令哈希，equals 逐字段比较全部围栏与身份字段。
+// 单个 NPC 多头股票纯现金终止结算批次的不可变命令 DTO；围栏校验与 commandHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
 import java.util.Objects;
 import org.sectorbourse.contracts.persistence.GenerationId;
+import sxb.protocol.SxbContractClosureSettlementCommandRequestV1T;
 
 /** 针对单个 NPC 长股票纯现金终止批次的不可变命令。 */
 public final class TerminationSettlementCommandV1 {
@@ -55,25 +53,38 @@ public final class TerminationSettlementCommandV1 {
       GenerationId expectedGenerationId,
       long settlementGameDay,
       long stateGeneration) {
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    this.accountId = SettlementText.requireIdentifier(accountId, "accountId", 64);
-    this.companyId = SettlementText.requireIdentifier(companyId, "companyId", 128);
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.planId = SettlementText.requireIdentifier(planId, "planId", 160);
-    this.quoteId = SettlementText.requireIdentifier(quoteId, "quoteId", 160);
-    this.quoteHash = SettlementText.requireSha256(quoteHash, "quoteHash");
-    this.expectedCompanyStateHash =
-        SettlementText.requireSha256(expectedCompanyStateHash, "expectedCompanyStateHash");
-    this.expectedMarketEvidenceHash =
-        SettlementText.requireSha256(expectedMarketEvidenceHash, "expectedMarketEvidenceHash");
-    this.expectedGenerationId =
-        Objects.requireNonNull(expectedGenerationId, "expectedGenerationId");
-    if (settlementGameDay < 0L || stateGeneration < 0L) {
-      throw new IllegalArgumentException("settlement day and generation must be non-negative");
-    }
+    SxbContractClosureSettlementCommandRequestV1T request =
+        new SxbContractClosureSettlementCommandRequestV1T();
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setCompanyId(Objects.requireNonNull(companyId, "companyId"));
+    request.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    request.setPlanId(Objects.requireNonNull(planId, "planId"));
+    request.setQuoteId(Objects.requireNonNull(quoteId, "quoteId"));
+    request.setQuoteHash(Objects.requireNonNull(quoteHash, "quoteHash"));
+    request.setExpectedCompanyStateHash(
+        Objects.requireNonNull(expectedCompanyStateHash, "expectedCompanyStateHash"));
+    request.setExpectedMarketEvidenceHash(
+        Objects.requireNonNull(expectedMarketEvidenceHash, "expectedMarketEvidenceHash"));
+    request.setExpectedGenerationId(
+        Objects.requireNonNull(expectedGenerationId, "expectedGenerationId").value());
+    request.setSettlementGameDay(settlementGameDay);
+    request.setStateGeneration(stateGeneration);
+    String projectedHash = SettlementContractProtocolV1.settlementCommandHash(request);
+
+    this.idempotencyKey = idempotencyKey;
+    this.accountId = accountId;
+    this.companyId = companyId;
+    this.instrumentId = instrumentId;
+    this.planId = planId;
+    this.quoteId = quoteId;
+    this.quoteHash = quoteHash;
+    this.expectedCompanyStateHash = expectedCompanyStateHash;
+    this.expectedMarketEvidenceHash = expectedMarketEvidenceHash;
+    this.expectedGenerationId = expectedGenerationId;
     this.settlementGameDay = settlementGameDay;
     this.stateGeneration = stateGeneration;
-    this.commandHash = SettlementHashV1.recomputeSettlementCommandHash(this);
+    this.commandHash = Objects.requireNonNull(projectedHash, "commandHash");
   }
 
   /**

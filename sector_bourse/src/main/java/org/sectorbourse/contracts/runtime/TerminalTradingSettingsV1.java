@@ -1,13 +1,8 @@
-// 不可变的面向玩家终端交易默认值：钱包存取款整信用点金额、主/次下单数量快捷值、保证金多头/做空开关、杠杆上限、默认有效期及止损触发折扣与保护距离。
-// 构造时校验各数值为正且不超过领域上限（订单数量与 Quantity.MAX_UNITS 一致，金额不超过 Money.MAX_WHOLE_CREDITS），止损触发折扣须在 (0,100%)
-// 内。
-// 按带版本域的 SHA-256 计算稳定 configurationHash，defaults() 提供 GTC、2 倍最大杠杆与 5% 止损的出厂默认配置。
-// 最近修改：2026-12-11
+// 不可变的终端交易默认值 DTO；范围校验与带版本 configurationHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.runtime;
 
 import java.util.Objects;
-import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
@@ -182,12 +177,6 @@ public final class TerminalTradingSettingsV1 {
       TimeInForce defaultTimeInForce,
       RateBps stopTriggerDiscountBps,
       RateBps stopProtectionBps) {
-    requirePositiveBounded(walletDepositCredits, "walletDepositCredits", Money.MAX_WHOLE_CREDITS);
-    requirePositiveBounded(
-        walletWithdrawalCredits, "walletWithdrawalCredits", Money.MAX_WHOLE_CREDITS);
-    requirePositiveBounded(primaryOrderQuantity, "primaryOrderQuantity", MAX_ORDER_QUANTITY);
-    requirePositiveBounded(secondaryOrderQuantity, "secondaryOrderQuantity", MAX_ORDER_QUANTITY);
-    MarginLeverageV1.ofHalfUnits(maximumMarginLeverageHalfUnits);
     this.walletDepositCredits = walletDepositCredits;
     this.walletWithdrawalCredits = walletWithdrawalCredits;
     this.primaryOrderQuantity = primaryOrderQuantity;
@@ -199,28 +188,18 @@ public final class TerminalTradingSettingsV1 {
     this.stopTriggerDiscountBps =
         Objects.requireNonNull(stopTriggerDiscountBps, "stopTriggerDiscountBps");
     this.stopProtectionBps = Objects.requireNonNull(stopProtectionBps, "stopProtectionBps");
-    if (stopTriggerDiscountBps.minorUnits() <= 0L
-        || stopTriggerDiscountBps.minorUnits() >= RateBps.RATIO_DENOMINATOR) {
-      throw new IllegalArgumentException(
-          "stopTriggerDiscountBps must be greater than zero and less than 100 percent");
-    }
-    if (stopProtectionBps.minorUnits() < 0L
-        || stopProtectionBps.minorUnits() > RateBps.RATIO_DENOMINATOR) {
-      throw new IllegalArgumentException("stopProtectionBps must be between zero and 100 percent");
-    }
     this.configurationHash =
-        RuntimeSnapshotDigest.sha256(
-            "SECTOR_BOURSE_TERMINAL_TRADING_SETTINGS_V1",
-            Long.toString(walletDepositCredits),
-            Long.toString(walletWithdrawalCredits),
-            Long.toString(primaryOrderQuantity),
-            Long.toString(secondaryOrderQuantity),
-            Boolean.toString(marginLongEnabled),
-            Boolean.toString(shortSellingEnabled),
-            Integer.toString(maximumMarginLeverageHalfUnits),
-            defaultTimeInForce.name(),
-            Long.toString(stopTriggerDiscountBps.minorUnits()),
-            Long.toString(stopProtectionBps.minorUnits()));
+        RuntimeContractProtocolV1.terminalTradingSettingsHash(
+            walletDepositCredits,
+            walletWithdrawalCredits,
+            primaryOrderQuantity,
+            secondaryOrderQuantity,
+            marginLongEnabled,
+            shortSellingEnabled,
+            maximumMarginLeverageHalfUnits,
+            this.defaultTimeInForce,
+            this.stopTriggerDiscountBps.minorUnits(),
+            this.stopProtectionBps.minorUnits());
   }
 
   /**
@@ -375,11 +354,5 @@ public final class TerminalTradingSettingsV1 {
         stopTriggerDiscountBps,
         stopProtectionBps,
         configurationHash);
-  }
-
-  private static void requirePositiveBounded(long value, String label, long maximum) {
-    if (value <= 0L || value > maximum) {
-      throw new IllegalArgumentException(label + " must be in [1, " + maximum + "]");
-    }
   }
 }

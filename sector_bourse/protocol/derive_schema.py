@@ -669,6 +669,9 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     151: (record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndRequest"), record_descriptor("live_runtime_day_end.rs", "RuntimeDayEndResponse")),
     152: (record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationRequest"), record_descriptor("live_runtime_wallet_observation.rs", "WalletObservationResponse")),
     153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
+    154: (record_descriptor("live_runtime_handle.rs", "EmptyTypedRequest"), record_descriptor("live_runtime_handle.rs", "EmptyTypedResult")),
+    155: (record_descriptor("live_runtime_handle.rs", "EmptyTypedRequest"), record_descriptor("live_runtime_handle.rs", "EmptyTypedResult")),
+    156: (record_descriptor("live_runtime_contract_closure.rs", "Request"), record_descriptor("live_runtime_contract_closure.rs", "Response")),
 }
 
 # These are filled in as the schema generator discovers actual tagged request/result shapes.
@@ -1248,6 +1251,16 @@ def parse_type(text: str) -> TypeRef:
     text = text.strip()
     text = re.sub(r"^&(?:'[A-Za-z_][A-Za-z0-9_]*\s+)?(?:mut\s+)?", "", text)
     text = re.sub(r"\s+", " ", text)
+    if text.startswith("["):
+        match = re.match(r"^\[(.+);\s*(\d+)\]$", text)
+        if match:
+            return TypeRef("array", name=match.group(2), args=(parse_type(match.group(1)),))
+        if text.endswith("]"):
+            return TypeRef("vec", args=(parse_type(text[1:-1]),))
+    if text.startswith("("):
+        if not text.endswith(")"):
+            return TypeRef("unknown", text)
+        return TypeRef("tuple", args=tuple(parse_type(p) for p in split_generics(text[1:-1])))
     if text in {"bool"}:
         return TypeRef("bool")
     if text in {"u8"}:
@@ -1292,14 +1305,6 @@ def parse_type(text: str) -> TypeRef:
         return TypeRef("nullable", name=name, args=args)
     if name in {"BTreeSet", "HashSet"}:
         return TypeRef("set", args=args)
-    if text.startswith("["):
-        match = re.match(r"^\[(.+);\s*(\d+)\]$", text)
-        if match:
-            return TypeRef("array", name=match.group(2), args=(parse_type(match.group(1)),))
-    if text.startswith("("):
-        if not text.endswith(")"):
-            return TypeRef("unknown", text)
-        return TypeRef("tuple", args=tuple(parse_type(p) for p in split_generics(text[1:-1])))
     return TypeRef("named", name=name)
 
 

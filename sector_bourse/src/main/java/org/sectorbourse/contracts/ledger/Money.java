@@ -1,7 +1,6 @@
 // 不可变定精度金额，以积分的万分之一（long 最小单位）表示，精度固定四位小数。
-// 刻意不提供浮点构造器，算术用 addExact/subtractExact/negateExact，溢出抛异常而非回绕。
-// ofCredits 缩放整积分，超出 Long.MAX_VALUE/MONEY_SCALE 的积分会溢出。
-// equals/hashCode/compareTo 均基于最小单位精确比较，toString 输出区域无关的纯十进制文本。
+// 缩放、受检算术与规范十进制文本由 Rust ABI156 单源计算，溢出保持 fail-closed。
+// equals/hashCode/compareTo 均基于最小单位精确比较，toBigDecimal 只做宿主数值映射。
 
 package org.sectorbourse.contracts.ledger;
 
@@ -21,7 +20,7 @@ public final class Money implements Comparable<Money> {
   public static final int DECIMAL_SCALE = 4;
 
   /** 在不溢出 {@code long} 的情况下可缩放的最大整积分金额。 */
-  public static final long MAX_WHOLE_CREDITS = Long.MAX_VALUE / MONEY_SCALE;
+  public static final long MAX_WHOLE_CREDITS = 922_337_203_685_477L;
 
   /** 以定精度最小单位表示的规范金额。 */
   private final long minorUnits;
@@ -58,7 +57,8 @@ public final class Money implements Comparable<Money> {
    * @throws ArithmeticException 如果缩放后的金额无法放入 {@code long}
    */
   public static Money ofCredits(long credits) {
-    return new Money(Math.multiplyExact(credits, (long) MONEY_SCALE));
+    return new Money(
+        LedgerContractProtocolV1.money("FROM_CREDITS", 0L, 0L, credits, 0L).getMinorUnits());
   }
 
   /**
@@ -80,7 +80,9 @@ public final class Money implements Comparable<Money> {
    */
   public Money plus(Money other) {
     Objects.requireNonNull(other, "other");
-    return new Money(Math.addExact(minorUnits, other.minorUnits));
+    return new Money(
+        LedgerContractProtocolV1.money("ADD", minorUnits, other.minorUnits, 0L, 0L)
+            .getMinorUnits());
   }
 
   /**
@@ -93,7 +95,9 @@ public final class Money implements Comparable<Money> {
    */
   public Money minus(Money other) {
     Objects.requireNonNull(other, "other");
-    return new Money(Math.subtractExact(minorUnits, other.minorUnits));
+    return new Money(
+        LedgerContractProtocolV1.money("SUBTRACT", minorUnits, other.minorUnits, 0L, 0L)
+            .getMinorUnits());
   }
 
   /**
@@ -103,7 +107,8 @@ public final class Money implements Comparable<Money> {
    * @throws ArithmeticException 如果本金额为 {@link Long#MIN_VALUE}
    */
   public Money negated() {
-    return new Money(Math.negateExact(minorUnits));
+    return new Money(
+        LedgerContractProtocolV1.money("NEGATE", minorUnits, 0L, 0L, 0L).getMinorUnits());
   }
 
   /**
@@ -113,7 +118,22 @@ public final class Money implements Comparable<Money> {
    * @throws ArithmeticException 如果本金额为 {@link Long#MIN_VALUE}
    */
   public Money absolute() {
-    return isNegative() ? negated() : this;
+    return isNegative()
+        ? new Money(
+            LedgerContractProtocolV1.money("ABSOLUTE", minorUnits, 0L, 0L, 0L).getMinorUnits())
+        : this;
+  }
+
+  /**
+   * 将金额乘以有符号整数因子，溢出时不回绕。
+   *
+   * @param factor 数量或缩放因子
+   * @return 精确乘积
+   * @throws ArithmeticException 如果乘积无法放入 {@code long}
+   */
+  public Money multipliedBy(long factor) {
+    return new Money(
+        LedgerContractProtocolV1.money("MULTIPLY", minorUnits, 0L, 0L, factor).getMinorUnits());
   }
 
   /**
@@ -202,6 +222,6 @@ public final class Money implements Comparable<Money> {
    */
   @Override
   public String toString() {
-    return toBigDecimal().toPlainString();
+    return LedgerContractProtocolV1.money("FORMAT", minorUnits, 0L, 0L, 0L).getText();
   }
 }

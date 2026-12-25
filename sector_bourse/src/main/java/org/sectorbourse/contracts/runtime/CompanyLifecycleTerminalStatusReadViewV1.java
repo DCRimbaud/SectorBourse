@@ -1,7 +1,7 @@
 /*
- * 职责：承载 Rust 已计算的单标的生命周期与终止就绪只读结果。
- * 边界：只保存并校验 Rust 输出，不在 Java 中汇总持仓、订单或推导终止状态。
- * 失败语义：字段组合、计数或标志不一致时拒绝构造。
+ * 职责：承载 Rust 与 ABI156 投影的单标的生命周期和终止就绪只读结果。
+ * 边界：Java 仅映射不可变输出字段，不汇总持仓、订单或推导终止状态，也不重复领域校验。
+ * 失败语义：字段组合、计数与标志一致性由 Rust 权威投影保证；本类仅拒绝空引用。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -25,7 +25,7 @@ public final class CompanyLifecycleTerminalStatusReadViewV1 {
   private final Boolean noResidualPosition;
   private final boolean settled;
 
-  /** 创建经 Rust 结果一致性校验的生命周期终止就绪视图。 */
+  /** 保存 Rust 投影的生命周期终止就绪字段。 */
   public CompanyLifecycleTerminalStatusReadViewV1(
       String instrumentId,
       InstrumentStatus instrumentStatus,
@@ -39,62 +39,9 @@ public final class CompanyLifecycleTerminalStatusReadViewV1 {
       Boolean cashSettlementReady,
       Boolean noResidualPosition,
       boolean settled) {
-    String normalizedInstrumentId = Objects.requireNonNull(instrumentId, "instrumentId").trim();
-    if (normalizedInstrumentId.isEmpty()) {
-      throw new IllegalArgumentException("instrumentId must not be blank");
-    }
-    if (activeOrderCount < 0L) {
-      throw new IllegalArgumentException("activeOrderCount must be non-negative");
-    }
-    InstrumentStatus checkedInstrumentStatus =
-        Objects.requireNonNull(instrumentStatus, "instrumentStatus");
-    InstrumentAvailability checkedAvailability =
-        Objects.requireNonNull(availability, "availability");
-    boolean expectedNormallyTradable =
-        checkedInstrumentStatus == InstrumentStatus.ACTIVE
-            && checkedAvailability == InstrumentAvailability.TRADABLE;
-    boolean expectedTerminationPending =
-        checkedInstrumentStatus == InstrumentStatus.DELIST_PENDING
-            || checkedInstrumentStatus == InstrumentStatus.TERMINATION_PENDING;
-    boolean expectedSettled = checkedInstrumentStatus == InstrumentStatus.SETTLED;
-    if (normallyTradable != expectedNormallyTradable
-        || terminationPending != expectedTerminationPending
-        || settled != expectedSettled) {
-      throw new IllegalArgumentException("lifecycle flags disagree with status and availability");
-    }
-    boolean flagsPresent =
-        hasResidualPosition != null
-            && blockedByActiveOrders != null
-            && cashSettlementReady != null
-            && noResidualPosition != null;
-    boolean anyFlagPresent =
-        hasResidualPosition != null
-            || blockedByActiveOrders != null
-            || cashSettlementReady != null
-            || noResidualPosition != null;
-    if (positionUnits == null) {
-      if (anyFlagPresent) {
-        throw new IllegalArgumentException("unavailable position must not derive residual flags");
-      }
-    } else {
-      if (positionUnits.longValue() < 0L || !flagsPresent) {
-        throw new IllegalArgumentException("known position requires non-negative derived flags");
-      }
-      boolean expectedResidual = expectedTerminationPending && positionUnits.longValue() > 0L;
-      boolean expectedBlocked = expectedResidual && activeOrderCount > 0L;
-      boolean expectedReady = expectedResidual && activeOrderCount == 0L;
-      boolean expectedNoResidual = expectedTerminationPending && positionUnits.longValue() == 0L;
-      if (hasResidualPosition.booleanValue() != expectedResidual
-          || blockedByActiveOrders.booleanValue() != expectedBlocked
-          || cashSettlementReady.booleanValue() != expectedReady
-          || noResidualPosition.booleanValue() != expectedNoResidual) {
-        throw new IllegalArgumentException(
-            "residual position flags disagree with committed counts");
-      }
-    }
-    this.instrumentId = normalizedInstrumentId;
-    this.instrumentStatus = checkedInstrumentStatus;
-    this.availability = checkedAvailability;
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.instrumentStatus = Objects.requireNonNull(instrumentStatus, "instrumentStatus");
+    this.availability = Objects.requireNonNull(availability, "availability");
     this.positionUnits = positionUnits;
     this.activeOrderCount = activeOrderCount;
     this.normallyTradable = normallyTradable;

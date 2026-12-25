@@ -1,16 +1,13 @@
-// 不可变的 NPC 存量多头纯现金结算现金流，模式版本 1，仅覆盖正 NPC 多头，禁止空头、保证金、基金与衍生品路径。
-// 构造时闭合校验：计划/价格记录/报价三方身份与哈希一致、批次身份哈希重算匹配、名义金额等于数量乘认证价、显式扣减与现金瀑布守恒。
-// 仓位版本必须恰好前进一次（after = before + 1），账本交易须为已提交的终止结算类型且携带匹配的批次身份哈希与现金流版本。
-// 派生字段：净现金流 = 毛现金流减终止费，已实现盈亏 = 毛现金流减账面金额；任何不闭合即抛出非法参数异常。
+// 不可变的 NPC 多头纯现金结算现金流 DTO；引用闭合、经济派生、过账证据与规范哈希由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
 import java.util.Objects;
-import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
+import sxb.protocol.SxbContractClosureCashflowResponseV1T;
 
 /**
  * 不可变的、由 04 持有的纯现金结算现金流。
@@ -128,58 +125,48 @@ public final class SettlementCashflowV1 {
       LedgerTransaction ledgerTransaction) {
     this.cashflowSchemaVersion = CASHFLOW_SCHEMA_VERSION;
     this.identitySchemaVersion = IDENTITY_SCHEMA_VERSION;
-    this.cashflowId = SettlementText.requireIdentifier(cashflowId, "cashflowId", 160);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    this.terminationBatchIdentityHash =
-        SettlementText.requireSha256(terminationBatchIdentityHash, "terminationBatchIdentityHash");
     TerminationExecutionPlanRefV1 checkedPlan = Objects.requireNonNull(plan, "plan");
     TerminationPriceRecordV1 checkedRecord = Objects.requireNonNull(record, "record");
     TerminationLiquidityQuoteV1 checkedQuote = Objects.requireNonNull(quote, "quote");
-    if (checkedRecord.status() != TerminationPriceStatusV1.CERTIFIED
-        || checkedRecord.terminationEventId() == null
-        || !checkedPlan.terminationPriceRecordId().equals(checkedRecord.recordId())
-        || !checkedPlan.recordHash().equals(checkedRecord.recordHash())
-        || !checkedPlan.terminationEventId().equals(checkedRecord.terminationEventId())
-        || !checkedPlan.instrumentId().equals(checkedRecord.instrumentId())
-        || checkedPlan.gameDay() != checkedRecord.gameDay()
-        || !checkedQuote.planId().equals(checkedPlan.planId())
-        || !checkedQuote.planHash().equals(checkedPlan.planHash())
-        || !checkedQuote.accountId().equals(accountId)
-        || !checkedQuote.instrumentId().equals(checkedPlan.instrumentId())
-        || !checkedQuote.terminationEventId().equals(checkedRecord.terminationEventId())
-        || !checkedQuote.terminationPriceRecordId().equals(checkedRecord.recordId())
-        || !checkedQuote.recordSeriesId().equals(checkedRecord.recordSeriesId())
-        || checkedQuote.recordVersion() != checkedRecord.recordVersion()
-        || !checkedQuote.recordHash().equals(checkedRecord.recordHash())
-        || checkedQuote.gameDay() != checkedRecord.gameDay()
-        || checkedQuote.collectionEndGameDay() != checkedRecord.collectionEndGameDay()
-        || !checkedQuote.sampleWindowHash().equals(checkedRecord.sampleWindowHash())
-        || checkedQuote.recordStateGeneration() != checkedRecord.stateGeneration()
-        || checkedQuote.settlementGameDay() != settlementGameDay
-        || checkedQuote.stateGeneration() != stateGeneration
-        || checkedQuote.status() != TerminationLiquidityQuoteStatusV1.CERTIFIED
-        || checkedPlan.status() != TerminationExecutionPlanStatusV1.ISSUED) {
-      throw new IllegalArgumentException("cashflow plan, price record, and quote do not close");
-    }
-    String expectedBatchIdentity =
-        SettlementHashV1.terminationBatchIdentityHash(
-            checkedPlan,
-            checkedRecord,
-            accountId,
+    LedgerTransaction checkedLedger =
+        Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
+    SxbContractClosureCashflowResponseV1T projected =
+        SettlementContractProtocolV1.cashflow(
+            Objects.requireNonNull(cashflowId, "cashflowId"),
+            Objects.requireNonNull(idempotencyKey, "idempotencyKey"),
+            Objects.requireNonNull(terminationBatchIdentityHash, "terminationBatchIdentityHash"),
+            SettlementContractProtocolV1.wirePlanRef(checkedPlan),
+            SettlementContractProtocolV1.wirePriceRecord(checkedRecord),
+            SettlementContractProtocolV1.wireLiquidityQuote(checkedQuote),
+            Objects.requireNonNull(accountId, "accountId"),
             batchSequence,
-            checkedQuote.marketEvidenceHash(),
-            stateGeneration);
-    if (!expectedBatchIdentity.equals(terminationBatchIdentityHash)) {
-      throw new IllegalArgumentException("cashflow termination-batch identity hash mismatch");
-    }
+            cashflowVersion,
+            settlementGameDay,
+            stateGeneration,
+            Objects.requireNonNull(settledQuantity, "settledQuantity").units(),
+            Objects.requireNonNull(referencePrice, "referencePrice").raw(),
+            Objects.requireNonNull(grossNotional, "grossNotional").minorUnits(),
+            Objects.requireNonNull(explicitHaircut, "explicitHaircut").minorUnits(),
+            Objects.requireNonNull(grossCashflow, "grossCashflow").minorUnits(),
+            Objects.requireNonNull(carryingAmount, "carryingAmount").minorUnits(),
+            Objects.requireNonNull(terminationFee, "terminationFee").minorUnits(),
+            Objects.requireNonNull(cashDecrease, "cashDecrease").minorUnits(),
+            Objects.requireNonNull(debtIncrease, "debtIncrease").minorUnits(),
+            beforePositionVersion,
+            Objects.requireNonNull(beforePositionHash, "beforePositionHash"),
+            afterPositionVersion,
+            Objects.requireNonNull(afterPositionHash, "afterPositionHash"),
+            org.sectorbourse.contracts.ledger.ContractClosureProtocolV1.encodeLedgerTransaction(
+                checkedLedger));
+
+    this.cashflowId = cashflowId;
+    this.idempotencyKey = idempotencyKey;
+    this.terminationBatchIdentityHash = terminationBatchIdentityHash;
     this.planId = checkedPlan.planId();
     this.planHash = checkedPlan.planHash();
     this.quoteId = checkedQuote.quoteId();
     this.quoteHash = checkedQuote.quoteHash();
-    this.accountId = SettlementText.requireIdentifier(accountId, "accountId", 64);
-    if (batchSequence <= 0 || cashflowVersion <= 0 || settlementGameDay < 0L) {
-      throw new IllegalArgumentException("cashflow batch, version, or settlement day is invalid");
-    }
+    this.accountId = accountId;
     this.batchSequence = batchSequence;
     this.cashflowVersion = cashflowVersion;
     this.terminationPriceRecordId = checkedRecord.recordId();
@@ -190,70 +177,31 @@ public final class SettlementCashflowV1 {
     this.collectionEndGameDay = checkedRecord.collectionEndGameDay();
     this.sampleWindowHash = checkedRecord.sampleWindowHash();
     this.recordStateGeneration = checkedRecord.stateGeneration();
-    if (stateGeneration < 0L) {
-      throw new IllegalArgumentException("stateGeneration must be non-negative");
-    }
     this.settlementGameDay = settlementGameDay;
     this.stateGeneration = stateGeneration;
     this.instrumentId = checkedPlan.instrumentId();
-    this.settledQuantity = Objects.requireNonNull(settledQuantity, "settledQuantity");
-    if (settledQuantity.units() <= 0L) {
-      throw new IllegalArgumentException("settledQuantity must be positive");
-    }
-    this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
-    if (!checkedRecord.certifiedMedian().isPresent()
-        || !checkedRecord.certifiedMedian().get().equals(referencePrice)) {
-      throw new IllegalArgumentException("cashflow price is not the certified reference");
-    }
-    this.grossNotional = positive(Objects.requireNonNull(grossNotional, "grossNotional"));
-    long expectedNotional = Math.multiplyExact(settledQuantity.units(), referencePrice.raw());
-    if (expectedNotional != grossNotional.minorUnits()) {
-      throw new IllegalArgumentException("cashflow notional does not equal quantity times price");
-    }
-    this.explicitHaircut = nonNegative(Objects.requireNonNull(explicitHaircut, "explicitHaircut"));
-    this.grossCashflow = positive(Objects.requireNonNull(grossCashflow, "grossCashflow"));
-    if (!grossNotional.minus(explicitHaircut).equals(grossCashflow)) {
-      throw new IllegalArgumentException("cashflow gross does not apply the explicit haircut");
-    }
-    this.carryingAmount = nonNegative(Objects.requireNonNull(carryingAmount, "carryingAmount"));
-    this.terminationFee = nonNegative(Objects.requireNonNull(terminationFee, "terminationFee"));
-    this.netCashflow = grossCashflow.minus(terminationFee);
-    this.cashIncrease = netCashflow.isPositive() ? netCashflow : Money.zero();
-    this.cashDecrease = nonNegative(Objects.requireNonNull(cashDecrease, "cashDecrease"));
-    this.debtIncrease = nonNegative(Objects.requireNonNull(debtIncrease, "debtIncrease"));
-    Money obligation = netCashflow.isNegative() ? netCashflow.negated() : Money.zero();
-    if (!cashDecrease.plus(debtIncrease).equals(obligation)
-        || (cashIncrease.isPositive() && (!cashDecrease.isZero() || !debtIncrease.isZero()))) {
-      throw new IllegalArgumentException("cashflow cash waterfall does not conserve");
-    }
-    this.realizedPnl = grossCashflow.minus(carryingAmount);
-    if (beforePositionVersion < 0L
-        || afterPositionVersion != Math.addExact(beforePositionVersion, 1L)) {
-      throw new IllegalArgumentException("cashflow position versions do not advance exactly once");
-    }
+    this.settledQuantity = settledQuantity;
+    this.referencePrice = referencePrice;
+    this.grossNotional = grossNotional;
+    this.explicitHaircut = explicitHaircut;
+    this.grossCashflow = grossCashflow;
+    this.carryingAmount = carryingAmount;
+    this.terminationFee = terminationFee;
+    this.netCashflow = Money.ofMinorUnits(projected.getNetCashflowMinorUnits());
+    this.cashIncrease = Money.ofMinorUnits(projected.getCashIncreaseMinorUnits());
+    this.cashDecrease = cashDecrease;
+    this.debtIncrease = debtIncrease;
+    this.realizedPnl = Money.ofMinorUnits(projected.getRealizedPnlMinorUnits());
     this.beforePositionVersion = beforePositionVersion;
-    this.beforePositionHash =
-        SettlementText.requireSha256(beforePositionHash, "beforePositionHash");
+    this.beforePositionHash = beforePositionHash;
     this.afterPositionVersion = afterPositionVersion;
-    this.afterPositionHash = SettlementText.requireSha256(afterPositionHash, "afterPositionHash");
-    LedgerTransaction checkedLedger =
-        Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
-    if (!checkedLedger.accountId().equals(accountId)
-        || checkedLedger.kind()
-            != org.sectorbourse.contracts.ledger.LedgerTransactionKind.TERMINATION_SETTLEMENT
-        || checkedLedger.status() != org.sectorbourse.contracts.ledger.LedgerStatus.COMMITTED
-        || !checkedLedger.terminationBatchIdentityHash().isPresent()
-        || !checkedLedger.terminationBatchIdentityHash().get().equals(terminationBatchIdentityHash)
-        || !checkedLedger.settlementCashflowVersion().isPresent()
-        || checkedLedger.settlementCashflowVersion().getAsInt() != cashflowVersion) {
-      throw new IllegalArgumentException("ledger transaction does not repeat the cashflow fence");
-    }
+    this.afterPositionHash = afterPositionHash;
     this.ledgerTransactionId = checkedLedger.transactionId();
-    this.ledgerTransaction = checkedLedger.copy();
-    validatePostings();
-    this.postingsHash = SettlementHashV1.recomputePostingsHash(checkedLedger.postings());
+    this.ledgerTransaction = checkedLedger;
+    this.postingsHash = Objects.requireNonNull(projected.getPostingsHash(), "postingsHash");
     this.status = SettlementCashflowStatusV1.COMMITTED;
-    this.cashflowPayloadHash = SettlementHashV1.recomputeCashflowPayloadHash(this);
+    this.cashflowPayloadHash =
+        Objects.requireNonNull(projected.getCashflowPayloadHash(), "cashflowPayloadHash");
   }
 
   /**
@@ -662,96 +610,5 @@ public final class SettlementCashflowV1 {
   @Override
   public int hashCode() {
     return cashflowPayloadHash.hashCode();
-  }
-
-  private static Money positive(Money value) {
-    if (!value.isPositive()) {
-      throw new IllegalArgumentException("cashflow amount must be positive");
-    }
-    return value;
-  }
-
-  private static Money nonNegative(Money value) {
-    if (value.isNegative()) {
-      throw new IllegalArgumentException("cashflow amount must be non-negative");
-    }
-    return value;
-  }
-
-  private void validatePostings() {
-    boolean feeSeen = false;
-    boolean positionSeen = false;
-    boolean cashSeen = false;
-    boolean debtSeen = false;
-    boolean pnlSeen = false;
-    for (LedgerPosting posting : ledgerTransaction.postings()) {
-      if (!posting.instrumentId().isPresent()
-          || !posting.instrumentId().get().equals(instrumentId)
-          || !posting.terminationBatchIdentityHash().isPresent()
-          || !posting.terminationBatchIdentityHash().get().equals(terminationBatchIdentityHash)
-          || !posting.settlementCashflowVersion().isPresent()
-          || posting.settlementCashflowVersion().getAsInt() != cashflowVersion) {
-        throw new IllegalArgumentException("cashflow posting evidence does not close");
-      }
-      switch (posting.accountCode()) {
-        case FEE_EXPENSE:
-          if (feeSeen
-              || !posting.debit().equals(terminationFee)
-              || !posting.credit().isZero()
-              || posting.quantity().isPresent()) {
-            throw new IllegalArgumentException("cashflow fee posting does not close");
-          }
-          feeSeen = true;
-          break;
-        case LONG_POSITION:
-          if (positionSeen
-              || !posting.debit().isZero()
-              || !posting.credit().equals(carryingAmount)
-              || !posting.quantity().isPresent()
-              || posting.quantity().getAsLong() != settledQuantity.units()) {
-            throw new IllegalArgumentException("cashflow position posting does not close");
-          }
-          positionSeen = true;
-          break;
-        case CASH_FREE:
-          if (cashSeen
-              || !posting.debit().equals(cashIncrease)
-              || !posting.credit().equals(cashDecrease)
-              || posting.quantity().isPresent()) {
-            throw new IllegalArgumentException("cashflow cash posting does not close");
-          }
-          cashSeen = true;
-          break;
-        case DEBT:
-          if (debtSeen
-              || !posting.debit().isZero()
-              || !posting.credit().equals(debtIncrease)
-              || posting.quantity().isPresent()) {
-            throw new IllegalArgumentException("cashflow debt posting does not close");
-          }
-          debtSeen = true;
-          break;
-        case REALIZED_PNL:
-          Money expectedDebit = realizedPnl.isNegative() ? realizedPnl.negated() : Money.zero();
-          Money expectedCredit = realizedPnl.isPositive() ? realizedPnl : Money.zero();
-          if (pnlSeen
-              || !posting.debit().equals(expectedDebit)
-              || !posting.credit().equals(expectedCredit)
-              || posting.quantity().isPresent()) {
-            throw new IllegalArgumentException("cashflow realized-pnl posting does not close");
-          }
-          pnlSeen = true;
-          break;
-        default:
-          throw new IllegalArgumentException("cashflow contains an unsupported posting");
-      }
-    }
-    if (feeSeen != terminationFee.isPositive()
-        || !positionSeen
-        || cashSeen != (cashIncrease.isPositive() || cashDecrease.isPositive())
-        || debtSeen != debtIncrease.isPositive()
-        || pnlSeen != !realizedPnl.isZero()) {
-      throw new IllegalArgumentException("cashflow posting set is incomplete");
-    }
   }
 }

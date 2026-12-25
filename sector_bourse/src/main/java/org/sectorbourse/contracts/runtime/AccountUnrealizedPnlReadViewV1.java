@@ -1,7 +1,7 @@
 /*
- * 职责：承载 Rust committed account snapshot 已计算的逐工具持仓估值和账户浮动盈亏摘要。
- * 边界：只保存并校验 Rust 输出字段，不在 Java 中聚合批次、计算市值、盈亏或收益率。
- * 失败语义：缺失、溢出或 Rust 标记不完整时保持显式不可用，绝不伪造零值。
+ * 职责：承载 Rust committed account snapshot 与 ABI156 投影的逐工具持仓估值和账户浮动盈亏摘要。
+ * 边界：Java 仅做不可变字段映射；聚合、市值、盈亏、方向与收益率均由 Rust 单源计算和校验。
+ * 失败语义：字段缺失、溢出或标记不完整时由 Rust 保持显式不可用或拒绝投影，Java 不补写零值。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -10,7 +10,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.TreeSet;
 
 /** Rust 已提交账户估值摘要的不可变 Java 只读载体。 */
 public final class AccountUnrealizedPnlReadViewV1 {
@@ -33,7 +32,7 @@ public final class AccountUnrealizedPnlReadViewV1 {
     private final boolean complete;
 
     /**
-     * 创建逐工具估值载体。
+     * 保存 Rust 已计算的逐工具估值字段。
      *
      * @param instrumentId 稳定工具身份
      * @param signedUnits 带符号聚合数量；不可用时为 null
@@ -52,14 +51,6 @@ public final class AccountUnrealizedPnlReadViewV1 {
         Long unrealizedPnlMinorUnits,
         boolean complete) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
-      if (complete
-          && (signedUnits == null
-              || signedCostMinorUnits == null
-              || lastMarkRaw == null
-              || marketValueMinorUnits == null
-              || unrealizedPnlMinorUnits == null)) {
-        throw new IllegalArgumentException("complete position valuation requires every field");
-      }
       this.signedUnits = signedUnits;
       this.signedCostMinorUnits = signedCostMinorUnits;
       this.lastMarkRaw = lastMarkRaw;
@@ -111,7 +102,7 @@ public final class AccountUnrealizedPnlReadViewV1 {
   }
 
   /**
-   * 创建已由 Rust 计算的账户估值摘要。
+   * 保存 Rust 已计算的账户估值摘要。
    *
    * @param positions 按工具身份升序的逐工具估值
    * @param totalUnrealizedPnlMinorUnits 总未实现盈亏；摘要不可用时为 null
@@ -129,50 +120,13 @@ public final class AccountUnrealizedPnlReadViewV1 {
       String returnPercentText) {
     Objects.requireNonNull(positions, "positions");
     List<PositionV1> copied = new ArrayList<PositionV1>(positions.size());
-    TreeSet<String> instruments = new TreeSet<String>();
     for (PositionV1 position : positions) {
-      PositionV1 checked = Objects.requireNonNull(position, "position");
-      if (!instruments.add(checked.instrumentId())) {
-        throw new IllegalArgumentException("valuation positions must have unique instruments");
-      }
-      copied.add(checked);
+      copied.add(Objects.requireNonNull(position, "position"));
     }
     this.positions = Collections.unmodifiableList(copied);
     this.direction = Objects.requireNonNull(direction, "direction");
     this.complete = complete;
     this.returnPercentText = Objects.requireNonNull(returnPercentText, "returnPercentText");
-    if (complete) {
-      if (totalUnrealizedPnlMinorUnits == null || totalCostBasisMinorUnits == null) {
-        throw new IllegalArgumentException("complete valuation requires totals");
-      }
-      if (totalCostBasisMinorUnits.longValue() < 0L || direction == DirectionV1.UNAVAILABLE) {
-        throw new IllegalArgumentException("complete valuation totals or direction are invalid");
-      }
-      DirectionV1 expectedDirection =
-          totalUnrealizedPnlMinorUnits.longValue() > 0L
-              ? DirectionV1.POSITIVE
-              : totalUnrealizedPnlMinorUnits.longValue() < 0L
-                  ? DirectionV1.NEGATIVE
-                  : DirectionV1.FLAT;
-      if (direction != expectedDirection) {
-        throw new IllegalArgumentException("complete valuation direction differs from total PnL");
-      }
-      for (PositionV1 position : this.positions) {
-        if (!position.isComplete()) {
-          throw new IllegalArgumentException(
-              "complete valuation cannot contain incomplete position");
-        }
-      }
-      if (!returnPercentText.matches("\\+?(?:0|[1-9][0-9]*)\\.[0-9]{2}%")
-          && !returnPercentText.matches("-(?:0|[1-9][0-9]*)\\.[0-9]{2}%")) {
-        throw new IllegalArgumentException("complete valuation return percent is invalid");
-      }
-    } else if (totalUnrealizedPnlMinorUnits != null
-        || totalCostBasisMinorUnits != null
-        || direction != DirectionV1.UNAVAILABLE
-        || !"-".equals(returnPercentText)) {
-      throw new IllegalArgumentException("unavailable valuation must carry no partial totals");
-    }
     this.totalUnrealizedPnlMinorUnits = totalUnrealizedPnlMinorUnits;
     this.totalCostBasisMinorUnits = totalCostBasisMinorUnits;
   }
@@ -206,10 +160,6 @@ public final class AccountUnrealizedPnlReadViewV1 {
   }
 
   private static String requireText(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (value.isEmpty()) {
-      throw new IllegalArgumentException(field + " must not be empty");
-    }
-    return value;
+    return Objects.requireNonNull(value, field);
   }
 }

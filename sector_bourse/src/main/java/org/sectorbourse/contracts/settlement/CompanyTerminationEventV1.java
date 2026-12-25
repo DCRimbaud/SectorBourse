@@ -1,6 +1,4 @@
-// 不可变的已提交NPC公司终止事件，携带幂等键、终止类型、比赛日与终止费。
-// 校验各标识长度、哈希为小写SHA-256、比赛日非负且终止费非负。
-// equals/hashCode仅基于规范事件哈希eventHash。
+// 不可变的已提交 NPC 公司终止事件只读 DTO；事件字段与 eventHash 由 Rust ABI156 校验和重算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -49,24 +47,17 @@ public final class CompanyTerminationEventV1 {
       String feePolicyHash,
       Money terminationFee,
       String eventHash) {
-    this.eventId = SettlementText.requireIdentifier(eventId, "eventId", 160);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 160);
-    this.companyId = SettlementText.requireIdentifier(companyId, "companyId", 128);
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
+    this.eventId = Objects.requireNonNull(eventId, "eventId");
+    this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+    this.companyId = Objects.requireNonNull(companyId, "companyId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.kind = Objects.requireNonNull(kind, "kind");
-    if (gameDay < 0L) {
-      throw new IllegalArgumentException("termination gameDay must be non-negative");
-    }
     this.gameDay = gameDay;
-    this.companyStateHash = SettlementText.requireSha256(companyStateHash, "companyStateHash");
-    this.sourceEvidenceHash =
-        SettlementText.requireSha256(sourceEvidenceHash, "sourceEvidenceHash");
-    this.feePolicyHash = SettlementText.requireSha256(feePolicyHash, "feePolicyHash");
+    this.companyStateHash = Objects.requireNonNull(companyStateHash, "companyStateHash");
+    this.sourceEvidenceHash = Objects.requireNonNull(sourceEvidenceHash, "sourceEvidenceHash");
+    this.feePolicyHash = Objects.requireNonNull(feePolicyHash, "feePolicyHash");
     this.terminationFee = Objects.requireNonNull(terminationFee, "terminationFee");
-    if (terminationFee.isNegative()) {
-      throw new IllegalArgumentException("termination fee must be non-negative");
-    }
-    this.eventHash = SettlementText.requireSha256(eventHash, "eventHash");
+    this.eventHash = Objects.requireNonNull(eventHash, "eventHash");
   }
 
   /**

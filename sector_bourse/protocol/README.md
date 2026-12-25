@@ -10,7 +10,8 @@ Java 类型；生产命令、只读模型、握手和大载荷分片不再经过
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
-- 操作族：`LiveOperation` 0–153 共 154 个操作；`OperationRequestLow/High` 与
+- 操作族：`LiveOperation` 0–156 共 157 个操作（154/155 为预留槽，156 为 ABI156）；
+  `OperationRequestLow/High` 与
   `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
 外层帧头固定为 16 字节小端格式：
@@ -70,9 +71,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
-3. `generate_java_operation_bindings.py` 生成 154 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 97 个 wire
-   binding 文件，当前覆盖 728 个可达记录。
+3. `generate_java_operation_bindings.py` 生成 157 个操作的 Java typed 请求/结果绑定。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 98 个 wire
+   binding 文件，当前覆盖 777 个可达记录。
 
 生成物：
 
@@ -106,7 +107,7 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 
 - Rust `sxb-protocol` 负责握手、小帧、分片、严格校验和协议指纹。
 - Rust `sxb-abi` 的 `live_protocol_jni`、`live_protocol_dispatch` 与
-  `live_protocol_typed_arms` 执行 154 个操作的二进制分派，保留 operationContext、诊断会话
+  `live_protocol_typed_arms` 执行 157 个操作的二进制分派，保留 operationContext、诊断会话
   句柄、generation/sequence 栅栏、错误契约和旧 ABI fail-closed。
 - Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
   `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
@@ -134,6 +135,8 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 - ABI153 无状态聚合投影公司历史新闻条目的字段闭合、entryId、稳定排序、重复身份拒绝、按公司
   筛选/夹紧分页与规范 SHA-256；ABI122 host snapshot 与旧 JOURNAL 导入共用同一 Rust 档案核心，
   Java 只保留不可变 DTO、生成类型映射与协议传输。
+- ABI156 无状态聚合投影运行时、结算与账本契约的校验、顺序、金额算术和规范哈希；Java 只保留
+  不可变 DTO、生成类型映射、协议传输和宿主窄端口，不保留第二套公式或验证状态机。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -151,8 +154,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；97 个 wire binding 文件、728 个可达记录、154 个操作绑定。
-- 协议指纹：`a212504e4241dbd4bd45730efe563e405375b26acc8d87a4ede4b326947b7ab0`。
+- `flatc 26.12.11`；98 个 wire binding 文件、777 个可达记录、157 个操作绑定。
+- 协议指纹：`698968437beeaca4fd0a0275b57290f4e1046b80e03883f44c15cfe180e0214f`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

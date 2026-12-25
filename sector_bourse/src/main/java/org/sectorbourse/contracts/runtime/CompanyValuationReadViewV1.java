@@ -1,7 +1,7 @@
 /*
- * 职责：组合 Rust 公司财务投影与可选估值缺口，作为 UI 唯一只读结果。
- * 边界：只持有已完成解析的值对象，不执行计算、格式化或状态修改。
- * 失败语义：任一组成部分为空时拒绝构造。
+ * 职责：组合 Rust 公司财务投影、可选估值缺口与信号平衡，作为只读结果。
+ * 边界：Java 仅持有已完成投影的值对象，不执行计算、格式化、状态修改或重复一致性校验。
+ * 失败语义：组成部分一致性由 Rust 投影保证；本类仅拒绝空引用。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -21,7 +21,7 @@ public final class CompanyValuationReadViewV1 {
     private final boolean valuationAvailable;
     private final long valuationContributionRaw;
 
-    /** 创建经计数和可用性一致性校验的 Rust 信号平衡结果。 */
+    /** 保存 Rust 计算的信号方向权重与可用性结果。 */
     public SignalBalanceV1(
         long bullishWeightRaw,
         long bearishWeightRaw,
@@ -31,22 +31,6 @@ public final class CompanyValuationReadViewV1 {
         int activeSignalCount,
         boolean valuationAvailable,
         long valuationContributionRaw) {
-      if (bullishWeightRaw < 0L
-          || bearishWeightRaw < 0L
-          || bullishSignalCount < 0
-          || bearishSignalCount < 0
-          || neutralSignalCount < 0
-          || activeSignalCount < 0) {
-        throw new IllegalArgumentException("signal balance values must be non-negative");
-      }
-      long expectedActive =
-          (long) bullishSignalCount + (long) bearishSignalCount + (long) neutralSignalCount;
-      if (expectedActive != activeSignalCount) {
-        throw new IllegalArgumentException("active signal count differs from direction counts");
-      }
-      if (!valuationAvailable && valuationContributionRaw != 0L) {
-        throw new IllegalArgumentException("unavailable valuation must have zero contribution");
-      }
       this.bullishWeightRaw = bullishWeightRaw;
       this.bearishWeightRaw = bearishWeightRaw;
       this.bullishSignalCount = bullishSignalCount;
@@ -94,7 +78,7 @@ public final class CompanyValuationReadViewV1 {
   private final Optional<CompanyValuationGapReadViewV1> valuationGap;
   private final SignalBalanceV1 signalBalance;
 
-  /** 创建组合结果。 */
+  /** 保存 Rust 投影结果的组合字段。 */
   public CompanyValuationReadViewV1(
       CompanyFinancialProjectionReadViewV1 financial,
       Optional<CompanyValuationGapReadViewV1> valuationGap,

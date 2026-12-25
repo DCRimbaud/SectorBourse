@@ -1,9 +1,4 @@
-/*
- * 职责：承载同一账户快照中一笔已提交账本流水的玩家可读增量投影。
- * 边界：eventId 只用于严格排序与去重，不在界面展示；金额增量均为精确最小单位，不反推余额。
- * 失败语义：身份、tick、标的或数量不合法时拒绝构造，未知交易种类由调用方安全降级显示。
- * 最近修改：2026-12-12。
- */
+/* 职责：承载 Rust 已校验并规范投影的一笔已提交账本流水只读 DTO。 */
 package org.sectorbourse.contracts.runtime;
 
 import java.util.Objects;
@@ -56,20 +51,11 @@ public final class AccountLedgerEventV1 {
       long realizedPnlMinorDelta,
       long dividendIncomeMinorDelta,
       long expenseMinorDelta) {
-    this.eventId = requireText(eventId, "eventId");
+    this.eventId = Objects.requireNonNull(eventId, "eventId");
     this.kind = Objects.requireNonNull(kind, "kind");
-    if (gameDay < 0L) {
-      throw new IllegalArgumentException("gameDay must be non-negative");
-    }
     this.gameDay = gameDay;
-    if (transactionTick < 0L) {
-      throw new IllegalArgumentException("transactionTick must be non-negative");
-    }
     this.transactionTick = transactionTick;
-    this.instrumentId = instrumentId == null ? null : requireText(instrumentId, "instrumentId");
-    if (quantityUnits != null && quantityUnits.longValue() <= 0L) {
-      throw new IllegalArgumentException("quantityUnits must be positive when present");
-    }
+    this.instrumentId = instrumentId;
     this.quantityUnits = quantityUnits;
     this.cashMinorDelta = cashMinorDelta;
     this.cashFreeMinorDelta = cashFreeMinorDelta;
@@ -143,15 +129,6 @@ public final class AccountLedgerEventV1 {
   /** 返回费用增量。 */
   public long expenseMinorDelta() {
     return expenseMinorDelta;
-  }
-
-  private static String requireText(String value, String field) {
-    Objects.requireNonNull(value, field);
-    String trimmed = value.trim();
-    if (trimmed.isEmpty()) {
-      throw new IllegalArgumentException(field + " must not be blank");
-    }
-    return trimmed;
   }
 
   @Override

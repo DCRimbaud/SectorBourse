@@ -1,5 +1,4 @@
-// Rust 权威终止回执在核心边界上的不可变投影。
-// 回执携带完整 canonical ledger transaction、经济金额和结算前后持仓版本证据，供宿主审计发布使用。
+// Rust 权威终止回执在核心边界上的不可变只读 DTO 投影。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -81,13 +80,10 @@ public final class TerminationAuthorityReceiptV1 {
       long afterPositionVersion,
       String afterPositionHash) {
     this.replayed = replayed;
-    this.transactionId = SettlementText.requireIdentifier(transactionId, "transactionId", 128);
+    this.transactionId = Objects.requireNonNull(transactionId, "transactionId");
     this.auditBatchIdentityHash =
-        SettlementText.requireSha256(auditBatchIdentityHash, "auditBatchIdentityHash");
-    this.ledgerTransaction = Objects.requireNonNull(ledgerTransaction, "ledgerTransaction").copy();
-    if (settledQuantity <= 0L) {
-      throw new IllegalArgumentException("settledQuantity must be positive");
-    }
+        Objects.requireNonNull(auditBatchIdentityHash, "auditBatchIdentityHash");
+    this.ledgerTransaction = Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
     this.settledQuantity = settledQuantity;
     this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
     this.grossNotional = Objects.requireNonNull(grossNotional, "grossNotional");
@@ -100,19 +96,10 @@ public final class TerminationAuthorityReceiptV1 {
     this.cashDecrease = Objects.requireNonNull(cashDecrease, "cashDecrease");
     this.debtIncrease = Objects.requireNonNull(debtIncrease, "debtIncrease");
     this.realizedPnl = Objects.requireNonNull(realizedPnl, "realizedPnl");
-    if (beforePositionVersion <= 0L) {
-      throw new IllegalArgumentException("beforePositionVersion must be positive");
-    }
-    if (afterPositionVersion != Math.addExact(beforePositionVersion, 1L)) {
-      throw new IllegalArgumentException("position versions must advance exactly once");
-    }
     this.beforePositionVersion = beforePositionVersion;
-    this.beforePositionHash =
-        SettlementText.requireSha256(beforePositionHash, "beforePositionHash");
+    this.beforePositionHash = Objects.requireNonNull(beforePositionHash, "beforePositionHash");
     this.afterPositionVersion = afterPositionVersion;
-    this.afterPositionHash = SettlementText.requireSha256(afterPositionHash, "afterPositionHash");
-    validateEconomics();
-    validateLedgerIdentity();
+    this.afterPositionHash = Objects.requireNonNull(afterPositionHash, "afterPositionHash");
   }
 
   /** 返回 Rust 是否精确重放了既有终止交易。 */
@@ -213,51 +200,5 @@ public final class TerminationAuthorityReceiptV1 {
   /** 返回结算后持仓哈希。 */
   public String afterPositionHash() {
     return afterPositionHash;
-  }
-
-  private void validateEconomics() {
-    if (!referencePrice.equals(Price.ofRaw(referencePrice.raw())) || referencePrice.raw() <= 0L) {
-      throw new IllegalArgumentException("referencePrice must be positive");
-    }
-    if (grossNotional.isNegative()
-        || explicitHaircut.isNegative()
-        || grossCashflow.isNegative()
-        || carryingAmount.isNegative()
-        || terminationFee.isNegative()
-        || cashIncrease.isNegative()
-        || cashDecrease.isNegative()
-        || debtIncrease.isNegative()) {
-      throw new IllegalArgumentException("termination receipt amounts must be non-negative");
-    }
-    if (Math.multiplyExact(settledQuantity, referencePrice.raw()) != grossNotional.minorUnits()
-        || !grossNotional.minus(explicitHaircut).equals(grossCashflow)
-        || !grossNotional.isPositive()
-        || !grossCashflow.isPositive()
-        || !grossCashflow.minus(terminationFee).equals(netCashflow)
-        || !grossCashflow.minus(carryingAmount).equals(realizedPnl)) {
-      throw new IllegalArgumentException("termination receipt economics do not close");
-    }
-    Money obligation = netCashflow.isNegative() ? netCashflow.negated() : Money.zero();
-    if (!cashIncrease.equals(netCashflow.isPositive() ? netCashflow : Money.zero())
-        || !cashDecrease.plus(debtIncrease).equals(obligation)
-        || (cashIncrease.isPositive() && (!cashDecrease.isZero() || !debtIncrease.isZero()))) {
-      throw new IllegalArgumentException("termination receipt cash waterfall does not close");
-    }
-  }
-
-  private void validateLedgerIdentity() {
-    if (!ledgerTransaction.transactionId().equals(transactionId)
-        || !ledgerTransaction
-            .terminationBatchIdentityHash()
-            .orElse("")
-            .equals(auditBatchIdentityHash)
-        || ledgerTransaction.settlementCashflowVersion().orElse(0) != 1
-        || !transactionId.equals("term-tx-" + auditBatchIdentityHash)
-        || !ledgerTransaction
-            .sourceEventId()
-            .orElse("")
-            .equals("term-receipt-" + auditBatchIdentityHash)) {
-      throw new IllegalArgumentException("termination receipt ledger identity does not close");
-    }
   }
 }

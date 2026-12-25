@@ -1,8 +1,4 @@
-// 不可变的终止执行计划头，将已认证价格记录绑定到费用、减记与结算预算策略
-// 构造时校验价格记录必须为 CERTIFIED 且哈希可复算闭合，复制记录与费用策略字段并计算规范 planHash
-// 刻意不包含账户身份、剩余数量、每日消耗或批次序列，这些属于执行队列与批次
-// equals/hashCode 基于 planHash；reference() 输出十二字段规范引用供执行方消费
-// 不变量：策略版本为正、tick 与代次非负、结算模式固定为 CASH_ONLY、范围固定为 INSTRUMENT
+// 不可变的终止执行计划头 DTO；价格记录闭合、策略校验与 planHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -10,6 +6,7 @@ import java.util.Objects;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbContractClosureExecutionPlanRequestV1T;
 
 /**
  * 不可变的、由 06 拥有的终止执行计划头。
@@ -82,18 +79,27 @@ public final class TerminationExecutionPlanV1 {
       long stateGeneration) {
     this.planSchemaVersion = PLAN_SCHEMA_VERSION;
     this.canonicalEncodingVersion = CANONICAL_ENCODING_VERSION;
-    this.planId = SettlementText.requireIdentifier(planId, "planId", 160);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    if (planPolicyVersion <= 0 || settlementQueuePolicyVersion <= 0) {
-      throw new IllegalArgumentException("plan and queue policy versions must be positive");
-    }
-    this.planPolicyVersion = planPolicyVersion;
     TerminationPriceRecordV1 checkedRecord = Objects.requireNonNull(record, "record");
-    if (checkedRecord.status() != TerminationPriceStatusV1.CERTIFIED
-        || !SettlementHashV1.recomputePriceRecordHash(checkedRecord)
-            .equals(checkedRecord.recordHash())) {
-      throw new IllegalArgumentException("termination plan requires a certified price record");
-    }
+    TerminationFeePolicyV1 checkedFee = Objects.requireNonNull(feePolicy, "feePolicy");
+    SxbContractClosureExecutionPlanRequestV1T request =
+        new SxbContractClosureExecutionPlanRequestV1T();
+    request.setPlanId(Objects.requireNonNull(planId, "planId"));
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setPlanPolicyVersion(planPolicyVersion);
+    request.setRecord(SettlementContractProtocolV1.wirePriceRecord(checkedRecord));
+    request.setFeePolicy(SettlementContractProtocolV1.wireFeePolicy(checkedFee));
+    request.setSettlementBudgetPolicyId(
+        Objects.requireNonNull(settlementBudgetPolicyId, "settlementBudgetPolicyId"));
+    request.setSettlementQueuePolicyVersion(settlementQueuePolicyVersion);
+    request.setSettlementBudgetPolicyHash(
+        Objects.requireNonNull(settlementBudgetPolicyHash, "settlementBudgetPolicyHash"));
+    request.setIssuedTick(issuedTick);
+    request.setStateGeneration(stateGeneration);
+    String projectedHash = SettlementContractProtocolV1.executionPlanHash(request);
+
+    this.planId = planId;
+    this.idempotencyKey = idempotencyKey;
+    this.planPolicyVersion = planPolicyVersion;
     this.terminationEventId = checkedRecord.terminationEventId();
     this.terminationPriceRecordId = checkedRecord.recordId();
     this.recordSeriesId = checkedRecord.recordSeriesId();
@@ -105,25 +111,19 @@ public final class TerminationExecutionPlanV1 {
     this.terminationKind = checkedRecord.terminationKind();
     this.gameDay = checkedRecord.gameDay();
     this.settlementMode = TerminationSettlementModeV1.CASH_ONLY;
-    TerminationFeePolicyV1 checkedFee = Objects.requireNonNull(feePolicy, "feePolicy");
     this.feePolicyId = checkedFee.feePolicyId();
     this.feePolicyVersion = checkedFee.feePolicyVersion();
     this.feePolicyHash = checkedFee.feePolicyHash();
     this.settlementFeeRate = checkedFee.settlementFeeRate();
     this.fixedFee = checkedFee.fixedFee();
     this.explicitTerminationHaircut = checkedFee.explicitTerminationHaircut();
-    this.settlementBudgetPolicyId =
-        SettlementText.requireIdentifier(settlementBudgetPolicyId, "settlementBudgetPolicyId", 128);
+    this.settlementBudgetPolicyId = settlementBudgetPolicyId;
     this.settlementQueuePolicyVersion = settlementQueuePolicyVersion;
-    this.settlementBudgetPolicyHash =
-        SettlementText.requireSha256(settlementBudgetPolicyHash, "settlementBudgetPolicyHash");
-    if (issuedTick < 0L || stateGeneration < 0L) {
-      throw new IllegalArgumentException("plan tick and generation must be non-negative");
-    }
+    this.settlementBudgetPolicyHash = settlementBudgetPolicyHash;
     this.issuedTick = issuedTick;
     this.stateGeneration = stateGeneration;
     this.status = TerminationExecutionPlanStatusV1.ISSUED;
-    this.planHash = SettlementHashV1.recomputeExecutionPlanHash(this);
+    this.planHash = Objects.requireNonNull(projectedHash, "planHash");
   }
 
   /**

@@ -1,12 +1,11 @@
-// 不可变的已认证终止价格样本，含快照 ID、源游戏日、原始与调整后收盘价。
-// 构造时校验快照标识、非负游戏日、SHA-256 源哈希，且认证状态必须为 CERTIFIED。
-// effectiveWeight 为单位区间内的样本权重，全字段参与 equals/hashCode。
+// 不可变的已认证终止价格样本 DTO；字段校验由 Rust ABI156 单源执行。
 
 package org.sectorbourse.contracts.settlement;
 
 import java.util.Objects;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbContractClosurePriceSampleDataV1T;
 
 /** 被选入终止价格记录的不可变已认证样本。 */
 public final class TerminationPriceSampleV1 {
@@ -39,19 +38,32 @@ public final class TerminationPriceSampleV1 {
       RatePpm effectiveWeight,
       String sourceHash,
       TerminationPriceSampleStatusV1 certificationStatus) {
-    this.snapshotId = SettlementText.requireIdentifier(snapshotId, "snapshotId", 160);
-    if (gameDay < 0L) {
-      throw new IllegalArgumentException("sample gameDay must be non-negative");
-    }
-    this.gameDay = gameDay;
-    this.rawValue = Objects.requireNonNull(rawValue, "rawValue");
-    this.adjustedValue = Objects.requireNonNull(adjustedValue, "adjustedValue");
-    this.effectiveWeight = Objects.requireNonNull(effectiveWeight, "effectiveWeight");
-    this.sourceHash = SettlementText.requireSha256(sourceHash, "sourceHash");
-    this.certificationStatus = Objects.requireNonNull(certificationStatus, "certificationStatus");
-    if (certificationStatus != TerminationPriceSampleStatusV1.CERTIFIED) {
-      throw new IllegalArgumentException("termination-price samples must be certified");
-    }
+    this(
+        validate(
+            snapshotId,
+            gameDay,
+            rawValue,
+            adjustedValue,
+            effectiveWeight,
+            sourceHash,
+            certificationStatus));
+  }
+
+  private TerminationPriceSampleV1(SxbContractClosurePriceSampleDataV1T projected) {
+    this.snapshotId = Objects.requireNonNull(projected.getSnapshotId(), "snapshotId");
+    this.gameDay = projected.getGameDay();
+    this.rawValue = Price.ofRaw(projected.getRawValueRaw());
+    this.adjustedValue = Price.ofRaw(projected.getAdjustedValueRaw());
+    this.effectiveWeight = RatePpm.ofPpm(projected.getEffectiveWeightPpm());
+    this.sourceHash = Objects.requireNonNull(projected.getSourceHash(), "sourceHash");
+    this.certificationStatus =
+        TerminationPriceSampleStatusV1.valueOf(
+            Objects.requireNonNull(projected.getCertificationStatus(), "certificationStatus"));
+  }
+
+  static TerminationPriceSampleV1 fromRustProjected(
+      SxbContractClosurePriceSampleDataV1T projected) {
+    return new TerminationPriceSampleV1(Objects.requireNonNull(projected, "projected"));
   }
 
   /**
@@ -145,5 +157,25 @@ public final class TerminationPriceSampleV1 {
         effectiveWeight,
         sourceHash,
         certificationStatus);
+  }
+
+  private static SxbContractClosurePriceSampleDataV1T validate(
+      String snapshotId,
+      long gameDay,
+      Price rawValue,
+      Price adjustedValue,
+      RatePpm effectiveWeight,
+      String sourceHash,
+      TerminationPriceSampleStatusV1 certificationStatus) {
+    SxbContractClosurePriceSampleDataV1T request = new SxbContractClosurePriceSampleDataV1T();
+    request.setSnapshotId(Objects.requireNonNull(snapshotId, "snapshotId"));
+    request.setGameDay(gameDay);
+    request.setRawValueRaw(Objects.requireNonNull(rawValue, "rawValue").raw());
+    request.setAdjustedValueRaw(Objects.requireNonNull(adjustedValue, "adjustedValue").raw());
+    request.setEffectiveWeightPpm(Objects.requireNonNull(effectiveWeight, "effectiveWeight").ppm());
+    request.setSourceHash(Objects.requireNonNull(sourceHash, "sourceHash"));
+    request.setCertificationStatus(
+        Objects.requireNonNull(certificationStatus, "certificationStatus").name());
+    return SettlementContractProtocolV1.priceSample(request);
   }
 }

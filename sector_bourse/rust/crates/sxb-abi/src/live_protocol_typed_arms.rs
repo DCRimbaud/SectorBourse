@@ -1067,6 +1067,18 @@ pub(crate) fn dispatch_typed_arms(
                 high_result: OperationResultHighT::SxbOp153ProjectCompanyNewsArchiveResultV1(Box::new(result)),
             })
         }
+        (156, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp156ProjectContractClosureRequestV1(request)) => {
+            let (status, diagnostic_code, diagnostic, result) = super::super::contract_closure::invoke_op_156(handle_id, &request).map_err(super::LiveDispatchFailure::request)?;
+            Ok(super::TypedSuccess {
+                status,
+                diagnostic_code,
+                diagnostic,
+                handle_id: None,
+                observation: None,
+                result: OperationResultLowT::NONE,
+                high_result: OperationResultHighT::SxbOp156ProjectContractClosureResultV1(Box::new(result)),
+            })
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

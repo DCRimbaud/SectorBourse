@@ -65,6 +65,8 @@ mod company_rekey;
 mod company_valuation;
 #[path = "live_runtime_conflict_adaptation.rs"]
 mod conflict_adaptation;
+#[path = "live_runtime_contract_closure.rs"]
+mod contract_closure;
 #[path = "live_runtime_credit_amount_format.rs"]
 mod credit_amount_format;
 #[path = "live_runtime_day_end.rs"]

@@ -1523,6 +1523,34 @@ mod _wire_generated_bindings {
         })
     }
 
+    pub(crate) fn decode_op_154_request(
+        source: &wire::SxbOp154Reserved154RequestV1T,
+    ) -> Result<EmptyTypedRequest, String> {
+        Ok(EmptyTypedRequest {
+        })
+    }
+
+    pub(crate) fn encode_op_154_result(
+        source: EmptyTypedResult,
+    ) -> Result<wire::SxbOp154Reserved154ResultV1T, String> {
+        let mut output = wire::SxbOp154Reserved154ResultV1T::default();
+        Ok(output)
+    }
+
+    pub(crate) fn decode_op_155_request(
+        source: &wire::SxbOp155Reserved155RequestV1T,
+    ) -> Result<EmptyTypedRequest, String> {
+        Ok(EmptyTypedRequest {
+        })
+    }
+
+    pub(crate) fn encode_op_155_result(
+        source: EmptyTypedResult,
+    ) -> Result<wire::SxbOp155Reserved155ResultV1T, String> {
+        let mut output = wire::SxbOp155Reserved155ResultV1T::default();
+        Ok(output)
+    }
+
     pub(crate) fn invoke_op_000_live(
         handle_id: u64,
         request: &wire::SxbOp000InitializeRequestV1T,

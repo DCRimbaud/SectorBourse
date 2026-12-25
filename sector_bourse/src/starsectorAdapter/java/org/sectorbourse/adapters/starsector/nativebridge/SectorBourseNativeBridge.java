@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveTransportV1;
+import org.sectorbourse.contracts.ledger.ContractClosureTransportV1;
 import org.sectorbourse.contracts.wallet.WalletObservationTransportV1;
 import org.sectorbourse.diagnostics.DiagnosticCommandV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapTransportV1;
@@ -130,6 +131,13 @@ public final class SectorBourseNativeBridge {
                 request,
                 LiveRuntimeOperationContextV1.Origin.OBSERVER,
                 "company-news-archive"));
+    ContractClosureTransportV1.bind(
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                sxb.protocol.LiveOperation.PROJECT_CONTRACT_CLOSURE,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "contract-closure"));
   }
 
   private SectorBourseNativeBridge() {}
