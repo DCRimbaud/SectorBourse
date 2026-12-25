@@ -922,18 +922,68 @@ tasks.register('verifySaveProbeApiInput') {
   }
 }
 
-def cargoBin = new File(System.getProperty('user.home'), '.cargo/bin')
-def vsDevCmd = new File(
-  'C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/Tools/VsDevCmd.bat'
-)
+def cargoHome = System.getenv('CARGO_HOME') ?: new File(System.getProperty('user.home'), '.cargo').absolutePath
+def cargoBin = new File(cargoHome, 'bin')
+def resolveVsDevCmd = {
+  String configured = System.getenv('VSDEVCMD')
+  if (configured != null && !configured.trim().isEmpty()) {
+    File candidate = new File(configured)
+    if (candidate.isFile()) {
+      return candidate
+    }
+  }
+  List<String> candidates = [
+    'C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/Tools/VsDevCmd.bat',
+    'C:/Program Files/Microsoft Visual Studio/2022/Enterprise/Common7/Tools/VsDevCmd.bat',
+    'C:/Program Files/Microsoft Visual Studio/2022/Professional/Common7/Tools/VsDevCmd.bat',
+    'C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/Tools/VsDevCmd.bat'
+  ]
+  for (String candidatePath : candidates) {
+    File candidate = new File(candidatePath)
+    if (candidate.isFile()) {
+      return candidate
+    }
+  }
+  File vswhere = new File(
+    'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe'
+  )
+  if (vswhere.isFile()) {
+    try {
+      Process process = new ProcessBuilder(
+        vswhere.absolutePath,
+        '-latest',
+        '-products', '*',
+        '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+        '-property', 'installationPath'
+      ).redirectErrorStream(true).start()
+      String output = process.inputStream.getText('UTF-8').trim()
+      int exitCode = process.waitFor()
+      if (exitCode == 0 && !output.isEmpty()) {
+        String installation = output.readLines().find { !it.trim().isEmpty() }
+        if (installation != null) {
+          File candidate = new File(installation.trim(), 'Common7/Tools/VsDevCmd.bat')
+          if (candidate.isFile()) {
+            return candidate
+          }
+        }
+      }
+    } catch (Exception ignored) {
+      // Fall through to the explicit missing-toolchain diagnostic below.
+    }
+  }
+  return null
+}
+def vsDevCmd = resolveVsDevCmd()
+def vsDevCmdPath = vsDevCmd == null ? '<missing VsDevCmd.bat>' : vsDevCmd.absolutePath
 def cargoCommand = { String arguments ->
-  "\"${vsDevCmd}\" -arch=x64 >nul && " +
+  "\"${vsDevCmdPath}\" -arch=x64 >nul && " +
     "set \"PATH=${cargoBin};%PATH%\" && cargo ${arguments}"
 }
 def requireRustToolchain = {
-  if (!new File(cargoBin, 'cargo.exe').isFile() || !vsDevCmd.isFile()) {
+  if (!new File(cargoBin, 'cargo.exe').isFile() || vsDevCmd == null || !vsDevCmd.isFile()) {
     throw new GradleException(
-      "Rust gate requires cargo.exe in ${cargoBin} and MSVC at ${vsDevCmd}"
+      "Rust gate requires cargo.exe in ${cargoBin} and Visual Studio C++ tools; " +
+        "set VSDEVCMD or install Visual Studio Build Tools (resolved: ${vsDevCmdPath})"
     )
   }
 }
