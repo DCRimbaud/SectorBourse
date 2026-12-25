@@ -106,6 +106,22 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'migrate-rust' 'WP1' 'Domain, application, module, accounting, risk, market, or diagnostic business logic belongs in the Rust single authority.'
         }
         if ($Package -match '^org\.sectorbourse\.contracts(\.|$)') {
+            if ($Package -eq 'org.sectorbourse.contracts.wallet') {
+                $walletHostBoundary = @(
+                    'GameWalletObservation',
+                    'WalletCreditLimitPolicyV1',
+                    'WalletFloatConversion',
+                    'WalletFloatConverter',
+                    'WalletObservationProtocolV1',
+                    'WalletObservationTransportV1',
+                    'WalletRecoverySnapshotV1',
+                    'WalletRecoveryStatusV1',
+                    'WalletSagaOutcome'
+                )
+                if ($walletHostBoundary -contains $ClassName) {
+                    return New-Decision 'host-required' 'WP1/WP4' 'Wallet binary32 conversion, HALF_UP scaling, observation classification, canonical hashing, credit-limit policy, and recovery decisions live in Rust ABI125/127/128/152; the remaining Java classes are immutable DTO, enum, protocol transport, or host-port boundaries only.'
+                }
+            }
             return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten contract contains validation, canonical hashing, state semantics, or protocol fields that move to Rust and generated IDL types.'
         }
         if ($Package -match '^org\.sectorbourse\.uireadmodel(\.|$)') {

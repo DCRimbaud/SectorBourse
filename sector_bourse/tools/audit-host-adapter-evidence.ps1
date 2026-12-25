@@ -230,6 +230,11 @@ $profiles = [ordered]@{
         lifecycle = 'Campaign-scoped host wallet adapter with an in-memory action-id guard; saga persistence and accounting remain outside this host wrapper.'
         failureSemantics = 'Thread/account/quantum/limit/action conflict or post-write mismatch fails closed and never retries an unknown wallet mutation.'
     }
+    'wallet-recovery-contract' = [ordered]@{
+        threadModel = 'Campaign owner thread constructs immutable recovery/result DTOs; WalletHostPortV1 is invoked synchronously by the Rust-governed wallet flow.'
+        lifecycle = 'Pure immutable DTO, enum, and host-port interface; retains no journal, intent store, retry loop, or wallet authority state.'
+        failureSemantics = 'Unknown or conflicting host results map to explicit fail-closed outcomes; Rust owns admission, commit, recovery, and amount decisions.'
+    }
     'bootstrap-retry-script' = [ordered]@{
         threadModel = 'Campaign main thread EveryFrameScript using monotonic real time for finite retry pacing.'
         lifecycle = 'Transient script ends on first success, exception, or 120 attempts; it does not enter a save or retain game objects.'
@@ -382,6 +387,15 @@ $profileByClass = @{
     'StarsectorCampaignStartSettings' = 'rust-projection-adapter'
     'StarsectorWalletCreditLimitPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorWalletCreditLimitSettings' = 'rust-projection-adapter'
+    'GameWalletObservation' = 'wallet-observation'
+    'WalletCreditLimitPolicyV1' = 'rust-projection-adapter'
+    'WalletFloatConversion' = 'wallet-observation'
+    'WalletFloatConverter' = 'wallet-observation'
+    'WalletObservationProtocolV1' = 'rust-port-delegation'
+    'WalletObservationTransportV1' = 'rust-port-delegation'
+    'WalletRecoverySnapshotV1' = 'wallet-recovery-contract'
+    'WalletRecoveryStatusV1' = 'wallet-recovery-contract'
+    'WalletSagaOutcome' = 'wallet-recovery-contract'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
     'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
     'LiveRuntimeOperationContextV1' = 'operation-context-transport'
