@@ -1,7 +1,4 @@
-// 停止后终止现金结算的不可变已提交许可，是结算预算、费率、执行代次与到期 tick 的唯一权威。
-// 构造时校验标识长度、SHA-256 哈希格式、版本为正、日期与代次非负、collectionEndGameDay 不早于 gameDay、金额非负。
-// quoteHash 在构造时由 SettlementHashV1 重算，任何字段被篡改都会导致哈希不一致。
-// 调用方不得从原始预算值自行构造结算命令，必须以本对象为准。
+// 停止后终止现金结算的只读许可 DTO；字段校验、quoteHash 与可用时点判断由 Rust ABI156 单源负责。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -9,6 +6,7 @@ import java.util.Objects;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbContractClosureLiquidityQuoteRequestV1T;
 
 /**
  * 用于停止后终止现金结算的不可变已提交许可。
@@ -132,60 +130,87 @@ public final class TerminationLiquidityQuoteV1 {
       TerminationLiquidityQuoteStatusV1 status,
       String reasonCode) {
     this.quoteSchemaVersion = QUOTE_SCHEMA_VERSION;
-    this.quoteId = SettlementText.requireIdentifier(quoteId, "quoteId", 160);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    this.planId = SettlementText.requireIdentifier(planId, "planId", 160);
-    this.planHash = SettlementText.requireSha256(planHash, "planHash");
-    this.accountId = SettlementText.requireIdentifier(accountId, "accountId", 64);
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.terminationEventId =
-        SettlementText.requireIdentifier(terminationEventId, "terminationEventId", 160);
-    this.terminationEventHash =
-        SettlementText.requireSha256(terminationEventHash, "terminationEventHash");
-    this.terminationPriceRecordId =
-        SettlementText.requireIdentifier(terminationPriceRecordId, "terminationPriceRecordId", 160);
-    this.recordSeriesId = SettlementText.requireIdentifier(recordSeriesId, "recordSeriesId", 160);
-    if (recordVersion <= 0
-        || gameDay < 0L
-        || collectionEndGameDay < gameDay
-        || recordStateGeneration < 0L
-        || settlementGameDay < 0L
-        || stateGeneration < 0L
-        || expiresAtTick < 0L
-        || feePolicyVersion <= 0
-        || budgetPolicyVersion <= 0
-        || liquidityPolicyVersion <= 0) {
-      throw new IllegalArgumentException(
-          "termination quote versions, days, or boundaries are invalid");
-    }
+    SxbContractClosureLiquidityQuoteRequestV1T request =
+        new SxbContractClosureLiquidityQuoteRequestV1T();
+    request.setQuoteId(Objects.requireNonNull(quoteId, "quoteId"));
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setPlanId(Objects.requireNonNull(planId, "planId"));
+    request.setPlanHash(Objects.requireNonNull(planHash, "planHash"));
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    request.setTerminationEventId(Objects.requireNonNull(terminationEventId, "terminationEventId"));
+    request.setTerminationEventHash(
+        Objects.requireNonNull(terminationEventHash, "terminationEventHash"));
+    request.setTerminationPriceRecordId(
+        Objects.requireNonNull(terminationPriceRecordId, "terminationPriceRecordId"));
+    request.setRecordSeriesId(Objects.requireNonNull(recordSeriesId, "recordSeriesId"));
+    request.setRecordVersion(recordVersion);
+    request.setRecordHash(Objects.requireNonNull(recordHash, "recordHash"));
+    request.setGameDay(gameDay);
+    request.setCollectionEndGameDay(collectionEndGameDay);
+    request.setSampleWindowHash(Objects.requireNonNull(sampleWindowHash, "sampleWindowHash"));
+    request.setRecordStateGeneration(recordStateGeneration);
+    request.setSettlementGameDay(settlementGameDay);
+    request.setStateGeneration(stateGeneration);
+    request.setMarketEvidenceHash(Objects.requireNonNull(marketEvidenceHash, "marketEvidenceHash"));
+    request.setNotionalBudgetMinorUnits(
+        Objects.requireNonNull(notionalBudget, "notionalBudget").minorUnits());
+    request.setRemainingDailyNotionalMinorUnits(
+        Objects.requireNonNull(remainingDailyNotional, "remainingDailyNotional").minorUnits());
+    request.setFeePolicyHash(Objects.requireNonNull(feePolicyHash, "feePolicyHash"));
+    request.setFeePolicyVersion(feePolicyVersion);
+    request.setSettlementFeeRatePpm(
+        Objects.requireNonNull(settlementFeeRate, "settlementFeeRate").ppm());
+    request.setFixedFeeMinorUnits(Objects.requireNonNull(fixedFee, "fixedFee").minorUnits());
+    request.setExplicitTerminationHaircutMinorUnits(
+        Objects.requireNonNull(explicitTerminationHaircut, "explicitTerminationHaircut")
+            .minorUnits());
+    request.setSettlementMode(Objects.requireNonNull(settlementMode, "settlementMode").name());
+    request.setBudgetPolicyVersion(budgetPolicyVersion);
+    request.setBudgetPolicyHash(Objects.requireNonNull(budgetPolicyHash, "budgetPolicyHash"));
+    request.setLiquidityPolicyVersion(liquidityPolicyVersion);
+    request.setLiquidityPolicyHash(
+        Objects.requireNonNull(liquidityPolicyHash, "liquidityPolicyHash"));
+    request.setExpiresAtTick(expiresAtTick);
+    request.setStatus(Objects.requireNonNull(status, "status").name());
+    request.setReasonCode(Objects.requireNonNull(reasonCode, "reasonCode"));
+    String projectedHash = SettlementContractProtocolV1.liquidityQuoteHash(request);
+
+    this.quoteId = quoteId;
+    this.idempotencyKey = idempotencyKey;
+    this.planId = planId;
+    this.planHash = planHash;
+    this.accountId = accountId;
+    this.instrumentId = instrumentId;
+    this.terminationEventId = terminationEventId;
+    this.terminationEventHash = terminationEventHash;
+    this.terminationPriceRecordId = terminationPriceRecordId;
+    this.recordSeriesId = recordSeriesId;
     this.recordVersion = recordVersion;
-    this.recordHash = SettlementText.requireSha256(recordHash, "recordHash");
+    this.recordHash = recordHash;
     this.gameDay = gameDay;
     this.collectionEndGameDay = collectionEndGameDay;
-    this.sampleWindowHash = SettlementText.requireSha256(sampleWindowHash, "sampleWindowHash");
+    this.sampleWindowHash = sampleWindowHash;
     this.recordStateGeneration = recordStateGeneration;
     this.settlementGameDay = settlementGameDay;
     this.stateGeneration = stateGeneration;
-    this.marketEvidenceHash =
-        SettlementText.requireSha256(marketEvidenceHash, "marketEvidenceHash");
-    this.notionalBudget = nonNegative(notionalBudget, "notionalBudget");
-    this.remainingDailyNotional = nonNegative(remainingDailyNotional, "remainingDailyNotional");
-    this.feePolicyHash = SettlementText.requireSha256(feePolicyHash, "feePolicyHash");
+    this.marketEvidenceHash = marketEvidenceHash;
+    this.notionalBudget = notionalBudget;
+    this.remainingDailyNotional = remainingDailyNotional;
+    this.feePolicyHash = feePolicyHash;
     this.feePolicyVersion = feePolicyVersion;
-    this.settlementFeeRate = Objects.requireNonNull(settlementFeeRate, "settlementFeeRate");
-    this.fixedFee = nonNegative(fixedFee, "fixedFee");
-    this.explicitTerminationHaircut =
-        Objects.requireNonNull(explicitTerminationHaircut, "explicitTerminationHaircut");
-    this.settlementMode = Objects.requireNonNull(settlementMode, "settlementMode");
+    this.settlementFeeRate = settlementFeeRate;
+    this.fixedFee = fixedFee;
+    this.explicitTerminationHaircut = explicitTerminationHaircut;
+    this.settlementMode = settlementMode;
     this.budgetPolicyVersion = budgetPolicyVersion;
-    this.budgetPolicyHash = SettlementText.requireSha256(budgetPolicyHash, "budgetPolicyHash");
+    this.budgetPolicyHash = budgetPolicyHash;
     this.liquidityPolicyVersion = liquidityPolicyVersion;
-    this.liquidityPolicyHash =
-        SettlementText.requireSha256(liquidityPolicyHash, "liquidityPolicyHash");
+    this.liquidityPolicyHash = liquidityPolicyHash;
     this.expiresAtTick = expiresAtTick;
-    this.status = Objects.requireNonNull(status, "status");
-    this.reasonCode = SettlementText.requireIdentifier(reasonCode, "reasonCode", 64);
-    this.quoteHash = SettlementHashV1.recomputeLiquidityQuoteHash(this);
+    this.status = status;
+    this.reasonCode = reasonCode;
+    this.quoteHash = Objects.requireNonNull(projectedHash, "quoteHash");
   }
 
   /**
@@ -519,7 +544,7 @@ public final class TerminationLiquidityQuoteV1 {
    * @return 当报价已认证且未过期时为 {@code true}
    */
   public boolean usableAt(long tick) {
-    return status == TerminationLiquidityQuoteStatusV1.CERTIFIED && tick <= expiresAtTick;
+    return SettlementContractProtocolV1.quoteUsable(status, expiresAtTick, tick);
   }
 
   @Override
@@ -532,13 +557,5 @@ public final class TerminationLiquidityQuoteV1 {
   @Override
   public int hashCode() {
     return quoteHash.hashCode();
-  }
-
-  private static Money nonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 }

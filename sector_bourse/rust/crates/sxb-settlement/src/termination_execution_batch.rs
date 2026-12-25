@@ -111,7 +111,8 @@ impl TerminationBatchQuoteRefV1 {
         })
     }
 
-    pub(crate) fn from_quote(quote: &TerminationLiquidityQuoteV1) -> Result<Self, SettlementError> {
+    /// 从已认证流动性报价构造窄化批次报价引用。
+    pub fn from_quote(quote: &TerminationLiquidityQuoteV1) -> Result<Self, SettlementError> {
         if quote.status() != TerminationLiquidityQuoteStatusV1::Certified {
             return Err(SettlementError::new(
                 "execution batch requires a certified quote",
@@ -515,34 +516,163 @@ impl TerminationExecutionBatchV1 {
         &self.batch_hash
     }
 
-    pub(crate) fn recompute_hash_for_validation(&self) -> Result<String, SettlementError> {
+    /// 重新计算规范批次哈希。
+    pub fn recompute_hash(&self) -> Result<String, SettlementError> {
         self.compute_hash()
     }
 
-    fn compute_hash(&self) -> Result<String, SettlementError> {
-        let mut writer = writer("TERMINATION_EXECUTION_BATCH_V1")?;
-        text(&mut writer, &self.batch_id)?;
-        text(&mut writer, self.plan.plan_id())?;
-        text(&mut writer, self.plan.plan_hash())?;
-        text(&mut writer, self.quote.quote_id())?;
-        text(&mut writer, self.quote.quote_hash())?;
-        text(&mut writer, &self.account_id)?;
-        text(&mut writer, &self.batch_sequence.to_string())?;
-        text(&mut writer, &self.settlement_game_day.to_string())?;
-        text(&mut writer, &self.state_generation.to_string())?;
-        text(&mut writer, &self.market_evidence_hash)?;
-        text(&mut writer, &self.termination_batch_identity_hash)?;
-        text(&mut writer, &self.batch_quantity.units().to_string())?;
-        text(&mut writer, &self.batch_notional.minor_units().to_string())?;
-        text(&mut writer, &self.reference_price.raw().to_string())?;
-        text(&mut writer, &self.cashflow_version.to_string())?;
-        text(&mut writer, &self.cashflow_payload_hash)?;
-        text(&mut writer, &self.settlement_cashflow_id)?;
-        text(&mut writer, &self.ledger_transaction_id)?;
-        text(&mut writer, &self.idempotency_key)?;
-        text(&mut writer, self.status.persisted_name())?;
-        Ok(writer.finish_hex())
+    /// 从已持久化字段重新计算批次哈希，并在计算前校验标识和数量范围。
+    #[allow(clippy::too_many_arguments)]
+    pub fn recompute_hash_from_fields(
+        batch_id: String,
+        plan_id: String,
+        plan_hash: String,
+        quote_id: String,
+        quote_hash: String,
+        account_id: String,
+        batch_sequence: u32,
+        settlement_game_day: u64,
+        state_generation: u64,
+        market_evidence_hash: String,
+        termination_batch_identity_hash: String,
+        batch_quantity_units: i64,
+        batch_notional_minor_units: i64,
+        reference_price_raw: i64,
+        cashflow_version: u32,
+        cashflow_payload_hash: String,
+        settlement_cashflow_id: String,
+        ledger_transaction_id: String,
+        idempotency_key: String,
+        status: TerminationExecutionBatchStatusV1,
+    ) -> Result<String, SettlementError> {
+        if batch_sequence == 0
+            || batch_sequence > i32::MAX as u32
+            || settlement_game_day > i64::MAX as u64
+            || state_generation > i64::MAX as u64
+            || cashflow_version == 0
+            || cashflow_version > i32::MAX as u32
+            || batch_quantity_units <= 0
+            || batch_notional_minor_units <= 0
+            || reference_price_raw <= 0
+            || batch_quantity_units.checked_mul(reference_price_raw)
+                != Some(batch_notional_minor_units)
+        {
+            return Err(SettlementError::new(
+                "execution batch hash fields are outside their valid ranges",
+            ));
+        }
+        let batch_id = require_identifier(batch_id, "batch_id", 160)?;
+        let plan_id = require_identifier(plan_id, "plan_id", 160)?;
+        let plan_hash = require_hash(plan_hash, "plan_hash")?;
+        let quote_id = require_identifier(quote_id, "quote_id", 160)?;
+        let quote_hash = require_hash(quote_hash, "quote_hash")?;
+        let account_id = require_identifier(account_id, "account_id", 64)?;
+        let market_evidence_hash = require_hash(market_evidence_hash, "market_evidence_hash")?;
+        let termination_batch_identity_hash = require_hash(
+            termination_batch_identity_hash,
+            "termination_batch_identity_hash",
+        )?;
+        let cashflow_payload_hash = require_hash(cashflow_payload_hash, "cashflow_payload_hash")?;
+        let settlement_cashflow_id =
+            require_identifier(settlement_cashflow_id, "settlement_cashflow_id", 160)?;
+        let ledger_transaction_id =
+            require_identifier(ledger_transaction_id, "ledger_transaction_id", 128)?;
+        let idempotency_key = require_identifier(idempotency_key, "idempotency_key", 256)?;
+        batch_hash_from_parts(
+            &batch_id,
+            &plan_id,
+            &plan_hash,
+            &quote_id,
+            &quote_hash,
+            &account_id,
+            batch_sequence,
+            settlement_game_day,
+            state_generation,
+            &market_evidence_hash,
+            &termination_batch_identity_hash,
+            batch_quantity_units,
+            batch_notional_minor_units,
+            reference_price_raw,
+            cashflow_version,
+            &cashflow_payload_hash,
+            &settlement_cashflow_id,
+            &ledger_transaction_id,
+            &idempotency_key,
+            status,
+        )
     }
+
+    fn compute_hash(&self) -> Result<String, SettlementError> {
+        batch_hash_from_parts(
+            &self.batch_id,
+            self.plan.plan_id(),
+            self.plan.plan_hash(),
+            self.quote.quote_id(),
+            self.quote.quote_hash(),
+            &self.account_id,
+            self.batch_sequence,
+            self.settlement_game_day,
+            self.state_generation,
+            &self.market_evidence_hash,
+            &self.termination_batch_identity_hash,
+            self.batch_quantity.units(),
+            self.batch_notional.minor_units(),
+            self.reference_price.raw(),
+            self.cashflow_version,
+            &self.cashflow_payload_hash,
+            &self.settlement_cashflow_id,
+            &self.ledger_transaction_id,
+            &self.idempotency_key,
+            self.status,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn batch_hash_from_parts(
+    batch_id: &str,
+    plan_id: &str,
+    plan_hash: &str,
+    quote_id: &str,
+    quote_hash: &str,
+    account_id: &str,
+    batch_sequence: u32,
+    settlement_game_day: u64,
+    state_generation: u64,
+    market_evidence_hash: &str,
+    termination_batch_identity_hash: &str,
+    batch_quantity_units: i64,
+    batch_notional_minor_units: i64,
+    reference_price_raw: i64,
+    cashflow_version: u32,
+    cashflow_payload_hash: &str,
+    settlement_cashflow_id: &str,
+    ledger_transaction_id: &str,
+    idempotency_key: &str,
+    status: TerminationExecutionBatchStatusV1,
+) -> Result<String, SettlementError> {
+    let mut writer = writer("TERMINATION_EXECUTION_BATCH_V1")?;
+    text(&mut writer, batch_id)?;
+    text(&mut writer, plan_id)?;
+    text(&mut writer, plan_hash)?;
+    text(&mut writer, quote_id)?;
+    text(&mut writer, quote_hash)?;
+    text(&mut writer, account_id)?;
+    text(&mut writer, &batch_sequence.to_string())?;
+    text(&mut writer, &settlement_game_day.to_string())?;
+    text(&mut writer, &state_generation.to_string())?;
+    text(&mut writer, market_evidence_hash)?;
+    text(&mut writer, termination_batch_identity_hash)?;
+    text(&mut writer, &batch_quantity_units.to_string())?;
+    text(&mut writer, &batch_notional_minor_units.to_string())?;
+    text(&mut writer, &reference_price_raw.to_string())?;
+    text(&mut writer, &cashflow_version.to_string())?;
+    text(&mut writer, cashflow_payload_hash)?;
+    text(&mut writer, settlement_cashflow_id)?;
+    text(&mut writer, ledger_transaction_id)?;
+    text(&mut writer, idempotency_key)?;
+    text(&mut writer, status.persisted_name())?;
+    Ok(writer.finish_hex())
 }
 
 fn writer(domain: &str) -> Result<CanonicalWriter, SettlementError> {

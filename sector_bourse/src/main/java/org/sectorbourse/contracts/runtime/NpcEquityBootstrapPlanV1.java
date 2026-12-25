@@ -1,8 +1,7 @@
 /*
  * 职责：保存 Rust 已排序、去重并计算哈希的 NPC 股票 bootstrap 计划和单条选择。
- * 边界：Java 只做不可变 DTO 映射；不再排序、不检查跨条重复、不计算选择或计划哈希。
- * 失败语义：缺失字段、非法股数或非规范 SHA-256 文本在协议重建时拒绝。
- * 最近修改：2026-12-21。
+ * 边界：Java 仅做不可变 DTO 映射，不排序、不校验跨条重复，也不计算选择或计划哈希。
+ * 失败语义：字段格式、股数与 SHA-256 规范文本由消费该对象的 Rust 协议重建和投影校验。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -27,7 +26,7 @@ public final class NpcEquityBootstrapPlanV1 {
       copied.add(Objects.requireNonNull(selection, "selection"));
     }
     this.selections = Collections.unmodifiableList(copied);
-    this.planHash = requireSha256(planHash, "planHash");
+    this.planHash = Objects.requireNonNull(planHash, "planHash");
   }
 
   /** 返回 Rust 顺序的选择列表。 */
@@ -79,9 +78,10 @@ public final class NpcEquityBootstrapPlanV1 {
       this.sharesOutstandingUnits = sharesOutstandingUnits;
       this.liquidityPolicy = Objects.requireNonNull(liquidityPolicy, "liquidityPolicy");
       this.fundamentalPriceAvailable = fundamentalPriceAvailable;
-      this.companyEvidenceHash = requireSha256(companyEvidenceHash, "companyEvidenceHash");
-      this.valuationEvidenceHash = requireSha256(valuationEvidenceHash, "valuationEvidenceHash");
-      this.selectionHash = requireSha256(selectionHash, "selectionHash");
+      this.companyEvidenceHash = Objects.requireNonNull(companyEvidenceHash, "companyEvidenceHash");
+      this.valuationEvidenceHash =
+          Objects.requireNonNull(valuationEvidenceHash, "valuationEvidenceHash");
+      this.selectionHash = Objects.requireNonNull(selectionHash, "selectionHash");
     }
 
     /** 返回公司到工具的链接。 */
@@ -133,13 +133,5 @@ public final class NpcEquityBootstrapPlanV1 {
     public String selectionHash() {
       return selectionHash;
     }
-  }
-
-  private static String requireSha256(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (!value.matches("[0-9a-f]{64}")) {
-      throw new IllegalArgumentException(field + " must be a lower-case SHA-256 hash");
-    }
-    return value;
   }
 }

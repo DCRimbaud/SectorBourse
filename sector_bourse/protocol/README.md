@@ -11,7 +11,8 @@ Java 类型；生产命令、只读模型、握手和大载荷分片不再经过
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
 - 操作族：`LiveOperation` 0–157 共 158 个操作，其中 154 为市场订单风险投影，155 为公司/经济/
-  股权/持久化域契约收口，156 为预留位，157 为合并设置 JSON 规范化；`OperationRequestLow/High` 与
+  股权/持久化域契约收口，156 为 runtime/settlement/ledger 三域契约收口，157 为合并设置 JSON
+  规范化；`OperationRequestLow/High` 与
   `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
 外层帧头固定为 16 字节小端格式：
@@ -72,8 +73,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 158 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 99 个 wire
-   binding 文件，当前覆盖 782 个可达记录。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 100 个 wire
+   binding 文件，当前覆盖 831 个可达记录。
 
 生成物：
 
@@ -101,7 +102,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
 class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
-源文件、2,329 个生成源和 1 个协议自检类，release 8/17 各编译两套 class。
+源文件、2,429 个生成源和 1 个协议自检类，release 8/17 各生成 3,678 个 class。
 
 ## 生产接线
 
@@ -144,10 +145,11 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
   默认投影政策）；ABI102/122/138 同步返回 Rust 派生的 complete、marketIds、
   sourceClassificationHashes、definitionHash、stateHash/observationHash 与 eligibility 证据，
   Java 只保留不可变 DTO、生成类型映射、协议传输与窄 host 端口。
+- ABI156 无状态聚合投影运行时、结算与账本契约的校验、顺序、金额算术和规范哈希；Java 只保留
+  不可变 DTO、生成类型映射、协议传输和宿主窄端口，不保留第二套公式或验证状态机。
 - ABI157 无状态规范化宿主合并设置 JSON，由 Rust 严格解析重复键、转义、嵌套深度与数值格式，
   输出 typed 玩家设置树、campaign-start 严格校验结果和钱包扩展开关；Java 仅映射生成 DTO 并
-  向 ABI129/ABI130 传递，不再保留手写 JSON 解析或字段提取规则。156 作为预留操作号保持生成
-  绑定的连续标签空间。
+  向 ABI129/ABI130 传递，不再保留手写 JSON 解析或字段提取规则。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -165,8 +167,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；99 个 wire binding 文件、782 个可达记录、158 个操作绑定。
-- 协议指纹：`13ad7572d89ff66ace1ac080bcf2df57897db5617f2192db5df2c5148246a7ca`。
+- `flatc 26.12.11`；100 个 wire binding 文件、831 个可达记录、158 个操作绑定。
+- 协议指纹：`761759266fd2bad43c8c73b394995d0d85679ce703eff90eb01187190320a806`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

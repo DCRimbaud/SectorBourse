@@ -438,6 +438,11 @@ impl TerminationReferencePricePolicyV1 {
         &self.policy_hash
     }
 
+    /// 重新计算完整定价策略的规范哈希。
+    pub fn recompute_hash(&self) -> Result<String, SettlementError> {
+        self.compute_hash()
+    }
+
     fn compute_hash(&self) -> Result<String, SettlementError> {
         let mut writer = writer(POLICY_HASH_DOMAIN)?;
         text(&mut writer, "1")?;
@@ -839,6 +844,49 @@ pub(crate) fn sample_window_hash(
         &super::TERMINATION_PRICE_RECORD_ENCODING_VERSION.to_string(),
     )?;
     Ok(writer.finish_hex())
+}
+
+/// 重新计算已提交样本窗口的规范哈希。
+pub fn sample_window_hash_v1(
+    samples: &[TerminationPriceSampleV1],
+    collection_end_game_day: u64,
+    policy: &TerminationReferencePricePolicyV1,
+) -> Result<String, SettlementError> {
+    sample_window_hash(samples, collection_end_game_day, policy)
+}
+
+/// 校验标识文本并重新计算精确候选键。
+#[allow(clippy::too_many_arguments)]
+pub fn exact_candidate_key_v1(
+    record_series_id: &str,
+    collection_end_game_day: u64,
+    sample_window_hash: &str,
+    policy_hash: &str,
+    policy_version: u32,
+    algorithm_version: &str,
+) -> Result<String, SettlementError> {
+    if collection_end_game_day > i64::MAX as u64
+        || policy_version == 0
+        || policy_version > i32::MAX as u32
+    {
+        return Err(SettlementError::new(
+            "termination exact candidate day or policy version is invalid",
+        ));
+    }
+    let record_series_id =
+        require_identifier(record_series_id.to_owned(), "record_series_id", 160)?;
+    let sample_window_hash = require_hash(sample_window_hash.to_owned(), "sample_window_hash")?;
+    let policy_hash = require_hash(policy_hash.to_owned(), "policy_hash")?;
+    let algorithm_version =
+        require_identifier(algorithm_version.to_owned(), "algorithm_version", 64)?;
+    exact_candidate_key(
+        &record_series_id,
+        collection_end_game_day,
+        &sample_window_hash,
+        &policy_hash,
+        policy_version,
+        &algorithm_version,
+    )
 }
 
 pub(crate) fn price_series_id(

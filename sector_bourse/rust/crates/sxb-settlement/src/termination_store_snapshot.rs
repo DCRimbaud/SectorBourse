@@ -524,7 +524,7 @@ fn validate_batches(
         let plan = required(plans, value.plan().plan_id(), "execution plan")?;
         let quote = required(quotes, value.quote_id(), "liquidity quote")?;
         if value.plan() != &plan.reference()?
-            || value.recompute_hash_for_validation()? != value.batch_hash()
+            || value.recompute_hash()? != value.batch_hash()
             || value.quote_hash() != quote.quote_hash()
             || value.account_id() != quote.account_id()
             || value.settlement_game_day() != quote.settlement_game_day()
@@ -575,7 +575,7 @@ fn validate_cashflows(
             || value.account_id() != quote.account_id()
             || value.settlement_game_day() != quote.settlement_game_day()
             || value.state_generation() != quote.state_generation()
-            || value.cashflow_payload_hash() != value.recompute_payload_hash_for_validation()?
+            || value.cashflow_payload_hash() != value.recompute_payload_hash()?
             || value.record_series_id() != record.record_series_id()
             || value.record_version() != record.record_version()
             || record.record_hash() != value.record_hash()

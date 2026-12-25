@@ -53,7 +53,8 @@ pub use market_day_open_quote::{
 pub use market_lane_state::{
     advance_all_snapshots_to_next_tick_v1, advance_snapshot_to_next_tick_v1,
     apply_fill_to_market_lane_v1, apply_next_day_open_v1, close_all_snapshots_to_day_end_v1,
-    close_day_v1, validate_market_lane_state_v1, MarketDayOpenBundleV1, MarketLaneErrorCodeV1,
+    close_day_v1, hash_market_day_open_bundle_lanes_v1, validate_market_lane_state_v1,
+    MarketDayOpenBundleLaneEvidenceV1, MarketDayOpenBundleV1, MarketLaneErrorCodeV1,
     MarketLaneErrorV1, MarketLaneSetV1,
 };
 pub use market_liquidity_bootstrap_math::{

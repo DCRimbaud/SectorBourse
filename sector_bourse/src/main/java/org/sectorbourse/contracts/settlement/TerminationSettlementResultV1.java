@@ -1,8 +1,4 @@
-// 纯现金终止结算批次的不可变结构化结果，状态为 APPLIED/REPLAYED/DEFERRED/REJECTED/CONFLICT/RECOVERY_REQUIRED。
-// 通过静态工厂构造：成功与重放必须同时携带批次、现金流和队列且无原因码；失败类必须无载荷且带原因码。
-// RECOVERY_REQUIRED 必须携带非空恢复证据，CONFLICT 固定为 IDEMPOTENCY_CONFLICT 原因码。
-// 私有构造器中 validatePayload 强制状态与载荷的一致性不变量，违反即抛 IllegalArgumentException。
-// 各载荷字段以 Optional 暴露，成功结果之外均为空值。
+// 纯现金终止结算批次的不可变结构化结果 DTO；状态载荷一致性与规范哈希由 Rust ABI156 校验和重算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -31,7 +27,6 @@ public final class TerminationSettlementResultV1 {
     this.queue = queue;
     this.reasonCode = reasonCode;
     this.recoveryEvidence = recoveryEvidence;
-    validatePayload();
   }
 
   /**
@@ -133,16 +128,13 @@ public final class TerminationSettlementResultV1 {
    * @throws IllegalArgumentException 如果证据为空
    */
   public static TerminationSettlementResultV1 recoveryRequired(String evidence) {
-    if (evidence == null || evidence.trim().isEmpty()) {
-      throw new IllegalArgumentException("recovery evidence must not be blank");
-    }
     return new TerminationSettlementResultV1(
         TerminationSettlementStatusV1.RECOVERY_REQUIRED,
         null,
         null,
         null,
         TerminationSettlementReasonCodeV1.RECOVERY_REQUIRED,
-        evidence);
+        Objects.requireNonNull(evidence, "evidence"));
   }
 
   /**
@@ -197,23 +189,5 @@ public final class TerminationSettlementResultV1 {
    */
   public Optional<String> recoveryEvidence() {
     return Optional.ofNullable(recoveryEvidence);
-  }
-
-  private void validatePayload() {
-    boolean success =
-        status == TerminationSettlementStatusV1.APPLIED
-            || status == TerminationSettlementStatusV1.REPLAYED;
-    if (success) {
-      if (batch == null || cashflow == null || queue == null || reasonCode != null) {
-        throw new IllegalArgumentException("successful settlement result payload is incomplete");
-      }
-      return;
-    }
-    if (batch != null || cashflow != null || queue != null || reasonCode == null) {
-      throw new IllegalArgumentException("failed settlement result payload is inconsistent");
-    }
-    if ((status == TerminationSettlementStatusV1.RECOVERY_REQUIRED) != (recoveryEvidence != null)) {
-      throw new IllegalArgumentException("settlement recovery evidence is inconsistent");
-    }
   }
 }

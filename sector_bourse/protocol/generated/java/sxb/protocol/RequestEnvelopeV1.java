@@ -728,9 +728,9 @@ public final class RequestEnvelopeV1 extends com.google.flatbuffers.Table {
         _oHighBodyValue = highBody(new sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1());
         _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1) _oHighBodyValue).unpack() : null);
         break;
-      case sxb.protocol.OperationRequestHigh.SxbOp156Reserved156RequestV1:
-        _oHighBodyValue = highBody(new sxb.protocol.SxbOp156Reserved156RequestV1());
-        _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp156Reserved156RequestV1) _oHighBodyValue).unpack() : null);
+      case sxb.protocol.OperationRequestHigh.SxbOp156ProjectContractClosureRequestV1:
+        _oHighBodyValue = highBody(new sxb.protocol.SxbOp156ProjectContractClosureRequestV1());
+        _oHighBody.setValue(_oHighBodyValue != null ? ((sxb.protocol.SxbOp156ProjectContractClosureRequestV1) _oHighBodyValue).unpack() : null);
         break;
       case sxb.protocol.OperationRequestHigh.SxbOp157NormalizeMergedSettingsJsonRequestV1:
         _oHighBodyValue = highBody(new sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1());

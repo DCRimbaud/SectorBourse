@@ -67,7 +67,7 @@ public class OperationRequestHighUnion {
   public sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1T asSxbOp153ProjectCompanyNewsArchiveRequestV1() { return (sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1T) value; }
   public sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T asSxbOp154ProjectMarketOrderRiskRequestV1() { return (sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T) value; }
   public sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T asSxbOp155ProjectCompanyEconomyEquityContractsRequestV1() { return (sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T) value; }
-  public sxb.protocol.SxbOp156Reserved156RequestV1T asSxbOp156Reserved156RequestV1() { return (sxb.protocol.SxbOp156Reserved156RequestV1T) value; }
+  public sxb.protocol.SxbOp156ProjectContractClosureRequestV1T asSxbOp156ProjectContractClosureRequestV1() { return (sxb.protocol.SxbOp156ProjectContractClosureRequestV1T) value; }
   public sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1T asSxbOp157NormalizeMergedSettingsJsonRequestV1() { return (sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationRequestHighUnion _o) {
@@ -118,7 +118,7 @@ public class OperationRequestHighUnion {
       case OperationRequestHigh.SxbOp153ProjectCompanyNewsArchiveRequestV1: return sxb.protocol.SxbOp153ProjectCompanyNewsArchiveRequestV1.pack(builder, _o.asSxbOp153ProjectCompanyNewsArchiveRequestV1());
       case OperationRequestHigh.SxbOp154ProjectMarketOrderRiskRequestV1: return sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1.pack(builder, _o.asSxbOp154ProjectMarketOrderRiskRequestV1());
       case OperationRequestHigh.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1: return sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1.pack(builder, _o.asSxbOp155ProjectCompanyEconomyEquityContractsRequestV1());
-      case OperationRequestHigh.SxbOp156Reserved156RequestV1: return sxb.protocol.SxbOp156Reserved156RequestV1.pack(builder, _o.asSxbOp156Reserved156RequestV1());
+      case OperationRequestHigh.SxbOp156ProjectContractClosureRequestV1: return sxb.protocol.SxbOp156ProjectContractClosureRequestV1.pack(builder, _o.asSxbOp156ProjectContractClosureRequestV1());
       case OperationRequestHigh.SxbOp157NormalizeMergedSettingsJsonRequestV1: return sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1.pack(builder, _o.asSxbOp157NormalizeMergedSettingsJsonRequestV1());
       default: return 0;
     }

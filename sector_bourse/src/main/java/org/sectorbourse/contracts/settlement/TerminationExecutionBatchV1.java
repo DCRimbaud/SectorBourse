@@ -1,7 +1,4 @@
-// 单个终止队列的不可变已提交执行批次，携带计划引用、报价、数量、名义金额与现金流标识。
-// 构造时严格校验：计划必须为 ISSUED，报价必须为 CERTIFIED 且与计划、账户、结算日、代次、市场证据哈希完全闭合。
-// 不变量：batchNotional 必须等于 batchQuantity 与 referencePrice 的精确乘积，身份哈希须与规范化重算值一致。
-// batchHash 在构造时重算，equals/hashCode 仅基于该哈希；状态仅允许 COMMITTED，违反即抛出异常。
+// 单个终止队列的不可变已提交执行批次 DTO；闭合校验、名义金额与 batchHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -10,6 +7,7 @@ import java.util.Objects;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
+import sxb.protocol.SxbContractClosureExecutionBatchRequestV1T;
 
 /** 单个终止队列的不可变已提交执行批次。 */
 public final class TerminationExecutionBatchV1 {
@@ -77,79 +75,55 @@ public final class TerminationExecutionBatchV1 {
       String ledgerTransactionId,
       String idempotencyKey,
       TerminationExecutionBatchStatusV1 status) {
-    this.batchId = SettlementText.requireIdentifier(batchId, "batchId", 160);
-    this.plan = Objects.requireNonNull(plan, "plan");
+    TerminationExecutionPlanRefV1 checkedPlan = Objects.requireNonNull(plan, "plan");
     TerminationLiquidityQuoteV1 checkedQuote = Objects.requireNonNull(quote, "quote");
-    if (plan.status() != TerminationExecutionPlanStatusV1.ISSUED) {
-      throw new IllegalArgumentException("execution batch requires an issued plan");
-    }
-    this.accountId = SettlementText.requireIdentifier(accountId, "accountId", 64);
-    if (!checkedQuote.planId().equals(plan.planId())
-        || !checkedQuote.planHash().equals(plan.planHash())
-        || !checkedQuote.accountId().equals(accountId)
-        || !checkedQuote.instrumentId().equals(plan.instrumentId())
-        || !checkedQuote.terminationEventId().equals(plan.terminationEventId())
-        || !checkedQuote.terminationPriceRecordId().equals(plan.terminationPriceRecordId())
-        || !checkedQuote.recordHash().equals(plan.recordHash())
-        || checkedQuote.gameDay() != plan.gameDay()
-        || checkedQuote.settlementGameDay() != settlementGameDay
-        || checkedQuote.stateGeneration() != stateGeneration
-        || !checkedQuote.marketEvidenceHash().equals(marketEvidenceHash)
-        || checkedQuote.status() != TerminationLiquidityQuoteStatusV1.CERTIFIED) {
-      throw new IllegalArgumentException("execution batch quote does not close");
-    }
+    SxbContractClosureExecutionBatchRequestV1T request =
+        new SxbContractClosureExecutionBatchRequestV1T();
+    request.setBatchId(Objects.requireNonNull(batchId, "batchId"));
+    request.setPlan(SettlementContractProtocolV1.wirePlanRef(checkedPlan));
+    request.setQuote(SettlementContractProtocolV1.wireLiquidityQuote(checkedQuote));
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setBatchSequence(batchSequence);
+    request.setSettlementGameDay(settlementGameDay);
+    request.setStateGeneration(stateGeneration);
+    request.setMarketEvidenceHash(Objects.requireNonNull(marketEvidenceHash, "marketEvidenceHash"));
+    request.setTerminationBatchIdentityHash(
+        Objects.requireNonNull(terminationBatchIdentityHash, "terminationBatchIdentityHash"));
+    request.setBatchQuantityUnits(Objects.requireNonNull(batchQuantity, "batchQuantity").units());
+    request.setBatchNotionalMinorUnits(
+        Objects.requireNonNull(batchNotional, "batchNotional").minorUnits());
+    request.setReferencePriceRaw(Objects.requireNonNull(referencePrice, "referencePrice").raw());
+    request.setCashflowVersion(cashflowVersion);
+    request.setCashflowPayloadHash(
+        Objects.requireNonNull(cashflowPayloadHash, "cashflowPayloadHash"));
+    request.setSettlementCashflowId(
+        Objects.requireNonNull(settlementCashflowId, "settlementCashflowId"));
+    request.setLedgerTransactionId(
+        Objects.requireNonNull(ledgerTransactionId, "ledgerTransactionId"));
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setStatus(Objects.requireNonNull(status, "status").name());
+    String projectedHash = SettlementContractProtocolV1.executionBatchHash(request);
+
+    this.batchId = batchId;
+    this.plan = checkedPlan;
     this.quoteId = checkedQuote.quoteId();
     this.quoteHash = checkedQuote.quoteHash();
-    if (batchSequence <= 0
-        || settlementGameDay < 0L
-        || stateGeneration < 0L
-        || cashflowVersion <= 0) {
-      throw new IllegalArgumentException("batch sequence, day, generation, or version is invalid");
-    }
+    this.accountId = accountId;
     this.batchSequence = batchSequence;
     this.settlementGameDay = settlementGameDay;
     this.stateGeneration = stateGeneration;
-    this.marketEvidenceHash =
-        SettlementText.requireSha256(marketEvidenceHash, "marketEvidenceHash");
-    this.terminationBatchIdentityHash =
-        SettlementText.requireSha256(terminationBatchIdentityHash, "terminationBatchIdentityHash");
-    this.batchQuantity = Objects.requireNonNull(batchQuantity, "batchQuantity");
-    if (batchQuantity.units() <= 0L) {
-      throw new IllegalArgumentException("batchQuantity must be positive");
-    }
-    this.batchNotional = Objects.requireNonNull(batchNotional, "batchNotional");
-    if (!batchNotional.isPositive()) {
-      throw new IllegalArgumentException("batchNotional must be positive");
-    }
-    this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
-    if (Math.multiplyExact(batchQuantity.units(), referencePrice.raw())
-        != batchNotional.minorUnits()) {
-      throw new IllegalArgumentException("batch notional does not equal quantity times price");
-    }
+    this.marketEvidenceHash = marketEvidenceHash;
+    this.terminationBatchIdentityHash = terminationBatchIdentityHash;
+    this.batchQuantity = batchQuantity;
+    this.batchNotional = batchNotional;
+    this.referencePrice = referencePrice;
     this.cashflowVersion = cashflowVersion;
-    this.cashflowPayloadHash =
-        SettlementText.requireSha256(cashflowPayloadHash, "cashflowPayloadHash");
-    this.settlementCashflowId =
-        SettlementText.requireIdentifier(settlementCashflowId, "settlementCashflowId", 160);
-    this.ledgerTransactionId =
-        SettlementText.requireIdentifier(ledgerTransactionId, "ledgerTransactionId", 128);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    this.status = Objects.requireNonNull(status, "status");
-    if (status != TerminationExecutionBatchStatusV1.COMMITTED) {
-      throw new IllegalArgumentException("MVP execution batches are committed only");
-    }
-    String expectedIdentityHash =
-        SettlementCanonicalHash.batchIdentity(
-            this.plan,
-            checkedQuote,
-            this.accountId,
-            this.batchSequence,
-            this.marketEvidenceHash,
-            this.stateGeneration);
-    if (!expectedIdentityHash.equals(this.terminationBatchIdentityHash)) {
-      throw new IllegalArgumentException("termination batch identity hash mismatch");
-    }
-    this.batchHash = SettlementHashV1.recomputeExecutionBatchHash(this);
+    this.cashflowPayloadHash = cashflowPayloadHash;
+    this.settlementCashflowId = settlementCashflowId;
+    this.ledgerTransactionId = ledgerTransactionId;
+    this.idempotencyKey = idempotencyKey;
+    this.status = status;
+    this.batchHash = Objects.requireNonNull(projectedHash, "batchHash");
   }
 
   /**

@@ -1,9 +1,5 @@
-// 不可变的平衡账本交易值对象，每笔交易恰好属于一个账户，可安全用作仅追加账本记录。
-// 构造时复制并按规范排序分录，要求至少两行、无重复行、借贷总额相等；身份字段经 LedgerContractText 校验长度与格式。
-// 终止围栏不变量：terminationBatchIdentityHash 与正的 settlementCashflowVersion 必须成对出现，TERMINATION_SETTLEMENT
-// 必须携带完整围栏，且每条分录重复相同的哈希与版本。
-// 携带围栏时 sourceBusinessKey 必须等于 sector_bourse.termination-batch/<哈希>/v<版本> 的规范形式，否则拒绝。
-// postings() 与 copy() 返回防御性副本；equals/hashCode 覆盖全部字段与规范分录，toString 仅用于诊断、不参与确定性哈希。
+// 不可变的平衡账本交易值对象；身份、借贷平衡、规范排序与终止审计围栏均由 Rust ABI156 单源校验。
+// postings() 与 copy() 只返回已投影不可变值的防御性副本。
 
 package org.sectorbourse.contracts.ledger;
 
@@ -13,12 +9,15 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import sxb.protocol.SxbContractClosureLedgerPostingRequestV1T;
+import sxb.protocol.SxbContractClosureLedgerPostingResponseV1T;
+import sxb.protocol.SxbContractClosureLedgerTransactionRequestV1T;
+import sxb.protocol.SxbContractClosureLedgerTransactionResponseV1T;
 
 /**
  * 不可变的平衡账本交易。
  *
- * <p>每笔交易恰好属于一个账户。构造器会复制并按规范排序 分录，拒绝重复行，拒绝少于两行的情况，并要求借贷 完全相等。终止交易必须在交易本身及每条分录上携带一个身份哈希和正的现金流版本，
- * 且其源业务键必须能够从这些值重建。 这些检查使暴露的对象可安全地用作仅追加的账本记录， 而不会存在隐藏的可变性。
+ * <p>构造器把字段交给 Rust ABI156 校验、排序并返回规范分录；Java 对象只保存不可变投影结果。
  */
 public final class LedgerTransaction {
   /** 拥有此交易的稳定账户身份。 */
@@ -122,31 +121,44 @@ public final class LedgerTransaction {
       String terminationBatchIdentityHash,
       int settlementCashflowVersion,
       List<LedgerPosting> postings) {
-    this.transactionId = LedgerContractText.requireIdentifier(transactionId, "transactionId", 128);
-    this.accountId = LedgerContractText.requireIdentifier(accountId, "accountId", 64);
-    this.idempotencyKey =
-        LedgerContractText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    if (tick < 0L) {
-      throw new IllegalArgumentException("tick must be non-negative");
+    this(
+        toRequest(
+            transactionId,
+            accountId,
+            idempotencyKey,
+            tick,
+            kind,
+            status,
+            sourceEventId,
+            sourceBusinessKey,
+            terminationBatchIdentityHash,
+            settlementCashflowVersion,
+            postings));
+  }
+
+  private LedgerTransaction(SxbContractClosureLedgerTransactionRequestV1T request) {
+    SxbContractClosureLedgerTransactionResponseV1T projected =
+        LedgerContractProtocolV1.transaction(Objects.requireNonNull(request, "request"));
+    this.transactionId = request.getTransactionId();
+    this.accountId = request.getAccountId();
+    this.idempotencyKey = request.getIdempotencyKey();
+    this.tick = request.getTick();
+    this.kind = LedgerTransactionKind.valueOf(request.getKind());
+    this.status = LedgerStatus.valueOf(request.getStatus());
+    this.sourceEventId = request.getSourceEventId();
+    this.sourceBusinessKey = request.getSourceBusinessKey();
+    this.terminationBatchIdentityHash = request.getTerminationBatchIdentityHash();
+    this.settlementCashflowVersion =
+        request.getHasSettlementCashflowVersion() ? request.getSettlementCashflowVersion() : 0;
+    SxbContractClosureLedgerPostingResponseV1T[] projectedPostings =
+        Objects.requireNonNull(projected.getPostings(), "postings");
+    LedgerPosting[] copied = new LedgerPosting[projectedPostings.length];
+    for (int index = 0; index < projectedPostings.length; index++) {
+      copied[index] =
+          LedgerPosting.fromRustProjected(
+              Objects.requireNonNull(projectedPostings[index], "posting"));
     }
-    this.tick = tick;
-    this.kind = Objects.requireNonNull(kind, "kind");
-    this.status = Objects.requireNonNull(status, "status");
-    this.sourceEventId = LedgerContractText.optionalIdentifier(sourceEventId, "sourceEventId", 128);
-    this.sourceBusinessKey =
-        LedgerContractText.optionalIdentifier(sourceBusinessKey, "sourceBusinessKey", 256);
-    this.terminationBatchIdentityHash =
-        terminationBatchIdentityHash == null
-            ? null
-            : LedgerContractText.requireSha256(
-                terminationBatchIdentityHash, "terminationBatchIdentityHash");
-    if (settlementCashflowVersion < 0) {
-      throw new IllegalArgumentException("settlementCashflowVersion must be non-negative");
-    }
-    this.settlementCashflowVersion = settlementCashflowVersion;
-    this.postings = canonicalPostings(postings);
-    validateBalance();
-    validateTerminationFence();
+    this.postings = Collections.unmodifiableList(java.util.Arrays.asList(copied));
   }
 
   /**
@@ -352,69 +364,38 @@ public final class LedgerTransaction {
         + '}';
   }
 
-  private static List<LedgerPosting> canonicalPostings(List<LedgerPosting> source) {
-    Objects.requireNonNull(source, "postings");
-    List<LedgerPosting> copied = new ArrayList<LedgerPosting>(source.size());
-    for (LedgerPosting posting : source) {
-      copied.add(Objects.requireNonNull(posting, "posting"));
+  private static SxbContractClosureLedgerTransactionRequestV1T toRequest(
+      String transactionId,
+      String accountId,
+      String idempotencyKey,
+      long tick,
+      LedgerTransactionKind kind,
+      LedgerStatus status,
+      String sourceEventId,
+      String sourceBusinessKey,
+      String terminationBatchIdentityHash,
+      int settlementCashflowVersion,
+      List<LedgerPosting> postings) {
+    SxbContractClosureLedgerTransactionRequestV1T request =
+        new SxbContractClosureLedgerTransactionRequestV1T();
+    request.setTransactionId(Objects.requireNonNull(transactionId, "transactionId"));
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setTick(tick);
+    request.setKind(Objects.requireNonNull(kind, "kind").name());
+    request.setStatus(Objects.requireNonNull(status, "status").name());
+    request.setSourceEventId(sourceEventId);
+    request.setSourceBusinessKey(sourceBusinessKey);
+    request.setTerminationBatchIdentityHash(terminationBatchIdentityHash);
+    request.setHasSettlementCashflowVersion(settlementCashflowVersion != 0);
+    request.setSettlementCashflowVersion(settlementCashflowVersion);
+    Objects.requireNonNull(postings, "postings");
+    SxbContractClosureLedgerPostingRequestV1T[] encoded =
+        new SxbContractClosureLedgerPostingRequestV1T[postings.size()];
+    for (int index = 0; index < postings.size(); index++) {
+      encoded[index] = Objects.requireNonNull(postings.get(index), "posting").toWire();
     }
-    if (copied.size() < 2) {
-      throw new IllegalArgumentException("A ledger transaction requires at least two postings");
-    }
-    Collections.sort(copied);
-    for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).equals(copied.get(index))) {
-        throw new IllegalArgumentException("Duplicate ledger posting");
-      }
-    }
-    return Collections.unmodifiableList(copied);
-  }
-
-  private void validateBalance() {
-    Money debitTotal = Money.zero();
-    Money creditTotal = Money.zero();
-    for (LedgerPosting posting : postings) {
-      debitTotal = debitTotal.plus(posting.debit());
-      creditTotal = creditTotal.plus(posting.credit());
-    }
-    if (!debitTotal.equals(creditTotal)) {
-      throw new IllegalArgumentException("Ledger transaction is not balanced");
-    }
-  }
-
-  private void validateTerminationFence() {
-    boolean transactionHasHash = terminationBatchIdentityHash != null;
-    if (transactionHasHash != (settlementCashflowVersion > 0)) {
-      throw new IllegalArgumentException("Transaction termination hash and version must be paired");
-    }
-    if (kind == LedgerTransactionKind.TERMINATION_SETTLEMENT && !transactionHasHash) {
-      throw new IllegalArgumentException(
-          "TERMINATION_SETTLEMENT requires a complete termination audit fence");
-    }
-    for (LedgerPosting posting : postings) {
-      boolean postingHasHash = posting.terminationBatchIdentityHash().isPresent();
-      if (transactionHasHash != postingHasHash) {
-        throw new IllegalArgumentException("Every posting must repeat the transaction audit fence");
-      }
-      if (transactionHasHash) {
-        boolean sameHash =
-            terminationBatchIdentityHash.equals(posting.terminationBatchIdentityHash().get());
-        boolean sameVersion =
-            settlementCashflowVersion == posting.settlementCashflowVersion().getAsInt();
-        if (!sameHash || !sameVersion) {
-          throw new IllegalArgumentException("Posting audit fence differs from its transaction");
-        }
-      }
-    }
-    if (transactionHasHash) {
-      String expectedSource =
-          "sector_bourse.termination-batch/"
-              + terminationBatchIdentityHash
-              + "/v"
-              + settlementCashflowVersion;
-      if (!expectedSource.equals(sourceBusinessKey)) {
-        throw new IllegalArgumentException("Termination sourceBusinessKey is not canonical");
-      }
-    }
+    request.setPostings(encoded);
+    return request;
   }
 }

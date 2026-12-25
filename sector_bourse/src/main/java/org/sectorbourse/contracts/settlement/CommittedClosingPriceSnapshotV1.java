@@ -1,6 +1,4 @@
-// 不可变的已提交官方收盘价观测记录，仅用于历史终止价格计算。
-// 校验标识长度、比赛日/tick/状态版本非负及来源哈希为小写SHA-256。
-// 不是当前可执行报价，不能由最后一条tick或盘中标记合成；equals/hashCode基于全部字段。
+// 不可变的已提交官方收盘价观测只读 DTO；范围与散列格式由 Rust ABI156 在消费该记录时校验。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -45,16 +43,13 @@ public final class CommittedClosingPriceSnapshotV1 {
       long stateVersion,
       String sourceHash,
       boolean certified) {
-    this.snapshotId = SettlementText.requireIdentifier(snapshotId, "snapshotId", 160);
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
-    if (gameDay < 0L || committedTick < 0L || stateVersion < 0L) {
-      throw new IllegalArgumentException("closing snapshot time or version is negative");
-    }
+    this.snapshotId = Objects.requireNonNull(snapshotId, "snapshotId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.gameDay = gameDay;
     this.officialClose = Objects.requireNonNull(officialClose, "officialClose");
     this.committedTick = committedTick;
     this.stateVersion = stateVersion;
-    this.sourceHash = SettlementText.requireSha256(sourceHash, "sourceHash");
+    this.sourceHash = Objects.requireNonNull(sourceHash, "sourceHash");
     this.certified = certified;
   }
 

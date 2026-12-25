@@ -13,9 +13,11 @@ use crate::npc_equity_bootstrap_valuation::{
     DEFAULT_NPC_BOOTSTRAP_MINIMUM_MARKET_CAP_CREDITS,
 };
 use std::collections::BTreeMap;
+use sxb_canonical::CanonicalWriter;
 use sxb_orders::OrderReservationPolicyV1;
 use sxb_types::{
-    Money, Price, RateBps, MAX_QUANTITY_UNITS, MAX_WHOLE_CREDITS, RATE_BPS_RATIO_DENOMINATOR,
+    Money, Price, RateBps, MAX_LEVERAGE_HALF_UNITS, MAX_QUANTITY_UNITS, MAX_WHOLE_CREDITS,
+    MIN_LEVERAGE_HALF_UNITS, RATE_BPS_RATIO_DENOMINATOR,
 };
 
 const MARKET_DEFAULT_MULTI_INSTRUMENT_ENABLED: bool = true;
@@ -649,6 +651,53 @@ pub fn resolve_terminal_trading_settings(
         stop_protection_minor_units,
         warnings,
     }
+}
+
+/// 校验终端交易默认值并计算与 Java 合约逐字段一致的配置哈希。
+#[allow(clippy::too_many_arguments)]
+pub fn terminal_trading_settings_configuration_hash_v1(
+    wallet_deposit_credits: i64,
+    wallet_withdrawal_credits: i64,
+    primary_order_quantity: i64,
+    secondary_order_quantity: i64,
+    margin_long_enabled: bool,
+    short_selling_enabled: bool,
+    maximum_margin_leverage_half_units: i64,
+    default_time_in_force: &str,
+    stop_trigger_discount_minor_units: i64,
+    stop_protection_minor_units: i64,
+) -> Result<String, &'static str> {
+    if !(1..=MAX_WHOLE_CREDITS).contains(&wallet_deposit_credits)
+        || !(1..=MAX_WHOLE_CREDITS).contains(&wallet_withdrawal_credits)
+        || !(1..=MAX_QUANTITY_UNITS).contains(&primary_order_quantity)
+        || !(1..=MAX_QUANTITY_UNITS).contains(&secondary_order_quantity)
+        || !(MIN_LEVERAGE_HALF_UNITS..=MAX_LEVERAGE_HALF_UNITS)
+            .contains(&maximum_margin_leverage_half_units)
+        || !matches!(default_time_in_force, "DAY" | "GTC")
+        || !(1..RATE_BPS_RATIO_DENOMINATOR).contains(&stop_trigger_discount_minor_units)
+        || !(0..=RATE_BPS_RATIO_DENOMINATOR).contains(&stop_protection_minor_units)
+    {
+        return Err("SXB-CONTRACT-TERMINAL-SETTINGS");
+    }
+    let mut writer = CanonicalWriter::new("SECTOR_BOURSE_TERMINAL_TRADING_SETTINGS_V1")
+        .map_err(|_| "SXB-CONTRACT-TERMINAL-SETTINGS")?;
+    for value in [
+        wallet_deposit_credits.to_string(),
+        wallet_withdrawal_credits.to_string(),
+        primary_order_quantity.to_string(),
+        secondary_order_quantity.to_string(),
+        margin_long_enabled.to_string(),
+        short_selling_enabled.to_string(),
+        maximum_margin_leverage_half_units.to_string(),
+        default_time_in_force.to_owned(),
+        stop_trigger_discount_minor_units.to_string(),
+        stop_protection_minor_units.to_string(),
+    ] {
+        writer
+            .text(&value)
+            .map_err(|_| "SXB-CONTRACT-TERMINAL-SETTINGS")?;
+    }
+    Ok(writer.finish_hex())
 }
 
 /// 归一商品合约开关、周期、结算窗口和乘数。

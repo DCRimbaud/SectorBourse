@@ -72,6 +72,9 @@ pub use termination_execution_queue_codec::{
     decode_termination_execution_queue, decode_termination_execution_queue_binary,
     encode_termination_execution_queue, encode_termination_execution_queue_binary,
 };
+pub use termination_identity::{
+    termination_batch_identity_hash_fields_v1, termination_batch_identity_hash_v1,
+};
 pub use termination_liquidity_quote::{
     TerminationLiquidityQuoteStatusV1, TerminationLiquidityQuoteV1,
 };
@@ -90,13 +93,14 @@ pub use termination_price_record_codec::{
     encode_termination_price_record, encode_termination_price_record_binary,
 };
 pub use termination_pricing::{
-    derived_id, TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
+    derived_id, exact_candidate_key_v1, sample_window_hash_v1,
+    TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
     TerminationClosingPriceSnapshotV1, TerminationPriceFallbackV1, TerminationPriceRecordOutcomeV1,
     TerminationPriceRecordResultV1, TerminationPriceRequestV1, TerminationReferencePricePolicyV1,
 };
 pub use termination_settlement_cashflow::{
-    SettlementCashflowStatusV1, TerminationCashflowQuoteRefV1, TerminationCashflowQuoteStatusV1,
-    TerminationSettlementCashflowV1,
+    postings_hash_v1, SettlementCashflowStatusV1, TerminationCashflowQuoteRefV1,
+    TerminationCashflowQuoteStatusV1, TerminationSettlementCashflowV1,
 };
 pub use termination_settlement_cashflow_codec::{
     decode_termination_settlement_cashflow, decode_termination_settlement_cashflow_binary,

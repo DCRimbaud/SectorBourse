@@ -1,8 +1,6 @@
-// 窄化的权威订单摘要只读视图，携带显式的缺失字段物化状态。
-// 两种构造路径：摘要桶（活跃/终态）或完整订单视图；完整路径会校验订单归属、代际、范围与预留身份一致性。
-// 不变量：订单标识全局唯一，摘要必须落入正确的终态桶，预留的账户、合约、订单身份必须与订单一致。
-// fullOrderStatus、reservationStatus、eventHistoryStatus 依据 completeOrderMaterialized 显式返回物化状态。
-// 内部类 SummaryV1 为一行物化订单摘要，校验数量、限价存在性与正版本、非负序列号。
+// 窄化的权威订单摘要只读 DTO，携带显式的缺失字段物化状态。
+// 订单归属、代际、范围、预留一致性及数量、限价、版本规则均由 Rust 权威投影校验。
+// Java 仅保存 Rust 输出、按已投影状态划分展示桶并映射物化枚举，不重做领域校验。
 
 package org.sectorbourse.contracts.runtime;
 
@@ -11,7 +9,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeSet;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.market.Price;
@@ -45,7 +42,6 @@ public final class CashTradingOrderReadViewV1 {
    * @param activeOrders 活跃摘要
    * @param terminalOrders 终态摘要
    * @throws NullPointerException 如果必需参数或条目为 {@code null}
-   * @throws IllegalArgumentException 如果订单桶或身份不一致
    */
   public CashTradingOrderReadViewV1(
       CashTradingObservationV1 observation,
@@ -76,7 +72,6 @@ public final class CashTradingOrderReadViewV1 {
    * @param scope ALL、ACTIVE 或 TERMINAL
    * @param orderViews 完整订单视图
    * @throws NullPointerException 如果必需参数或条目为 {@code null}
-   * @throws IllegalArgumentException 如果任何订单超出请求的范围或所有权
    */
   public CashTradingOrderReadViewV1(
       CashTradingObservationV1 observation,
@@ -112,10 +107,9 @@ public final class CashTradingOrderReadViewV1 {
     this.instrumentId = optionalText(instrumentId, "instrumentId");
     this.orderId = optionalText(orderId, "orderId");
     this.scope = Objects.requireNonNull(scope, "scope");
-    this.activeOrders = copyOrders(activeOrders, false, "activeOrders");
-    this.terminalOrders = copyOrders(terminalOrders, true, "terminalOrders");
-    this.orderViews =
-        copyOrderViews(orderViews, accountId, instrumentId, orderId, scope, observation);
+    this.activeOrders = copyOrders(activeOrders, "activeOrders");
+    this.terminalOrders = copyOrders(terminalOrders, "terminalOrders");
+    this.orderViews = copyOrderViews(orderViews);
     List<OrderReadViewV1> copiedActive = new ArrayList<OrderReadViewV1>();
     List<OrderReadViewV1> copiedTerminal = new ArrayList<OrderReadViewV1>();
     for (OrderReadViewV1 view : this.orderViews) {
@@ -128,17 +122,6 @@ public final class CashTradingOrderReadViewV1 {
     this.activeOrderViews = Collections.unmodifiableList(copiedActive);
     this.terminalOrderViews = Collections.unmodifiableList(copiedTerminal);
     this.completeOrderMaterialized = completeOrderMaterialized;
-    TreeSet<String> identities = new TreeSet<String>();
-    for (SummaryV1 order : this.activeOrders) {
-      if (!identities.add(order.orderId())) {
-        throw new IllegalArgumentException("order identities must be unique");
-      }
-    }
-    for (SummaryV1 order : this.terminalOrders) {
-      if (!identities.add(order.orderId())) {
-        throw new IllegalArgumentException("order identities must be unique");
-      }
-    }
   }
 
   /**
@@ -281,70 +264,26 @@ public final class CashTradingOrderReadViewV1 {
     return result;
   }
 
-  private static List<SummaryV1> copyOrders(
-      List<SummaryV1> values, boolean terminal, String label) {
+  private static List<SummaryV1> copyOrders(List<SummaryV1> values, String label) {
     Objects.requireNonNull(values, label);
     List<SummaryV1> copied = new ArrayList<SummaryV1>(values.size());
     for (SummaryV1 value : values) {
-      SummaryV1 checked = Objects.requireNonNull(value, label + " entry");
-      if (checked.status().isTerminal() != terminal) {
-        throw new IllegalArgumentException(label + " contains an order in the wrong bucket");
-      }
-      copied.add(checked);
+      copied.add(Objects.requireNonNull(value, label + " entry"));
     }
     return Collections.unmodifiableList(copied);
   }
 
-  private static List<OrderReadViewV1> copyOrderViews(
-      List<OrderReadViewV1> values,
-      String accountId,
-      String instrumentId,
-      String orderId,
-      CashTradingOrderScopeV1 scope,
-      CashTradingObservationV1 observation) {
+  private static List<OrderReadViewV1> copyOrderViews(List<OrderReadViewV1> values) {
     Objects.requireNonNull(values, "orderViews");
     List<OrderReadViewV1> copied = new ArrayList<OrderReadViewV1>(values.size());
-    TreeSet<String> identities = new TreeSet<String>();
     for (OrderReadViewV1 value : values) {
-      OrderReadViewV1 view = Objects.requireNonNull(value, "orderView");
-      if (!view.order().accountId().equals(accountId)
-          || !view.order().generationId().equals(observation.generationId())
-          || (instrumentId != null && !view.order().instrumentId().equals(instrumentId))
-          || (orderId != null && !view.order().orderId().equals(orderId))
-          || !scopeIncludes(scope, view.order().status())
-          || !identities.add(view.order().orderId())) {
-        throw new IllegalArgumentException("order view is outside its request scope");
-      }
-      if (view.reservation().isPresent()
-          && !view.reservation().get().generationId().equals(observation.generationId())) {
-        throw new IllegalArgumentException("order reservation generation differs from observation");
-      }
-      if (view.reservation().isPresent()) {
-        org.sectorbourse.contracts.order.ReservationV1 reservation = view.reservation().get();
-        if (!view.order().orderId().equals(reservation.orderId())
-            || !view.order().accountId().equals(reservation.accountId())
-            || !view.order().instrumentId().equals(reservation.instrumentId())) {
-          throw new IllegalArgumentException(
-              "order reservation account, instrument, or order identity differs");
-        }
-      }
-      copied.add(view);
+      copied.add(Objects.requireNonNull(value, "orderView"));
     }
     return Collections.unmodifiableList(copied);
-  }
-
-  private static boolean scopeIncludes(CashTradingOrderScopeV1 scope, OrderStatus status) {
-    return scope == CashTradingOrderScopeV1.ALL
-        || (scope == CashTradingOrderScopeV1.ACTIVE && !status.isTerminal())
-        || (scope == CashTradingOrderScopeV1.TERMINAL && status.isTerminal());
   }
 
   private static String requireText(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isEmpty()) {
-      throw new IllegalArgumentException(label + " must not be empty");
-    }
-    return value;
+    return Objects.requireNonNull(value, label);
   }
 
   private static String optionalText(String value, String label) {
@@ -382,7 +321,6 @@ public final class CashTradingOrderReadViewV1 {
      * @param globalSequenceNo 非负的全局序列号
      * @param reasonCode 可选的最新原因
      * @throws NullPointerException 如果必需参数为 {@code null}
-     * @throws IllegalArgumentException 如果数量、限价存在性或序列号无效
      */
     public SummaryV1(
         String orderId,
@@ -404,20 +342,8 @@ public final class CashTradingOrderReadViewV1 {
       this.status = Objects.requireNonNull(status, "status");
       this.requestedQuantity = Objects.requireNonNull(requestedQuantity, "requestedQuantity");
       this.remainingQuantity = Objects.requireNonNull(remainingQuantity, "remainingQuantity");
-      if (requestedQuantity.units() <= 0L) {
-        throw new IllegalArgumentException("requestedQuantity must be positive");
-      }
-      if (remainingQuantity.units() < 0L || remainingQuantity.units() > requestedQuantity.units()) {
-        throw new IllegalArgumentException("remainingQuantity is outside the requested quantity");
-      }
-      if ((orderType == OrderType.LIMIT) != (limitPrice != null)) {
-        throw new IllegalArgumentException("limit price presence must match order type");
-      }
       this.limitPrice = limitPrice;
       this.timeInForce = Objects.requireNonNull(timeInForce, "timeInForce");
-      if (version <= 0L || globalSequenceNo < 0L) {
-        throw new IllegalArgumentException("order sequence fields are invalid");
-      }
       this.version = version;
       this.globalSequenceNo = globalSequenceNo;
       this.reasonCode = reasonCode;

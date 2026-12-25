@@ -1,20 +1,18 @@
-// 不可变的只追加 NPC 终止参考价记录，同一业务系列内版本单调递增并指向前一条记录。
-// 已认证记录携带量化中位数、参考窗口分类与认证 tick；延迟记录不携带价格且 certifiedTick 为 -1。
-// 选定样本按游戏日与快照 ID 排序去重，数量不超过目标窗口且不得重复游戏日。
-// 构造时校验版本、日期、状态载荷闭合，并重算覆盖完整载荷的规范哈希 recordHash。
-// MVP 仅支持 STOCK_DELIST 与 OFFICIAL_CLOSE 组合，违反即抛出异常。
+// 不可变的只追加 NPC 终止参考价记录 DTO；校验、样本排序与 recordHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import org.sectorbourse.contracts.market.Price;
+import sxb.protocol.SxbContractClosurePriceRecordRequestV1T;
+import sxb.protocol.SxbContractClosurePriceRecordResponseV1T;
+import sxb.protocol.SxbContractClosurePriceSampleDataV1T;
 
 /**
  * 不可变的只追加 NPC 终止参考价记录。
@@ -25,17 +23,6 @@ import org.sectorbourse.contracts.market.Price;
 public final class TerminationPriceRecordV1 {
   /** 当前规范记录编码版本。 */
   public static final int CANONICAL_ENCODING_VERSION = 1;
-
-  private static final Comparator<TerminationPriceSampleV1> SAMPLE_ORDER =
-      new Comparator<TerminationPriceSampleV1>() {
-        @Override
-        public int compare(TerminationPriceSampleV1 left, TerminationPriceSampleV1 right) {
-          int dayComparison = Long.compare(left.gameDay(), right.gameDay());
-          return dayComparison != 0
-              ? dayComparison
-              : left.snapshotId().compareTo(right.snapshotId());
-        }
-      };
 
   private final int recordSchemaVersion;
   private final int canonicalEncodingVersion;
@@ -140,91 +127,89 @@ public final class TerminationPriceRecordV1 {
       long certifiedTick) {
     this.recordSchemaVersion = 1;
     this.canonicalEncodingVersion = CANONICAL_ENCODING_VERSION;
-    this.recordSeriesId = SettlementText.requireIdentifier(recordSeriesId, "recordSeriesId", 160);
-    if (recordVersion <= 0) {
-      throw new IllegalArgumentException("recordVersion must be positive");
+    Objects.requireNonNull(selectedSamples, "selectedSamples");
+    SxbContractClosurePriceRecordRequestV1T request = new SxbContractClosurePriceRecordRequestV1T();
+    request.setRecordSeriesId(Objects.requireNonNull(recordSeriesId, "recordSeriesId"));
+    request.setRecordVersion(recordVersion);
+    request.setRecordId(Objects.requireNonNull(recordId, "recordId"));
+    request.setIdempotencyKey(Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+    request.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    request.setTerminationEventId(Objects.requireNonNull(terminationEventId, "terminationEventId"));
+    request.setTerminationKind(Objects.requireNonNull(terminationKind, "terminationKind").name());
+    request.setValueKind(Objects.requireNonNull(valueKind, "valueKind").name());
+    request.setGameDay(gameDay);
+    request.setCollectionEndGameDay(collectionEndGameDay);
+    request.setTargetWindowDays(targetWindowDays);
+    request.setMinimumCertifiedDays(minimumCertifiedDays);
+    request.setMaxLatestSnapshotAgeDays(maxLatestSnapshotAgeDays);
+    request.setMaxDeferredCollectionDays(maxDeferredCollectionDays);
+    request.setPriceQuantumRaw(Objects.requireNonNull(priceQuantum, "priceQuantum").raw());
+    request.setPolicyId(Objects.requireNonNull(policyId, "policyId"));
+    request.setPolicyVersion(policyVersion);
+    request.setPolicyHash(Objects.requireNonNull(policyHash, "policyHash"));
+    request.setAlgorithmVersion(Objects.requireNonNull(algorithmVersion, "algorithmVersion"));
+    request.setMedianRule(Objects.requireNonNull(medianRule, "medianRule").name());
+    SxbContractClosurePriceSampleDataV1T[] encodedSamples =
+        new SxbContractClosurePriceSampleDataV1T[selectedSamples.size()];
+    for (int index = 0; index < selectedSamples.size(); index++) {
+      encodedSamples[index] =
+          SettlementContractProtocolV1.wirePriceSample(
+              Objects.requireNonNull(selectedSamples.get(index), "sample"));
     }
+    request.setSelectedSamples(encodedSamples);
+    request.setSampleWindowHash(Objects.requireNonNull(sampleWindowHash, "sampleWindowHash"));
+    request.setHasCertifiedMedianRaw(certifiedMedian != null);
+    request.setCertifiedMedianRaw(certifiedMedian == null ? 0L : certifiedMedian.raw());
+    request.setReferenceBasis(referenceBasis == null ? null : referenceBasis.name());
+    request.setStateGeneration(stateGeneration);
+    request.setStatus(Objects.requireNonNull(status, "status").name());
+    request.setReasonCode(Objects.requireNonNull(reasonCode, "reasonCode").name());
+    request.setSupersedesRecordId(supersedesRecordId);
+    request.setCreatedTick(createdTick);
+    request.setHasCertifiedTick(certifiedTick != -1L);
+    request.setCertifiedTick(certifiedTick == -1L ? 0L : certifiedTick);
+    SxbContractClosurePriceRecordResponseV1T response =
+        SettlementContractProtocolV1.priceRecord(request);
+
+    this.recordSeriesId = recordSeriesId;
     this.recordVersion = recordVersion;
-    this.recordId = SettlementText.requireIdentifier(recordId, "recordId", 160);
-    this.idempotencyKey = SettlementText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.terminationEventId =
-        SettlementText.requireIdentifier(terminationEventId, "terminationEventId", 160);
-    this.terminationKind = Objects.requireNonNull(terminationKind, "terminationKind");
-    this.valueKind = Objects.requireNonNull(valueKind, "valueKind");
-    if (terminationKind != TerminationKindV1.STOCK_DELIST
-        || valueKind != TerminationValueKindV1.OFFICIAL_CLOSE) {
-      throw new IllegalArgumentException("MVP price records support stock official closes");
-    }
-    if (gameDay < 0L
-        || collectionEndGameDay < gameDay
-        || targetWindowDays <= 0
-        || minimumCertifiedDays <= 0
-        || minimumCertifiedDays > targetWindowDays
-        || maxLatestSnapshotAgeDays < 0
-        || maxDeferredCollectionDays < 0
-        || stateGeneration < 0L
-        || createdTick < 0L
-        || certifiedTick < -1L) {
-      throw new IllegalArgumentException(
-          "price-record count, date, tick, or generation is invalid");
-    }
+    this.recordId = recordId;
+    this.idempotencyKey = idempotencyKey;
+    this.instrumentId = instrumentId;
+    this.terminationEventId = terminationEventId;
+    this.terminationKind = terminationKind;
+    this.valueKind = valueKind;
     this.gameDay = gameDay;
     this.collectionEndGameDay = collectionEndGameDay;
     this.targetWindowDays = targetWindowDays;
     this.minimumCertifiedDays = minimumCertifiedDays;
     this.maxLatestSnapshotAgeDays = maxLatestSnapshotAgeDays;
     this.maxDeferredCollectionDays = maxDeferredCollectionDays;
-    this.priceQuantum = Objects.requireNonNull(priceQuantum, "priceQuantum");
-    this.policyId = SettlementText.requireIdentifier(policyId, "policyId", 128);
-    if (policyVersion <= 0) {
-      throw new IllegalArgumentException("policyVersion must be positive");
-    }
+    this.priceQuantum = priceQuantum;
+    this.policyId = policyId;
     this.policyVersion = policyVersion;
-    this.policyHash = SettlementText.requireSha256(policyHash, "policyHash");
-    this.algorithmVersion =
-        SettlementText.requireIdentifier(algorithmVersion, "algorithmVersion", 64);
-    this.medianRule = Objects.requireNonNull(medianRule, "medianRule");
-    Objects.requireNonNull(selectedSamples, "selectedSamples");
+    this.policyHash = policyHash;
+    this.algorithmVersion = algorithmVersion;
+    this.medianRule = medianRule;
+    SxbContractClosurePriceSampleDataV1T[] projectedSamples =
+        Objects.requireNonNull(response.getSelectedSamples(), "selectedSamples");
     List<TerminationPriceSampleV1> copied =
-        new ArrayList<TerminationPriceSampleV1>(selectedSamples.size());
-    for (TerminationPriceSampleV1 sample : selectedSamples) {
-      copied.add(Objects.requireNonNull(sample, "sample"));
-    }
-    Collections.sort(copied, SAMPLE_ORDER);
-    if (copied.size() > targetWindowDays) {
-      throw new IllegalArgumentException("selected sample count exceeds the target window");
-    }
-    for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).gameDay() == copied.get(index).gameDay()) {
-        throw new IllegalArgumentException("selected samples contain duplicate game days");
-      }
+        new ArrayList<TerminationPriceSampleV1>(projectedSamples.length);
+    for (SxbContractClosurePriceSampleDataV1T sample : projectedSamples) {
+      copied.add(
+          SettlementContractProtocolV1.mapPriceSample(Objects.requireNonNull(sample, "sample")));
     }
     this.selectedSamples = Collections.unmodifiableList(copied);
-    this.sampleWindowHash = SettlementText.requireSha256(sampleWindowHash, "sampleWindowHash");
+    this.sampleWindowHash = sampleWindowHash;
     this.stateGeneration = stateGeneration;
-    this.status = Objects.requireNonNull(status, "status");
-    this.reasonCode = Objects.requireNonNull(reasonCode, "reasonCode");
-    this.supersedesRecordId =
-        SettlementText.optionalIdentifier(supersedesRecordId, "supersedesRecordId", 160);
+    this.status = status;
+    this.reasonCode = reasonCode;
+    this.supersedesRecordId = supersedesRecordId;
     this.createdTick = createdTick;
-    if ((recordVersion == 1) != (this.supersedesRecordId == null)) {
-      throw new IllegalArgumentException("only later record versions may supersede a record");
-    }
-    if (status == TerminationPriceStatusV1.CERTIFIED) {
-      if (certifiedMedian == null
-          || referenceBasis == null
-          || certifiedTick < 0L
-          || copied.size() < minimumCertifiedDays) {
-        throw new IllegalArgumentException("certified record payload is incomplete");
-      }
-    } else if (certifiedMedian != null || referenceBasis != null || certifiedTick != -1L) {
-      throw new IllegalArgumentException("deferred record must not carry a certified value");
-    }
     this.certifiedMedian = certifiedMedian;
     this.referenceBasis = referenceBasis;
     this.certifiedTick = certifiedTick;
-    this.recordHash = SettlementHashV1.recomputePriceRecordHash(this);
+    this.recordHash = Objects.requireNonNull(response.getRecordHash(), "recordHash");
   }
 
   /**

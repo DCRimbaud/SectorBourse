@@ -1,6 +1,4 @@
-// 不可变的带版本现金结算费用策略，含比例费率、固定费用与显式终止折扣
-// 不变量：策略版本为正，费率、固定费用、折扣均非负；比例费用结算时向上取整到货币最小单位
-// 显式折扣是已公布的终止成本，绝不取自当前报价；构造时计算规范 feePolicyHash，equals/hashCode 基于该哈希
+// 不可变的带版本现金结算费用策略 DTO；范围校验与 feePolicyHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -8,6 +6,7 @@ import java.util.Objects;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbContractClosureFeePolicyRequestV1T;
 
 /**
  * 不可变的带版本现金结算费用策略。
@@ -39,25 +38,19 @@ public final class TerminationFeePolicyV1 {
       RatePpm settlementFeeRate,
       Money fixedFee,
       RateBps explicitTerminationHaircut) {
-    this.feePolicyId = SettlementText.requireIdentifier(feePolicyId, "feePolicyId", 128);
-    if (feePolicyVersion <= 0) {
-      throw new IllegalArgumentException("feePolicyVersion must be positive");
-    }
+    this.feePolicyId = Objects.requireNonNull(feePolicyId, "feePolicyId");
     this.feePolicyVersion = feePolicyVersion;
     this.settlementFeeRate = Objects.requireNonNull(settlementFeeRate, "settlementFeeRate");
-    if (settlementFeeRate.ppm() < 0L) {
-      throw new IllegalArgumentException("settlementFeeRate must be non-negative");
-    }
     this.fixedFee = Objects.requireNonNull(fixedFee, "fixedFee");
-    if (fixedFee.isNegative()) {
-      throw new IllegalArgumentException("fixedFee must be non-negative");
-    }
     this.explicitTerminationHaircut =
         Objects.requireNonNull(explicitTerminationHaircut, "explicitTerminationHaircut");
-    if (explicitTerminationHaircut.minorUnits() < 0L) {
-      throw new IllegalArgumentException("explicitTerminationHaircut must be non-negative");
-    }
-    this.feePolicyHash = SettlementHashV1.recomputeFeePolicyHash(this);
+    SxbContractClosureFeePolicyRequestV1T request = new SxbContractClosureFeePolicyRequestV1T();
+    request.setFeePolicyId(this.feePolicyId);
+    request.setFeePolicyVersion(this.feePolicyVersion);
+    request.setSettlementFeeRatePpm(this.settlementFeeRate.ppm());
+    request.setFixedFeeMinorUnits(this.fixedFee.minorUnits());
+    request.setExplicitTerminationHaircutMinorUnits(this.explicitTerminationHaircut.minorUnits());
+    this.feePolicyHash = SettlementContractProtocolV1.feePolicyHash(request);
   }
 
   /**

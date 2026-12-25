@@ -1,7 +1,4 @@
-// 多品种行情运行时的不可变配置契约，模式版本 SCHEMA_VERSION=1，通道上限硬约束为 1 到 256。
-// 构造时校验主品种标识（可见 ASCII，最长 128）与通道上限范围，并计算带版本的 SHA-256 configurationHash。
-// defaults() 生成多通道开启、同步时钟必需、动态注册关闭、上限 256 的默认配置。
-// dynamicInstrumentRegistrationEnabled 为保留开关，当前版本恒为关闭语义。
+// 多品种行情运行时的不可变配置 DTO；字段校验与带版本 configurationHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.runtime;
 
@@ -39,25 +36,18 @@ public final class MarketRuntimeConfigurationV1 {
       int maximumInstrumentCount,
       boolean synchronizedClockRequired,
       boolean dynamicInstrumentRegistrationEnabled) {
-    this.primaryInstrumentId =
-        RuntimeSnapshotText.requireIdentifier(primaryInstrumentId, "primaryInstrumentId", 128);
-    if (maximumInstrumentCount < 1 || maximumInstrumentCount > MAX_SUPPORTED_INSTRUMENTS) {
-      throw new IllegalArgumentException(
-          "maximumInstrumentCount must be between 1 and " + MAX_SUPPORTED_INSTRUMENTS);
-    }
+    this.primaryInstrumentId = Objects.requireNonNull(primaryInstrumentId, "primaryInstrumentId");
     this.multiInstrumentEnabled = multiInstrumentEnabled;
     this.maximumInstrumentCount = maximumInstrumentCount;
     this.synchronizedClockRequired = synchronizedClockRequired;
     this.dynamicInstrumentRegistrationEnabled = dynamicInstrumentRegistrationEnabled;
     this.configurationHash =
-        RuntimeSnapshotDigest.sha256(
-            "SECTOR_BOURSE_MARKET_RUNTIME_CONFIGURATION_V1",
-            Integer.toString(SCHEMA_VERSION),
+        RuntimeContractProtocolV1.marketRuntimeConfigurationHash(
             this.primaryInstrumentId,
-            Boolean.toString(multiInstrumentEnabled),
-            Integer.toString(maximumInstrumentCount),
-            Boolean.toString(synchronizedClockRequired),
-            Boolean.toString(dynamicInstrumentRegistrationEnabled));
+            multiInstrumentEnabled,
+            maximumInstrumentCount,
+            synchronizedClockRequired,
+            dynamicInstrumentRegistrationEnabled);
   }
 
   /**

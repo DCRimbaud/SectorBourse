@@ -129,7 +129,8 @@ impl TerminationCashflowQuoteRefV1 {
         })
     }
 
-    pub(crate) fn from_quote(quote: &TerminationLiquidityQuoteV1) -> Result<Self, SettlementError> {
+    /// 从已认证流动性报价构造现金流消耗的窄化报价投影。
+    pub fn from_quote(quote: &TerminationLiquidityQuoteV1) -> Result<Self, SettlementError> {
         let status = match quote.status() {
             TerminationLiquidityQuoteStatusV1::Certified => {
                 TerminationCashflowQuoteStatusV1::Certified
@@ -468,7 +469,7 @@ impl TerminationSettlementCashflowV1 {
             debt_increase,
             realized_pnl,
         )?;
-        let postings_hash = postings_hash(ledger_transaction.postings())?;
+        let postings_hash = postings_hash_v1(ledger_transaction.postings())?;
         let mut cashflow = Self {
             cashflow_schema_version: 1,
             identity_schema_version: 1,
@@ -540,8 +541,136 @@ impl TerminationSettlementCashflowV1 {
         &self.cashflow_payload_hash
     }
 
-    pub(crate) fn recompute_payload_hash_for_validation(&self) -> Result<String, SettlementError> {
+    /// 重新计算现金流载荷的规范哈希。
+    pub fn recompute_payload_hash(&self) -> Result<String, SettlementError> {
         self.compute_payload_hash()
+    }
+
+    /// 从已持久化字段重新计算现金流载荷哈希。
+    #[allow(clippy::too_many_arguments)]
+    pub fn recompute_payload_hash_from_fields(
+        cashflow_schema_version: u32,
+        identity_schema_version: u32,
+        cashflow_id: String,
+        idempotency_key: String,
+        termination_batch_identity_hash: String,
+        plan_id: String,
+        plan_hash: String,
+        quote_id: String,
+        quote_hash: String,
+        account_id: String,
+        batch_sequence: u32,
+        cashflow_version: u32,
+        termination_price_record_id: String,
+        record_series_id: String,
+        record_version: u32,
+        record_hash: String,
+        game_day: u64,
+        collection_end_game_day: u64,
+        sample_window_hash: String,
+        record_state_generation: u64,
+        settlement_game_day: u64,
+        state_generation: u64,
+        instrument_id: String,
+        settled_quantity_units: i64,
+        reference_price_raw: i64,
+        gross_notional_minor_units: i64,
+        explicit_haircut_minor_units: i64,
+        gross_cashflow_minor_units: i64,
+        carrying_amount_minor_units: i64,
+        termination_fee_minor_units: i64,
+        net_cashflow_minor_units: i64,
+        cash_increase_minor_units: i64,
+        cash_decrease_minor_units: i64,
+        debt_increase_minor_units: i64,
+        realized_pnl_minor_units: i64,
+        before_position_version: u64,
+        before_position_hash: String,
+        after_position_version: u64,
+        after_position_hash: String,
+        ledger_transaction_id: String,
+        postings_hash: String,
+    ) -> Result<String, SettlementError> {
+        if cashflow_schema_version != 1
+            || identity_schema_version != 1
+            || batch_sequence == 0
+            || cashflow_version == 0
+            || record_version == 0
+            || settled_quantity_units <= 0
+        {
+            return Err(SettlementError::new(
+                "cashflow hash versions or quantities are invalid",
+            ));
+        }
+        let cashflow_id = require_identifier(cashflow_id, "cashflow_id", 160)?;
+        let idempotency_key = require_identifier(idempotency_key, "idempotency_key", 256)?;
+        let termination_batch_identity_hash = require_hash(
+            termination_batch_identity_hash,
+            "termination_batch_identity_hash",
+        )?;
+        let plan_id = require_identifier(plan_id, "plan_id", 160)?;
+        let plan_hash = require_hash(plan_hash, "plan_hash")?;
+        let quote_id = require_identifier(quote_id, "quote_id", 160)?;
+        let quote_hash = require_hash(quote_hash, "quote_hash")?;
+        let account_id = require_identifier(account_id, "account_id", 64)?;
+        let termination_price_record_id = require_identifier(
+            termination_price_record_id,
+            "termination_price_record_id",
+            160,
+        )?;
+        let record_series_id = require_identifier(record_series_id, "record_series_id", 160)?;
+        let record_hash = require_hash(record_hash, "record_hash")?;
+        let sample_window_hash = require_hash(sample_window_hash, "sample_window_hash")?;
+        let instrument_id = require_identifier(instrument_id, "instrument_id", 128)?;
+        let before_position_hash = require_hash(before_position_hash, "before_position_hash")?;
+        let after_position_hash = require_hash(after_position_hash, "after_position_hash")?;
+        let ledger_transaction_id =
+            require_identifier(ledger_transaction_id, "ledger_transaction_id", 128)?;
+        let postings_hash = require_hash(postings_hash, "postings_hash")?;
+        CashflowHashParts {
+            cashflow_schema_version,
+            identity_schema_version,
+            cashflow_id: &cashflow_id,
+            idempotency_key: &idempotency_key,
+            termination_batch_identity_hash: &termination_batch_identity_hash,
+            plan_id: &plan_id,
+            plan_hash: &plan_hash,
+            quote_id: &quote_id,
+            quote_hash: &quote_hash,
+            account_id: &account_id,
+            batch_sequence,
+            cashflow_version,
+            termination_price_record_id: &termination_price_record_id,
+            record_series_id: &record_series_id,
+            record_version,
+            record_hash: &record_hash,
+            game_day,
+            collection_end_game_day,
+            sample_window_hash: &sample_window_hash,
+            record_state_generation,
+            settlement_game_day,
+            state_generation,
+            instrument_id: &instrument_id,
+            settled_quantity_units,
+            reference_price_raw,
+            gross_notional_minor_units,
+            explicit_haircut_minor_units,
+            gross_cashflow_minor_units,
+            carrying_amount_minor_units,
+            termination_fee_minor_units,
+            net_cashflow_minor_units,
+            cash_increase_minor_units,
+            cash_decrease_minor_units,
+            debt_increase_minor_units,
+            realized_pnl_minor_units,
+            before_position_version,
+            before_position_hash: &before_position_hash,
+            after_position_version,
+            after_position_hash: &after_position_hash,
+            ledger_transaction_id: &ledger_transaction_id,
+            postings_hash: &postings_hash,
+        }
+        .hash()
     }
 
     /// 返回规范 posting-set 哈希。
@@ -749,49 +878,142 @@ impl TerminationSettlementCashflowV1 {
     }
 
     fn compute_payload_hash(&self) -> Result<String, SettlementError> {
+        CashflowHashParts {
+            cashflow_schema_version: self.cashflow_schema_version,
+            identity_schema_version: self.identity_schema_version,
+            cashflow_id: &self.cashflow_id,
+            idempotency_key: &self.idempotency_key,
+            termination_batch_identity_hash: &self.termination_batch_identity_hash,
+            plan_id: &self.plan_id,
+            plan_hash: &self.plan_hash,
+            quote_id: &self.quote_id,
+            quote_hash: &self.quote_hash,
+            account_id: &self.account_id,
+            batch_sequence: self.batch_sequence,
+            cashflow_version: self.cashflow_version,
+            termination_price_record_id: &self.termination_price_record_id,
+            record_series_id: &self.record_series_id,
+            record_version: self.record_version,
+            record_hash: &self.record_hash,
+            game_day: self.game_day,
+            collection_end_game_day: self.collection_end_game_day,
+            sample_window_hash: &self.sample_window_hash,
+            record_state_generation: self.record_state_generation,
+            settlement_game_day: self.settlement_game_day,
+            state_generation: self.state_generation,
+            instrument_id: &self.instrument_id,
+            settled_quantity_units: self.settled_quantity.units(),
+            reference_price_raw: self.reference_price.raw(),
+            gross_notional_minor_units: self.gross_notional.minor_units(),
+            explicit_haircut_minor_units: self.explicit_haircut.minor_units(),
+            gross_cashflow_minor_units: self.gross_cashflow.minor_units(),
+            carrying_amount_minor_units: self.carrying_amount.minor_units(),
+            termination_fee_minor_units: self.termination_fee.minor_units(),
+            net_cashflow_minor_units: self.net_cashflow.minor_units(),
+            cash_increase_minor_units: self.cash_increase.minor_units(),
+            cash_decrease_minor_units: self.cash_decrease.minor_units(),
+            debt_increase_minor_units: self.debt_increase.minor_units(),
+            realized_pnl_minor_units: self.realized_pnl.minor_units(),
+            before_position_version: self.before_position_version,
+            before_position_hash: &self.before_position_hash,
+            after_position_version: self.after_position_version,
+            after_position_hash: &self.after_position_hash,
+            ledger_transaction_id: &self.ledger_transaction_id,
+            postings_hash: &self.postings_hash,
+        }
+        .hash()
+    }
+}
+
+struct CashflowHashParts<'a> {
+    cashflow_schema_version: u32,
+    identity_schema_version: u32,
+    cashflow_id: &'a str,
+    idempotency_key: &'a str,
+    termination_batch_identity_hash: &'a str,
+    plan_id: &'a str,
+    plan_hash: &'a str,
+    quote_id: &'a str,
+    quote_hash: &'a str,
+    account_id: &'a str,
+    batch_sequence: u32,
+    cashflow_version: u32,
+    termination_price_record_id: &'a str,
+    record_series_id: &'a str,
+    record_version: u32,
+    record_hash: &'a str,
+    game_day: u64,
+    collection_end_game_day: u64,
+    sample_window_hash: &'a str,
+    record_state_generation: u64,
+    settlement_game_day: u64,
+    state_generation: u64,
+    instrument_id: &'a str,
+    settled_quantity_units: i64,
+    reference_price_raw: i64,
+    gross_notional_minor_units: i64,
+    explicit_haircut_minor_units: i64,
+    gross_cashflow_minor_units: i64,
+    carrying_amount_minor_units: i64,
+    termination_fee_minor_units: i64,
+    net_cashflow_minor_units: i64,
+    cash_increase_minor_units: i64,
+    cash_decrease_minor_units: i64,
+    debt_increase_minor_units: i64,
+    realized_pnl_minor_units: i64,
+    before_position_version: u64,
+    before_position_hash: &'a str,
+    after_position_version: u64,
+    after_position_hash: &'a str,
+    ledger_transaction_id: &'a str,
+    postings_hash: &'a str,
+}
+
+impl CashflowHashParts<'_> {
+    fn hash(&self) -> Result<String, SettlementError> {
         let mut writer = writer("sector_bourse.termination-cashflow-payload/v1")?;
         for value in [
             self.cashflow_schema_version.to_string(),
             self.identity_schema_version.to_string(),
-            self.cashflow_id.clone(),
-            self.idempotency_key.clone(),
-            self.termination_batch_identity_hash.clone(),
-            self.plan_id.clone(),
-            self.plan_hash.clone(),
-            self.quote_id.clone(),
-            self.quote_hash.clone(),
-            self.account_id.clone(),
+            self.cashflow_id.to_owned(),
+            self.idempotency_key.to_owned(),
+            self.termination_batch_identity_hash.to_owned(),
+            self.plan_id.to_owned(),
+            self.plan_hash.to_owned(),
+            self.quote_id.to_owned(),
+            self.quote_hash.to_owned(),
+            self.account_id.to_owned(),
             self.batch_sequence.to_string(),
             self.cashflow_version.to_string(),
-            self.termination_price_record_id.clone(),
-            self.record_series_id.clone(),
+            self.termination_price_record_id.to_owned(),
+            self.record_series_id.to_owned(),
             self.record_version.to_string(),
-            self.record_hash.clone(),
+            self.record_hash.to_owned(),
             self.game_day.to_string(),
             self.collection_end_game_day.to_string(),
-            self.sample_window_hash.clone(),
+            self.sample_window_hash.to_owned(),
             self.record_state_generation.to_string(),
             self.settlement_game_day.to_string(),
             self.state_generation.to_string(),
-            self.instrument_id.clone(),
-            self.settled_quantity.units().to_string(),
-            self.reference_price.raw().to_string(),
-            self.gross_notional.minor_units().to_string(),
-            self.explicit_haircut.minor_units().to_string(),
-            self.gross_cashflow.minor_units().to_string(),
-            self.carrying_amount.minor_units().to_string(),
-            self.termination_fee.minor_units().to_string(),
-            self.net_cashflow.minor_units().to_string(),
-            self.cash_increase.minor_units().to_string(),
-            self.cash_decrease.minor_units().to_string(),
-            self.debt_increase.minor_units().to_string(),
-            self.realized_pnl.minor_units().to_string(),
+            self.instrument_id.to_owned(),
+            self.settled_quantity_units.to_string(),
+            self.reference_price_raw.to_string(),
+            self.gross_notional_minor_units.to_string(),
+            self.explicit_haircut_minor_units.to_string(),
+            self.gross_cashflow_minor_units.to_string(),
+            self.carrying_amount_minor_units.to_string(),
+            self.termination_fee_minor_units.to_string(),
+            self.net_cashflow_minor_units.to_string(),
+            self.cash_increase_minor_units.to_string(),
+            self.cash_decrease_minor_units.to_string(),
+            self.debt_increase_minor_units.to_string(),
+            self.realized_pnl_minor_units.to_string(),
             self.before_position_version.to_string(),
-            self.before_position_hash.clone(),
+            self.before_position_hash.to_owned(),
             self.after_position_version.to_string(),
-            self.after_position_hash.clone(),
-            self.ledger_transaction_id.clone(),
-            self.postings_hash.clone(),
+            self.after_position_hash.to_owned(),
+            self.ledger_transaction_id.to_owned(),
+            self.postings_hash.to_owned(),
         ] {
             text(&mut writer, &value)?;
         }
@@ -939,7 +1161,8 @@ fn validate_postings(
     Ok(())
 }
 
-fn postings_hash(postings: &[LedgerPosting]) -> Result<String, SettlementError> {
+/// 计算已校验过账集合的规范哈希。
+pub fn postings_hash_v1(postings: &[LedgerPosting]) -> Result<String, SettlementError> {
     let mut writer = writer("TERMINATION_POSTINGS_V1")?;
     text(&mut writer, &postings.len().to_string())?;
     for posting in postings {

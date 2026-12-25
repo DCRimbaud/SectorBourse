@@ -1423,12 +1423,12 @@ public final class GeneratedLiveOperationBindingsV1 {
         union155.setValue(body);
         envelope.setHighBody(union155);
         break;
-      case LiveOperation.RESERVED_156:
-        if (!(body instanceof SxbOp156Reserved156RequestV1T)) {
-          throw new IllegalArgumentException("operation 156 requires SxbOp156Reserved156RequestV1T");
+      case LiveOperation.PROJECT_CONTRACT_CLOSURE:
+        if (!(body instanceof SxbOp156ProjectContractClosureRequestV1T)) {
+          throw new IllegalArgumentException("operation 156 requires SxbOp156ProjectContractClosureRequestV1T");
         }
         OperationRequestHighUnion union156 = new OperationRequestHighUnion();
-        union156.setType(OperationRequestHigh.SxbOp156Reserved156RequestV1);
+        union156.setType(OperationRequestHigh.SxbOp156ProjectContractClosureRequestV1);
         union156.setValue(body);
         envelope.setHighBody(union156);
         break;
@@ -2866,12 +2866,12 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion155.setValue(body);
         envelope.setHighResult(resultUnion155);
         break;
-      case LiveOperation.RESERVED_156:
-        if (!(body instanceof SxbOp156Reserved156ResultV1T)) {
-          throw new IllegalArgumentException("operation 156 requires SxbOp156Reserved156ResultV1T");
+      case LiveOperation.PROJECT_CONTRACT_CLOSURE:
+        if (!(body instanceof SxbOp156ProjectContractClosureResultV1T)) {
+          throw new IllegalArgumentException("operation 156 requires SxbOp156ProjectContractClosureResultV1T");
         }
         OperationResultHighUnion resultUnion156 = new OperationResultHighUnion();
-        resultUnion156.setType(OperationResultHigh.SxbOp156Reserved156ResultV1);
+        resultUnion156.setType(OperationResultHigh.SxbOp156ProjectContractClosureResultV1);
         resultUnion156.setValue(body);
         envelope.setHighResult(resultUnion156);
         break;
@@ -5855,11 +5855,11 @@ public final class GeneratedLiveOperationBindingsV1 {
   }
 
   /** 校验并返回 ABI156 的生成 typed result。 */
-  public static SxbOp156Reserved156ResultV1T requireResultOp156(ResponseEnvelopeV1T response) {
+  public static SxbOp156ProjectContractClosureResultV1T requireResultOp156(ResponseEnvelopeV1T response) {
     if (response == null) {
       throw new IllegalArgumentException("response is required");
     }
-    if (response.getOperation() != LiveOperation.RESERVED_156) {
+    if (response.getOperation() != LiveOperation.PROJECT_CONTRACT_CLOSURE) {
       throw new IllegalArgumentException("response operation mismatch for 156");
     }
     OperationResultHighUnion result = response.getHighResult();
@@ -5867,7 +5867,7 @@ public final class GeneratedLiveOperationBindingsV1 {
       throw new IllegalArgumentException("response result is missing for 156");
     }
     try {
-      return result.asSxbOp156Reserved156ResultV1();
+      return result.asSxbOp156ProjectContractClosureResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 156", failure);
     }

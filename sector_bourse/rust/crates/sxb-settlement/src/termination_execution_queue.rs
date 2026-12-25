@@ -292,37 +292,167 @@ impl TerminationExecutionQueueV1 {
         &self.queue_hash
     }
 
-    fn compute_hash(&self) -> Result<String, SettlementError> {
-        let mut writer = writer("TERMINATION_EXECUTION_QUEUE_V1")?;
-        text(&mut writer, &self.queue_id)?;
-        text(&mut writer, self.plan.plan_id())?;
-        text(&mut writer, self.plan.plan_hash())?;
-        text(&mut writer, &self.account_id)?;
-        text(&mut writer, &self.price_record_id)?;
-        text(&mut writer, &self.record_series_id)?;
-        text(&mut writer, &self.record_version.to_string())?;
-        text(&mut writer, &self.record_hash)?;
-        text(&mut writer, &self.game_day.to_string())?;
-        text(&mut writer, &self.collection_end_game_day.to_string())?;
-        text(&mut writer, &self.sample_window_hash)?;
-        text(&mut writer, &self.record_state_generation.to_string())?;
-        text(&mut writer, &self.last_quote_state_generation.to_string())?;
-        text(
-            &mut writer,
-            &self.last_committed_state_generation.to_string(),
-        )?;
-        text(
-            &mut writer,
-            &self.pre_settlement_remaining.units().to_string(),
-        )?;
-        text(&mut writer, &self.settled_quantity.units().to_string())?;
-        text(&mut writer, &self.remaining_quantity.units().to_string())?;
-        text(&mut writer, &self.next_batch_sequence.to_string())?;
-        text(&mut writer, &self.last_committed_batch_sequence.to_string())?;
-        text(&mut writer, self.last_quote_id.as_deref().unwrap_or("none"))?;
-        text(&mut writer, self.status.persisted_name())?;
-        Ok(writer.finish_hex())
+    /// 从已持久化字段重新计算队列哈希，并在计算前校验标识和数量标签。
+    #[allow(clippy::too_many_arguments)]
+    pub fn recompute_hash_from_fields(
+        queue_id: String,
+        plan_id: String,
+        plan_hash: String,
+        account_id: String,
+        price_record_id: String,
+        record_series_id: String,
+        record_version: u32,
+        record_hash: String,
+        game_day: u64,
+        collection_end_game_day: u64,
+        sample_window_hash: String,
+        record_state_generation: u64,
+        last_quote_state_generation: u64,
+        last_committed_state_generation: u64,
+        pre_settlement_remaining_units: i64,
+        settled_quantity_units: i64,
+        remaining_quantity_units: i64,
+        next_batch_sequence: u32,
+        last_committed_batch_sequence: u32,
+        last_quote_id: Option<String>,
+        status: TerminationQueueStatusV1,
+    ) -> Result<String, SettlementError> {
+        if record_version == 0 {
+            return Err(SettlementError::new(
+                "queue record version must be positive",
+            ));
+        }
+        let queue_id = require_identifier(queue_id, "queue_id", 160)?;
+        let plan_id = require_identifier(plan_id, "plan_id", 160)?;
+        let plan_hash = require_hash(plan_hash, "plan_hash")?;
+        let account_id = require_identifier(account_id, "account_id", 64)?;
+        let price_record_id = require_identifier(price_record_id, "price_record_id", 160)?;
+        let record_series_id = require_identifier(record_series_id, "record_series_id", 160)?;
+        let record_hash = require_hash(record_hash, "record_hash")?;
+        let sample_window_hash = require_hash(sample_window_hash, "sample_window_hash")?;
+        let last_quote_id = last_quote_id
+            .map(|value| require_identifier(value, "last_quote_id", 160))
+            .transpose()?;
+        let pre_settlement_remaining = Quantity::from_units(pre_settlement_remaining_units)
+            .map_err(|failure| SettlementError::new(failure.to_string()))?;
+        let settled_quantity = Quantity::from_units(settled_quantity_units)
+            .map_err(|failure| SettlementError::new(failure.to_string()))?;
+        let remaining_quantity = Quantity::from_units(remaining_quantity_units)
+            .map_err(|failure| SettlementError::new(failure.to_string()))?;
+        if pre_settlement_remaining.units() <= 0
+            || settled_quantity
+                .units()
+                .checked_add(remaining_quantity.units())
+                != Some(pre_settlement_remaining.units())
+            || next_batch_sequence == 0
+            || last_committed_batch_sequence
+                .checked_add(1)
+                .is_none_or(|expected| next_batch_sequence != expected)
+        {
+            return Err(SettlementError::new(
+                "queue quantities or sequences do not close",
+            ));
+        }
+        validate_status(remaining_quantity, settled_quantity, status)?;
+        queue_hash_from_parts(
+            &queue_id,
+            &plan_id,
+            &plan_hash,
+            &account_id,
+            &price_record_id,
+            &record_series_id,
+            record_version,
+            &record_hash,
+            game_day,
+            collection_end_game_day,
+            &sample_window_hash,
+            record_state_generation,
+            last_quote_state_generation,
+            last_committed_state_generation,
+            pre_settlement_remaining.units(),
+            settled_quantity.units(),
+            remaining_quantity.units(),
+            next_batch_sequence,
+            last_committed_batch_sequence,
+            last_quote_id.as_deref(),
+            status,
+        )
     }
+
+    fn compute_hash(&self) -> Result<String, SettlementError> {
+        queue_hash_from_parts(
+            &self.queue_id,
+            self.plan.plan_id(),
+            self.plan.plan_hash(),
+            &self.account_id,
+            &self.price_record_id,
+            &self.record_series_id,
+            self.record_version,
+            &self.record_hash,
+            self.game_day,
+            self.collection_end_game_day,
+            &self.sample_window_hash,
+            self.record_state_generation,
+            self.last_quote_state_generation,
+            self.last_committed_state_generation,
+            self.pre_settlement_remaining.units(),
+            self.settled_quantity.units(),
+            self.remaining_quantity.units(),
+            self.next_batch_sequence,
+            self.last_committed_batch_sequence,
+            self.last_quote_id.as_deref(),
+            self.status,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn queue_hash_from_parts(
+    queue_id: &str,
+    plan_id: &str,
+    plan_hash: &str,
+    account_id: &str,
+    price_record_id: &str,
+    record_series_id: &str,
+    record_version: u32,
+    record_hash: &str,
+    game_day: u64,
+    collection_end_game_day: u64,
+    sample_window_hash: &str,
+    record_state_generation: u64,
+    last_quote_state_generation: u64,
+    last_committed_state_generation: u64,
+    pre_settlement_remaining_units: i64,
+    settled_quantity_units: i64,
+    remaining_quantity_units: i64,
+    next_batch_sequence: u32,
+    last_committed_batch_sequence: u32,
+    last_quote_id: Option<&str>,
+    status: TerminationQueueStatusV1,
+) -> Result<String, SettlementError> {
+    let mut writer = writer("TERMINATION_EXECUTION_QUEUE_V1")?;
+    text(&mut writer, queue_id)?;
+    text(&mut writer, plan_id)?;
+    text(&mut writer, plan_hash)?;
+    text(&mut writer, account_id)?;
+    text(&mut writer, price_record_id)?;
+    text(&mut writer, record_series_id)?;
+    text(&mut writer, &record_version.to_string())?;
+    text(&mut writer, record_hash)?;
+    text(&mut writer, &game_day.to_string())?;
+    text(&mut writer, &collection_end_game_day.to_string())?;
+    text(&mut writer, sample_window_hash)?;
+    text(&mut writer, &record_state_generation.to_string())?;
+    text(&mut writer, &last_quote_state_generation.to_string())?;
+    text(&mut writer, &last_committed_state_generation.to_string())?;
+    text(&mut writer, &pre_settlement_remaining_units.to_string())?;
+    text(&mut writer, &settled_quantity_units.to_string())?;
+    text(&mut writer, &remaining_quantity_units.to_string())?;
+    text(&mut writer, &next_batch_sequence.to_string())?;
+    text(&mut writer, &last_committed_batch_sequence.to_string())?;
+    text(&mut writer, last_quote_id.unwrap_or("none"))?;
+    text(&mut writer, status.persisted_name())?;
+    Ok(writer.finish_hex())
 }
 
 fn validate_status(
@@ -372,6 +502,19 @@ fn require_identifier(
     {
         return Err(SettlementError::new(format!(
             "{label} must be visible ASCII without spaces and within length limits"
+        )));
+    }
+    Ok(value)
+}
+
+fn require_hash(value: String, label: &str) -> Result<String, SettlementError> {
+    if value.len() != 64
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(SettlementError::new(format!(
+            "{label} must contain 64 lower-case hexadecimal digits"
         )));
     }
     Ok(value)

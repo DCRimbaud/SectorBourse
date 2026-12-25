@@ -1,8 +1,5 @@
-// 不可变的单边账簿行：借、贷金额必须恰好一边严格为正，另一边为零。
-// 拒绝负值、双边行、零行及 CASH_CONTROL 控制账户过账；可选数量须为正整数且依赖 instrumentId。
-// 终止批次 SHA-256 哈希与结算现金流版本必须成对出现，二者均存在或均不存在。
-// compareTo 按账户、借贷金额、工具、数量、终止哈希、结算版本、备注键的规范顺序比较，
-// equals/hashCode 覆盖全部持久化字段；toString 仅用于诊断，不参与确定性哈希。
+// 不可变的单边账簿行值对象；构造时由 Rust ABI156 校验借贷方向、数量与审计栅栏。
+// compareTo 委托 Rust 规范字段顺序；equals/hashCode 仅覆盖已映射持久化字段。
 
 package org.sectorbourse.contracts.ledger;
 
@@ -10,6 +7,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import sxb.protocol.SxbContractClosureLedgerPostingRequestV1T;
+import sxb.protocol.SxbContractClosureLedgerPostingResponseV1T;
 
 /**
  * 不可变的单边账簿行。
@@ -91,41 +90,37 @@ public final class LedgerPosting implements Comparable<LedgerPosting> {
       String terminationBatchIdentityHash,
       int settlementCashflowVersion,
       String memoKey) {
-    this.accountCode = Objects.requireNonNull(accountCode, "accountCode");
-    this.debit = Objects.requireNonNull(debit, "debit");
-    this.credit = Objects.requireNonNull(credit, "credit");
-    if (accountCode.isControlAccount()) {
-      throw new IllegalArgumentException("CASH_CONTROL must not appear in ledger postings");
-    }
-    if (debit.isNegative() || credit.isNegative()) {
-      throw new IllegalArgumentException("Ledger posting amounts must be non-negative");
-    }
-    boolean debitPositive = debit.isPositive();
-    boolean creditPositive = credit.isPositive();
-    if (debitPositive == creditPositive) {
-      throw new IllegalArgumentException("Exactly one posting side must be strictly positive");
-    }
-    this.instrumentId = LedgerContractText.optionalIdentifier(instrumentId, "instrumentId", 128);
-    if (quantity < 0L) {
-      throw new IllegalArgumentException("quantity must be non-negative");
-    }
-    if (quantity > 0L && this.instrumentId == null) {
-      throw new IllegalArgumentException("quantity requires instrumentId");
-    }
-    this.quantity = quantity;
-    this.terminationBatchIdentityHash =
-        terminationBatchIdentityHash == null
-            ? null
-            : LedgerContractText.requireSha256(
-                terminationBatchIdentityHash, "terminationBatchIdentityHash");
-    if (settlementCashflowVersion < 0) {
-      throw new IllegalArgumentException("settlementCashflowVersion must be non-negative");
-    }
-    if ((this.terminationBatchIdentityHash == null) != (settlementCashflowVersion == 0)) {
-      throw new IllegalArgumentException("Termination hash and settlement version must be paired");
-    }
-    this.settlementCashflowVersion = settlementCashflowVersion;
-    this.memoKey = LedgerContractText.optionalIdentifier(memoKey, "memoKey", 128);
+    this(
+        toRequest(
+            accountCode,
+            debit,
+            credit,
+            instrumentId,
+            quantity,
+            terminationBatchIdentityHash,
+            settlementCashflowVersion,
+            memoKey));
+  }
+
+  private LedgerPosting(SxbContractClosureLedgerPostingRequestV1T request) {
+    this(LedgerContractProtocolV1.posting(request));
+  }
+
+  private LedgerPosting(SxbContractClosureLedgerPostingResponseV1T projected) {
+    this.accountCode =
+        AccountCode.valueOf(Objects.requireNonNull(projected.getAccountCode(), "accountCode"));
+    this.debit = Money.ofMinorUnits(projected.getDebitMinorUnits());
+    this.credit = Money.ofMinorUnits(projected.getCreditMinorUnits());
+    this.instrumentId = projected.getInstrumentId();
+    this.quantity = projected.getHasQuantity() ? projected.getQuantity() : 0L;
+    this.terminationBatchIdentityHash = projected.getTerminationBatchIdentityHash();
+    this.settlementCashflowVersion =
+        projected.getHasSettlementCashflowVersion() ? projected.getSettlementCashflowVersion() : 0;
+    this.memoKey = projected.getMemoKey();
+  }
+
+  static LedgerPosting fromRustProjected(SxbContractClosureLedgerPostingResponseV1T projected) {
+    return new LedgerPosting(Objects.requireNonNull(projected, "projected"));
   }
 
   /**
@@ -212,35 +207,7 @@ public final class LedgerPosting implements Comparable<LedgerPosting> {
   @Override
   public int compareTo(LedgerPosting other) {
     Objects.requireNonNull(other, "other");
-    int comparison = accountCode.compareTo(other.accountCode);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = debit.compareTo(other.debit);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = credit.compareTo(other.credit);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = compareOptional(instrumentId, other.instrumentId);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = Long.compare(quantity, other.quantity);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = compareOptional(terminationBatchIdentityHash, other.terminationBatchIdentityHash);
-    if (comparison != 0) {
-      return comparison;
-    }
-    comparison = Integer.compare(settlementCashflowVersion, other.settlementCashflowVersion);
-    if (comparison != 0) {
-      return comparison;
-    }
-    return compareOptional(memoKey, other.memoKey);
+    return LedgerContractProtocolV1.compare(toWire(), other.toWire());
   }
 
   /**
@@ -313,10 +280,31 @@ public final class LedgerPosting implements Comparable<LedgerPosting> {
         + '}';
   }
 
-  private static int compareOptional(String left, String right) {
-    if (left == null) {
-      return right == null ? 0 : -1;
-    }
-    return right == null ? 1 : left.compareTo(right);
+  SxbContractClosureLedgerPostingRequestV1T toWire() {
+    return LedgerContractProtocolV1.wire(this);
+  }
+
+  private static SxbContractClosureLedgerPostingRequestV1T toRequest(
+      AccountCode accountCode,
+      Money debit,
+      Money credit,
+      String instrumentId,
+      long quantity,
+      String terminationBatchIdentityHash,
+      int settlementCashflowVersion,
+      String memoKey) {
+    SxbContractClosureLedgerPostingRequestV1T request =
+        new SxbContractClosureLedgerPostingRequestV1T();
+    request.setAccountCode(Objects.requireNonNull(accountCode, "accountCode").name());
+    request.setDebitMinorUnits(Objects.requireNonNull(debit, "debit").minorUnits());
+    request.setCreditMinorUnits(Objects.requireNonNull(credit, "credit").minorUnits());
+    request.setInstrumentId(instrumentId);
+    request.setHasQuantity(quantity != 0L);
+    request.setQuantity(quantity);
+    request.setTerminationBatchIdentityHash(terminationBatchIdentityHash);
+    request.setHasSettlementCashflowVersion(settlementCashflowVersion != 0);
+    request.setSettlementCashflowVersion(settlementCashflowVersion);
+    request.setMemoKey(memoKey);
+    return request;
   }
 }

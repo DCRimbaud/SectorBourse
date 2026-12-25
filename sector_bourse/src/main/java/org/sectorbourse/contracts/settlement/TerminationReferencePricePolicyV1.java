@@ -1,8 +1,4 @@
-// NPC 股票退市终止参考价的不可变版本化策略，固定样本窗口、新鲜度与延迟收集上限、中位数规则和价格量子。
-// MVP 仅支持 STOCK_DELIST + OFFICIAL_CLOSE 组合，其他终止类型或值类型在构造时直接拒绝。
-// 构造时校验各数量范围（minimumCertifiedDays 不超过 targetWindowDays 等），并即时计算规范策略哈希。
-// equals/hashCode 仅基于 policyHash，哈希覆盖所有影响样本选择与认证值的字段。
-// 提供 stockDefaultV1 工厂：十天认证官方收盘价、AVERAGE_CENTER 中位数、DEFER 回退。
+// NPC 股票退市终止参考价的只读策略 DTO；范围校验与 policyHash 由 Rust ABI156 单源计算。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -70,24 +66,10 @@ public final class TerminationReferencePricePolicyV1 {
       String algorithmVersion) {
     this.schemaVersion = SCHEMA_VERSION;
     this.canonicalEncodingVersion = CANONICAL_ENCODING_VERSION;
-    this.policyId = SettlementText.requireIdentifier(policyId, "policyId", 128);
-    if (policyVersion <= 0) {
-      throw new IllegalArgumentException("policyVersion must be positive");
-    }
+    this.policyId = Objects.requireNonNull(policyId, "policyId");
     this.policyVersion = policyVersion;
     this.terminationKind = Objects.requireNonNull(terminationKind, "terminationKind");
     this.valueKind = Objects.requireNonNull(valueKind, "valueKind");
-    if (terminationKind != TerminationKindV1.STOCK_DELIST
-        || valueKind != TerminationValueKindV1.OFFICIAL_CLOSE) {
-      throw new IllegalArgumentException("MVP termination pricing supports stock official closes");
-    }
-    if (targetWindowDays <= 0
-        || minimumCertifiedDays <= 0
-        || minimumCertifiedDays > targetWindowDays
-        || maxLatestSnapshotAgeDays < 0
-        || maxDeferredCollectionDays < 0) {
-      throw new IllegalArgumentException("termination pricing counts are outside their ranges");
-    }
     this.targetWindowDays = targetWindowDays;
     this.minimumCertifiedDays = minimumCertifiedDays;
     this.maxLatestSnapshotAgeDays = maxLatestSnapshotAgeDays;
@@ -95,9 +77,21 @@ public final class TerminationReferencePricePolicyV1 {
     this.medianRule = Objects.requireNonNull(medianRule, "medianRule");
     this.priceQuantum = Objects.requireNonNull(priceQuantum, "priceQuantum");
     this.fallback = Objects.requireNonNull(fallback, "fallback");
-    this.algorithmVersion =
-        SettlementText.requireIdentifier(algorithmVersion, "algorithmVersion", 64);
-    this.policyHash = SettlementHashV1.recomputeTerminationPricePolicyHash(this);
+    this.algorithmVersion = Objects.requireNonNull(algorithmVersion, "algorithmVersion");
+    this.policyHash =
+        SettlementContractProtocolV1.referencePricePolicyHash(
+            this.policyId,
+            this.policyVersion,
+            this.terminationKind,
+            this.valueKind,
+            this.targetWindowDays,
+            this.minimumCertifiedDays,
+            this.maxLatestSnapshotAgeDays,
+            this.maxDeferredCollectionDays,
+            this.medianRule,
+            this.priceQuantum.raw(),
+            this.fallback,
+            this.algorithmVersion);
   }
 
   /**

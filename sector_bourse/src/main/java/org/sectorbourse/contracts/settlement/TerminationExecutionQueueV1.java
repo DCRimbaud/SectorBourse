@@ -1,15 +1,11 @@
-// 单个已签发终止计划下某账户的不可变执行队列，仅持有已提交的执行进度
-// 构造时校验计划引用与价格记录闭合（记录 ID、哈希、事件、标的、终止类型、游戏日一致），且计划必须为 ISSUED、记录必须为 CERTIFIED
-// 数量守恒：settled + remaining 必须等于 preSettlementRemaining，且 preSettlementRemaining 为正
-// 批次序列闭合：nextBatchSequence 必须等于 lastCommittedBatchSequence + 1；状态与数量联动校验（零剩余必须 SETTLED，有已结算量必须
-// PARTIALLY_SETTLED）
-// 构造末尾计算规范 queueHash，equals/hashCode 基于 queueHash
+// 单个已签发终止计划下某账户的不可变执行队列 DTO；引用闭合、数量守恒与 queueHash 由 Rust ABI156 计算。
 
 package org.sectorbourse.contracts.settlement;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.Objects;
 import org.sectorbourse.contracts.market.Quantity;
+import sxb.protocol.SxbContractClosureExecutionQueueRequestV1T;
 
 /**
  * 针对单个已签发终止计划的不可变账户执行队列。
@@ -72,20 +68,31 @@ public final class TerminationExecutionQueueV1 {
       int lastCommittedBatchSequence,
       String lastQuoteId,
       TerminationQueueStatusV1 status) {
-    this.queueId = SettlementText.requireIdentifier(queueId, "queueId", 160);
-    this.plan = Objects.requireNonNull(plan, "plan");
-    this.accountId = SettlementText.requireIdentifier(accountId, "accountId", 64);
     TerminationPriceRecordV1 checkedRecord = Objects.requireNonNull(record, "record");
-    if (plan.status() != TerminationExecutionPlanStatusV1.ISSUED
-        || checkedRecord.status() != TerminationPriceStatusV1.CERTIFIED
-        || !plan.terminationPriceRecordId().equals(checkedRecord.recordId())
-        || !plan.recordHash().equals(checkedRecord.recordHash())
-        || !plan.terminationEventId().equals(checkedRecord.terminationEventId())
-        || !plan.instrumentId().equals(checkedRecord.instrumentId())
-        || plan.terminationKind() != checkedRecord.terminationKind()
-        || plan.gameDay() != checkedRecord.gameDay()) {
-      throw new IllegalArgumentException("queue plan and price record do not close");
-    }
+    TerminationExecutionPlanRefV1 checkedPlan = Objects.requireNonNull(plan, "plan");
+    SxbContractClosureExecutionQueueRequestV1T request =
+        new SxbContractClosureExecutionQueueRequestV1T();
+    request.setQueueId(Objects.requireNonNull(queueId, "queueId"));
+    request.setPlan(SettlementContractProtocolV1.wirePlanRef(checkedPlan));
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setRecord(SettlementContractProtocolV1.wirePriceRecord(checkedRecord));
+    request.setLastQuoteStateGeneration(lastQuoteStateGeneration);
+    request.setLastCommittedStateGeneration(lastCommittedStateGeneration);
+    request.setPreSettlementRemainingUnits(
+        Objects.requireNonNull(preSettlementRemaining, "preSettlementRemaining").units());
+    request.setSettledQuantityUnits(
+        Objects.requireNonNull(settledQuantity, "settledQuantity").units());
+    request.setRemainingQuantityUnits(
+        Objects.requireNonNull(remainingQuantity, "remainingQuantity").units());
+    request.setNextBatchSequence(nextBatchSequence);
+    request.setLastCommittedBatchSequence(lastCommittedBatchSequence);
+    request.setLastQuoteId(lastQuoteId);
+    request.setStatus(Objects.requireNonNull(status, "status").name());
+    String projectedHash = SettlementContractProtocolV1.executionQueueHash(request);
+
+    this.queueId = queueId;
+    this.plan = checkedPlan;
+    this.accountId = accountId;
     this.priceRecordId = checkedRecord.recordId();
     this.recordSeriesId = checkedRecord.recordSeriesId();
     this.recordVersion = checkedRecord.recordVersion();
@@ -94,29 +101,16 @@ public final class TerminationExecutionQueueV1 {
     this.collectionEndGameDay = checkedRecord.collectionEndGameDay();
     this.sampleWindowHash = checkedRecord.sampleWindowHash();
     this.recordStateGeneration = checkedRecord.stateGeneration();
-    if (lastQuoteStateGeneration < 0L || lastCommittedStateGeneration < 0L) {
-      throw new IllegalArgumentException("queue generations must be non-negative");
-    }
     this.lastQuoteStateGeneration = lastQuoteStateGeneration;
     this.lastCommittedStateGeneration = lastCommittedStateGeneration;
-    this.preSettlementRemaining =
-        positive(Objects.requireNonNull(preSettlementRemaining, "preSettlementRemaining"));
-    this.settledQuantity = Objects.requireNonNull(settledQuantity, "settledQuantity");
-    this.remainingQuantity = Objects.requireNonNull(remainingQuantity, "remainingQuantity");
-    if (settledQuantity.units() + remainingQuantity.units() != preSettlementRemaining.units()) {
-      throw new IllegalArgumentException("queue settled and remaining quantities do not conserve");
-    }
-    if (nextBatchSequence <= 0
-        || lastCommittedBatchSequence < 0
-        || nextBatchSequence != lastCommittedBatchSequence + 1) {
-      throw new IllegalArgumentException("queue batch sequences do not close");
-    }
+    this.preSettlementRemaining = preSettlementRemaining;
+    this.settledQuantity = settledQuantity;
+    this.remainingQuantity = remainingQuantity;
     this.nextBatchSequence = nextBatchSequence;
     this.lastCommittedBatchSequence = lastCommittedBatchSequence;
-    this.lastQuoteId = SettlementText.optionalIdentifier(lastQuoteId, "lastQuoteId", 160);
-    this.status = Objects.requireNonNull(status, "status");
-    validateStatus();
-    this.queueHash = SettlementHashV1.recomputeExecutionQueueHash(this);
+    this.lastQuoteId = lastQuoteId;
+    this.status = status;
+    this.queueHash = Objects.requireNonNull(projectedHash, "queueHash");
   }
 
   /**
@@ -321,28 +315,5 @@ public final class TerminationExecutionQueueV1 {
   @Override
   public int hashCode() {
     return queueHash.hashCode();
-  }
-
-  private void validateStatus() {
-    if (remainingQuantity.units() == 0L) {
-      if (status != TerminationQueueStatusV1.SETTLED) {
-        throw new IllegalArgumentException("zero remaining quantity requires SETTLED status");
-      }
-    } else if (settledQuantity.units() > 0L) {
-      if (status != TerminationQueueStatusV1.PARTIALLY_SETTLED) {
-        throw new IllegalArgumentException("positive settled quantity requires partial status");
-      }
-    } else if (status != TerminationQueueStatusV1.QUEUED
-        && status != TerminationQueueStatusV1.DEFERRED
-        && status != TerminationQueueStatusV1.FENCED) {
-      throw new IllegalArgumentException("unsettled zero-progress queue status is invalid");
-    }
-  }
-
-  private static Quantity positive(Quantity quantity) {
-    if (quantity.units() <= 0L) {
-      throw new IllegalArgumentException("pre-settlement quantity must be positive");
-    }
-    return quantity;
   }
 }

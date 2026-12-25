@@ -51,15 +51,13 @@ public final class CampaignStartConfigurationV1 {
     this.maximumInstrumentCount = maximumInstrumentCount;
     this.companyProjectionPolicy =
         Objects.requireNonNull(companyProjectionPolicy, "companyProjectionPolicy");
-    this.valuationPolicyVersion = requirePresent(valuationPolicyVersion, "valuationPolicyVersion");
+    this.valuationPolicyVersion =
+        Objects.requireNonNull(valuationPolicyVersion, "valuationPolicyVersion");
     this.minimumMarketCapCredits = minimumMarketCapCredits;
     this.maximumMarketCapCredits = maximumMarketCapCredits;
-    this.valuationPolicyHash = requirePresent(valuationPolicyHash, "valuationPolicyHash");
-    this.configurationHash = requirePresent(configurationHash, "configurationHash");
+    this.valuationPolicyHash = Objects.requireNonNull(valuationPolicyHash, "valuationPolicyHash");
+    this.configurationHash = Objects.requireNonNull(configurationHash, "configurationHash");
     Objects.requireNonNull(canonicalSnapshot, "canonicalSnapshot");
-    if (canonicalSnapshot.length == 0) {
-      throw new IllegalArgumentException("canonicalSnapshot must not be empty");
-    }
     this.canonicalSnapshot = canonicalSnapshot.clone();
   }
 
@@ -197,13 +195,5 @@ public final class CampaignStartConfigurationV1 {
   @Override
   public int hashCode() {
     return configurationHash.hashCode();
-  }
-
-  private static String requirePresent(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (value.trim().isEmpty()) {
-      throw new IllegalArgumentException(field + " must not be empty");
-    }
-    return value;
   }
 }

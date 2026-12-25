@@ -1866,11 +1866,8 @@ impl NpcTerminationWorkflowV1 {
             || cashflow.settlement_game_day() != command.settlement_game_day()
             || queue.account_id() != command.account_id()
             || queue.plan().plan_id() != command.plan_id()
-            || batch.recompute_hash_for_validation().ok().as_deref() != Some(batch.batch_hash())
-            || cashflow
-                .recompute_payload_hash_for_validation()
-                .ok()
-                .as_deref()
+            || batch.recompute_hash().ok().as_deref() != Some(batch.batch_hash())
+            || cashflow.recompute_payload_hash().ok().as_deref()
                 != Some(cashflow.cashflow_payload_hash())
             || queue.recompute_hash().ok().as_deref() != Some(queue.queue_hash())
         {
@@ -1959,10 +1956,7 @@ impl NpcTerminationWorkflowV1 {
             }
             if previous.quote_id() != quote.quote_id()
                 || previous.quote_hash() != quote.quote_hash()
-                || previous
-                    .recompute_payload_hash_for_validation()
-                    .ok()
-                    .as_deref()
+                || previous.recompute_payload_hash().ok().as_deref()
                     != Some(previous.cashflow_payload_hash())
             {
                 return Ok(rejected_proposal(

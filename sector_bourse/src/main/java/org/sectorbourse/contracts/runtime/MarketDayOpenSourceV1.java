@@ -1,11 +1,9 @@
 // 次日开盘包来源端口：由当前已提交市场日生成完整且已验证的 MarketDayOpenBundleV1。
-// openNextDay 接收当前日 id 与字典序通道列表，无法完整生成次日时抛出 RuntimeException。
-// 默认重载方法从已提交市场状态映射提取品种键排序后委托单通道版本；能保留或暂停消失品种的来源应重写以当前状态为证据。
+// openNextDay 接收当前日 id 与通道列表，无法完整生成次日时抛出 RuntimeException。
+// 默认重载方法经 ABI156 对状态键做规范排序后委托单通道版本；能保留或暂停消失品种的来源应重写为状态证据版本。
 
 package org.sectorbourse.contracts.runtime;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -25,7 +23,7 @@ public interface MarketDayOpenSourceV1 {
   /**
    * 使用完整的市场状态证据开启下一天。
    *
-   * <p>默认实现保持与仅通道来源的兼容性。能够保留或 暂停消失的品种的来源应重写此方法，并将当前状态用作 证据，而不是凭空生成新报价。
+   * <p>默认实现保持与仅通道来源的兼容性，并通过 ABI156 生成规范排序的通道标识。能够保留或暂停消失品种的 来源应重写此方法，将当前状态作为证据，而不是凭空生成新报价。
    *
    * @param currentDayId 当前已提交的市场日
    * @param currentMarkets 以品种标识为键的已提交市场状态
@@ -33,8 +31,7 @@ public interface MarketDayOpenSourceV1 {
    */
   default MarketDayOpenBundleV1 openNextDay(
       long currentDayId, Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
-    List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
-    Collections.sort(instrumentIds);
-    return openNextDay(currentDayId, instrumentIds);
+    return openNextDay(
+        currentDayId, RuntimeContractProtocolV1.sortedIdentifiers(currentMarkets.keySet()));
   }
 }

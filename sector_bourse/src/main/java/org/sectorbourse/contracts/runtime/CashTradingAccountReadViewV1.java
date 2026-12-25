@@ -1,20 +1,16 @@
-// 权威现金账户的窄化只读快照，显式声明各字段的物化状态。
-// 五个现金桶之和必须等于总现金，持仓按标的唯一，预留须为 HELD 且与观测代际一致，成交与流水标识唯一。
-// 证据存在时其状态哈希必须与观测哈希一致；账本版本/哈希可显式物化，可提现金恒为不支持。
-// 账本流水最多 40 条并按 tick/eventId 倒序；所有列表深拷贝为不可变。
-// 内嵌 PositionV1/LotV1 校验带符号数量非零、批次归属与闭包一致性。
+// 权威现金账户的窄化只读 DTO；字段校验、排序与金额派生由 Rust committed 投影和 ABI156 单源负责。
+// 所有列表与映射仅做防御性不可变拷贝。
 
 package org.sectorbourse.contracts.runtime;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.ledger.Money;
@@ -22,7 +18,6 @@ import org.sectorbourse.contracts.market.InstrumentAvailability;
 import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
-import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 
 /** 窄化的权威账户读取视图，带显式的缺失字段物化状态。 */
@@ -42,14 +37,7 @@ public final class CashTradingAccountReadViewV1 {
         InstrumentAvailability marketAvailability,
         InstrumentLifecycle companyLifecycle,
         Boolean companyListed) {
-      String normalizedInstrumentId = Objects.requireNonNull(instrumentId, "instrumentId").trim();
-      if (normalizedInstrumentId.isEmpty()) {
-        throw new IllegalArgumentException("instrumentId must not be blank");
-      }
-      if ((companyLifecycle == null) != (companyListed == null)) {
-        throw new IllegalArgumentException("company lifecycle and listing presence must match");
-      }
-      this.instrumentId = normalizedInstrumentId;
+      this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
       this.marketStatus = Objects.requireNonNull(marketStatus, "marketStatus");
       this.marketAvailability = Objects.requireNonNull(marketAvailability, "marketAvailability");
       this.companyLifecycle = companyLifecycle;
@@ -383,59 +371,35 @@ public final class CashTradingAccountReadViewV1 {
       List<CompanyLifecycleTerminalStatusReadViewV1> lifecycleTerminalStatuses) {
     this.observation = Objects.requireNonNull(observation, "observation");
     this.accountId = requireText(accountId, "accountId");
-    this.cashFree = nonNegative(cashFree, "cashFree");
-    this.orderReserved = nonNegative(orderReserved, "orderReserved");
-    this.cashRestrictedShort = nonNegative(cashRestrictedShort, "cashRestrictedShort");
-    this.cashSettlementHoldback = nonNegative(cashSettlementHoldback, "cashSettlementHoldback");
-    this.cashPayableReserve = nonNegative(cashPayableReserve, "cashPayableReserve");
-    this.cash = nonNegative(cash, "cash");
-    Money expectedCash =
-        cashFree
-            .plus(orderReserved)
-            .plus(cashRestrictedShort)
-            .plus(cashSettlementHoldback)
-            .plus(cashPayableReserve);
-    if (!cash.equals(expectedCash)) {
-      throw new IllegalArgumentException("cash must equal the five cash buckets");
-    }
+    this.cashFree = Objects.requireNonNull(cashFree, "cashFree");
+    this.orderReserved = Objects.requireNonNull(orderReserved, "orderReserved");
+    this.cashRestrictedShort = Objects.requireNonNull(cashRestrictedShort, "cashRestrictedShort");
+    this.cashSettlementHoldback =
+        Objects.requireNonNull(cashSettlementHoldback, "cashSettlementHoldback");
+    this.cashPayableReserve = Objects.requireNonNull(cashPayableReserve, "cashPayableReserve");
+    this.cash = Objects.requireNonNull(cash, "cash");
     Objects.requireNonNull(positions, "positions");
     List<PositionV1> copied = new ArrayList<PositionV1>(positions.size());
-    TreeSet<String> instruments = new TreeSet<String>();
     for (PositionV1 position : positions) {
-      PositionV1 checked = Objects.requireNonNull(position, "position");
-      if (!instruments.add(checked.instrumentId())) {
-        throw new IllegalArgumentException("positions must have unique instruments");
-      }
-      copied.add(checked);
+      copied.add(Objects.requireNonNull(position, "position"));
     }
     this.positions = Collections.unmodifiableList(copied);
-    this.openReservations = copyReservations(openReservations, accountId, observation);
+    this.openReservations = copyReservations(openReservations);
     this.recentFills = copyFills(recentFills);
     this.recentLedgerEvents = copyLedgerEvents(recentLedgerEvents);
     this.realizedPnl = Objects.requireNonNull(realizedPnl, "realizedPnl");
     this.unrealizedPnlSummary =
         Objects.requireNonNull(unrealizedPnlSummary, "unrealizedPnlSummary");
     this.evidence = evidence;
-    if ((ledgerVersion == null) != (ledgerHash == null)) {
-      throw new IllegalArgumentException("ledger version and hash must be present together");
-    }
-    if (ledgerVersion != null && ledgerVersion.longValue() < 0L) {
-      throw new IllegalArgumentException("ledgerVersion must be non-negative");
-    }
     this.ledgerVersion = ledgerVersion;
-    this.ledgerHash = ledgerHash == null ? null : requireLowercaseSha256(ledgerHash, "ledgerHash");
-    if (evidence != null && !evidence.snapshotStateHash().equals(observation.stateHash())) {
-      throw new IllegalArgumentException("account evidence state hash differs from observation");
-    }
+    this.ledgerHash = ledgerHash;
     Objects.requireNonNull(lifecycleTerminalStatuses, "lifecycleTerminalStatuses");
-    TreeMap<String, CompanyLifecycleTerminalStatusReadViewV1> copiedLifecycle =
-        new TreeMap<String, CompanyLifecycleTerminalStatusReadViewV1>();
+    Map<String, CompanyLifecycleTerminalStatusReadViewV1> copiedLifecycle =
+        new LinkedHashMap<String, CompanyLifecycleTerminalStatusReadViewV1>();
     for (CompanyLifecycleTerminalStatusReadViewV1 status : lifecycleTerminalStatuses) {
       CompanyLifecycleTerminalStatusReadViewV1 checked =
           Objects.requireNonNull(status, "lifecycleTerminalStatus");
-      if (copiedLifecycle.put(checked.instrumentId(), checked) != null) {
-        throw new IllegalArgumentException("lifecycle terminal status instruments must be unique");
-      }
+      copiedLifecycle.put(checked.instrumentId(), checked);
     }
     this.lifecycleTerminalStatuses = Collections.unmodifiableMap(copiedLifecycle);
   }
@@ -663,22 +627,11 @@ public final class CashTradingAccountReadViewV1 {
     return Optional.ofNullable(evidence);
   }
 
-  private static List<ReservationV1> copyReservations(
-      List<ReservationV1> values, String accountId, CashTradingObservationV1 observation) {
+  private static List<ReservationV1> copyReservations(List<ReservationV1> values) {
     Objects.requireNonNull(values, "openReservations");
-    Objects.requireNonNull(observation, "observation");
     List<ReservationV1> copied = new ArrayList<ReservationV1>(values.size());
-    TreeSet<String> identities = new TreeSet<String>();
     for (ReservationV1 value : values) {
-      ReservationV1 reservation = Objects.requireNonNull(value, "openReservation");
-      if (!reservation.accountId().equals(accountId)
-          || reservation.state() != ReservationState.HELD
-          || !reservation.generationId().equals(observation.generationId())
-          || !identities.add(reservation.reservationId())) {
-        throw new IllegalArgumentException(
-            "open reservations are not unique, held, or generation-fenced");
-      }
-      copied.add(reservation);
+      copied.add(Objects.requireNonNull(value, "openReservation"));
     }
     return Collections.unmodifiableList(copied);
   }
@@ -686,40 +639,17 @@ public final class CashTradingAccountReadViewV1 {
   private static List<FillV1> copyFills(List<FillV1> values) {
     Objects.requireNonNull(values, "recentFills");
     List<FillV1> copied = new ArrayList<FillV1>(values.size());
-    TreeSet<String> identities = new TreeSet<String>();
     for (FillV1 value : values) {
-      FillV1 fill = Objects.requireNonNull(value, "recentFill");
-      if (!identities.add(fill.fillId())) {
-        throw new IllegalArgumentException("recent fill identities must be unique");
-      }
-      copied.add(fill);
+      copied.add(Objects.requireNonNull(value, "recentFill"));
     }
     return Collections.unmodifiableList(copied);
   }
 
   private static List<AccountLedgerEventV1> copyLedgerEvents(List<AccountLedgerEventV1> values) {
     Objects.requireNonNull(values, "recentLedgerEvents");
-    if (values.size() > 40) {
-      throw new IllegalArgumentException("recent ledger events exceed the protocol limit");
-    }
     List<AccountLedgerEventV1> copied = new ArrayList<AccountLedgerEventV1>(values.size());
-    TreeSet<String> identities = new TreeSet<String>();
-    AccountLedgerEventV1 previous = null;
     for (AccountLedgerEventV1 value : values) {
-      AccountLedgerEventV1 event = Objects.requireNonNull(value, "recentLedgerEvent");
-      if (!identities.add(event.eventId())) {
-        throw new IllegalArgumentException("recent ledger event identities must be unique");
-      }
-      if (previous != null
-          && (previous.gameDay() < event.gameDay()
-              || (previous.gameDay() == event.gameDay()
-                  && (previous.transactionTick() < event.transactionTick()
-                      || (previous.transactionTick() == event.transactionTick()
-                          && previous.eventId().compareTo(event.eventId()) <= 0))))) {
-        throw new IllegalArgumentException("recent ledger events are not in stable reverse order");
-      }
-      copied.add(event);
-      previous = event;
+      copied.add(Objects.requireNonNull(value, "recentLedgerEvent"));
     }
     return Collections.unmodifiableList(copied);
   }
@@ -769,37 +699,13 @@ public final class CashTradingAccountReadViewV1 {
         long lotCount,
         List<LotV1> lots) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
-      if (signedQuantityUnits == 0L) {
-        throw new IllegalArgumentException("signedQuantityUnits must be non-zero");
-      }
       this.signedQuantityUnits = signedQuantityUnits;
       this.cost = Objects.requireNonNull(cost, "cost");
-      if (lotCount <= 0L) {
-        throw new IllegalArgumentException("lotCount must be positive");
-      }
       this.lotCount = lotCount;
       Objects.requireNonNull(lots, "lots");
       List<LotV1> copied = new ArrayList<LotV1>(lots.size());
-      long quantity = 0L;
-      Money totalCost = Money.zero();
-      TreeSet<String> lotIds = new TreeSet<String>();
       for (LotV1 value : lots) {
-        LotV1 lot = Objects.requireNonNull(value, "lot");
-        if (!lot.instrumentId().equals(instrumentId)) {
-          throw new IllegalArgumentException("lot instrument differs from position");
-        }
-        if (!lotIds.add(lot.lotId())) {
-          throw new IllegalArgumentException("lot identities must be unique");
-        }
-        quantity = Math.addExact(quantity, lot.signedQuantityUnits());
-        totalCost = totalCost.plus(lot.signedCost());
-        copied.add(lot);
-      }
-      if (!copied.isEmpty() && (quantity != signedQuantityUnits || !totalCost.equals(cost))) {
-        throw new IllegalArgumentException("lots do not close against position totals");
-      }
-      if (!copied.isEmpty() && copied.size() != lotCount) {
-        throw new IllegalArgumentException("lot count differs from materialized lots");
+        copied.add(Objects.requireNonNull(value, "lot"));
       }
       this.lots = Collections.unmodifiableList(copied);
     }
@@ -902,12 +808,9 @@ public final class CashTradingAccountReadViewV1 {
         String sourceFillId) {
       this.lotId = requireText(lotId, "lotId");
       this.instrumentId = requireText(instrumentId, "instrumentId");
-      if (signedQuantityUnits == 0L || openedTick < 0L) {
-        throw new IllegalArgumentException("lot quantity or opened tick is invalid");
-      }
       this.signedQuantityUnits = signedQuantityUnits;
       this.openedTick = openedTick;
-      this.costPerUnit = nonNegative(costPerUnit, "costPerUnit");
+      this.costPerUnit = Objects.requireNonNull(costPerUnit, "costPerUnit");
       this.sourceFillId = requireText(sourceFillId, "sourceFillId");
     }
 
@@ -971,7 +874,7 @@ public final class CashTradingAccountReadViewV1 {
      * @return 带符号的批次总成本
      */
     public Money signedCost() {
-      return Money.ofMinorUnits(Math.multiplyExact(costPerUnit.minorUnits(), signedQuantityUnits));
+      return costPerUnit.multipliedBy(signedQuantityUnits);
     }
   }
 
@@ -1043,25 +946,10 @@ public final class CashTradingAccountReadViewV1 {
       this.orderId = requireText(orderId, "orderId");
       this.instrumentId = requireText(instrumentId, "instrumentId");
       this.side = Objects.requireNonNull(side, "side");
-      if (gameDay < 0L) {
-        throw new IllegalArgumentException("gameDay must be non-negative");
-      }
       this.gameDay = gameDay;
-      if (transactionTick < 0L) {
-        throw new IllegalArgumentException("transactionTick must be non-negative");
-      }
       this.transactionTick = transactionTick;
       this.quantity = Objects.requireNonNull(quantity, "quantity");
-      if (quantity.units() <= 0L) {
-        throw new IllegalArgumentException("fill quantity must be positive");
-      }
       this.fillPrice = Objects.requireNonNull(fillPrice, "fillPrice");
-      if (fillPrice.raw() <= 0L) {
-        throw new IllegalArgumentException("fill price must be positive");
-      }
-      if (feeMinorUnits != null && feeMinorUnits.longValue() < 0L) {
-        throw new IllegalArgumentException("fill fee must be non-negative");
-      }
       this.feeMinorUnits = feeMinorUnits;
       this.realizedPnlMinorUnits = realizedPnlMinorUnits;
       this.positionEffect = Objects.requireNonNull(positionEffect, "positionEffect");
@@ -1170,7 +1058,7 @@ public final class CashTradingAccountReadViewV1 {
      */
     public EvidenceV1(String source, String snapshotStateHash) {
       this.source = requireText(source, "source");
-      this.snapshotStateHash = requireLowercaseSha256(snapshotStateHash, "snapshotStateHash");
+      this.snapshotStateHash = Objects.requireNonNull(snapshotStateHash, "snapshotStateHash");
     }
 
     /**
@@ -1202,10 +1090,6 @@ public final class CashTradingAccountReadViewV1 {
       this.source = requireText(source, "source");
       this.valueMinorUnits = valueMinorUnits;
       this.unavailableReason = unavailableReason;
-      if ((valueMinorUnits == null) == (unavailableReason == null)) {
-        throw new IllegalArgumentException(
-            "realized PnL requires exactly one value or unavailable reason");
-      }
     }
 
     /**
@@ -1270,31 +1154,6 @@ public final class CashTradingAccountReadViewV1 {
   }
 
   private static String requireText(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isEmpty()) {
-      throw new IllegalArgumentException(label + " must not be empty");
-    }
-    return value;
-  }
-
-  private static Money nonNegative(Money value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isNegative()) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static String requireLowercaseSha256(String value, String label) {
-    if (value.length() != 64) {
-      throw new IllegalArgumentException(label + " must contain 64 lower-case hex characters");
-    }
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
-        throw new IllegalArgumentException(label + " must contain 64 lower-case hex characters");
-      }
-    }
-    return value;
+    return Objects.requireNonNull(value, label);
   }
 }

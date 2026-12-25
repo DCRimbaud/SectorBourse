@@ -1,12 +1,8 @@
-/*
- * 测试职责：验证 Rust 账户读视图可显式携带账本版本和哈希，并拒绝不完整元数据。
- * 失败不变量：版本与哈希必须同时存在；缺失时保持 NOT_MATERIALIZED。
- */
+/* 测试职责：验证账户读视图 DTO 精确保留 Rust 输出的账本版本、哈希与物化状态。 */
 package org.sectorbourse.contracts.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
@@ -35,13 +31,6 @@ class CashTradingAccountReadViewV1LedgerMetadataTest {
     assertFalse(view.ledgerHash().isPresent());
     assertEquals(CashTradingMaterializationV1.NOT_MATERIALIZED, view.ledgerVersionStatus());
     assertEquals(CashTradingMaterializationV1.NOT_MATERIALIZED, view.ledgerHashStatus());
-  }
-
-  @Test
-  void incompleteLedgerMetadataFailsClosed() {
-    assertThrows(IllegalArgumentException.class, () -> view(Long.valueOf(7L), null));
-    assertThrows(IllegalArgumentException.class, () -> view(null, HASH));
-    assertThrows(IllegalArgumentException.class, () -> view(Long.valueOf(-1L), HASH));
   }
 
   private static CashTradingAccountReadViewV1 view(Long ledgerVersion, String ledgerHash) {

@@ -1,5 +1,4 @@
-// 冻结一次 Rust 权威终止所需的经济条款与宿主审计身份。
-// 该值由终止域在共享变更屏障内构造，调用方不得自行拼接或替换 audit identity。
+// 冻结一次 Rust 权威终止所需经济条款与宿主审计身份的只读 DTO。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -38,17 +37,11 @@ public final class TerminationAuthorityIntentV1 {
       RateBps explicitHaircut) {
     this.command = Objects.requireNonNull(command, "command");
     this.auditBatchIdentityHash =
-        SettlementText.requireSha256(auditBatchIdentityHash, "auditBatchIdentityHash");
+        Objects.requireNonNull(auditBatchIdentityHash, "auditBatchIdentityHash");
     this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
     this.feeRate = Objects.requireNonNull(feeRate, "feeRate");
     this.fixedFee = Objects.requireNonNull(fixedFee, "fixedFee");
     this.explicitHaircut = Objects.requireNonNull(explicitHaircut, "explicitHaircut");
-    if (feeRate.ppm() < 0L || fixedFee.isNegative() || explicitHaircut.minorUnits() < 0L) {
-      throw new IllegalArgumentException("termination authority economics must be non-negative");
-    }
-    if (!SettlementHashV1.recomputeSettlementCommandHash(command).equals(command.commandHash())) {
-      throw new IllegalArgumentException("termination authority command hash is invalid");
-    }
   }
 
   /** 返回已冻结的终止命令。 */

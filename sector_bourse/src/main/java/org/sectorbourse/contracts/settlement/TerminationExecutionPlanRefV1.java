@@ -1,6 +1,4 @@
-// 不可变的规范十二字段终止计划引用，绑定计划哈希、终止事件、价格记录、工具与结算模式。
-// 构造时校验标识长度、SHA-256 哈希格式，gameDay 与 stateGeneration 必须非负，feePolicyVersion 必须为正。
-// 作为执行批次与签发结果的精确绑定凭据，status 字段用于校验计划是否处于 ISSUED 状态。
+// 不可变的规范十二字段终止计划引用只读 DTO；消费它的 Rust ABI156 投影负责格式与范围校验。
 
 package org.sectorbourse.contracts.settlement;
 
@@ -52,18 +50,14 @@ public final class TerminationExecutionPlanRefV1 {
       TerminationSettlementModeV1 settlementMode,
       int feePolicyVersion,
       TerminationExecutionPlanStatusV1 status) {
-    this.planId = SettlementText.requireIdentifier(planId, "planId", 160);
-    this.planHash = SettlementText.requireSha256(planHash, "planHash");
-    this.terminationEventId =
-        SettlementText.requireIdentifier(terminationEventId, "terminationEventId", 160);
+    this.planId = Objects.requireNonNull(planId, "planId");
+    this.planHash = Objects.requireNonNull(planHash, "planHash");
+    this.terminationEventId = Objects.requireNonNull(terminationEventId, "terminationEventId");
     this.terminationPriceRecordId =
-        SettlementText.requireIdentifier(terminationPriceRecordId, "terminationPriceRecordId", 160);
-    this.recordHash = SettlementText.requireSha256(recordHash, "recordHash");
-    this.instrumentId = SettlementText.requireIdentifier(instrumentId, "instrumentId", 128);
+        Objects.requireNonNull(terminationPriceRecordId, "terminationPriceRecordId");
+    this.recordHash = Objects.requireNonNull(recordHash, "recordHash");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.terminationKind = Objects.requireNonNull(terminationKind, "terminationKind");
-    if (gameDay < 0L || stateGeneration < 0L || feePolicyVersion <= 0) {
-      throw new IllegalArgumentException("plan-reference day, generation, or version is invalid");
-    }
     this.gameDay = gameDay;
     this.stateGeneration = stateGeneration;
     this.settlementMode = Objects.requireNonNull(settlementMode, "settlementMode");

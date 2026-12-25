@@ -9,7 +9,7 @@ enum ErrorSeverity : ubyte { UNSPECIFIED = 0, ERROR = 1, CRITICAL = 2 }
 enum ErrorRecoverability : ubyte { UNSPECIFIED = 0, RECOVERABLE = 1, RECOVERY_REQUIRED = 2, FATAL = 3 }
 enum FrameDirection : ubyte { Request = 0, Response = 1 }
 enum LiveStatus : ushort { UNSPECIFIED = 0, ABSENT = 1, ACCOUNT_SNAPSHOT = 2, ACCUMULATED = 3, ADAPTED = 4, ALLOCATED = 5, APPLIED = 6, ASSEMBLED = 7, AVAILABLE = 8, BOOTSTRAPPED = 9, BORROW_POOLS = 10, BUY_IN_REQUIRED = 11, CALCULATED = 12, CLASSIFIED = 13, CLOSED = 14, COMMITTED_HOST_VIEW = 15, COMMITTED_SNAPSHOT = 16, COMMODITY_BOOK = 17, COMMODITY_CONTRACTS_MARKED = 18, COMMODITY_EXPIRY_SETTLED = 19, COMMODITY_ORDER_PREVIEWED = 20, COMMODITY_POSITION_CLOSED = 21, COMMODITY_POSITION_OPENED = 22, COMPANY_DAY_RESULT = 23, COMPANY_LIFECYCLE_RESULT = 24, COMPANY_LIFECYCLE_SNAPSHOT = 25, COMPANY_VALUATION = 26, CONFLICT = 27, CONVERGED = 28, CREATED = 29, DAY_CONSUMED = 30, DEFERRED = 31, DERIVED = 32, DIVIDEND_COMMAND_APPLIED = 33, DIVIDEND_PAYMENT_SETTLED = 34, DIVIDEND_RUNTIME_INITIALIZED = 35, DIVIDEND_RUNTIME_INSTALLED = 36, DIVIDEND_RUNTIME_SNAPSHOT = 37, DIVIDEND_VIEW = 38, EMPTY = 39, ERROR = 40, ESTIMATED = 41, EVALUATED = 42, FALLBACK_PLANNED = 43, FORMATTED = 44, FUND_COMMAND_APPLIED = 45, FUND_RUNTIME_INITIALIZED = 46, FUND_RUNTIME_INSTALLED = 47, FUND_RUNTIME_SNAPSHOT = 48, FUND_VIEW = 49, HOST_RUNTIME_PRICE_HISTORY = 50, HOST_RUNTIME_SNAPSHOT = 51, INITIALIZED = 52, INTERPRETED = 53, INVALID_INPUT = 54, LIFECYCLE_POLICY_READY = 55, LINKED = 56, MIGRATED = 57, NORMALIZED = 58, NOT_FOUND = 59, NO_DIVIDEND_RUNTIME = 60, NO_FUND_RUNTIME = 61, NO_PRODUCT_CATALOG = 62, NO_PRODUCT_QUOTES = 63, NO_TRANSITION = 64, OFFICIAL_CLOSE_HISTORY = 65, ORDER_SNAPSHOT = 66, PARSED = 67, PLANNED = 68, POLICY_READY = 69, PREPARED = 70, PREVIEWED = 71, PRODUCT_CATALOG = 72, PRODUCT_CATALOG_INSTALLED = 73, PRODUCT_CATALOG_UPDATED = 74, PRODUCT_CONTRACTS = 75, PRODUCT_INDEX_LEVELS = 76, PRODUCT_INDICES_REPLACED = 77, PRODUCT_QUOTES = 78, PRODUCT_QUOTES_INSTALLED = 79, PRODUCT_QUOTES_UPDATED = 80, PRODUCT_QUOTE_SNAPSHOT = 81, PROJECTED = 82, PUBLIC = 83, PUBLIC_EVENTS_READ = 84, PUBLIC_EVENT_OBSERVED = 85, PUBLIC_EVENT_RECORDED = 86, READ_VIEW = 87, RECALLED = 88, RECOVERED = 89, RECOVERY_REQUIRED = 90, REJECTED = 91, REKEYED = 92, REPLAYED = 93, RESOLVED = 94, RESTORED = 95, REVALUED = 96, RISK_AVAILABLE = 97, RISK_UNAVAILABLE = 98, SELECTED = 99, SHORT_PREVIEWED = 100, SNAPSHOT = 101, STALE = 102, TERMINATION_RECEIPT = 103, TERMINATION_STATE = 104, TRANSACTION_STATUS = 105, TRANSITIONED = 106, UNAVAILABLE = 107, UNBOUND = 108, UNCHANGED = 109, VALUATION_POLICY_READY = 110, OPENED = 111, CAPTURED = 112, FLUSHED = 113, ADAPTED_DEGRADED = 114 }
-enum LiveOperation : ushort { INITIALIZE = 0, RESTORE = 1, PREVIEW = 2, SUBMIT = 3, CANCEL = 4, SET_QUOTES = 5, ADVANCE_TICK = 6, SNAPSHOT = 7, CLOSE = 8, READ_VIEW = 9, READ_RISK = 10, ACCOUNT_SNAPSHOT = 11, ORDER_SNAPSHOT = 12, COMMIT_LEDGER = 13, SETTLE_TERMINATION = 14, READ_TERMINATION_RECEIPT = 15, RESERVE_MARGIN_CAPACITY = 16, SETTLE_MARGIN_CAPACITY = 17, PREVIEW_MARGIN_LONG = 18, SUBMIT_MARGIN_LONG = 19, READ_BORROW_POOLS = 20, PREVIEW_OPEN_SHORT = 21, SUBMIT_OPEN_SHORT = 22, PREVIEW_CLOSE_SHORT = 23, SUBMIT_CLOSE_SHORT = 24, RECALL_BORROW = 25, EXECUTE_BUY_IN = 26, ACCRUE_BORROW_FEE = 27, REPAY_DEBT = 28, INSTALL_PRODUCT_CATALOG = 29, READ_PRODUCT_CATALOG = 30, OBSERVE_PRODUCT_CATALOG = 31, REPLACE_PRODUCT_INDICES = 32, READ_CURRENT_COMMODITY_CONTRACTS = 33, OBSERVE_PRODUCT_QUOTES = 34, READ_PRODUCT_QUOTES = 35, INSTALL_PRODUCT_QUOTES = 36, READ_PRODUCT_QUOTE_SNAPSHOT = 37, READ_PRODUCT_INDEX_LEVELS = 38, FUND_COMMAND = 39, READ_FUND_SNAPSHOT = 40, READ_FUND_VIEW = 41, DIVIDEND_COMMAND = 42, READ_DIVIDEND_SNAPSHOT = 43, READ_DIVIDEND_VIEW = 44, PREVIEW_COMMODITY_ORDER = 45, OPEN_COMMODITY_POSITION = 46, CLOSE_COMMODITY_POSITION = 47, MARK_COMMODITY_CONTRACTS = 48, SETTLE_COMMODITY_EXPIRY = 49, READ_COMMODITY_BOOK = 50, READ_OFFICIAL_CLOSE_HISTORY = 51, READ_DAY_CONSUMED = 52, SET_EXTERNAL_QUOTES = 53, HAS_COMMITTED_TRANSACTION = 54, ADVANCE_AND_SET_EXTERNAL_QUOTES = 55, REKEY_COMPANY_CATALOG_HISTORY = 56, READ_COMPANY_VALUATION = 57, CONVERGE_FUNDAMENTAL_PRICE = 58, RETIRED_EQUITY_BOOTSTRAP_VALUATION = 59, RETIRED_EQUITY_BOOTSTRAP_PROJECTION = 60, PROJECT_MARKET_PERIOD_RETURN_REFERENCE = 61, PARSE_PRICE_DIRECTION_COLOR_CONVENTION = 62, FORMAT_CREDIT_AMOUNT = 63, PROJECT_COMPANY_CATALOG_CANDIDATES = 64, PROJECT_PARTICIPANT_ATTRIBUTION = 65, ESTIMATE_STOCK_LIQUIDATION_PRICE = 66, PROJECT_CASH_SELLABLE_QUANTITY = 67, FORMAT_HOLDING_AVERAGE_COST = 68, PROJECT_PLAYER_MARKET_IMPACT = 69, CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP = 70, PARSE_PLAYER_NUMERIC_INPUT = 71, ALLOCATE_ECONOMY_METRIC = 72, PROJECT_MARKET_PERFORMANCE_PERIOD = 73, PROJECT_MARKET_RETURN_PRESENTATION = 74, PROJECT_COMPANY_CATALOG_ELIGIBILITY = 75, PROJECT_MONTHLY_DIVIDEND_INCOME = 76, PROJECT_RISK_EVENT_TIMELINE = 77, PROJECT_COMPANY_CONDITION_NEWS_ROWS = 78, PROJECT_COMPANY_NEWS_FEED = 79, PROJECT_DIVIDEND_UI = 80, PROJECT_DIVIDEND_UI_VIEW = 81, PROJECT_PRICE_CHART_TRADE_SUMMARY = 82, INTERPRET_PUBLIC_MARKET_SIGNAL = 83, RESOLVE_TERMINAL_DISPLAY_SETTINGS = 84, NORMALIZE_TERMINAL_ACCEPTANCE_CHECK = 85, PROJECT_TERMINAL_ACCEPTANCE_REPORT = 86, EVALUATE_COMMITTED_STOCK_RISK = 87, CLASSIFY_ECONOMY_SECTORS = 88, RETIRED_EQUITY_BOOTSTRAP_ACTION = 89, PLAN_PRODUCT_INDEX_DEFINITIONS = 90, RESERVED_091 = 91, PROJECT_PARTICIPANT_SIGNAL = 92, ACCUMULATE_PARTICIPANT_DAY = 93, PREPARE_OPENING_BALANCE_BOOTSTRAP = 94, PROJECT_PARTICIPANT_FLOW = 95, PROJECT_CONFLICT_ADAPTATION = 96, PREPARE_PARTICIPANT_MARKET_DAY_PLAN = 97, SELECT_PARTICIPANT_MARKET_SIGNALS = 98, RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY = 99, COMPANY_LIFECYCLE_COMMAND = 100, READ_COMPANY_LIFECYCLE_SNAPSHOT = 101, PROJECT_ECONOMY_COMPANY = 102, TRANSITION_MARKET_PRICE = 103, CALCULATE_MARKET_DAY_OPEN_QUOTE = 104, RETIRED_LIQUIDITY_CATALYST = 105, EVALUATE_INDUSTRY_DISRUPTION_VALUATION = 106, TRANSITION_MARKET_LANE = 107, TRANSITION_FILL_IMPACT = 108, TRANSITION_FILL_MARKET_STATE = 109, MIGRATE_COMPANY_CATALOG_LIFECYCLE = 110, TRANSITION_MARKET_LANE_SET = 111, RETIRED_LEDGER_SNAPSHOT = 112, DERIVE_RUNTIME_COMPOSITION_IDENTITY = 113, BOOTSTRAP_HOST_RUNTIME = 114, READ_COMMITTED_HOST_VIEW = 115, OBSERVE_COMPANY_DAY = 116, ADVANCE_MARKET_SESSION = 117, TERMINATION_COMMAND = 118, READ_TERMINATION_STATE = 119, EXPORT_COMMITTED_SNAPSHOT = 120, RESTORE_COMMITTED_SNAPSHOT = 121, READ_HOST_RUNTIME_SNAPSHOT = 122, EXECUTE_NPC_TERMINATION = 123, READ_HOST_RUNTIME_PRICE_HISTORY = 124, WALLET_SHORT_TRANSACTION = 125, PLAN_NPC_EQUITY_BOOTSTRAP = 126, RESOLVE_WALLET_CREDIT_LIMIT = 127, EVALUATE_WALLET_CREDIT_LIMIT = 128, RESOLVE_PLAYER_SETTINGS_POLICY = 129, CAMPAIGN_START_CONFIGURATION = 130, ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES = 131, RECORD_PUBLIC_EVENT = 132, READ_PENDING_PUBLIC_EVENTS = 133, CREATE_CASH_ORDER_TICKET = 134, CALCULATE_PRICE_CHART = 135, CALCULATE_PRICE_CHART_PROJECTION = 136, BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137, ASSEMBLE_ECONOMY_OBSERVATION = 138, ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS = 139, RESOLVE_DIAGNOSTICS = 140, PROJECT_PARTICIPANT_DERIVED_TICK = 141, PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE = 142, PROJECT_ORDER_TICKET_QUANTITY = 143, OPEN_DIAGNOSTIC_SESSION = 144, CAPTURE_DIAGNOSTIC_INCIDENT = 145, FLUSH_DIAGNOSTIC_SESSION = 146, CLOSE_DIAGNOSTIC_SESSION = 147, PROJECT_SESSION_MARKET_VIEW = 148, PROJECT_SESSION_WORKSTATION_CONTEXT = 149, PROJECT_SESSION_PRESENTER = 150, PROJECT_RUNTIME_DAY_END = 151, PROJECT_WALLET_OBSERVATION = 152, PROJECT_COMPANY_NEWS_ARCHIVE = 153, PROJECT_MARKET_ORDER_RISK = 154, PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS = 155, RESERVED_156 = 156, NORMALIZE_MERGED_SETTINGS_JSON = 157 }
+enum LiveOperation : ushort { INITIALIZE = 0, RESTORE = 1, PREVIEW = 2, SUBMIT = 3, CANCEL = 4, SET_QUOTES = 5, ADVANCE_TICK = 6, SNAPSHOT = 7, CLOSE = 8, READ_VIEW = 9, READ_RISK = 10, ACCOUNT_SNAPSHOT = 11, ORDER_SNAPSHOT = 12, COMMIT_LEDGER = 13, SETTLE_TERMINATION = 14, READ_TERMINATION_RECEIPT = 15, RESERVE_MARGIN_CAPACITY = 16, SETTLE_MARGIN_CAPACITY = 17, PREVIEW_MARGIN_LONG = 18, SUBMIT_MARGIN_LONG = 19, READ_BORROW_POOLS = 20, PREVIEW_OPEN_SHORT = 21, SUBMIT_OPEN_SHORT = 22, PREVIEW_CLOSE_SHORT = 23, SUBMIT_CLOSE_SHORT = 24, RECALL_BORROW = 25, EXECUTE_BUY_IN = 26, ACCRUE_BORROW_FEE = 27, REPAY_DEBT = 28, INSTALL_PRODUCT_CATALOG = 29, READ_PRODUCT_CATALOG = 30, OBSERVE_PRODUCT_CATALOG = 31, REPLACE_PRODUCT_INDICES = 32, READ_CURRENT_COMMODITY_CONTRACTS = 33, OBSERVE_PRODUCT_QUOTES = 34, READ_PRODUCT_QUOTES = 35, INSTALL_PRODUCT_QUOTES = 36, READ_PRODUCT_QUOTE_SNAPSHOT = 37, READ_PRODUCT_INDEX_LEVELS = 38, FUND_COMMAND = 39, READ_FUND_SNAPSHOT = 40, READ_FUND_VIEW = 41, DIVIDEND_COMMAND = 42, READ_DIVIDEND_SNAPSHOT = 43, READ_DIVIDEND_VIEW = 44, PREVIEW_COMMODITY_ORDER = 45, OPEN_COMMODITY_POSITION = 46, CLOSE_COMMODITY_POSITION = 47, MARK_COMMODITY_CONTRACTS = 48, SETTLE_COMMODITY_EXPIRY = 49, READ_COMMODITY_BOOK = 50, READ_OFFICIAL_CLOSE_HISTORY = 51, READ_DAY_CONSUMED = 52, SET_EXTERNAL_QUOTES = 53, HAS_COMMITTED_TRANSACTION = 54, ADVANCE_AND_SET_EXTERNAL_QUOTES = 55, REKEY_COMPANY_CATALOG_HISTORY = 56, READ_COMPANY_VALUATION = 57, CONVERGE_FUNDAMENTAL_PRICE = 58, RETIRED_EQUITY_BOOTSTRAP_VALUATION = 59, RETIRED_EQUITY_BOOTSTRAP_PROJECTION = 60, PROJECT_MARKET_PERIOD_RETURN_REFERENCE = 61, PARSE_PRICE_DIRECTION_COLOR_CONVENTION = 62, FORMAT_CREDIT_AMOUNT = 63, PROJECT_COMPANY_CATALOG_CANDIDATES = 64, PROJECT_PARTICIPANT_ATTRIBUTION = 65, ESTIMATE_STOCK_LIQUIDATION_PRICE = 66, PROJECT_CASH_SELLABLE_QUANTITY = 67, FORMAT_HOLDING_AVERAGE_COST = 68, PROJECT_PLAYER_MARKET_IMPACT = 69, CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP = 70, PARSE_PLAYER_NUMERIC_INPUT = 71, ALLOCATE_ECONOMY_METRIC = 72, PROJECT_MARKET_PERFORMANCE_PERIOD = 73, PROJECT_MARKET_RETURN_PRESENTATION = 74, PROJECT_COMPANY_CATALOG_ELIGIBILITY = 75, PROJECT_MONTHLY_DIVIDEND_INCOME = 76, PROJECT_RISK_EVENT_TIMELINE = 77, PROJECT_COMPANY_CONDITION_NEWS_ROWS = 78, PROJECT_COMPANY_NEWS_FEED = 79, PROJECT_DIVIDEND_UI = 80, PROJECT_DIVIDEND_UI_VIEW = 81, PROJECT_PRICE_CHART_TRADE_SUMMARY = 82, INTERPRET_PUBLIC_MARKET_SIGNAL = 83, RESOLVE_TERMINAL_DISPLAY_SETTINGS = 84, NORMALIZE_TERMINAL_ACCEPTANCE_CHECK = 85, PROJECT_TERMINAL_ACCEPTANCE_REPORT = 86, EVALUATE_COMMITTED_STOCK_RISK = 87, CLASSIFY_ECONOMY_SECTORS = 88, RETIRED_EQUITY_BOOTSTRAP_ACTION = 89, PLAN_PRODUCT_INDEX_DEFINITIONS = 90, RESERVED_091 = 91, PROJECT_PARTICIPANT_SIGNAL = 92, ACCUMULATE_PARTICIPANT_DAY = 93, PREPARE_OPENING_BALANCE_BOOTSTRAP = 94, PROJECT_PARTICIPANT_FLOW = 95, PROJECT_CONFLICT_ADAPTATION = 96, PREPARE_PARTICIPANT_MARKET_DAY_PLAN = 97, SELECT_PARTICIPANT_MARKET_SIGNALS = 98, RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY = 99, COMPANY_LIFECYCLE_COMMAND = 100, READ_COMPANY_LIFECYCLE_SNAPSHOT = 101, PROJECT_ECONOMY_COMPANY = 102, TRANSITION_MARKET_PRICE = 103, CALCULATE_MARKET_DAY_OPEN_QUOTE = 104, RETIRED_LIQUIDITY_CATALYST = 105, EVALUATE_INDUSTRY_DISRUPTION_VALUATION = 106, TRANSITION_MARKET_LANE = 107, TRANSITION_FILL_IMPACT = 108, TRANSITION_FILL_MARKET_STATE = 109, MIGRATE_COMPANY_CATALOG_LIFECYCLE = 110, TRANSITION_MARKET_LANE_SET = 111, RETIRED_LEDGER_SNAPSHOT = 112, DERIVE_RUNTIME_COMPOSITION_IDENTITY = 113, BOOTSTRAP_HOST_RUNTIME = 114, READ_COMMITTED_HOST_VIEW = 115, OBSERVE_COMPANY_DAY = 116, ADVANCE_MARKET_SESSION = 117, TERMINATION_COMMAND = 118, READ_TERMINATION_STATE = 119, EXPORT_COMMITTED_SNAPSHOT = 120, RESTORE_COMMITTED_SNAPSHOT = 121, READ_HOST_RUNTIME_SNAPSHOT = 122, EXECUTE_NPC_TERMINATION = 123, READ_HOST_RUNTIME_PRICE_HISTORY = 124, WALLET_SHORT_TRANSACTION = 125, PLAN_NPC_EQUITY_BOOTSTRAP = 126, RESOLVE_WALLET_CREDIT_LIMIT = 127, EVALUATE_WALLET_CREDIT_LIMIT = 128, RESOLVE_PLAYER_SETTINGS_POLICY = 129, CAMPAIGN_START_CONFIGURATION = 130, ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES = 131, RECORD_PUBLIC_EVENT = 132, READ_PENDING_PUBLIC_EVENTS = 133, CREATE_CASH_ORDER_TICKET = 134, CALCULATE_PRICE_CHART = 135, CALCULATE_PRICE_CHART_PROJECTION = 136, BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137, ASSEMBLE_ECONOMY_OBSERVATION = 138, ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS = 139, RESOLVE_DIAGNOSTICS = 140, PROJECT_PARTICIPANT_DERIVED_TICK = 141, PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE = 142, PROJECT_ORDER_TICKET_QUANTITY = 143, OPEN_DIAGNOSTIC_SESSION = 144, CAPTURE_DIAGNOSTIC_INCIDENT = 145, FLUSH_DIAGNOSTIC_SESSION = 146, CLOSE_DIAGNOSTIC_SESSION = 147, PROJECT_SESSION_MARKET_VIEW = 148, PROJECT_SESSION_WORKSTATION_CONTEXT = 149, PROJECT_SESSION_PRESENTER = 150, PROJECT_RUNTIME_DAY_END = 151, PROJECT_WALLET_OBSERVATION = 152, PROJECT_COMPANY_NEWS_ARCHIVE = 153, PROJECT_MARKET_ORDER_RISK = 154, PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS = 155, PROJECT_CONTRACT_CLOSURE = 156, NORMALIZE_MERGED_SETTINGS_JSON = 157 }
 
 enum SxbEnumCommoditiesCommodityOrderActionDtoV1 : ubyte { Open = 0, Close = 1 }
 enum SxbEnumCommoditiesCommoditySideDtoV1 : ubyte { Long = 0, Short = 1 }
@@ -10600,6 +10600,657 @@ table SxbOp153ProjectCompanyNewsArchiveResultV1 {
   rows: [SxbCompanyNewsArchiveEntryResponseV1];
 }
 
+table SxbContractClosureBatchIdentityHashRequestV1 {
+  plan: SxbContractClosurePlanRefRequestV1;
+  record_id: string;
+  record_series_id: string;
+  record_version: int;
+  record_hash: string;
+  game_day: long;
+  collection_end_game_day: long;
+  sample_window_hash: string;
+  record_state_generation: long;
+  account_id: string;
+  batch_sequence: int;
+  market_evidence_hash: string;
+  state_generation: long;
+}
+
+table SxbContractClosureCashflowHashRequestV1 {
+  cashflow_schema_version: int;
+  identity_schema_version: int;
+  cashflow_id: string;
+  idempotency_key: string;
+  termination_batch_identity_hash: string;
+  plan_id: string;
+  plan_hash: string;
+  quote_id: string;
+  quote_hash: string;
+  account_id: string;
+  batch_sequence: int;
+  cashflow_version: int;
+  termination_price_record_id: string;
+  record_series_id: string;
+  record_version: int;
+  record_hash: string;
+  game_day: long;
+  collection_end_game_day: long;
+  sample_window_hash: string;
+  record_state_generation: long;
+  settlement_game_day: long;
+  state_generation: long;
+  instrument_id: string;
+  settled_quantity_units: long;
+  reference_price_raw: long;
+  gross_notional_minor_units: long;
+  explicit_haircut_minor_units: long;
+  gross_cashflow_minor_units: long;
+  carrying_amount_minor_units: long;
+  termination_fee_minor_units: long;
+  net_cashflow_minor_units: long;
+  cash_increase_minor_units: long;
+  cash_decrease_minor_units: long;
+  debt_increase_minor_units: long;
+  realized_pnl_minor_units: long;
+  before_position_version: long;
+  before_position_hash: string;
+  after_position_version: long;
+  after_position_hash: string;
+  ledger_transaction_id: string;
+  postings_hash: string;
+  status: string;
+}
+
+table SxbContractClosureCashflowRequestV1 {
+  cashflow_id: string;
+  idempotency_key: string;
+  termination_batch_identity_hash: string;
+  plan: SxbContractClosurePlanRefRequestV1;
+  record: SxbContractClosurePriceRecordRequestV1;
+  quote: SxbContractClosureLiquidityQuoteRequestV1;
+  account_id: string;
+  batch_sequence: int;
+  cashflow_version: int;
+  settlement_game_day: long;
+  state_generation: long;
+  settled_quantity_units: long;
+  reference_price_raw: long;
+  gross_notional_minor_units: long;
+  explicit_haircut_minor_units: long;
+  gross_cashflow_minor_units: long;
+  carrying_amount_minor_units: long;
+  termination_fee_minor_units: long;
+  cash_decrease_minor_units: long;
+  debt_increase_minor_units: long;
+  before_position_version: long;
+  before_position_hash: string;
+  after_position_version: long;
+  after_position_hash: string;
+  ledger_transaction: SxbContractClosureLedgerTransactionRequestV1;
+}
+
+table SxbContractClosureCashflowResponseV1 {
+  net_cashflow_minor_units: long;
+  cash_increase_minor_units: long;
+  realized_pnl_minor_units: long;
+  postings_hash: string;
+  cashflow_payload_hash: string;
+}
+
+table SxbContractClosureClosingPriceHistoryRequestV1 {
+  instrument_id: string;
+  through_game_day: long;
+  status: string;
+  samples: [SxbContractClosureClosingPriceSampleDataV1];
+}
+
+table SxbContractClosureClosingPriceHistoryResponseV1 {
+  history_hash: string;
+  samples: [SxbContractClosureClosingPriceSampleDataV1];
+}
+
+table SxbContractClosureClosingPriceSampleDataV1 {
+  snapshot_id: string;
+  instrument_id: string;
+  game_day: long;
+  official_close_raw: long;
+  committed_tick: long;
+  state_version: long;
+  source_hash: string;
+  certified: bool;
+}
+
+table SxbContractClosureComparePriceSampleRequestV1 {
+  left_day_id: long;
+  left_tick: long;
+  right_day_id: long;
+  right_tick: long;
+}
+
+table SxbContractClosureHashResponseV1 {
+  value: string;
+}
+
+table SxbContractClosureDerivedIdRequestV1 {
+  domain: string;
+  canonical_input: string;
+}
+
+table SxbContractClosureExactCandidateKeyRequestV1 {
+  record_series_id: string;
+  collection_end_game_day: long;
+  sample_window_hash: string;
+  policy_hash: string;
+  policy_version: int;
+  algorithm_version: string;
+}
+
+table SxbContractClosureExecutionBatchHashRequestV1 {
+  batch_id: string;
+  plan_id: string;
+  plan_hash: string;
+  quote_id: string;
+  quote_hash: string;
+  account_id: string;
+  batch_sequence: int;
+  settlement_game_day: long;
+  state_generation: long;
+  market_evidence_hash: string;
+  termination_batch_identity_hash: string;
+  batch_quantity_units: long;
+  batch_notional_minor_units: long;
+  reference_price_raw: long;
+  cashflow_version: int;
+  cashflow_payload_hash: string;
+  settlement_cashflow_id: string;
+  ledger_transaction_id: string;
+  idempotency_key: string;
+  status: string;
+}
+
+table SxbContractClosureExecutionBatchRequestV1 {
+  batch_id: string;
+  plan: SxbContractClosurePlanRefRequestV1;
+  quote: SxbContractClosureLiquidityQuoteRequestV1;
+  account_id: string;
+  batch_sequence: int;
+  settlement_game_day: long;
+  state_generation: long;
+  market_evidence_hash: string;
+  termination_batch_identity_hash: string;
+  batch_quantity_units: long;
+  batch_notional_minor_units: long;
+  reference_price_raw: long;
+  cashflow_version: int;
+  cashflow_payload_hash: string;
+  settlement_cashflow_id: string;
+  ledger_transaction_id: string;
+  idempotency_key: string;
+  status: string;
+}
+
+table SxbContractClosureExecutionPlanHashRequestV1 {
+  plan_schema_version: int;
+  canonical_encoding_version: int;
+  plan_id: string;
+  idempotency_key: string;
+  plan_policy_version: int;
+  termination_event_id: string;
+  termination_price_record_id: string;
+  record_series_id: string;
+  record_version: int;
+  record_hash: string;
+  instrument_id: string;
+  scope_kind: string;
+  scope_id: string;
+  termination_kind: string;
+  game_day: long;
+  settlement_mode: string;
+  fee_policy_id: string;
+  fee_policy_version: int;
+  fee_policy_hash: string;
+  settlement_fee_rate_ppm: long;
+  fixed_fee_minor_units: long;
+  explicit_termination_haircut_minor_units: long;
+  settlement_budget_policy_id: string;
+  settlement_queue_policy_version: int;
+  settlement_budget_policy_hash: string;
+  issued_tick: long;
+  state_generation: long;
+}
+
+table SxbContractClosureExecutionPlanRequestV1 {
+  plan_id: string;
+  idempotency_key: string;
+  plan_policy_version: int;
+  record: SxbContractClosurePriceRecordRequestV1;
+  fee_policy: SxbContractClosureFeePolicyRequestV1;
+  settlement_budget_policy_id: string;
+  settlement_queue_policy_version: int;
+  settlement_budget_policy_hash: string;
+  issued_tick: long;
+  state_generation: long;
+}
+
+table SxbContractClosureExecutionQueueHashRequestV1 {
+  queue_id: string;
+  plan_id: string;
+  plan_hash: string;
+  account_id: string;
+  price_record_id: string;
+  record_series_id: string;
+  record_version: int;
+  record_hash: string;
+  game_day: long;
+  collection_end_game_day: long;
+  sample_window_hash: string;
+  record_state_generation: long;
+  last_quote_state_generation: long;
+  last_committed_state_generation: long;
+  pre_settlement_remaining_units: long;
+  settled_quantity_units: long;
+  remaining_quantity_units: long;
+  next_batch_sequence: int;
+  last_committed_batch_sequence: int;
+  last_quote_id: string;
+  status: string;
+}
+
+table SxbContractClosureExecutionQueueRequestV1 {
+  queue_id: string;
+  plan: SxbContractClosurePlanRefRequestV1;
+  account_id: string;
+  record: SxbContractClosurePriceRecordRequestV1;
+  last_quote_state_generation: long;
+  last_committed_state_generation: long;
+  pre_settlement_remaining_units: long;
+  settled_quantity_units: long;
+  remaining_quantity_units: long;
+  next_batch_sequence: int;
+  last_committed_batch_sequence: int;
+  last_quote_id: string;
+  status: string;
+}
+
+table SxbContractClosureFeePolicyRequestV1 {
+  fee_policy_id: string;
+  fee_policy_version: int;
+  settlement_fee_rate_ppm: long;
+  fixed_fee_minor_units: long;
+  explicit_termination_haircut_minor_units: long;
+}
+
+table SxbContractClosureLiquidityQuoteRequestV1 {
+  quote_id: string;
+  idempotency_key: string;
+  plan_id: string;
+  plan_hash: string;
+  account_id: string;
+  instrument_id: string;
+  termination_event_id: string;
+  termination_event_hash: string;
+  termination_price_record_id: string;
+  record_series_id: string;
+  record_version: int;
+  record_hash: string;
+  game_day: long;
+  collection_end_game_day: long;
+  sample_window_hash: string;
+  record_state_generation: long;
+  settlement_game_day: long;
+  state_generation: long;
+  market_evidence_hash: string;
+  notional_budget_minor_units: long;
+  remaining_daily_notional_minor_units: long;
+  fee_policy_hash: string;
+  fee_policy_version: int;
+  settlement_fee_rate_ppm: long;
+  fixed_fee_minor_units: long;
+  explicit_termination_haircut_minor_units: long;
+  settlement_mode: string;
+  budget_policy_version: int;
+  budget_policy_hash: string;
+  liquidity_policy_version: int;
+  liquidity_policy_hash: string;
+  expires_at_tick: long;
+  status: string;
+  reason_code: string;
+}
+
+table SxbContractClosurePlanRefRequestV1 {
+  plan_id: string;
+  plan_hash: string;
+  termination_event_id: string;
+  termination_price_record_id: string;
+  record_hash: string;
+  instrument_id: string;
+  termination_kind: string;
+  game_day: long;
+  state_generation: long;
+  settlement_mode: string;
+  fee_policy_version: int;
+  status: string;
+}
+
+table SxbContractClosurePostingsHashRequestV1 {
+  postings: [SxbContractClosureLedgerPostingRequestV1];
+}
+
+table SxbContractClosurePriceRecordRequestV1 {
+  record_series_id: string;
+  record_version: int;
+  record_id: string;
+  idempotency_key: string;
+  instrument_id: string;
+  termination_event_id: string;
+  termination_kind: string;
+  value_kind: string;
+  game_day: long;
+  collection_end_game_day: long;
+  target_window_days: int;
+  minimum_certified_days: int;
+  max_latest_snapshot_age_days: int;
+  max_deferred_collection_days: int;
+  price_quantum_raw: long;
+  policy_id: string;
+  policy_version: int;
+  policy_hash: string;
+  algorithm_version: string;
+  median_rule: string;
+  selected_samples: [SxbContractClosurePriceSampleDataV1];
+  sample_window_hash: string;
+  has_certified_median_raw: bool;
+  certified_median_raw: long;
+  reference_basis: string;
+  state_generation: long;
+  status: string;
+  reason_code: string;
+  supersedes_record_id: string;
+  created_tick: long;
+  has_certified_tick: bool;
+  certified_tick: long;
+}
+
+table SxbContractClosurePriceRecordResponseV1 {
+  record_hash: string;
+  selected_samples: [SxbContractClosurePriceSampleDataV1];
+}
+
+table SxbContractClosurePriceSampleDataV1 {
+  snapshot_id: string;
+  game_day: long;
+  raw_value_raw: long;
+  adjusted_value_raw: long;
+  effective_weight_ppm: long;
+  source_hash: string;
+  certification_status: string;
+}
+
+table SxbContractClosureQuoteUsableRequestV1 {
+  status: string;
+  expires_at_tick: long;
+  tick: long;
+}
+
+table SxbContractClosureReferencePricePolicyRequestV1 {
+  policy_id: string;
+  policy_version: int;
+  termination_kind: string;
+  value_kind: string;
+  target_window_days: int;
+  minimum_certified_days: int;
+  max_latest_snapshot_age_days: int;
+  max_deferred_collection_days: int;
+  median_rule: string;
+  price_quantum_raw: long;
+  fallback: string;
+  algorithm_version: string;
+}
+
+table SxbContractClosureSampleWindowHashRequestV1 {
+  samples: [SxbContractClosurePriceSampleDataV1];
+  collection_end_game_day: long;
+  policy: SxbContractClosureReferencePricePolicyRequestV1;
+}
+
+table SxbContractClosureSettlementCommandRequestV1 {
+  idempotency_key: string;
+  account_id: string;
+  company_id: string;
+  instrument_id: string;
+  plan_id: string;
+  quote_id: string;
+  quote_hash: string;
+  expected_company_state_hash: string;
+  expected_market_evidence_hash: string;
+  expected_generation_id: string;
+  settlement_game_day: long;
+  state_generation: long;
+}
+
+table SxbContractClosureSettlementResultHashRequestV1 {
+  status: string;
+  batch_id: string;
+  cashflow_id: string;
+  queue_id: string;
+  reason_code: string;
+  recovery_evidence: string;
+}
+
+table SxbContractClosureTerminationEventRequestV1 {
+  event_id: string;
+  idempotency_key: string;
+  company_id: string;
+  instrument_id: string;
+  kind: string;
+  game_day: long;
+  company_state_hash: string;
+  source_evidence_hash: string;
+  fee_policy_hash: string;
+  termination_fee_minor_units: long;
+  event_hash: string;
+}
+
+table SxbContractClosureLedgerPostingCompareRequestV1 {
+  left: SxbContractClosureLedgerPostingRequestV1;
+  right: SxbContractClosureLedgerPostingRequestV1;
+}
+
+table SxbContractClosureLedgerPostingRequestV1 {
+  account_code: string;
+  debit_minor_units: long;
+  credit_minor_units: long;
+  instrument_id: string;
+  has_quantity: bool;
+  quantity: long;
+  termination_batch_identity_hash: string;
+  has_settlement_cashflow_version: bool;
+  settlement_cashflow_version: int;
+  memo_key: string;
+}
+
+table SxbContractClosureLedgerPostingResponseV1 {
+  account_code: string;
+  debit_minor_units: long;
+  credit_minor_units: long;
+  instrument_id: string;
+  has_quantity: bool;
+  quantity: long;
+  termination_batch_identity_hash: string;
+  has_settlement_cashflow_version: bool;
+  settlement_cashflow_version: int;
+  memo_key: string;
+}
+
+table SxbContractClosureLedgerTransactionRequestV1 {
+  transaction_id: string;
+  account_id: string;
+  idempotency_key: string;
+  tick: long;
+  kind: string;
+  status: string;
+  source_event_id: string;
+  source_business_key: string;
+  termination_batch_identity_hash: string;
+  has_settlement_cashflow_version: bool;
+  settlement_cashflow_version: int;
+  postings: [SxbContractClosureLedgerPostingRequestV1];
+}
+
+table SxbContractClosureLedgerTransactionResponseV1 {
+  postings: [SxbContractClosureLedgerPostingResponseV1];
+}
+
+table SxbContractClosureMarketDayOpenBundleLaneRequestV1 {
+  instrument_id: string;
+  generation_id: string;
+  snapshot_instrument_id: string;
+  snapshot_day_id: long;
+  snapshot_tick: long;
+  snapshot_daily_player_consumed_units: long;
+  day_state_instrument_id: string;
+  day_state_day_id: long;
+  day_state_tick_cursor: long;
+  day_state_daily_player_consumed_units: long;
+  day_state_tick_consumed_units: [long];
+  snapshot_hash: string;
+  day_state_hash: string;
+  impact_state_hash: string;
+  instrument_status: string;
+  availability: string;
+  executable_price_raw: long;
+}
+
+table SxbContractClosureMarketDayOpenBundleRequestV1 {
+  day_id: long;
+  lanes: [SxbContractClosureMarketDayOpenBundleLaneRequestV1];
+}
+
+table SxbContractClosureMarketDayOpenBundleResponseV1 {
+  instrument_ids: [string];
+  bundle_hash: string;
+}
+
+table SxbContractClosureMarketRuntimeConfigurationRequestV1 {
+  primary_instrument_id: string;
+  multi_instrument_enabled: bool;
+  maximum_instrument_count: long;
+  synchronized_clock_required: bool;
+  dynamic_instrument_registration_enabled: bool;
+}
+
+table SxbContractClosureMoneyRequestV1 {
+  operation: string;
+  left_minor_units: long;
+  right_minor_units: long;
+  credits: long;
+  factor: long;
+}
+
+table SxbContractClosureMoneyResponseV1 {
+  minor_units: long;
+  text: string;
+}
+
+enum SxbContractClosureRequestBodyV1KindV1 : ubyte { Money = 0, LedgerPosting = 1, LedgerPostingCompare = 2, LedgerTransaction = 3, MarketRuntimeConfiguration = 4, TerminalTradingSettings = 5, MarketDayOpenBundle = 6, ComparePriceSample = 7, SortIdentifiers = 8, ClosingPriceHistory = 9, ReferencePricePolicy = 10, SampleWindowHash = 11, ExactCandidateKey = 12, PriceRecord = 13, PriceSample = 14, FeePolicy = 15, ExecutionPlan = 16, ExecutionPlanHash = 17, ExecutionQueue = 18, ExecutionQueueHash = 19, ExecutionBatch = 20, ExecutionBatchHash = 21, PostingsHash = 22, Cashflow = 23, CashflowHash = 24, SettlementCommand = 25, SettlementResultHash = 26, LiquidityQuote = 27, QuoteUsable = 28, BatchIdentityHash = 29, DerivedId = 30, TerminationEvent = 31 }
+table SxbContractClosureRequestBodyV1 {
+  kind: SxbContractClosureRequestBodyV1KindV1;
+  money_request: SxbContractClosureMoneyRequestV1;
+  ledger_posting_request: SxbContractClosureLedgerPostingRequestV1;
+  ledger_posting_compare_request: SxbContractClosureLedgerPostingCompareRequestV1;
+  ledger_transaction_request: SxbContractClosureLedgerTransactionRequestV1;
+  market_runtime_configuration_request: SxbContractClosureMarketRuntimeConfigurationRequestV1;
+  terminal_trading_settings_request: SxbContractClosureTerminalTradingSettingsRequestV1;
+  market_day_open_bundle_request: SxbContractClosureMarketDayOpenBundleRequestV1;
+  compare_price_sample_request: SxbContractClosureComparePriceSampleRequestV1;
+  sort_identifiers_request: SxbContractClosureSortIdentifiersRequestV1;
+  closing_price_history_request: SxbContractClosureClosingPriceHistoryRequestV1;
+  reference_price_policy_request: SxbContractClosureReferencePricePolicyRequestV1;
+  sample_window_hash_request: SxbContractClosureSampleWindowHashRequestV1;
+  exact_candidate_key_request: SxbContractClosureExactCandidateKeyRequestV1;
+  price_record_request: SxbContractClosurePriceRecordRequestV1;
+  price_sample_request: SxbContractClosurePriceSampleDataV1;
+  fee_policy_request: SxbContractClosureFeePolicyRequestV1;
+  execution_plan_request: SxbContractClosureExecutionPlanRequestV1;
+  execution_plan_hash_request: SxbContractClosureExecutionPlanHashRequestV1;
+  execution_queue_request: SxbContractClosureExecutionQueueRequestV1;
+  execution_queue_hash_request: SxbContractClosureExecutionQueueHashRequestV1;
+  execution_batch_request: SxbContractClosureExecutionBatchRequestV1;
+  execution_batch_hash_request: SxbContractClosureExecutionBatchHashRequestV1;
+  postings_hash_request: SxbContractClosurePostingsHashRequestV1;
+  cashflow_request: SxbContractClosureCashflowRequestV1;
+  cashflow_hash_request: SxbContractClosureCashflowHashRequestV1;
+  settlement_command_request: SxbContractClosureSettlementCommandRequestV1;
+  settlement_result_hash_request: SxbContractClosureSettlementResultHashRequestV1;
+  liquidity_quote_request: SxbContractClosureLiquidityQuoteRequestV1;
+  quote_usable_request: SxbContractClosureQuoteUsableRequestV1;
+  batch_identity_hash_request: SxbContractClosureBatchIdentityHashRequestV1;
+  derived_id_request: SxbContractClosureDerivedIdRequestV1;
+  termination_event_request: SxbContractClosureTerminationEventRequestV1;
+}
+
+table SxbContractClosureRequestV1 {
+  schema_version: uint;
+  action: SxbContractClosureRequestBodyV1;
+}
+
+enum SxbContractClosureResponseBodyV1KindV1 : ubyte { Money = 0, LedgerPosting = 1, Scalar = 2, Hash = 3, LedgerTransaction = 4, MarketDayOpenBundle = 5, StringList = 6, ClosingPriceHistory = 7, PriceRecord = 8, PriceSample = 9, Cashflow = 10, Error = 11 }
+table SxbContractClosureResponseBodyV1 {
+  kind: SxbContractClosureResponseBodyV1KindV1;
+  money_response: SxbContractClosureMoneyResponseV1;
+  ledger_posting_response: SxbContractClosureLedgerPostingResponseV1;
+  scalar_response: SxbContractClosureScalarResponseV1;
+  hash_response: SxbContractClosureHashResponseV1;
+  ledger_transaction_response: SxbContractClosureLedgerTransactionResponseV1;
+  market_day_open_bundle_response: SxbContractClosureMarketDayOpenBundleResponseV1;
+  string_list_response: SxbContractClosureStringListResponseV1;
+  closing_price_history_response: SxbContractClosureClosingPriceHistoryResponseV1;
+  price_record_response: SxbContractClosurePriceRecordResponseV1;
+  price_sample_response: SxbContractClosurePriceSampleDataV1;
+  cashflow_response: SxbContractClosureCashflowResponseV1;
+}
+
+table SxbContractClosureResponseV1 {
+  schema_version: uint;
+  status: string;
+  diagnostic_code: string;
+  result: SxbContractClosureResponseBodyV1;
+}
+
+table SxbContractClosureScalarResponseV1 {
+  value: long;
+}
+
+table SxbContractClosureSortIdentifiersRequestV1 {
+  identifiers: [string];
+}
+
+table SxbContractClosureStringListResponseV1 {
+  values: [string];
+}
+
+table SxbContractClosureTerminalTradingSettingsRequestV1 {
+  wallet_deposit_credits: long;
+  wallet_withdrawal_credits: long;
+  primary_order_quantity: long;
+  secondary_order_quantity: long;
+  margin_long_enabled: bool;
+  short_selling_enabled: bool;
+  maximum_margin_leverage_half_units: long;
+  default_time_in_force: string;
+  stop_trigger_discount_minor_units: long;
+  stop_protection_minor_units: long;
+}
+
+table SxbOp156ProjectContractClosureRequestV1 {
+  schema_version: uint;
+  action: SxbContractClosureRequestBodyV1;
+}
+
+table SxbOp156ProjectContractClosureResultV1 {
+  result: SxbContractClosureResponseBodyV1;
+}
+
 table SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1 {
   company_id: string;
   profile_id: string;
@@ -11329,12 +11980,6 @@ table SxbOp154ProjectMarketOrderRiskResultV1 {
   rate_bps_minor_units: long;
 }
 
-table SxbOp156Reserved156RequestV1 {
-}
-
-table SxbOp156Reserved156ResultV1 {
-}
-
 table SxbOp157NormalizeMergedSettingsJsonRequestV1 {
   merged_settings_json: string;
 }
@@ -11355,7 +12000,7 @@ union OperationRequestLow {
 }
 
 union OperationRequestHigh {
-  SxbOp110MigrateCompanyCatalogLifecycleRequestV1, SxbOp111TransitionMarketLaneSetRequestV1, SxbOp112RetiredLedgerSnapshotRequestV1, SxbOp113DeriveRuntimeCompositionIdentityRequestV1, SxbOp114BootstrapHostRuntimeRequestV1, SxbOp115ReadCommittedHostViewRequestV1, SxbOp116ObserveCompanyDayRequestV1, SxbOp117AdvanceMarketSessionRequestV1, SxbOp118TerminationCommandRequestV1, SxbOp119ReadTerminationStateRequestV1, SxbOp120ExportCommittedSnapshotRequestV1, SxbOp121RestoreCommittedSnapshotRequestV1, SxbOp122ReadHostRuntimeSnapshotRequestV1, SxbOp123ExecuteNpcTerminationRequestV1, SxbOp124ReadHostRuntimePriceHistoryRequestV1, SxbOp125WalletShortTransactionRequestV1, SxbOp126PlanNpcEquityBootstrapRequestV1, SxbOp127ResolveWalletCreditLimitRequestV1, SxbOp128EvaluateWalletCreditLimitRequestV1, SxbOp129ResolvePlayerSettingsPolicyRequestV1, SxbOp130CampaignStartConfigurationRequestV1, SxbOp131AdaptPublicMarketSignalSourcesRequestV1, SxbOp132RecordPublicEventRequestV1, SxbOp133ReadPendingPublicEventsRequestV1, SxbOp134CreateCashOrderTicketRequestV1, SxbOp135CalculatePriceChartRequestV1, SxbOp136CalculatePriceChartProjectionRequestV1, SxbOp137BootstrapParticipantMarketDayRequestV1, SxbOp138AssembleEconomyObservationRequestV1, SxbOp139AssembleProductionPublicMarketSignalsRequestV1, SxbOp140ResolveDiagnosticsRequestV1, SxbOp141ProjectParticipantDerivedTickRequestV1, SxbOp142ProjectMarketPerformancePeriodProfileRequestV1, SxbOp143ProjectOrderTicketQuantityRequestV1, SxbOp144OpenDiagnosticSessionRequestV1, SxbOp145CaptureDiagnosticIncidentRequestV1, SxbOp146FlushDiagnosticSessionRequestV1, SxbOp147CloseDiagnosticSessionRequestV1, SxbOp148ProjectSessionMarketViewRequestV1, SxbOp149ProjectSessionWorkstationContextRequestV1, SxbOp150ProjectSessionPresenterRequestV1, SxbOp151ProjectRuntimeDayEndRequestV1, SxbOp152ProjectWalletObservationRequestV1, SxbOp153ProjectCompanyNewsArchiveRequestV1, SxbOp154ProjectMarketOrderRiskRequestV1, SxbOp155ProjectCompanyEconomyEquityContractsRequestV1, SxbOp156Reserved156RequestV1, SxbOp157NormalizeMergedSettingsJsonRequestV1
+  SxbOp110MigrateCompanyCatalogLifecycleRequestV1, SxbOp111TransitionMarketLaneSetRequestV1, SxbOp112RetiredLedgerSnapshotRequestV1, SxbOp113DeriveRuntimeCompositionIdentityRequestV1, SxbOp114BootstrapHostRuntimeRequestV1, SxbOp115ReadCommittedHostViewRequestV1, SxbOp116ObserveCompanyDayRequestV1, SxbOp117AdvanceMarketSessionRequestV1, SxbOp118TerminationCommandRequestV1, SxbOp119ReadTerminationStateRequestV1, SxbOp120ExportCommittedSnapshotRequestV1, SxbOp121RestoreCommittedSnapshotRequestV1, SxbOp122ReadHostRuntimeSnapshotRequestV1, SxbOp123ExecuteNpcTerminationRequestV1, SxbOp124ReadHostRuntimePriceHistoryRequestV1, SxbOp125WalletShortTransactionRequestV1, SxbOp126PlanNpcEquityBootstrapRequestV1, SxbOp127ResolveWalletCreditLimitRequestV1, SxbOp128EvaluateWalletCreditLimitRequestV1, SxbOp129ResolvePlayerSettingsPolicyRequestV1, SxbOp130CampaignStartConfigurationRequestV1, SxbOp131AdaptPublicMarketSignalSourcesRequestV1, SxbOp132RecordPublicEventRequestV1, SxbOp133ReadPendingPublicEventsRequestV1, SxbOp134CreateCashOrderTicketRequestV1, SxbOp135CalculatePriceChartRequestV1, SxbOp136CalculatePriceChartProjectionRequestV1, SxbOp137BootstrapParticipantMarketDayRequestV1, SxbOp138AssembleEconomyObservationRequestV1, SxbOp139AssembleProductionPublicMarketSignalsRequestV1, SxbOp140ResolveDiagnosticsRequestV1, SxbOp141ProjectParticipantDerivedTickRequestV1, SxbOp142ProjectMarketPerformancePeriodProfileRequestV1, SxbOp143ProjectOrderTicketQuantityRequestV1, SxbOp144OpenDiagnosticSessionRequestV1, SxbOp145CaptureDiagnosticIncidentRequestV1, SxbOp146FlushDiagnosticSessionRequestV1, SxbOp147CloseDiagnosticSessionRequestV1, SxbOp148ProjectSessionMarketViewRequestV1, SxbOp149ProjectSessionWorkstationContextRequestV1, SxbOp150ProjectSessionPresenterRequestV1, SxbOp151ProjectRuntimeDayEndRequestV1, SxbOp152ProjectWalletObservationRequestV1, SxbOp153ProjectCompanyNewsArchiveRequestV1, SxbOp154ProjectMarketOrderRiskRequestV1, SxbOp155ProjectCompanyEconomyEquityContractsRequestV1, SxbOp156ProjectContractClosureRequestV1, SxbOp157NormalizeMergedSettingsJsonRequestV1
 }
 
 union OperationResultLow {
@@ -11363,7 +12008,7 @@ union OperationResultLow {
 }
 
 union OperationResultHigh {
-  SxbOp110MigrateCompanyCatalogLifecycleResultV1, SxbOp111TransitionMarketLaneSetResultV1, SxbOp112RetiredLedgerSnapshotResultV1, SxbOp113DeriveRuntimeCompositionIdentityResultV1, SxbOp114BootstrapHostRuntimeResultV1, SxbOp115ReadCommittedHostViewResultV1, SxbOp116ObserveCompanyDayResultV1, SxbOp117AdvanceMarketSessionResultV1, SxbOp118TerminationCommandResultV1, SxbOp119ReadTerminationStateResultV1, SxbOp120ExportCommittedSnapshotResultV1, SxbOp121RestoreCommittedSnapshotResultV1, SxbOp122ReadHostRuntimeSnapshotResultV1, SxbOp123ExecuteNpcTerminationResultV1, SxbOp124ReadHostRuntimePriceHistoryResultV1, SxbOp125WalletShortTransactionResultV1, SxbOp126PlanNpcEquityBootstrapResultV1, SxbOp127ResolveWalletCreditLimitResultV1, SxbOp128EvaluateWalletCreditLimitResultV1, SxbOp129ResolvePlayerSettingsPolicyResultV1, SxbOp130CampaignStartConfigurationResultV1, SxbOp131AdaptPublicMarketSignalSourcesResultV1, SxbOp132RecordPublicEventResultV1, SxbOp133ReadPendingPublicEventsResultV1, SxbOp134CreateCashOrderTicketResultV1, SxbOp135CalculatePriceChartResultV1, SxbOp136CalculatePriceChartProjectionResultV1, SxbOp137BootstrapParticipantMarketDayResultV1, SxbOp138AssembleEconomyObservationResultV1, SxbOp139AssembleProductionPublicMarketSignalsResultV1, SxbOp140ResolveDiagnosticsResultV1, SxbOp141ProjectParticipantDerivedTickResultV1, SxbOp142ProjectMarketPerformancePeriodProfileResultV1, SxbOp143ProjectOrderTicketQuantityResultV1, SxbOp144OpenDiagnosticSessionResultV1, SxbOp145CaptureDiagnosticIncidentResultV1, SxbOp146FlushDiagnosticSessionResultV1, SxbOp147CloseDiagnosticSessionResultV1, SxbOp148ProjectSessionMarketViewResultV1, SxbOp149ProjectSessionWorkstationContextResultV1, SxbOp150ProjectSessionPresenterResultV1, SxbOp151ProjectRuntimeDayEndResultV1, SxbOp152ProjectWalletObservationResultV1, SxbOp153ProjectCompanyNewsArchiveResultV1, SxbOp154ProjectMarketOrderRiskResultV1, SxbOp155ProjectCompanyEconomyEquityContractsResultV1, SxbOp156Reserved156ResultV1, SxbOp157NormalizeMergedSettingsJsonResultV1
+  SxbOp110MigrateCompanyCatalogLifecycleResultV1, SxbOp111TransitionMarketLaneSetResultV1, SxbOp112RetiredLedgerSnapshotResultV1, SxbOp113DeriveRuntimeCompositionIdentityResultV1, SxbOp114BootstrapHostRuntimeResultV1, SxbOp115ReadCommittedHostViewResultV1, SxbOp116ObserveCompanyDayResultV1, SxbOp117AdvanceMarketSessionResultV1, SxbOp118TerminationCommandResultV1, SxbOp119ReadTerminationStateResultV1, SxbOp120ExportCommittedSnapshotResultV1, SxbOp121RestoreCommittedSnapshotResultV1, SxbOp122ReadHostRuntimeSnapshotResultV1, SxbOp123ExecuteNpcTerminationResultV1, SxbOp124ReadHostRuntimePriceHistoryResultV1, SxbOp125WalletShortTransactionResultV1, SxbOp126PlanNpcEquityBootstrapResultV1, SxbOp127ResolveWalletCreditLimitResultV1, SxbOp128EvaluateWalletCreditLimitResultV1, SxbOp129ResolvePlayerSettingsPolicyResultV1, SxbOp130CampaignStartConfigurationResultV1, SxbOp131AdaptPublicMarketSignalSourcesResultV1, SxbOp132RecordPublicEventResultV1, SxbOp133ReadPendingPublicEventsResultV1, SxbOp134CreateCashOrderTicketResultV1, SxbOp135CalculatePriceChartResultV1, SxbOp136CalculatePriceChartProjectionResultV1, SxbOp137BootstrapParticipantMarketDayResultV1, SxbOp138AssembleEconomyObservationResultV1, SxbOp139AssembleProductionPublicMarketSignalsResultV1, SxbOp140ResolveDiagnosticsResultV1, SxbOp141ProjectParticipantDerivedTickResultV1, SxbOp142ProjectMarketPerformancePeriodProfileResultV1, SxbOp143ProjectOrderTicketQuantityResultV1, SxbOp144OpenDiagnosticSessionResultV1, SxbOp145CaptureDiagnosticIncidentResultV1, SxbOp146FlushDiagnosticSessionResultV1, SxbOp147CloseDiagnosticSessionResultV1, SxbOp148ProjectSessionMarketViewResultV1, SxbOp149ProjectSessionWorkstationContextResultV1, SxbOp150ProjectSessionPresenterResultV1, SxbOp151ProjectRuntimeDayEndResultV1, SxbOp152ProjectWalletObservationResultV1, SxbOp153ProjectCompanyNewsArchiveResultV1, SxbOp154ProjectMarketOrderRiskResultV1, SxbOp155ProjectCompanyEconomyEquityContractsResultV1, SxbOp156ProjectContractClosureResultV1, SxbOp157NormalizeMergedSettingsJsonResultV1
 }
 
 table OperationContextV1 {

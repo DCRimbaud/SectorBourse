@@ -462,7 +462,7 @@ OP_NAMES.update(
         153: "PROJECT_COMPANY_NEWS_ARCHIVE",
         154: "PROJECT_MARKET_ORDER_RISK",
         155: "PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS",
-        156: "RESERVED_156",
+        156: "PROJECT_CONTRACT_CLOSURE",
         157: "NORMALIZE_MERGED_SETTINGS_JSON",
     }
 )
@@ -676,7 +676,7 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     153: (record_descriptor("live_runtime_company_news_archive.rs", "ArchiveRequest"), record_descriptor("live_runtime_company_news_archive.rs", "ArchiveResponse")),
     154: (record_descriptor("live_runtime_market_order_risk.rs", "Request"), record_descriptor("live_runtime_market_order_risk.rs", "Response")),
     155: (record_descriptor("live_runtime_company_economy_equity_closure.rs", "Request"), record_descriptor("live_runtime_company_economy_equity_closure.rs", "Response")),
-    156: (manual_descriptor(""), manual_descriptor("")),
+    156: (record_descriptor("live_runtime_contract_closure.rs", "Request"), record_descriptor("live_runtime_contract_closure.rs", "Response")),
     157: (
         manual_descriptor("merged_settings_json: string;"),
         manual_descriptor(
@@ -1269,6 +1269,16 @@ def parse_type(text: str) -> TypeRef:
     text = text.strip()
     text = re.sub(r"^&(?:'[A-Za-z_][A-Za-z0-9_]*\s+)?(?:mut\s+)?", "", text)
     text = re.sub(r"\s+", " ", text)
+    if text.startswith("["):
+        match = re.match(r"^\[(.+);\s*(\d+)\]$", text)
+        if match:
+            return TypeRef("array", name=match.group(2), args=(parse_type(match.group(1)),))
+        if text.endswith("]"):
+            return TypeRef("vec", args=(parse_type(text[1:-1]),))
+    if text.startswith("("):
+        if not text.endswith(")"):
+            return TypeRef("unknown", text)
+        return TypeRef("tuple", args=tuple(parse_type(p) for p in split_generics(text[1:-1])))
     if text in {"bool"}:
         return TypeRef("bool")
     if text in {"u8"}:
@@ -1313,14 +1323,6 @@ def parse_type(text: str) -> TypeRef:
         return TypeRef("nullable", name=name, args=args)
     if name in {"BTreeSet", "HashSet"}:
         return TypeRef("set", args=args)
-    if text.startswith("["):
-        match = re.match(r"^\[(.+);\s*(\d+)\]$", text)
-        if match:
-            return TypeRef("array", name=match.group(2), args=(parse_type(match.group(1)),))
-    if text.startswith("("):
-        if not text.endswith(")"):
-            return TypeRef("unknown", text)
-        return TypeRef("tuple", args=tuple(parse_type(p) for p in split_generics(text[1:-1])))
     return TypeRef("named", name=name)
 
 

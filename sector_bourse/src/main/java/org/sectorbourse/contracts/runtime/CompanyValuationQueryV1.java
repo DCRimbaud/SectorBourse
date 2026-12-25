@@ -1,7 +1,7 @@
 /*
- * 职责：承载 Rust 公司财务投影与估值只读查询的全部原始输入，不计算财务、参考价或缺口。
- * 边界：只复制经营、停产、冻结股本和当前价字段并做范围校验，不读取游戏或持久化状态。
- * 失败语义：空身份、非正股本/价格、无序市值范围或无效覆盖计数均拒绝构造。
+ * 职责：承载 Rust 公司财务投影与估值只读查询的原始输入字段。
+ * 边界：Java 仅复制经营、停产、冻结股本和当前价字段；消费该查询的 Rust 投影负责范围与一致性校验。
+ * 失败语义：身份、股本、价格、市值范围与覆盖计数由 Rust 校验；本类仅拒绝空引用并做防御性拷贝。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -27,16 +27,13 @@ public final class CompanyValuationQueryV1 {
     private final int presentSourceCount;
 
     /**
-     * 创建经范围校验的指标输入。
+     * 保存原始指标输入字段。
      *
      * @param knownSumMinorUnits 已知来源的规范合计
      * @param sourceCount 来源总数
      * @param presentSourceCount 实际提供指标值的来源数
      */
     public MetricV1(long knownSumMinorUnits, int sourceCount, int presentSourceCount) {
-      if (sourceCount < 0 || presentSourceCount < 0 || presentSourceCount > sourceCount) {
-        throw new IllegalArgumentException("metric source counts are invalid");
-      }
       this.knownSumMinorUnits = knownSumMinorUnits;
       this.sourceCount = sourceCount;
       this.presentSourceCount = presentSourceCount;
@@ -63,7 +60,7 @@ public final class CompanyValuationQueryV1 {
     private final long pressureDeltaBpsRaw;
     private final long sourceWeightPpm;
 
-    /** 创建经公开信号范围校验的原始输入。 */
+    /** 保存公开信号的原始压力与权重输入字段。 */
     public SignalV1(
         String sourceId,
         long sourceDay,
@@ -71,18 +68,6 @@ public final class CompanyValuationQueryV1 {
         long pressureDeltaBpsRaw,
         long sourceWeightPpm) {
       this.sourceId = requireText(sourceId, "sourceId");
-      if (sourceDay < 0L) {
-        throw new IllegalArgumentException("sourceDay must be non-negative");
-      }
-      if (expiresAfterDays < 0 || expiresAfterDays > 30) {
-        throw new IllegalArgumentException("expiresAfterDays must be between zero and 30");
-      }
-      if (pressureDeltaBpsRaw < -100_000_000L || pressureDeltaBpsRaw > 100_000_000L) {
-        throw new IllegalArgumentException("pressureDeltaBpsRaw is out of range");
-      }
-      if (sourceWeightPpm < 0L || sourceWeightPpm > 1_000_000L) {
-        throw new IllegalArgumentException("sourceWeightPpm is out of range");
-      }
       this.sourceDay = sourceDay;
       this.expiresAfterDays = expiresAfterDays;
       this.pressureDeltaBpsRaw = pressureDeltaBpsRaw;
@@ -141,18 +126,6 @@ public final class CompanyValuationQueryV1 {
         Long knownOneHundredTwentyDayIncomeLossMinorUnits,
         Long knownPermanentDamageMinorUnits,
         Long knownRestartCostMinorUnits) {
-      requireOptionalNonNegative(knownTotalExposureMinorUnits, "knownTotalExposureMinorUnits");
-      requireOptionalNonNegative(
-          knownCurrentRemainingLossMinorUnits, "knownCurrentRemainingLossMinorUnits");
-      requireOptionalNonNegative(
-          knownOneDayIncomeLossMinorUnits, "knownOneDayIncomeLossMinorUnits");
-      requireOptionalNonNegative(
-          knownSixtyDayIncomeLossMinorUnits, "knownSixtyDayIncomeLossMinorUnits");
-      requireOptionalNonNegative(
-          knownOneHundredTwentyDayIncomeLossMinorUnits,
-          "knownOneHundredTwentyDayIncomeLossMinorUnits");
-      requireOptionalNonNegative(knownPermanentDamageMinorUnits, "knownPermanentDamageMinorUnits");
-      requireOptionalNonNegative(knownRestartCostMinorUnits, "knownRestartCostMinorUnits");
       this.fullyComplete = fullyComplete;
       this.knownTotalExposureMinorUnits = knownTotalExposureMinorUnits;
       this.knownCurrentRemainingLossMinorUnits = knownCurrentRemainingLossMinorUnits;
@@ -273,17 +246,8 @@ public final class CompanyValuationQueryV1 {
     this.role = Objects.requireNonNull(role, "role");
     this.income = Objects.requireNonNull(income, "income");
     this.upkeep = Objects.requireNonNull(upkeep, "upkeep");
-    if (gameDay < 0L) {
-      throw new IllegalArgumentException("gameDay must be non-negative");
-    }
     this.gameDay = gameDay;
     this.signals = copySignalValues(signals);
-    if (sharesOutstandingUnits <= 0L) {
-      throw new IllegalArgumentException("sharesOutstandingUnits must be positive");
-    }
-    if (minimumMarketCapCredits <= 0L || maximumMarketCapCredits < minimumMarketCapCredits) {
-      throw new IllegalArgumentException("market-cap policy range is invalid");
-    }
     this.sharesOutstandingUnits = sharesOutstandingUnits;
     this.minimumMarketCapCredits = minimumMarketCapCredits;
     this.maximumMarketCapCredits = maximumMarketCapCredits;
@@ -392,17 +356,7 @@ public final class CompanyValuationQueryV1 {
     return value == null ? OptionalLong.empty() : OptionalLong.of(value.longValue());
   }
 
-  private static void requireOptionalNonNegative(Long value, String field) {
-    if (value != null && value.longValue() < 0L) {
-      throw new IllegalArgumentException(field + " must be non-negative");
-    }
-  }
-
   private static String requireText(String value, String field) {
-    Objects.requireNonNull(value, field);
-    if (value.isEmpty()) {
-      throw new IllegalArgumentException(field + " must not be empty");
-    }
-    return value;
+    return Objects.requireNonNull(value, field);
   }
 }

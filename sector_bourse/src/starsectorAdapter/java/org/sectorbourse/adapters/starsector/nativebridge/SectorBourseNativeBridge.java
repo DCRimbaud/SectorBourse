@@ -14,7 +14,8 @@
  * 显式恢复刷盘与关闭，ABI148-152 承载会话、运行时日终与钱包观察聚合无状态投影，
  * ABI153 承载公司历史新闻档案排序、分页与规范哈希无状态投影，ABI154 承载市场、订单与风险
  * 规范对象校验、哈希、策略与派生金额无状态投影，ABI155 承载公司、经济、股权与持久化域
- * 契约单源规范化、校验、排序与哈希收口，ABI157 承载宿主合并设置 JSON 严格规范化。
+ * 契约单源规范化、校验、排序与哈希收口，ABI156 承载 runtime、settlement 与 ledger 契约单源
+ * 规范化、校验、排序与哈希收口，ABI157 承载宿主合并设置 JSON 严格规范化。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-23。
@@ -29,6 +30,7 @@ import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveTransportV1;
+import org.sectorbourse.contracts.ledger.ContractClosureTransportV1;
 import org.sectorbourse.contracts.market.MarketOrderRiskTransportV1;
 import org.sectorbourse.contracts.wallet.WalletObservationTransportV1;
 import org.sectorbourse.diagnostics.DiagnosticCommandV1;
@@ -134,6 +136,13 @@ public final class SectorBourseNativeBridge {
                 request,
                 LiveRuntimeOperationContextV1.Origin.OBSERVER,
                 "company-news-archive"));
+    ContractClosureTransportV1.bind(
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                sxb.protocol.LiveOperation.PROJECT_CONTRACT_CLOSURE,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "contract-closure"));
     CompanyEconomyEquityContractProtocolV1.bind(
         request ->
             LiveRuntimeTypedInvocationV1.invoke(
