@@ -85,39 +85,33 @@ public final class ParticipantMarketContextTypedMappingV1 {
     if (value == null) {
       throw invalid("participant typed openInput is missing");
     }
-    ParticipantOpenInput open =
-        ParticipantOpenInput.create(
-            preciseInt(value.getSchemaVersion(), "openInput.schemaVersion"),
-            requireText(value.getInputId(), "openInput.inputId"),
-            requireText(value.getInstrumentId(), "openInput.instrumentId"),
-            requireText(value.getInstrumentSpecHash(), "openInput.instrumentSpecHash"),
-            value.getDayId(),
-            requireText(value.getGenerationId(), "openInput.generationId"),
-            value.getSeed(),
-            requireText(value.getConfigHash(), "openInput.configHash"),
-            value.getParticipantPolicyVersion(),
-            value.getInstrumentStateVersion(),
-            requireText(value.getParticipantStateHash(), "openInput.participantStateHash"),
-            Optional.ofNullable(value.getPreviousDaySummaryHash()),
-            requireText(
-                value.getMarketOpenBaseSnapshotHash(), "openInput.marketOpenBaseSnapshotHash"),
-            preciseInt(value.getCanonicalEncodingVersion(), "openInput.canonicalEncodingVersion"),
-            RatePpm.ofPpm(value.getRetailActivityDeltaPpm()),
-            RatePpm.ofPpm(value.getInstitutionActivityDeltaPpm()),
-            RatePpm.ofPpm(value.getFactionActivityDeltaPpm()),
-            RatePpm.ofUnitInterval(value.getRetailParticipationPpm()),
-            RatePpm.ofUnitInterval(value.getInstitutionParticipationPpm()),
-            RatePpm.ofUnitInterval(value.getFactionParticipationPpm()),
-            RateBps.ofMinorUnits(value.getExternalFlowPressureBps()),
-            RatePpm.ofUnitInterval(value.getAttentionPpm()),
-            RatePpm.ofUnitInterval(value.getLiquidityStressPpm()),
-            Quantity.ofUnits(value.getBorrowSupplyHintUnits()),
-            DataQuality.valueOf(requireText(value.getDataQuality(), "openInput.dataQuality")));
-    String expectedHash = requireHash(value.getInputHash(), "openInput.inputHash");
-    if (!open.inputHash().equals(expectedHash)) {
-      throw invalid("participant typed openInput hash is inconsistent");
-    }
-    return open;
+    return ParticipantOpenInput.fromAuthoritativeFields(
+        preciseInt(value.getSchemaVersion(), "openInput.schemaVersion"),
+        requireText(value.getInputId(), "openInput.inputId"),
+        requireText(value.getInstrumentId(), "openInput.instrumentId"),
+        requireText(value.getInstrumentSpecHash(), "openInput.instrumentSpecHash"),
+        value.getDayId(),
+        requireText(value.getGenerationId(), "openInput.generationId"),
+        value.getSeed(),
+        requireText(value.getConfigHash(), "openInput.configHash"),
+        value.getParticipantPolicyVersion(),
+        value.getInstrumentStateVersion(),
+        requireText(value.getParticipantStateHash(), "openInput.participantStateHash"),
+        Optional.ofNullable(value.getPreviousDaySummaryHash()),
+        requireText(value.getMarketOpenBaseSnapshotHash(), "openInput.marketOpenBaseSnapshotHash"),
+        preciseInt(value.getCanonicalEncodingVersion(), "openInput.canonicalEncodingVersion"),
+        RatePpm.ofPpm(value.getRetailActivityDeltaPpm()),
+        RatePpm.ofPpm(value.getInstitutionActivityDeltaPpm()),
+        RatePpm.ofPpm(value.getFactionActivityDeltaPpm()),
+        RatePpm.ofUnitInterval(value.getRetailParticipationPpm()),
+        RatePpm.ofUnitInterval(value.getInstitutionParticipationPpm()),
+        RatePpm.ofUnitInterval(value.getFactionParticipationPpm()),
+        RateBps.ofMinorUnits(value.getExternalFlowPressureBps()),
+        RatePpm.ofUnitInterval(value.getAttentionPpm()),
+        RatePpm.ofUnitInterval(value.getLiquidityStressPpm()),
+        Quantity.ofUnits(value.getBorrowSupplyHintUnits()),
+        DataQuality.valueOf(requireText(value.getDataQuality(), "openInput.dataQuality")),
+        requireHash(value.getInputHash(), "openInput.inputHash"));
   }
 
   private static ParticipantFlowStateV1 typedFlowState(

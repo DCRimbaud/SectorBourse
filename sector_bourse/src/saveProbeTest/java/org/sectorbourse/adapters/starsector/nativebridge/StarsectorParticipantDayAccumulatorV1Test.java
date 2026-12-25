@@ -169,7 +169,7 @@ class StarsectorParticipantDayAccumulatorV1Test {
   }
 
   private static ParticipantOpenInput open() {
-    return ParticipantOpenInput.create(
+    return ParticipantOpenInput.fromAuthoritativeFields(
         MarketSchemaVersions.SCHEMA_VERSION,
         "open-001",
         "stock-001",
@@ -194,7 +194,8 @@ class StarsectorParticipantDayAccumulatorV1Test {
         RatePpm.ofUnitInterval(600_000L),
         RatePpm.ofUnitInterval(120_000L),
         Quantity.ofUnits(2_000L),
-        DataQuality.VALID);
+        DataQuality.VALID,
+        repeat('5'));
   }
 
   private static ParticipantFlowStateV1 state() {

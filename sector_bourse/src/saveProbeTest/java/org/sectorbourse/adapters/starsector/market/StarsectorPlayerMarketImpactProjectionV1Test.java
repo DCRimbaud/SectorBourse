@@ -69,19 +69,26 @@ class StarsectorPlayerMarketImpactProjectionV1Test {
   }
 
   private static ImpactState impact() {
-    return ImpactState.create(
+    return ImpactState.fromAuthoritativeFields(
         1,
         1,
         "equity:aaa",
-        RateBps.ofBps(0L),
-        RateBps.ofBps(100L),
-        RateBps.ofBps(37L),
-        RateBps.ofBps(100L),
+        RateBps.ofMinorUnits(0L),
+        RateBps.ofMinorUnits(1_000_000L),
+        RateBps.ofMinorUnits(370_000L),
+        RateBps.ofMinorUnits(1_000_000L),
         Optional.<String>empty(),
         Optional.<String>empty(),
         0L,
         0L,
         "market-math-v1",
-        1L);
+        1L,
+        repeat('a'));
+  }
+
+  private static String repeat(char value) {
+    char[] characters = new char[64];
+    java.util.Arrays.fill(characters, value);
+    return new String(characters);
   }
 }

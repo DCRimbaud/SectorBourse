@@ -1,14 +1,11 @@
 /*
- * 职责：保存 ABI12 返回的股票借券池容量、计数、状态哈希和可见合同。
- * 边界：只读投影，不创建订单、预占、合同、费用或账本 posting。
- * 失败语义：供应恒等式、标识符、哈希、计数或合同归属不一致均拒绝。
- * 最近修改：2026-12-08 03:30:00 +08:00
+ * 职责：承载 ABI12 返回的股票借券池容量、计数、状态哈希和可见合同 DTO。
+ * 边界：Java 只做列表防御性复制，不排序、不校验供应恒等式或合同归属。
  */
 package org.sectorbourse.contracts.risk;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,7 +27,7 @@ public final class StockBorrowPoolViewV1 {
   private final List<StockBorrowContractViewV1> contracts;
 
   /**
-   * 创建一个经过供应和合同归属校验的借券池视图。
+   * 承载 Rust 已投影的借券池字段并复制合同列表。
    *
    * @param poolId 池身份
    * @param instrumentId 标的身份
@@ -62,22 +59,26 @@ public final class StockBorrowPoolViewV1 {
       long releaseRecordCount,
       String poolStateHash,
       List<StockBorrowContractViewV1> contracts) {
-    this.poolId = StockRiskContractText.requireIdentifier(poolId, "poolId", 128);
-    this.instrumentId = StockRiskContractText.requireIdentifier(instrumentId, "instrumentId", 128);
-    this.dailyFeeRateBps = requireNonNegative(dailyFeeRateBps, "dailyFeeRateBps");
-    this.totalSupplyUnits = requirePositive(totalSupplyUnits, "totalSupplyUnits");
-    this.unencumberedQuantityUnits =
-        requireNonNegative(unencumberedQuantityUnits, "unencumberedQuantityUnits");
-    this.reservedQuantityUnits = requireNonNegative(reservedQuantityUnits, "reservedQuantityUnits");
-    this.borrowedQuantityUnits = requireNonNegative(borrowedQuantityUnits, "borrowedQuantityUnits");
-    this.reservationCount = requireNonNegative(reservationCount, "reservationCount");
-    this.releasedRequestCount = requireNonNegative(releasedRequestCount, "releasedRequestCount");
-    this.committedRequestCount = requireNonNegative(committedRequestCount, "committedRequestCount");
-    this.visibleContractCount = requireNonNegative(visibleContractCount, "visibleContractCount");
-    this.releaseRecordCount = requireNonNegative(releaseRecordCount, "releaseRecordCount");
-    this.poolStateHash = StockRiskContractText.requireSha256(poolStateHash, "poolStateHash");
-    this.contracts = validatedContracts(contracts);
-    validateSupply();
+    this.poolId = Objects.requireNonNull(poolId, "poolId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.dailyFeeRateBps = dailyFeeRateBps;
+    this.totalSupplyUnits = totalSupplyUnits;
+    this.unencumberedQuantityUnits = unencumberedQuantityUnits;
+    this.reservedQuantityUnits = reservedQuantityUnits;
+    this.borrowedQuantityUnits = borrowedQuantityUnits;
+    this.reservationCount = reservationCount;
+    this.releasedRequestCount = releasedRequestCount;
+    this.committedRequestCount = committedRequestCount;
+    this.visibleContractCount = visibleContractCount;
+    this.releaseRecordCount = releaseRecordCount;
+    this.poolStateHash = Objects.requireNonNull(poolStateHash, "poolStateHash");
+    Objects.requireNonNull(contracts, "contracts");
+    List<StockBorrowContractViewV1> copied =
+        new ArrayList<StockBorrowContractViewV1>(contracts.size());
+    for (StockBorrowContractViewV1 contract : contracts) {
+      copied.add(Objects.requireNonNull(contract, "contract"));
+    }
+    this.contracts = Collections.unmodifiableList(copied);
   }
 
   /** 返回池身份。 */
@@ -148,56 +149,6 @@ public final class StockBorrowPoolViewV1 {
   /** 按合同身份返回不可变合同列表。 */
   public List<StockBorrowContractViewV1> contracts() {
     return Collections.unmodifiableList(new ArrayList<StockBorrowContractViewV1>(contracts));
-  }
-
-  private List<StockBorrowContractViewV1> validatedContracts(
-      List<StockBorrowContractViewV1> values) {
-    Objects.requireNonNull(values, "contracts");
-    List<StockBorrowContractViewV1> sorted = new ArrayList<StockBorrowContractViewV1>(values);
-    sorted.sort(Comparator.comparing(StockBorrowContractViewV1::borrowId));
-    String previous = null;
-    for (StockBorrowContractViewV1 contract : sorted) {
-      if (!poolId.equals(contract.lenderPoolId())
-          || !instrumentId.equals(contract.instrumentId())
-          || (previous != null && previous.compareTo(contract.borrowId()) >= 0)) {
-        throw new IllegalArgumentException("stock borrow contract is outside its pool");
-      }
-      previous = contract.borrowId();
-    }
-    if (visibleContractCount != sorted.size()) {
-      throw new IllegalArgumentException("visibleContractCount differs from contract list");
-    }
-    return sorted;
-  }
-
-  private void validateSupply() {
-    long allocated;
-    try {
-      allocated =
-          Math.addExact(
-              Math.addExact(unencumberedQuantityUnits, reservedQuantityUnits),
-              borrowedQuantityUnits);
-    } catch (ArithmeticException exception) {
-      throw new IllegalArgumentException("stock borrow pool supply overflow", exception);
-    }
-    if (allocated != totalSupplyUnits
-        || ((reservationCount == 0L) != (reservedQuantityUnits == 0L))) {
-      throw new IllegalArgumentException("stock borrow pool supply invariant failed");
-    }
-  }
-
-  private static long requirePositive(long value, String label) {
-    if (value <= 0L) {
-      throw new IllegalArgumentException(label + " must be positive");
-    }
-    return value;
-  }
-
-  private static long requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
   }
 
   @Override

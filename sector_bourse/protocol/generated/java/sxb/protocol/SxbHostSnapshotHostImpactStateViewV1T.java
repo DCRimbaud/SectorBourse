@@ -32,6 +32,7 @@ public class SxbHostSnapshotHostImpactStateViewV1T {
   private long lastFillSeq;
   private String mathAlgorithmVersion;
   private long stateVersion;
+  private String impactStateHash;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -85,6 +86,10 @@ public class SxbHostSnapshotHostImpactStateViewV1T {
 
   public void setStateVersion(long stateVersion) { this.stateVersion = stateVersion; }
 
+  public String getImpactStateHash() { return impactStateHash; }
+
+  public void setImpactStateHash(String impactStateHash) { this.impactStateHash = impactStateHash; }
+
 
   public SxbHostSnapshotHostImpactStateViewV1T() {
     this.schemaVersion = 0L;
@@ -100,5 +105,6 @@ public class SxbHostSnapshotHostImpactStateViewV1T {
     this.lastFillSeq = 0L;
     this.mathAlgorithmVersion = null;
     this.stateVersion = 0L;
+    this.impactStateHash = null;
   }
 }

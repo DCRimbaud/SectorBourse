@@ -1,6 +1,7 @@
-// 订单生命周期事件：不可变记录事件标识、序列、状态迁移与资金预占增量。
-// 不变量：eventSequence 严格为正、tick 非负、toStatus 必需；事件只追加不可更新。
-// 失败条件：标识为空或超长、序列非正、tick 为负、哈希非小写 SHA-256 时抛异常。
+/*
+ * 职责：承载 Rust 已提交订单生命周期事件的不可变 DTO。
+ * 边界：Java 只保存字段并做防御性空检查，不重复序列、标识或哈希校验。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -66,7 +67,6 @@ public final class OrderEventV1 {
    * @param correlationId 稳定的可见 ASCII 关联标识
    * @param snapshotHash 可选的小写 SHA-256 快照哈希
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果标识、序列、tick 或哈希无效
    */
   public OrderEventV1(
       String eventId,
@@ -81,25 +81,18 @@ public final class OrderEventV1 {
       OrderReasonCode reasonCode,
       String correlationId,
       String snapshotHash) {
-    this.eventId = OrderContractText.requireIdentifier(eventId, "eventId", 128);
-    this.orderId = OrderContractText.requireIdentifier(orderId, "orderId", 128);
-    if (eventSequence <= 0L) {
-      throw new IllegalArgumentException("eventSequence must be strictly positive");
-    }
-    if (tick < 0L) {
-      throw new IllegalArgumentException("tick must be non-negative");
-    }
+    this.eventId = Objects.requireNonNull(eventId, "eventId");
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
     this.eventSequence = eventSequence;
     this.fromStatus = fromStatus;
     this.toStatus = Objects.requireNonNull(toStatus, "toStatus");
     this.tick = tick;
-    this.attemptId = OrderContractText.optionalIdentifier(attemptId, "attemptId", 128);
+    this.attemptId = attemptId;
     this.reservationDelta = Objects.requireNonNull(reservationDelta, "reservationDelta");
-    this.tradeId = OrderContractText.optionalIdentifier(tradeId, "tradeId", 128);
+    this.tradeId = tradeId;
     this.reasonCode = reasonCode;
-    this.correlationId = OrderContractText.requireIdentifier(correlationId, "correlationId", 128);
-    this.snapshotHash =
-        snapshotHash == null ? null : OrderContractText.requireSha256(snapshotHash, "snapshotHash");
+    this.correlationId = Objects.requireNonNull(correlationId, "correlationId");
+    this.snapshotHash = snapshotHash;
   }
 
   /**

@@ -252,9 +252,6 @@ class ParticipantMarketBootstrapServiceV1Test {
     ResponseEnvelopeV1T tamperedObservation =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(tamperedObservation).getResult().setObservationHash(repeat('3'));
-    ResponseEnvelopeV1T tamperedLiquidity =
-        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    payload(tamperedLiquidity).getResult().setLiquidityInputHash(repeat('4'));
     ResponseEnvelopeV1T tamperedConflict =
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(tamperedConflict).getResult().setConflictStateHash(repeat('5'));
@@ -294,7 +291,6 @@ class ParticipantMarketBootstrapServiceV1Test {
       tamperedOpen,
       tamperedCoverage,
       tamperedObservation,
-      tamperedLiquidity,
       tamperedConflict,
       tamperedContextHash,
       tamperedPayload,
@@ -324,6 +320,25 @@ class ParticipantMarketBootstrapServiceV1Test {
                   Optional.<PublicMarketSignalBatchV1>empty(),
                   Optional.<ParticipantMarketContextV1>empty()));
     }
+    ResponseEnvelopeV1T authoritativeLiquidityHash =
+        projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
+    payload(authoritativeLiquidityHash).getResult().setLiquidityInputHash(repeat('4'));
+    ParticipantMarketBootstrapServiceV1.ResultV1 mapped =
+        new ParticipantMarketBootstrapServiceV1(request -> authoritativeLiquidityHash)
+            .create(
+                GENERATION_ID,
+                INSTRUMENT_ID,
+                10L,
+                42L,
+                10_000_000L,
+                1_000_000L,
+                INSTRUMENT_SPEC_HASH,
+                MARKET_OPEN_BASE_HASH,
+                Optional.empty(),
+                MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+                Optional.<PublicMarketSignalBatchV1>empty(),
+                Optional.<ParticipantMarketContextV1>empty());
+    assertEquals(repeat('4'), mapped.liquidityInput().inputHash());
     ParticipantMarketBootstrapServiceV1 linkage =
         new ParticipantMarketBootstrapServiceV1(
             request -> {
@@ -406,7 +421,7 @@ class ParticipantMarketBootstrapServiceV1Test {
             RatePpm.ofUnitInterval(0L),
             policy.policyHash());
     ParticipantOpenInput open =
-        ParticipantOpenInput.create(
+        ParticipantOpenInput.fromAuthoritativeFields(
             MarketSchemaVersions.SCHEMA_VERSION,
             "test-open",
             INSTRUMENT_ID,
@@ -431,7 +446,8 @@ class ParticipantMarketBootstrapServiceV1Test {
             RatePpm.ofUnitInterval(0L),
             RatePpm.ofUnitInterval(0L),
             Quantity.ofUnits(100_000L),
-            DataQuality.VALID);
+            DataQuality.VALID,
+            repeat('f'));
     ConflictAdaptationStateV1 conflict =
         TestConflictAdaptationEngineV1.INSTANCE.initialize(
             ConflictAdaptationPolicyV1.currentDefault(), INSTRUMENT_ID, dayId, signals);
@@ -503,7 +519,7 @@ class ParticipantMarketBootstrapServiceV1Test {
             DataQuality.VALID,
             coverage.coverageHash());
     ParticipantLiquidityInput liquidity =
-        ParticipantLiquidityInput.create(
+        ParticipantLiquidityInput.fromAuthoritativeFields(
             MarketSchemaVersions.SCHEMA_VERSION,
             "tick-1",
             open.inputId(),
@@ -531,7 +547,8 @@ class ParticipantMarketBootstrapServiceV1Test {
             observation.flowPressureBps(),
             observation.attentionPpm(),
             observation.liquidityStressPpm(),
-            observation.dataQuality());
+            observation.dataQuality(),
+            repeat('9'));
 
     SxbParticipantMarketBootstrapBootstrapResultViewV1T view =
         new SxbParticipantMarketBootstrapBootstrapResultViewV1T();

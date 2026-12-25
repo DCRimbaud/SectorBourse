@@ -1163,7 +1163,9 @@ public final class RustAuthoritativeCashSessionV1
         Money.ofMinorUnits(source.riskBufferMinorUnits()),
         marginRatioPpm,
         mapRiskStatus(nativeStatus),
-        positions);
+        positions,
+        source.canOpenRisk(),
+        source.requiresLiquidation());
   }
 
   private static StockRiskPositionValuationV1 mapRiskPosition(

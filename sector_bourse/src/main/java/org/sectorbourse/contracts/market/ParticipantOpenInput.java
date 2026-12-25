@@ -1,12 +1,15 @@
-// 市场开盘时冻结的不可变参与者输入契约，含活动增量、参与度、外部资金流压力与借券供给提示。
-// 构造时校验版本固定为 1、dayId 与版本号非负、稳定 ID/标的 ID/生成 ID 格式及各非创世哈希引用；前一日汇总哈希为可选非创世哈希。
-// 参与度、关注度、流动性压力限定单位区间，构造时派生 inputHash（小写 SHA-256）。
-// equals/hashCode 覆盖全部规范字段，作为后续流动性 tick 输入的开放输入来源。
+/*
+ * 职责：承载 Rust ABI154 已校验并派生哈希的参与者开盘输入 DTO。
+ * 边界：Java 只编码输入字段并保存不可变结果，不重复范围、哈希或文本校验。
+ */
 
 package org.sectorbourse.contracts.market;
 
 import java.util.Objects;
 import java.util.Optional;
+import sxb.protocol.SxbMarketOrderRiskParticipantOpenInputProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 在市场开盘时冻结的不可变参与者输入。 */
 public final class ParticipantOpenInput {
@@ -62,29 +65,24 @@ public final class ParticipantOpenInput {
       RatePpm attentionPpm,
       RatePpm liquidityStressPpm,
       Quantity borrowSupplyHintUnits,
-      DataQuality dataQuality) {
-    validateVersions(schemaVersion, canonicalEncodingVersion);
-    requireNonNegative(dayId, "dayId");
-    requireNonNegative(participantPolicyVersion, "participantPolicyVersion");
-    requireNonNegative(instrumentStateVersion, "instrumentStateVersion");
+      DataQuality dataQuality,
+      String inputHash) {
     this.schemaVersion = schemaVersion;
-    this.inputId = MarketContractText.requireStableId(inputId, "inputId");
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
-    this.instrumentSpecHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(instrumentSpecHash, "instrumentSpecHash");
+    this.inputId = Objects.requireNonNull(inputId, "inputId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
+    this.instrumentSpecHash = Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash");
     this.dayId = dayId;
-    this.generationId = MarketContractText.requireGenerationId(generationId, "generationId");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.seed = seed;
-    this.configHash = MarketSnapshotHashes.requireNonGenesisHashRef(configHash, "configHash");
+    this.configHash = Objects.requireNonNull(configHash, "configHash");
     this.participantPolicyVersion = participantPolicyVersion;
     this.instrumentStateVersion = instrumentStateVersion;
     this.participantStateHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(participantStateHash, "participantStateHash");
+        Objects.requireNonNull(participantStateHash, "participantStateHash");
     this.previousDaySummaryHash =
-        requireOptionalHash(previousDaySummaryHash, "previousDaySummaryHash");
+        Objects.requireNonNull(previousDaySummaryHash, "previousDaySummaryHash");
     this.marketOpenBaseSnapshotHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            marketOpenBaseSnapshotHash, "marketOpenBaseSnapshotHash");
+        Objects.requireNonNull(marketOpenBaseSnapshotHash, "marketOpenBaseSnapshotHash");
     this.canonicalEncodingVersion = canonicalEncodingVersion;
     this.retailActivityDeltaPpm =
         Objects.requireNonNull(retailActivityDeltaPpm, "retailActivityDeltaPpm");
@@ -93,19 +91,19 @@ public final class ParticipantOpenInput {
     this.factionActivityDeltaPpm =
         Objects.requireNonNull(factionActivityDeltaPpm, "factionActivityDeltaPpm");
     this.retailParticipationPpm =
-        requireUnitInterval(retailParticipationPpm, "retailParticipationPpm");
+        Objects.requireNonNull(retailParticipationPpm, "retailParticipationPpm");
     this.institutionParticipationPpm =
-        requireUnitInterval(institutionParticipationPpm, "institutionParticipationPpm");
+        Objects.requireNonNull(institutionParticipationPpm, "institutionParticipationPpm");
     this.factionParticipationPpm =
-        requireUnitInterval(factionParticipationPpm, "factionParticipationPpm");
+        Objects.requireNonNull(factionParticipationPpm, "factionParticipationPpm");
     this.externalFlowPressureBps =
         Objects.requireNonNull(externalFlowPressureBps, "externalFlowPressureBps");
-    this.attentionPpm = requireUnitInterval(attentionPpm, "attentionPpm");
-    this.liquidityStressPpm = requireUnitInterval(liquidityStressPpm, "liquidityStressPpm");
+    this.attentionPpm = Objects.requireNonNull(attentionPpm, "attentionPpm");
+    this.liquidityStressPpm = Objects.requireNonNull(liquidityStressPpm, "liquidityStressPpm");
     this.borrowSupplyHintUnits =
         Objects.requireNonNull(borrowSupplyHintUnits, "borrowSupplyHintUnits");
     this.dataQuality = Objects.requireNonNull(dataQuality, "dataQuality");
-    this.inputHash = CanonicalMarketHash.participantOpenInput(this);
+    this.inputHash = Objects.requireNonNull(inputHash, "inputHash");
   }
 
   /**
@@ -166,6 +164,49 @@ public final class ParticipantOpenInput {
       RatePpm liquidityStressPpm,
       Quantity borrowSupplyHintUnits,
       DataQuality dataQuality) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_PARTICIPANT_OPEN_INPUT");
+    SxbMarketOrderRiskParticipantOpenInputProjectionV1T input =
+        new SxbMarketOrderRiskParticipantOpenInputProjectionV1T();
+    input.setSchemaVersion(schemaVersion);
+    input.setInputId(Objects.requireNonNull(inputId, "inputId"));
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setInstrumentSpecHash(Objects.requireNonNull(instrumentSpecHash, "instrumentSpecHash"));
+    input.setDayId(dayId);
+    input.setGenerationId(Objects.requireNonNull(generationId, "generationId"));
+    input.setSeed(seed);
+    input.setConfigHash(Objects.requireNonNull(configHash, "configHash"));
+    input.setParticipantPolicyVersion(participantPolicyVersion);
+    input.setInstrumentStateVersion(instrumentStateVersion);
+    input.setParticipantStateHash(
+        Objects.requireNonNull(participantStateHash, "participantStateHash"));
+    Objects.requireNonNull(previousDaySummaryHash, "previousDaySummaryHash");
+    input.setPreviousDaySummaryHash(previousDaySummaryHash.orElse(null));
+    input.setMarketOpenBaseSnapshotHash(
+        Objects.requireNonNull(marketOpenBaseSnapshotHash, "marketOpenBaseSnapshotHash"));
+    input.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    input.setRetailActivityDeltaPpm(
+        Objects.requireNonNull(retailActivityDeltaPpm, "retailActivityDeltaPpm").ppm());
+    input.setInstitutionActivityDeltaPpm(
+        Objects.requireNonNull(institutionActivityDeltaPpm, "institutionActivityDeltaPpm").ppm());
+    input.setFactionActivityDeltaPpm(
+        Objects.requireNonNull(factionActivityDeltaPpm, "factionActivityDeltaPpm").ppm());
+    input.setRetailParticipationPpm(
+        Objects.requireNonNull(retailParticipationPpm, "retailParticipationPpm").ppm());
+    input.setInstitutionParticipationPpm(
+        Objects.requireNonNull(institutionParticipationPpm, "institutionParticipationPpm").ppm());
+    input.setFactionParticipationPpm(
+        Objects.requireNonNull(factionParticipationPpm, "factionParticipationPpm").ppm());
+    input.setExternalFlowPressureBps(
+        Objects.requireNonNull(externalFlowPressureBps, "externalFlowPressureBps").minorUnits());
+    input.setAttentionPpm(Objects.requireNonNull(attentionPpm, "attentionPpm").ppm());
+    input.setLiquidityStressPpm(
+        Objects.requireNonNull(liquidityStressPpm, "liquidityStressPpm").ppm());
+    input.setBorrowSupplyHintUnits(
+        Objects.requireNonNull(borrowSupplyHintUnits, "borrowSupplyHintUnits").units());
+    input.setDataQuality(Objects.requireNonNull(dataQuality, "dataQuality").name());
+    request.setParticipantOpenInput(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new ParticipantOpenInput(
         schemaVersion,
         inputId,
@@ -191,7 +232,65 @@ public final class ParticipantOpenInput {
         attentionPpm,
         liquidityStressPpm,
         borrowSupplyHintUnits,
-        dataQuality);
+        dataQuality,
+        Objects.requireNonNull(result.getProjectedHash(), "inputHash"));
+  }
+
+  /** 映射 Rust 已校验并携带规范哈希的参与者开盘输入字段。 */
+  public static ParticipantOpenInput fromAuthoritativeFields(
+      int schemaVersion,
+      String inputId,
+      String instrumentId,
+      String instrumentSpecHash,
+      long dayId,
+      String generationId,
+      long seed,
+      String configHash,
+      long participantPolicyVersion,
+      long instrumentStateVersion,
+      String participantStateHash,
+      Optional<String> previousDaySummaryHash,
+      String marketOpenBaseSnapshotHash,
+      int canonicalEncodingVersion,
+      RatePpm retailActivityDeltaPpm,
+      RatePpm institutionActivityDeltaPpm,
+      RatePpm factionActivityDeltaPpm,
+      RatePpm retailParticipationPpm,
+      RatePpm institutionParticipationPpm,
+      RatePpm factionParticipationPpm,
+      RateBps externalFlowPressureBps,
+      RatePpm attentionPpm,
+      RatePpm liquidityStressPpm,
+      Quantity borrowSupplyHintUnits,
+      DataQuality dataQuality,
+      String inputHash) {
+    return new ParticipantOpenInput(
+        schemaVersion,
+        inputId,
+        instrumentId,
+        instrumentSpecHash,
+        dayId,
+        generationId,
+        seed,
+        configHash,
+        participantPolicyVersion,
+        instrumentStateVersion,
+        participantStateHash,
+        previousDaySummaryHash,
+        marketOpenBaseSnapshotHash,
+        canonicalEncodingVersion,
+        retailActivityDeltaPpm,
+        institutionActivityDeltaPpm,
+        factionActivityDeltaPpm,
+        retailParticipationPpm,
+        institutionParticipationPpm,
+        factionParticipationPpm,
+        externalFlowPressureBps,
+        attentionPpm,
+        liquidityStressPpm,
+        borrowSupplyHintUnits,
+        dataQuality,
+        inputHash);
   }
 
   /**
@@ -503,36 +602,5 @@ public final class ParticipantOpenInput {
         liquidityStressPpm,
         borrowSupplyHintUnits,
         dataQuality);
-  }
-
-  private static void validateVersions(int schemaVersion, int canonicalEncodingVersion) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-  }
-
-  private static Optional<String> requireOptionalHash(Optional<String> value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isPresent()) {
-      MarketSnapshotHashes.requireNonGenesisHashRef(value.get(), label);
-    }
-    return value;
-  }
-
-  private static RatePpm requireUnitInterval(RatePpm value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.ppm() < 0L || value.ppm() > RatePpm.UNIT_INTERVAL_MAX_PPM) {
-      throw new IllegalArgumentException(label + " must be in [0, 1000000]");
-    }
-    return value;
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
   }
 }

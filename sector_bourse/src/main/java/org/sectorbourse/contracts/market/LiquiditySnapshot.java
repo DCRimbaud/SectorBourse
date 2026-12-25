@@ -1,11 +1,14 @@
-// 不可变的每 tick 最终流动性快照，构造时校验并派生规范哈希。
-// 记录 cleanMark、bid/ask（ask 不得低于 bid）、价差、手数、预算与消耗等字段。
-// 冲击约束：permanentImpact 与 inventoryPressureBps 不得超过各自上限，日预算不超过开盘基础量。
-// 引用的策略、冲击状态、基础快照与参与者输入哈希均须为非创世哈希引用。
+/*
+ * 职责：承载 Rust ABI154 已校验并派生哈希的每 tick 最终流动性快照 DTO。
+ * 边界：Java 只保存不可变字段；预算、冲击、价差约束与哈希均由 Rust 单源负责。
+ */
 
 package org.sectorbourse.contracts.market;
 
 import java.util.Objects;
+import sxb.protocol.SxbMarketOrderRiskLiquiditySnapshotProjectionV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskRequestV1T;
+import sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1T;
 
 /** 不可变的每 tick 最终流动性快照。 */
 public final class LiquiditySnapshot {
@@ -73,86 +76,49 @@ public final class LiquiditySnapshot {
       String participantOpenInputHash,
       String participantLiquidityInputId,
       String participantLiquidityInputHash,
-      long stateVersion) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-    requireNonNegative(tick, "tick");
-    requireNonNegative(dayId, "dayId");
-    requireNonNegative(impactStateVersion, "impactStateVersion");
-    requireNonNegative(liquidityPolicyVersion, "liquidityPolicyVersion");
-    requireNonNegative(stateVersion, "stateVersion");
+      long stateVersion,
+      String snapshotHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.instrumentId = MarketContractText.requireInstrumentId(instrumentId, "instrumentId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.tick = tick;
     this.dayId = dayId;
-    this.generationId = MarketContractText.requireGenerationId(generationId, "generationId");
+    this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.cleanMark = Objects.requireNonNull(cleanMark, "cleanMark");
     this.bid = Objects.requireNonNull(bid, "bid");
     this.ask = Objects.requireNonNull(ask, "ask");
-    if (ask.raw() < bid.raw()) {
-      throw new IllegalArgumentException("ask must not be below bid");
-    }
-    this.spreadBps = requireNonNegativeRate(spreadBps, "spreadBps");
-    this.effectiveSpreadBps = requireNonNegativeRate(effectiveSpreadBps, "effectiveSpreadBps");
+    this.spreadBps = Objects.requireNonNull(spreadBps, "spreadBps");
+    this.effectiveSpreadBps = Objects.requireNonNull(effectiveSpreadBps, "effectiveSpreadBps");
     this.lotSizeUnits = Objects.requireNonNull(lotSizeUnits, "lotSizeUnits");
-    if (lotSizeUnits.units() <= 0L) {
-      throw new IllegalArgumentException("lotSizeUnits must be positive");
-    }
     this.baseVolumeAtOpen = Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen");
     this.tickBudget = Objects.requireNonNull(tickBudget, "tickBudget");
     this.dailyPlayerBudget = Objects.requireNonNull(dailyPlayerBudget, "dailyPlayerBudget");
     this.dailyPlayerConsumed = Objects.requireNonNull(dailyPlayerConsumed, "dailyPlayerConsumed");
-    if (dailyPlayerBudget.units() > baseVolumeAtOpen.units()) {
-      throw new IllegalArgumentException("dailyPlayerBudget must not exceed baseVolumeAtOpen");
-    }
-    if (tickBudget.units() > dailyPlayerBudget.units()) {
-      throw new IllegalArgumentException("tickBudget must not exceed dailyPlayerBudget");
-    }
-    if (dailyPlayerConsumed.units() > dailyPlayerBudget.units()) {
-      throw new IllegalArgumentException("dailyPlayerConsumed must not exceed dailyPlayerBudget");
-    }
     this.permanentImpact = Objects.requireNonNull(permanentImpact, "permanentImpact");
     this.temporaryImpactCapBps =
-        requireNonNegativeRate(temporaryImpactCapBps, "temporaryImpactCapBps");
+        Objects.requireNonNull(temporaryImpactCapBps, "temporaryImpactCapBps");
     this.permanentImpactCapBps =
-        requireNonNegativeRate(permanentImpactCapBps, "permanentImpactCapBps");
+        Objects.requireNonNull(permanentImpactCapBps, "permanentImpactCapBps");
     this.inventoryPressureBps =
         Objects.requireNonNull(inventoryPressureBps, "inventoryPressureBps");
     this.inventoryPressureCapBps =
-        requireNonNegativeRate(inventoryPressureCapBps, "inventoryPressureCapBps");
-    requireWithinCap(
-        permanentImpact.minorUnits(), permanentImpactCapBps.minorUnits(), "permanentImpact");
-    requireWithinCap(
-        inventoryPressureBps.minorUnits(),
-        inventoryPressureCapBps.minorUnits(),
-        "inventoryPressureBps");
+        Objects.requireNonNull(inventoryPressureCapBps, "inventoryPressureCapBps");
     this.impactStateVersion = impactStateVersion;
-    this.impactStateHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(impactStateHash, "impactStateHash");
+    this.impactStateHash = Objects.requireNonNull(impactStateHash, "impactStateHash");
     this.liquidityPolicyVersion = liquidityPolicyVersion;
-    this.liquidityPolicyHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(liquidityPolicyHash, "liquidityPolicyHash");
+    this.liquidityPolicyHash = Objects.requireNonNull(liquidityPolicyHash, "liquidityPolicyHash");
     this.marketBaseSnapshotHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            marketBaseSnapshotHash, "marketBaseSnapshotHash");
+        Objects.requireNonNull(marketBaseSnapshotHash, "marketBaseSnapshotHash");
     this.participantOpenInputId =
-        MarketContractText.requireStableId(participantOpenInputId, "participantOpenInputId");
+        Objects.requireNonNull(participantOpenInputId, "participantOpenInputId");
     this.participantOpenInputHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            participantOpenInputHash, "participantOpenInputHash");
+        Objects.requireNonNull(participantOpenInputHash, "participantOpenInputHash");
     this.participantLiquidityInputId =
-        MarketContractText.requireStableId(
-            participantLiquidityInputId, "participantLiquidityInputId");
+        Objects.requireNonNull(participantLiquidityInputId, "participantLiquidityInputId");
     this.participantLiquidityInputHash =
-        MarketSnapshotHashes.requireNonGenesisHashRef(
-            participantLiquidityInputHash, "participantLiquidityInputHash");
+        Objects.requireNonNull(participantLiquidityInputHash, "participantLiquidityInputHash");
     this.stateVersion = stateVersion;
-    this.snapshotHash = CanonicalMarketHash.liquiditySnapshot(this);
+    this.snapshotHash = Objects.requireNonNull(snapshotHash, "snapshotHash");
   }
 
   /**
@@ -225,6 +191,57 @@ public final class LiquiditySnapshot {
       String participantLiquidityInputId,
       String participantLiquidityInputHash,
       long stateVersion) {
+    SxbOp154ProjectMarketOrderRiskRequestV1T request =
+        MarketOrderRiskTransportV1.request("PROJECT_LIQUIDITY_SNAPSHOT");
+    SxbMarketOrderRiskLiquiditySnapshotProjectionV1T input =
+        new SxbMarketOrderRiskLiquiditySnapshotProjectionV1T();
+    input.setSchemaVersion(schemaVersion);
+    input.setCanonicalEncodingVersion(canonicalEncodingVersion);
+    input.setInstrumentId(Objects.requireNonNull(instrumentId, "instrumentId"));
+    input.setTick(tick);
+    input.setDayId(dayId);
+    input.setGenerationId(Objects.requireNonNull(generationId, "generationId"));
+    input.setCleanMark(Objects.requireNonNull(cleanMark, "cleanMark").raw());
+    input.setBid(Objects.requireNonNull(bid, "bid").raw());
+    input.setAsk(Objects.requireNonNull(ask, "ask").raw());
+    input.setSpreadBps(Objects.requireNonNull(spreadBps, "spreadBps").minorUnits());
+    input.setEffectiveSpreadBps(
+        Objects.requireNonNull(effectiveSpreadBps, "effectiveSpreadBps").minorUnits());
+    input.setLotSizeUnits(Objects.requireNonNull(lotSizeUnits, "lotSizeUnits").units());
+    input.setBaseVolumeAtOpen(Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen").units());
+    input.setTickBudget(Objects.requireNonNull(tickBudget, "tickBudget").units());
+    input.setDailyPlayerBudget(
+        Objects.requireNonNull(dailyPlayerBudget, "dailyPlayerBudget").units());
+    input.setDailyPlayerConsumed(
+        Objects.requireNonNull(dailyPlayerConsumed, "dailyPlayerConsumed").units());
+    input.setPermanentImpact(
+        Objects.requireNonNull(permanentImpact, "permanentImpact").minorUnits());
+    input.setTemporaryImpactCapBps(
+        Objects.requireNonNull(temporaryImpactCapBps, "temporaryImpactCapBps").minorUnits());
+    input.setPermanentImpactCapBps(
+        Objects.requireNonNull(permanentImpactCapBps, "permanentImpactCapBps").minorUnits());
+    input.setInventoryPressureBps(
+        Objects.requireNonNull(inventoryPressureBps, "inventoryPressureBps").minorUnits());
+    input.setInventoryPressureCapBps(
+        Objects.requireNonNull(inventoryPressureCapBps, "inventoryPressureCapBps").minorUnits());
+    input.setImpactStateVersion(impactStateVersion);
+    input.setImpactStateHash(Objects.requireNonNull(impactStateHash, "impactStateHash"));
+    input.setLiquidityPolicyVersion(liquidityPolicyVersion);
+    input.setLiquidityPolicyHash(
+        Objects.requireNonNull(liquidityPolicyHash, "liquidityPolicyHash"));
+    input.setMarketBaseSnapshotHash(
+        Objects.requireNonNull(marketBaseSnapshotHash, "marketBaseSnapshotHash"));
+    input.setParticipantOpenInputId(
+        Objects.requireNonNull(participantOpenInputId, "participantOpenInputId"));
+    input.setParticipantOpenInputHash(
+        Objects.requireNonNull(participantOpenInputHash, "participantOpenInputHash"));
+    input.setParticipantLiquidityInputId(
+        Objects.requireNonNull(participantLiquidityInputId, "participantLiquidityInputId"));
+    input.setParticipantLiquidityInputHash(
+        Objects.requireNonNull(participantLiquidityInputHash, "participantLiquidityInputHash"));
+    input.setStateVersion(stateVersion);
+    request.setLiquiditySnapshot(input);
+    SxbOp154ProjectMarketOrderRiskResultV1T result = MarketOrderRiskTransportV1.project(request);
     return new LiquiditySnapshot(
         schemaVersion,
         canonicalEncodingVersion,
@@ -256,7 +273,77 @@ public final class LiquiditySnapshot {
         participantOpenInputHash,
         participantLiquidityInputId,
         participantLiquidityInputHash,
-        stateVersion);
+        stateVersion,
+        Objects.requireNonNull(result.getProjectedHash(), "snapshotHash"));
+  }
+
+  /** 映射 Rust 已校验并携带规范哈希的最终流动性快照字段。 */
+  public static LiquiditySnapshot fromAuthoritativeFields(
+      int schemaVersion,
+      int canonicalEncodingVersion,
+      String instrumentId,
+      long tick,
+      long dayId,
+      String generationId,
+      Price cleanMark,
+      Price bid,
+      Price ask,
+      RateBps spreadBps,
+      RateBps effectiveSpreadBps,
+      Quantity lotSizeUnits,
+      Quantity baseVolumeAtOpen,
+      Quantity tickBudget,
+      Quantity dailyPlayerBudget,
+      Quantity dailyPlayerConsumed,
+      RateBps permanentImpact,
+      RateBps temporaryImpactCapBps,
+      RateBps permanentImpactCapBps,
+      RateBps inventoryPressureBps,
+      RateBps inventoryPressureCapBps,
+      long impactStateVersion,
+      String impactStateHash,
+      long liquidityPolicyVersion,
+      String liquidityPolicyHash,
+      String marketBaseSnapshotHash,
+      String participantOpenInputId,
+      String participantOpenInputHash,
+      String participantLiquidityInputId,
+      String participantLiquidityInputHash,
+      long stateVersion,
+      String snapshotHash) {
+    return new LiquiditySnapshot(
+        schemaVersion,
+        canonicalEncodingVersion,
+        instrumentId,
+        tick,
+        dayId,
+        generationId,
+        cleanMark,
+        bid,
+        ask,
+        spreadBps,
+        effectiveSpreadBps,
+        lotSizeUnits,
+        baseVolumeAtOpen,
+        tickBudget,
+        dailyPlayerBudget,
+        dailyPlayerConsumed,
+        permanentImpact,
+        temporaryImpactCapBps,
+        permanentImpactCapBps,
+        inventoryPressureBps,
+        inventoryPressureCapBps,
+        impactStateVersion,
+        impactStateHash,
+        liquidityPolicyVersion,
+        liquidityPolicyHash,
+        marketBaseSnapshotHash,
+        participantOpenInputId,
+        participantOpenInputHash,
+        participantLiquidityInputId,
+        participantLiquidityInputHash,
+        stateVersion,
+        snapshotHash);
   }
 
   /**
@@ -634,25 +721,5 @@ public final class LiquiditySnapshot {
         participantLiquidityInputId,
         participantLiquidityInputHash,
         stateVersion);
-  }
-
-  private static RateBps requireNonNegativeRate(RateBps value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.minorUnits() < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-    return value;
-  }
-
-  private static void requireWithinCap(long value, long cap, String label) {
-    if (value > cap || value < -cap) {
-      throw new IllegalArgumentException(label + " absolute value exceeds its cap");
-    }
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
   }
 }

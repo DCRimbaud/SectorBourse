@@ -39,12 +39,16 @@ mod _wire_generated_bindings {
         output.reference_price_raw = value_reference_price_raw;
         let value_margin_amount_minor_units = source.margin_amount_minor_units;
         output.margin_amount_minor_units = value_margin_amount_minor_units;
+        let value_margin_capacity_amount_minor_units = source.margin_capacity_amount_minor_units;
+        output.margin_capacity_amount_minor_units = value_margin_capacity_amount_minor_units;
         let value_fee_buffer_minor_units = source.fee_buffer_minor_units;
         output.fee_buffer_minor_units = value_fee_buffer_minor_units;
         let value_impact_buffer_minor_units = source.impact_buffer_minor_units;
         output.impact_buffer_minor_units = value_impact_buffer_minor_units;
         let value_cash_buffer_minor_units = source.cash_buffer_minor_units;
         output.cash_buffer_minor_units = value_cash_buffer_minor_units;
+        let value_total_cash_reservation_minor_units = source.total_cash_reservation_minor_units;
+        output.total_cash_reservation_minor_units = value_total_cash_reservation_minor_units;
         let value_margin_leverage_half_units = source.margin_leverage_half_units;
         output.margin_leverage_half_units = value_margin_leverage_half_units;
         let value_risk_policy_id = source.risk_policy_id.to_owned();

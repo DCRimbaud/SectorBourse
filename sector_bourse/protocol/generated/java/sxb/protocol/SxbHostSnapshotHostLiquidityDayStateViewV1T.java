@@ -42,6 +42,7 @@ public class SxbHostSnapshotHostLiquidityDayStateViewV1T {
   private long tickCursor;
   private long lastCommittedFillSeq;
   private long stateVersion;
+  private String liquidityDayStateHash;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -135,6 +136,10 @@ public class SxbHostSnapshotHostLiquidityDayStateViewV1T {
 
   public void setStateVersion(long stateVersion) { this.stateVersion = stateVersion; }
 
+  public String getLiquidityDayStateHash() { return liquidityDayStateHash; }
+
+  public void setLiquidityDayStateHash(String liquidityDayStateHash) { this.liquidityDayStateHash = liquidityDayStateHash; }
+
 
   public SxbHostSnapshotHostLiquidityDayStateViewV1T() {
     this.schemaVersion = 0L;
@@ -160,5 +165,6 @@ public class SxbHostSnapshotHostLiquidityDayStateViewV1T {
     this.tickCursor = 0L;
     this.lastCommittedFillSeq = 0L;
     this.stateVersion = 0L;
+    this.liquidityDayStateHash = null;
   }
 }

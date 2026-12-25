@@ -47,6 +47,9 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
   public ByteBuffer mathAlgorithmVersionAsByteBuffer() { return __vector_as_bytebuffer(26, 1); }
   public ByteBuffer mathAlgorithmVersionInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 26, 1); }
   public long stateVersion() { int o = __offset(28); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String impactStateHash() { int o = __offset(30); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer impactStateHashAsByteBuffer() { return __vector_as_bytebuffer(30, 1); }
+  public ByteBuffer impactStateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 30, 1); }
 
   public static int createSxbHostSnapshotHostImpactStateViewV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -61,8 +64,9 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
       long lastDecayTick,
       long lastFillSeq,
       int mathAlgorithmVersionOffset,
-      long stateVersion) {
-    builder.startTable(13);
+      long stateVersion,
+      int impactStateHashOffset) {
+    builder.startTable(14);
     SxbHostSnapshotHostImpactStateViewV1.addStateVersion(builder, stateVersion);
     SxbHostSnapshotHostImpactStateViewV1.addLastFillSeq(builder, lastFillSeq);
     SxbHostSnapshotHostImpactStateViewV1.addLastDecayTick(builder, lastDecayTick);
@@ -70,6 +74,7 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
     SxbHostSnapshotHostImpactStateViewV1.addInventoryPressureBps(builder, inventoryPressureBps);
     SxbHostSnapshotHostImpactStateViewV1.addPermanentImpactCapBps(builder, permanentImpactCapBps);
     SxbHostSnapshotHostImpactStateViewV1.addPermanentImpact(builder, permanentImpact);
+    SxbHostSnapshotHostImpactStateViewV1.addImpactStateHash(builder, impactStateHashOffset);
     SxbHostSnapshotHostImpactStateViewV1.addMathAlgorithmVersion(builder, mathAlgorithmVersionOffset);
     SxbHostSnapshotHostImpactStateViewV1.addLastPressureFillId(builder, lastPressureFillIdOffset);
     SxbHostSnapshotHostImpactStateViewV1.addLastPressureInputHash(builder, lastPressureInputHashOffset);
@@ -79,7 +84,7 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
     return SxbHostSnapshotHostImpactStateViewV1.endSxbHostSnapshotHostImpactStateViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostImpactStateViewV1(FlatBufferBuilder builder) { builder.startTable(13); }
+  public static void startSxbHostSnapshotHostImpactStateViewV1(FlatBufferBuilder builder) { builder.startTable(14); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addCanonicalEncodingVersion(FlatBufferBuilder builder, long canonicalEncodingVersion) { builder.addInt(1, (int) canonicalEncodingVersion, (int) 0L); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(2, instrumentIdOffset, 0); }
@@ -93,6 +98,7 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
   public static void addLastFillSeq(FlatBufferBuilder builder, long lastFillSeq) { builder.addLong(10, lastFillSeq, 0L); }
   public static void addMathAlgorithmVersion(FlatBufferBuilder builder, int mathAlgorithmVersionOffset) { builder.addOffset(11, mathAlgorithmVersionOffset, 0); }
   public static void addStateVersion(FlatBufferBuilder builder, long stateVersion) { builder.addLong(12, stateVersion, 0L); }
+  public static void addImpactStateHash(FlatBufferBuilder builder, int impactStateHashOffset) { builder.addOffset(13, impactStateHashOffset, 0); }
   public static int endSxbHostSnapshotHostImpactStateViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -136,6 +142,8 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
     _o.setMathAlgorithmVersion(_oMathAlgorithmVersion);
     long _oStateVersion = stateVersion();
     _o.setStateVersion(_oStateVersion);
+    String _oImpactStateHash = impactStateHash();
+    _o.setImpactStateHash(_oImpactStateHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostImpactStateViewV1T _o) {
     if (_o == null) return 0;
@@ -143,6 +151,7 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
     int _lastPressureInputHash = _o.getLastPressureInputHash() == null ? 0 : builder.createString(_o.getLastPressureInputHash());
     int _lastPressureFillId = _o.getLastPressureFillId() == null ? 0 : builder.createString(_o.getLastPressureFillId());
     int _mathAlgorithmVersion = _o.getMathAlgorithmVersion() == null ? 0 : builder.createString(_o.getMathAlgorithmVersion());
+    int _impactStateHash = _o.getImpactStateHash() == null ? 0 : builder.createString(_o.getImpactStateHash());
     return createSxbHostSnapshotHostImpactStateViewV1(
       builder,
       _o.getSchemaVersion(),
@@ -157,6 +166,7 @@ public final class SxbHostSnapshotHostImpactStateViewV1 extends com.google.flatb
       _o.getLastDecayTick(),
       _o.getLastFillSeq(),
       _mathAlgorithmVersion,
-      _o.getStateVersion());
+      _o.getStateVersion(),
+      _impactStateHash);
   }
 }

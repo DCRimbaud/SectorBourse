@@ -1,6 +1,7 @@
-// 不可变的阶段3 MVP 现金订单聚合，携带账户/全局序列、乐观版本号与预占引用。
-// 构造时校验剩余数量不超过请求数量、fillPolicy 合法且完成态剩余量必须为零。
-// transition 生成版本号递增的副本；PARTIALLY_FILLED 可在后续切片继续同态版本推进。
+/*
+ * 职责：承载 Rust 已提交的阶段3 MVP 现金订单不可变 DTO。
+ * 边界：Java 只保存订单字段；状态迁移矩阵、数量范围与完成态约束由 Rust 单源负责。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -85,7 +86,7 @@ public final class OrderV2 {
   private final OrderReasonCode reasonCode;
 
   /**
-   * 创建一个经过校验的阶段 3 MVP 订单。
+   * 承载 Rust 已提交的阶段 3 MVP 订单字段。
    *
    * @param accountId 稳定的可见 ASCII 账户标识
    * @param generationId 持久化存档代次
@@ -109,7 +110,6 @@ public final class OrderV2 {
    * @param globalSequenceNo 非负全局序列
    * @param reasonCode 可选原因
    * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果字段不一致或超出 MVP 范围
    */
   public OrderV2(
       String accountId,
@@ -133,50 +133,27 @@ public final class OrderV2 {
       long sequenceNo,
       long globalSequenceNo,
       OrderReasonCode reasonCode) {
-    this.accountId = OrderContractText.requireIdentifier(accountId, "accountId", 64);
+    this.accountId = Objects.requireNonNull(accountId, "accountId");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    this.orderId = OrderContractText.requireIdentifier(orderId, "orderId", 128);
-    this.instrumentId = OrderContractText.requireIdentifier(instrumentId, "instrumentId", 128);
+    this.orderId = Objects.requireNonNull(orderId, "orderId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.orderType = Objects.requireNonNull(orderType, "orderType");
     this.side = Objects.requireNonNull(side, "side");
     this.requestedQuantity = Objects.requireNonNull(requestedQuantity, "requestedQuantity");
     this.remainingQuantity = Objects.requireNonNull(remainingQuantity, "remainingQuantity");
-    if (requestedQuantity.units() <= 0L || remainingQuantity.units() > requestedQuantity.units()) {
-      throw new IllegalArgumentException("order quantity range is invalid");
-    }
     this.limitPrice = limitPrice;
     this.triggerPrice = triggerPrice;
     this.protectionBps = protectionBps;
-    validateOrderFields(orderType, limitPrice, triggerPrice, protectionBps);
     this.timeInForce = Objects.requireNonNull(timeInForce, "timeInForce");
     this.status = Objects.requireNonNull(status, "status");
-    this.reservationId = OrderContractText.optionalIdentifier(reservationId, "reservationId", 128);
+    this.reservationId = reservationId;
     this.fillPolicy = Objects.requireNonNull(fillPolicy, "fillPolicy");
-    if (fillPolicy != OrderFillPolicy.PARTIAL_CANCEL
-        && fillPolicy != OrderFillPolicy.REMAINING_ACTIVE) {
-      throw new IllegalArgumentException(
-          "order fillPolicy must be PARTIAL_CANCEL or REMAINING_ACTIVE");
-    }
-    if (fillPolicy == OrderFillPolicy.REMAINING_ACTIVE
-        && (timeInForce != TimeInForce.GTC || orderType == OrderType.BASIC_STOP)) {
-      throw new IllegalArgumentException("REMAINING_ACTIVE requires a GTC market or limit order");
-    }
-    if (version <= 0L) {
-      throw new IllegalArgumentException("version must be strictly positive");
-    }
     this.version = version;
-    this.idempotencyKey =
-        OrderContractText.requireIdentifier(idempotencyKey, "idempotencyKey", 256);
-    if (createdMoment < 0L || sequenceNo < 0L || globalSequenceNo < 0L) {
-      throw new IllegalArgumentException("order sequence fields must be non-negative");
-    }
+    this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
     this.createdMoment = createdMoment;
     this.sequenceNo = sequenceNo;
     this.globalSequenceNo = globalSequenceNo;
     this.reasonCode = reasonCode;
-    if (status == OrderStatus.COMPLETED && remainingQuantity.units() != 0L) {
-      throw new IllegalArgumentException("completed order must have zero remaining quantity");
-    }
   }
 
   /**
@@ -426,186 +403,5 @@ public final class OrderV2 {
         sequenceNo,
         globalSequenceNo,
         reasonCode);
-  }
-
-  /**
-   * 返回版本号递增的副本。
-   *
-   * @param nextRemaining 下一个剩余数量
-   * @param nextStatus 下一个生命周期状态
-   * @param nextReservationId 可选的下一个预占 id
-   * @param nextReason 可选的下一个原因
-   * @return 不可变的更新后订单
-   */
-  public OrderV2 transition(
-      Quantity nextRemaining,
-      OrderStatus nextStatus,
-      String nextReservationId,
-      OrderReasonCode nextReason) {
-    requireTransition(status, nextStatus);
-    return new OrderV2(
-        accountId,
-        generationId,
-        orderId,
-        instrumentId,
-        orderType,
-        side,
-        requestedQuantity,
-        nextRemaining,
-        limitPrice,
-        triggerPrice,
-        protectionBps,
-        timeInForce,
-        nextStatus,
-        nextReservationId,
-        fillPolicy,
-        version + 1L,
-        idempotencyKey,
-        createdMoment,
-        sequenceNo,
-        globalSequenceNo,
-        nextReason);
-  }
-
-  /** 拒绝非法的持久化状态转换。 */
-  private static void requireTransition(OrderStatus fromStatus, OrderStatus toStatus) {
-    if (toStatus == null) {
-      throw new NullPointerException("nextStatus");
-    }
-    if (fromStatus.isTerminal()) {
-      throw new IllegalArgumentException("terminal orders cannot transition");
-    }
-    if (fromStatus == toStatus && fromStatus != OrderStatus.PARTIALLY_FILLED) {
-      throw new IllegalArgumentException("status transition must change status");
-    }
-    final boolean allowed;
-    switch (fromStatus) {
-      case PENDING_TRIGGER:
-        allowed =
-            toStatus == OrderStatus.ACTIVE
-                || toStatus == OrderStatus.PENDING_PROTECTION
-                || toStatus == OrderStatus.SUSPENDED
-                || toStatus == OrderStatus.CANCELLED
-                || toStatus == OrderStatus.EXPIRED
-                || toStatus == OrderStatus.REJECTED;
-        break;
-      case ACTIVE:
-        allowed =
-            toStatus == OrderStatus.PARTIALLY_FILLED
-                || toStatus == OrderStatus.PENDING_PROTECTION
-                || toStatus == OrderStatus.SUSPENDED
-                || toStatus == OrderStatus.COMPLETED
-                || toStatus == OrderStatus.CANCELLED
-                || toStatus == OrderStatus.PARTIALLY_FILLED_CANCELLED
-                || toStatus == OrderStatus.EXPIRED;
-        break;
-      case PARTIALLY_FILLED:
-        allowed =
-            toStatus == OrderStatus.PARTIALLY_FILLED
-                || toStatus == OrderStatus.ACTIVE
-                || toStatus == OrderStatus.PENDING_PROTECTION
-                || toStatus == OrderStatus.SUSPENDED
-                || toStatus == OrderStatus.COMPLETED
-                || toStatus == OrderStatus.CANCELLED
-                || toStatus == OrderStatus.PARTIALLY_FILLED_CANCELLED
-                || toStatus == OrderStatus.EXPIRED;
-        break;
-      case PENDING_PROTECTION:
-        allowed =
-            toStatus == OrderStatus.ACTIVE
-                || toStatus == OrderStatus.PENDING_TRIGGER
-                || toStatus == OrderStatus.SUSPENDED
-                || toStatus == OrderStatus.COMPLETED
-                || toStatus == OrderStatus.CANCELLED
-                || toStatus == OrderStatus.PARTIALLY_FILLED_CANCELLED
-                || toStatus == OrderStatus.EXPIRED;
-        break;
-      case SUSPENDED:
-        allowed =
-            toStatus == OrderStatus.ACTIVE
-                || toStatus == OrderStatus.PENDING_TRIGGER
-                || toStatus == OrderStatus.PENDING_PROTECTION
-                || toStatus == OrderStatus.CANCELLED
-                || toStatus == OrderStatus.EXPIRED
-                || toStatus == OrderStatus.REJECTED;
-        break;
-      default:
-        allowed = false;
-        break;
-    }
-    if (!allowed) {
-      throw new IllegalArgumentException(
-          "illegal order status transition from " + fromStatus + " to " + toStatus);
-    }
-  }
-
-  /**
-   * 创建一个版本号递增的当前状态观察记录。
-   *
-   * @param observationReason 观察原因
-   * @return 不可变的观察后订单
-   * @throws IllegalArgumentException 如果订单已处于终态
-   */
-  public OrderV2 observe(OrderReasonCode observationReason) {
-    if (status.isTerminal()) {
-      throw new IllegalArgumentException("terminal order cannot receive observations");
-    }
-    return new OrderV2(
-        accountId,
-        generationId,
-        orderId,
-        instrumentId,
-        orderType,
-        side,
-        requestedQuantity,
-        remainingQuantity,
-        limitPrice,
-        triggerPrice,
-        protectionBps,
-        timeInForce,
-        status,
-        reservationId,
-        fillPolicy,
-        version + 1L,
-        idempotencyKey,
-        createdMoment,
-        sequenceNo,
-        globalSequenceNo,
-        observationReason);
-  }
-
-  /** 对某一 MVP 订单类型强制要求精确的价格存在性。 */
-  private static void validateOrderFields(
-      OrderType orderType, Price limitPrice, Price triggerPrice, RateBps protectionBps) {
-    final boolean hasLimit;
-    final boolean hasTrigger;
-    final boolean hasProtection;
-    switch (orderType) {
-      case MARKET:
-        hasLimit = false;
-        hasTrigger = false;
-        hasProtection = false;
-        break;
-      case LIMIT:
-        hasLimit = true;
-        hasTrigger = false;
-        hasProtection = false;
-        break;
-      case BASIC_STOP:
-        hasLimit = false;
-        hasTrigger = true;
-        hasProtection = true;
-        break;
-      default:
-        throw new AssertionError("unreachable order type");
-    }
-    if ((limitPrice != null) != hasLimit
-        || (triggerPrice != null) != hasTrigger
-        || (protectionBps != null) != hasProtection) {
-      throw new IllegalArgumentException("order fields do not match the MVP order type");
-    }
-    if (protectionBps != null && protectionBps.minorUnits() < 0L) {
-      throw new IllegalArgumentException("basic-stop protection must be non-negative");
-    }
   }
 }

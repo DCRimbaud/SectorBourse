@@ -1,6 +1,7 @@
-// 不可变的订单预览结果，携带保守预占或稳定的拒绝原因，二者互斥。
-// 不变量：available 为 true 时 reservation 必填且 reasonCode 必为 null，反之亦然；
-// 载荷与可用性不一致时构造器抛出 IllegalArgumentException。
+/*
+ * 职责：承载 Rust 订单预览结果的不可变 DTO，保存可用性、预占、原因与保证金预览。
+ * 边界：Java 只映射互斥载荷，不重新判定可用性或拒绝原因。
+ */
 
 package org.sectorbourse.contracts.order;
 
@@ -30,7 +31,6 @@ public final class OrderPreviewV1 {
    * @param available 预占检查是否通过
    * @param reservation 可用时必填
    * @param reasonCode 不可用时必填
-   * @throws IllegalArgumentException 当可用性与载荷不一致时
    */
   public OrderPreviewV1(boolean available, ReservationV1 reservation, OrderReasonCode reasonCode) {
     this(available, reservation, reasonCode, null);
@@ -53,9 +53,6 @@ public final class OrderPreviewV1 {
     this.reservation = reservation;
     this.reasonCode = reasonCode;
     this.marginLong = marginLong;
-    if (available != (reservation != null) || available == (reasonCode != null)) {
-      throw new IllegalArgumentException("preview payload is inconsistent");
-    }
   }
 
   /**

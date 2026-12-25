@@ -1,8 +1,6 @@
 /*
- * 职责：保存 Rust 熔断状态机针对单个交易标的输出的只读证据。
- * 输入输出：评估时点、策略参数、已接受报价、波动样本和恢复边界进入不可变 Java 契约。
- * 不变量：证据必须属于同一评估日/tick，模式与暂停、日限价、冷却标志严格闭合。
- * 边界：不包含内部证据哈希，不执行订单、风险价替换、持久化或 UI 格式化。
+ * 职责：承载 Rust 熔断状态机输出的只读证据 DTO。
+ * 边界：Java 只保存评估时点、策略、报价、波动样本与恢复边界，不重复状态闭合校验。
  */
 package org.sectorbourse.contracts.risk;
 
@@ -50,7 +48,7 @@ public final class CircuitBreakerEvidenceV1 {
   private final CircuitBreakerModeV1 currentMode;
 
   /**
-   * 创建并校验一份熔断证据。
+   * 承载 Rust 已投影的熔断证据字段。
    *
    * <p>可选字段使用 {@code -1} 作为缺失哨兵，仅允许出现在构造边界；公有读取方法统一转换为 {@link OptionalLong}，避免调用方继续传播哨兵。
    */
@@ -87,78 +85,11 @@ public final class CircuitBreakerEvidenceV1 {
       boolean currentlyDailyLimited,
       boolean currentlyInCooldown,
       CircuitBreakerModeV1 currentMode) {
-    this.instrumentId = StockRiskContractText.requireIdentifier(instrumentId, "instrumentId", 128);
-    requireNonNegative(evaluationDay, "evaluationDay");
-    requireNonNegative(evaluationTick, "evaluationTick");
-    if (stateSchemaVersion != SCHEMA_VERSION || policySchemaVersion != SCHEMA_VERSION) {
-      throw new IllegalArgumentException("circuit breaker schema version is unsupported");
-    }
-    if (!RETAIL_POLICY_ID.equals(policyId)) {
-      throw new IllegalArgumentException("policyId is not the supported retail policy");
-    }
-    requirePositive(abnormalTickMoveBpsRaw, "abnormalTickMoveBpsRaw");
-    if (volatilityMultiple <= 0
-        || volatilityLookbackTicks <= 0
-        || pauseTicks <= 0L
-        || cooldownDays <= 0L) {
-      throw new IllegalArgumentException("circuit breaker policy counters must be positive");
-    }
-    requirePositive(dailyLimitMoveBpsRaw, "dailyLimitMoveBpsRaw");
-    requirePositive(multiDayLimitMoveBpsRaw, "multiDayLimitMoveBpsRaw");
-    if (abnormalTickMoveBpsRaw >= dailyLimitMoveBpsRaw
-        || dailyLimitMoveBpsRaw >= multiDayLimitMoveBpsRaw) {
-      throw new IllegalArgumentException("circuit breaker thresholds must be strictly ordered");
-    }
-    requireOptionalNonNegative(lastTick, "lastTick");
-    requireOptionalNonNegative(lastDay, "lastDay");
-    requireOptionalNonNegative(lastAcceptedTick, "lastAcceptedTick");
-    requireOptionalPositive(lastAcceptedRiskPriceRaw, "lastAcceptedRiskPriceRaw");
-    requireOptionalPositive(lastAcceptedBidRaw, "lastAcceptedBidRaw");
-    requireOptionalPositive(lastAcceptedAskRaw, "lastAcceptedAskRaw");
-    requireOptionalPositive(lastObservedPriceRaw, "lastObservedPriceRaw");
-    requireOptionalPositive(currentDayReferencePriceRaw, "currentDayReferencePriceRaw");
-    requireOptionalNonNegative(pausedUntilTick, "pausedUntilTick");
-    requireOptionalNonNegative(dailyLimitDay, "dailyLimitDay");
-    requireOptionalNonNegative(cooldownUntilDay, "cooldownUntilDay");
-    if ((lastTick < 0L) != (lastDay < 0L)
-        || (lastTick >= 0L && lastTick > evaluationTick)
-        || (lastDay >= 0L && lastDay > evaluationDay)) {
-      throw new IllegalArgumentException("last observation is outside the evaluation fence");
-    }
-    boolean acceptedPresent = lastAcceptedRiskPriceRaw >= 0L;
-    if (acceptedPresent != (lastAcceptedTick >= 0L)
-        || acceptedPresent != (lastAcceptedBidRaw >= 0L)
-        || acceptedPresent != (lastAcceptedAskRaw >= 0L)
-        || acceptedPresent != (lastObservedPriceRaw >= 0L)
-        || acceptedPresent != (currentDayReferencePriceRaw >= 0L)
-        || (acceptedPresent && lastDay < 0L)
-        || (acceptedPresent && lastAcceptedTick > lastTick)
-        || (acceptedPresent && lastAcceptedBidRaw > lastAcceptedAskRaw)) {
-      throw new IllegalArgumentException("accepted quote evidence is not closed");
-    }
-    if (recentMoveSampleCount < 0
-        || recentMoveSampleCount > volatilityLookbackTicks
-        || recentNormalVolatilityBpsRaw < 0L
-        || latestRecentMoveBpsRaw < -1L
-        || (recentMoveSampleCount == 0) != (latestRecentMoveBpsRaw < 0L)) {
-      throw new IllegalArgumentException("recent volatility evidence is not closed");
-    }
-    if (pausedUntilTick >= 0L && lastTick >= 0L && pausedUntilTick < lastTick) {
-      throw new IllegalArgumentException("pausedUntilTick precedes the last observation");
-    }
-    boolean paused = pausedUntilTick >= 0L && evaluationTick < pausedUntilTick;
-    boolean dailyLimited = dailyLimitDay == evaluationDay;
-    boolean inCooldown = cooldownUntilDay >= 0L && evaluationDay < cooldownUntilDay;
-    if (currentlyPaused != paused
-        || currentlyDailyLimited != dailyLimited
-        || currentlyInCooldown != inCooldown
-        || currentMode != expectedMode(inCooldown, paused, dailyLimited)) {
-      throw new IllegalArgumentException("circuit breaker mode flags are inconsistent");
-    }
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.evaluationDay = evaluationDay;
     this.evaluationTick = evaluationTick;
     this.stateSchemaVersion = stateSchemaVersion;
-    this.policyId = policyId;
+    this.policyId = Objects.requireNonNull(policyId, "policyId");
     this.policySchemaVersion = policySchemaVersion;
     this.abnormalTickMoveBpsRaw = abnormalTickMoveBpsRaw;
     this.volatilityMultiple = volatilityMultiple;
@@ -342,45 +273,7 @@ public final class CircuitBreakerEvidenceV1 {
     return currentMode;
   }
 
-  private static CircuitBreakerModeV1 expectedMode(
-      boolean inCooldown, boolean paused, boolean dailyLimited) {
-    if (inCooldown) {
-      return CircuitBreakerModeV1.MULTI_DAY_COOLDOWN;
-    }
-    if (paused) {
-      return CircuitBreakerModeV1.PAUSED;
-    }
-    if (dailyLimited) {
-      return CircuitBreakerModeV1.DAILY_LIMIT_ONLY;
-    }
-    return CircuitBreakerModeV1.NORMAL;
-  }
-
   private static OptionalLong optional(long value) {
     return value < 0L ? OptionalLong.empty() : OptionalLong.of(value);
-  }
-
-  private static void requireNonNegative(long value, String label) {
-    if (value < 0L) {
-      throw new IllegalArgumentException(label + " must be non-negative");
-    }
-  }
-
-  private static void requirePositive(long value, String label) {
-    if (value <= 0L) {
-      throw new IllegalArgumentException(label + " must be positive");
-    }
-  }
-
-  private static void requireOptionalNonNegative(long value, String label) {
-    if (value < -1L) {
-      throw new IllegalArgumentException(label + " must be absent or non-negative");
-    }
-  }
-
-  private static void requireOptionalPositive(long value, String label) {
-    if (value == 0L || value < -1L) {
-      throw new IllegalArgumentException(label + " must be absent or positive");
-    }
   }
 }

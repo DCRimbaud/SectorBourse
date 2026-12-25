@@ -283,7 +283,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
       throw new IllegalStateException("participant observation hash disagrees with typed result");
     }
     ParticipantLiquidityInput liquidity =
-        ParticipantLiquidityInput.create(
+        ParticipantLiquidityInput.fromAuthoritativeFields(
             MarketSchemaVersions.SCHEMA_VERSION,
             requireText(plan.getTickInputId(), "tickInputId"),
             open.inputId(),
@@ -311,12 +311,8 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             observation.flowPressureBps(),
             observation.attentionPpm(),
             observation.liquidityStressPpm(),
-            observation.dataQuality());
-    if (!requireHash(values.getLiquidityInputHash(), "liquidityInputHash")
-        .equals(liquidity.inputHash())) {
-      throw new IllegalStateException(
-          "participant liquidity-input hash disagrees with typed result");
-    }
+            observation.dataQuality(),
+            requireHash(values.getLiquidityInputHash(), "liquidityInputHash"));
     ParticipantFlowProjectionV1 projection =
         ParticipantFlowProjectionV1.create(observation, coverage, liquidity);
 

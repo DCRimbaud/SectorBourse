@@ -1,5 +1,7 @@
-// 股票风险标价：记录标的、价格、tick、日期和报价哈希。
-// 报价必须来自已提交市场证据；过期、未来或哈希不一致的标价不得参与风险计算。
+/*
+ * 职责：承载 Rust 股票风险投影的标价证据 DTO。
+ * 边界：Java 只映射可用、缺失或不一致状态，不重复 tick、哈希或时效校验。
+ */
 package org.sectorbourse.contracts.risk;
 
 import java.util.Objects;
@@ -16,7 +18,7 @@ import org.sectorbourse.contracts.market.Price;
 public final class StockRiskMarkV1 {
   /** 该标记的可用性分类。 */
   public enum Status {
-    /** 存在经过校验的风险退出价格和完整证据。 */
+    /** 存在风险退出价格和完整证据。 */
     AVAILABLE,
 
     /** 无可用标记。 */
@@ -46,17 +48,13 @@ public final class StockRiskMarkV1 {
    * @param tick 非负的来源市场 tick
    * @param evidenceHash 小写 SHA-256 标记证据
    * @return 可用标记
-   * @throws IllegalArgumentException 如果 tick 为负或哈希格式不正确
    */
   public static StockRiskMarkV1 available(Price riskExitPrice, long tick, String evidenceHash) {
-    if (tick < 0L) {
-      throw new IllegalArgumentException("tick must be non-negative");
-    }
     return new StockRiskMarkV1(
         Status.AVAILABLE,
         Objects.requireNonNull(riskExitPrice, "riskExitPrice"),
         tick,
-        StockRiskContractText.requireSha256(evidenceHash, "evidenceHash"));
+        evidenceHash);
   }
 
   /**
