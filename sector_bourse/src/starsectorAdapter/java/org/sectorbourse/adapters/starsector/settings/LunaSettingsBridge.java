@@ -42,20 +42,11 @@ public final class LunaSettingsBridge {
           Arrays.asList(
               bool("display", "abbreviateLargeCreditAmounts", "sxb_abbreviateLargeAmounts"),
               text("display", "directionColorConvention", "sxb_directionColorConvention"),
-              text("display", "language", "sxb_language"),
               text("display", "initialWorkspace", "sxb_initialWorkspace"),
               bool("display", "showEconomyPreview", "sxb_showEconomyPreview"),
               bool("display", "showParticipantAttribution", "sxb_showParticipantAttribution"),
               bool("display", "reduceMotion", "sxb_reduceMotion"),
               bool("display", "developerMode", "sxb_developerMode"),
-              integer("display", "visibleMarketLimit", "sxb_visibleMarketLimit"),
-              text("companyNames", "playerCivil", "sxb_companyNamePlayerCivil"),
-              text("companyNames", "playerResources", "sxb_companyNamePlayerResources"),
-              text("companyNames", "playerIndustry", "sxb_companyNamePlayerIndustry"),
-              text("companyNames", "playerMedicalResearch", "sxb_companyNamePlayerMedicalResearch"),
-              text("companyNames", "playerFrontier", "sxb_companyNamePlayerFrontier"),
-              text("company", "displayNameOverridesZh", "sxb_companyDisplayNameOverridesZh"),
-              text("company", "displayNameOverridesEn", "sxb_companyDisplayNameOverridesEn"),
               integer("trading", "walletDepositCredits", "sxb_walletDepositCredits"),
               integer("trading", "walletWithdrawalCredits", "sxb_walletWithdrawalCredits"),
               integer("trading", "primaryOrderQuantity", "sxb_primaryOrderQuantity"),
@@ -65,8 +56,7 @@ public final class LunaSettingsBridge {
               bool("trading", "shortSellingEnabled", "sxb_shortSellingEnabled"),
               text("trading", "defaultTimeInForce", "sxb_defaultTimeInForce"),
               decimal("trading", "stopLossPercent", "sxb_stopLossPercent"),
-              decimal("trading", "stopProtectionPercent", "sxb_stopProtectionPercent"),
-              integer("market", "maximumCatchUpTicksPerFrame", "sxb_maximumCatchUpTicksPerFrame")));
+              decimal("trading", "stopProtectionPercent", "sxb_stopProtectionPercent")));
 
   private LunaSettingsBridge() {}
 
@@ -229,17 +219,7 @@ public final class LunaSettingsBridge {
     if (value == null) {
       return null;
     }
-    if ("sxb_language".equals(fieldId)) {
-      if ("English".equals(value)) {
-        return "en-US";
-      }
-      if ("简体中文".equals(value)) {
-        return "zh-Hans";
-      }
-      if ("Auto".equals(value) || "自动".equals(value)) {
-        return "auto";
-      }
-    } else if ("sxb_directionColorConvention".equals(fieldId)) {
+    if ("sxb_directionColorConvention".equals(fieldId)) {
       if ("International".equals(value) || "international".equals(value) || "国际模式".equals(value)) {
         return "international";
       }

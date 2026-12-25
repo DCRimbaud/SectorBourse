@@ -1,6 +1,6 @@
 /*
- * 测试职责：验证 LunaSettings 动态注册、桥接字段和图标入口完整且可追踪。
- * 失败不变量：不得出现未注册字段、缺失映射或未加载的图标路径；测试开关必须显式注册。
+ * 测试职责：验证 LunaSettings 动态注册、桥接字段与图标入口严格收敛到批准的玩家配置集合。
+ * 失败不变量：桥接与注册必须精确一致，已移除字段、公司命名、说明块和非诊断性能页不得回流。
  */
 package org.sectorbourse.integration;
 
@@ -44,20 +44,11 @@ class LunaSettingsManifestContractTest {
         new TreeSet<String>(
             Arrays.asList(
                 "sxb_abbreviateLargeAmounts",
-                "sxb_companyNamePlayerCivil",
-                "sxb_companyNamePlayerFrontier",
-                "sxb_companyNamePlayerIndustry",
-                "sxb_companyNamePlayerMedicalResearch",
-                "sxb_companyNamePlayerResources",
-                "sxb_companyDisplayNameOverridesEn",
-                "sxb_companyDisplayNameOverridesZh",
                 "sxb_defaultTimeInForce",
                 "sxb_developerMode",
                 "sxb_directionColorConvention",
                 "sxb_initialWorkspace",
-                "sxb_language",
                 "sxb_marginLongEnabled",
-                "sxb_maximumCatchUpTicksPerFrame",
                 "sxb_maximumLeverage",
                 "sxb_primaryOrderQuantity",
                 "sxb_reduceMotion",
@@ -67,7 +58,6 @@ class LunaSettingsManifestContractTest {
                 "sxb_showParticipantAttribution",
                 "sxb_stopLossPercent",
                 "sxb_stopProtectionPercent",
-                "sxb_visibleMarketLimit",
                 "sxb_walletDepositCredits",
                 "sxb_walletWithdrawalCredits"));
     assertEquals(expected, identifiers);
@@ -76,10 +66,46 @@ class LunaSettingsManifestContractTest {
           registrar.contains("\"" + fieldId + "\""),
           "LunaSettingsRegistrar does not register field: " + fieldId);
     }
-    assertTrue(identifiers.contains("sxb_language"));
+    assertFalse(identifiers.contains("sxb_language"));
     assertTrue(identifiers.contains("sxb_directionColorConvention"));
     assertTrue(identifiers.contains("sxb_marginLongEnabled"));
     assertTrue(identifiers.contains("sxb_shortSellingEnabled"));
+    assertTrue(identifiers.contains("sxb_developerMode"));
+    assertTrue(registrar.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
+    assertTrue(registrar.contains("read-only market datasets"));
+    assertTrue(registrar.contains("只读市场训练数据"));
+    assertFalse(registrar.contains("Performance"));
+    assertFalse(registrar.contains("性能"));
+    for (String removed :
+        Arrays.asList(
+            "sxb_language",
+            "sxb_visibleMarketLimit",
+            "sxb_companyNamePlayerCivil",
+            "sxb_companyNamePlayerResources",
+            "sxb_companyNamePlayerIndustry",
+            "sxb_companyNamePlayerMedicalResearch",
+            "sxb_companyNamePlayerFrontier",
+            "sxb_companyDisplayNameOverridesZh",
+            "sxb_companyDisplayNameOverridesEn",
+            "sxb_maximumCatchUpTicksPerFrame")) {
+      assertFalse(
+          identifiers.contains(removed), "bridge still exposes removed Luna field: " + removed);
+      assertFalse(
+          registrar.contains("\"" + removed + "\""),
+          "registrar still exposes removed Luna field: " + removed);
+    }
+    assertFalse(registrar.contains("Company names"));
+    assertFalse(registrar.contains("公司命名"));
+    assertFalse(registrar.contains("New campaign only"));
+    assertFalse(registrar.contains("仅新开局"));
+    assertFalse(registrar.contains("sxb_header_performance"));
+    assertFalse(registrar.contains("sxb_header_campaign_start"));
+    assertFalse(registrar.contains("sxb_text_campaign_start"));
+    assertFalse(registrar.contains("sxb_text_internal"));
+    assertFalse(bridge.contains("\"companyNames\""));
+    assertFalse(bridge.contains("\"language\""));
+    assertFalse(bridge.contains("\"visibleMarketLimit\""));
+    assertFalse(bridge.contains("\"maximumCatchUpTicksPerFrame\""));
     assertFalse(registrar.contains("sxb_showAsciiGlitchEffects"));
     assertFalse(identifiers.contains("sxb_executionDifficulty"));
     assertFalse(identifiers.contains("sxb_followExecutionDifficulty"));

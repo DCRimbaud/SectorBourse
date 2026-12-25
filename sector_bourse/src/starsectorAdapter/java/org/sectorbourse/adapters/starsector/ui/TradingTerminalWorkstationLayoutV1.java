@@ -3895,8 +3895,6 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     text.addPara(
         session().label("sxb.ui.readonly.label.market_preview", "Market preview")
             + " ("
-            + Math.min(session().displaySettings.visibleMarketLimit(), value.markets().size())
-            + "/"
             + value.markets().size()
             + "):");
     if (value.markets().isEmpty()) {

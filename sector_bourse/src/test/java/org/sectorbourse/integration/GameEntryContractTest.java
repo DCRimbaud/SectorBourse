@@ -1199,8 +1199,9 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("hasSelectedPreviousCleanMark"));
     assertFalse(dialog.contains("previousCleanMark("));
     assertTrue(lunaSettings.contains("sxb_directionColorConvention"));
-    assertTrue(lunaSettings.contains("sxb_language"));
-    assertTrue(lunaSettings.contains("English,简体中文,Auto"));
+    assertFalse(lunaSettings.contains("sxb_language"));
+    assertFalse(lunaSettings.contains("English,简体中文,Auto"));
+    assertFalse(lunaSettings.contains("sxb_visibleMarketLimit"));
     assertFalse(lunaSettings.contains("sxb_extendCreditLimitTo64Bit"));
     assertTrue(lunaConfig.contains("\"sector_bourse\""));
   }
@@ -1237,7 +1238,12 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("MarketDatasetRecorderV1.recordAfterRustMarketAdvance("));
     assertTrue(plugin.contains("SXB-DATASET-HOOK"));
     assertFalse(settings.contains("\"recordMarketDataset\""));
+    assertTrue(lunaSettings.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
     assertTrue(lunaSettings.contains("read-only market datasets"));
+    assertTrue(lunaSettings.contains("只读市场训练数据"));
+    assertFalse(lunaSettings.contains("Performance"));
+    assertFalse(lunaSettings.contains("sxb_header_performance"));
+    assertFalse(lunaSettings.contains("sxb_maximumCatchUpTicksPerFrame"));
   }
 
   @Test
@@ -2019,10 +2025,21 @@ class GameEntryContractTest {
 
     assertTrue(registrar.contains("Scope: mid-campaign adjustable. Reopen the terminal"));
     assertTrue(registrar.contains("existing orders and positions"));
-    assertTrue(registrar.contains("Current-format saves use their own frozen values"));
-    assertTrue(registrar.contains("New campaign only"));
-    assertTrue(registrar.contains("仅新开局配置（每份存档冻结）"));
     assertTrue(registrar.contains("重开终端生效"));
+    assertTrue(registrar.contains("Diagnostics"));
+    assertTrue(registrar.contains("诊断"));
+    assertFalse(registrar.contains("Current-format saves use their own frozen values"));
+    assertFalse(registrar.contains("New campaign only"));
+    assertFalse(registrar.contains("仅新开局"));
+    assertFalse(registrar.contains("sxb_header_campaign_start"));
+    assertFalse(registrar.contains("sxb_text_campaign_start"));
+    assertFalse(registrar.contains("sxb_text_internal"));
+    assertFalse(registrar.contains("Company names"));
+    assertFalse(registrar.contains("公司命名"));
+    assertFalse(registrar.contains("sxb_companyNamePlayerCivil"));
+    assertFalse(registrar.contains("sxb_companyDisplayNameOverridesZh"));
+    assertFalse(registrar.contains("sxb_visibleMarketLimit"));
+    assertFalse(registrar.contains("sxb_maximumCatchUpTicksPerFrame"));
     assertFalse(registrar.contains("sxb_initialMarginPercent"));
     assertFalse(registrar.contains("sxb_maintenanceMarginPercent"));
     assertFalse(registrar.contains("sxb_liquidationMarginPercent"));

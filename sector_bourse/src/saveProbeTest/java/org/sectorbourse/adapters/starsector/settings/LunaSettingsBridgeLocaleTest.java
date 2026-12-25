@@ -18,8 +18,6 @@ class LunaSettingsBridgeLocaleTest {
     assertEquals(
         "chinese",
         LunaSettingsBridge.canonicalTextValue("sxb_directionColorConvention", "Chinese"));
-    assertEquals("auto", LunaSettingsBridge.canonicalTextValue("sxb_language", "自动"));
-    assertEquals("zh-Hans", LunaSettingsBridge.canonicalTextValue("sxb_language", "简体中文"));
     assertEquals("instrument", LunaSettingsBridge.canonicalTextValue("sxb_initialWorkspace", "行情"));
     assertEquals("GTC", LunaSettingsBridge.canonicalTextValue("sxb_defaultTimeInForce", "撤单前有效"));
   }
@@ -32,6 +30,7 @@ class LunaSettingsBridgeLocaleTest {
     assertEquals(
         "company_research",
         LunaSettingsBridge.canonicalTextValue("sxb_initialWorkspace", "company_research"));
+    assertEquals("简体中文", LunaSettingsBridge.canonicalTextValue("sxb_language", "简体中文"));
     assertEquals(
         "future-value", LunaSettingsBridge.canonicalTextValue("sxb_unknown", "future-value"));
   }
