@@ -40,6 +40,11 @@ public final class SectorBourseDiagnosticLog {
   }
 
   private static LogPolicyV1 loadPolicy() {
+    // 应用启动阶段还没有 Campaign 会话，脚本类加载器禁止 native 路径访问 java.io；
+    // 此时只使用安全默认策略，等会话建立后再读取玩家显示/日志配置。
+    if (SectorBourseModPlugin.currentCampaignDiagnostics() == null) {
+      return new LogPolicyV1(true, false);
+    }
     try {
       TerminalDisplaySettingsV1 settings = StarsectorCreditAmountDisplaySettings.load();
       return new LogPolicyV1(settings.uiLoggingEnabled(), settings.developerMode());
