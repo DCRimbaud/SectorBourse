@@ -164,14 +164,7 @@
     {"id": "company.news.next", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company_migration.action", "surface": "overlay", "kind": "DYNAMIC_FIELD"},
     {"id": "diagnostics.runtime", "surface": "diagnostics", "kind": "DYNAMIC_FIELD"},
-    {"id": "dividends.announcements", "surface": "company", "kind": "DYNAMIC_FIELD"},
-    {"id": "dividends.claims", "surface": "company", "kind": "DYNAMIC_FIELD"},
-    {"id": "dividends.payments", "surface": "company", "kind": "DYNAMIC_FIELD"},
-    {"id": "dividends.pending", "surface": "company", "kind": "DYNAMIC_FIELD"},
     {"id": "sxb.diagnostic.export", "surface": "diagnostics", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "sxb.dividend.pay:", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "sxb.dividend.confirm", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "sxb.dividend.cancel", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "diagnostics.persistence", "surface": "diagnostics", "kind": "DYNAMIC_FIELD"},
     {"id": "diagnostics.market_health", "surface": "diagnostics", "kind": "DYNAMIC_FIELD"},
     {"id": "diagnostics.risk_timeline", "surface": "diagnostics", "kind": "DYNAMIC_FIELD"},
@@ -1944,46 +1937,6 @@
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
-      "id": "dividends.announcements",
-      "kind": "DYNAMIC_FIELD",
-      "sources": [{"name": "RustCommittedSnapshot.dividends", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.dividends",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedDividendPaymentItem", "strict": true},
-      "view_model": {"field": "dividends.announcements", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
-    },
-    {
-      "id": "dividends.claims",
-      "kind": "DYNAMIC_FIELD",
-      "sources": [{"name": "RustCommittedSnapshot.dividends", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.dividends",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedDividendPaymentItem", "strict": true},
-      "view_model": {"field": "dividends.claims", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
-    },
-    {
-      "id": "dividends.payments",
-      "kind": "DYNAMIC_FIELD",
-      "sources": [{"name": "RustCommittedSnapshot.dividends", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.dividends",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedDividendPaymentItem", "strict": true},
-      "view_model": {"field": "dividends.payments", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
-    },
-    {
-      "id": "dividends.pending",
-      "kind": "DYNAMIC_FIELD",
-      "sources": [{"name": "RustCommittedSnapshot.dividends", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.dividends",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedDividendPaymentItem", "strict": true},
-      "view_model": {"field": "dividends.pending", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
-    },
-    {
       "id": "sxb.diagnostic.export",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.runtime", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1993,39 +1946,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.diagnostic.export", "postcondition": {"changed_view_model_fields": ["diagnostics.runtime"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "sxb.dividend.pay:",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "dividends.pending", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.dividend.pay:*", "postcondition": {"changed_view_model_fields": ["dividends.pending", "dividends.payments"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "sxb.dividend.confirm",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "dividends.pending", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.dividend.confirm", "postcondition": {"changed_view_model_fields": ["dividends.pending", "dividends.payments"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "sxb.dividend.cancel",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "dividends.pending", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.dividend.cancel", "postcondition": {"changed_view_model_fields": ["dividends.pending"], "requires_committed_refresh": true}}
     },
     {
       "id": "diagnostics.persistence",
