@@ -19,7 +19,6 @@ import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.ParticipantEventInputV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalHashVerifier;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -34,8 +33,7 @@ class StarsectorPublicMarketSignalInterpreterPortV1Test {
   @Test
   void serializesTypedBatchAndParsesGeneratedEvent() {
     PublicMarketSignalBatchV1 batch = batch();
-    String eventId =
-        PublicMarketSignalHashVerifier.assignmentId(batch.batchHash(), "equity:a", 5L, 0L);
+    String eventId = "public-26a433baceb1afbc14bb73aedf0b35fe";
     AtomicReference<SxbOp083InterpretPublicMarketSignalRequestV1T> captured =
         new AtomicReference<SxbOp083InterpretPublicMarketSignalRequestV1T>();
     StarsectorPublicMarketSignalInterpreterPortV1 port =
@@ -131,12 +129,13 @@ class StarsectorPublicMarketSignalInterpreterPortV1Test {
     event.setPressureDeltaBps(pressure);
     event.setFactionActivationPpm(faction);
     event.setLiquidityReductionPpm(liquidity);
+    event.setInputHash(repeat('a'));
     return event;
   }
 
   private static PublicMarketSignalBatchV1 batch() {
     PublicMarketSignalV1 signal =
-        PublicMarketSignalV1.create(
+        PublicMarketSignalV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             PublicMarketSignalKindV1.INDUSTRY_DISRUPTION,
@@ -150,7 +149,20 @@ class StarsectorPublicMarketSignalInterpreterPortV1Test {
             RatePpm.ofUnitInterval(250000L),
             RatePpm.ofUnitInterval(50000L),
             RatePpm.ofUnitInterval(250000L),
-            5);
-    return new PublicMarketSignalBatchV1("equity:a", Arrays.asList(signal));
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RateBps>empty(),
+            Optional.<RatePpm>empty(),
+            5,
+            RateBps.ofMinorUnits(-5_000L),
+            repeat('b'));
+    return PublicMarketSignalBatchV1.fromRustProjection(
+        "equity:a", Arrays.asList(signal), repeat('c'));
+  }
+
+  private static String repeat(char value) {
+    return new String(new char[64]).replace('\0', value);
   }
 }

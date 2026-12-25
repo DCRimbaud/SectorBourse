@@ -189,7 +189,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
     }
     String coverageHash = requireHash(result.getCoverageHash(), "coverageHash");
     String observationHash = requireHash(result.getObservationHash(), "observationHash");
-    String liquidityInputHash = requireHash(result.getLiquidityInputHash(), "liquidityInputHash");
+    requireHash(result.getLiquidityInputHash(), "liquidityInputHash");
     ParticipantFlowProjectionV1 projection =
         reconstruct(
             context,
@@ -199,8 +199,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
             tickInputId,
             metrics,
             coverageHash,
-            observationHash,
-            liquidityInputHash);
+            observationHash);
     return new ResultV1(projection, (int) rawActiveSourceCount, eventApplied);
   }
 
@@ -212,8 +211,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
       String tickInputId,
       SxbParticipantDerivedTickFlowMetricsViewV1T metrics,
       String expectedCoverageHash,
-      String expectedObservationHash,
-      String expectedLiquidityInputHash) {
+      String expectedObservationHash) {
     ParticipantOpenInput open = context.openInput();
     ParticipantFlowStateV1 state = context.flowState();
     try {
@@ -229,7 +227,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
       RatePpm stress = RatePpm.ofUnitInterval(metrics.getLiquidityStressPpm());
       int eventInputCount = Math.toIntExact(metrics.getEventInputCount());
       ParticipantCoverageV1 coverage =
-          ParticipantCoverageV1.create(
+          ParticipantCoverageV1.fromRustProjection(
               MarketSchemaVersions.SCHEMA_VERSION,
               MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
               requireNonEmptyText(metrics.getCoverageId(), "coverageId"),
@@ -239,12 +237,10 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
               open.generationId(),
               ALL_CLASSES,
               eventInputCount,
-              open.dataQuality());
-      if (!coverage.coverageHash().equals(expectedCoverageHash)) {
-        throw new IllegalStateException("participant derived tick coverage hash disagrees");
-      }
+              open.dataQuality(),
+              expectedCoverageHash);
       ParticipantTickObservationV1 observation =
-          ParticipantTickObservationV1.create(
+          ParticipantTickObservationV1.fromRustProjection(
               MarketSchemaVersions.SCHEMA_VERSION,
               MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
               open.instrumentId(),
@@ -262,12 +258,10 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
               attention,
               stress,
               open.dataQuality(),
-              coverage.coverageHash());
-      if (!observation.observationHash().equals(expectedObservationHash)) {
-        throw new IllegalStateException("participant derived tick observation hash disagrees");
-      }
+              coverage.coverageHash(),
+              expectedObservationHash);
       ParticipantLiquidityInput liquidityInput =
-          ParticipantLiquidityInput.fromAuthoritativeFields(
+          ParticipantLiquidityInput.create(
               MarketSchemaVersions.SCHEMA_VERSION,
               tickInputId,
               open.inputId(),
@@ -295,8 +289,7 @@ final class StarsectorParticipantDerivedTickProjectionV1 {
               pressure,
               attention,
               stress,
-              open.dataQuality(),
-              expectedLiquidityInputHash);
+              open.dataQuality());
       return ParticipantFlowProjectionV1.create(observation, coverage, liquidityInput);
     } catch (IllegalArgumentException | ArithmeticException failure) {
       throw new IllegalStateException(

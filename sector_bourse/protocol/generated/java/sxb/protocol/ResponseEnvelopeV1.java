@@ -762,6 +762,18 @@ public final class ResponseEnvelopeV1 extends com.google.flatbuffers.Table {
         _oHighResultValue = highResult(new sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1());
         _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp154ProjectMarketOrderRiskResultV1) _oHighResultValue).unpack() : null);
         break;
+      case sxb.protocol.OperationResultHigh.SxbOp155Reserved155ResultV1:
+        _oHighResultValue = highResult(new sxb.protocol.SxbOp155Reserved155ResultV1());
+        _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp155Reserved155ResultV1) _oHighResultValue).unpack() : null);
+        break;
+      case sxb.protocol.OperationResultHigh.SxbOp156Reserved156ResultV1:
+        _oHighResultValue = highResult(new sxb.protocol.SxbOp156Reserved156ResultV1());
+        _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp156Reserved156ResultV1) _oHighResultValue).unpack() : null);
+        break;
+      case sxb.protocol.OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1:
+        _oHighResultValue = highResult(new sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1());
+        _oHighResult.setValue(_oHighResultValue != null ? ((sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1) _oHighResultValue).unpack() : null);
+        break;
       default: break;
     }
     _o.setHighResult(_oHighResult);

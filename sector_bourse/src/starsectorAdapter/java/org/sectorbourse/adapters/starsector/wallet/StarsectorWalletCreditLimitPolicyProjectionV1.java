@@ -5,11 +5,10 @@
  */
 package org.sectorbourse.adapters.starsector.wallet;
 
-import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
-import org.sectorbourse.adapters.starsector.settings.StarsectorMergedSettingsJsonV1;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -18,6 +17,7 @@ import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbOp127ResolveWalletCreditLimitResultV1T;
 import sxb.protocol.SxbOp128EvaluateWalletCreditLimitResultV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 import sxb.protocol.SxbWalletCreditLimitPolicyEvaluateRequestV1T;
 import sxb.protocol.SxbWalletCreditLimitPolicyResolveRequestV1T;
 
@@ -48,35 +48,44 @@ public final class StarsectorWalletCreditLimitPolicyProjectionV1 {
                   LiveOperation.EVALUATE_WALLET_CREDIT_LIMIT,
                   request,
                   LiveRuntimeOperationContextV1.Origin.OBSERVER,
-                  "wallet-credit-limit-evaluate:" + request.getBalanceMinorUnits()));
+                  "wallet-credit-limit-evaluate:" + request.getBalanceMinorUnits()),
+          LunaSettingsBridge::normalizeMergedSettingsJson);
 
   private final ResolveDelivery resolveDelivery;
   private final EvaluateDelivery evaluateDelivery;
+  private final LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer;
 
   /** 使用显式 typed 调用端口创建投影器，供生产桥接和离线协议测试复用。 */
   public StarsectorWalletCreditLimitPolicyProjectionV1(
       ResolveDelivery resolveDelivery, EvaluateDelivery evaluateDelivery) {
+    this(resolveDelivery, evaluateDelivery, LunaSettingsBridge::normalizeMergedSettingsJson);
+  }
+
+  /** 使用显式 typed 调用与合并设置规范化端口创建投影器。 */
+  public StarsectorWalletCreditLimitPolicyProjectionV1(
+      ResolveDelivery resolveDelivery,
+      EvaluateDelivery evaluateDelivery,
+      LunaSettingsBridge.MergedSettingsNormalizerV1 normalizer) {
     this.resolveDelivery = Objects.requireNonNull(resolveDelivery, "resolveDelivery");
     this.evaluateDelivery = Objects.requireNonNull(evaluateDelivery, "evaluateDelivery");
+    this.normalizer = Objects.requireNonNull(normalizer, "normalizer");
   }
 
   /** 从合并模组设置文本读取配置布尔值并调用 Rust 冻结钱包额度策略。 */
   public WalletCreditLimitPolicyV1 resolve(String mergedSettingsJson) {
     Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
-    Map<String, Object> merged;
+    SxbOp157NormalizeMergedSettingsJsonResultV1T normalized;
     try {
-      merged = StarsectorMergedSettingsJsonV1.parseObject(mergedSettingsJson);
+      normalized =
+          Objects.requireNonNull(normalizer.normalize(mergedSettingsJson), "normalized settings");
     } catch (RuntimeException failure) {
       throw new IllegalStateException("wallet credit limit settings are not strict JSON", failure);
     }
-    Object wallet = merged.get("wallet");
-    Map<?, ?> source = wallet instanceof Map ? (Map<?, ?>) wallet : merged;
-    Object configured = source.get(StarsectorWalletCreditLimitSettings.EXTEND_CREDIT_LIMIT_KEY);
     SxbWalletCreditLimitPolicyResolveRequestV1T request =
         new SxbWalletCreditLimitPolicyResolveRequestV1T();
-    request.setHasConfiguredExtended(configured instanceof Boolean);
-    if (configured instanceof Boolean) {
-      request.setConfiguredExtended(((Boolean) configured).booleanValue());
+    request.setHasConfiguredExtended(normalized.getHasWalletExtendCreditLimit());
+    if (normalized.getHasWalletExtendCreditLimit()) {
+      request.setConfiguredExtended(normalized.getWalletExtendCreditLimit());
     }
     final ResponseEnvelopeV1T response;
     try {

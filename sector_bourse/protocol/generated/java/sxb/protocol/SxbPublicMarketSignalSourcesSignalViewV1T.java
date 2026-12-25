@@ -46,6 +46,7 @@ public class SxbPublicMarketSignalSourcesSignalViewV1T {
   private long warIntensityPpm;
   private int expiresAfterDays;
   private String sourceHash;
+  private long effectivePressureDeltaBps;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -155,6 +156,10 @@ public class SxbPublicMarketSignalSourcesSignalViewV1T {
 
   public void setSourceHash(String sourceHash) { this.sourceHash = sourceHash; }
 
+  public long getEffectivePressureDeltaBps() { return effectivePressureDeltaBps; }
+
+  public void setEffectivePressureDeltaBps(long effectivePressureDeltaBps) { this.effectivePressureDeltaBps = effectivePressureDeltaBps; }
+
 
   public SxbPublicMarketSignalSourcesSignalViewV1T() {
     this.schemaVersion = 0L;
@@ -184,5 +189,6 @@ public class SxbPublicMarketSignalSourcesSignalViewV1T {
     this.warIntensityPpm = 0L;
     this.expiresAfterDays = 0;
     this.sourceHash = null;
+    this.effectivePressureDeltaBps = 0L;
   }
 }

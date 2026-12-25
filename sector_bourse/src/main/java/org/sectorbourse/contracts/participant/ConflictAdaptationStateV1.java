@@ -1,7 +1,6 @@
 /*
- * 文件职责：保存单标的的战争背景、适应、疲劳、实体损伤 surprise 和已消费来源。
- * 不变量：来源哈希严格排序且唯一；所有状态增量在领域范围内；状态哈希覆盖完整字段。
- * 失败语义：版本、日期或来源哈希不合法时拒绝构造，不做静默修正。
+ * 职责：承载 Rust 投影出的冲突适应状态不可变 DTO。
+ * 边界：只保存字段与 Rust 规范状态哈希，不校验排序或业务范围，也不计算哈希。
  */
 package org.sectorbourse.contracts.participant;
 
@@ -9,11 +8,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 
-/** 单标的冲突背景风险和适应状态的不可变快照。 */
+/** 单标的冲突背景风险与适应状态的不可变快照。 */
 public final class ConflictAdaptationStateV1 {
   private final int schemaVersion;
   private final int canonicalEncodingVersion;
@@ -41,35 +39,31 @@ public final class ConflictAdaptationStateV1 {
       RatePpm warAdaptationPpm,
       RatePpm warFatiguePpm,
       RateBps materialDamageSurpriseBps,
-      List<String> appliedDamageSourceHashes) {
-    if (schemaVersion != MarketSchemaVersions.SCHEMA_VERSION) {
-      throw new IllegalArgumentException("schemaVersion must be 1");
-    }
-    if (canonicalEncodingVersion != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalArgumentException("canonicalEncodingVersion must be 1");
-    }
-    ParticipantContractText.requireNonNegative(dayId, "dayId");
-    ParticipantContractText.requireNonNegative(stateVersion, "stateVersion");
+      List<String> appliedDamageSourceHashes,
+      String stateHash) {
     this.schemaVersion = schemaVersion;
     this.canonicalEncodingVersion = canonicalEncodingVersion;
-    this.instrumentId = ParticipantContractText.requireInstrumentId(instrumentId, "instrumentId");
+    this.instrumentId = Objects.requireNonNull(instrumentId, "instrumentId");
     this.dayId = dayId;
     this.stateVersion = stateVersion;
-    this.policyHash = ParticipantContractText.requireHashRef(policyHash, "policyHash");
-    this.warIntensityPpm =
-        ParticipantContractText.requireUnitInterval(warIntensityPpm, "warIntensityPpm");
-    this.expectedWarRiskBps = requireNonNegative(expectedWarRiskBps, "expectedWarRiskBps");
-    this.warAdaptationPpm =
-        ParticipantContractText.requireUnitInterval(warAdaptationPpm, "warAdaptationPpm");
-    this.warFatiguePpm =
-        ParticipantContractText.requireUnitInterval(warFatiguePpm, "warFatiguePpm");
+    this.policyHash = Objects.requireNonNull(policyHash, "policyHash");
+    this.warIntensityPpm = Objects.requireNonNull(warIntensityPpm, "warIntensityPpm");
+    this.expectedWarRiskBps = Objects.requireNonNull(expectedWarRiskBps, "expectedWarRiskBps");
+    this.warAdaptationPpm = Objects.requireNonNull(warAdaptationPpm, "warAdaptationPpm");
+    this.warFatiguePpm = Objects.requireNonNull(warFatiguePpm, "warFatiguePpm");
     this.materialDamageSurpriseBps =
-        requireNonNegative(materialDamageSurpriseBps, "materialDamageSurpriseBps");
-    this.appliedDamageSourceHashes = immutableSourceHashes(appliedDamageSourceHashes);
-    this.stateHash = CanonicalParticipantHash.conflictState(this);
+        Objects.requireNonNull(materialDamageSurpriseBps, "materialDamageSurpriseBps");
+    Objects.requireNonNull(appliedDamageSourceHashes, "appliedDamageSourceHashes");
+    List<String> copied = new ArrayList<String>(appliedDamageSourceHashes.size());
+    for (String sourceHash : appliedDamageSourceHashes) {
+      copied.add(Objects.requireNonNull(sourceHash, "damageSourceHash"));
+    }
+    this.appliedDamageSourceHashes = Collections.unmodifiableList(copied);
+    this.stateHash = Objects.requireNonNull(stateHash, "stateHash");
   }
 
-  public static ConflictAdaptationStateV1 create(
+  /** 从 Rust 已校验冲突状态投影重建不可变值。 */
+  public static ConflictAdaptationStateV1 fromRustProjection(
       int schemaVersion,
       int canonicalEncodingVersion,
       String instrumentId,
@@ -81,7 +75,8 @@ public final class ConflictAdaptationStateV1 {
       RatePpm warAdaptationPpm,
       RatePpm warFatiguePpm,
       RateBps materialDamageSurpriseBps,
-      List<String> appliedDamageSourceHashes) {
+      List<String> appliedDamageSourceHashes,
+      String stateHash) {
     return new ConflictAdaptationStateV1(
         schemaVersion,
         canonicalEncodingVersion,
@@ -94,7 +89,8 @@ public final class ConflictAdaptationStateV1 {
         warAdaptationPpm,
         warFatiguePpm,
         materialDamageSurpriseBps,
-        appliedDamageSourceHashes);
+        appliedDamageSourceHashes,
+        stateHash);
   }
 
   public int schemaVersion() {
@@ -160,9 +156,9 @@ public final class ConflictAdaptationStateV1 {
     ConflictAdaptationStateV1 that = (ConflictAdaptationStateV1) other;
     return schemaVersion == that.schemaVersion
         && canonicalEncodingVersion == that.canonicalEncodingVersion
-        && instrumentId.equals(that.instrumentId)
         && dayId == that.dayId
         && stateVersion == that.stateVersion
+        && instrumentId.equals(that.instrumentId)
         && policyHash.equals(that.policyHash)
         && warIntensityPpm.equals(that.warIntensityPpm)
         && expectedWarRiskBps.equals(that.expectedWarRiskBps)
@@ -189,26 +185,5 @@ public final class ConflictAdaptationStateV1 {
         materialDamageSurpriseBps,
         appliedDamageSourceHashes,
         stateHash);
-  }
-
-  private static List<String> immutableSourceHashes(List<String> values) {
-    Objects.requireNonNull(values, "appliedDamageSourceHashes");
-    List<String> copied = new ArrayList<String>(values.size());
-    String previous = null;
-    for (String value : values) {
-      String checked = ParticipantContractText.requireHashRef(value, "damageSourceHash");
-      if (previous != null && checked.compareTo(previous) <= 0) {
-        throw new IllegalArgumentException("appliedDamageSourceHashes must be unique and sorted");
-      }
-      copied.add(checked);
-      previous = checked;
-    }
-    return Collections.unmodifiableList(copied);
-  }
-
-  private static RateBps requireNonNegative(RateBps value, String label) {
-    Objects.requireNonNull(value, label);
-    ParticipantContractText.requireNonNegative(value.minorUnits(), label);
-    return value;
   }
 }

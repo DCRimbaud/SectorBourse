@@ -21,6 +21,14 @@ import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1T;
+import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
 
 /** 将可选外部玩家设置叠加到共享 JSON 配置。 */
 public final class LunaSettingsBridge {
@@ -279,6 +287,54 @@ public final class LunaSettingsBridge {
       return "diagnostics";
     }
     return value;
+  }
+
+  /** 宿主合并设置 JSON 的 Rust ABI157 规范化端口。 */
+  @FunctionalInterface
+  public interface MergedSettingsNormalizerV1 {
+    /** 解析并归一合并设置 JSON。 */
+    SxbOp157NormalizeMergedSettingsJsonResultV1T normalize(String mergedSettingsJson);
+  }
+
+  /** 通过无状态 ABI157 严格解析合并设置 JSON 并返回 typed 设置树。 */
+  public static SxbOp157NormalizeMergedSettingsJsonResultV1T normalizeMergedSettingsJson(
+      String mergedSettingsJson) {
+    Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
+    SxbOp157NormalizeMergedSettingsJsonRequestV1T request =
+        new SxbOp157NormalizeMergedSettingsJsonRequestV1T();
+    request.setMergedSettingsJson(mergedSettingsJson);
+    final ResponseEnvelopeV1T response;
+    try {
+      response =
+          Objects.requireNonNull(
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.NORMALIZE_MERGED_SETTINGS_JSON,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.LOAD,
+                  "merged-settings-json"),
+              "merged settings response");
+    } catch (RuntimeException | LinkageError failure) {
+      throw new IllegalStateException("merged settings native call failed", failure);
+    }
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        throw new IllegalStateException("merged settings failure payload is inconsistent");
+      }
+      throw new IllegalArgumentException(diagnostic);
+    }
+    if (response.getStatus() != LiveStatus.NORMALIZED || response.getDiagnosticCode() != null) {
+      throw new IllegalStateException("merged settings success payload is inconsistent");
+    }
+    SxbOp157NormalizeMergedSettingsJsonResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp157(response);
+    if (result.getSchemaVersion() != 1L
+        || !"NORMALIZED".equals(result.getStatus())
+        || result.getDiagnosticCode() != null
+        || result.getSettings() == null) {
+      throw new IllegalStateException("merged settings result payload is inconsistent");
+    }
+    return result;
   }
 
   private enum EmptySource implements ValueSource {

@@ -38,6 +38,9 @@ public final class SxbPublicMarketSignalInterpreterEventResultV1 extends com.goo
   public long pressureDeltaBps() { int o = __offset(14); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long factionActivationPpm() { int o = __offset(16); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long liquidityReductionPpm() { int o = __offset(18); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String inputHash() { int o = __offset(20); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer inputHashAsByteBuffer() { return __vector_as_bytebuffer(20, 1); }
+  public ByteBuffer inputHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 20, 1); }
 
   public static int createSxbPublicMarketSignalInterpreterEventResultV1(FlatBufferBuilder builder,
       int eventIdOffset,
@@ -47,20 +50,22 @@ public final class SxbPublicMarketSignalInterpreterEventResultV1 extends com.goo
       long attentionDeltaPpm,
       long pressureDeltaBps,
       long factionActivationPpm,
-      long liquidityReductionPpm) {
-    builder.startTable(8);
+      long liquidityReductionPpm,
+      int inputHashOffset) {
+    builder.startTable(9);
     SxbPublicMarketSignalInterpreterEventResultV1.addLiquidityReductionPpm(builder, liquidityReductionPpm);
     SxbPublicMarketSignalInterpreterEventResultV1.addFactionActivationPpm(builder, factionActivationPpm);
     SxbPublicMarketSignalInterpreterEventResultV1.addPressureDeltaBps(builder, pressureDeltaBps);
     SxbPublicMarketSignalInterpreterEventResultV1.addAttentionDeltaPpm(builder, attentionDeltaPpm);
     SxbPublicMarketSignalInterpreterEventResultV1.addTick(builder, tick);
     SxbPublicMarketSignalInterpreterEventResultV1.addDayId(builder, dayId);
+    SxbPublicMarketSignalInterpreterEventResultV1.addInputHash(builder, inputHashOffset);
     SxbPublicMarketSignalInterpreterEventResultV1.addInstrumentId(builder, instrumentIdOffset);
     SxbPublicMarketSignalInterpreterEventResultV1.addEventId(builder, eventIdOffset);
     return SxbPublicMarketSignalInterpreterEventResultV1.endSxbPublicMarketSignalInterpreterEventResultV1(builder);
   }
 
-  public static void startSxbPublicMarketSignalInterpreterEventResultV1(FlatBufferBuilder builder) { builder.startTable(8); }
+  public static void startSxbPublicMarketSignalInterpreterEventResultV1(FlatBufferBuilder builder) { builder.startTable(9); }
   public static void addEventId(FlatBufferBuilder builder, int eventIdOffset) { builder.addOffset(0, eventIdOffset, 0); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(1, instrumentIdOffset, 0); }
   public static void addDayId(FlatBufferBuilder builder, long dayId) { builder.addLong(2, dayId, 0L); }
@@ -69,6 +74,7 @@ public final class SxbPublicMarketSignalInterpreterEventResultV1 extends com.goo
   public static void addPressureDeltaBps(FlatBufferBuilder builder, long pressureDeltaBps) { builder.addLong(5, pressureDeltaBps, 0L); }
   public static void addFactionActivationPpm(FlatBufferBuilder builder, long factionActivationPpm) { builder.addLong(6, factionActivationPpm, 0L); }
   public static void addLiquidityReductionPpm(FlatBufferBuilder builder, long liquidityReductionPpm) { builder.addLong(7, liquidityReductionPpm, 0L); }
+  public static void addInputHash(FlatBufferBuilder builder, int inputHashOffset) { builder.addOffset(8, inputHashOffset, 0); }
   public static int endSxbPublicMarketSignalInterpreterEventResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -102,11 +108,14 @@ public final class SxbPublicMarketSignalInterpreterEventResultV1 extends com.goo
     _o.setFactionActivationPpm(_oFactionActivationPpm);
     long _oLiquidityReductionPpm = liquidityReductionPpm();
     _o.setLiquidityReductionPpm(_oLiquidityReductionPpm);
+    String _oInputHash = inputHash();
+    _o.setInputHash(_oInputHash);
   }
   public static int pack(FlatBufferBuilder builder, SxbPublicMarketSignalInterpreterEventResultV1T _o) {
     if (_o == null) return 0;
     int _eventId = _o.getEventId() == null ? 0 : builder.createString(_o.getEventId());
     int _instrumentId = _o.getInstrumentId() == null ? 0 : builder.createString(_o.getInstrumentId());
+    int _inputHash = _o.getInputHash() == null ? 0 : builder.createString(_o.getInputHash());
     return createSxbPublicMarketSignalInterpreterEventResultV1(
       builder,
       _eventId,
@@ -116,6 +125,7 @@ public final class SxbPublicMarketSignalInterpreterEventResultV1 extends com.goo
       _o.getAttentionDeltaPpm(),
       _o.getPressureDeltaBps(),
       _o.getFactionActivationPpm(),
-      _o.getLiquidityReductionPpm());
+      _o.getLiquidityReductionPpm(),
+      _inputHash);
   }
 }

@@ -124,7 +124,7 @@ public final class StarsectorPublicMarketSignalInterpreterPortV1
       throw new IllegalStateException("public market signal liquidity reduction is out of range");
     }
     return Optional.of(
-        ParticipantEventInputV1.create(
+        ParticipantEventInputV1.fromRustProjection(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             eventId,
@@ -134,7 +134,15 @@ public final class StarsectorPublicMarketSignalInterpreterPortV1
             RatePpm.ofPpm(attention),
             RateBps.ofMinorUnits(pressure),
             RatePpm.ofUnitInterval(faction),
-            RatePpm.ofUnitInterval(liquidity)));
+            RatePpm.ofUnitInterval(liquidity),
+            requireHash(event.getInputHash(), "inputHash")));
+  }
+
+  private static String requireHash(String value, String label) {
+    if (value == null || !value.matches("[0-9a-f]{64}")) {
+      throw new IllegalStateException("public market signal " + label + " is invalid");
+    }
+    return value;
   }
 
   private static String requireText(String value, String label) {

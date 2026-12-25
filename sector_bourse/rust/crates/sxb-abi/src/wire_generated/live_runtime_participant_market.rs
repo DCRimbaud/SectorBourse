@@ -274,6 +274,8 @@ mod _wire_generated_bindings {
         output.expires_after_days = value_expires_after_days;
         let value_source_hash = source.source_hash.to_owned();
         output.source_hash = Some(value_source_hash);
+        let value_effective_pressure_delta_bps = source.effective_pressure_delta_bps;
+        output.effective_pressure_delta_bps = value_effective_pressure_delta_bps;
         Ok(output)
     }
 

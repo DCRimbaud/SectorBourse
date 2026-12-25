@@ -1414,6 +1414,33 @@ public final class GeneratedLiveOperationBindingsV1 {
         union154.setValue(body);
         envelope.setHighBody(union154);
         break;
+      case LiveOperation.RESERVED_155:
+        if (!(body instanceof SxbOp155Reserved155RequestV1T)) {
+          throw new IllegalArgumentException("operation 155 requires SxbOp155Reserved155RequestV1T");
+        }
+        OperationRequestHighUnion union155 = new OperationRequestHighUnion();
+        union155.setType(OperationRequestHigh.SxbOp155Reserved155RequestV1);
+        union155.setValue(body);
+        envelope.setHighBody(union155);
+        break;
+      case LiveOperation.RESERVED_156:
+        if (!(body instanceof SxbOp156Reserved156RequestV1T)) {
+          throw new IllegalArgumentException("operation 156 requires SxbOp156Reserved156RequestV1T");
+        }
+        OperationRequestHighUnion union156 = new OperationRequestHighUnion();
+        union156.setType(OperationRequestHigh.SxbOp156Reserved156RequestV1);
+        union156.setValue(body);
+        envelope.setHighBody(union156);
+        break;
+      case LiveOperation.NORMALIZE_MERGED_SETTINGS_JSON:
+        if (!(body instanceof SxbOp157NormalizeMergedSettingsJsonRequestV1T)) {
+          throw new IllegalArgumentException("operation 157 requires SxbOp157NormalizeMergedSettingsJsonRequestV1T");
+        }
+        OperationRequestHighUnion union157 = new OperationRequestHighUnion();
+        union157.setType(OperationRequestHigh.SxbOp157NormalizeMergedSettingsJsonRequestV1);
+        union157.setValue(body);
+        envelope.setHighBody(union157);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2829,6 +2856,33 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion154.setType(OperationResultHigh.SxbOp154ProjectMarketOrderRiskResultV1);
         resultUnion154.setValue(body);
         envelope.setHighResult(resultUnion154);
+        break;
+      case LiveOperation.RESERVED_155:
+        if (!(body instanceof SxbOp155Reserved155ResultV1T)) {
+          throw new IllegalArgumentException("operation 155 requires SxbOp155Reserved155ResultV1T");
+        }
+        OperationResultHighUnion resultUnion155 = new OperationResultHighUnion();
+        resultUnion155.setType(OperationResultHigh.SxbOp155Reserved155ResultV1);
+        resultUnion155.setValue(body);
+        envelope.setHighResult(resultUnion155);
+        break;
+      case LiveOperation.RESERVED_156:
+        if (!(body instanceof SxbOp156Reserved156ResultV1T)) {
+          throw new IllegalArgumentException("operation 156 requires SxbOp156Reserved156ResultV1T");
+        }
+        OperationResultHighUnion resultUnion156 = new OperationResultHighUnion();
+        resultUnion156.setType(OperationResultHigh.SxbOp156Reserved156ResultV1);
+        resultUnion156.setValue(body);
+        envelope.setHighResult(resultUnion156);
+        break;
+      case LiveOperation.NORMALIZE_MERGED_SETTINGS_JSON:
+        if (!(body instanceof SxbOp157NormalizeMergedSettingsJsonResultV1T)) {
+          throw new IllegalArgumentException("operation 157 requires SxbOp157NormalizeMergedSettingsJsonResultV1T");
+        }
+        OperationResultHighUnion resultUnion157 = new OperationResultHighUnion();
+        resultUnion157.setType(OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1);
+        resultUnion157.setValue(body);
+        envelope.setHighResult(resultUnion157);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5778,6 +5832,63 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp154ProjectMarketOrderRiskResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 154", failure);
+    }
+  }
+
+  /** 校验并返回 ABI155 的生成 typed result。 */
+  public static SxbOp155Reserved155ResultV1T requireResultOp155(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.RESERVED_155) {
+      throw new IllegalArgumentException("response operation mismatch for 155");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 155");
+    }
+    try {
+      return result.asSxbOp155Reserved155ResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 155", failure);
+    }
+  }
+
+  /** 校验并返回 ABI156 的生成 typed result。 */
+  public static SxbOp156Reserved156ResultV1T requireResultOp156(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.RESERVED_156) {
+      throw new IllegalArgumentException("response operation mismatch for 156");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 156");
+    }
+    try {
+      return result.asSxbOp156Reserved156ResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 156", failure);
+    }
+  }
+
+  /** 校验并返回 ABI157 的生成 typed result。 */
+  public static SxbOp157NormalizeMergedSettingsJsonResultV1T requireResultOp157(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.NORMALIZE_MERGED_SETTINGS_JSON) {
+      throw new IllegalArgumentException("response operation mismatch for 157");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 157");
+    }
+    try {
+      return result.asSxbOp157NormalizeMergedSettingsJsonResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 157", failure);
     }
   }
 

@@ -66,7 +66,7 @@ class LiveRuntimeDomainTypedMappingParticipantContextTest {
             .isPresent());
 
     SxbHostSnapshotHostMarketLaneViewV1T tampered = lane(context);
-    tampered.getParticipantContext().setContextHash(repeat('0'));
+    tampered.getParticipantContext().setContextHash("bad");
     assertThrows(
         LiveRuntimeClientException.class,
         () -> LiveRuntimeDomainTypedMappingV1.typedHostMarketLane(tampered));
