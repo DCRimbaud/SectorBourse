@@ -335,6 +335,11 @@ $profiles = [ordered]@{
         lifecycle = 'Stateless mapper with no retained game objects, caches, hashes, or persistence state.'
         failureSemantics = 'Missing generated wire value, unknown enum, malformed shape, or Rust-returned hash mismatch fails closed without interpreting string-key trees or recomputing business formulas.'
     }
+    'rust-contract-boundary' = [ordered]@{
+        threadModel = 'Campaign owner thread or caller thread; synchronous ABI154-156 typed projection or pure value mapping with no background work.'
+        lifecycle = 'Immutable DTO, pure enum, narrow host port, or generated-type protocol mapper; it retains no independent business authority, cache, handle, or persistence state.'
+        failureSemantics = 'Unbound transport, malformed wire value, invalid range, or Rust rejection fails closed; Java maps generated fields and diagnostics without fallback formulas.'
+    }
 }
 
 $profileByClass = @{
@@ -485,6 +490,20 @@ $profileByClass = @{
     'StarsectorTerminalDisplaySettingsResolverV1' = 'rust-projection-adapter'
     'TerminalAcceptanceReportV1' = 'ui-diagnostic-export'
     'TerminalUiDiagnosticBundle' = 'rust-incident-host-adapter'
+}
+
+$rustContractBoundaryListPath = Join-Path $repoRoot 'tools\java-rust-contract-boundaries.txt'
+if (-not (Test-Path -LiteralPath $rustContractBoundaryListPath -PathType Leaf)) {
+    throw "Rust contract boundary allowlist is missing: $rustContractBoundaryListPath"
+}
+$rustContractBoundaries = @(
+    Get-Content -LiteralPath $rustContractBoundaryListPath |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#') }
+)
+foreach ($qualifiedBoundary in $rustContractBoundaries) {
+    $simpleName = ($qualifiedBoundary -split '\.')[-1]
+    $profileByClass[$simpleName] = 'rust-contract-boundary'
 }
 
 $pureContractEnumListPath = Join-Path $repoRoot 'tools\java-pure-contract-enums.txt'

@@ -13,8 +13,17 @@ $pureContractEnumListPath = Join-Path $repoRoot 'tools\java-pure-contract-enums.
 if (-not (Test-Path -LiteralPath $pureContractEnumListPath -PathType Leaf)) {
     throw "Pure contract enum allowlist is missing: $pureContractEnumListPath"
 }
+$rustContractBoundaryListPath = Join-Path $repoRoot 'tools\java-rust-contract-boundaries.txt'
+if (-not (Test-Path -LiteralPath $rustContractBoundaryListPath -PathType Leaf)) {
+    throw "Rust contract boundary allowlist is missing: $rustContractBoundaryListPath"
+}
 $pureContractEnums = @(
     Get-Content -LiteralPath $pureContractEnumListPath |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#') }
+)
+$rustContractBoundaries = @(
+    Get-Content -LiteralPath $rustContractBoundaryListPath |
         ForEach-Object { $_.Trim() } |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#') }
 )
@@ -85,6 +94,9 @@ function Get-JavaBoundaryDecision {
     }
 
     if ($isMain) {
+        if ($rustContractBoundaries -contains "$Package.$ClassName") {
+            return New-Decision 'host-required' 'WP1' 'ABI154-156 contract boundary retains only immutable DTOs, pure enum metadata, narrow host ports, or generated typed mapping; all validation, ordering, formulas, hashes, and state transitions are single-sourced in Rust.'
+        }
         if ($Package -eq 'org.sectorbourse.protocol') {
             if ($ClassName -eq 'ProtocolWireFrameCodecV1') {
                 return New-Decision 'host-required' 'WP1/WP3' 'Java-side framing codec over generated FlatBuffers types only; it validates wire headers, fragments, and digests for JNI transport without interpreting domain fields or computing business results.'
@@ -150,6 +162,9 @@ function Get-JavaBoundaryDecision {
         if ($Package -match '^org\.sectorbourse\.uireadmodel(\.|$)') {
             if ($ClassName -eq 'PriceDirectionColorConvention') {
                 return New-Decision 'ui-host-required' 'WP6' 'Pure UI price-direction color convention; palette selection does not compute prices, returns, risk, sorting, or business hashes.'
+            }
+            if ($ClassName -eq 'CompanyCatalogMigrationUiPort') {
+                return New-Decision 'ui-host-required' 'WP6/ABI155' 'Narrow UI catalog-migration port only; catalog identity, lifecycle, state transitions, and hashes are owned by Rust ABI155.'
             }
             return New-Decision 'migrate-rust' 'WP1/WP6' 'Read-model projection, chart indicator, formatting, ranking, risk, return, or company calculation must be produced by Rust committed view models.'
         }
