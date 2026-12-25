@@ -97,29 +97,55 @@ jobs:
           ssh-key: ${{ secrets.BUILD_DEPS_SSH_KEY }}
           persist-credentials: false
 
-      - name: Validate Starsector API input
+      - name: Validate Starsector API inputs
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $manifestPath = Join-Path $PWD 'build-deps/manifest.json'
-          $jarPath = Join-Path $PWD 'build-deps/starfarer.api.jar'
           if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
             throw 'private build dependency manifest is missing'
-          }
-          if (-not (Test-Path -LiteralPath $jarPath -PathType Leaf)) {
-            throw 'private starfarer.api.jar is missing'
           }
           $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
           if ($manifest.gameVersion -ne '0.98a-RC8') {
             throw "Unexpected Starsector game version in build dependencies: $($manifest.gameVersion)"
           }
-          $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $jarPath).Hash.ToLowerInvariant()
-          $expectedHash = ([string]$manifest.sha256).ToLowerInvariant()
-          if ($actualHash -ne $expectedHash) {
-            throw "starfarer.api.jar SHA-256 mismatch: expected=$expectedHash actual=$actualHash"
+          if ($manifest.schemaVersion -ne 2 -or $null -eq $manifest.artifacts) {
+            throw 'Unsupported private build dependency manifest schema'
           }
+          $requiredArtifacts = @(
+            'starfarer.api.jar',
+            'json.jar',
+            'log4j-1.2.9.jar',
+            'lwjgl.jar',
+            'lwjgl_util.jar'
+          )
+          $manifestArtifacts = @($manifest.artifacts.PSObject.Properties)
+          $manifestNames = @($manifestArtifacts | ForEach-Object Name | Sort-Object)
+          $actualJarFiles = @(Get-ChildItem -LiteralPath (Join-Path $PWD 'build-deps') -Filter '*.jar' -File)
+          $actualNames = @($actualJarFiles | ForEach-Object Name | Sort-Object)
+          $differences = @(Compare-Object -ReferenceObject $manifestNames -DifferenceObject $actualNames)
+          if ($differences.Count -gt 0) {
+            $details = ($differences | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join ', '
+            throw "Private build dependency JAR set does not match manifest: $details"
+          }
+          foreach ($required in $requiredArtifacts) {
+            if ($manifestNames -notcontains $required) {
+              throw "Private build dependency manifest is missing required artifact: $required"
+            }
+          }
+          foreach ($artifact in $manifestArtifacts) {
+            $name = [string]$artifact.Name
+            $expectedHash = ([string]$artifact.Value).ToLowerInvariant()
+            $artifactPath = Join-Path $PWD "build-deps/$name"
+            $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expectedHash) {
+              throw "$name SHA-256 mismatch: expected=$expectedHash actual=$actualHash"
+            }
+            Write-Host "Verified ${name}: $actualHash"
+          }
+          $jarPath = Join-Path $PWD 'build-deps/starfarer.api.jar'
           "STARSECTOR_API_JAR=$jarPath" >> $env:GITHUB_ENV
-          Write-Host "Starsector API input verified: $expectedHash"
+          Write-Host "Starsector compile-time inputs verified: $($manifestNames.Count) JARs"
 
       - name: Set up Java 17
         uses: actions/setup-java@v6
@@ -143,6 +169,14 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('sector_bourse/rust/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
+
+      - name: Cache Cargo release target
+        uses: actions/cache@v6
+        with:
+          path: sector_bourse/rust/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('sector_bourse/rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-
 
       - name: Build bilingual release archives
         working-directory: sector_bourse
