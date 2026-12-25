@@ -9,6 +9,15 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$pureContractEnumListPath = Join-Path $repoRoot 'tools\java-pure-contract-enums.txt'
+if (-not (Test-Path -LiteralPath $pureContractEnumListPath -PathType Leaf)) {
+    throw "Pure contract enum allowlist is missing: $pureContractEnumListPath"
+}
+$pureContractEnums = @(
+    Get-Content -LiteralPath $pureContractEnumListPath |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#') }
+)
 $legacyDebtCategories = @('migrate-rust', 'delete-legacy', 'generated-dto-required')
 $approvedLegacyDebtSplits = @{}
 $outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
@@ -71,6 +80,9 @@ function Get-JavaBoundaryDecision {
 
     $isMain = $RelativePath.StartsWith('src/main/java/')
     $isAdapter = $RelativePath.StartsWith('src/starsectorAdapter/java/')
+    if (($isMain -or $isAdapter) -and ($pureContractEnums -contains "$Package.$ClassName")) {
+        return New-Decision 'host-required' 'WP1/WP6' 'Pure constant enum mirrored only for Java host/UI typing; it has no methods, calculations, hashes, transitions, or retained authority state, while all domain rules live in Rust.'
+    }
 
     if ($isMain) {
         if ($Package -eq 'org.sectorbourse.protocol') {
