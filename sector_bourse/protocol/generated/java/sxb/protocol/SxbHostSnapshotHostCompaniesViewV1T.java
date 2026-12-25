@@ -23,6 +23,7 @@ public class SxbHostSnapshotHostCompaniesViewV1T {
   private sxb.protocol.SxbHostSnapshotHostCompanyLifecycleStateViewV1T[] states;
   private sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T[] newsEntries;
   private sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T industryDisruption;
+  private String newsStateHash;
 
   public boolean getBound() { return bound; }
 
@@ -40,11 +41,16 @@ public class SxbHostSnapshotHostCompaniesViewV1T {
 
   public void setIndustryDisruption(sxb.protocol.SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T industryDisruption) { this.industryDisruption = industryDisruption; }
 
+  public String getNewsStateHash() { return newsStateHash; }
+
+  public void setNewsStateHash(String newsStateHash) { this.newsStateHash = newsStateHash; }
+
 
   public SxbHostSnapshotHostCompaniesViewV1T() {
     this.bound = false;
     this.states = null;
     this.newsEntries = null;
     this.industryDisruption = null;
+    this.newsStateHash = null;
   }
 }

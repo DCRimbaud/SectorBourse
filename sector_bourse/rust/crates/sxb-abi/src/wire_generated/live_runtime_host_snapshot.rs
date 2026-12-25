@@ -182,6 +182,8 @@ mod _wire_generated_bindings {
             let value_industry_disruption = Box::new(encode_sxb_host_snapshot_host_industry_disruption_ledger_view(encoded_industry_disruption_value)?);
             output.industry_disruption = Some(value_industry_disruption);
         }
+        let value_news_state_hash = source.news_state_hash.to_owned();
+        output.news_state_hash = Some(value_news_state_hash);
         Ok(output)
     }
 
@@ -595,6 +597,8 @@ mod _wire_generated_bindings {
         source: HostCompanyNewsEntryView,
     ) -> Result<wire::SxbHostSnapshotHostCompanyNewsEntryViewV1T, String> {
         let mut output = wire::SxbHostSnapshotHostCompanyNewsEntryViewV1T::default();
+        let value_entry_id = source.entry_id.to_owned();
+        output.entry_id = Some(value_entry_id);
         let value_company_id = source.company_id.to_owned();
         output.company_id = Some(value_company_id);
         if let Some(encoded_market_id_value) = source.market_id {

@@ -30,6 +30,7 @@ public class SxbHostSnapshotHostCompanyNewsEntryViewV1T {
   private boolean hasEffectivePressureDeltaBps;
   private long effectivePressureDeltaBps;
   private String lifecycleReason;
+  private String entryId;
 
   public String getCompanyId() { return companyId; }
 
@@ -75,6 +76,10 @@ public class SxbHostSnapshotHostCompanyNewsEntryViewV1T {
 
   public void setLifecycleReason(String lifecycleReason) { this.lifecycleReason = lifecycleReason; }
 
+  public String getEntryId() { return entryId; }
+
+  public void setEntryId(String entryId) { this.entryId = entryId; }
+
 
   public SxbHostSnapshotHostCompanyNewsEntryViewV1T() {
     this.companyId = null;
@@ -88,5 +93,6 @@ public class SxbHostSnapshotHostCompanyNewsEntryViewV1T {
     this.hasEffectivePressureDeltaBps = false;
     this.effectivePressureDeltaBps = 0L;
     this.lifecycleReason = null;
+    this.entryId = null;
   }
 }

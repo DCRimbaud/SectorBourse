@@ -55,6 +55,8 @@ mod company_catalog_lifecycle_migration;
 mod company_day;
 #[path = "live_runtime_company_lifecycle.rs"]
 mod company_lifecycle;
+#[path = "live_runtime_company_news_archive.rs"]
+mod company_news_archive;
 #[path = "live_runtime_company_news_projection.rs"]
 mod company_news_projection;
 #[path = "live_runtime_company_rekey.rs"]

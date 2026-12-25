@@ -23,6 +23,9 @@ use crate::encoding::{
 use crate::json::{parse_document, parse_object, JsonObject, JsonValue};
 use crate::model::{LegacyDomain, LegacyHistoryKind, LegacyIssueCode};
 use std::collections::HashSet;
+use sxb_application::{
+    CompanyNewsArchiveEntryV1, CompanyNewsArchiveErrorV1, CompanyNewsArchiveSnapshotV1,
+};
 use sxb_canonical::CanonicalWriter;
 
 const MARKET_EXPANDED_KEYS: &[&str] = &[
@@ -2406,8 +2409,7 @@ fn validate_archive(value: &JsonValue, path: &str) -> Result<(bool, String), Par
             "company_news_archive state_hash 必须是 64 位小写十六进制。",
         ));
     }
-    let mut writer = canonical_writer("SXB_COMPANY_NEWS_ARCHIVE_V1")?;
-    canonical_text(&mut writer, &entries.len().to_string())?;
+    let mut decoded_entries = Vec::with_capacity(entries.len());
     for (index, raw_entry) in entries.iter().enumerate() {
         let entry_path = format!("{path}.entries[{index}]");
         let entry = raw_entry
@@ -2426,22 +2428,34 @@ fn validate_archive(value: &JsonValue, path: &str) -> Result<(bool, String), Par
         let pressure =
             optional_integer_text_or_empty(entry, "effective_pressure_delta_bps", &entry_path)?;
         let lifecycle = optional_journal_string_or_empty(entry, "lifecycle_reason", &entry_path)?;
-        for text in [
-            &company_id,
-            &market_id,
-            &game_day.to_string(),
-            &tick.to_string(),
+        let pressure = if pressure.is_empty() {
+            None
+        } else {
+            Some(pressure.parse::<i64>().map_err(|_| {
+                schema_invalid(
+                    &format!("{entry_path}.effective_pressure_delta_bps"),
+                    "effective_pressure_delta_bps 不是有效有符号 64 位整数。",
+                )
+            })?)
+        };
+        let decoded = CompanyNewsArchiveEntryV1::new(
+            company_id,
+            (!market_id.is_empty()).then_some(market_id),
+            game_day,
+            tick,
             &kind,
-            &source_id,
-            &source_hash,
-            &signal_kind,
-            &pressure,
-            &lifecycle,
-        ] {
-            canonical_text(&mut writer, text)?;
-        }
+            source_id,
+            source_hash,
+            (!signal_kind.is_empty()).then_some(signal_kind),
+            pressure,
+            (!lifecycle.is_empty()).then_some(lifecycle),
+        )
+        .map_err(|error| archive_parser_issue(error, &entry_path))?;
+        decoded_entries.push(decoded);
     }
-    if writer.finish_hex() != state_hash {
+    let snapshot = CompanyNewsArchiveSnapshotV1::from_ordered(decoded_entries)
+        .map_err(|error| archive_parser_issue(error, path))?;
+    if snapshot.state_hash() != state_hash {
         return Err(ParserIssue::rejection(
             LegacyIssueCode::JournalHashMismatch,
             format!("{path}.state_hash"),
@@ -2449,6 +2463,19 @@ fn validate_archive(value: &JsonValue, path: &str) -> Result<(bool, String), Par
         ));
     }
     Ok((!entries.is_empty(), state_hash))
+}
+
+fn archive_parser_issue(error: CompanyNewsArchiveErrorV1, path: &str) -> ParserIssue {
+    let message = match error {
+        CompanyNewsArchiveErrorV1::InvalidEntry => "archive entry 字段不闭合或格式非法。",
+        CompanyNewsArchiveErrorV1::DuplicateIdentity => "company_news_archive 包含重复 entryId。",
+        CompanyNewsArchiveErrorV1::InvalidOrder => {
+            "company_news_archive entries 未按规范顺序严格递增。"
+        }
+        CompanyNewsArchiveErrorV1::InvalidPage => "company_news_archive 分页字段非法。",
+        CompanyNewsArchiveErrorV1::CanonicalEncoding => "company_news_archive 规范哈希编码失败。",
+    };
+    schema_invalid(path, message)
 }
 
 fn validate_ledger(value: &JsonValue, path: &str) -> Result<(bool, String), ParserIssue> {

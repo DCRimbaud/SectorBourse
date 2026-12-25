@@ -1396,6 +1396,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union152.setValue(body);
         envelope.setHighBody(union152);
         break;
+      case LiveOperation.PROJECT_COMPANY_NEWS_ARCHIVE:
+        if (!(body instanceof SxbOp153ProjectCompanyNewsArchiveRequestV1T)) {
+          throw new IllegalArgumentException("operation 153 requires SxbOp153ProjectCompanyNewsArchiveRequestV1T");
+        }
+        OperationRequestHighUnion union153 = new OperationRequestHighUnion();
+        union153.setType(OperationRequestHigh.SxbOp153ProjectCompanyNewsArchiveRequestV1);
+        union153.setValue(body);
+        envelope.setHighBody(union153);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2793,6 +2802,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion152.setType(OperationResultHigh.SxbOp152ProjectWalletObservationResultV1);
         resultUnion152.setValue(body);
         envelope.setHighResult(resultUnion152);
+        break;
+      case LiveOperation.PROJECT_COMPANY_NEWS_ARCHIVE:
+        if (!(body instanceof SxbOp153ProjectCompanyNewsArchiveResultV1T)) {
+          throw new IllegalArgumentException("operation 153 requires SxbOp153ProjectCompanyNewsArchiveResultV1T");
+        }
+        OperationResultHighUnion resultUnion153 = new OperationResultHighUnion();
+        resultUnion153.setType(OperationResultHigh.SxbOp153ProjectCompanyNewsArchiveResultV1);
+        resultUnion153.setValue(body);
+        envelope.setHighResult(resultUnion153);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5704,6 +5722,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp152ProjectWalletObservationResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 152", failure);
+    }
+  }
+
+  /** 校验并返回 ABI153 的生成 typed result。 */
+  public static SxbOp153ProjectCompanyNewsArchiveResultV1T requireResultOp153(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.PROJECT_COMPANY_NEWS_ARCHIVE) {
+      throw new IllegalArgumentException("response operation mismatch for 153");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 153");
+    }
+    try {
+      return result.asSxbOp153ProjectCompanyNewsArchiveResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 153", failure);
     }
   }
 
