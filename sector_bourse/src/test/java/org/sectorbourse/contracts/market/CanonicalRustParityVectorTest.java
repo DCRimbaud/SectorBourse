@@ -6,6 +6,7 @@ package org.sectorbourse.contracts.market;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -15,14 +16,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.contracts.CanonicalByteArrayOutputStream;
 
 class CanonicalRustParityVectorTest {
   @Test
   void sharedCanonicalFixtureMatchesJavaBytesAndSha256()
       throws IOException, NoSuchAlgorithmException {
     Properties fixture = loadFixture("rust/fixtures/canonical/simple-v1.properties");
-    CanonicalByteArrayOutputStream output = new CanonicalByteArrayOutputStream();
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
     writeText(output, fixture.getProperty("domain"));
     writeText(output, fixture.getProperty("unsignedTag"));
     writeUnsignedInt(output, Integer.parseInt(fixture.getProperty("unsignedValue")));
@@ -46,20 +46,20 @@ class CanonicalRustParityVectorTest {
     return properties;
   }
 
-  private static void writeText(CanonicalByteArrayOutputStream output, String value) {
+  private static void writeText(ByteArrayOutputStream output, String value) {
     byte[] utf8 = value.getBytes(StandardCharsets.UTF_8);
     writeUnsignedInt(output, utf8.length);
-    output.write(utf8);
+    output.write(utf8, 0, utf8.length);
   }
 
-  private static void writeUnsignedInt(CanonicalByteArrayOutputStream output, int value) {
+  private static void writeUnsignedInt(ByteArrayOutputStream output, int value) {
     output.write((value >>> 24) & 0xff);
     output.write((value >>> 16) & 0xff);
     output.write((value >>> 8) & 0xff);
     output.write(value & 0xff);
   }
 
-  private static void writeSignedLong(CanonicalByteArrayOutputStream output, long value) {
+  private static void writeSignedLong(ByteArrayOutputStream output, long value) {
     output.write((int) (value >>> 56) & 0xff);
     output.write((int) (value >>> 48) & 0xff);
     output.write((int) (value >>> 40) & 0xff);
