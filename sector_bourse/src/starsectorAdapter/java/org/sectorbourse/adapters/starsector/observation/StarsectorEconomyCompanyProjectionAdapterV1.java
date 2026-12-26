@@ -281,10 +281,15 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       boolean batch,
       boolean link,
       boolean selected) {
+    long[] selectedIndices = result.getSelectedIndices();
+    // FlatBuffers Java unpack 会把缺席的可选向量展开成空数组；只有非空元素才能判定为
+    // SELECTED 载荷，SELECTED 允许合法空结果但仍必须保留向量字段。
+    boolean hasSelectedVector = selectedIndices != null;
+    boolean hasSelectedEntries = hasSelectedVector && selectedIndices.length > 0;
     if ((result.getPolicy() != null) != policy
         || (result.getBatch() != null) != batch
         || (result.getInstrumentLink() != null) != link
-        || (result.getSelectedIndices() != null) != selected) {
+        || (selected ? !hasSelectedVector : hasSelectedEntries)) {
       throw new IllegalStateException("economy company projection response payload is not closed");
     }
   }
