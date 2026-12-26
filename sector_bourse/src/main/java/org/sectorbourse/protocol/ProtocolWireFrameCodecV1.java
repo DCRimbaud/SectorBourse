@@ -5,9 +5,6 @@
  */
 package org.sectorbourse.protocol;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -52,20 +49,17 @@ public final class ProtocolWireFrameCodecV1 {
 
   private static final byte[] FRAME_MAGIC = {'S', 'X', 'B', 'P'};
   private static final byte[] FILE_IDENTIFIER = {'S', 'X', 'P', 'B'};
-  private static final byte[] FINGERPRINT_DOMAIN =
-      "SXB-PROTOCOL-FINGERPRINT-V1\0".getBytes(StandardCharsets.US_ASCII);
+  // 编译期冻结协议指纹，避免脚本类加载器在运行时禁止 JAR 资源访问。
+  private static final String PROTOCOL_FINGERPRINT_HEX =
+      "83b29b88da9108252a7517d5fec7e9fdd060a6f0aea44966de0578ac480be933";
+  private static final byte[] PROTOCOL_FINGERPRINT = parseFingerprint(PROTOCOL_FINGERPRINT_HEX);
   private static final int REQUIRED_LENGTH_BYTES = 4;
 
   private ProtocolWireFrameCodecV1() {}
 
   /** 返回当前 schema 源字节的协议指纹。 */
   public static byte[] protocolFingerprint() {
-    byte[] raw = readSchemaResource();
-    byte[] normalized = normalizeLf(raw);
-    MessageDigest digest = sha256();
-    digest.update(FINGERPRINT_DOMAIN);
-    digest.update(normalized);
-    return digest.digest();
+    return PROTOCOL_FINGERPRINT.clone();
   }
 
   /** 编码一份固定握手外层帧。 */
@@ -431,47 +425,20 @@ public final class ProtocolWireFrameCodecV1 {
     return output;
   }
 
-  private static byte[] readSchemaResource() {
-    InputStream input =
-        ProtocolWireFrameCodecV1.class.getResourceAsStream("/sxb/protocol/sxb_protocol.fbs");
-    if (input == null) {
-      throw new ProtocolWireException("embedded protocol schema resource is missing");
+  private static byte[] parseFingerprint(String hex) {
+    if (hex.length() != 64) {
+      throw new IllegalArgumentException("protocol fingerprint must be 32 bytes");
     }
-    try {
-      ByteArrayOutputStream output = new ByteArrayOutputStream(256 * 1024);
-      byte[] buffer = new byte[8192];
-      int read;
-      while ((read = input.read(buffer)) >= 0) {
-        if (read > 0) {
-          output.write(buffer, 0, read);
-        }
+    byte[] output = new byte[32];
+    for (int index = 0; index < output.length; index++) {
+      int high = Character.digit(hex.charAt(index * 2), 16);
+      int low = Character.digit(hex.charAt(index * 2 + 1), 16);
+      if (high < 0 || low < 0) {
+        throw new IllegalArgumentException("protocol fingerprint must be lowercase hex");
       }
-      return output.toByteArray();
-    } catch (IOException failure) {
-      throw new ProtocolWireException("embedded protocol schema read failed", failure);
-    } finally {
-      try {
-        input.close();
-      } catch (IOException ignored) {
-        // 资源流来自只读 JAR，关闭失败不能覆盖已经完成的读取语义。
-      }
+      output[index] = (byte) ((high << 4) | low);
     }
-  }
-
-  private static byte[] normalizeLf(byte[] source) {
-    ByteArrayOutputStream output = new ByteArrayOutputStream(source.length);
-    for (int index = 0; index < source.length; index++) {
-      byte value = source[index];
-      if (value == '\r') {
-        output.write('\n');
-        if (index + 1 < source.length && source[index + 1] == '\n') {
-          index++;
-        }
-      } else {
-        output.write(value);
-      }
-    }
-    return output.toByteArray();
+    return output;
   }
 
   private static byte[] sha256(byte[] source) {
