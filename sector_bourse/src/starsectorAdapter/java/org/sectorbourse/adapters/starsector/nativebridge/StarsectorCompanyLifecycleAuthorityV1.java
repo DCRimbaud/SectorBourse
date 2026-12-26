@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleAuthorityPortV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleEventV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleMutationResultV1;
@@ -75,6 +76,11 @@ public final class StarsectorCompanyLifecycleAuthorityV1
       return Optional.empty();
     }
     return Optional.of(result.get().snapshot());
+  }
+
+  @Override
+  public CompanyDailyObservationContextV1 readDailyObservationContext() {
+    return client.readCompanyDailyObservationContextTyped(client.observation().sequence());
   }
 
   /** {@inheritDoc} */

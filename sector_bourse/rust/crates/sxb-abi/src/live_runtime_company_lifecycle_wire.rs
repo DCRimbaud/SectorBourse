@@ -37,7 +37,7 @@ pub(crate) struct CompanyLifecycleSnapshotWireV1 {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanyLifecycleStateWireV1 {
+pub(crate) struct CompanyLifecycleStateWireV1 {
     identity: CompanyIdentityWireV1,
     market_existence: MarketExistence,
     observation_quality: ObservationQuality,

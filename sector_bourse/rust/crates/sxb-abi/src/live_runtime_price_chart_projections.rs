@@ -1132,7 +1132,7 @@ mod tests {
             r#"{"operation":"PROJECTED_SERIES","samples":["#,
             r#"{"dayId":1,"tick":0,"priceRaw":10,"marketActivityVolumeUnits":100},"#,
             r#"{"dayId":1,"tick":1,"priceRaw":12,"marketActivityVolumeUnits":200},"#,
-            r#"{"dayId":2,"tick":0,"priceRaw":13,"marketActivityVolumeUnits":0}"#,
+            r#"{"dayId":2,"tick":0,"priceRaw":13,"marketActivityVolumeUnits":0,"sessionOpenRaw":9}"#,
             r#"],"extremes":[{"dayId":2,"tick":0,"priceRaw":15}],"#,
             r#""period":"DAY","maximumPoints":10}"#
         );

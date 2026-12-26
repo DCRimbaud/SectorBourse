@@ -52,6 +52,7 @@ import org.sectorbourse.contracts.market.InstrumentAvailability;
 import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.LiquidityDayState;
 import org.sectorbourse.contracts.market.LiquiditySnapshot;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
@@ -2807,6 +2808,36 @@ final class LiveRuntimeDomainTypedMappingV1 {
         companies.byInstrument(),
         companies.newsArchive(),
         companies.industryLedger());
+  }
+
+  static Map<String, MarketDayOpenCarryV1> typedMarketDayOpenCarry(
+      sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1T result) {
+    if (result == null) {
+      throw envelopeFailure("market day-open carry result is missing");
+    }
+    sxb.protocol.SxbHostSnapshotMarketDayOpenCarryViewV1T[] lanes = result.getLanes();
+    if (lanes == null) {
+      throw envelopeFailure("market day-open carry lanes are missing");
+    }
+    TreeMap<String, MarketDayOpenCarryV1> carry = new TreeMap<String, MarketDayOpenCarryV1>();
+    for (sxb.protocol.SxbHostSnapshotMarketDayOpenCarryViewV1T lane : lanes) {
+      if (lane == null) {
+        throw envelopeFailure("market day-open carry lane is null");
+      }
+      String instrumentId = requireTypedText(lane.getInstrumentId(), "instrumentId");
+      String snapshotHash = requireTypedSha256(lane.getSnapshotHash(), "snapshotHash");
+      Optional<ParticipantMarketContextV1> participantContext =
+          lane.getParticipantContext() == null
+              ? Optional.<ParticipantMarketContextV1>empty()
+              : Optional.of(
+                  ParticipantMarketContextTypedMappingV1.fromTyped(lane.getParticipantContext()));
+      MarketDayOpenCarryV1 value =
+          new MarketDayOpenCarryV1(instrumentId, snapshotHash, participantContext);
+      if (carry.put(instrumentId, value) != null) {
+        throw envelopeFailure("market day-open carry contains a duplicate lane");
+      }
+    }
+    return carry;
   }
 
   static sxb.protocol.SxbOp011AccountSnapshotResultV1T asOp011AccountSnapshot(

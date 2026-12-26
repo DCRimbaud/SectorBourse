@@ -465,6 +465,8 @@ OP_NAMES.update(
         156: "PROJECT_CONTRACT_CLOSURE",
         157: "NORMALIZE_MERGED_SETTINGS_JSON",
         158: "RECORD_MARKET_DATASET",
+        159: "READ_COMPANY_OBSERVATION_CONTEXT",
+        160: "READ_MARKET_DAY_OPEN_CARRY",
     }
 )
 
@@ -694,6 +696,14 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     158: (
         record_descriptor("live_runtime_market_dataset.rs", "RecordMarketDatasetRequest"),
         record_descriptor("live_runtime_market_dataset.rs", "RecordMarketDatasetResult"),
+    ),
+    159: (
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyObservationContextRequest"),
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyObservationContextResult"),
+    ),
+    160: (
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadMarketDayOpenCarryRequest"),
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadMarketDayOpenCarryResult"),
     ),
 }
 

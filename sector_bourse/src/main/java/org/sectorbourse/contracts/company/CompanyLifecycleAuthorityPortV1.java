@@ -5,6 +5,7 @@
  */
 package org.sectorbourse.contracts.company;
 
+import java.util.Collections;
 import java.util.Optional;
 
 /** 公司生命周期权威端口。 */
@@ -18,6 +19,19 @@ public interface CompanyLifecycleAuthorityPortV1 {
 
   /** 读取当前规范快照；尚未安装时为空。 */
   Optional<CompanyLifecycleSnapshotV1> readSnapshot();
+
+  /**
+   * 读取公司日观察装配所需的最小上下文。
+   *
+   * <p>默认实现只回退到完整快照中的状态列表，生产 live 适配器覆盖为轻量 ABI159。
+   */
+  default CompanyDailyObservationContextV1 readDailyObservationContext() {
+    return new CompanyDailyObservationContextV1(
+        readSnapshot()
+            .map(CompanyLifecycleSnapshotV1::states)
+            .orElse(Collections.<CompanyLifecycleStateV1>emptyList()),
+        Optional.empty());
+  }
 
   /** 标记工具已经结算。 */
   CompanyLifecycleMutationResultV1 markSettled(

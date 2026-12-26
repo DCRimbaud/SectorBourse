@@ -10,6 +10,7 @@ use super::risk::RiskReadResult;
 #[cfg(test)]
 use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
 use super::{fence, host_view, run_handle, LiveFailure, Observation};
+use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleStateWireV1;
 use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -55,6 +56,41 @@ pub(super) struct HostRuntimePriceHistoryRequest {
     pub(super) before_day_id: Option<u64>,
     #[serde(default)]
     pub(super) before_tick: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ReadCompanyObservationContextRequest {
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ReadCompanyObservationContextResult {
+    pub(super) states: Vec<CompanyLifecycleStateWireV1>,
+    pub(super) industry_disruption: Option<HostIndustryDisruptionLedgerView>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ReadMarketDayOpenCarryRequest {
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct MarketDayOpenCarryView {
+    pub(super) instrument_id: String,
+    pub(super) snapshot_hash: String,
+    pub(super) participant_context: Option<ContextView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ReadMarketDayOpenCarryResult {
+    pub(super) lanes: Vec<MarketDayOpenCarryView>,
 }
 
 #[derive(Serialize)]
@@ -261,6 +297,121 @@ pub(crate) fn op_122_read_host_runtime_snapshot_live_typed(
         }
         let result = build_snapshot_result(entry, &request, &observation)?;
         Ok((observation, "HOST_RUNTIME_SNAPSHOT", result))
+    })
+}
+
+/// ABI159：仅返回公司日观察所需的生命周期状态和停产账本，不构造账户、订单、风险、新闻或行情快照。
+pub(crate) fn op_159_read_company_observation_context_live_typed(
+    handle_id: u64,
+    request: ReadCompanyObservationContextRequest,
+) -> Result<
+    (
+        Observation,
+        &'static str,
+        ReadCompanyObservationContextResult,
+    ),
+    LiveFailure,
+> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let committed = &entry.committed;
+        let market = committed.market.view();
+        committed.market.validate().map_err(|error| {
+            failure(
+                "SXB-LIVE-MARKET",
+                &observation,
+                format!("committed market validates failed: {error}"),
+            )
+        })?;
+        validate_observation_state_hash(entry, &observation)?;
+        validate_market_fence(market, &observation)?;
+        let domains = host_view::company_domain_views(entry, market, &observation);
+        validate_side_domain_closure(committed, &domains, &observation)?;
+        let (states, industry_disruption) = match committed.company_day.as_deref() {
+            Some(shared) => {
+                let snapshot = shared.snapshot();
+                let states = snapshot
+                    .lifecycle()
+                    .states()
+                    .iter()
+                    .map(CompanyLifecycleStateWireV1::from)
+                    .collect();
+                let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
+                    None
+                } else {
+                    Some(HostIndustryDisruptionLedgerView::from_domain(
+                        snapshot.shutdown_baseline(),
+                    ))
+                };
+                (states, industry_disruption)
+            }
+            None => (Vec::new(), None),
+        };
+        Ok((
+            observation,
+            "AVAILABLE",
+            ReadCompanyObservationContextResult {
+                states,
+                industry_disruption,
+            },
+        ))
+    })
+}
+
+/// ABI160：仅返回下一日原始开盘观察所需的 lane 快照身份与参与者上下文。
+pub(crate) fn op_160_read_market_day_open_carry_live_typed(
+    handle_id: u64,
+    request: ReadMarketDayOpenCarryRequest,
+) -> Result<(Observation, &'static str, ReadMarketDayOpenCarryResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let committed = &entry.committed;
+        let market = committed.market.view();
+        committed.market.validate().map_err(|error| {
+            failure(
+                "SXB-LIVE-MARKET",
+                &observation,
+                format!("committed market validates failed: {error}"),
+            )
+        })?;
+        validate_observation_state_hash(entry, &observation)?;
+        validate_market_fence(market, &observation)?;
+        let mut lanes = Vec::new();
+        for (instrument_id, lane) in market.clock().lanes().markets() {
+            let participant_context = lane
+                .participant_context()
+                .map(ContextView::from_domain)
+                .transpose()
+                .map_err(|error| {
+                    failure(
+                        "SXB-LIVE-HOST-SNAPSHOT",
+                        &observation,
+                        format!("participant context is invalid: {error}"),
+                    )
+                })?;
+            lanes.push(MarketDayOpenCarryView {
+                instrument_id: instrument_id.clone(),
+                snapshot_hash: lane.snapshot().snapshot_hash().to_owned(),
+                participant_context,
+            });
+        }
+        Ok((
+            observation,
+            "AVAILABLE",
+            ReadMarketDayOpenCarryResult { lanes },
+        ))
     })
 }
 
@@ -1436,6 +1587,68 @@ mod tests {
         assert_eq!(rejected["status"], "ERROR", "{rejected}");
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-REQUEST");
 
+        Ok(())
+    }
+
+    #[test]
+    fn company_observation_context_is_lightweight_and_fenced() -> Result<(), Box<dyn Error>> {
+        let _guard = LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, sequence) = initialized_handle()?;
+        let (observation, status, result) =
+            super::op_159_read_company_observation_context_live_typed(
+                handle,
+                super::ReadCompanyObservationContextRequest {
+                    expected_generation: "0000000001".to_owned(),
+                    expected_sequence: sequence,
+                },
+            )
+            .map_err(|_| "company observation context failed")?;
+        assert_eq!(status, "AVAILABLE");
+        assert_eq!(observation.sequence, sequence);
+        assert!(result.states.is_empty());
+        assert!(result.industry_disruption.is_none());
+        let rejected = super::op_159_read_company_observation_context_live_typed(
+            handle,
+            super::ReadCompanyObservationContextRequest {
+                expected_generation: "0000000001".to_owned(),
+                expected_sequence: sequence.saturating_add(1),
+            },
+        );
+        assert!(rejected.is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn market_day_open_carry_is_lightweight_and_fenced() -> Result<(), Box<dyn Error>> {
+        let _guard = LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, sequence) = initialized_handle()?;
+        let (observation, status, result) = super::op_160_read_market_day_open_carry_live_typed(
+            handle,
+            super::ReadMarketDayOpenCarryRequest {
+                expected_generation: "0000000001".to_owned(),
+                expected_sequence: sequence,
+            },
+        )
+        .map_err(|_| "market day-open carry failed")?;
+        assert_eq!(status, "AVAILABLE");
+        assert_eq!(observation.sequence, sequence);
+        assert_eq!(result.lanes.len(), 2);
+        assert!(result
+            .lanes
+            .iter()
+            .all(|lane| lane.snapshot_hash.len() == 64));
+        let rejected = super::op_160_read_market_day_open_carry_live_typed(
+            handle,
+            super::ReadMarketDayOpenCarryRequest {
+                expected_generation: "0000000001".to_owned(),
+                expected_sequence: sequence.saturating_add(1),
+            },
+        );
+        assert!(rejected.is_err());
         Ok(())
     }
 }

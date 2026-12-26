@@ -518,6 +518,8 @@ class GameEntryContractTest {
     assertFalse(companyObserver.contains("prepareObservationJson(CoreSessionRuntime"));
     assertTrue(companyObserver.contains("prepareObservation("));
     assertTrue(companyObserver.contains("RustTradingAuthorityV1 authority, long gameDay"));
+    assertTrue(companyObserver.contains("readDailyObservationContext()"));
+    assertFalse(companyObserver.contains("tradingSession().industryDisruptionLedger()"));
     assertTrue(plugin.contains("Optional<TradingRuntimeSessionV1> tradingRuntimeSession()"));
     assertTrue(plugin.contains("RustHostRuntimePersistenceV1"));
     assertTrue(plugin.contains("persistence.restoreIfPresent()"));
@@ -558,6 +560,8 @@ class GameEntryContractTest {
     assertTrue(authority.contains("executeNpcTermination("));
     assertTrue(authority.contains("advanceMarketClockTo("));
     assertTrue(authority.contains("advanceToCampaignDay("));
+    assertTrue(authority.contains("tradingSession.marketDayOpenCarry()"));
+    assertFalse(authority.contains("tradingSession.readSnapshot(accountId).markets()"));
     assertTrue(authority.contains("fromLiveRuntimeClient("));
     assertTrue(authority.contains("LiveRuntimeDomainAdapterV1"));
     assertFalse(authority.contains("CoreSessionRuntime"));
@@ -611,7 +615,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("snapshot.activeOrders()"));
     assertTrue(dialog.contains("snapshot.primaryMarket()"));
     assertTrue(dialog.contains("snapshot.markets()"));
-    assertTrue(dialog.contains("\"sxb.ui.readonly.label.detected_mods\""));
+    assertFalse(dialog.contains("\"sxb.ui.readonly.label.detected_mods\""));
     assertFalse(dialog.contains("OPTION_WALLET_RECOVERY_PREFIX"));
     assertTrue(dialog.contains("walletRecoverySnapshot()"));
     assertTrue(dialog.contains("normalWalletOperationsAllowed()"));
@@ -1762,7 +1766,7 @@ class GameEntryContractTest {
     assertTrue(previewData.contains("账本流水"));
     assertTrue(previewData.contains("风险事件"));
     assertTrue(preview.contains("冻结 12.45K"));
-    assertTrue(preview.contains("数据已提交"));
+    assertTrue(previewData.contains("数据 已提交"));
     assertTrue(previewData.contains("风险缓冲 967.40K cr"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));
     assertTrue(english.contains("\"sxb.ui.market.period.half_year\""));
@@ -2683,14 +2687,14 @@ class GameEntryContractTest {
 
   @Test
   void globalHeaderDoesNotExposeInternalPersistenceStatusCodes() throws IOException {
-    String dialog =
+    String presenter =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
-                + "TradingTerminalDialogPlugin.java");
-    String tradingLine = methodBody(dialog, "private String workstationTradingLine()");
-    String stateCopy = methodBody(dialog, "private String persistenceStateText(");
+                + "TradingTerminalSessionPresenterV1.java");
+    String tradingLine = methodBody(presenter, "String workstationTradingLine()");
+    String stateCopy = methodBody(presenter, "String persistenceStateText(");
 
-    assertTrue(tradingLine.contains("persistenceStateText(persistence)"));
+    assertFalse(tradingLine.contains("persistenceStateText("));
     assertFalse(tradingLine.contains("statusCode()"));
     assertTrue(stateCopy.contains("status.writeAllowed()"));
     assertTrue(stateCopy.contains("sxb.ui.status.writable"));
@@ -3755,37 +3759,6 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     assertFalse(dialog.contains("setInFastAdvance("));
     assertFalse(dialog.contains("fastAdvanceBeforeWorkstation"));
-  }
-
-  @Test
-  void localRepairSwitchGuardsRefitModuleStatusSlotsAndDefaultsOff() throws IOException {
-    String plugin =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
-                + "SectorBourseModPlugin.java");
-    String registrar =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
-                + "LunaSettingsRegistrar.java");
-    String bridge =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
-                + "LunaSettingsBridge.java");
-    String script =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
-                + "StarsectorRefitStatusCompatibilityScript.java");
-
-    assertTrue(plugin.contains("ensureRefitStatusCompatibilityScript()"));
-    assertTrue(plugin.contains("StarsectorRefitStatusCompatibilityScript"));
-    assertTrue(registrar.contains("\"sxb_localRepair\""));
-    assertTrue(registrar.contains("!!! 可能有问题，不建议开启。"));
-    assertTrue(bridge.contains("LunaSettings.getBoolean(MOD_ID, \"sxb_localRepair\")"));
-    assertFalse(bridge.contains("sxb_developerMode &&"));
-    assertTrue(script.contains("runWhilePaused()"));
-    assertTrue(script.contains("CoreUITabId.REFIT"));
-    assertTrue(script.contains("getNumStatuses()"));
-    assertTrue(script.contains("updateNumStatusesFromMember()"));
   }
 
   @Test

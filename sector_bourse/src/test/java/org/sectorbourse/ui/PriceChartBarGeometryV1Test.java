@@ -3,7 +3,7 @@
  * 输入输出：标准视口宽度与可见点数产生确定几何，非法输入 fail closed。
  * 边界：不加载 GL，不验证颜色、裁剪或鼠标输入。
  * 失败语义：中心错位、实体超出上下限或非法参数未拒绝都会使测试失败。
- * 最近修改：2026-12-17。
+ * 最近修改：2026-12-27。
  */
 package org.sectorbourse.ui;
 
@@ -28,12 +28,12 @@ class PriceChartBarGeometryV1Test {
   void candleWidthReducesNormalAndLargeViewportGaps() {
     float compactSpacing = PriceChartBarGeometryV1.spacing(480f, 80);
     float compactBody = PriceChartBarGeometryV1.candleBodyWidth(compactSpacing);
-    assertEquals(3.84f, compactBody, 0.0001f);
-    assertEquals(2.16f, compactSpacing - compactBody, 0.0001f);
+    assertEquals(4.56f, compactBody, 0.0001f);
+    assertEquals(1.44f, compactSpacing - compactBody, 0.0001f);
 
     float desktopBody = PriceChartBarGeometryV1.candleBodyWidth(12f);
-    assertEquals(7.68f, desktopBody, 0.0001f);
-    assertEquals(4.32f, 12f - desktopBody, 0.0001f);
+    assertEquals(9.12f, desktopBody, 0.0001f);
+    assertEquals(2.88f, 12f - desktopBody, 0.0001f);
     assertEquals(
         PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH,
         PriceChartBarGeometryV1.candleBodyWidth(120f),
@@ -48,7 +48,7 @@ class PriceChartBarGeometryV1Test {
 
   @Test
   void volumeBarsUseTheSameSpacingWithASlightlyLargerGap() {
-    assertEquals(3.24f, PriceChartBarGeometryV1.volumeBarWidth(6f), 0.0001f);
+    assertEquals(3.84f, PriceChartBarGeometryV1.volumeBarWidth(6f), 0.0001f);
     assertEquals(
         PriceChartBarGeometryV1.MAX_VOLUME_BAR_WIDTH,
         PriceChartBarGeometryV1.volumeBarWidth(120f),
@@ -65,7 +65,9 @@ class PriceChartBarGeometryV1Test {
     assertEquals(440f, spacing * count, 0.0001f);
     assertEquals(680f, PriceChartBarGeometryV1.centerX(0f, width, count, 0), 0.0001f);
     assertEquals(1080f, PriceChartBarGeometryV1.centerX(0f, width, count, count - 1), 0.0001f);
-    assertTrue(PriceChartBarGeometryV1.candleBodyWidth(spacing) <= 18f);
+    assertTrue(
+        PriceChartBarGeometryV1.candleBodyWidth(spacing)
+            <= PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH);
   }
 
   @Test
@@ -78,6 +80,23 @@ class PriceChartBarGeometryV1Test {
     assertEquals(width, spacing * count, 0.001f);
     assertTrue(body > PriceChartBarGeometryV1.MIN_CANDLE_BODY_WIDTH);
     assertTrue(body > spacing - body);
+  }
+
+  @Test
+  void candleBodiesStayProportionalAndNearAdjacentAcrossTheWholeSpacingRange() {
+    for (float spacing : new float[] {6f, 12f, 24f, 40f}) {
+      float body = PriceChartBarGeometryV1.candleBodyWidth(spacing);
+      float gap = spacing - body;
+      assertEquals(spacing * PriceChartBarGeometryV1.CANDLE_BODY_FILL_RATIO, body, 0.0001f);
+      assertTrue(gap > 0f, "相邻实体必须保留可辨认细缝");
+      assertTrue(gap <= spacing * 0.25f, "实体间隙不能超过中心距的四分之一");
+    }
+    assertEquals(
+        PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH,
+        PriceChartBarGeometryV1.candleBodyWidth(PriceChartBarGeometryV1.MAX_BAR_SPACING),
+        0.0001f);
+    assertTrue(
+        PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH < PriceChartBarGeometryV1.MAX_BAR_SPACING);
   }
 
   @Test

@@ -12,8 +12,10 @@ import static org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomai
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
@@ -618,6 +620,28 @@ final class LiveRuntimeDomainReadV1 {
         owner.observation,
         requiredAccountId,
         requiredRiskPolicy);
+  }
+
+  /** 读取下一市场日原始开盘观察所需的最小 lane carry 投影。 */
+  Map<String, MarketDayOpenCarryV1> readMarketDayOpenCarry() {
+    owner.requireOwnerThread();
+    owner.requireOpen();
+    ObservationV1 before = owner.observation;
+    sxb.protocol.SxbOp160ReadMarketDayOpenCarryRequestV1T request =
+        new sxb.protocol.SxbOp160ReadMarketDayOpenCarryRequestV1T();
+    request.setExpectedGeneration(before.generation.value());
+    request.setExpectedSequence(before.sequence);
+    sxb.protocol.ResponseEnvelopeV1T response =
+        owner.invokeTyped(
+            sxb.protocol.LiveOperation.READ_MARKET_DAY_OPEN_CARRY,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "market-day-open-carry:" + before.generation.value() + ":" + before.sequence);
+    owner.requireTypedReadObservation(response, before, "market day-open carry");
+    if (response.getStatus() != sxb.protocol.LiveStatus.AVAILABLE) {
+      throw envelopeFailure("market day-open carry returned an unsupported status");
+    }
+    return typedMarketDayOpenCarry(GeneratedLiveOperationBindingsV1.requireResultOp160(response));
   }
 
   /**
