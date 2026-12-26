@@ -2036,6 +2036,35 @@ mod tests {
             Some(2)
         );
         assert_eq!(applied["result"]["closedDays"], json!([1, 2]));
+        let host_snapshot_request = json!({
+            "schemaVersion": 1,
+            "accountId": "acct-alpha",
+            "riskPolicyId": "stock-risk-retail-2x-v1",
+            "expectedGeneration": "0000000001",
+            "expectedSequence": applied["sequence"]
+        });
+        let host_snapshot_encoded = dispatch_live_runtime_buffer_operation(
+            handle_id,
+            crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+            &host_snapshot_request.to_string(),
+        )
+        .map_err(|status| format!("host snapshot dispatch failed with status {status}"))?;
+        let host_snapshot: Value = serde_json::from_str(&host_snapshot_encoded)?;
+        assert_eq!(
+            host_snapshot["status"], "HOST_RUNTIME_SNAPSHOT",
+            "{host_snapshot}"
+        );
+        assert_eq!(
+            host_snapshot["result"]["companies"]["bound"],
+            json!(true),
+            "{host_snapshot}"
+        );
+        assert!(
+            host_snapshot["result"]["companies"]["states"]
+                .as_array()
+                .is_some_and(|states| !states.is_empty()),
+            "fixture must bind at least one company lifecycle state: {host_snapshot}"
+        );
         let snapshot = response(&super::super::snapshot(handle_id))?;
         assert!(snapshot["result"]["companyDayJson"].is_string());
         Ok(())

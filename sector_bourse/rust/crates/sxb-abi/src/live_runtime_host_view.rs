@@ -509,12 +509,18 @@ pub(super) fn company_domain_views(
     let day_encoded = encode_company_day_snapshot_binary(&day_snapshot).ok();
     let baseline_encoded = encode_industry_disruption_ledger_binary(shutdown_baseline).ok();
     let lifecycle_item_count = lifecycle.states().len();
+    // 公司日只在市场日关闭时结算；开放中的新一日允许最近有效观察停留在上一关闭日。
+    let required_company_day = if market.clock().is_closed() {
+        observation.day_id
+    } else {
+        observation.day_id.saturating_sub(1)
+    };
     let lifecycle_status = if lifecycle.states().is_empty()
         && lifecycle.events().is_empty()
         && lifecycle.batches().is_empty()
     {
         "EMPTY"
-    } else if company_lifecycle_is_stale(lifecycle, observation.day_id) {
+    } else if company_lifecycle_is_stale(lifecycle, required_company_day) {
         "STALE"
     } else {
         "AVAILABLE"
@@ -526,8 +532,8 @@ pub(super) fn company_domain_views(
         && shutdown_baseline.is_empty()
     {
         "EMPTY"
-    } else if company_lifecycle_is_stale(lifecycle, observation.day_id)
-        || shutdown_baseline_is_stale(shutdown_baseline, observation.day_id)
+    } else if company_lifecycle_is_stale(lifecycle, required_company_day)
+        || shutdown_baseline_is_stale(shutdown_baseline, required_company_day)
     {
         "STALE"
     } else {
@@ -537,7 +543,7 @@ pub(super) fn company_domain_views(
         (company_day_status == "STALE").then_some("SIDE_DOMAIN_OBSERVATION_STALE");
     let baseline_status = if shutdown_baseline.is_empty() {
         "EMPTY"
-    } else if shutdown_baseline_is_stale(shutdown_baseline, observation.day_id) {
+    } else if shutdown_baseline_is_stale(shutdown_baseline, required_company_day) {
         "STALE"
     } else {
         "AVAILABLE"
@@ -612,19 +618,19 @@ pub(super) fn company_domain_views(
 
 fn shutdown_baseline_is_stale(
     snapshot: &sxb_corporate::IndustryDisruptionLedgerSnapshotV1,
-    current_day: u64,
+    required_day: u64,
 ) -> bool {
-    let Ok(current_day) = i64::try_from(current_day) else {
+    let Ok(required_day) = i64::try_from(required_day) else {
         return true;
     };
-    !snapshot.is_empty() && snapshot.last_game_day() < current_day
+    !snapshot.is_empty() && snapshot.last_game_day() < required_day
 }
 
 fn company_lifecycle_is_stale(
     snapshot: &sxb_corporate::CompanyLifecycleSnapshotV1,
-    current_day: u64,
+    required_day: u64,
 ) -> bool {
-    let Ok(current_day) = i64::try_from(current_day) else {
+    let Ok(required_day) = i64::try_from(required_day) else {
         return true;
     };
     let mut saw_observation = false;
@@ -636,7 +642,7 @@ fn company_lifecycle_is_stale(
             latest = latest.max(last);
         }
     }
-    saw_observation && latest < current_day
+    saw_observation && latest < required_day
 }
 
 fn product_catalog_view(entry: &HandleEntry) -> SideDomainView {
