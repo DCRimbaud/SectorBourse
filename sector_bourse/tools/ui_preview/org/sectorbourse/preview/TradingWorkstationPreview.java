@@ -860,21 +860,7 @@ public final class TradingWorkstationPreview {
                     new SectorBreadthTableViewV1.EntryV1(
                         "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
                     new SectorBreadthTableViewV1.EntryV1(
-                        "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "商业服务", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "物流", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "防务", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "人口", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "行星基础设施", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "生命科学", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "科研服务", "--", SectorBreadthTableViewV1.ToneV1.MUTED))));
+                        "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE))));
     TradingWorkstationHeaderViewV1 view =
         new TradingWorkstationHeaderViewV1(
             Math.max(1, Math.round(header.width())),

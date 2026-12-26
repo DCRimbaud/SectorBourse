@@ -140,21 +140,15 @@ import sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T;
 import sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T;
 
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
-  private static final String[] STANDARD_SECTOR_IDS = {
+  // 顶部只固定排序有实际上市来源的行业；无上市公司来源的行业不再显示空占位。
+  private static final String[] CORE_LISTED_SECTOR_IDS = {
     "agriculture",
     "aquaculture",
     "mining",
     "refining",
     "energy_processing",
     "heavy_industry",
-    "consumer_goods",
-    "commercial_services",
-    "logistics",
-    "defense",
-    "population",
-    "planetary_infrastructure",
-    "life_sciences",
-    "research_services"
+    "consumer_goods"
   };
 
   private final Map<String, String> displayPercentTextCache =
@@ -971,21 +965,30 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   /** 顶部行业表格项；每项包含玩家可读名称、涨跌文本和方向语义色。 */
   List<SectorBreadthTableViewV1.EntryV1> sectorBreadthTickerEntries(CommittedSnapshotV1 snapshot) {
     List<SectorBreadthAccumulator> rows = sectorBreadthRows(snapshot);
+    List<String> orderedCoreNames = new ArrayList<String>(CORE_LISTED_SECTOR_IDS.length);
+    for (String sectorId : CORE_LISTED_SECTOR_IDS) {
+      orderedCoreNames.add(sectorDisplayName(sectorId));
+    }
+    return orderSectorBreadthEntries(rows, orderedCoreNames);
+  }
+
+  /** 先按核心行业排序，再追加真实返回的其他行业；没有上市公司行的核心行业不占位。 */
+  static List<SectorBreadthTableViewV1.EntryV1> orderSectorBreadthEntries(
+      List<SectorBreadthAccumulator> rows, List<String> orderedCoreNames) {
     Map<String, SectorBreadthAccumulator> remaining =
         new LinkedHashMap<String, SectorBreadthAccumulator>();
     for (SectorBreadthAccumulator row : rows) {
       remaining.put(row.name, row);
     }
     List<SectorBreadthTableViewV1.EntryV1> entries =
-        new ArrayList<SectorBreadthTableViewV1.EntryV1>(STANDARD_SECTOR_IDS.length + rows.size());
-    for (String sectorId : STANDARD_SECTOR_IDS) {
-      String displayName = sectorDisplayName(sectorId);
+        new ArrayList<SectorBreadthTableViewV1.EntryV1>(rows.size());
+    for (String displayName : orderedCoreNames) {
       SectorBreadthAccumulator row = remaining.remove(displayName);
-      entries.add(
-          new SectorBreadthTableViewV1.EntryV1(
-              displayName,
-              row == null ? "--" : sectorBreadthValue(row),
-              row == null ? SectorBreadthTableViewV1.ToneV1.MUTED : sectorBreadthTone(row)));
+      if (row != null) {
+        entries.add(
+            new SectorBreadthTableViewV1.EntryV1(
+                displayName, sectorBreadthValue(row), sectorBreadthTone(row)));
+      }
     }
     for (SectorBreadthAccumulator row : remaining.values()) {
       entries.add(
