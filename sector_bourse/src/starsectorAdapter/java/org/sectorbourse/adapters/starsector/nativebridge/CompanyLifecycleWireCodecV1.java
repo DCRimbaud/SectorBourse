@@ -432,7 +432,7 @@ final class CompanyLifecycleWireCodecV1 {
         source.getReplacementEvidence());
   }
 
-  private static CompanyLifecycleStateV1 decodeState(
+  static CompanyLifecycleStateV1 decodeState(
       SxbCompanyLifecycleWireCompanyLifecycleStateWireV1T source, String label) {
     if (source == null) {
       throw failure(label + " is missing");

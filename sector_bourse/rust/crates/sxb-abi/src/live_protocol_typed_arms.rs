@@ -1109,6 +1109,12 @@ pub(crate) fn dispatch_typed_arms(
         (158, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp158RecordMarketDatasetRequestV1(request)) => {
             super::super::market_dataset::invoke_op_158_live(handle_id, &request)
         }
+        (159, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp159ReadCompanyObservationContextRequestV1(request)) => {
+            super::super::host_snapshot::invoke_op_159_live(handle_id, &request)
+        }
+        (160, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp160ReadMarketDayOpenCarryRequestV1(request)) => {
+            super::super::host_snapshot::invoke_op_160_live(handle_id, &request)
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

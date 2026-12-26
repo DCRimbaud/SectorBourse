@@ -1450,6 +1450,24 @@ public final class GeneratedLiveOperationBindingsV1 {
         union158.setValue(body);
         envelope.setHighBody(union158);
         break;
+      case LiveOperation.READ_COMPANY_OBSERVATION_CONTEXT:
+        if (!(body instanceof SxbOp159ReadCompanyObservationContextRequestV1T)) {
+          throw new IllegalArgumentException("operation 159 requires SxbOp159ReadCompanyObservationContextRequestV1T");
+        }
+        OperationRequestHighUnion union159 = new OperationRequestHighUnion();
+        union159.setType(OperationRequestHigh.SxbOp159ReadCompanyObservationContextRequestV1);
+        union159.setValue(body);
+        envelope.setHighBody(union159);
+        break;
+      case LiveOperation.READ_MARKET_DAY_OPEN_CARRY:
+        if (!(body instanceof SxbOp160ReadMarketDayOpenCarryRequestV1T)) {
+          throw new IllegalArgumentException("operation 160 requires SxbOp160ReadMarketDayOpenCarryRequestV1T");
+        }
+        OperationRequestHighUnion union160 = new OperationRequestHighUnion();
+        union160.setType(OperationRequestHigh.SxbOp160ReadMarketDayOpenCarryRequestV1);
+        union160.setValue(body);
+        envelope.setHighBody(union160);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2901,6 +2919,24 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion158.setType(OperationResultHigh.SxbOp158RecordMarketDatasetResultV1);
         resultUnion158.setValue(body);
         envelope.setHighResult(resultUnion158);
+        break;
+      case LiveOperation.READ_COMPANY_OBSERVATION_CONTEXT:
+        if (!(body instanceof SxbOp159ReadCompanyObservationContextResultV1T)) {
+          throw new IllegalArgumentException("operation 159 requires SxbOp159ReadCompanyObservationContextResultV1T");
+        }
+        OperationResultHighUnion resultUnion159 = new OperationResultHighUnion();
+        resultUnion159.setType(OperationResultHigh.SxbOp159ReadCompanyObservationContextResultV1);
+        resultUnion159.setValue(body);
+        envelope.setHighResult(resultUnion159);
+        break;
+      case LiveOperation.READ_MARKET_DAY_OPEN_CARRY:
+        if (!(body instanceof SxbOp160ReadMarketDayOpenCarryResultV1T)) {
+          throw new IllegalArgumentException("operation 160 requires SxbOp160ReadMarketDayOpenCarryResultV1T");
+        }
+        OperationResultHighUnion resultUnion160 = new OperationResultHighUnion();
+        resultUnion160.setType(OperationResultHigh.SxbOp160ReadMarketDayOpenCarryResultV1);
+        resultUnion160.setValue(body);
+        envelope.setHighResult(resultUnion160);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -5926,6 +5962,44 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp158RecordMarketDatasetResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 158", failure);
+    }
+  }
+
+  /** 校验并返回 ABI159 的生成 typed result。 */
+  public static SxbOp159ReadCompanyObservationContextResultV1T requireResultOp159(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.READ_COMPANY_OBSERVATION_CONTEXT) {
+      throw new IllegalArgumentException("response operation mismatch for 159");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 159");
+    }
+    try {
+      return result.asSxbOp159ReadCompanyObservationContextResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 159", failure);
+    }
+  }
+
+  /** 校验并返回 ABI160 的生成 typed result。 */
+  public static SxbOp160ReadMarketDayOpenCarryResultV1T requireResultOp160(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.READ_MARKET_DAY_OPEN_CARRY) {
+      throw new IllegalArgumentException("response operation mismatch for 160");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 160");
+    }
+    try {
+      return result.asSxbOp160ReadMarketDayOpenCarryResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 160", failure);
     }
   }
 

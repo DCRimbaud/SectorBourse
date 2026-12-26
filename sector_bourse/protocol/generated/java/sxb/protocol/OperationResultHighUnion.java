@@ -70,6 +70,8 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp156ProjectContractClosureResultV1T asSxbOp156ProjectContractClosureResultV1() { return (sxb.protocol.SxbOp156ProjectContractClosureResultV1T) value; }
   public sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T asSxbOp157NormalizeMergedSettingsJsonResultV1() { return (sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T) value; }
   public sxb.protocol.SxbOp158RecordMarketDatasetResultV1T asSxbOp158RecordMarketDatasetResultV1() { return (sxb.protocol.SxbOp158RecordMarketDatasetResultV1T) value; }
+  public sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1T asSxbOp159ReadCompanyObservationContextResultV1() { return (sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1T) value; }
+  public sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1T asSxbOp160ReadMarketDayOpenCarryResultV1() { return (sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -122,6 +124,8 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp156ProjectContractClosureResultV1: return sxb.protocol.SxbOp156ProjectContractClosureResultV1.pack(builder, _o.asSxbOp156ProjectContractClosureResultV1());
       case OperationResultHigh.SxbOp157NormalizeMergedSettingsJsonResultV1: return sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1.pack(builder, _o.asSxbOp157NormalizeMergedSettingsJsonResultV1());
       case OperationResultHigh.SxbOp158RecordMarketDatasetResultV1: return sxb.protocol.SxbOp158RecordMarketDatasetResultV1.pack(builder, _o.asSxbOp158RecordMarketDatasetResultV1());
+      case OperationResultHigh.SxbOp159ReadCompanyObservationContextResultV1: return sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1.pack(builder, _o.asSxbOp159ReadCompanyObservationContextResultV1());
+      case OperationResultHigh.SxbOp160ReadMarketDayOpenCarryResultV1: return sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1.pack(builder, _o.asSxbOp160ReadMarketDayOpenCarryResultV1());
       default: return 0;
     }
   }

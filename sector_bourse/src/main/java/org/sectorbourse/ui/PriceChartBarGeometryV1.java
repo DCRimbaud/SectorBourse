@@ -3,7 +3,7 @@
  * 输入输出：画布宽度、可见点数、样本索引产生确定像素几何；不读取市场值或绘制状态。
  * 边界：只服务按样本等距排列的日 K/周 K 视图，不负责价格轴、时间轴或鼠标业务解释。
  * 失败语义：非有限或非正画布、非正点数、越界索引直接拒绝，避免中心线与实体静默错位。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-27。
  */
 package org.sectorbourse.ui;
 
@@ -12,12 +12,15 @@ public final class PriceChartBarGeometryV1 {
   /** 单根蜡烛中心距上限；真实历史不足一屏时维持稳定的最小阅读密度。 */
   public static final float MAX_BAR_SPACING = 40f;
 
-  /** 实体相对中心距的占宽；保留清晰间隔，同时避免日 K 退化为稀疏细框。 */
-  public static final float CANDLE_BODY_FILL_RATIO = 0.64f;
+  /** 实体占中心距的比例；贴近真实 K 线相邻实体几乎相接的密度，同时保留细暗缝。 */
+  public static final float CANDLE_BODY_FILL_RATIO = 0.76f;
 
-  public static final float VOLUME_BAR_FILL_RATIO = 0.54f;
-  public static final float MAX_CANDLE_BODY_WIDTH = 18f;
-  public static final float MAX_VOLUME_BAR_WIDTH = 16f;
+  /** 成交量柱略窄于蜡烛实体，保持与 K 线的从属关系。 */
+  public static final float VOLUME_BAR_FILL_RATIO = 0.64f;
+
+  // 最大宽度必须由最大中心距按同一比例推导，禁止另设更小的绝对像素上限。
+  public static final float MAX_CANDLE_BODY_WIDTH = MAX_BAR_SPACING * CANDLE_BODY_FILL_RATIO;
+  public static final float MAX_VOLUME_BAR_WIDTH = MAX_BAR_SPACING * VOLUME_BAR_FILL_RATIO;
   public static final float MIN_CANDLE_BODY_WIDTH = 2f;
   public static final float MIN_VOLUME_BAR_WIDTH = 1f;
 

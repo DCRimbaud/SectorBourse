@@ -27,6 +27,7 @@ import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
@@ -130,7 +131,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
    * @return 可直接放入 ABI117 请求的严格原始观察
    */
   public RawDayOpenPlanV1 observeRawNextDay(
-      long currentDayId, Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
+      long currentDayId, Map<String, MarketDayOpenCarryV1> currentMarkets) {
     Objects.requireNonNull(currentMarkets, "currentMarkets");
     if (currentDayId < 0L) {
       throw new IllegalArgumentException("currentDayId must be non-negative");
@@ -163,14 +164,14 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     return observeRawDay(
         dayId,
         instrumentIds,
-        java.util.Collections.<String, FillStagedCommitMarketStateV1>emptyMap(),
+        java.util.Collections.<String, MarketDayOpenCarryV1>emptyMap(),
         selections);
   }
 
   private RawDayOpenPlanV1 observeRawDay(
       long targetDay,
       List<String> instrumentIds,
-      Map<String, FillStagedCommitMarketStateV1> currentMarkets,
+      Map<String, MarketDayOpenCarryV1> currentMarkets,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
     DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
     List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
@@ -179,7 +180,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         new LinkedHashMap<String, ParticipantMarketContextV1>();
     for (String instrumentId : instrumentIds) {
       NpcEquityBootstrapPlanV1.SelectionV1 selection = inputs.selections.get(instrumentId);
-      FillStagedCommitMarketStateV1 current = currentMarkets.get(instrumentId);
+      MarketDayOpenCarryV1 current = currentMarkets.get(instrumentId);
       if (selection == null && current == null) {
         throw new IllegalArgumentException(
             "day-open economy no longer contains instrument " + instrumentId);
@@ -330,7 +331,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
 
   private Optional<ParticipantMarketBootstrapServiceV1.ResultV1> participantFor(
       NpcEquityBootstrapPlanV1.SelectionV1 selection,
-      FillStagedCommitMarketStateV1 current,
+      MarketDayOpenCarryV1 current,
       long dayId,
       PublicMarketSignalBatchV1 signalBatch) {
     if (selection == null) {
@@ -346,7 +347,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     String previousSnapshotHash =
         current == null
             ? org.sectorbourse.contracts.market.MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH
-            : current.snapshot().snapshotHash();
+            : current.snapshotHash();
     long seed = Long.parseUnsignedLong(selection.valuationEvidenceHash().substring(0, 16), 16);
     return Optional.of(
         participantBootstrapService.create(
@@ -358,9 +359,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
             baseLiquidity.baseVolumeUnits(),
             selection.companyEvidenceHash(),
             selection.valuationEvidenceHash(),
-            current == null
-                ? Optional.<String>empty()
-                : Optional.of(current.snapshot().snapshotHash()),
+            current == null ? Optional.<String>empty() : Optional.of(current.snapshotHash()),
             previousSnapshotHash,
             effectiveSignals,
             current == null

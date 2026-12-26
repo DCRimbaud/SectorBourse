@@ -25,6 +25,7 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
@@ -1087,6 +1088,11 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
   @Override
   public Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
     return readHostSnapshot(accountId).industryDisruptionLedger();
+  }
+
+  /** 读取下一市场日原始开盘观察的最小 lane carry，不构造完整宿主快照。 */
+  public Map<String, MarketDayOpenCarryV1> marketDayOpenCarry() {
+    return client.readMarketDayOpenCarry();
   }
 
   /** 返回当前已提交市场 owner 的每交易日 tick 数。 */

@@ -13,7 +13,7 @@ import java.util.Optional;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -63,14 +63,10 @@ public final class StarsectorCompanyLifecycleObserver {
   public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepareObservation(
       RustTradingAuthorityV1 authority, long gameDay) {
     Objects.requireNonNull(authority, "authority");
-    CompanyLifecycleSnapshotV1 snapshot =
-        authority
-            .companyLifecycleAuthority()
-            .readSnapshot()
-            .orElse(CompanyLifecycleSnapshotV1.empty());
-    Optional<IndustryDisruptionLedgerSnapshotV1> ledger =
-        authority.tradingSession().industryDisruptionLedger();
-    List<CompanyLifecycleStateV1> states = snapshot.states();
+    CompanyDailyObservationContextV1 context =
+        authority.companyLifecycleAuthority().readDailyObservationContext();
+    List<CompanyLifecycleStateV1> states = context.states();
+    Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     StarsectorEconomyObserver.CaptureV1 capture = economyObserver.capture(sector);
     return observationProjection.project(
         capture, states, companyCatalog, projectionPolicy, gameDay, ledger);

@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 158;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 160;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 159] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 161] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1264,6 +1264,8 @@ pub mod sxb {
             LiveOperation::PROJECT_CONTRACT_CLOSURE,
             LiveOperation::NORMALIZE_MERGED_SETTINGS_JSON,
             LiveOperation::RECORD_MARKET_DATASET,
+            LiveOperation::READ_COMPANY_OBSERVATION_CONTEXT,
+            LiveOperation::READ_MARKET_DAY_OPEN_CARRY,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1431,9 +1433,11 @@ pub mod sxb {
             pub const PROJECT_CONTRACT_CLOSURE: Self = Self(156);
             pub const NORMALIZE_MERGED_SETTINGS_JSON: Self = Self(157);
             pub const RECORD_MARKET_DATASET: Self = Self(158);
+            pub const READ_COMPANY_OBSERVATION_CONTEXT: Self = Self(159);
+            pub const READ_MARKET_DAY_OPEN_CARRY: Self = Self(160);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 158;
+            pub const ENUM_MAX: u16 = 160;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1594,6 +1598,8 @@ pub mod sxb {
                 Self::PROJECT_CONTRACT_CLOSURE,
                 Self::NORMALIZE_MERGED_SETTINGS_JSON,
                 Self::RECORD_MARKET_DATASET,
+                Self::READ_COMPANY_OBSERVATION_CONTEXT,
+                Self::READ_MARKET_DAY_OPEN_CARRY,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1758,6 +1764,8 @@ pub mod sxb {
                     Self::PROJECT_CONTRACT_CLOSURE => Some("PROJECT_CONTRACT_CLOSURE"),
                     Self::NORMALIZE_MERGED_SETTINGS_JSON => Some("NORMALIZE_MERGED_SETTINGS_JSON"),
                     Self::RECORD_MARKET_DATASET => Some("RECORD_MARKET_DATASET"),
+                    Self::READ_COMPANY_OBSERVATION_CONTEXT => Some("READ_COMPANY_OBSERVATION_CONTEXT"),
+                    Self::READ_MARKET_DAY_OPEN_CARRY => Some("READ_MARKET_DAY_OPEN_CARRY"),
                     _ => None,
                 }
             }
@@ -10043,11 +10051,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 49;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 51;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 50] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 52] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -10098,6 +10106,8 @@ pub mod sxb {
             OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1,
             OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
             OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1,
+            OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1,
+            OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -10156,9 +10166,11 @@ pub mod sxb {
             pub const SxbOp156ProjectContractClosureRequestV1: Self = Self(47);
             pub const SxbOp157NormalizeMergedSettingsJsonRequestV1: Self = Self(48);
             pub const SxbOp158RecordMarketDatasetRequestV1: Self = Self(49);
+            pub const SxbOp159ReadCompanyObservationContextRequestV1: Self = Self(50);
+            pub const SxbOp160ReadMarketDayOpenCarryRequestV1: Self = Self(51);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 49;
+            pub const ENUM_MAX: u8 = 51;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -10210,6 +10222,8 @@ pub mod sxb {
                 Self::SxbOp156ProjectContractClosureRequestV1,
                 Self::SxbOp157NormalizeMergedSettingsJsonRequestV1,
                 Self::SxbOp158RecordMarketDatasetRequestV1,
+                Self::SxbOp159ReadCompanyObservationContextRequestV1,
+                Self::SxbOp160ReadMarketDayOpenCarryRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -10265,6 +10279,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureRequestV1 => Some("SxbOp156ProjectContractClosureRequestV1"),
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1 => Some("SxbOp157NormalizeMergedSettingsJsonRequestV1"),
                     Self::SxbOp158RecordMarketDatasetRequestV1 => Some("SxbOp158RecordMarketDatasetRequestV1"),
+                    Self::SxbOp159ReadCompanyObservationContextRequestV1 => Some("SxbOp159ReadCompanyObservationContextRequestV1"),
+                    Self::SxbOp160ReadMarketDayOpenCarryRequestV1 => Some("SxbOp160ReadMarketDayOpenCarryRequestV1"),
                     _ => None,
                 }
             }
@@ -10382,6 +10398,8 @@ pub mod sxb {
             SxbOp156ProjectContractClosureRequestV1(alloc::boxed::Box<SxbOp156ProjectContractClosureRequestV1T>),
             SxbOp157NormalizeMergedSettingsJsonRequestV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonRequestV1T>),
             SxbOp158RecordMarketDatasetRequestV1(alloc::boxed::Box<SxbOp158RecordMarketDatasetRequestV1T>),
+            SxbOp159ReadCompanyObservationContextRequestV1(alloc::boxed::Box<SxbOp159ReadCompanyObservationContextRequestV1T>),
+            SxbOp160ReadMarketDayOpenCarryRequestV1(alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10443,6 +10461,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureRequestV1(_) => OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1,
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(_) => OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1,
                     Self::SxbOp158RecordMarketDatasetRequestV1(_) => OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1,
+                    Self::SxbOp159ReadCompanyObservationContextRequestV1(_) => OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1,
+                    Self::SxbOp160ReadMarketDayOpenCarryRequestV1(_) => OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1,
                 }
             }
 
@@ -10498,6 +10518,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp157NormalizeMergedSettingsJsonRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp158RecordMarketDatasetRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp159ReadCompanyObservationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp160ReadMarketDayOpenCarryRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11675,6 +11697,54 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp158RecordMarketDatasetRequestV1T.
             pub fn as_sxb_op_158_record_market_dataset_request_v1_mut(&mut self) -> Option<&mut SxbOp158RecordMarketDatasetRequestV1T> {
                 if let Self::SxbOp158RecordMarketDatasetRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp159ReadCompanyObservationContextRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_159_read_company_observation_context_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp159ReadCompanyObservationContextRequestV1T>> {
+                if let Self::SxbOp159ReadCompanyObservationContextRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp159ReadCompanyObservationContextRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp159ReadCompanyObservationContextRequestV1T.
+            pub fn as_sxb_op_159_read_company_observation_context_request_v1(&self) -> Option<&SxbOp159ReadCompanyObservationContextRequestV1T> {
+                if let Self::SxbOp159ReadCompanyObservationContextRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp159ReadCompanyObservationContextRequestV1T.
+            pub fn as_sxb_op_159_read_company_observation_context_request_v1_mut(&mut self) -> Option<&mut SxbOp159ReadCompanyObservationContextRequestV1T> {
+                if let Self::SxbOp159ReadCompanyObservationContextRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp160ReadMarketDayOpenCarryRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_160_read_market_day_open_carry_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryRequestV1T>> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp160ReadMarketDayOpenCarryRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp160ReadMarketDayOpenCarryRequestV1T.
+            pub fn as_sxb_op_160_read_market_day_open_carry_request_v1(&self) -> Option<&SxbOp160ReadMarketDayOpenCarryRequestV1T> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp160ReadMarketDayOpenCarryRequestV1T.
+            pub fn as_sxb_op_160_read_market_day_open_carry_request_v1_mut(&mut self) -> Option<&mut SxbOp160ReadMarketDayOpenCarryRequestV1T> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -15214,11 +15284,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 49;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 51;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 50] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 52] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -15269,6 +15339,8 @@ pub mod sxb {
             OperationResultHigh::SxbOp156ProjectContractClosureResultV1,
             OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
             OperationResultHigh::SxbOp158RecordMarketDatasetResultV1,
+            OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1,
+            OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -15327,9 +15399,11 @@ pub mod sxb {
             pub const SxbOp156ProjectContractClosureResultV1: Self = Self(47);
             pub const SxbOp157NormalizeMergedSettingsJsonResultV1: Self = Self(48);
             pub const SxbOp158RecordMarketDatasetResultV1: Self = Self(49);
+            pub const SxbOp159ReadCompanyObservationContextResultV1: Self = Self(50);
+            pub const SxbOp160ReadMarketDayOpenCarryResultV1: Self = Self(51);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 49;
+            pub const ENUM_MAX: u8 = 51;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -15381,6 +15455,8 @@ pub mod sxb {
                 Self::SxbOp156ProjectContractClosureResultV1,
                 Self::SxbOp157NormalizeMergedSettingsJsonResultV1,
                 Self::SxbOp158RecordMarketDatasetResultV1,
+                Self::SxbOp159ReadCompanyObservationContextResultV1,
+                Self::SxbOp160ReadMarketDayOpenCarryResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -15436,6 +15512,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureResultV1 => Some("SxbOp156ProjectContractClosureResultV1"),
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1 => Some("SxbOp157NormalizeMergedSettingsJsonResultV1"),
                     Self::SxbOp158RecordMarketDatasetResultV1 => Some("SxbOp158RecordMarketDatasetResultV1"),
+                    Self::SxbOp159ReadCompanyObservationContextResultV1 => Some("SxbOp159ReadCompanyObservationContextResultV1"),
+                    Self::SxbOp160ReadMarketDayOpenCarryResultV1 => Some("SxbOp160ReadMarketDayOpenCarryResultV1"),
                     _ => None,
                 }
             }
@@ -15553,6 +15631,8 @@ pub mod sxb {
             SxbOp156ProjectContractClosureResultV1(alloc::boxed::Box<SxbOp156ProjectContractClosureResultV1T>),
             SxbOp157NormalizeMergedSettingsJsonResultV1(alloc::boxed::Box<SxbOp157NormalizeMergedSettingsJsonResultV1T>),
             SxbOp158RecordMarketDatasetResultV1(alloc::boxed::Box<SxbOp158RecordMarketDatasetResultV1T>),
+            SxbOp159ReadCompanyObservationContextResultV1(alloc::boxed::Box<SxbOp159ReadCompanyObservationContextResultV1T>),
+            SxbOp160ReadMarketDayOpenCarryResultV1(alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15614,6 +15694,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureResultV1(_) => OperationResultHigh::SxbOp156ProjectContractClosureResultV1,
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1(_) => OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1,
                     Self::SxbOp158RecordMarketDatasetResultV1(_) => OperationResultHigh::SxbOp158RecordMarketDatasetResultV1,
+                    Self::SxbOp159ReadCompanyObservationContextResultV1(_) => OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1,
+                    Self::SxbOp160ReadMarketDayOpenCarryResultV1(_) => OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1,
                 }
             }
 
@@ -15669,6 +15751,8 @@ pub mod sxb {
                     Self::SxbOp156ProjectContractClosureResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp157NormalizeMergedSettingsJsonResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp158RecordMarketDatasetResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp159ReadCompanyObservationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp160ReadMarketDayOpenCarryResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -16846,6 +16930,54 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp158RecordMarketDatasetResultV1T.
             pub fn as_sxb_op_158_record_market_dataset_result_v1_mut(&mut self) -> Option<&mut SxbOp158RecordMarketDatasetResultV1T> {
                 if let Self::SxbOp158RecordMarketDatasetResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp159ReadCompanyObservationContextResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_159_read_company_observation_context_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp159ReadCompanyObservationContextResultV1T>> {
+                if let Self::SxbOp159ReadCompanyObservationContextResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp159ReadCompanyObservationContextResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp159ReadCompanyObservationContextResultV1T.
+            pub fn as_sxb_op_159_read_company_observation_context_result_v1(&self) -> Option<&SxbOp159ReadCompanyObservationContextResultV1T> {
+                if let Self::SxbOp159ReadCompanyObservationContextResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp159ReadCompanyObservationContextResultV1T.
+            pub fn as_sxb_op_159_read_company_observation_context_result_v1_mut(&mut self) -> Option<&mut SxbOp159ReadCompanyObservationContextResultV1T> {
+                if let Self::SxbOp159ReadCompanyObservationContextResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp160ReadMarketDayOpenCarryResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_160_read_market_day_open_carry_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryResultV1T>> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp160ReadMarketDayOpenCarryResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp160ReadMarketDayOpenCarryResultV1T.
+            pub fn as_sxb_op_160_read_market_day_open_carry_result_v1(&self) -> Option<&SxbOp160ReadMarketDayOpenCarryResultV1T> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp160ReadMarketDayOpenCarryResultV1T.
+            pub fn as_sxb_op_160_read_market_day_open_carry_result_v1_mut(&mut self) -> Option<&mut SxbOp160ReadMarketDayOpenCarryResultV1T> {
+                if let Self::SxbOp160ReadMarketDayOpenCarryResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -392373,6 +392505,843 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbOp159ReadCompanyObservationContextRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp159ReadCompanyObservationContextRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp159ReadCompanyObservationContextRequestV1<'a> {
+            type Inner = SxbOp159ReadCompanyObservationContextRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp159ReadCompanyObservationContextRequestV1<'a> {
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp159ReadCompanyObservationContextRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp159ReadCompanyObservationContextRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextRequestV1<'bldr>> {
+                let mut builder = SxbOp159ReadCompanyObservationContextRequestV1Builder::new(_fbb);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp159ReadCompanyObservationContextRequestV1T {
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                SxbOp159ReadCompanyObservationContextRequestV1T {
+                    expected_generation,
+                    expected_sequence,
+                }
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp159ReadCompanyObservationContextRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp159ReadCompanyObservationContextRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp159ReadCompanyObservationContextRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp159ReadCompanyObservationContextRequestV1Args<'a> {
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+        }
+
+        impl<'a> Default for SxbOp159ReadCompanyObservationContextRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp159ReadCompanyObservationContextRequestV1Args {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp159ReadCompanyObservationContextRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp159ReadCompanyObservationContextRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp159ReadCompanyObservationContextRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp159ReadCompanyObservationContextRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp159ReadCompanyObservationContextRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp159ReadCompanyObservationContextRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp159ReadCompanyObservationContextRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp159ReadCompanyObservationContextRequestV1");
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp159ReadCompanyObservationContextRequestV1T {
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+        }
+
+        impl Default for SxbOp159ReadCompanyObservationContextRequestV1T {
+            fn default() -> Self {
+                Self {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                }
+            }
+        }
+
+        impl SxbOp159ReadCompanyObservationContextRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextRequestV1<'b>> {
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                SxbOp159ReadCompanyObservationContextRequestV1::create(_fbb, &SxbOp159ReadCompanyObservationContextRequestV1Args{
+                    expected_generation,
+                    expected_sequence,
+                })
+            }
+        }
+
+        pub enum SxbOp159ReadCompanyObservationContextResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp159ReadCompanyObservationContextResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp159ReadCompanyObservationContextResultV1<'a> {
+            type Inner = SxbOp159ReadCompanyObservationContextResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp159ReadCompanyObservationContextResultV1<'a> {
+            pub const VT_STATES: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INDUSTRY_DISRUPTION: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp159ReadCompanyObservationContextResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp159ReadCompanyObservationContextResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextResultV1<'bldr>> {
+                let mut builder = SxbOp159ReadCompanyObservationContextResultV1Builder::new(_fbb);
+                if let Some(x) = args.industry_disruption { builder.add_industry_disruption(x); }
+                if let Some(x) = args.states { builder.add_states(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp159ReadCompanyObservationContextResultV1T {
+                let states = self.states().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let industry_disruption = self.industry_disruption().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                SxbOp159ReadCompanyObservationContextResultV1T {
+                    states,
+                    industry_disruption,
+                }
+            }
+
+            #[inline]
+            pub fn states(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1>>>>(SxbOp159ReadCompanyObservationContextResultV1::VT_STATES, None)}
+            }
+
+            #[inline]
+            pub fn industry_disruption(&self) -> Option<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1>>(SxbOp159ReadCompanyObservationContextResultV1::VT_INDUSTRY_DISRUPTION, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp159ReadCompanyObservationContextResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1>>>>("states", Self::VT_STATES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1>>("industry_disruption", Self::VT_INDUSTRY_DISRUPTION, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp159ReadCompanyObservationContextResultV1Args<'a> {
+            pub states: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1<'a>>>>>,
+            pub industry_disruption: Option<::flatbuffers::WIPOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1<'a>>>,
+        }
+
+        impl<'a> Default for SxbOp159ReadCompanyObservationContextResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp159ReadCompanyObservationContextResultV1Args {
+                    states: None,
+                    industry_disruption: None,
+                }
+            }
+        }
+
+        pub struct SxbOp159ReadCompanyObservationContextResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp159ReadCompanyObservationContextResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_states(&mut self, states: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp159ReadCompanyObservationContextResultV1::VT_STATES, states);
+            }
+
+            #[inline]
+            pub fn add_industry_disruption(&mut self, industry_disruption: ::flatbuffers::WIPOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1>>(SxbOp159ReadCompanyObservationContextResultV1::VT_INDUSTRY_DISRUPTION, industry_disruption);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp159ReadCompanyObservationContextResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp159ReadCompanyObservationContextResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp159ReadCompanyObservationContextResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp159ReadCompanyObservationContextResultV1");
+                ds.field("states", &self.states());
+                ds.field("industry_disruption", &self.industry_disruption());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp159ReadCompanyObservationContextResultV1T {
+            pub states: Option<alloc::vec::Vec<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1T>>,
+            pub industry_disruption: Option<alloc::boxed::Box<SxbHostSnapshotHostIndustryDisruptionLedgerViewV1T>>,
+        }
+
+        impl Default for SxbOp159ReadCompanyObservationContextResultV1T {
+            fn default() -> Self {
+                Self {
+                    states: None,
+                    industry_disruption: None,
+                }
+            }
+        }
+
+        impl SxbOp159ReadCompanyObservationContextResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp159ReadCompanyObservationContextResultV1<'b>> {
+                let states = self.states.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let industry_disruption = self.industry_disruption.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                SxbOp159ReadCompanyObservationContextResultV1::create(_fbb, &SxbOp159ReadCompanyObservationContextResultV1Args{
+                    states,
+                    industry_disruption,
+                })
+            }
+        }
+
+        pub enum SxbOp160ReadMarketDayOpenCarryRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp160ReadMarketDayOpenCarryRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp160ReadMarketDayOpenCarryRequestV1<'a> {
+            type Inner = SxbOp160ReadMarketDayOpenCarryRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp160ReadMarketDayOpenCarryRequestV1<'a> {
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp160ReadMarketDayOpenCarryRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp160ReadMarketDayOpenCarryRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryRequestV1<'bldr>> {
+                let mut builder = SxbOp160ReadMarketDayOpenCarryRequestV1Builder::new(_fbb);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp160ReadMarketDayOpenCarryRequestV1T {
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                SxbOp160ReadMarketDayOpenCarryRequestV1T {
+                    expected_generation,
+                    expected_sequence,
+                }
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp160ReadMarketDayOpenCarryRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp160ReadMarketDayOpenCarryRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp160ReadMarketDayOpenCarryRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp160ReadMarketDayOpenCarryRequestV1Args<'a> {
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+        }
+
+        impl<'a> Default for SxbOp160ReadMarketDayOpenCarryRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp160ReadMarketDayOpenCarryRequestV1Args {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp160ReadMarketDayOpenCarryRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp160ReadMarketDayOpenCarryRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp160ReadMarketDayOpenCarryRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp160ReadMarketDayOpenCarryRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp160ReadMarketDayOpenCarryRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp160ReadMarketDayOpenCarryRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp160ReadMarketDayOpenCarryRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp160ReadMarketDayOpenCarryRequestV1");
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp160ReadMarketDayOpenCarryRequestV1T {
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+        }
+
+        impl Default for SxbOp160ReadMarketDayOpenCarryRequestV1T {
+            fn default() -> Self {
+                Self {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                }
+            }
+        }
+
+        impl SxbOp160ReadMarketDayOpenCarryRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryRequestV1<'b>> {
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                SxbOp160ReadMarketDayOpenCarryRequestV1::create(_fbb, &SxbOp160ReadMarketDayOpenCarryRequestV1Args{
+                    expected_generation,
+                    expected_sequence,
+                })
+            }
+        }
+
+        pub enum SxbHostSnapshotMarketDayOpenCarryViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbHostSnapshotMarketDayOpenCarryViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbHostSnapshotMarketDayOpenCarryViewV1<'a> {
+            type Inner = SxbHostSnapshotMarketDayOpenCarryViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbHostSnapshotMarketDayOpenCarryViewV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_SNAPSHOT_HASH: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PARTICIPANT_CONTEXT: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbHostSnapshotMarketDayOpenCarryViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbHostSnapshotMarketDayOpenCarryViewV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'bldr>> {
+                let mut builder = SxbHostSnapshotMarketDayOpenCarryViewV1Builder::new(_fbb);
+                if let Some(x) = args.participant_context { builder.add_participant_context(x); }
+                if let Some(x) = args.snapshot_hash { builder.add_snapshot_hash(x); }
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbHostSnapshotMarketDayOpenCarryViewV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let snapshot_hash = self.snapshot_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let participant_context = self.participant_context().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                SxbHostSnapshotMarketDayOpenCarryViewV1T {
+                    instrument_id,
+                    snapshot_hash,
+                    participant_context,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn snapshot_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_SNAPSHOT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn participant_context(&self) -> Option<SxbParticipantMarketContextViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_PARTICIPANT_CONTEXT, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbHostSnapshotMarketDayOpenCarryViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("snapshot_hash", Self::VT_SNAPSHOT_HASH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbParticipantMarketContextViewV1>>("participant_context", Self::VT_PARTICIPANT_CONTEXT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbHostSnapshotMarketDayOpenCarryViewV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub snapshot_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub participant_context: Option<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'a>>>,
+        }
+
+        impl<'a> Default for SxbHostSnapshotMarketDayOpenCarryViewV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbHostSnapshotMarketDayOpenCarryViewV1Args {
+                    instrument_id: None,
+                    snapshot_hash: None,
+                    participant_context: None,
+                }
+            }
+        }
+
+        pub struct SxbHostSnapshotMarketDayOpenCarryViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbHostSnapshotMarketDayOpenCarryViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_snapshot_hash(&mut self, snapshot_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_SNAPSHOT_HASH, snapshot_hash);
+            }
+
+            #[inline]
+            pub fn add_participant_context(&mut self, participant_context: ::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbParticipantMarketContextViewV1>>(SxbHostSnapshotMarketDayOpenCarryViewV1::VT_PARTICIPANT_CONTEXT, participant_context);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotMarketDayOpenCarryViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbHostSnapshotMarketDayOpenCarryViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbHostSnapshotMarketDayOpenCarryViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbHostSnapshotMarketDayOpenCarryViewV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("snapshot_hash", &self.snapshot_hash());
+                ds.field("participant_context", &self.participant_context());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbHostSnapshotMarketDayOpenCarryViewV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub snapshot_hash: Option<alloc::string::String>,
+            pub participant_context: Option<alloc::boxed::Box<SxbParticipantMarketContextViewV1T>>,
+        }
+
+        impl Default for SxbHostSnapshotMarketDayOpenCarryViewV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    snapshot_hash: None,
+                    participant_context: None,
+                }
+            }
+        }
+
+        impl SxbHostSnapshotMarketDayOpenCarryViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let snapshot_hash = self.snapshot_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let participant_context = self.participant_context.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                SxbHostSnapshotMarketDayOpenCarryViewV1::create(_fbb, &SxbHostSnapshotMarketDayOpenCarryViewV1Args{
+                    instrument_id,
+                    snapshot_hash,
+                    participant_context,
+                })
+            }
+        }
+
+        pub enum SxbOp160ReadMarketDayOpenCarryResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp160ReadMarketDayOpenCarryResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp160ReadMarketDayOpenCarryResultV1<'a> {
+            type Inner = SxbOp160ReadMarketDayOpenCarryResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp160ReadMarketDayOpenCarryResultV1<'a> {
+            pub const VT_LANES: ::flatbuffers::VOffsetT = 4;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp160ReadMarketDayOpenCarryResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp160ReadMarketDayOpenCarryResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryResultV1<'bldr>> {
+                let mut builder = SxbOp160ReadMarketDayOpenCarryResultV1Builder::new(_fbb);
+                if let Some(x) = args.lanes { builder.add_lanes(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp160ReadMarketDayOpenCarryResultV1T {
+                let lanes = self.lanes().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp160ReadMarketDayOpenCarryResultV1T {
+                    lanes,
+                }
+            }
+
+            #[inline]
+            pub fn lanes(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotMarketDayOpenCarryViewV1>>>>(SxbOp160ReadMarketDayOpenCarryResultV1::VT_LANES, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp160ReadMarketDayOpenCarryResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotMarketDayOpenCarryViewV1>>>>("lanes", Self::VT_LANES, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp160ReadMarketDayOpenCarryResultV1Args<'a> {
+            pub lanes: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp160ReadMarketDayOpenCarryResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp160ReadMarketDayOpenCarryResultV1Args {
+                    lanes: None,
+                }
+            }
+        }
+
+        pub struct SxbOp160ReadMarketDayOpenCarryResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp160ReadMarketDayOpenCarryResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_lanes(&mut self, lanes: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbHostSnapshotMarketDayOpenCarryViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp160ReadMarketDayOpenCarryResultV1::VT_LANES, lanes);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp160ReadMarketDayOpenCarryResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp160ReadMarketDayOpenCarryResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp160ReadMarketDayOpenCarryResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp160ReadMarketDayOpenCarryResultV1");
+                ds.field("lanes", &self.lanes());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp160ReadMarketDayOpenCarryResultV1T {
+            pub lanes: Option<alloc::vec::Vec<SxbHostSnapshotMarketDayOpenCarryViewV1T>>,
+        }
+
+        impl Default for SxbOp160ReadMarketDayOpenCarryResultV1T {
+            fn default() -> Self {
+                Self {
+                    lanes: None,
+                }
+            }
+        }
+
+        impl SxbOp160ReadMarketDayOpenCarryResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp160ReadMarketDayOpenCarryResultV1<'b>> {
+                let lanes = self.lanes.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp160ReadMarketDayOpenCarryResultV1::create(_fbb, &SxbOp160ReadMarketDayOpenCarryResultV1Args{
+                    lanes,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -394042,6 +395011,16 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 => OperationRequestHighT::SxbOp158RecordMarketDatasetRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_158_record_market_dataset_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1 => OperationRequestHighT::SxbOp159ReadCompanyObservationContextRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_159_read_company_observation_context_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1 => OperationRequestHighT::SxbOp160ReadMarketDayOpenCarryRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_160_read_market_day_open_carry_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -396504,6 +397483,36 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_159_read_company_observation_context_request_v1(&self) -> Option<SxbOp159ReadCompanyObservationContextRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp159ReadCompanyObservationContextRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_160_read_market_day_open_carry_request_v1(&self) -> Option<SxbOp160ReadMarketDayOpenCarryRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp160ReadMarketDayOpenCarryRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -396682,6 +397691,8 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156ProjectContractClosureRequestV1>>("OperationRequestHigh::SxbOp156ProjectContractClosureRequestV1", pos),
                             OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonRequestV1>>("OperationRequestHigh::SxbOp157NormalizeMergedSettingsJsonRequestV1", pos),
                             OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp158RecordMarketDatasetRequestV1>>("OperationRequestHigh::SxbOp158RecordMarketDatasetRequestV1", pos),
+                            OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp159ReadCompanyObservationContextRequestV1>>("OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1", pos),
+                            OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp160ReadMarketDayOpenCarryRequestV1>>("OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -397908,6 +398919,20 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_159_read_company_observation_context_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_160_read_market_day_open_carry_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -398843,6 +399868,16 @@ pub mod sxb {
                     OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_158_record_market_dataset_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp158RecordMarketDatasetResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1 => OperationResultHighT::SxbOp159ReadCompanyObservationContextResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_159_read_company_observation_context_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1 => OperationResultHighT::SxbOp160ReadMarketDayOpenCarryResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_160_read_market_day_open_carry_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -401365,6 +402400,36 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_159_read_company_observation_context_result_v1(&self) -> Option<SxbOp159ReadCompanyObservationContextResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp159ReadCompanyObservationContextResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_160_read_market_day_open_carry_result_v1(&self) -> Option<SxbOp160ReadMarketDayOpenCarryResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp160ReadMarketDayOpenCarryResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -401547,6 +402612,8 @@ pub mod sxb {
                             OperationResultHigh::SxbOp156ProjectContractClosureResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp156ProjectContractClosureResultV1>>("OperationResultHigh::SxbOp156ProjectContractClosureResultV1", pos),
                             OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp157NormalizeMergedSettingsJsonResultV1>>("OperationResultHigh::SxbOp157NormalizeMergedSettingsJsonResultV1", pos),
                             OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp158RecordMarketDatasetResultV1>>("OperationResultHigh::SxbOp158RecordMarketDatasetResultV1", pos),
+                            OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp159ReadCompanyObservationContextResultV1>>("OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1", pos),
+                            OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp160ReadMarketDayOpenCarryResultV1>>("OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -402816,6 +403883,20 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp158RecordMarketDatasetResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_158_record_market_dataset_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_159_read_company_observation_context_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_160_read_market_day_open_carry_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

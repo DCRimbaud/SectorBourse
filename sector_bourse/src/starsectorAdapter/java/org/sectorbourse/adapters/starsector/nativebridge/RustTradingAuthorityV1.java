@@ -16,8 +16,8 @@ import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
@@ -475,8 +475,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     if (targetDay != Math.addExact(currentDay, 1L)) {
       throw new IllegalStateException("raw day-open planning supports exactly the next market day");
     }
-    Map<String, FillStagedCommitMarketStateV1> carry =
-        tradingSession.readSnapshot(accountId).markets();
+    Map<String, MarketDayOpenCarryV1> carry = tradingSession.marketDayOpenCarry();
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
         ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
     if (planned.dayId() != targetDay

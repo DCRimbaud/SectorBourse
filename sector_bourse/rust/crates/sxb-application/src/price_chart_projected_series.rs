@@ -12,7 +12,7 @@
 //! 失败语义：
 //!   非法样本、非法极值、乱序输入与非正输出上限返回稳定错误，调用方不得发布部分结果。
 //!
-//! 最近修改：2026-12-23
+//! 最近修改：2026-12-27
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::HashMap;
@@ -217,13 +217,10 @@ pub fn project_price_chart_series(
                 ));
             }
             first = Some(sample);
-            open = if period == PriceChartPeriodV1::Tick {
-                previous.map_or(sample.price_raw, |prior| prior.price_raw)
-            } else {
-                sample
-                    .session_open_raw
-                    .unwrap_or_else(|| previous.map_or(sample.price_raw, |prior| prior.price_raw))
-            };
+            // 周期实体必须以上一已提交价作为开盘，保证上一根收盘与下一根开盘共享同一价格水平。
+            // session_open_raw 已包含开日波形与参与者偏移，只用于校验和影线极值，不能替换周期开盘，
+            // 否则相邻蜡烛实体会在纵轴上完全错开。
+            open = previous.map_or(sample.price_raw, |prior| prior.price_raw);
             high = open.max(sample.price_raw);
             low = open.min(sample.price_raw);
             previous_bucket = bucket;
@@ -321,20 +318,33 @@ mod tests {
     }
 
     #[test]
-    fn session_open_drives_non_tick_bucket_open() {
-        let samples = [Some(PriceChartSampleV1 {
-            day_id: 3,
-            tick: 0,
-            price_raw: 101,
-            market_activity_volume_units: 10,
-            session_open_raw: Some(95),
-        })];
+    fn previous_close_anchors_non_tick_bucket_open_even_with_session_open() {
+        let samples = [
+            Some(PriceChartSampleV1 {
+                day_id: 2,
+                tick: 0,
+                price_raw: 100,
+                market_activity_volume_units: 10,
+                session_open_raw: Some(100),
+            }),
+            Some(PriceChartSampleV1 {
+                day_id: 3,
+                tick: 0,
+                price_raw: 104,
+                market_activity_volume_units: 20,
+                session_open_raw: Some(95),
+            }),
+        ];
         let days = project_price_chart_series(&samples, &[], PriceChartPeriodV1::Day, 10)
             .expect("day projection");
-        assert_eq!(days[0].open, 95);
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].open, 100);
+        assert_eq!(days[0].close, 100);
+        assert_eq!(days[1].open, 100);
+        assert_eq!(days[1].close, 104);
         let ticks = project_price_chart_series(&samples, &[], PriceChartPeriodV1::Tick, 10)
             .expect("tick projection");
-        assert_eq!(ticks[0].open, 101);
+        assert_eq!(ticks[1].open, 100);
     }
 
     fn extreme(day: i64, tick: i64, price: i64) -> Option<PriceChartExtremumV1> {

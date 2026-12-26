@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
@@ -26,6 +27,7 @@ import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
@@ -1442,6 +1444,12 @@ public final class LiveRuntimeDomainAdapterV1
     return corporateDomain.readCompanyLifecycleSnapshotTyped(expectedSequence);
   }
 
+  /** 以生成 typed ABI159 读取公司日观察所需的最小状态与停产账本。 */
+  public CompanyDailyObservationContextV1 readCompanyDailyObservationContextTyped(
+      long expectedSequence) {
+    return corporateDomain.readCompanyDailyObservationContextTyped(expectedSequence);
+  }
+
   /**
    * 对当前账户和标的执行一次全量 NPC 现金终止结算。
    *
@@ -1741,6 +1749,11 @@ public final class LiveRuntimeDomainAdapterV1
   public HostRuntimeSnapshotResultV1 readHostRuntimeSnapshot(
       String accountId, String riskPolicyId) {
     return readDomain.readHostRuntimeSnapshot(accountId, riskPolicyId);
+  }
+
+  /** 读取下一市场日原始开盘观察所需的最小 lane carry 投影。 */
+  public Map<String, MarketDayOpenCarryV1> readMarketDayOpenCarry() {
+    return readDomain.readMarketDayOpenCarry();
   }
 
   /**

@@ -70,6 +70,8 @@ public class OperationRequestHighUnion {
   public sxb.protocol.SxbOp156ProjectContractClosureRequestV1T asSxbOp156ProjectContractClosureRequestV1() { return (sxb.protocol.SxbOp156ProjectContractClosureRequestV1T) value; }
   public sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1T asSxbOp157NormalizeMergedSettingsJsonRequestV1() { return (sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1T) value; }
   public sxb.protocol.SxbOp158RecordMarketDatasetRequestV1T asSxbOp158RecordMarketDatasetRequestV1() { return (sxb.protocol.SxbOp158RecordMarketDatasetRequestV1T) value; }
+  public sxb.protocol.SxbOp159ReadCompanyObservationContextRequestV1T asSxbOp159ReadCompanyObservationContextRequestV1() { return (sxb.protocol.SxbOp159ReadCompanyObservationContextRequestV1T) value; }
+  public sxb.protocol.SxbOp160ReadMarketDayOpenCarryRequestV1T asSxbOp160ReadMarketDayOpenCarryRequestV1() { return (sxb.protocol.SxbOp160ReadMarketDayOpenCarryRequestV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationRequestHighUnion _o) {
     switch (_o.type) {
@@ -122,6 +124,8 @@ public class OperationRequestHighUnion {
       case OperationRequestHigh.SxbOp156ProjectContractClosureRequestV1: return sxb.protocol.SxbOp156ProjectContractClosureRequestV1.pack(builder, _o.asSxbOp156ProjectContractClosureRequestV1());
       case OperationRequestHigh.SxbOp157NormalizeMergedSettingsJsonRequestV1: return sxb.protocol.SxbOp157NormalizeMergedSettingsJsonRequestV1.pack(builder, _o.asSxbOp157NormalizeMergedSettingsJsonRequestV1());
       case OperationRequestHigh.SxbOp158RecordMarketDatasetRequestV1: return sxb.protocol.SxbOp158RecordMarketDatasetRequestV1.pack(builder, _o.asSxbOp158RecordMarketDatasetRequestV1());
+      case OperationRequestHigh.SxbOp159ReadCompanyObservationContextRequestV1: return sxb.protocol.SxbOp159ReadCompanyObservationContextRequestV1.pack(builder, _o.asSxbOp159ReadCompanyObservationContextRequestV1());
+      case OperationRequestHigh.SxbOp160ReadMarketDayOpenCarryRequestV1: return sxb.protocol.SxbOp160ReadMarketDayOpenCarryRequestV1.pack(builder, _o.asSxbOp160ReadMarketDayOpenCarryRequestV1());
       default: return 0;
     }
   }

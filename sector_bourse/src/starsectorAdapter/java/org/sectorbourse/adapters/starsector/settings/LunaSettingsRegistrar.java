@@ -197,14 +197,6 @@ public final class LunaSettingsRegistrar {
           false,
           diagnostics);
       api.bool(
-          "sxb_localRepair",
-          text.value("!!! Local repair", "!!! 自用修复"),
-          text.value(
-              "!!! May cause problems; not recommended. Developer-only experimental repair for local testing. Off by default.",
-              "!!! 可能有问题，不建议开启。开发者自用实验修复开关，默认关闭。"),
-          false,
-          diagnostics);
-      api.bool(
           "sxb_marketDatasetRecordingEnabled",
           text.value("Record training datasets", "记录训练数据"),
           text.value(

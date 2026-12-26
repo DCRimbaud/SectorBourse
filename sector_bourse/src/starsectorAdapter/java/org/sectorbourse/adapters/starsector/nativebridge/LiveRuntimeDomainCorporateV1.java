@@ -17,7 +17,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
@@ -1070,6 +1073,48 @@ final class LiveRuntimeDomainCorporateV1 {
     }
     return Optional.of(
         new CompanyLifecycleSnapshotResultV1(owner.observation, snapshot, stateHash));
+  }
+
+  /** 以生成 typed ABI159 读取公司日观察所需的最小状态与停产账本。 */
+  CompanyDailyObservationContextV1 readCompanyDailyObservationContextTyped(long expectedSequence) {
+    owner.requireOwnerThread();
+    owner.requireOpen();
+    requireNonNegative(expectedSequence, "expectedSequence");
+    ObservationV1 before = owner.observation;
+    sxb.protocol.SxbOp159ReadCompanyObservationContextRequestV1T request =
+        new sxb.protocol.SxbOp159ReadCompanyObservationContextRequestV1T();
+    request.setExpectedGeneration(before.generation.value());
+    request.setExpectedSequence(expectedSequence);
+    sxb.protocol.ResponseEnvelopeV1T response =
+        owner.invokeTyped(
+            sxb.protocol.LiveOperation.READ_COMPANY_OBSERVATION_CONTEXT,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "company-observation-context:" + before.generation.value() + ":" + expectedSequence);
+    owner.requireTypedReadObservation(response, before, "company observation context");
+    if (response.getStatus() != sxb.protocol.LiveStatus.AVAILABLE) {
+      throw envelopeFailure("company observation context returned an unsupported status");
+    }
+    sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp159(response);
+    sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleStateWireV1T[] sourceStates =
+        result.getStates();
+    if (sourceStates == null) {
+      throw envelopeFailure("company observation context states are missing");
+    }
+    List<CompanyLifecycleStateV1> states =
+        new ArrayList<CompanyLifecycleStateV1>(sourceStates.length);
+    for (sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleStateWireV1T source : sourceStates) {
+      if (source == null) {
+        throw envelopeFailure("company observation context contains a null state");
+      }
+      states.add(CompanyLifecycleWireCodecV1.decodeState(source, "company observation context"));
+    }
+    Optional<IndustryDisruptionLedgerSnapshotV1> ledger =
+        result.getIndustryDisruption() == null
+            ? Optional.<IndustryDisruptionLedgerSnapshotV1>empty()
+            : Optional.of(typedIndustryDisruptionLedger(result.getIndustryDisruption()));
+    return new CompanyDailyObservationContextV1(states, ledger);
   }
 
   private sxb.protocol.ResponseEnvelopeV1T invokeDividendTyped(

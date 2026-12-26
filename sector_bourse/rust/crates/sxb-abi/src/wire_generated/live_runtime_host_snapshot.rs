@@ -66,6 +66,21 @@ mod _wire_generated_bindings {
         })
     }
 
+    pub(crate) fn encode_sxb_host_snapshot_market_day_open_carry_view(
+        source: MarketDayOpenCarryView,
+    ) -> Result<wire::SxbHostSnapshotMarketDayOpenCarryViewV1T, String> {
+        let mut output = wire::SxbHostSnapshotMarketDayOpenCarryViewV1T::default();
+        let value_instrument_id = source.instrument_id.to_owned();
+        output.instrument_id = Some(value_instrument_id);
+        let value_snapshot_hash = source.snapshot_hash.to_owned();
+        output.snapshot_hash = Some(value_snapshot_hash);
+        if let Some(encoded_participant_context_value) = source.participant_context {
+            let value_participant_context = Box::new(crate::live_runtime_participant_market::encode_sxb_participant_market_context_view(encoded_participant_context_value)?);
+            output.participant_context = Some(value_participant_context);
+        }
+        Ok(output)
+    }
+
     pub(crate) fn encode_sxb_host_snapshot_host_runtime_snapshot_result(
         source: HostRuntimeSnapshotResult,
     ) -> Result<wire::SxbHostSnapshotHostRuntimeSnapshotResultV1T, String> {
@@ -814,6 +829,62 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn decode_op_159_request(
+        source: &wire::SxbOp159ReadCompanyObservationContextRequestV1T,
+    ) -> Result<ReadCompanyObservationContextRequest, String> {
+        let field_expected_generation_wire = source.expected_generation.as_ref().ok_or_else(|| "missing required field expected_generation".to_owned())?;
+        let field_expected_generation = field_expected_generation_wire.clone();
+        let field_expected_sequence = source.expected_sequence;
+        Ok(ReadCompanyObservationContextRequest {
+            expected_generation: field_expected_generation,
+            expected_sequence: field_expected_sequence,
+        })
+    }
+
+    pub(crate) fn encode_op_159_result(
+        source: ReadCompanyObservationContextResult,
+    ) -> Result<wire::SxbOp159ReadCompanyObservationContextResultV1T, String> {
+        let mut output = wire::SxbOp159ReadCompanyObservationContextResultV1T::default();
+        let mut value_states_wire = Vec::with_capacity(source.states.len());
+        for value_states_item in source.states {
+            let value_states_value = crate::live_runtime_company_lifecycle_wire::encode_sxb_company_lifecycle_wire_company_lifecycle_state_wire(value_states_item)?;
+            value_states_wire.push(value_states_value);
+        }
+        let value_states = value_states_wire;
+        output.states = Some(value_states);
+        if let Some(encoded_industry_disruption_value) = source.industry_disruption {
+            let value_industry_disruption = Box::new(encode_sxb_host_snapshot_host_industry_disruption_ledger_view(encoded_industry_disruption_value)?);
+            output.industry_disruption = Some(value_industry_disruption);
+        }
+        Ok(output)
+    }
+
+    pub(crate) fn decode_op_160_request(
+        source: &wire::SxbOp160ReadMarketDayOpenCarryRequestV1T,
+    ) -> Result<ReadMarketDayOpenCarryRequest, String> {
+        let field_expected_generation_wire = source.expected_generation.as_ref().ok_or_else(|| "missing required field expected_generation".to_owned())?;
+        let field_expected_generation = field_expected_generation_wire.clone();
+        let field_expected_sequence = source.expected_sequence;
+        Ok(ReadMarketDayOpenCarryRequest {
+            expected_generation: field_expected_generation,
+            expected_sequence: field_expected_sequence,
+        })
+    }
+
+    pub(crate) fn encode_op_160_result(
+        source: ReadMarketDayOpenCarryResult,
+    ) -> Result<wire::SxbOp160ReadMarketDayOpenCarryResultV1T, String> {
+        let mut output = wire::SxbOp160ReadMarketDayOpenCarryResultV1T::default();
+        let mut value_lanes_wire = Vec::with_capacity(source.lanes.len());
+        for value_lanes_item in source.lanes {
+            let value_lanes_value = encode_sxb_host_snapshot_market_day_open_carry_view(value_lanes_item)?;
+            value_lanes_wire.push(value_lanes_value);
+        }
+        let value_lanes = value_lanes_wire;
+        output.lanes = Some(value_lanes);
+        Ok(output)
+    }
+
     pub(crate) fn invoke_op_122_live(
         handle_id: u64,
         request: &wire::SxbOp122ReadHostRuntimeSnapshotRequestV1T,
@@ -849,6 +920,44 @@ mod _wire_generated_bindings {
             observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
             result: sxb_protocol::OperationResultLowT::NONE,
             high_result: sxb_protocol::OperationResultHighT::SxbOp124ReadHostRuntimePriceHistoryResultV1(Box::new(body)),
+        })
+    }
+
+    pub(crate) fn invoke_op_159_live(
+        handle_id: u64,
+        request: &wire::SxbOp159ReadCompanyObservationContextRequestV1T,
+    ) -> Result<crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess, crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure> {
+        let decoded = decode_op_159_request(request).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let (observation, status_name, result) = op_159_read_company_observation_context_live_typed(handle_id, decoded).map_err(|failure| crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure))?;
+        let body = encode_op_159_result(result).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let status = crate::live_runtime_handle::live_protocol_dispatch::status_from_name(status_name).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        Ok(crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status,
+            diagnostic_code: (status_name == "REJECTED").then(|| "SXB-LIVE-COMMAND-REJECTED".to_owned()),
+            diagnostic: None,
+            handle_id: Some(handle_id),
+            observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result: sxb_protocol::OperationResultHighT::SxbOp159ReadCompanyObservationContextResultV1(Box::new(body)),
+        })
+    }
+
+    pub(crate) fn invoke_op_160_live(
+        handle_id: u64,
+        request: &wire::SxbOp160ReadMarketDayOpenCarryRequestV1T,
+    ) -> Result<crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess, crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure> {
+        let decoded = decode_op_160_request(request).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let (observation, status_name, result) = op_160_read_market_day_open_carry_live_typed(handle_id, decoded).map_err(|failure| crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure))?;
+        let body = encode_op_160_result(result).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let status = crate::live_runtime_handle::live_protocol_dispatch::status_from_name(status_name).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        Ok(crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status,
+            diagnostic_code: (status_name == "REJECTED").then(|| "SXB-LIVE-COMMAND-REJECTED".to_owned()),
+            diagnostic: None,
+            handle_id: Some(handle_id),
+            observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result: sxb_protocol::OperationResultHighT::SxbOp160ReadMarketDayOpenCarryResultV1(Box::new(body)),
         })
     }
 
