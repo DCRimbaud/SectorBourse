@@ -590,6 +590,40 @@ class ExportMarketDatasetTest(unittest.TestCase):
 
             self.assertEqual(2, manifest["rowCount"])
 
+    def test_raw_json_precedes_legacy_data_sidecar(self) -> None:
+        raw_path = next(
+            path
+            for path in _fixture_paths()
+            if json.loads(path.read_text(encoding="utf-8"))["dayId"] == 10
+        )
+        raw_document = json.loads(raw_path.read_text(encoding="utf-8"))
+        legacy_document = copy.deepcopy(raw_document)
+        legacy_document["records"][0]["cleanMarkRaw"] += 1
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / raw_path.name).write_text(
+                json.dumps(raw_document),
+                encoding="utf-8",
+            )
+            (root / (raw_path.name + ".data")).write_text(
+                json.dumps(legacy_document),
+                encoding="utf-8",
+            )
+            output = root / "training.csv"
+            manifest = exporter.export_dataset(root, output, (1,))
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                row = next(csv.DictReader(handle))
+
+            self.assertEqual(1, manifest["rowCount"])
+            self.assertEqual(
+                str(raw_document["records"][0]["cleanMarkRaw"]),
+                row["cleanMarkRaw"],
+            )
+            self.assertEqual(
+                [raw_path.name],
+                [entry["name"] for entry in manifest["inputFiles"]],
+            )
+
     def test_exports_labels_and_signal_features(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -15,6 +15,8 @@ The exporter:
 
 - accepts both `observations-*.json` and Starsector's live `observations-*.json.data`
   files, without staging or renaming the source dataset;
+- when the same logical observation exists as both raw `.json` and legacy `.json.data`,
+  prefers the raw `.json` and ignores its legacy sidecar; standalone `.json.data` remains supported;
 - groups rows by `generationId` and `instrumentId`;
 - exposes at most 366 consecutive daily observations per training window while the source dataset
   can grow without a day limit; 365 forward intervals need the anchor day plus day 365;

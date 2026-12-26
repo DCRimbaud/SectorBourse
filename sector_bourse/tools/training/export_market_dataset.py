@@ -16,7 +16,7 @@ import training_contract
 
 DATASET_ID = "market-dataset-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-training-export-v2"
+SCRIPT_VERSION = "sector-bourse-training-export-v3"
 MAX_HORIZON_DAYS = 365
 MAX_WINDOW_DAYS = MAX_HORIZON_DAYS + 1
 DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS
@@ -113,11 +113,19 @@ def _round_half_away(numerator: int, denominator: int) -> int:
     return -rounded if negative else rounded
 
 
+def _observation_paths(input_dir: Path) -> List[Path]:
+    selected: Dict[str, Path] = {}
+    for path in sorted(input_dir.glob("observations-*.json")):
+        selected[path.name] = path
+    for path in sorted(input_dir.glob("observations-*.json.data")):
+        raw_name = path.name[: -len(".data")]
+        if raw_name not in selected:
+            selected[path.name] = path
+    return [selected[name] for name in sorted(selected)]
+
+
 def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
-    paths = sorted(
-        set(input_dir.glob("observations-*.json"))
-        | set(input_dir.glob("observations-*.json.data"))
-    )
+    paths = _observation_paths(input_dir)
     if not paths:
         raise DatasetError(
             f"no observations-*.json or observations-*.json.data files found under {input_dir}"

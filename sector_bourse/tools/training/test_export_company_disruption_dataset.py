@@ -132,6 +132,25 @@ class ExportCompanyDisruptionDatasetTest(unittest.TestCase):
             with self.assertRaisesRegex(exporter.DatasetError, "must be non-negative"):
                 exporter.load_rows(root)
 
+    def test_raw_json_precedes_legacy_data_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw_name = "observations-0000000001-31-0.json"
+            (root / raw_name).write_text(
+                json.dumps(document([record("company-a", income=1_000_000)])),
+                encoding="utf-8",
+            )
+            (root / (raw_name + ".data")).write_text(
+                json.dumps(document([record("company-a", income=2_000_000)])),
+                encoding="utf-8",
+            )
+
+            rows, sources = exporter.load_rows(root)
+
+            self.assertEqual(1, len(rows))
+            self.assertEqual(1_000_000, rows[0]["monthlyOperatingIncomeRaw"])
+            self.assertEqual([raw_name], [source["file"] for source in sources])
+
 
 if __name__ == "__main__":
     unittest.main()
