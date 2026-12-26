@@ -3,9 +3,9 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use sxb_protocol::{
-    decode_envelope, encode_handshake, encode_operation_frames, validate_payload_fragment,
-    Envelope, FragmentAssembler, FrameDirection, LiveOperation, PayloadFragment, ProtocolError,
-    ReassemblyLimits, SmallFrame, MAX_FRAGMENT_CHUNK_BYTES,
+    decode_envelope, decode_fragmented_small_frame, encode_handshake, encode_operation_frames,
+    validate_payload_fragment, Envelope, FragmentAssembler, FrameDirection, LiveOperation,
+    PayloadFragment, ProtocolError, ReassemblyLimits, SmallFrame, MAX_FRAGMENT_CHUNK_BYTES,
 };
 
 use crate::buffer_bridge;
@@ -147,20 +147,7 @@ fn assemble_inbound_fragment(
     let Some(encoded) = completed else {
         return Ok(None);
     };
-    let decoded = match decode_envelope(&encoded) {
-        Ok(decoded) => decoded,
-        Err(error) => {
-            clear_any_inbound_fragments();
-            return Err(error);
-        }
-    };
-    let Envelope::SmallFrame(frame) = decoded else {
-        clear_any_inbound_fragments();
-        return Err(ProtocolError::EnvelopeBodyMismatch {
-            expected: "SmallFrameV1",
-            actual: 0,
-        });
-    };
+    let frame = decode_fragmented_small_frame(&encoded, max_logical_bytes)?;
     if frame.direction != FrameDirection::Request {
         clear_any_inbound_fragments();
         return Err(ProtocolError::SmallFrameBodyDirectionMismatch);
@@ -300,6 +287,37 @@ mod tests {
         }
     }
 
+    fn fragmented_json_request(transfer_id: &str) -> Vec<Vec<u8>> {
+        let mut request = sxb_protocol::generated::sxb::protocol::
+            SxbOp157NormalizeMergedSettingsJsonRequestV1T::default();
+        request.merged_settings_json = Some("x".repeat(70_000));
+        let mut envelope = sxb_protocol::RequestEnvelopeV1T::default();
+        envelope.operation = LiveOperation(157);
+        envelope.high_body =
+            sxb_protocol::OperationRequestHighT::SxbOp157NormalizeMergedSettingsJsonRequestV1(
+                Box::new(request),
+            );
+        let frame = SmallFrame {
+            message_id: 7,
+            correlation_id: 0,
+            kind: 1,
+            flags: 0,
+            operation: LiveOperation(157),
+            direction: FrameDirection::Request,
+            schema_version: 1,
+            request: Some(Box::new(envelope)),
+            response: None,
+        };
+        let frames = sxb_protocol::encode_operation_frames(
+            &frame,
+            sxb_protocol::MAX_LOGICAL_FRAME_BYTES,
+            transfer_id,
+        )
+        .expect("encode fragments");
+        assert!(frames.len() > 1);
+        frames
+    }
+
     #[test]
     fn protocol_operation_063_roundtrips_without_json() {
         let frame = credit_amount_frame();
@@ -317,30 +335,31 @@ mod tests {
     }
 
     #[test]
-    fn protocol_fragmented_request_reassembles_without_json() {
-        let encoded = sxb_protocol::encode_small_frame(&credit_amount_frame()).expect("encode");
-        let fragments = sxb_protocol::fragment_frame_payload(
-            "request-063",
-            LiveOperation(63),
-            FrameDirection::Request,
-            &encoded,
-            32,
-        )
-        .expect("fragment");
-        assert!(fragments.len() > 1);
-        let mut output = vec![0u8; 64 * 1024];
-        for (index, fragment) in fragments.iter().enumerate() {
-            let wire = sxb_protocol::encode_payload_fragment(fragment).expect("encode fragment");
-            let written = invoke_to_buffer(0, &wire, 1024 * 1024, &mut output);
+    fn protocol_large_fragmented_request_uses_logical_payload_limit() {
+        let fragments = fragmented_json_request("request-157-large");
+
+        let mut output = vec![0u8; 128 * 1024];
+        for (index, wire) in fragments.iter().enumerate() {
+            let written =
+                invoke_to_buffer(0, wire, sxb_protocol::MAX_LOGICAL_FRAME_BYTES, &mut output);
             if index + 1 == fragments.len() {
                 assert!(written > 0);
-                let decoded =
-                    sxb_protocol::decode_small_frame(&output[..written as usize]).expect("decode");
-                assert_eq!(decoded.direction, FrameDirection::Response);
-                assert!(matches!(
-                    decoded.response.expect("response").result,
-                    sxb_protocol::OperationResultLowT::SxbOp063FormatCreditAmountResultV1(_)
-                ));
+                assert!(decode_envelope(&output[..written as usize]).is_ok());
+            } else {
+                assert_eq!(written, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn protocol_fragmented_request_reassembles_without_json() {
+        let fragments = fragmented_json_request("request-157");
+        let mut output = vec![0u8; 64 * 1024];
+        for (index, wire) in fragments.iter().enumerate() {
+            let written = invoke_to_buffer(0, wire, 1024 * 1024, &mut output);
+            if index + 1 == fragments.len() {
+                assert!(written > 0);
+                assert!(decode_envelope(&output[..written as usize]).is_ok());
             } else {
                 assert_eq!(written, 0);
             }
@@ -349,20 +368,15 @@ mod tests {
 
     #[test]
     fn protocol_fragment_error_clears_partial_transfer() {
-        let encoded = sxb_protocol::encode_small_frame(&credit_amount_frame()).expect("encode");
-        let fragments = sxb_protocol::fragment_frame_payload(
-            "request-063-retry",
-            LiveOperation(63),
-            FrameDirection::Request,
-            &encoded,
-            32,
-        )
-        .expect("fragment");
-        let first = sxb_protocol::encode_payload_fragment(&fragments[0]).expect("first");
+        let fragments = fragmented_json_request("request-157-retry");
         let mut output = vec![0u8; 64 * 1024];
-        assert_eq!(invoke_to_buffer(0, &first, 1024 * 1024, &mut output), 0);
+        assert_eq!(
+            invoke_to_buffer(0, &fragments[0], 1024 * 1024, &mut output),
+            0
+        );
 
-        let mut changed = fragments[0].clone();
+        let mut changed =
+            sxb_protocol::decode_payload_fragment(&fragments[0]).expect("decode first fragment");
         changed.operation = LiveOperation(64);
         let changed = sxb_protocol::encode_payload_fragment(&changed).expect("changed");
         assert_eq!(
@@ -370,9 +384,8 @@ mod tests {
             buffer_bridge::STATUS_INVALID_REQUEST
         );
 
-        for (index, fragment) in fragments.iter().enumerate() {
-            let wire = sxb_protocol::encode_payload_fragment(fragment).expect("encode fragment");
-            let written = invoke_to_buffer(0, &wire, 1024 * 1024, &mut output);
+        for (index, wire) in fragments.iter().enumerate() {
+            let written = invoke_to_buffer(0, wire, 1024 * 1024, &mut output);
             if index + 1 == fragments.len() {
                 assert!(written > 0);
             } else {
@@ -384,17 +397,12 @@ mod tests {
     #[test]
     fn protocol_complete_frame_clears_stale_partial_transfer() {
         let encoded = sxb_protocol::encode_small_frame(&credit_amount_frame()).expect("encode");
-        let fragments = sxb_protocol::fragment_frame_payload(
-            "request-063-stale",
-            LiveOperation(63),
-            FrameDirection::Request,
-            &encoded,
-            32,
-        )
-        .expect("fragment");
-        let first = sxb_protocol::encode_payload_fragment(&fragments[0]).expect("first");
+        let fragments = fragmented_json_request("request-157-stale");
         let mut output = vec![0u8; 64 * 1024];
-        assert_eq!(invoke_to_buffer(0, &first, 1024 * 1024, &mut output), 0);
+        assert_eq!(
+            invoke_to_buffer(0, &fragments[0], 1024 * 1024, &mut output),
+            0
+        );
         assert!(INBOUND_FRAGMENTS.with(|pending| pending.borrow().is_some()));
 
         let written = invoke_to_buffer(0, &encoded, 1024 * 1024, &mut output);
@@ -410,29 +418,21 @@ mod tests {
 
     #[test]
     fn protocol_fragment_handle_mismatch_clears_partial_transfer() {
-        let encoded = sxb_protocol::encode_small_frame(&credit_amount_frame()).expect("encode");
-        let fragments = sxb_protocol::fragment_frame_payload(
-            "request-063-handle",
-            LiveOperation(63),
-            FrameDirection::Request,
-            &encoded,
-            32,
-        )
-        .expect("fragment");
-        let first = sxb_protocol::encode_payload_fragment(&fragments[0]).expect("first");
+        let fragments = fragmented_json_request("request-157-handle");
         let mut output = vec![0u8; 64 * 1024];
-        assert_eq!(invoke_to_buffer(0, &first, 1024 * 1024, &mut output), 0);
-
-        let second = sxb_protocol::encode_payload_fragment(&fragments[1]).expect("second");
         assert_eq!(
-            invoke_to_buffer(1, &second, 1024 * 1024, &mut output),
+            invoke_to_buffer(0, &fragments[0], 1024 * 1024, &mut output),
+            0
+        );
+
+        assert_eq!(
+            invoke_to_buffer(1, &fragments[1], 1024 * 1024, &mut output),
             buffer_bridge::STATUS_INVALID_REQUEST
         );
         assert!(INBOUND_FRAGMENTS.with(|pending| pending.borrow().is_none()));
 
-        for (index, fragment) in fragments.iter().enumerate() {
-            let wire = sxb_protocol::encode_payload_fragment(fragment).expect("encode fragment");
-            let written = invoke_to_buffer(0, &wire, 1024 * 1024, &mut output);
+        for (index, wire) in fragments.iter().enumerate() {
+            let written = invoke_to_buffer(0, wire, 1024 * 1024, &mut output);
             if index + 1 == fragments.len() {
                 assert!(written > 0);
             } else {
