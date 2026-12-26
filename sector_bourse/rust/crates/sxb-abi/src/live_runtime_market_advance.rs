@@ -1922,11 +1922,12 @@ mod tests {
     }
 
     #[test]
-    fn abi138_company_day_observation_is_consumed_by_abi117_wire(
+    fn abi138_company_day_observations_drive_two_day_abi117_wire(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
-        let facts = day_open_facts(handle_id, 2)?;
+        let mut facts = day_open_facts(handle_id, 2)?;
+        facts.extend(day_open_facts(handle_id, 3)?);
         let observation_request = json!({
             "operation": "ASSEMBLE_COMPANY_DAY_OBSERVATION",
             "gameDay": 1,
@@ -2003,21 +2004,38 @@ mod tests {
         let company_observation = observation_response["companyDayObservation"].clone();
         assert!(company_observation.is_object());
 
+        let mut second_observation_request = observation_request.clone();
+        second_observation_request["gameDay"] = json!(2);
+        second_observation_request["observation"]["markets"][0]["industryIncomeMinorUnits"] =
+            json!(175);
+        let second_encoded = dispatch_live_runtime_buffer_operation(
+            0,
+            crate::LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,
+            &second_observation_request.to_string(),
+        )
+        .map_err(|status| format!("ABI138 second dispatch failed with status {status}"))?;
+        let second_observation_response: Value = serde_json::from_str(&second_encoded)?;
+        assert_eq!(second_observation_response["status"], "ASSEMBLED");
+        let second_company_observation =
+            second_observation_response["companyDayObservation"].clone();
+        assert!(second_company_observation.is_object());
+
         let request = json!({
             "schemaVersion": 1,
-            "requestId": "market-company-abi138-wire",
+            "requestId": "market-company-abi138-wire-two-day",
             "expectedGeneration": "0000000001",
             "expectedSequence": 0,
-            "target": {"dayId": 2, "localTick": 0},
+            "target": {"dayId": 3, "localTick": 0},
             "dayOpenFacts": facts,
-            "companyDayObservations": [company_observation]
+            "companyDayObservations": [company_observation, second_company_observation]
         });
         let applied = dispatch_advance(handle_id, &request)?;
         assert_eq!(applied["status"], "APPLIED", "{applied}");
         assert_eq!(
             applied["result"]["companyDays"].as_array().map(Vec::len),
-            Some(1)
+            Some(2)
         );
+        assert_eq!(applied["result"]["closedDays"], json!([1, 2]));
         let snapshot = response(&super::super::snapshot(handle_id))?;
         assert!(snapshot["result"]["companyDayJson"].is_string());
         Ok(())
