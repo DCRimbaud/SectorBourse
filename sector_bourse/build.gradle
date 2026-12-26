@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.9.17-preview'
+version = '0.9.18-preview'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')

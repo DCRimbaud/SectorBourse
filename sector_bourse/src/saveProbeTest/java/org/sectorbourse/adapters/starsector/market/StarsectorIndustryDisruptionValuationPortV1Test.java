@@ -190,6 +190,7 @@ class StarsectorIndustryDisruptionValuationPortV1Test {
     SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
         new SxbOp106EvaluateIndustryDisruptionValuationResultV1T();
     result.setProjection(projection);
+    result.setProjections(new SxbIndustryDisruptionValuationCompanyProjectionViewV1T[0]);
     return GeneratedLiveOperationBindingsV1.response(
         LiveOperation.EVALUATE_INDUSTRY_DISRUPTION_VALUATION, LiveStatus.PROJECTED, null, result);
   }
