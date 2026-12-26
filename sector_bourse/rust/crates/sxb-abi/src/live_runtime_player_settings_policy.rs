@@ -76,12 +76,15 @@ pub(crate) fn op_129_resolve_player_settings_policy_wire_typed(
             let input = market_input(settings.market.as_deref());
             let resolution = resolve_market_runtime_settings(&input);
             let policy = resolution.policy;
+            let maximum_instrument_count = match u32::try_from(policy.maximum_instrument_count) {
+                Ok(value) => value,
+                Err(_) => return invalid_wire_response(DIAGNOSTIC_REQUEST),
+            };
             (
                 wire::SxbPlayerSettingsResultUnionT::SxbMarketRuntimePolicyResultV1(Box::new(
                     wire_table!(wire::SxbMarketRuntimePolicyResultV1T {
                         multi_instrument_enabled: policy.multi_instrument_enabled,
-                        maximum_instrument_count: u32::try_from(policy.maximum_instrument_count,)
-                            .unwrap_or_default(),
+                        maximum_instrument_count: maximum_instrument_count,
                         synchronized_clock_required: policy.synchronized_clock_required,
                         dynamic_instrument_registration_enabled: policy
                             .dynamic_instrument_registration_enabled,
@@ -151,6 +154,11 @@ pub(crate) fn op_129_resolve_player_settings_policy_wire_typed(
                 Ok(value) => value,
                 Err(code) => return invalid_wire_response(code),
             };
+            let maximum_active_orders_per_account =
+                match u32::try_from(policy.maximum_active_orders_per_account) {
+                    Ok(value) => value,
+                    Err(_) => return invalid_wire_response(DIAGNOSTIC_REQUEST),
+                };
             let reservation = &policy.reservation_policy;
             (
                 wire::SxbPlayerSettingsResultUnionT::SxbOrderPolicyResultV1(Box::new(wire_table!(
@@ -172,10 +180,8 @@ pub(crate) fn op_129_resolve_player_settings_policy_wire_typed(
                         capacity_policy: Some(Box::new(wire_table!(
                             wire::SxbOrderCapacityPolicyResultV1T {
                                 policy_id: Some(policy.capacity_policy_id.to_owned()),
-                                maximum_active_orders_per_account: u32::try_from(
-                                    policy.maximum_active_orders_per_account,
-                                )
-                                .unwrap_or_default(),
+                                maximum_active_orders_per_account:
+                                    maximum_active_orders_per_account,
                             }
                         ),)),
                     }
@@ -948,17 +954,25 @@ mod tests {
             "MARKET_RUNTIME",
             serde_json::json!({"market": {
                 "multiInstrumentEnabled": false,
-                "maximumInstrumentCount": 64,
+                "maximumInstrumentCount": 300,
                 "ticksPerDay": 4,
                 "maximumCatchUpTicksPerFrame": 8,
                 "boardLotSize": 25
             }}),
         );
         assert_eq!(nested["result"]["multiInstrumentEnabled"], false);
-        assert_eq!(nested["result"]["maximumInstrumentCount"], 64);
+        assert_eq!(nested["result"]["maximumInstrumentCount"], 300);
         assert_eq!(nested["result"]["ticksPerDay"], 4);
         assert_eq!(nested["result"]["maximumCatchUpTicksPerFrame"], 8);
         assert_eq!(nested["result"]["boardLotSize"], 25);
+        assert_eq!(nested["warnings"].as_array().expect("warnings").len(), 0);
+
+        let unlimited = resolve(
+            "MARKET_RUNTIME",
+            serde_json::json!({"market": {"maximumInstrumentCount": 0}}),
+        );
+        assert_eq!(unlimited["result"]["maximumInstrumentCount"], 0);
+        assert_eq!(unlimited["warnings"].as_array().expect("warnings").len(), 0);
 
         let unknown = parse(&resolve_json(r#"{"operation":"MISSING","settings":{}}"#));
         assert_eq!(unknown["status"], "INVALID_INPUT");
@@ -1045,7 +1059,7 @@ mod tests {
     fn resolves_order_product_terminal_and_contract_settings() {
         let order = resolve(
             "ORDER",
-            serde_json::json!({"maximumActiveOrdersPerAccount": 80}),
+            serde_json::json!({"maximumActiveOrdersPerAccount": 257}),
         );
         assert_eq!(
             order["result"]["capacityPolicy"]["policyId"],
@@ -1053,7 +1067,7 @@ mod tests {
         );
         assert_eq!(
             order["result"]["capacityPolicy"]["maximumActiveOrdersPerAccount"],
-            80
+            257
         );
         assert_eq!(
             order["result"]["reservationPolicy"]["feeRateBpsMinorUnits"],
@@ -1062,6 +1076,18 @@ mod tests {
         assert_eq!(
             order["result"]["reservationPolicy"]["minimumFeeMinorUnits"],
             10_000
+        );
+        let zero_order = resolve(
+            "ORDER",
+            serde_json::json!({"maximumActiveOrdersPerAccount": 0}),
+        );
+        assert_eq!(
+            zero_order["result"]["capacityPolicy"]["maximumActiveOrdersPerAccount"],
+            20
+        );
+        assert_eq!(
+            zero_order["warnings"][0],
+            "ORDER_MAXIMUM_ACTIVE_ORDERS_INVALID"
         );
 
         let index = resolve("PRODUCT_INDEX", serde_json::json!({}));

@@ -247,7 +247,8 @@ public final class ContractClosureTestTransportV1 {
   private static ResponseEnvelopeV1T marketConfiguration(
       SxbContractClosureMarketRuntimeConfigurationRequestV1T request) {
     requireIdentifier(request.getPrimaryInstrumentId(), "primaryInstrumentId", 128);
-    if (request.getMaximumInstrumentCount() < 1L || request.getMaximumInstrumentCount() > 256L) {
+    if (request.getMaximumInstrumentCount() < 0L
+        || request.getMaximumInstrumentCount() > 0xffff_ffffL) {
       throw new IllegalArgumentException("maximumInstrumentCount");
     }
     String hash =

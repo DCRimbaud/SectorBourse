@@ -1,31 +1,29 @@
 /*
- * 职责：承载每账户活跃现金订单上限的不可变策略 DTO。
- * 边界：Java 只保存策略字段与默认常量；范围与标识规则由 Rust 设置投影校验。
+ * 职责：承载每账户活跃现金订单上限的不可变玩法策略 DTO。
+ * 边界：Java 只保存策略字段与默认常量；正值范围与标识规则由 Rust 设置投影校验。
+ * 语义：该上限直接约束玩家可同时持有的非终态现金订单数，默认二十单，零值非法。
  */
 
 package org.sectorbourse.contracts.order;
 
 import java.util.Objects;
 
-/** 每个账户同时持有的非终态现金订单数量的不可变上限。 */
+/** 每个账户同时持有的非终态现金订单数量的不可变玩法上限。 */
 public final class OrderCapacityPolicyV1 {
-  /** 每个账户默认的最大活跃订单数，保留 Stage 3 的遗留值。 */
-  public static final int DEFAULT_MAXIMUM_ACTIVE_ORDERS = 20;
-
-  /** 当前运行时支持的最大安全有界活跃订单上限。 */
-  public static final int MAX_SUPPORTED_ACTIVE_ORDERS = 100;
+  /** 每个账户默认的最大活跃订单数。 */
+  public static final long DEFAULT_MAXIMUM_ACTIVE_ORDERS = 20L;
 
   private final String policyId;
-  private final int maximumActiveOrdersPerAccount;
+  private final long maximumActiveOrdersPerAccount;
 
   /**
    * 承载活跃订单容量策略字段。
    *
    * @param policyId 稳定的可见 ASCII 策略标识
-   * @param maximumActiveOrdersPerAccount 从一到一百的限额
+   * @param maximumActiveOrdersPerAccount 正整数玩法限额
    * @throws NullPointerException 如果 {@code policyId} 为 {@code null}
    */
-  public OrderCapacityPolicyV1(String policyId, int maximumActiveOrdersPerAccount) {
+  public OrderCapacityPolicyV1(String policyId, long maximumActiveOrdersPerAccount) {
     this.policyId = Objects.requireNonNull(policyId, "policyId");
     this.maximumActiveOrdersPerAccount = maximumActiveOrdersPerAccount;
   }
@@ -51,9 +49,9 @@ public final class OrderCapacityPolicyV1 {
   /**
    * 返回每个账户同时持有的非终态订单的最大数量。
    *
-   * @return 从一到一百的限额
+   * @return 正整数玩法限额
    */
-  public int maximumActiveOrdersPerAccount() {
+  public long maximumActiveOrdersPerAccount() {
     return maximumActiveOrdersPerAccount;
   }
 

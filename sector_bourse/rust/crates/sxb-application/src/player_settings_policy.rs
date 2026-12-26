@@ -21,9 +21,11 @@ use sxb_types::{
 };
 
 const MARKET_DEFAULT_MULTI_INSTRUMENT_ENABLED: bool = true;
+/// 默认市场范围偏好；`0` 表示返回全部合格公司，不构成业务硬上限。
 const MARKET_DEFAULT_MAXIMUM_INSTRUMENT_COUNT: i64 = 100;
-const MARKET_MINIMUM_INSTRUMENT_COUNT: i64 = 1;
-const MARKET_MAXIMUM_INSTRUMENT_COUNT: i64 = 256;
+const MARKET_MINIMUM_INSTRUMENT_COUNT: i64 = 0;
+/// 市场数量配置的协议表示上限，只约束可编码数值宽度，不是业务容量上限。
+const MARKET_MAXIMUM_INSTRUMENT_COUNT_VALUE_LIMIT: i64 = u32::MAX as i64;
 const MARKET_DEFAULT_TICKS_PER_DAY: i64 = 1;
 const MARKET_MINIMUM_TICKS_PER_DAY: i64 = 1;
 const MARKET_MAXIMUM_TICKS_PER_DAY: i64 = 4096;
@@ -70,7 +72,8 @@ const ORDER_DEFAULT_FEE_BPS: i64 = 10;
 const ORDER_DEFAULT_MINIMUM_FEE_CREDITS: i64 = 1;
 const ORDER_DEFAULT_MAXIMUM_ACTIVE_ORDERS: i64 = 20;
 const ORDER_MINIMUM_MAXIMUM_ACTIVE_ORDERS: i64 = 1;
-const ORDER_MAXIMUM_MAXIMUM_ACTIVE_ORDERS: i64 = 100;
+/// 活跃订单玩法策略的协议表示上限；`0` 仍为非法值。
+const ORDER_MAXIMUM_ACTIVE_ORDERS_VALUE_LIMIT: i64 = u32::MAX as i64;
 
 const INDEX_DEFAULT_COMPOSITE_ENABLED: bool = true;
 const INDEX_DEFAULT_INDUSTRY_ENABLED: bool = true;
@@ -133,7 +136,7 @@ const PLAYER_CATALOG_OVERRIDE_KEYS: [(&str, &str); 5] = [
 pub struct MarketRuntimeSettingsInputV1 {
     /// 多标的市场总开关。
     pub multi_instrument_enabled: Option<bool>,
-    /// 最大市场通道数。
+    /// 最大市场通道数；`0` 表示无业务上限，保留全部合格公司。
     pub maximum_instrument_count: Option<i64>,
     /// 每游戏日同步 tick 数。
     pub ticks_per_day: Option<i64>,
@@ -148,7 +151,7 @@ pub struct MarketRuntimeSettingsInputV1 {
 pub struct MarketRuntimeSettingsPolicyV1 {
     /// 多标的市场总开关。
     pub multi_instrument_enabled: bool,
-    /// 最大市场通道数。
+    /// 最大市场通道数；`0` 表示无业务上限，保留全部合格公司。
     pub maximum_instrument_count: i64,
     /// 是否要求所有市场通道共享同步时钟。
     pub synchronized_clock_required: bool,
@@ -423,7 +426,7 @@ pub fn resolve_market_runtime_settings(
         input.maximum_instrument_count,
         MARKET_DEFAULT_MAXIMUM_INSTRUMENT_COUNT,
         MARKET_MINIMUM_INSTRUMENT_COUNT,
-        MARKET_MAXIMUM_INSTRUMENT_COUNT,
+        MARKET_MAXIMUM_INSTRUMENT_COUNT_VALUE_LIMIT,
         "MARKET_MAXIMUM_INSTRUMENT_COUNT_INVALID",
         &mut warnings,
     );
@@ -508,7 +511,7 @@ pub fn resolve_order_settings(
         input.maximum_active_orders_per_account,
         ORDER_DEFAULT_MAXIMUM_ACTIVE_ORDERS,
         ORDER_MINIMUM_MAXIMUM_ACTIVE_ORDERS,
-        ORDER_MAXIMUM_MAXIMUM_ACTIVE_ORDERS,
+        ORDER_MAXIMUM_ACTIVE_ORDERS_VALUE_LIMIT,
         "ORDER_MAXIMUM_ACTIVE_ORDERS_INVALID",
         &mut warnings,
     );
@@ -1126,7 +1129,7 @@ mod tests {
 
         let invalid = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
             multi_instrument_enabled: Some(false),
-            maximum_instrument_count: Some(257),
+            maximum_instrument_count: Some(-1),
             ticks_per_day: Some(0),
             maximum_catch_up_ticks_per_frame: Some(33),
             board_lot_size: Some(0),
@@ -1137,6 +1140,29 @@ mod tests {
         assert_eq!(invalid.policy.maximum_catch_up_ticks_per_frame, 4);
         assert_eq!(invalid.policy.board_lot_size, 100);
         assert_eq!(invalid.warnings.len(), 4);
+
+        let zero = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
+            maximum_instrument_count: Some(0),
+            ..MarketRuntimeSettingsInputV1::default()
+        });
+        assert_eq!(zero.policy.maximum_instrument_count, 0);
+        assert!(zero.warnings.is_empty());
+
+        let large = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
+            maximum_instrument_count: Some(257),
+            ..MarketRuntimeSettingsInputV1::default()
+        });
+        assert_eq!(large.policy.maximum_instrument_count, 257);
+        assert!(large.warnings.is_empty());
+        let wire_limit = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
+            maximum_instrument_count: Some(i64::from(u32::MAX)),
+            ..MarketRuntimeSettingsInputV1::default()
+        });
+        assert_eq!(
+            wire_limit.policy.maximum_instrument_count,
+            i64::from(u32::MAX)
+        );
+        assert!(wire_limit.warnings.is_empty());
     }
 
     #[test]
@@ -1210,7 +1236,7 @@ mod tests {
     }
 
     #[test]
-    fn order_settings_keep_fixed_reservation_and_bounded_capacity() {
+    fn order_settings_keep_fixed_reservation_and_explicit_gameplay_limit() {
         let defaults = resolve_order_settings(&OrderSettingsInputV1::default())
             .expect("default order settings");
         assert!(defaults.warnings.is_empty());
@@ -1241,14 +1267,23 @@ mod tests {
         );
 
         let configured = resolve_order_settings(&OrderSettingsInputV1 {
-            maximum_active_orders_per_account: Some(80),
+            maximum_active_orders_per_account: Some(257),
         })
         .expect("configured order settings");
-        assert_eq!(configured.maximum_active_orders_per_account, 80);
-        let invalid = resolve_order_settings(&OrderSettingsInputV1 {
-            maximum_active_orders_per_account: Some(101),
+        assert_eq!(configured.maximum_active_orders_per_account, 257);
+        assert!(configured.warnings.is_empty());
+
+        let high = resolve_order_settings(&OrderSettingsInputV1 {
+            maximum_active_orders_per_account: Some(i64::from(u32::MAX)),
         })
-        .expect("invalid order settings");
+        .expect("high order settings");
+        assert_eq!(high.maximum_active_orders_per_account, i64::from(u32::MAX));
+        assert!(high.warnings.is_empty());
+
+        let invalid = resolve_order_settings(&OrderSettingsInputV1 {
+            maximum_active_orders_per_account: Some(0),
+        })
+        .expect("zero order limit falls back");
         assert_eq!(invalid.maximum_active_orders_per_account, 20);
         assert_eq!(invalid.warnings.len(), 1);
     }
