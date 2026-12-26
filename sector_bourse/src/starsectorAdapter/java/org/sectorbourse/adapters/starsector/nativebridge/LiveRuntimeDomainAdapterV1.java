@@ -386,6 +386,7 @@ public final class LiveRuntimeDomainAdapterV1
   void requireCatalogMutationObservation(
       ObservationV1 next, boolean changed, long expectedSequence) {
     requireHandleAndObservation(next);
+    boolean sequenceAdvanced = next.sequence > observation.sequence;
     if (changed) {
       if (observation.sequence == Long.MAX_VALUE) {
         throw stateFenceFailure("sequence exhausted");
@@ -409,8 +410,16 @@ public final class LiveRuntimeDomainAdapterV1
     if (!observation.generation.equals(next.generation)
         || observation.dayId != next.dayId
         || observation.tick != next.tick
-        || !observation.stateHash.equals(next.stateHash)) {
-      throw stateFenceFailure("product catalog mutation changed the runtime observation");
+        || observation.ledgerTick != next.ledgerTick) {
+      throw stateFenceFailure("product catalog mutation changed the runtime clock");
+    }
+    if (changed || sequenceAdvanced) {
+      if (observation.stateHash.equals(next.stateHash)) {
+        throw stateFenceFailure("product catalog mutation advanced without changing state hash");
+      }
+    } else if (!observation.stateHash.equals(next.stateHash)) {
+      throw stateFenceFailure(
+          "product catalog mutation changed state hash without sequence progress");
     }
   }
 
@@ -419,6 +428,7 @@ public final class LiveRuntimeDomainAdapterV1
     if (before == null || next == null) {
       throw stateFenceFailure("dividend mutation observation is missing");
     }
+    boolean sequenceAdvanced = next.sequence > before.sequence;
     if (changed) {
       if (before.sequence == Long.MAX_VALUE
           || expectedSequence != before.sequence
@@ -441,8 +451,15 @@ public final class LiveRuntimeDomainAdapterV1
     if (!before.generation.equals(next.generation)
         || before.dayId != next.dayId
         || before.tick != next.tick
-        || !before.stateHash.equals(next.stateHash)) {
-      throw stateFenceFailure("dividend mutation changed the runtime observation");
+        || before.ledgerTick != next.ledgerTick) {
+      throw stateFenceFailure("dividend mutation changed the runtime clock");
+    }
+    if (changed || sequenceAdvanced) {
+      if (before.stateHash.equals(next.stateHash)) {
+        throw stateFenceFailure("dividend mutation advanced without changing state hash");
+      }
+    } else if (!before.stateHash.equals(next.stateHash)) {
+      throw stateFenceFailure("dividend mutation changed state hash without sequence progress");
     }
   }
 
