@@ -578,6 +578,10 @@ impl CompanyDayDomainV1 {
         let batch = observation.batch();
         let policy = observation.policy();
         let game_day = observation.game_day();
+        let allow_same_day_initialization_refresh = base_snapshot.last_lifecycle_game_day()
+            == Some(game_day)
+            && base_snapshot.last_capture_sequence() == Some(0)
+            && batch.capture_sequence() > 0;
 
         if batch.game_day() != game_day {
             return Ok(self.rejected_candidate(
@@ -606,6 +610,7 @@ impl CompanyDayDomainV1 {
                 &base_snapshot,
                 observation.shutdown_baseline(),
                 game_day,
+                allow_same_day_initialization_refresh,
             );
             if let Some(reason) = reject {
                 return Ok(self.rejected_candidate(
@@ -669,7 +674,12 @@ impl CompanyDayDomainV1 {
         }
 
         let (candidate_baseline, baseline_disposition, baseline_reject) =
-            validate_shutdown_baseline(&base_snapshot, observation.shutdown_baseline(), game_day);
+            validate_shutdown_baseline(
+                &base_snapshot,
+                observation.shutdown_baseline(),
+                game_day,
+                allow_same_day_initialization_refresh,
+            );
         if let Some(reason) = baseline_reject {
             return Ok(self.rejected_candidate(base_snapshot, reason, None, None));
         }
@@ -1277,6 +1287,7 @@ fn validate_shutdown_baseline(
     base: &CompanyDaySnapshotV1,
     observation: &ShutdownBaselineObservationV1,
     game_day: u64,
+    allow_same_day_initialization_refresh: bool,
 ) -> BaselineValidation {
     let evidence = match observation {
         ShutdownBaselineObservationV1::NotObserved => {
@@ -1318,6 +1329,13 @@ fn validate_shutdown_baseline(
             return (
                 Some(candidate),
                 ShutdownBaselineDispositionV1::Replayed,
+                None,
+            );
+        }
+        if allow_same_day_initialization_refresh {
+            return (
+                Some(candidate),
+                ShutdownBaselineDispositionV1::Applied,
                 None,
             );
         }

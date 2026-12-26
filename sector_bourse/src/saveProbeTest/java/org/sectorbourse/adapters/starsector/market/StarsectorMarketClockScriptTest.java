@@ -50,4 +50,16 @@ class StarsectorMarketClockScriptTest {
 
     assertEquals(0, authorityLookups.get());
   }
+
+  @Test
+  void clockBridgeDoesNotTickWhileCampaignPausedOrInCombat() {
+    StarsectorMarketClockScript script =
+        new StarsectorMarketClockScript(
+            Optional::empty,
+            1,
+            (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T());
+
+    // 进入战斗或暂停时 Campaign 不会调度 runWhilePaused=false 的脚本，市场时钟随宿主人为冻结。
+    assertFalse(script.runWhilePaused());
+  }
 }
