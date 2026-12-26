@@ -858,7 +858,8 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(500f, 300f), context);
     root.paint(context);
     assertTrue(context.strokes().isEmpty());
-    assertEquals(4, context.roundedStrokes().size());
+    // 未选中的凹槽按钮也保留可见边框，避免浅色轨道内控件失去轮廓。
+    assertEquals(5, context.roundedStrokes().size());
 
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(0, 0, '3')));
     assertEquals("12.53", modal.text());
@@ -967,7 +968,7 @@ class UiComponentKitTest {
     root.layout(viewport, modalContext);
     root.paint(modalContext);
     assertTrue(modalContext.strokes().isEmpty());
-    assertEquals(4, modalContext.roundedStrokes().size());
+    assertEquals(5, modalContext.roundedStrokes().size());
     assertTrue(
         modalContext.roundedStrokes().stream()
             .anyMatch(

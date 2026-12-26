@@ -851,11 +851,11 @@ public final class TradingWorkstationProductionSceneV1 {
             TradingFormContentV1.sliderCell(
                 new TradingFormContentV1.SliderSpecV1(
                     "ticket-leverage-slider",
+                    2,
                     10,
-                    40,
                     1,
-                    20,
-                    TradingSliderV1.evenMarkers(10, 40, 6),
+                    4,
+                    TradingSliderV1.evenMarkers(2, 10, 4),
                     TradingFormContentV1.ToneV1.ACCENT,
                     true,
                     (value, committed) -> actions.press("sxb.ticket.financing.leverage")),

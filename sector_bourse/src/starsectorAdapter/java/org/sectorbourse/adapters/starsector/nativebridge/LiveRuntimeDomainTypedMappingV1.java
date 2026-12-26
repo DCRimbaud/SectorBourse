@@ -1540,9 +1540,6 @@ final class LiveRuntimeDomainTypedMappingV1 {
       }
       recentFills.add(typedFillSummary(value));
     }
-    if (recentFills.size() > 20) {
-      throw envelopeFailure("recent fills exceed the protocol limit");
-    }
     RealizedPnlViewV1 realizedPnl = typedRealizedPnl(result.getRealizedPnl());
     return new ReadViewResultV1(
         responseObservation,
@@ -2251,9 +2248,6 @@ final class LiveRuntimeDomainTypedMappingV1 {
               && previousFill.compareTo(fill.fillId()) <= 0)) {
         throw envelopeFailure("account recent fills are not in stable reverse order");
       }
-      if (fills.size() >= 20) {
-        throw envelopeFailure("account snapshot recent fills exceed the protocol limit");
-      }
       previousFillTick = fill.transactionTick();
       previousFill = fill.fillId();
       fills.add(fill);
@@ -2292,9 +2286,6 @@ final class LiveRuntimeDomainTypedMappingV1 {
                       && previousLedgerEvent != null
                       && previousLedgerEvent.compareTo(event.eventId()) <= 0)))) {
         throw envelopeFailure("account ledger events are not in stable reverse order");
-      }
-      if (ledgerEvents.size() >= 40) {
-        throw envelopeFailure("account snapshot recent ledger events exceed the protocol limit");
       }
       previousLedgerDay = event.gameDay();
       previousLedgerTick = event.transactionTick();

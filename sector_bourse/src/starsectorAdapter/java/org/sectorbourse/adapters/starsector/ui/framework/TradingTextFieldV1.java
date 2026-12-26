@@ -126,6 +126,11 @@ public final class TradingTextFieldV1 extends UiNode {
   }
 
   @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    return enabled && state.focused();
+  }
+
+  @Override
   protected void onPointerCaptureCancelled() {
     draggingSelection = false;
   }
@@ -240,7 +245,11 @@ public final class TradingTextFieldV1 extends UiNode {
     try {
       paintSelection(context, content);
       String value = state.text();
-      String display = value.isEmpty() ? emptyDisplay : visibleText(value);
+      // 空值占位提示也按可用宽度收缩，避免大字号下文字越出输入框边界。
+      String display =
+          value.isEmpty()
+              ? fitEmptyDisplay(context, emptyDisplay, content.width())
+              : visibleText(value);
       int textColor =
           !enabled ? colors.mutedText() : value.isEmpty() ? colors.mutedText() : colors.text();
       context.drawText(
@@ -457,6 +466,27 @@ public final class TradingTextFieldV1 extends UiNode {
       end--;
     }
     visibleEnd = Math.max(cursor, end);
+  }
+
+  private String fitEmptyDisplay(UiRenderContext context, String text, float maximumWidth) {
+    if (text == null
+        || text.isEmpty()
+        || context.textWidth(text, textStyle.fontKey()) <= maximumWidth) {
+      return text == null ? "" : text;
+    }
+    String ellipsis = "...";
+    if (context.textWidth(ellipsis, textStyle.fontKey()) > maximumWidth) {
+      return "";
+    }
+    int end = text.length();
+    while (end > 0) {
+      end = text.offsetByCodePoints(end, -1);
+      String candidate = text.substring(0, end) + ellipsis;
+      if (context.textWidth(candidate, textStyle.fontKey()) <= maximumWidth) {
+        return candidate;
+      }
+    }
+    return ellipsis;
   }
 
   private void paintSelection(UiRenderContext context, UiRect content) {

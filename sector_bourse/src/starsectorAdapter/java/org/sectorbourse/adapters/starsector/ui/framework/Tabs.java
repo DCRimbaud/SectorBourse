@@ -368,4 +368,10 @@ public final class Tabs extends UiNode {
     }
     return index;
   }
+
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    return selectionHighlight.hasTransientAnimation(nowNanos)
+        || super.hasTransientAnimation(nowNanos);
+  }
 }

@@ -1,6 +1,6 @@
 /*
- * 职责：在开发者模式下把 committed 市场推进转交给 ABI158，由 Rust 生成并落盘市场与公司停产观察数据集。
- * 边界：Java 只解析 common 根、检查 developerMode 与当前 authority/session 身份；不序列化 JSON、
+ * 职责：在训练数据独立开关开启时把 committed 市场推进转交给 ABI158，由 Rust 生成并落盘市场与公司停产观察数据集。
+ * 边界：Java 只解析 common 根、检查采集开关与当前 authority/session 身份；不序列化 JSON、
  *       不计算哈希、不写文件，也不保留可写权威。
  * 失败语义：关闭、迟到或普通模式直接跳过；Rust/传输失败只做受控诊断，绝不阻断市场推进。
  */
@@ -96,7 +96,7 @@ public final class MarketDatasetRecorderV1 {
       long sequence,
       long dayId,
       long tick,
-      boolean developerMode,
+      boolean recordingEnabled,
       boolean sessionOpen,
       boolean authorityCurrent) {
     INSTANCE.record(
@@ -105,7 +105,7 @@ public final class MarketDatasetRecorderV1 {
         sequence,
         dayId,
         tick,
-        developerMode,
+        recordingEnabled,
         sessionOpen,
         authorityCurrent);
   }
@@ -116,10 +116,10 @@ public final class MarketDatasetRecorderV1 {
       long sequence,
       long dayId,
       long tick,
-      boolean developerMode,
+      boolean recordingEnabled,
       boolean sessionOpen,
       boolean authorityCurrent) {
-    if (!developerMode || !sessionOpen || !authorityCurrent || handleId <= 0L) {
+    if (!recordingEnabled || !sessionOpen || !authorityCurrent || handleId <= 0L) {
       return false;
     }
     try {

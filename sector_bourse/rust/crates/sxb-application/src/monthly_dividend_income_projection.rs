@@ -14,10 +14,13 @@ pub const DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM: i64 = 1_000;
 
 /// 按公司月经营利润分红的策略版本。
 pub const MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION: &str =
-    "monthly-dividend-operating-income-v1";
+    "monthly-dividend-operating-income-v2";
 
 /// 公司月经营利润中用于分红的比例：30%。
 pub const MONTHLY_DIVIDEND_PAYOUT_RATIO_PPM: i64 = 300_000;
+
+/// 单月股息相对持仓市值的收益上限：0.25%（年化约 3%）。
+pub const MAX_MONTHLY_DIVIDEND_YIELD_PPM: i64 = 2_500;
 
 /// 一条带符号净持仓输入。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -216,7 +219,7 @@ pub fn project_monthly_dividend_income(
     })
 }
 
-/// 按公司月经营利润的 30% 与持股比例投影月报股息。
+/// 按公司月经营利润的 30% 与持股比例投影月报股息，并以持仓市值每月 0.25% 封顶。
 ///
 /// 输入公司存在月经营利润时使用利润口径；缺失公司输入或请求显式指定收益率时，
 /// 保留旧市值收益率口径，以兼容历史快照与无公司映射的测试标的。
@@ -283,6 +286,7 @@ pub fn project_monthly_operating_dividend_income(
                 signed_units,
                 company.monthly_operating_income_minor_units,
                 company.shares_outstanding_units,
+                mark,
             )?
         } else {
             dividend_minor_units(signed_units, mark, DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM)?
@@ -360,6 +364,7 @@ fn operating_dividend_minor_units(
     signed_units: i64,
     monthly_operating_income_minor_units: i64,
     shares_outstanding_units: i64,
+    mark: Price,
 ) -> Result<i64, MonthlyDividendIncomeProjectionErrorV1> {
     if monthly_operating_income_minor_units < 0 {
         return Err(MonthlyDividendIncomeProjectionErrorV1::InvalidOperatingIncome);
@@ -381,7 +386,11 @@ fn operating_dividend_minor_units(
     let amount = numerator
         .checked_div(denominator)
         .ok_or(MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)?;
-    i64::try_from(amount).map_err(|_| MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)
+    let capped_amount = dividend_minor_units(signed_units, mark, MAX_MONTHLY_DIVIDEND_YIELD_PPM)?;
+    let distributed = i64::try_from(amount)
+        .map_err(|_| MonthlyDividendIncomeProjectionErrorV1::AmountOverflow)?
+        .min(capped_amount);
+    Ok(distributed)
 }
 
 #[cfg(test)]
@@ -553,5 +562,22 @@ mod tests {
             ),
             Err(MonthlyDividendIncomeProjectionErrorV1::InvalidOperatingIncome)
         );
+    }
+
+    #[test]
+    fn operating_income_dividend_caps_runaway_monthly_yield_at_market_value() {
+        let result = project_monthly_operating_dividend_income(
+            &[position("eq.company", 10_000)],
+            &[mark("eq.company", 10_000_000)],
+            &[company("eq.company", 1_000_000_000_000, 1_000_000)],
+        )
+        .expect("projection");
+        assert_eq!(
+            result.policy_version,
+            MONTHLY_DIVIDEND_OPERATING_INCOME_POLICY_VERSION
+        );
+        // 持仓市值 1e11 minor units，月收益率上限 0.25% 后为 2.5e8。
+        assert_eq!(result.lines[0].amount_minor_units, 250_000_000);
+        assert_eq!(result.total_income_minor_units, 250_000_000);
     }
 }

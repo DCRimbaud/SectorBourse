@@ -91,8 +91,18 @@ public final class CompanyResearchContentV1 {
     private final float weight;
     private final int minimumWidth;
     private final UiTextAlignment alignment;
+    private final boolean semanticColor;
 
     public ColumnV1(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this(header, weight, minimumWidth, alignment, false);
+    }
+
+    public ColumnV1(
+        String header,
+        float weight,
+        int minimumWidth,
+        UiTextAlignment alignment,
+        boolean semanticColor) {
       this.header = Objects.requireNonNull(header, "header");
       if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
         throw new IllegalArgumentException("table column weight/width is invalid");
@@ -100,6 +110,7 @@ public final class CompanyResearchContentV1 {
       this.weight = weight;
       this.minimumWidth = minimumWidth;
       this.alignment = Objects.requireNonNull(alignment, "alignment");
+      this.semanticColor = semanticColor;
     }
 
     public String header() {
@@ -116,6 +127,10 @@ public final class CompanyResearchContentV1 {
 
     public UiTextAlignment alignment() {
       return alignment;
+    }
+
+    public boolean semanticColor() {
+      return semanticColor;
     }
   }
 

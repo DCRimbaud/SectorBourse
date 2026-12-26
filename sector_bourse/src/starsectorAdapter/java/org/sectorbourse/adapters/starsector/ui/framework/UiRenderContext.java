@@ -191,4 +191,9 @@ public interface UiRenderContext extends UiTextMeasureContext {
 
   /** 弹出最近压入的逻辑裁剪矩形。 */
   void popClip();
+
+  /** 当前逻辑裁剪是否与给定边界有正面积交集；默认兼容不感知裁剪的后端。 */
+  default boolean intersectsClip(UiRect bounds) {
+    return true;
+  }
 }

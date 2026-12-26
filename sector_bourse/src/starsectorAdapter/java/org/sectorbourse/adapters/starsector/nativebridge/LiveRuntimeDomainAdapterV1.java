@@ -1379,6 +1379,16 @@ public final class LiveRuntimeDomainAdapterV1
         gameDay, monthBoundaryObserved, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
   }
 
+  /** 只读投影月报自动股息，不登记 claim、不写月报。 */
+  public MonthlyReportDividendClaimV1 previewMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    return corporateDomain.previewMonthlyReportDividendIncome(
+        gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
+  }
+
   /**
    * 读取当前公告的支付批次；不提交账本。
    *

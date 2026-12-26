@@ -16,6 +16,7 @@ import java.util.Objects;
 /** retained tree 容器基类，维护有序子节点并负责默认绘制和命中遍历。 */
 public abstract class UiContainer extends UiNode {
   private final List<UiNode> children = new ArrayList<UiNode>();
+  private final List<UiNode> childrenView = Collections.unmodifiableList(children);
 
   /** 创建容器并附加初始有序子节点。 */
   @SuppressFBWarnings(
@@ -69,7 +70,28 @@ public abstract class UiContainer extends UiNode {
 
   /** 返回不可变的有序子节点快照。 */
   public final List<UiNode> children() {
-    return Collections.unmodifiableList(new ArrayList<UiNode>(children));
+    return childrenView;
+  }
+
+  @Override
+  void translateTree(float deltaX, float deltaY) {
+    super.translateTree(deltaX, deltaY);
+    for (int index = 0; index < children.size(); index++) {
+      children.get(index).translateTree(deltaX, deltaY);
+    }
+  }
+
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    if (super.hasTransientAnimation(nowNanos)) {
+      return true;
+    }
+    for (int index = 0; index < children.size(); index++) {
+      if (children.get(index).hasTransientAnimation(nowNanos)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** 从最上层子节点向下执行命中测试。 */
@@ -92,7 +114,9 @@ public abstract class UiContainer extends UiNode {
   public void paint(UiRenderContext context) {
     super.paint(context);
     for (UiNode child : children) {
-      child.paint(context);
+      if (context.intersectsClip(child.bounds())) {
+        child.paint(context);
+      }
     }
   }
 }

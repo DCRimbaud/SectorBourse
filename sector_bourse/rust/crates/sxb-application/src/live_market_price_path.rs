@@ -29,9 +29,9 @@ const LIVE_PRICE_PATH_DOCUMENT_VERSION: u32 = 1;
 const LIVE_PRICE_PATH_STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_MARKET_PRICE_PATH_STATE_V1";
 const LIVE_PRICE_PATH_POLICY_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_PRICE_PATH_POLICY_V1";
 const EXECUTION_POLICY_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_PRICE_PATH_EXECUTION_POLICY_V1";
-const EXECUTION_POLICY_VERSION: &str = "price-path-auto-slice-v1";
+const EXECUTION_POLICY_VERSION: &str = "price-path-auto-slice-v2";
 const CANDIDATE_SLICE_PARTICIPATION_BPS: i64 = 1_000;
-const CANDIDATE_MAX_SLIPPAGE_BPS: i64 = 100;
+const CANDIDATE_MAX_SLIPPAGE_BPS: i64 = 75;
 const PATH_HALF_SPREAD_DENOMINATOR: i128 = (RATE_BPS_RATIO_DENOMINATOR as i128) * 2;
 const MAX_PATH_RATE_BPS_MINOR_UNITS: i64 = 100_000_000;
 
@@ -625,7 +625,8 @@ impl LiveMarketPricePathStateV1 {
     /// 在参与率、当日可用流动性、lot 与显式滑点预算内求最大可执行切片。
     ///
     /// 先按基础活动量比例与 tick/日剩余量确定上限，再按 lot 数量二分求最大满足最差成交价的
-    /// 切片；无法满足最小合法 lot 时返回零，让调用方保留活动订单等待后续 tick。
+    /// 切片。自动单每个市场日只在开日执行步成交一次，其余内部步让市场参与者消化冲击；当日
+    /// 未满足滑点或容量时返回零，调用方保留活动订单等待下一市场日重新评估。
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn auto_batch_quantity(
         &self,
@@ -651,6 +652,9 @@ impl LiveMarketPricePathStateV1 {
                 format!("price path instrument {instrument_id} is missing"),
             )
         })?;
+        if entry.state.step_index() != 0 {
+            return Ok(0);
+        }
         let base_volume = i128::from(entry.plan.base_volume_at_open().units());
         let participation = i128::from(
             self.execution_policy
@@ -1467,7 +1471,8 @@ mod tests {
         let second = LivePricePathExecutionPolicyV1::candidate_v1()?;
         assert_eq!(first, second);
         assert_eq!(first.slice_participation_bps().minor_units(), 10_000_000);
-        assert_eq!(first.max_slippage_bps().minor_units(), 1_000_000);
+        assert_eq!(first.max_slippage_bps().minor_units(), 750_000);
+        assert_eq!(first.policy_version(), "price-path-auto-slice-v2");
         assert!(first.policy_hash().len() == 64);
         Ok(())
     }

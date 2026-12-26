@@ -90,7 +90,7 @@ abstract class TradingTerminalSessionStateV1 {
   static final int MAX_RENDERED_WATCHLIST_ROWS = 64;
 
   /** 风险时间线在玩家界面最多显示的事件数；只限制视口，不截断业务事实。 */
-  static final int RISK_TIMELINE_MAX_EVENTS = 20;
+  static final int RISK_TIMELINE_MAX_EVENTS = Integer.MAX_VALUE;
 
   static final int POSITION_CLOSE_MIN_PERCENT = 1;
 

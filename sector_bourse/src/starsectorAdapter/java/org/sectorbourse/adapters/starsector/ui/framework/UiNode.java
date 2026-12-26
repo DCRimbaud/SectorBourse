@@ -22,6 +22,8 @@ public abstract class UiNode {
   private UiInvalidation invalidation;
   private final List<UiDataChainBindingV1> dataChainBindings =
       new ArrayList<UiDataChainBindingV1>();
+  private final List<UiDataChainBindingV1> dataChainBindingsView =
+      Collections.unmodifiableList(dataChainBindings);
 
   /** 使用不可变样式创建节点。 */
   protected UiNode(UiStyle style) {
@@ -82,7 +84,20 @@ public abstract class UiNode {
 
   /** 返回节点承载的全部动态字段或交互控制绑定。 */
   public final List<UiDataChainBindingV1> dataChainBindings() {
-    return Collections.unmodifiableList(new ArrayList<UiDataChainBindingV1>(dataChainBindings));
+    return dataChainBindingsView;
+  }
+
+  /** 滚动位置变化时仅平移已有几何，不重新测量文本或子布局。 */
+  void translateTree(float deltaX, float deltaY) {
+    if ((deltaX == 0f && deltaY == 0f) || !Float.isFinite(deltaX) || !Float.isFinite(deltaY)) {
+      return;
+    }
+    bounds = UiRect.of(bounds.x() + deltaX, bounds.y() + deltaY, bounds.width(), bounds.height());
+  }
+
+  /** 是否仍有人工计时动画需要逐帧重绘；宿主可据此暂时绕过静态绘制缓存。 */
+  boolean hasTransientAnimation(long nowNanos) {
+    return false;
   }
 
   /** 应用父布局分配的边界；普通组件不能自行选择屏幕绝对坐标。 */

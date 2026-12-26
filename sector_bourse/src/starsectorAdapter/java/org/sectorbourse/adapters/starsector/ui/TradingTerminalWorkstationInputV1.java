@@ -42,8 +42,6 @@ import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.Tic
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.TicketMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.TicketSide;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleCrossfadeV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingTextFieldV1;
@@ -106,11 +104,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     this.workstationClosing = false;
     this.uiRenderFailureLogged = false;
     session().refreshCompanyCatalogMigrationPreview();
-    this.entryTitleMotion = null;
-    this.entryTitleOverlay = null;
-    this.entryTitleUiRoot = null;
-    this.entryTitleViewport = null;
-    this.entryTitleCompletionLogged = false;
     session().chartViewport = PriceChartViewportV1.initial(0);
     session().chartPriceViewport = PriceChartPriceViewportV1.initial();
     session().chartViewportPreset = null;
@@ -271,11 +264,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     workstationPosition = null;
     workstationCallbacks = null;
     workstationRegions.clear();
-    entryTitleMotion = null;
-    entryTitleOverlay = null;
-    entryTitleUiRoot = null;
-    entryTitleViewport = null;
-    entryTitleCompletionLogged = false;
     positionHitRouter.clearAll();
     clearWorkstationNavigationView();
     clearContextHeaderView();
@@ -359,12 +347,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().nativeWorkstation = true;
     workstationClosing = false;
     uiRenderFailureLogged = false;
-    entryTitleMotion = new EntryTitleCrossfadeV1(session().displaySettings.reduceMotion());
-    entryTitleOverlay = new EntryTitleOverlayV1(entryTitleMotion);
-    entryTitleUiRoot = attachDataChainHealth(new UiRoot(entryTitleOverlay));
-    entryTitleViewport = null;
-    entryTitleCompletionLogged = !entryTitleMotion.isActive();
-    lastEntryTitleAdvanceNanos = System.nanoTime();
     session().escapeWasDown = Keyboard.isKeyDown(Keyboard.KEY_ESCAPE);
     render();
   }
@@ -391,7 +373,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
 
   public void positionChanged(PositionAPI position) {
     workstationPosition = position;
-    entryTitleViewport = null;
   }
 
   boolean modalOverlayOpen() {
@@ -546,6 +527,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       return false;
     }
     boolean handled = root.dispatchInput(normalized);
+    if (handled && event.isKeyDownEvent() && event.getEventValue() == Keyboard.KEY_ESCAPE) {
+      // Esc 已用于关闭浮层时锁存到物理按键抬起，避免同一帧继续关闭主终端。
+      session().escapeWasDown = true;
+    }
     if (!root.topLayer().isPresent()) {
       onClosed.run();
       return true;
@@ -654,6 +639,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       session()
           .logUiDetailed(
               "actionClass=" + (optionData == null ? "null" : optionData.getClass().getName()));
+      refreshWorkstationRuntimeSnapshotForInteraction();
       session().handleOptionSelected(optionText, optionData);
     } catch (RuntimeException | LinkageError failure) {
       recoverFromUiFailure(
@@ -668,7 +654,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
    */
   void recoverFromUiFailure(String operation, Throwable failure) {
     session().logUiWarning("ui recovery operation=" + operation, failure);
-    completeEntryMotion("ui-error");
     session().numericInputTarget = null;
     session().numericInputDraft = "";
     session().numericInputError = null;
@@ -778,28 +763,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       rebuildWorkstation();
       return;
     }
-    if (entryTitleMotionActive()) {
-      long nowNanos = System.nanoTime();
-      float deltaSeconds =
-          lastEntryTitleAdvanceNanos == Long.MIN_VALUE
-              ? 0f
-              : Math.min(
-                  0.1f, Math.max(0f, (nowNanos - lastEntryTitleAdvanceNanos) / 1_000_000_000f));
-      lastEntryTitleAdvanceNanos = nowNanos;
-      entryTitleMotion.advance(deltaSeconds);
-      if (Keyboard.isKeyDown(Keyboard.KEY_ESCAPE)) {
-        session().escapeWasDown = true;
-        completeEntryMotion("escape");
-        return;
-      }
-      applyEntryMainOpacity();
-      if (entryTitleMotionActive()) {
-        return;
-      }
-      logEntryMotionCompleted("timer");
-    }
     releaseStaleRetainedPointerCaptures();
-    if (session().numericInputTarget != null || session().exitPlanModalOpen) {
+    if (modalOverlayOpen()) {
       // 浮层由 InputEventAPI 单次转发；这里继续轮询会让 Enter/Esc 重复执行或关闭主终端。
       return;
     }
@@ -943,6 +908,9 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
         && !localStateChanged) {
       return;
     }
+    boolean snapshotChanged =
+        snapshotPresent != lastWorkstationSnapshotPresent
+            || currentSnapshot != lastWorkstationDataSnapshot;
     lastWorkstationDataFingerprint = fingerprint;
     lastWorkstationDataSnapshot = currentSnapshot;
     lastWorkstationSnapshotPresent = snapshotPresent;
@@ -954,7 +922,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       rebuildWorkstationRegion(WorkstationRegionId.MARKET);
       session().marketRegionRebuildRequested = false;
     }
-    if (localStateChanged) {
+    if (localStateChanged || snapshotChanged) {
       rebuildWorkstationRegion(WorkstationRegionId.QUOTE);
       rebuildWorkstationRegion(WorkstationRegionId.CHART);
       rebuildWorkstationRegion(WorkstationRegionId.TICKET);
@@ -1098,7 +1066,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       rebuildExitPlanOverlay(width, height);
       rebuildCompanyCatalogMigrationOverlay(width, height);
       rebuildNumericInputOverlay(width, height);
-      applyEntryMainOpacity();
       return;
     }
     if (workstationContent != null) {
@@ -1197,7 +1164,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     lastWorkstationDataSnapshot = session().displaySnapshot().orElse(null);
     lastWorkstationSnapshotPresent = session().displaySnapshot().isPresent();
     uiRenderFailureLogged = false;
-    applyEntryMainOpacity();
     if (!nativeWorkstationReported) {
       nativeWorkstationReported = true;
       session().logUiDetailed("nativeWorkstationInitialized=" + width + "x" + height);

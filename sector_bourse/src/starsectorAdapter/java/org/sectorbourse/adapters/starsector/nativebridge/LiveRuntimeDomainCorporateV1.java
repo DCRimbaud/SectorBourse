@@ -718,6 +718,52 @@ final class LiveRuntimeDomainCorporateV1 {
       String accountId,
       Map<String, Long> signedUnitsByInstrument,
       Map<String, Price> cleanMarksByInstrument) {
+    return monthlyReportDividendCommand(
+        "CLAIM_MONTHLY_REPORT_INCOME",
+        gameDay,
+        monthBoundaryObserved,
+        accountId,
+        signedUnitsByInstrument,
+        cleanMarksByInstrument,
+        LiveRuntimeOperationContextV1.Origin.MONTHLY_REPORT,
+        "dividend:CLAIM_MONTHLY_REPORT_INCOME:"
+            + gameDay
+            + ":"
+            + requireText(accountId, "accountId"));
+  }
+
+  /** 仅投影月报股息的相同计算链，不登记 claim、不写账本、不推进 sequence。 */
+  MonthlyReportDividendClaimV1 previewMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    long expectedSequence = owner.currentSequence();
+    return monthlyReportDividendCommand(
+        "PREVIEW_MONTHLY_REPORT_INCOME",
+        gameDay,
+        false,
+        accountId,
+        signedUnitsByInstrument,
+        cleanMarksByInstrument,
+        LiveRuntimeOperationContextV1.Origin.OBSERVER,
+        "dividend:PREVIEW_MONTHLY_REPORT_INCOME:"
+            + gameDay
+            + ":"
+            + requireText(accountId, "accountId")
+            + ":"
+            + expectedSequence);
+  }
+
+  private MonthlyReportDividendClaimV1 monthlyReportDividendCommand(
+      String kind,
+      long gameDay,
+      boolean monthBoundaryObserved,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument,
+      LiveRuntimeOperationContextV1.Origin origin,
+      String logicalKey) {
     requireNonNegative(gameDay, "gameDay");
     String checkedAccountId = requireText(accountId, "accountId");
     Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
@@ -752,7 +798,7 @@ final class LiveRuntimeDomainCorporateV1 {
     long expectedSequence = owner.currentSequence();
     sxb.protocol.SxbOp042DividendCommandRequestV1T request =
         new sxb.protocol.SxbOp042DividendCommandRequestV1T();
-    request.setKind("CLAIM_MONTHLY_REPORT_INCOME");
+    request.setKind(kind);
     request.setHasGameDay(true);
     request.setGameDay(gameDay);
     request.setHasMonthBoundaryObserved(true);
@@ -764,12 +810,7 @@ final class LiveRuntimeDomainCorporateV1 {
     request.setExpectedSequence(expectedSequence);
     ObservationV1 before = owner.observation;
     return mapMonthlyReportDividendClaim(
-        invokeDividendTyped(
-            request,
-            LiveRuntimeOperationContextV1.Origin.MONTHLY_REPORT,
-            "dividend:CLAIM_MONTHLY_REPORT_INCOME:" + gameDay + ":" + checkedAccountId),
-        before,
-        expectedSequence);
+        invokeDividendTyped(request, origin, logicalKey), before, expectedSequence);
   }
 
   /**

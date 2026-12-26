@@ -595,6 +595,16 @@ class PriceChartViewTest {
         chinese.warm(),
         PriceChartCanvasV1.overlayColor(chinese, PriceChartOverlayProjectionV1.Kind.RISK_FILL));
     assertEquals(
+        chinese.accent(),
+        PriceChartCanvasV1.overlayColor(chinese, PriceChartOverlayProjectionV1.Kind.DO_T));
+    assertEquals(
+        "B", PriceChartCanvasV1.tradeMarkerCode(PriceChartOverlayProjectionV1.Kind.BUY_FILL));
+    assertEquals(
+        "S", PriceChartCanvasV1.tradeMarkerCode(PriceChartOverlayProjectionV1.Kind.SELL_FILL));
+    assertEquals(
+        "R", PriceChartCanvasV1.tradeMarkerCode(PriceChartOverlayProjectionV1.Kind.RISK_FILL));
+    assertEquals("T", PriceChartCanvasV1.tradeMarkerCode(PriceChartOverlayProjectionV1.Kind.DO_T));
+    assertEquals(
         international.up(),
         PriceChartCanvasV1.overlayColor(
             international, PriceChartOverlayProjectionV1.Kind.BUY_FILL));

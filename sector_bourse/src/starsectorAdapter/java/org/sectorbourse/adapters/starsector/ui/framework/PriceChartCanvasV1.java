@@ -1863,19 +1863,11 @@ public final class PriceChartCanvasV1 extends UiNode {
       GeometryV1 current,
       StaticPaintLayoutV1 staticLayout) {
     context.drawLines(current.neutralWicks, palette.accent(), 1f, 0.88f);
-    context.drawLines(current.upWicks, palette.up(), 1f, 0.92f);
-    context.drawLines(current.downWicks, palette.down(), 1f, 0.92f);
-    context.fillBatch(current.neutralBodies, palette.accent(), 0.84f);
-    context.fillBatch(current.downBodies, palette.down(), 0.92f);
-    // 上涨蜡烛空心描边、下跌蜡烛实心填充；过矮的空心体会退化成细填充以免消失。
-    for (int index = 0; index < current.upBodies.size(); index++) {
-      UiRect body = current.upBodies.get(index);
-      if (body.height() < 2.4f) {
-        context.fill(body, palette.up(), 0.94f);
-      } else {
-        context.stroke(body, palette.up(), 1.15f, 0.96f);
-      }
-    }
+    context.drawLines(current.upWicks, palette.up(), 1.1f, 0.96f);
+    context.drawLines(current.downWicks, palette.down(), 1.1f, 0.96f);
+    context.fillBatch(current.neutralBodies, palette.accent(), 0.90f);
+    context.fillBatch(current.upBodies, palette.up(), 0.96f);
+    context.fillBatch(current.downBodies, palette.down(), 0.96f);
     if (staticLayout.latestDotOuter.isPositive()) {
       context.fillRounded(staticLayout.latestDotOuter, 2.8f, current.latestColor, 0.96f);
       context.fillRounded(staticLayout.latestDotInner, 2.352f * 0.5f, 0xffffffff, 0.90f);
@@ -3297,10 +3289,7 @@ public final class PriceChartCanvasV1 extends UiNode {
             PriceChartBarGeometryV1.centerX(
                 layout.primary.x(), layout.primary.width(), visible.size(), candleIndex);
         float centerY = clamp(y, layout.primary.y() + 10f, layout.primary.bottom() - 10f);
-        String code =
-            overlay.kind() == PriceChartOverlayProjectionV1.Kind.RISK_FILL
-                ? "T"
-                : overlay.kind() == PriceChartOverlayProjectionV1.Kind.BUY_FILL ? "B" : "S";
+        String code = tradeMarkerCode(overlay.kind());
         markers.add(new TradeMarkerV1(x, centerY, code, argb));
       } else {
         String key = overlay.kind().name() + ":" + raw;
@@ -3410,6 +3399,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         return palette.down();
       case RISK_FILL:
         return palette.warm();
+      case DO_T:
+        return palette.accent();
       case STOP_TRIGGER:
         return palette.warm();
       case LIMIT_BUY:
@@ -3418,6 +3409,23 @@ public final class PriceChartCanvasV1 extends UiNode {
         return palette.up();
       default:
         throw new AssertionError("unreachable chart overlay kind");
+    }
+  }
+
+  /** 成交标记只使用稳定单字母：B 买入、S 卖出、R 风险订单、T 做T完成腿。 */
+  public static String tradeMarkerCode(PriceChartOverlayProjectionV1.Kind kind) {
+    Objects.requireNonNull(kind, "kind");
+    switch (kind) {
+      case BUY_FILL:
+        return "B";
+      case SELL_FILL:
+        return "S";
+      case RISK_FILL:
+        return "R";
+      case DO_T:
+        return "T";
+      default:
+        throw new IllegalArgumentException("chart overlay is not a fill marker: " + kind);
     }
   }
 

@@ -3296,9 +3296,41 @@
       "text": "No holder registry",
       "maxLength": 32
     },
+    "sxb.ui.company.player_holding": {
+      "text": "My holding",
+      "maxLength": 24
+    },
+    "sxb.ui.company.player_holding_coverage": {
+      "text": "Current committed account position",
+      "maxLength": 48
+    },
+    "sxb.ui.company.holding_ratio": {
+      "text": "My ownership",
+      "maxLength": 24
+    },
+    "sxb.ui.company.holding_ratio_coverage": {
+      "text": "Current holding / frozen total shares",
+      "maxLength": 48
+    },
+    "sxb.ui.company.estimated_monthly_dividend": {
+      "text": "Est. monthly dividend",
+      "maxLength": 24
+    },
+    "sxb.ui.company.estimated_monthly_dividend_estimate": {
+      "text": "Estimate · settled from month-end holdings",
+      "maxLength": 48
+    },
+    "sxb.ui.company.estimated_monthly_dividend_unavailable": {
+      "text": "Position projection unavailable",
+      "maxLength": 48
+    },
+    "sxb.ui.company.month": {
+      "text": "month",
+      "maxLength": 8
+    },
     "sxb.ui.company.ownership_model_note": {
-      "text": "Total shares use the save-frozen issuance settings; free float and holder registry are not modeled.",
-      "maxLength": 160
+      "text": "Holdings come from the current committed account. Estimated monthly dividends use 30%% of modeled company operating income, capped at 0.25%% of holding market value per month; settlement uses month-end holdings.",
+      "maxLength": 220
     },
     "sxb.ui.company.financials_title": {
       "text": "Financials / market-cap model estimate",

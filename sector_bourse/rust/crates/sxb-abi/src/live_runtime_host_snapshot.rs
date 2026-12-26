@@ -5,12 +5,11 @@
 //! 窗口裁剪均在 Rust 完成；Java 只接收已关闭的只读字段。
 
 use super::account_snapshot::AccountSnapshotResult;
-use super::attach_observation;
 use super::order_snapshot::OrderSnapshotResult;
 use super::risk::RiskReadResult;
-use super::{fence, host_view, run_handle, LiveFailure, Observation};
 #[cfg(test)]
-use super::{guarded, parse_request, LiveHandleResponse};
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, host_view, run_handle, LiveFailure, Observation};
 use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -408,7 +407,7 @@ fn build_snapshot_result(
             format!("committed market validates failed: {error}"),
         )
     })?;
-    validate_observation_state_hash(committed, observation)?;
+    validate_observation_state_hash(entry, observation)?;
     validate_market_fence(market, observation)?;
 
     let primary_instrument_id = committed
@@ -513,17 +512,12 @@ fn build_snapshot_result(
 }
 
 fn validate_observation_state_hash(
-    committed: &super::LiveCommittedStateV1,
+    entry: &super::HandleEntry,
     observation: &Observation,
 ) -> Result<(), LiveFailure> {
-    let snapshot = committed
-        .runtime
-        .capture_snapshot()
-        .map_err(|error| super::runtime_failure(error, Some(observation.clone())))?;
-    let actual = committed
-        .state_hash_for_runtime_hash(snapshot.state_hash())
-        .map_err(|failure| attach_observation(failure, observation))?;
-    if actual != observation.state_hash {
+    // HandleEntry 的 state_hash 只由已提交的完整状态哈希函数更新；读取时复用该值，
+    // 避免每次 OBS 查询都重新深拷贝并哈希整个账户/订单/账本运行时。
+    if entry.state_hash != observation.state_hash {
         return Err(snapshot_failure(
             observation,
             "committed state hash differs from the observation",
@@ -728,9 +722,7 @@ fn company_projection(
             "company lifecycle domain is not readable",
         ));
     }
-    let snapshot = shared.domain.capture_snapshot().map_err(|error| {
-        snapshot_failure(observation, format!("company day snapshot failed: {error}"))
-    })?;
+    let snapshot = shared.snapshot();
     let lifecycle = snapshot.lifecycle();
     let states = lifecycle
         .states()

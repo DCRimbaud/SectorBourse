@@ -109,12 +109,14 @@ public final class UiRoot {
     }
     if (dataChainObserver != null) {
       frameRevision++;
-      Set<String> painted = new HashSet<String>();
-      collectDataChainBindings(content, painted);
-      for (UiLayerV1 layer : layers.layers()) {
-        collectDataChainBindings(layer.node(), painted);
+      if (dataChainObserver.requiresFrameObservation()) {
+        Set<String> painted = new HashSet<String>();
+        collectDataChainBindings(content, painted);
+        for (UiLayerV1 layer : layers.layers()) {
+          collectDataChainBindings(layer.node(), painted);
+        }
+        dataChainObserver.onFrame(this, frameRevision, painted);
       }
-      dataChainObserver.onFrame(this, frameRevision, painted);
     }
   }
 
@@ -414,6 +416,10 @@ public final class UiRoot {
                         && ((Button) node).bounds().contains(event.x(), event.y()))
                     || (node instanceof GlyphButton
                         && ((GlyphButton) node).bounds().contains(event.x(), event.y()))
+                    || (node instanceof TradingSliderV1
+                        && ((TradingSliderV1) node).bounds().contains(event.x(), event.y()))
+                    || (node instanceof TradingTextFieldV1
+                        && ((TradingTextFieldV1) node).bounds().contains(event.x(), event.y()))
                     || (node instanceof SectorHeatmapV1
                         && ((SectorHeatmapV1) node).activatesAt(event.x(), event.y())))
             || event.kind() == UiInputEventV1.Kind.POINTER_DOWN
@@ -525,6 +531,19 @@ public final class UiRoot {
   /** 返回该根累计收到的内容失效序号，供动作后置条件区分真实刷新与静默重绘。 */
   public long invalidationSequence() {
     return invalidation.sequence();
+  }
+
+  /** 返回当前树是否处于点击脉冲、滑条过渡或输入光标闪烁等瞬时动画状态。 */
+  public boolean hasTransientAnimation(long nowNanos) {
+    if (content.hasTransientAnimation(nowNanos)) {
+      return true;
+    }
+    for (UiLayerV1 layer : layers.layers()) {
+      if (layer.node().hasTransientAnimation(nowNanos)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

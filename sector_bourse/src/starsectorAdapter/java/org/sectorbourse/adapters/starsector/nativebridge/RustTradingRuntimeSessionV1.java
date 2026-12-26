@@ -72,6 +72,7 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
   private String cachedHostSnapshotAccountId;
   private TradingRuntimeSessionV1.CommittedSnapshotV1 cachedSnapshot;
   private String cachedSnapshotAccountId;
+  private int cachedTicksPerDay;
 
   /**
    * 创建绑定单一 Rust 权威现金会话和账户的终端只读会话。
@@ -1005,6 +1006,17 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
             cleanMarksByInstrument));
   }
 
+  @Override
+  public Optional<MonthlyReportDividendClaimV1> previewMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    return Optional.of(
+        cashSession.previewMonthlyReportDividendIncome(
+            gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument));
+  }
+
   /**
    * 分页读取 Rust 持久价格历史；排序、游标定位和完整性均由 Rust 负责。
    *
@@ -1079,14 +1091,18 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
 
   /** 返回当前已提交市场 owner 的每交易日 tick 数。 */
   int ticksPerDay() {
-    return readSnapshot(accountId)
-        .primaryMarket()
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "committed market snapshot does not contain a primary lane"))
-        .dayState()
-        .ticksPerDay();
+    if (cachedTicksPerDay <= 0) {
+      cachedTicksPerDay =
+          readSnapshot(accountId)
+              .primaryMarket()
+              .orElseThrow(
+                  () ->
+                      new IllegalStateException(
+                          "committed market snapshot does not contain a primary lane"))
+              .dayState()
+              .ticksPerDay();
+    }
+    return cachedTicksPerDay;
   }
 
   @Override

@@ -9,13 +9,13 @@ package org.sectorbourse.adapters.starsector.ui;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.input.InputEventAPI;
 import com.fs.starfarer.api.ui.LabelAPI;
-import com.fs.starfarer.api.ui.UIComponentAPI;
 import java.awt.Color;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.ConcurrentHashMap;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
@@ -52,6 +52,9 @@ import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
 import org.sectorbourse.ui.WorkspaceId;
 
 abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstationLayoutV1 {
+  private static final java.util.Map<Integer, ArcUnit> ARC_UNITS =
+      new ConcurrentHashMap<Integer, ArcUnit>();
+
   void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
     if (bounds == null || bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
@@ -98,55 +101,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_WIDTH);
   }
 
-  boolean entryTitleMotionActive() {
-    return entryTitleMotion != null && entryTitleMotion.isActive();
-  }
-
-  float entryMainAlpha() {
-    return entryTitleMotion == null ? 1f : clamp01(entryTitleMotion.mainAlpha());
-  }
-
-  void completeEntryMotion(String reason) {
-    if (entryTitleMotion == null) {
-      return;
-    }
-    boolean skipped = entryTitleMotion.complete();
-    applyEntryMainOpacity();
-    if (skipped) {
-      logEntryMotionCompleted(reason);
-    }
-  }
-
-  void logEntryMotionCompleted(String reason) {
-    if (entryTitleCompletionLogged) {
-      return;
-    }
-    entryTitleCompletionLogged = true;
-    session().logUiSummary("entryCrossfade=complete source=" + reason);
-  }
-
-  void applyEntryMainOpacity() {
-    float opacity = entryMainAlpha();
-    for (WorkstationRegion region : workstationRegions.values()) {
-      for (UIComponentAPI host : region.hosts) {
-        applyHostOpacity(host, opacity);
-      }
-    }
-  }
-
-  static void applyHostOpacity(UIComponentAPI host, float opacity) {
-    if (host != null && Math.abs(host.getOpacity() - opacity) > 0.002f) {
-      host.setOpacity(opacity);
-    }
-  }
-
   void handleUiRenderFailure(String operation, Throwable failure) {
     if (uiRenderFailureLogged) {
       return;
     }
     uiRenderFailureLogged = true;
     session().workstationRebuildPending = true;
-    completeEntryMotion("render-fallback");
     try {
       session().logUiWarning("render lifecycle failed operation=" + operation, failure);
     } catch (RuntimeException | LinkageError loggingFailure) {
@@ -207,11 +167,6 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     sectorBreadthTickerPages = Collections.emptyList();
     sectorBreadthTickerPage = 0;
     sectorBreadthTickerRotateNanos = 0L;
-    entryTitleMotion = null;
-    entryTitleOverlay = null;
-    entryTitleUiRoot = null;
-    entryTitleViewport = null;
-    entryTitleCompletionLogged = false;
     chartReadoutLabel = null;
     chartAxisLabels = Collections.emptyList();
     chartPriceAxisLabels = Collections.emptyList();
@@ -937,44 +892,54 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
       setFillColor(color, (topAlpha + bottomAlpha) * 0.5f);
       GL11.glVertex2f((left + right) * 0.5f, (top + bottom) * 0.5f);
+      emitRoundedContour(left, top, right, bottom, radius, color, topAlpha, bottomAlpha, true);
+      GL11.glEnd();
+      if (radius > 0.5f) {
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(runtimeLineWidth(1f));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitRoundedContour(left, top, right, bottom, radius, color, topAlpha, bottomAlpha, false);
+        GL11.glEnd();
+      }
     } else {
       setFillColor(color, topAlpha);
       GL11.glEnable(GL11.GL_LINE_SMOOTH);
       GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
       GL11.glLineWidth(runtimeLineWidth(lineWidth));
       GL11.glBegin(GL11.GL_LINE_LOOP);
+      emitRoundedContour(left, top, right, bottom, radius, color, topAlpha, bottomAlpha, false);
+      GL11.glEnd();
     }
+    GL11.glPopAttrib();
+  }
+
+  private static void emitRoundedContour(
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float radius,
+      Color color,
+      float topAlpha,
+      float bottomAlpha,
+      boolean fill) {
     if (radius <= 0.5f) {
       emitRoundedVertex(left, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right, bottom, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(left, bottom, top, bottom, color, topAlpha, bottomAlpha, fill);
-      if (fill) {
-        // GL_TRIANGLE_FAN 不会自动闭合；缺少这条收尾边会把矩形左半剖成三角形透明缺口。
-        emitRoundedVertex(left, top, top, bottom, color, topAlpha, bottomAlpha, true);
-      }
     } else {
       emitRoundedVertex(left + radius, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right - radius, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedArc(
-          right - radius,
-          top - radius,
-          radius,
-          Math.PI * 0.5,
-          -Math.PI * 0.5,
-          top,
-          bottom,
-          color,
-          topAlpha,
-          bottomAlpha,
-          fill);
+          right - radius, top - radius, radius, 0, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right, bottom + radius, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedArc(
           right - radius,
           bottom + radius,
           radius,
-          0.0,
-          -Math.PI * 0.5,
+          1,
           top,
           bottom,
           color,
@@ -986,8 +951,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           left + radius,
           bottom + radius,
           radius,
-          -Math.PI * 0.5,
-          -Math.PI * 0.5,
+          2,
           top,
           bottom,
           color,
@@ -996,46 +960,47 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           fill);
       emitRoundedVertex(left, top - radius, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedArc(
-          left + radius,
-          top - radius,
-          radius,
-          Math.PI,
-          -Math.PI * 0.5,
-          top,
-          bottom,
-          color,
-          topAlpha,
-          bottomAlpha,
-          fill);
+          left + radius, top - radius, radius, 3, top, bottom, color, topAlpha, bottomAlpha, fill);
     }
-    GL11.glEnd();
-    GL11.glPopAttrib();
   }
 
   static void emitRoundedArc(
       float centerX,
       float centerY,
       float radius,
-      double startAngle,
-      double sweep,
+      int quadrant,
       float top,
       float bottom,
       Color color,
       float topAlpha,
       float bottomAlpha,
       boolean fill) {
-    int steps = Math.max(16, Math.min(96, (int) Math.ceil(radius * 3f)));
+    int steps = radius <= 8f ? 32 : radius <= 16f ? 48 : 64;
+    ArcUnit unit = ARC_UNITS.computeIfAbsent(Integer.valueOf(steps), ArcUnit::new);
     for (int step = 1; step <= steps; step++) {
-      double angle = startAngle + sweep * step / (double) steps;
-      emitRoundedVertex(
-          centerX + (float) Math.cos(angle) * radius,
-          centerY + (float) Math.sin(angle) * radius,
-          top,
-          bottom,
-          color,
-          topAlpha,
-          bottomAlpha,
-          fill);
+      float cosine = unit.cosine[step];
+      float sine = unit.sine[step];
+      float x;
+      float y;
+      switch (quadrant) {
+        case 0:
+          x = centerX + sine * radius;
+          y = centerY + cosine * radius;
+          break;
+        case 1:
+          x = centerX + cosine * radius;
+          y = centerY - sine * radius;
+          break;
+        case 2:
+          x = centerX - sine * radius;
+          y = centerY - cosine * radius;
+          break;
+        default:
+          x = centerX - cosine * radius;
+          y = centerY + sine * radius;
+          break;
+      }
+      emitRoundedVertex(x, y, top, bottom, color, topAlpha, bottomAlpha, fill);
     }
   }
 
@@ -1155,15 +1120,6 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         break;
       }
     }
-    if (entryTitleMotionActive()) {
-      completeEntryMotion("input");
-      for (InputEventAPI event : events) {
-        if (event != null && !event.isConsumed()) {
-          event.consume();
-        }
-      }
-      return;
-    }
     boolean modalInputActiveAtStart = modalOverlayOpen();
     try {
       processInputEvents(events);
@@ -1175,6 +1131,21 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           || session().numericInputTarget != null
           || session().exitPlanModalOpen) {
         ModalInputCaptureV1.captureResidual(events);
+      }
+    }
+  }
+
+  private static final class ArcUnit {
+    private final float[] cosine;
+    private final float[] sine;
+
+    private ArcUnit(int steps) {
+      cosine = new float[steps + 1];
+      sine = new float[steps + 1];
+      for (int index = 0; index <= steps; index++) {
+        double angle = (Math.PI * 0.5) * index / steps;
+        cosine[index] = (float) Math.cos(angle);
+        sine[index] = (float) Math.sin(angle);
       }
     }
   }
@@ -1732,9 +1703,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         float markerCenterY =
             Math.max(chartBottom + 9f, Math.min(chartBottom + chartHeight - 9f, y));
         drawChartTradeMarker(
-            overlay.kind() == PriceChartOverlayProjectionV1.Kind.RISK_FILL
-                ? "T"
-                : overlay.kind() == PriceChartOverlayProjectionV1.Kind.BUY_FILL ? "B" : "S",
+            TradingTerminalSessionController.chartFillMarkerCode(overlay.kind()),
             x,
             markerCenterY,
             color,
@@ -1763,6 +1732,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       case LIQUIDATION:
       case RISK_FILL:
         return session().directionSell;
+      case DO_T:
+        return WORKSTATION_ACCENT;
       case STOP_TRIGGER:
         return WORKSTATION_WARM;
       case TAKE_PROFIT:

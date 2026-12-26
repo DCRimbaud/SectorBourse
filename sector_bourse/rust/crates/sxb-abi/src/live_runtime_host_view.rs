@@ -16,11 +16,7 @@ use super::{fence, run_handle, HandleEntry, LiveFailure, Observation};
 #[cfg(test)]
 use super::{guarded, parse_request, LiveHandleResponse};
 use serde::{Deserialize, Serialize};
-use sxb_corporate::{
-    encode_company_day_snapshot_binary, encode_company_lifecycle_snapshot_binary,
-    encode_dividend_runtime_snapshot_binary, encode_industry_disruption_ledger_binary,
-    InstrumentLifecycle,
-};
+use sxb_corporate::{encode_dividend_runtime_snapshot_binary, InstrumentLifecycle};
 use sxb_funds::encode_fund_runtime_snapshot_binary;
 use sxb_market::LiquiditySnapshot;
 use sxb_products::{encode_commodity_quotes_binary, encode_product_catalog_binary};
@@ -480,34 +476,9 @@ pub(super) fn company_domain_views(
             lifecycle_markets: Vec::new(),
         };
     };
-    let day_snapshot = match shared.domain.capture_snapshot() {
-        Ok(snapshot) => snapshot,
-        Err(_) => {
-            return CompanyDomainViews {
-                company_lifecycle: SideDomainView::unavailable(
-                    Some(shared.lifecycle_state_hash.clone()),
-                    "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                    None,
-                ),
-                company_day: SideDomainView::unavailable(
-                    Some(shared.state_hash.clone()),
-                    "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                    None,
-                ),
-                industry_disruption: SideDomainView::unavailable(
-                    Some(shared.domain.shutdown_baseline().state_hash().to_owned()),
-                    "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                    None,
-                ),
-                lifecycle_markets: Vec::new(),
-            };
-        }
-    };
+    let day_snapshot = shared.snapshot();
     let lifecycle = day_snapshot.lifecycle();
     let shutdown_baseline = day_snapshot.shutdown_baseline();
-    let lifecycle_encoded = encode_company_lifecycle_snapshot_binary(lifecycle).ok();
-    let day_encoded = encode_company_day_snapshot_binary(&day_snapshot).ok();
-    let baseline_encoded = encode_industry_disruption_ledger_binary(shutdown_baseline).ok();
     let lifecycle_item_count = lifecycle.states().len();
     // 公司日只在市场日关闭时结算；开放中的新一日允许最近有效观察停留在上一关闭日。
     let required_company_day = if market.clock().is_closed() {
@@ -570,48 +541,27 @@ pub(super) fn company_domain_views(
         });
     }
     CompanyDomainViews {
-        company_lifecycle: match lifecycle_encoded {
-            Some(encoded) => SideDomainView::bound(
-                lifecycle_status,
-                lifecycle.state_hash().to_owned(),
-                encoded,
-                lifecycle_item_count,
-                lifecycle_reason,
-            ),
-            None => SideDomainView::unavailable(
-                Some(lifecycle.state_hash().to_owned()),
-                "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                Some(lifecycle_item_count),
-            ),
-        },
-        company_day: match day_encoded {
-            Some(encoded) => SideDomainView::bound(
-                company_day_status,
-                day_snapshot.state_hash().to_owned(),
-                encoded,
-                lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len()),
-                company_day_reason,
-            ),
-            None => SideDomainView::unavailable(
-                Some(day_snapshot.state_hash().to_owned()),
-                "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                Some(lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len())),
-            ),
-        },
-        industry_disruption: match baseline_encoded {
-            Some(encoded) => SideDomainView::bound(
-                baseline_status,
-                shutdown_baseline.state_hash().to_owned(),
-                encoded,
-                shutdown_baseline.facilities().len(),
-                baseline_reason,
-            ),
-            None => SideDomainView::unavailable(
-                Some(shutdown_baseline.state_hash().to_owned()),
-                "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
-                Some(shutdown_baseline.facilities().len()),
-            ),
-        },
+        company_lifecycle: SideDomainView::bound(
+            lifecycle_status,
+            lifecycle.state_hash().to_owned(),
+            shared.encoded_lifecycle.clone(),
+            lifecycle_item_count,
+            lifecycle_reason,
+        ),
+        company_day: SideDomainView::bound(
+            company_day_status,
+            day_snapshot.state_hash().to_owned(),
+            shared.encoded_day.clone(),
+            lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len()),
+            company_day_reason,
+        ),
+        industry_disruption: SideDomainView::bound(
+            baseline_status,
+            shutdown_baseline.state_hash().to_owned(),
+            shared.encoded_industry_disruption.clone(),
+            shutdown_baseline.facilities().len(),
+            baseline_reason,
+        ),
         lifecycle_markets,
     }
 }

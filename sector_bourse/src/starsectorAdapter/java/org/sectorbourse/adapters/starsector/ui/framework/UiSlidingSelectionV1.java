@@ -91,6 +91,10 @@ final class UiSlidingSelectionV1 {
     startNanos = 0L;
   }
 
+  boolean hasTransientAnimation(long nowNanos) {
+    return initialized && isAnimating(nowNanos);
+  }
+
   private boolean paintRect(
       UiRenderContext context,
       UiRect rect,

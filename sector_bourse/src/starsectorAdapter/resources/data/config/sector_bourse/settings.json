@@ -18,6 +18,7 @@
     "showParticipantAttribution": true,
     "reduceMotion": false,
     "developerMode": false,
+    "marketDatasetRecordingEnabled": false,
     "uiLoggingEnabled": true,
     "uiLoggingDetailed": false
   },

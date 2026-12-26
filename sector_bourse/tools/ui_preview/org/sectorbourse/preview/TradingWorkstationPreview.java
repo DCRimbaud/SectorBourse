@@ -7,7 +7,6 @@
  */
 package org.sectorbourse.preview;
 
-import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -24,8 +23,6 @@ import javax.imageio.ImageIO;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleCrossfadeV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -297,38 +294,6 @@ public final class TradingWorkstationPreview {
       BufferedImage baseline = downsampleMaster(masterBaseline, width, height);
       reportPixelEvidence(
           image, baseline, insetX, insetY, layout, inspectorBounds, width, height, workspace);
-      long entryMillis = Long.getLong("sxb.preview.entryMillis", Long.valueOf(-1L)).longValue();
-      if (entryMillis >= 0L) {
-        EntryTitleCrossfadeV1 motion = new EntryTitleCrossfadeV1(false);
-        motion.advance(entryMillis / 1000f);
-        BufferedImage masterCrossfaded =
-            new BufferedImage(masterWidth, masterHeight, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D crossfadeGraphics = masterCrossfaded.createGraphics();
-        configure(crossfadeGraphics);
-        try {
-          crossfadeGraphics.setComposite(
-              AlphaComposite.SrcOver.derive(Math.max(0f, Math.min(1f, motion.mainAlpha()))));
-          crossfadeGraphics.drawImage(masterImage, 0, 0, null);
-          crossfadeGraphics.setComposite(AlphaComposite.SrcOver);
-          crossfadeGraphics.scale(MASTER_SUPERSAMPLE, MASTER_SUPERSAMPLE);
-          UiRoot titleRoot = new UiRoot(new EntryTitleOverlayV1(motion));
-          Java2DUiRenderContext titleContext =
-              new Java2DUiRenderContext(crossfadeGraphics, frameTimeNanos);
-          titleRoot.layout(UiRect.viewport(width, height), titleContext);
-          titleRoot.paint(titleContext);
-        } finally {
-          crossfadeGraphics.dispose();
-        }
-        image = downsampleMaster(masterCrossfaded, width, height);
-        System.out.println(
-            "entry-crossfade millis="
-                + entryMillis
-                + " mainAlpha="
-                + String.format(java.util.Locale.ROOT, "%.4f", motion.mainAlpha())
-                + " titleAlpha="
-                + String.format(java.util.Locale.ROOT, "%.4f", motion.titleAlpha()));
-      }
-
       configure(targetGraphics);
       targetGraphics.drawImage(image, 0, 0, null);
       System.out.println(

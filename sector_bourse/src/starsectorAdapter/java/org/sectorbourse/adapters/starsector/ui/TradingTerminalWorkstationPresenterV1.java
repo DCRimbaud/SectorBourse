@@ -85,6 +85,7 @@ import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1;
@@ -2914,15 +2915,96 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             marketCap.isPresent()
                 ? CompanyResearchContentV1.ToneV1.TEXT
                 : CompanyResearchContentV1.ToneV1.MUTED));
+    OptionalLong heldUnits = session().playerHoldingUnitsForDisplay(instrumentId);
+    Optional<MonthlyReportDividendClaimV1> dividendEstimate =
+        heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+            ? session()
+                .previewMonthlyDividendForDisplay(instrumentId, heldUnits.getAsLong(), market)
+            : Optional.<MonthlyReportDividendClaimV1>empty();
+    String heldValue =
+        heldUnits.isPresent()
+            ? String.format(Locale.ROOT, "%,d", heldUnits.getAsLong())
+                + " "
+                + session().label("sxb.ui.position.shares", "shares")
+            : notAvailable;
     rows.add(
         new CompanyResearchContentV1.RowV1(
-            "free-float-shares",
+            "player-holding",
             java.util.Arrays.asList(
-                session().label("sxb.ui.company.free_float_shares", "Free-float shares"),
-                session().label("sxb.ui.company.free_float_not_modeled", "Not modeled"),
+                session().label("sxb.ui.company.player_holding", "My holding"),
+                heldValue,
                 session()
-                    .label("sxb.ui.company.holder_registry_unavailable", "No holder registry")),
-            CompanyResearchContentV1.ToneV1.MUTED));
+                    .label(
+                        "sxb.ui.company.player_holding_coverage",
+                        "Current committed account position")),
+            heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                ? CompanyResearchContentV1.ToneV1.INFO
+                : CompanyResearchContentV1.ToneV1.MUTED));
+    String ratioValue =
+        heldUnits.isPresent() && shares.isPresent()
+            ? TradingTerminalSessionPresenterV1.holdingPercentText(
+                heldUnits.getAsLong(), shares.getAsLong())
+            : notAvailable;
+    rows.add(
+        new CompanyResearchContentV1.RowV1(
+            "player-holding-ratio",
+            java.util.Arrays.asList(
+                session().label("sxb.ui.company.holding_ratio", "My ownership"),
+                ratioValue,
+                session()
+                    .label(
+                        "sxb.ui.company.holding_ratio_coverage",
+                        "Current holding / frozen total shares")),
+            heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                ? CompanyResearchContentV1.ToneV1.FOCUS
+                : CompanyResearchContentV1.ToneV1.MUTED));
+    String dividendValue;
+    String dividendEvidence;
+    if (!heldUnits.isPresent()) {
+      dividendValue = notAvailable;
+      dividendEvidence =
+          session()
+              .label(
+                  "sxb.ui.company.estimated_monthly_dividend_unavailable",
+                  "Position projection unavailable");
+    } else if (heldUnits.getAsLong() <= 0L) {
+      dividendValue =
+          session().money(0L) + " / " + session().label("sxb.ui.company.month", "month");
+      dividendEvidence =
+          session()
+              .label(
+                  "sxb.ui.company.estimated_monthly_dividend_estimate",
+                  "Estimate before month-end settlement");
+    } else if (dividendEstimate.isPresent()) {
+      dividendValue =
+          session().money(dividendEstimate.get().totalIncome().minorUnits())
+              + " / "
+              + session().label("sxb.ui.company.month", "month");
+      dividendEvidence =
+          session()
+              .label(
+                  "sxb.ui.company.estimated_monthly_dividend_estimate",
+                  "Estimate before month-end settlement");
+    } else {
+      dividendValue = notAvailable;
+      dividendEvidence =
+          session()
+              .label(
+                  "sxb.ui.company.estimated_monthly_dividend_unavailable",
+                  "Position projection unavailable");
+    }
+    rows.add(
+        new CompanyResearchContentV1.RowV1(
+            "estimated-monthly-dividend",
+            java.util.Arrays.asList(
+                session()
+                    .label(
+                        "sxb.ui.company.estimated_monthly_dividend", "Estimated monthly dividend"),
+                dividendValue,
+                dividendEvidence),
+            dividendEstimate.isPresent()
+                ? CompanyResearchContentV1.ToneV1.POSITIVE
+                : CompanyResearchContentV1.ToneV1.MUTED));
     blocks.add(
         companyTable(
             session().label("sxb.ui.company.equity_evidence", "EQUITY EVIDENCE"),
@@ -2950,8 +3032,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     "sxb.ui.company.ownership_model_note",
-                    "Total shares use the save-frozen issuance settings; free float and holder "
-                        + "registry are not modeled.")));
+                    "Holdings come from the current committed account. Estimated monthly "
+                        + "dividends use 30% of modeled company operating income, capped at "
+                        + "0.25% of holding market value per month; settlement uses month-end "
+                        + "holdings.")));
     if (!state.coveredMarketIds().isEmpty()) {
       blocks.add(
           companyText(
@@ -3286,25 +3370,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     for (CompanyNewsFeedV1.RowV1 feedRow : feedRows) {
       if (feedRow.kind() == CompanyNewsFeedV1.RowV1.KindV1.CURRENT_CONDITION) {
         Optional<PublicMarketSignalV1> signal = feedRow.signal();
-        long pressure =
-            signal.isPresent()
-                ? signal.get().effectivePressureDeltaBps().minorUnits()
-                : Long.MIN_VALUE;
+        if (!signal.isPresent()) {
+          // 没有匹配公开信号的市场条件只是原始观察，不冒充“资讯方向”或数据故障。
+          continue;
+        }
+        long pressure = signal.get().effectivePressureDeltaBps().minorUnits();
         rows.add(
             new CompanyResearchContentV1.RowV1(
                 "condition-" + feedRow.day() + "-" + feedRow.marketName(),
                 java.util.Arrays.asList(
                     StarsectorCampaignTime.gameDate(feedRow.day()),
-                    signal.isPresent()
-                        ? companySignalDirectionText(pressure)
-                        : session()
-                            .label("sxb.ui.company.news_unavailable_direction", "Unavailable"),
+                    companySignalDirectionText(pressure),
                     feedRow.eventText(),
-                    signal.isPresent() ? archivedSignalPressureText(pressure) : "-",
+                    archivedSignalPressureText(pressure),
                     feedRow.marketName()),
-                signal.isPresent()
-                    ? companyDirectionTone(pressure)
-                    : CompanyResearchContentV1.ToneV1.MUTED));
+                companyDirectionTone(pressure)));
         continue;
       }
       if (feedRow.kind() == CompanyNewsFeedV1.RowV1.KindV1.ARCHIVED_SIGNAL) {
@@ -3366,7 +3446,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session().label("sxb.ui.company.news_direction", "BIAS"),
                 0.12f,
                 64,
-                UiTextAlignment.LEFT),
+                UiTextAlignment.LEFT,
+                true),
             companyColumn(
                 session().label("sxb.ui.company.news_type", "EVENT"),
                 0.28f,
@@ -3421,6 +3502,16 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   static CompanyResearchContentV1.ColumnV1 companyColumn(
       String header, float weight, int minimumWidth, UiTextAlignment alignment) {
     return new CompanyResearchContentV1.ColumnV1(header, weight, minimumWidth, alignment);
+  }
+
+  static CompanyResearchContentV1.ColumnV1 companyColumn(
+      String header,
+      float weight,
+      int minimumWidth,
+      UiTextAlignment alignment,
+      boolean semanticColor) {
+    return new CompanyResearchContentV1.ColumnV1(
+        header, weight, minimumWidth, alignment, semanticColor);
   }
 
   static CompanyResearchContentV1.TableBlockV1 companyTable(

@@ -28,12 +28,12 @@ class PriceChartBarGeometryV1Test {
   void candleWidthReducesNormalAndLargeViewportGaps() {
     float compactSpacing = PriceChartBarGeometryV1.spacing(480f, 80);
     float compactBody = PriceChartBarGeometryV1.candleBodyWidth(compactSpacing);
-    assertEquals(2.52f, compactBody, 0.0001f);
-    assertEquals(3.48f, compactSpacing - compactBody, 0.0001f);
+    assertEquals(3.84f, compactBody, 0.0001f);
+    assertEquals(2.16f, compactSpacing - compactBody, 0.0001f);
 
     float desktopBody = PriceChartBarGeometryV1.candleBodyWidth(12f);
-    assertEquals(5.04f, desktopBody, 0.0001f);
-    assertEquals(6.96f, 12f - desktopBody, 0.0001f);
+    assertEquals(7.68f, desktopBody, 0.0001f);
+    assertEquals(4.32f, 12f - desktopBody, 0.0001f);
     assertEquals(
         PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH,
         PriceChartBarGeometryV1.candleBodyWidth(120f),
@@ -43,12 +43,12 @@ class PriceChartBarGeometryV1Test {
     float zoomedBody = PriceChartBarGeometryV1.candleBodyWidth(zoomedSpacing);
     assertEquals(PriceChartBarGeometryV1.MAX_BAR_SPACING, zoomedSpacing, 0.0001f);
     assertTrue(zoomedBody <= PriceChartBarGeometryV1.MAX_CANDLE_BODY_WIDTH);
-    assertTrue(zoomedSpacing - zoomedBody > zoomedSpacing * 0.5f);
+    assertTrue(zoomedSpacing - zoomedBody > 0f);
   }
 
   @Test
   void volumeBarsUseTheSameSpacingWithASlightlyLargerGap() {
-    assertEquals(2.16f, PriceChartBarGeometryV1.volumeBarWidth(6f), 0.0001f);
+    assertEquals(3.24f, PriceChartBarGeometryV1.volumeBarWidth(6f), 0.0001f);
     assertEquals(
         PriceChartBarGeometryV1.MAX_VOLUME_BAR_WIDTH,
         PriceChartBarGeometryV1.volumeBarWidth(120f),
@@ -77,7 +77,7 @@ class PriceChartBarGeometryV1Test {
 
     assertEquals(width, spacing * count, 0.001f);
     assertTrue(body > PriceChartBarGeometryV1.MIN_CANDLE_BODY_WIDTH);
-    assertTrue(spacing - body > body);
+    assertTrue(body > spacing - body);
   }
 
   @Test

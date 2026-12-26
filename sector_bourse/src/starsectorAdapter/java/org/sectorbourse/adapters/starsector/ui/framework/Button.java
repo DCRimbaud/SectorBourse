@@ -334,31 +334,31 @@ public final class Button extends UiNode {
     boolean mutedText =
         textArgb == colors.mutedText() || textArgb == colors.border() || textArgb == colors.rail();
     if (mutedText) {
-      // 凹槽内未选中项保持透明；hover 抬成白色小胶囊，避免与浅灰轨道融在一起。
-      if (hovered) {
-        UiRoundedGlassPaintV1.fill(context, surface, colors.surface(), 0.94f, radius);
-        UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.62f, 1f, radius);
-      }
+      // 凹槽内未选中项保留可辨识的浅色底板；hover 再抬亮并强化边框。
+      UiRoundedGlassPaintV1.fill(
+          context, surface, colors.surface(), hovered ? 0.96f : 0.58f, radius);
+      UiRoundedGlassPaintV1.outline(
+          context, surface, colors.border(), hovered ? 0.74f : 0.30f, 1f, radius);
       return;
     }
     boolean neutral = textArgb == colors.text() || textArgb == colors.background();
     if (neutral) {
       UiRoundedGlassPaintV1.fill(
-          context, surface, colors.surfaceAlternate(), hovered ? 0.98f : 0.90f, radius);
+          context, surface, colors.surfaceAlternate(), hovered ? 0.99f : 0.96f, radius);
       UiRoundedGlassPaintV1.outline(
           context,
           surface,
           hovered ? colors.focus() : colors.border(),
-          hovered ? 0.56f : 0.66f,
+          hovered ? 0.72f : 0.82f,
           1f,
           radius);
       return;
     }
     // 语义动作（做多/做空/提醒等）：浅色语义底 + 语义色文字 + 同色克制的边线。
     UiRoundedGlassPaintV1.fill(
-        context, surface, colors.surfaceAlternate(), hovered ? 0.94f : 0.82f, radius);
+        context, surface, colors.surfaceAlternate(), hovered ? 0.98f : 0.94f, radius);
     UiRoundedGlassPaintV1.fill(context, surface, textArgb, hovered ? 0.20f : 0.12f, radius);
-    UiRoundedGlassPaintV1.outline(context, surface, textArgb, hovered ? 0.62f : 0.40f, 1f, radius);
+    UiRoundedGlassPaintV1.outline(context, surface, textArgb, hovered ? 0.78f : 0.62f, 1f, radius);
   }
 
   private int selectedFillColor(UiTheme theme) {
@@ -413,5 +413,14 @@ public final class Button extends UiNode {
         selected ? 0xffffffff : theme.colors().focus(),
         fade * (selected ? 0.20f : 0.12f),
         radius);
+  }
+
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    if (clickPulseStartNanos == Long.MIN_VALUE) {
+      return false;
+    }
+    long elapsed = nowNanos - clickPulseStartNanos;
+    return elapsed >= 0L && elapsed < CLICK_PULSE_NANOS;
   }
 }

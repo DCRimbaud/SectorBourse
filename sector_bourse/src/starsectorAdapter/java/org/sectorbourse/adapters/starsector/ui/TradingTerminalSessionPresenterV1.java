@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -104,6 +105,8 @@ import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
+import org.sectorbourse.contracts.runtime.FillPositionEffectV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
@@ -1423,14 +1426,15 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     OptionalLong shares = frozenSharesOutstandingUnits();
     Optional<CampaignStartConfigurationV1> configuration =
         SectorBourseModPlugin.campaignStartConfiguration();
+    CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
     if (disruption == null
         || !runtimeOptional.isPresent()
         || !shares.isPresent()
-        || !configuration.isPresent()) {
+        || !configuration.isPresent()
+        || snapshot == null) {
       return Optional.empty();
     }
     Price current = market.snapshot().cleanMark();
-    CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
     TradingRuntimeSessionV1 runtime = runtimeOptional.get();
     if (snapshot == companyValuationSnapshot
         && runtime == companyValuationRuntime
@@ -1445,7 +1449,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
           new CompanyValuationQueryV1(
               projectionOptional.get(),
               disruption,
-              market.snapshot().dayId(),
+              snapshot.observation().dayId(),
               market.participantContext().isPresent()
                   ? market.participantContext().get().sourceSignals()
                   : Collections.<PublicMarketSignalV1>emptyList(),
@@ -1555,6 +1559,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return leverage.toString();
   }
 
+  /** 滑杆拖动只做与 Rust 相同的本地范围夹取，避免每个指针事件同步穿透 JNI。 */
+  static int clampTicketMarginLeverageHalfUnitsLocally(int selected, int configuredMaximum) {
+    int maximum = Math.max(MarginLeverageV1.MIN_HALF_UNITS, configuredMaximum);
+    return Math.max(MarginLeverageV1.MIN_HALF_UNITS, Math.min(maximum, selected));
+  }
+
   MarginLeverageV1 effectiveTicketMarginLeverage() {
     long halfUnits =
         runtimeSnapshot.isPresent()
@@ -1563,7 +1573,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             : 0L;
     if (halfUnits < MarginLeverageV1.MIN_HALF_UNITS
         || halfUnits > MarginLeverageV1.MAX_HALF_UNITS) {
-      return MarginLeverageV1.cash();
+      return MarginLeverageV1.ofHalfUnits(
+          clampTicketMarginLeverageHalfUnitsLocally(
+              ticketMarginLeverage.halfUnits(), tradingSettings.maximumMarginLeverageHalfUnits()));
     }
     return MarginLeverageV1.ofHalfUnits((int) halfUnits);
   }
@@ -2073,6 +2085,60 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         : label("sxb.ui.company.not_available", "N/A");
   }
 
+  /** 返回当前账户在指定股票上的净多头持股，数据来自 Rust ABI150 committed 持仓投影。 */
+  OptionalLong playerHoldingUnitsForDisplay(String instrumentId) {
+    Optional<CommittedSnapshotV1> current = displaySnapshot();
+    if (!current.isPresent() || instrumentId == null || instrumentId.isEmpty()) {
+      return OptionalLong.empty();
+    }
+    PositionAggregateV1 aggregate =
+        sessionPresenterProjection(current.get()).positionAggregatesById.get(instrumentId);
+    if (aggregate == null || aggregate.overflow) {
+      return OptionalLong.empty();
+    }
+    return OptionalLong.of(Math.max(0L, aggregate.signedUnits));
+  }
+
+  /** 用真实月报派息同一条 Rust 计算链返回只读预计金额；不登记 claim、不写账本。 */
+  Optional<MonthlyReportDividendClaimV1> previewMonthlyDividendForDisplay(
+      String instrumentId, long heldUnits, FillStagedCommitMarketStateV1 market) {
+    if (instrumentId == null || instrumentId.isEmpty() || heldUnits <= 0L || market == null) {
+      return Optional.empty();
+    }
+    Optional<TradingRuntimeSessionV1> runtimeOptional = displayRuntimeSession();
+    if (!runtimeOptional.isPresent() || runtimeOptional.get().isClosed()) {
+      return Optional.empty();
+    }
+    Map<String, Long> positions = new TreeMap<String, Long>();
+    positions.put(instrumentId, Long.valueOf(heldUnits));
+    Map<String, Price> marks = new TreeMap<String, Price>();
+    marks.put(instrumentId, market.snapshot().cleanMark());
+    try {
+      return runtimeOptional
+          .get()
+          .previewMonthlyReportDividendIncome(
+              market.snapshot().dayId(),
+              StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
+              positions,
+              marks);
+    } catch (RuntimeException | LinkageError failure) {
+      logUiWarning("monthly dividend preview unavailable", failure);
+      return Optional.empty();
+    }
+  }
+
+  static String holdingPercentText(long heldUnits, long sharesOutstandingUnits) {
+    if (heldUnits <= 0L || sharesOutstandingUnits <= 0L) {
+      return "0%";
+    }
+    BigDecimal percent =
+        BigDecimal.valueOf(heldUnits)
+            .multiply(BigDecimal.valueOf(100L))
+            .divide(BigDecimal.valueOf(sharesOutstandingUnits), 4, RoundingMode.HALF_UP)
+            .stripTrailingZeros();
+    return percent.toPlainString() + "%";
+  }
+
   String sharesText(long sharesOutstandingUnits) {
     BigDecimal exact = BigDecimal.valueOf(sharesOutstandingUnits);
     BigDecimal divisor = BigDecimal.ONE;
@@ -2431,14 +2497,28 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
           new PriceChartOverlayProjectionV1.InputV1(
               instrumentId, kind, line.get().raw(), -1L, -1L, "order-" + order.orderId()));
     }
-    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+    List<CashTradingAccountReadViewV1.FillV1> fills = snapshot.account().recentFills();
+    Set<String> basicStopOrderIds = basicStopOrderIds(snapshot);
+    Set<String> riskFillIds = new LinkedHashSet<String>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      if (instrumentId.equals(fill.instrumentId()) && basicStopOrderIds.contains(fill.orderId())) {
+        riskFillIds.add(fill.fillId());
+      }
+    }
+    Set<String> doTFillIds = doTCompletionFillIds(fills, instrumentId, riskFillIds);
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
       if (!instrumentId.equals(fill.instrumentId())) {
         continue;
+      }
+      PriceChartOverlayProjectionV1.Kind kind = chartFillKind(fill, basicStopOrderIds);
+      if (kind != PriceChartOverlayProjectionV1.Kind.RISK_FILL
+          && doTFillIds.contains(fill.fillId())) {
+        kind = PriceChartOverlayProjectionV1.Kind.DO_T;
       }
       inputs.add(
           new PriceChartOverlayProjectionV1.InputV1(
               instrumentId,
-              chartFillKind(snapshot, fill),
+              kind,
               fill.fillPrice().raw(),
               fill.gameDay(),
               fill.transactionTick(),
@@ -2449,22 +2529,213 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   static PriceChartOverlayProjectionV1.Kind chartFillKind(
       CommittedSnapshotV1 snapshot, CashTradingAccountReadViewV1.FillV1 fill) {
-    String orderId = fill.orderId();
+    return chartFillKind(fill, basicStopOrderIds(snapshot));
+  }
+
+  private static Set<String> basicStopOrderIds(CommittedSnapshotV1 snapshot) {
+    Set<String> orderIds = new LinkedHashSet<String>();
     for (OrderReadViewV1 order : snapshot.activeOrders()) {
-      if (orderId.equals(order.order().orderId())
-          && order.order().orderType() == OrderType.BASIC_STOP) {
-        return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
+      if (order.order().orderType() == OrderType.BASIC_STOP) {
+        orderIds.add(order.order().orderId());
       }
     }
     for (OrderReadViewV1 order : snapshot.terminalOrders()) {
-      if (orderId.equals(order.order().orderId())
-          && order.order().orderType() == OrderType.BASIC_STOP) {
-        return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
+      if (order.order().orderType() == OrderType.BASIC_STOP) {
+        orderIds.add(order.order().orderId());
       }
+    }
+    return orderIds;
+  }
+
+  private static PriceChartOverlayProjectionV1.Kind chartFillKind(
+      CashTradingAccountReadViewV1.FillV1 fill, Set<String> basicStopOrderIds) {
+    if (basicStopOrderIds.contains(fill.orderId())) {
+      return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
     }
     return fill.side() == OrderSide.BUY
         ? PriceChartOverlayProjectionV1.Kind.BUY_FILL
         : PriceChartOverlayProjectionV1.Kind.SELL_FILL;
+  }
+
+  /**
+   * 只把“已有隔夜底仓 + 同日反向成交可配对”的完成腿标为做T。
+   *
+   * <p>先按 committed fill 顺序重建每个交易日的起始多空持仓；开盘底仓为零时不把普通日内开平当成做T。 风险订单成交和 UNKNOWN
+   * 效果不参与配对，避免把止损、止盈或旧存档缺字段误标成做T。
+   */
+  static Set<String> doTCompletionFillIds(
+      List<CashTradingAccountReadViewV1.FillV1> fills,
+      String instrumentId,
+      Set<String> excludedFillIds) {
+    if (instrumentId == null || instrumentId.isEmpty() || fills == null || fills.isEmpty()) {
+      return Collections.emptySet();
+    }
+    List<CashTradingAccountReadViewV1.FillV1> ordered =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      if (fill != null && instrumentId.equals(fill.instrumentId())) {
+        ordered.add(fill);
+      }
+    }
+    if (ordered.isEmpty()) {
+      return Collections.emptySet();
+    }
+    Collections.sort(
+        ordered,
+        new Comparator<CashTradingAccountReadViewV1.FillV1>() {
+          @Override
+          public int compare(
+              CashTradingAccountReadViewV1.FillV1 left, CashTradingAccountReadViewV1.FillV1 right) {
+            int day = Long.compare(left.gameDay(), right.gameDay());
+            if (day != 0) {
+              return day;
+            }
+            int tick = Long.compare(left.transactionTick(), right.transactionTick());
+            return tick != 0 ? tick : left.fillId().compareTo(right.fillId());
+          }
+        });
+
+    Set<String> excluded =
+        excludedFillIds == null ? Collections.<String>emptySet() : excludedFillIds;
+    Set<String> completions = new LinkedHashSet<String>();
+    long activeDay = Long.MIN_VALUE;
+    long longUnits = 0L;
+    long shortUnits = 0L;
+    boolean longReliable = true;
+    boolean shortReliable = true;
+    boolean longBaseAvailable = false;
+    boolean shortBaseAvailable = false;
+    long pendingLongOpen = 0L;
+    long pendingLongClose = 0L;
+    long pendingShortOpen = 0L;
+    long pendingShortClose = 0L;
+
+    for (CashTradingAccountReadViewV1.FillV1 fill : ordered) {
+      if (fill.gameDay() != activeDay) {
+        activeDay = fill.gameDay();
+        pendingLongOpen = 0L;
+        pendingLongClose = 0L;
+        pendingShortOpen = 0L;
+        pendingShortClose = 0L;
+        longBaseAvailable = longReliable && longUnits > 0L;
+        shortBaseAvailable = shortReliable && shortUnits > 0L;
+      }
+
+      FillPositionEffectV1 effect = fill.positionEffect();
+      long units = fill.quantity().units();
+      if (units <= 0L) {
+        continue;
+      }
+      if (effect == FillPositionEffectV1.UNKNOWN) {
+        longReliable = false;
+        shortReliable = false;
+        pendingLongOpen = 0L;
+        pendingLongClose = 0L;
+        pendingShortOpen = 0L;
+        pendingShortClose = 0L;
+        continue;
+      }
+
+      boolean eligible = !excluded.contains(fill.fillId());
+      if (!eligible) {
+        pendingLongOpen = 0L;
+        pendingLongClose = 0L;
+        pendingShortOpen = 0L;
+        pendingShortClose = 0L;
+      }
+
+      if (effect == FillPositionEffectV1.OPEN_LONG) {
+        if (eligible && longBaseAvailable) {
+          long remaining = units;
+          long matched = Math.min(remaining, pendingLongClose);
+          pendingLongClose -= matched;
+          remaining -= matched;
+          if (matched > 0L) {
+            completions.add(fill.fillId());
+          }
+          pendingLongOpen += remaining;
+        }
+        if (Long.MAX_VALUE - longUnits < units) {
+          longReliable = false;
+          pendingLongOpen = 0L;
+          pendingLongClose = 0L;
+        } else {
+          longUnits += units;
+        }
+      } else if (effect == FillPositionEffectV1.CLOSE_LONG) {
+        if (eligible && longBaseAvailable) {
+          long remaining = units;
+          long matched = Math.min(remaining, pendingLongOpen);
+          pendingLongOpen -= matched;
+          remaining -= matched;
+          if (matched > 0L) {
+            completions.add(fill.fillId());
+          }
+          pendingLongClose += remaining;
+        }
+        if (units > longUnits) {
+          longReliable = false;
+          longUnits = 0L;
+          pendingLongOpen = 0L;
+          pendingLongClose = 0L;
+        } else {
+          longUnits -= units;
+        }
+      } else if (effect == FillPositionEffectV1.OPEN_SHORT) {
+        if (eligible && shortBaseAvailable) {
+          long remaining = units;
+          long matched = Math.min(remaining, pendingShortClose);
+          pendingShortClose -= matched;
+          remaining -= matched;
+          if (matched > 0L) {
+            completions.add(fill.fillId());
+          }
+          pendingShortOpen += remaining;
+        }
+        if (Long.MAX_VALUE - shortUnits < units) {
+          shortReliable = false;
+          pendingShortOpen = 0L;
+          pendingShortClose = 0L;
+        } else {
+          shortUnits += units;
+        }
+      } else if (effect == FillPositionEffectV1.CLOSE_SHORT) {
+        if (eligible && shortBaseAvailable) {
+          long remaining = units;
+          long matched = Math.min(remaining, pendingShortOpen);
+          pendingShortOpen -= matched;
+          remaining -= matched;
+          if (matched > 0L) {
+            completions.add(fill.fillId());
+          }
+          pendingShortClose += remaining;
+        }
+        if (units > shortUnits) {
+          shortReliable = false;
+          shortUnits = 0L;
+          pendingShortOpen = 0L;
+          pendingShortClose = 0L;
+        } else {
+          shortUnits -= units;
+        }
+      }
+    }
+    return completions;
+  }
+
+  static String chartFillMarkerCode(PriceChartOverlayProjectionV1.Kind kind) {
+    switch (kind) {
+      case BUY_FILL:
+        return "B";
+      case SELL_FILL:
+        return "S";
+      case RISK_FILL:
+        return "R";
+      case DO_T:
+        return "T";
+      default:
+        throw new IllegalArgumentException("chart overlay is not a fill marker: " + kind);
+    }
   }
 
   static int markerCandleIndex(
@@ -2843,11 +3114,16 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (Objects.equals(selectedInstrumentId, instrumentId) && selectedCatalogCompanyId == null) {
       return;
     }
+    boolean retainMarginLong =
+        ticketFinancing == TicketFinancing.MARGIN_LONG
+            && tradingSettings.marginLongEnabled()
+            && ticketSide == TicketSide.BUY
+            && ticketMode != TicketMode.STOP;
     selectedInstrumentId = instrumentId;
     selectedCatalogCompanyId = null;
     orderPriceDraft = "";
     orderQuantityDraft = Long.toString(tradingSettings.primaryOrderQuantity());
-    ticketFinancing = TicketFinancing.CASH;
+    ticketFinancing = retainMarginLong ? TicketFinancing.MARGIN_LONG : TicketFinancing.CASH;
     ticketCloseMode = false;
     positionClosePercentageDraft = POSITION_CLOSE_MAX_PERCENT;
     chartViewport = PriceChartViewportV1.initial(0);

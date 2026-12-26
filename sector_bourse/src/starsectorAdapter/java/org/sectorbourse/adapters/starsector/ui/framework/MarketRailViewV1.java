@@ -944,4 +944,10 @@ public final class MarketRailViewV1 extends UiContainer {
     }
     return bounds;
   }
+
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    return tabSelectionHighlight.hasTransientAnimation(nowNanos)
+        || super.hasTransientAnimation(nowNanos);
+  }
 }

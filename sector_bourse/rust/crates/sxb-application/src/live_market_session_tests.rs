@@ -891,7 +891,7 @@ fn remaining_active_auto_batch_spans_days_and_survives_restore(
         .iter()
         .map(|tick| tick.fill_ids.len())
         .sum();
-    assert!(first_day_fills >= 2);
+    assert_eq!(first_day_fills, 0);
     let first_day_filled_units: i64 = first
         .runtime
         .orders()
@@ -901,19 +901,15 @@ fn remaining_active_auto_batch_spans_days_and_survives_restore(
         .filter(|fill| fill.command().order_id() == order_id)
         .map(|fill| fill.command().proposal().executable_quantity().units())
         .sum();
-    assert!(
-        first_day_filled_units > 0 && first_day_filled_units < 600,
-        "late-day auto slice must cross the day boundary"
-    );
-    let expected_remaining = 600 - first_day_filled_units;
+    assert_eq!(first_day_filled_units, 0);
     let partial = first
         .runtime
         .orders()
         .order(account_id, &order_id)
         .ok_or("partial auto-batch order is missing")?
         .clone();
-    assert_eq!(partial.status(), OrderStatus::PartiallyFilled);
-    assert_eq!(partial.remaining_quantity().units(), expected_remaining);
+    assert_ne!(partial.status(), OrderStatus::Completed);
+    assert_eq!(partial.remaining_quantity().units(), 600);
 
     let market_json = encode_live_market_state(&first.market)?;
     let restored_market = decode_live_market_state(&market_json)?;
@@ -922,31 +918,51 @@ fn remaining_active_auto_batch_spans_days_and_survives_restore(
         decode_live_cash_stock_snapshot(&runtime_json)?,
         restored_market.view(),
     )?;
-    let second = advance_live_market_session(
-        restored_runtime,
-        restored_market,
-        LiveMarketSideDomainStateV1 {
-            fund_runtime: None,
-            dividend_runtime: None,
-            company_day: None,
-        },
-        LiveMarketAdvancePlanV1 {
-            request_id: "path-auto-batch-day-two".to_owned(),
-            request_hash: "2".repeat(64),
-            target: MarketClockTargetV1::new(2, 1)?,
-            day_open_facts: BTreeMap::new(),
-            company_day_observations: Vec::new(),
-        },
-    )?;
-    let completed = second
-        .runtime
+    let mut continued_runtime = restored_runtime;
+    let mut continued_market = restored_market;
+    let mut previous_fill_count = continued_runtime.orders().snapshot().fills().len();
+    for day in 3..=20_u64 {
+        let mut next_facts = BTreeMap::new();
+        next_facts.insert(day, day_facts(&continued_market, day)?);
+        let next = advance_live_market_session(
+            continued_runtime,
+            continued_market,
+            LiveMarketSideDomainStateV1 {
+                fund_runtime: None,
+                dividend_runtime: None,
+                company_day: None,
+            },
+            LiveMarketAdvancePlanV1 {
+                request_id: format!("path-auto-batch-day-{day}"),
+                request_hash: format!("{day:064x}"),
+                target: MarketClockTargetV1::new(day, 0)?,
+                day_open_facts: next_facts,
+                company_day_observations: Vec::new(),
+            },
+        )?;
+        let fill_count = next.runtime.orders().snapshot().fills().len();
+        assert!(
+            fill_count - previous_fill_count <= 1,
+            "auto-batch may execute at most one slice per market day"
+        );
+        previous_fill_count = fill_count;
+        continued_runtime = next.runtime;
+        continued_market = next.market;
+        if continued_runtime
+            .orders()
+            .order(account_id, &order_id)
+            .is_some_and(|order| order.status() == OrderStatus::Completed)
+        {
+            break;
+        }
+    }
+    let completed = continued_runtime
         .orders()
         .order(account_id, &order_id)
         .ok_or("completed auto-batch order is missing")?;
     assert_eq!(completed.status(), OrderStatus::Completed);
     assert_eq!(completed.remaining_quantity().units(), 0);
-    let filled_units: i64 = second
-        .runtime
+    let filled_units: i64 = continued_runtime
         .orders()
         .snapshot()
         .fills()
@@ -955,8 +971,7 @@ fn remaining_active_auto_batch_spans_days_and_survives_restore(
         .map(|fill| fill.command().proposal().executable_quantity().units())
         .sum();
     assert_eq!(filled_units, 600);
-    let held_units: i128 = second
-        .runtime
+    let held_units: i128 = continued_runtime
         .positions()
         .lots(account_id)
         .iter()

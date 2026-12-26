@@ -193,8 +193,16 @@ public final class LunaSettingsRegistrar {
           "sxb_developerMode",
           text.value("Developer diagnostics", "开发者诊断"),
           text.value(
-              "Enable detailed logs and write read-only market datasets to common for offline training.",
-              "启用详细日志，并将只读市场训练数据写入 common 供离线训练使用。"),
+              "Enable detailed runtime logs and fuller failure stacks.", "启用详细运行日志和更完整的异常堆栈。"),
+          false,
+          diagnostics);
+      api.bool(
+          "sxb_marketDatasetRecordingEnabled",
+          text.value("Record training datasets", "记录训练数据"),
+          text.value(
+              "Write read-only market observations to common for offline training. This is "
+                  + "independent of developer diagnostics and adds a per-day I/O cost.",
+              "将只读市场观察写入 common 供离线训练使用；独立于开发者诊断，但每个游戏日会有额外落盘开销。"),
           false,
           diagnostics);
 

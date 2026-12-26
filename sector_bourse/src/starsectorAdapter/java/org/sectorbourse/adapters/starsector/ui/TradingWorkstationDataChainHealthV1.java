@@ -265,6 +265,7 @@ final class TradingWorkstationDataChainHealthV1 {
     private final TerminalUiRuntimeLog runtimeLog;
     private final List<PendingAction> pending = new ArrayList<PendingAction>();
     private long paintedFrames;
+    private boolean steadyTreeVerified;
 
     ObserverV1(StarsectorCampaignDiagnosticsV1 diagnostics, TerminalUiRuntimeLog runtimeLog) {
       this.diagnostics = diagnostics;
@@ -315,6 +316,12 @@ final class TradingWorkstationDataChainHealthV1 {
           iterator.remove();
         }
       }
+      steadyTreeVerified = pending.isEmpty();
+    }
+
+    @Override
+    public boolean requiresFrameObservation() {
+      return !steadyTreeVerified || !pending.isEmpty();
     }
 
     @Override
@@ -352,6 +359,7 @@ final class TradingWorkstationDataChainHealthV1 {
               binding.changedFields,
               root.dataChainFingerprint(binding.changedFields),
               paintedFrames));
+      steadyTreeVerified = false;
     }
 
     @Override
