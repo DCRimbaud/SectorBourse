@@ -30,25 +30,33 @@ public final class SxbPriceChartProjectionsSampleRequestV1 extends com.google.fl
   public long tick() { int o = __offset(6); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long priceRaw() { int o = __offset(8); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long marketActivityVolumeUnits() { int o = __offset(10); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSessionOpenRaw() { int o = __offset(12); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long sessionOpenRaw() { int o = __offset(14); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
 
   public static int createSxbPriceChartProjectionsSampleRequestV1(FlatBufferBuilder builder,
       long dayId,
       long tick,
       long priceRaw,
-      long marketActivityVolumeUnits) {
-    builder.startTable(4);
+      long marketActivityVolumeUnits,
+      boolean hasSessionOpenRaw,
+      long sessionOpenRaw) {
+    builder.startTable(6);
+    SxbPriceChartProjectionsSampleRequestV1.addSessionOpenRaw(builder, sessionOpenRaw);
     SxbPriceChartProjectionsSampleRequestV1.addMarketActivityVolumeUnits(builder, marketActivityVolumeUnits);
     SxbPriceChartProjectionsSampleRequestV1.addPriceRaw(builder, priceRaw);
     SxbPriceChartProjectionsSampleRequestV1.addTick(builder, tick);
     SxbPriceChartProjectionsSampleRequestV1.addDayId(builder, dayId);
+    SxbPriceChartProjectionsSampleRequestV1.addHasSessionOpenRaw(builder, hasSessionOpenRaw);
     return SxbPriceChartProjectionsSampleRequestV1.endSxbPriceChartProjectionsSampleRequestV1(builder);
   }
 
-  public static void startSxbPriceChartProjectionsSampleRequestV1(FlatBufferBuilder builder) { builder.startTable(4); }
+  public static void startSxbPriceChartProjectionsSampleRequestV1(FlatBufferBuilder builder) { builder.startTable(6); }
   public static void addDayId(FlatBufferBuilder builder, long dayId) { builder.addLong(0, dayId, 0L); }
   public static void addTick(FlatBufferBuilder builder, long tick) { builder.addLong(1, tick, 0L); }
   public static void addPriceRaw(FlatBufferBuilder builder, long priceRaw) { builder.addLong(2, priceRaw, 0L); }
   public static void addMarketActivityVolumeUnits(FlatBufferBuilder builder, long marketActivityVolumeUnits) { builder.addLong(3, marketActivityVolumeUnits, 0L); }
+  public static void addHasSessionOpenRaw(FlatBufferBuilder builder, boolean hasSessionOpenRaw) { builder.addBoolean(4, hasSessionOpenRaw, false); }
+  public static void addSessionOpenRaw(FlatBufferBuilder builder, long sessionOpenRaw) { builder.addLong(5, sessionOpenRaw, 0L); }
   public static int endSxbPriceChartProjectionsSampleRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -74,6 +82,10 @@ public final class SxbPriceChartProjectionsSampleRequestV1 extends com.google.fl
     _o.setPriceRaw(_oPriceRaw);
     long _oMarketActivityVolumeUnits = marketActivityVolumeUnits();
     _o.setMarketActivityVolumeUnits(_oMarketActivityVolumeUnits);
+    boolean _oHasSessionOpenRaw = hasSessionOpenRaw();
+    _o.setHasSessionOpenRaw(_oHasSessionOpenRaw);
+    long _oSessionOpenRaw = sessionOpenRaw();
+    _o.setSessionOpenRaw(_oSessionOpenRaw);
   }
   public static int pack(FlatBufferBuilder builder, SxbPriceChartProjectionsSampleRequestV1T _o) {
     if (_o == null) return 0;
@@ -82,6 +94,8 @@ public final class SxbPriceChartProjectionsSampleRequestV1 extends com.google.fl
       _o.getDayId(),
       _o.getTick(),
       _o.getPriceRaw(),
-      _o.getMarketActivityVolumeUnits());
+      _o.getMarketActivityVolumeUnits(),
+      _o.getHasSessionOpenRaw(),
+      _o.getSessionOpenRaw());
   }
 }

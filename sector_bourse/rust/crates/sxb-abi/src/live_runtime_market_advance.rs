@@ -2287,7 +2287,7 @@ mod tests {
         let frozen = handle(&response(&super::super::initialize_test_fixture())?)?;
         let intraday = dispatch_advance(
             frozen,
-            &raw_advance_request("raw-frozen-day-end", 0, 1, 1, Vec::new()),
+            &raw_advance_request("raw-frozen-day-end", 0, 1, 2, Vec::new()),
         )?;
         assert_eq!(intraday["status"], "APPLIED", "{intraday}");
         let (before_frozen, _, _, _) = inspect_lane(frozen, "equity:bbb")?;

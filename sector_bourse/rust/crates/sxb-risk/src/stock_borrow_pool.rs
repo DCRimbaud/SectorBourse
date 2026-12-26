@@ -834,6 +834,138 @@ impl StockBorrowPoolV1 {
         })
     }
 
+    /// 从既有预留中扣减一个切片并提交为独立借券合同。
+    ///
+    /// 同一 `borrowId` 重放返回原合同；剩余预留继续保留给后续切片。最后一片耗尽预留时，
+    /// 原预留进入已释放集合，防止同一请求身份被重新预留。
+    #[allow(clippy::too_many_arguments)]
+    pub fn commit_reserved_slice(
+        &mut self,
+        source_request_id: String,
+        borrow_id: String,
+        account_id: String,
+        quantity: Quantity,
+        opened_tick: i64,
+        recall_eligible_tick: i64,
+    ) -> Result<StockBorrowPoolCommitResultV1, StockBorrowPoolError> {
+        let source_request_id = require_identifier(source_request_id, "sourceRequestId", 128)?;
+        let borrow_id = require_identifier(borrow_id, "borrowId", 128)?;
+        if quantity.units() <= 0 || opened_tick < 0 || recall_eligible_tick < opened_tick {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::InvalidInput,
+                "commitReservedSlice",
+            ));
+        }
+        if let Some(committed) = self.committed_requests.get(&borrow_id) {
+            let contract = self.contracts.get(&borrow_id).ok_or_else(|| {
+                StockBorrowPoolError::new(
+                    StockBorrowPoolErrorCode::ContractMismatch,
+                    "committedSlice.contract",
+                )
+            })?;
+            if committed.borrow_id != borrow_id
+                || committed.quantity != quantity
+                || committed.account_id != account_id
+                || committed.opened_tick != opened_tick
+                || committed.recall_eligible_tick != recall_eligible_tick
+                || contract.original_quantity() != quantity
+            {
+                return Err(StockBorrowPoolError::new(
+                    StockBorrowPoolErrorCode::IdempotencyConflict,
+                    "borrowId",
+                ));
+            }
+            return Ok(StockBorrowPoolCommitResultV1 {
+                status: StockBorrowPoolCommitStatusV1::Replayed,
+                contract: contract.clone(),
+                reserved_quantity: self.reserved_quantity,
+                borrowed_quantity: self.borrowed_quantity,
+            });
+        }
+        if self.contracts.contains_key(&borrow_id) {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::IdempotencyConflict,
+                "borrowId",
+            ));
+        }
+        let original_reservation = self
+            .reservations
+            .get(&source_request_id)
+            .cloned()
+            .ok_or_else(|| {
+                StockBorrowPoolError::new(
+                    StockBorrowPoolErrorCode::ReservationNotFound,
+                    "sourceRequestId",
+                )
+            })?;
+        if opened_tick < original_reservation.reserved_tick
+            || quantity.units() > original_reservation.quantity.units()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::InvalidInput,
+                "commitReservedSlice.quantityOrTick",
+            ));
+        }
+        let remaining_reserved = checked_quantity_sub(
+            original_reservation.quantity,
+            quantity,
+            "reservation.remaining",
+        )?;
+        let reserved = checked_quantity_sub(self.reserved_quantity, quantity, "pool.reserved")?;
+        let borrowed = checked_quantity_add(self.borrowed_quantity, quantity, "pool.borrowed")?;
+        verify_supply_values(
+            self.unencumbered_quantity,
+            reserved,
+            borrowed,
+            self.total_supply_quantity,
+        )?;
+        let contract = StockBorrowContractV1::new(
+            borrow_id.clone(),
+            account_id.clone(),
+            self.instrument_id.clone(),
+            self.pool_id.clone(),
+            quantity,
+            self.daily_fee_rate,
+            opened_tick,
+            recall_eligible_tick,
+        )?;
+        self.reserved_quantity = reserved;
+        self.borrowed_quantity = borrowed;
+        if remaining_reserved.units() == 0 {
+            self.reservations.remove(&source_request_id);
+            self.released_requests
+                .entry(source_request_id.clone())
+                .or_insert(original_reservation);
+        } else {
+            self.reservations.insert(
+                source_request_id.clone(),
+                StockBorrowReservationV1 {
+                    request_id: source_request_id,
+                    quantity: remaining_reserved,
+                    reserved_tick: original_reservation.reserved_tick,
+                },
+            );
+        }
+        self.committed_requests.insert(
+            borrow_id,
+            StockBorrowCommittedRequestV1 {
+                borrow_id: contract.borrow_id().to_owned(),
+                quantity,
+                account_id: contract.account_id().to_owned(),
+                opened_tick,
+                recall_eligible_tick,
+            },
+        );
+        self.contracts
+            .insert(contract.borrow_id().to_owned(), contract.clone());
+        Ok(StockBorrowPoolCommitResultV1 {
+            status: StockBorrowPoolCommitStatusV1::Applied,
+            contract,
+            reserved_quantity: reserved,
+            borrowed_quantity: borrowed,
+        })
+    }
+
     /// 归还借出的数量并把实际新归还量放回未占用供应。
     pub fn close_borrowed(
         &mut self,

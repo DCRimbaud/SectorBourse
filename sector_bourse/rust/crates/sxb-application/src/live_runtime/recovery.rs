@@ -71,7 +71,7 @@ impl LiveCashStockRuntimeV1 {
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?
             .policy_id()
             .to_owned();
-        let current_tick = i64::try_from(market.ledger_tick())
+        let current_tick = i64::try_from(market.execution_tick()?)
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         for (account_id, plan) in &self.liquidation_plans {
             LiquidationPlanSnapshotV1::new(plan.clone()).map_err(|error| {
@@ -343,14 +343,14 @@ impl LiveCashStockRuntimeV1 {
         let policy = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?;
         let policy_id = policy.policy_id();
+        let current_tick = market.execution_tick()?;
         for (account_id, state) in &self.risk_confirmation_states {
             if !self.account_ids.contains(account_id)
                 || state.account_id() != account_id
                 || state.risk_policy_id() != policy_id
                 || state.last_evidence().is_some_and(|evidence| {
                     evidence.as_of_tick() < 0
-                        || u64::try_from(evidence.as_of_tick()).unwrap_or(u64::MAX)
-                            > market.ledger_tick()
+                        || u64::try_from(evidence.as_of_tick()).unwrap_or(u64::MAX) > current_tick
                 })
             {
                 return Err(failure(
@@ -957,6 +957,16 @@ impl LiveCashStockRuntimeV1 {
             }
         }
         for reservation in held_short.values() {
+            let order = self
+                .accounts
+                .orders()
+                .order(reservation.account_id(), reservation.order_id())
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::SnapshotMismatch,
+                        "held short reservation is missing its order",
+                    )
+                })?;
             let pool = self
                 .stock_borrow_pools
                 .values()
@@ -968,13 +978,31 @@ impl LiveCashStockRuntimeV1 {
                     )
                 })?;
             if pool.active_reservation_quantity(reservation.reservation_id())
-                != Some(reservation.reserved_quantity())
+                != Some(order.remaining_quantity())
             {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
-                    "held short reservation differs from borrow pool quantity",
+                    "held short reservation differs from order remainder or borrow pool quantity",
                 ));
             }
+            let original_margin = reservation.margin_capacity_amount().minor_units();
+            let requested = order.requested_quantity().units();
+            let remaining = order.remaining_quantity().units();
+            let expected_held = if matches!(
+                order.fill_policy(),
+                OrderFillPolicy::RemainingActive | OrderFillPolicy::Day
+            ) {
+                Money::from_minor_units(
+                    sxb_math::mul_div_ceiling(original_margin, remaining, requested)
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?,
+                )
+            } else {
+                Money::from_minor_units(original_margin)
+            };
+            let expected_released = reservation
+                .margin_capacity_amount()
+                .checked_sub(expected_held)
+                .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
             let margin_ok = self
                 .margin_capacity
                 .journal(reservation.account_id())
@@ -982,6 +1010,7 @@ impl LiveCashStockRuntimeV1 {
                 .is_some_and(|entry| {
                     entry.is_held()
                         && entry.amount() == reservation.margin_capacity_amount()
+                        && entry.released_amount() == expected_released
                         && entry.order_id() == reservation.order_id()
                 });
             if !margin_ok {
@@ -1030,13 +1059,14 @@ impl LiveCashStockRuntimeV1 {
                 reservation.account_id(),
                 reservation.instrument_id(),
                 Some(reservation.order_id()),
+                order.fill_policy() != OrderFillPolicy::RemainingActive,
             )?;
-            if available < reservation.reserved_quantity().units() {
+            if available < order.remaining_quantity().units() {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
                     format!(
                         "held short-cover reservation {} exceeds available short quantity {}",
-                        reservation.reserved_quantity().units(),
+                        order.remaining_quantity().units(),
                         available
                     ),
                 ));
@@ -1214,6 +1244,7 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         instrument_id: &str,
         excluded_order_id: Option<&str>,
+        limit_to_single_lot: bool,
     ) -> Result<i64, LiveRuntimeError> {
         let total = self
             .short_position_books
@@ -1261,7 +1292,7 @@ impl LiveCashStockRuntimeV1 {
                 continue;
             }
             reserved = reserved
-                .checked_add(reservation.reserved_quantity().units())
+                .checked_add(order.remaining_quantity().units())
                 .ok_or_else(|| {
                     failure(
                         LiveRuntimeErrorCode::Overflow,
@@ -1275,7 +1306,11 @@ impl LiveCashStockRuntimeV1 {
                 "reserved cover quantity exceeds short position",
             )
         })?;
-        Ok(unreserved.min(max_single_lot))
+        Ok(if limit_to_single_lot {
+            unreserved.min(max_single_lot)
+        } else {
+            unreserved
+        })
     }
     pub(super) fn require_account(&self, account_id: &str) -> Result<(), LiveRuntimeError> {
         if self.account_ids.contains(account_id) {

@@ -616,6 +616,7 @@ impl AdvancedOrderTermsV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketObservationV1 {
     moment: u64,
+    calendar_moment: u64,
     bid: Price,
     ask: Price,
     high: Price,
@@ -633,6 +634,22 @@ impl MarketObservationV1 {
         low: Price,
         snapshot_hash: String,
     ) -> Result<Self, OrderError> {
+        Self::new_with_calendar_moment(moment, moment, bid, ask, high, low, snapshot_hash)
+    }
+
+    /// 创建同时携带执行子步时刻与外部日历时刻的市场观测。
+    ///
+    /// `moment` 用于触发锁存、移动止损与调度顺序，可在同一外部账本 tick 内递增；
+    /// `calendar_moment` 用于 GTD 到期、事件时间与订单/账本的日历高水位，保持外部时钟语义。
+    pub fn new_with_calendar_moment(
+        moment: u64,
+        calendar_moment: u64,
+        bid: Price,
+        ask: Price,
+        high: Price,
+        low: Price,
+        snapshot_hash: String,
+    ) -> Result<Self, OrderError> {
         if high < low || bid < low || bid > high || ask < low || ask > high || bid > ask {
             return Err(error(
                 OrderErrorCode::InvalidOrderShape,
@@ -641,6 +658,7 @@ impl MarketObservationV1 {
         }
         Ok(Self {
             moment: require_non_negative_i64(moment, "moment")?,
+            calendar_moment: require_non_negative_i64(calendar_moment, "calendarMoment")?,
             bid,
             ask,
             high,
@@ -653,6 +671,12 @@ impl MarketObservationV1 {
     #[must_use]
     pub const fn moment(&self) -> u64 {
         self.moment
+    }
+
+    /// 返回观测对应的外部日历时刻。
+    #[must_use]
+    pub const fn calendar_moment(&self) -> u64 {
+        self.calendar_moment
     }
 
     /// 返回买价。
@@ -691,6 +715,22 @@ impl MarketObservationV1 {
 pub struct AdvancedEvaluationV1 {
     terms: AdvancedOrderTermsV1,
     trigger_lock: Option<TriggerLockV1>,
+}
+
+/// 计算普通无附加条款 `BASIC_STOP` 的触发价。
+///
+/// 卖出止损在买价触及或跌破触发价时触发，买入止损在卖价触及或升破触发价时触发；
+/// 返回值始终是当前执行侧真实盘口，不构造虚拟 OCO 或高级条款。
+pub(crate) fn basic_stop_trigger_price(
+    side: OrderSide,
+    trigger_price: Price,
+    observation: &MarketObservationV1,
+) -> Option<Price> {
+    match side {
+        OrderSide::Sell if observation.bid() <= trigger_price => Some(observation.bid()),
+        OrderSide::Buy if observation.ask() >= trigger_price => Some(observation.ask()),
+        _ => None,
+    }
 }
 
 impl AdvancedEvaluationV1 {

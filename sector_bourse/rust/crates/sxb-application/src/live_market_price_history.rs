@@ -2,6 +2,7 @@
 //!
 //! 历史样本完整保存在市场所有者中并进入状态哈希；单次读取上限只约束分页返回量，
 //! 不裁剪持久化数据。保存或恢复、关闭后重开以及跨年推进都必须保持同一历史视图。
+//! 路径激活的新交易日样本携带真实 session open/high/low；旧日样本保持只读原区间。
 
 use crate::market_activity_projection::project_market_activity_tick_units_v1;
 use crate::market_wave_dynamics::derive_session_range_v1;
@@ -38,6 +39,8 @@ pub struct LiveMarketPriceSampleV1 {
     session_high_raw: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     session_low_raw: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_open_raw: Option<i64>,
 }
 
 impl LiveMarketPriceSampleV1 {
@@ -63,6 +66,7 @@ impl LiveMarketPriceSampleV1 {
             market_activity_volume_units,
             session_high_raw: None,
             session_low_raw: None,
+            session_open_raw: None,
         })
     }
 
@@ -87,6 +91,36 @@ impl LiveMarketPriceSampleV1 {
                 "price sample session range must contain the sample price",
             ));
         }
+        sample.session_high_raw = Some(session_high_raw);
+        sample.session_low_raw = Some(session_low_raw);
+        Ok(sample)
+    }
+
+    /// 创建带真实 session open/high/low 的路径日样本。
+    ///
+    /// 三个区间字段必须同时提供，且 open 与样本价都必须落在同一高低区间内。
+    pub fn new_with_session_ohlc(
+        day_id: u64,
+        tick: u64,
+        price: Price,
+        market_activity_volume_units: u64,
+        session_open_raw: i64,
+        session_high_raw: i64,
+        session_low_raw: i64,
+    ) -> Result<Self, ApplicationError> {
+        let mut sample = Self::new(day_id, tick, price, market_activity_volume_units)?;
+        if session_high_raw < price.raw()
+            || session_low_raw > price.raw()
+            || session_low_raw > session_open_raw
+            || session_open_raw > session_high_raw
+            || session_low_raw < 1
+            || session_high_raw > sxb_types::MAX_PRICE_RAW
+        {
+            return Err(codec_error(
+                "price sample session OHLC must contain the sample price",
+            ));
+        }
+        sample.session_open_raw = Some(session_open_raw);
         sample.session_high_raw = Some(session_high_raw);
         sample.session_low_raw = Some(session_low_raw);
         Ok(sample)
@@ -126,6 +160,12 @@ impl LiveMarketPriceSampleV1 {
     #[must_use]
     pub const fn session_low_raw(self) -> Option<i64> {
         self.session_low_raw
+    }
+
+    /// 返回真实 session open raw；旧样本或尚未接入路径时为 `None`。
+    #[must_use]
+    pub const fn session_open_raw(self) -> Option<i64> {
+        self.session_open_raw
     }
 
     fn has_same_market_payload(self, other: Self) -> bool {
@@ -222,18 +262,47 @@ impl LiveMarketPriceHistoryV1 {
                         "market activity projection overflowed for committed price history",
                     )
                 })?;
-            let sample = LiveMarketPriceSampleV1::new(
-                snapshot.day_id(),
-                snapshot.tick(),
-                snapshot.clean_mark(),
-                activity,
-            )
-            .map_err(|error| {
-                LiveRuntimeError::new(LiveRuntimeErrorCode::Overflow, error.to_string())
-            })?;
-            next_samples.push((instrument_id.to_owned(), sample));
+            let (sample, path_backed) = match market.price_path_instrument(instrument_id) {
+                Some(entry) => {
+                    let state = entry.state();
+                    if snapshot.clean_mark() != state.last() {
+                        return Err(LiveRuntimeError::new(
+                            LiveRuntimeErrorCode::InvalidMarketState,
+                            "committed lane clean mark differs from path latest price",
+                        ));
+                    }
+                    (
+                        LiveMarketPriceSampleV1::new_with_session_ohlc(
+                            snapshot.day_id(),
+                            snapshot.tick(),
+                            state.last(),
+                            activity,
+                            state.open().raw(),
+                            state.high().raw(),
+                            state.low().raw(),
+                        )
+                        .map_err(|error| {
+                            LiveRuntimeError::new(LiveRuntimeErrorCode::Overflow, error.to_string())
+                        })?,
+                        true,
+                    )
+                }
+                None => (
+                    LiveMarketPriceSampleV1::new(
+                        snapshot.day_id(),
+                        snapshot.tick(),
+                        snapshot.clean_mark(),
+                        activity,
+                    )
+                    .map_err(|error| {
+                        LiveRuntimeError::new(LiveRuntimeErrorCode::Overflow, error.to_string())
+                    })?,
+                    false,
+                ),
+            };
+            next_samples.push((instrument_id.to_owned(), sample, path_backed));
         }
-        for (instrument_id, sample) in &next_samples {
+        for (instrument_id, sample, _) in &next_samples {
             if self
                 .instruments
                 .get(instrument_id)
@@ -248,9 +317,13 @@ impl LiveMarketPriceHistoryV1 {
         }
         let generation_id = market.clock().generation_id().to_string();
         let mut changed = false;
-        for (instrument_id, sample) in next_samples {
+        for (instrument_id, sample, path_backed) in next_samples {
             let history = self.instruments.entry(instrument_id.clone()).or_default();
-            let sample = with_session_range(&instrument_id, &generation_id, history, sample)?;
+            let sample = if path_backed {
+                sample
+            } else {
+                with_session_range(&instrument_id, &generation_id, history, sample)?
+            };
             changed |= append_sample(&instrument_id, history, sample).map_err(|error| {
                 LiveRuntimeError::new(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
             })?;
@@ -272,14 +345,6 @@ impl LiveMarketPriceHistoryV1 {
         for (instrument_id, snapshot) in market.quotes() {
             let activity = project_market_activity_tick_units_v1(snapshot, ticks_per_day)
                 .ok_or_else(|| codec_error("market activity projection overflowed"))?;
-            let expected = LiveMarketPriceSampleV1 {
-                day_id: snapshot.day_id(),
-                tick: snapshot.tick(),
-                price_raw: snapshot.clean_mark().raw(),
-                market_activity_volume_units: activity,
-                session_high_raw: None,
-                session_low_raw: None,
-            };
             let history = self
                 .instruments
                 .get(instrument_id)
@@ -289,10 +354,35 @@ impl LiveMarketPriceHistoryV1 {
                 .last()
                 .copied()
                 .ok_or_else(|| codec_error("price history lane is empty"))?;
-            if !actual.has_same_market_payload(expected) {
-                return Err(codec_error(
-                    "price history tail differs from the committed market lane",
-                ));
+            if let Some(entry) = market.price_path_instrument(instrument_id) {
+                let state = entry.state();
+                if actual.day_id != snapshot.day_id()
+                    || actual.tick != snapshot.tick()
+                    || actual.price_raw != state.last().raw()
+                    || actual.market_activity_volume_units != activity
+                    || actual.session_open_raw != Some(state.open().raw())
+                    || actual.session_high_raw != Some(state.high().raw())
+                    || actual.session_low_raw != Some(state.low().raw())
+                {
+                    return Err(codec_error(
+                        "price history tail differs from the committed price path",
+                    ));
+                }
+            } else {
+                let expected = LiveMarketPriceSampleV1 {
+                    day_id: snapshot.day_id(),
+                    tick: snapshot.tick(),
+                    price_raw: snapshot.clean_mark().raw(),
+                    market_activity_volume_units: activity,
+                    session_high_raw: None,
+                    session_low_raw: None,
+                    session_open_raw: None,
+                };
+                if !actual.has_same_market_payload(expected) {
+                    return Err(codec_error(
+                        "price history tail differs from the committed market lane",
+                    ));
+                }
             }
         }
         Ok(())
@@ -403,15 +493,68 @@ impl LiveMarketPriceHistoryV1 {
         .map_err(|error| codec_error(format!("price history binary encoding failed: {error}")))
     }
 
+    /// 按旧样本二进制布局编码，仅供旧版市场二进制快照的规范字节复核。
+    pub(crate) fn encode_binary_legacy_v1(&self) -> Result<Vec<u8>, ApplicationError> {
+        let mut instruments = Vec::with_capacity(self.instruments.len());
+        for (instrument_id, history) in &self.instruments {
+            if history
+                .samples
+                .iter()
+                .any(|sample| sample.session_open_raw.is_some())
+            {
+                return Err(codec_error(
+                    "legacy price history binary cannot encode session open",
+                ));
+            }
+            instruments.push(LegacyPriceHistoryBinaryInstrumentDocument {
+                instrument_id: instrument_id.clone(),
+                samples: history
+                    .samples
+                    .iter()
+                    .copied()
+                    .map(LegacySampleBinaryDocument::from)
+                    .collect(),
+            });
+        }
+        let document = LegacyPriceHistoryBinaryDocument {
+            codec_version: PRICE_HISTORY_CODEC_VERSION,
+            instruments,
+            state_hash: self.state_hash.clone(),
+        };
+        encode_binary_snapshot(
+            BinarySnapshotKind::MarketPriceHistory,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| {
+            codec_error(format!(
+                "legacy price history binary encoding failed: {error}"
+            ))
+        })
+    }
+
     /// 从版本化强类型二进制快照恢复价格历史。
     pub fn decode_binary(source: &[u8]) -> Result<Self, ApplicationError> {
-        let document: PriceHistoryBinaryDocument = decode_binary_snapshot(
+        match decode_binary_snapshot::<PriceHistoryBinaryDocument>(
             BinarySnapshotKind::MarketPriceHistory,
             source,
             BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
-        )
-        .map_err(|error| codec_error(format!("price history binary decoding failed: {error}")))?;
-        Self::decode_document(document.into_json_document())
+        ) {
+            Ok(document) => Self::decode_document(document.into_json_document()),
+            Err(modern_error) => {
+                let legacy: LegacyPriceHistoryBinaryDocument = decode_binary_snapshot(
+                    BinarySnapshotKind::MarketPriceHistory,
+                    source,
+                    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+                )
+                .map_err(|_| {
+                    codec_error(format!(
+                        "price history binary decoding failed: {modern_error}"
+                    ))
+                })?;
+                Self::decode_document(legacy.into_json_document())
+            }
+        }
     }
 
     fn decode_document(document: PriceHistoryDocument) -> Result<Self, ApplicationError> {
@@ -499,12 +642,17 @@ fn append_sample(
             if *last == sample {
                 return Ok(false);
             }
-            if last.has_same_market_payload(sample)
-                && (sample.session_high_raw.is_none()
-                    || (last.session_high_raw == sample.session_high_raw
-                        && last.session_low_raw == sample.session_low_raw))
-            {
-                return Ok(false);
+            if last.has_same_market_payload(sample) {
+                if sample.session_high_raw.is_none() {
+                    return Ok(false);
+                }
+                let same_range = last.session_high_raw == sample.session_high_raw
+                    && last.session_low_raw == sample.session_low_raw;
+                let open_compatible = sample.session_open_raw.is_none()
+                    || last.session_open_raw == sample.session_open_raw;
+                if same_range && open_compatible {
+                    return Ok(false);
+                }
             }
             history.samples.pop();
             history.chain_hashes.pop();
@@ -547,6 +695,11 @@ fn next_chain_hash(
             .signed_long("sessionHighRaw", high)
             .and_then(|()| writer.signed_long("sessionLowRaw", low))
             .map_err(|error| codec_error(error.to_string()))?;
+        if let Some(open) = sample.session_open_raw {
+            writer
+                .signed_long("sessionOpenRaw", open)
+                .map_err(|error| codec_error(error.to_string()))?;
+        }
     }
     Ok(writer.finish_hex())
 }
@@ -714,6 +867,8 @@ struct SampleDocument {
     session_high_raw: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     session_low_raw: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_open_raw: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -724,9 +879,68 @@ struct SampleBinaryDocument {
     market_activity_volume_units: u64,
     session_high_raw: Option<i64>,
     session_low_raw: Option<i64>,
+    session_open_raw: Option<i64>,
 }
 
-impl From<LiveMarketPriceSampleV1> for SampleDocument {
+#[derive(Serialize, Deserialize)]
+struct LegacyPriceHistoryBinaryDocument {
+    codec_version: u32,
+    instruments: Vec<LegacyPriceHistoryBinaryInstrumentDocument>,
+    state_hash: String,
+}
+
+impl LegacyPriceHistoryBinaryDocument {
+    fn into_json_document(self) -> PriceHistoryDocument {
+        PriceHistoryDocument {
+            codec_version: self.codec_version,
+            instruments: self
+                .instruments
+                .into_iter()
+                .map(|entry| PriceHistoryInstrumentDocument {
+                    instrument_id: entry.instrument_id,
+                    samples: entry
+                        .samples
+                        .into_iter()
+                        .map(LegacySampleBinaryDocument::into_document)
+                        .collect(),
+                })
+                .collect(),
+            state_hash: self.state_hash,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct LegacyPriceHistoryBinaryInstrumentDocument {
+    instrument_id: String,
+    samples: Vec<LegacySampleBinaryDocument>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct LegacySampleBinaryDocument {
+    day_id: u64,
+    tick: u64,
+    price_raw: i64,
+    market_activity_volume_units: u64,
+    session_high_raw: Option<i64>,
+    session_low_raw: Option<i64>,
+}
+
+impl LegacySampleBinaryDocument {
+    fn into_document(self) -> SampleDocument {
+        SampleDocument {
+            day_id: self.day_id,
+            tick: self.tick,
+            price_raw: self.price_raw,
+            market_activity_volume_units: self.market_activity_volume_units,
+            session_high_raw: self.session_high_raw,
+            session_low_raw: self.session_low_raw,
+            session_open_raw: None,
+        }
+    }
+}
+
+impl From<LiveMarketPriceSampleV1> for LegacySampleBinaryDocument {
     fn from(value: LiveMarketPriceSampleV1) -> Self {
         Self {
             day_id: value.day_id,
@@ -739,12 +953,39 @@ impl From<LiveMarketPriceSampleV1> for SampleDocument {
     }
 }
 
+impl From<LiveMarketPriceSampleV1> for SampleDocument {
+    fn from(value: LiveMarketPriceSampleV1) -> Self {
+        Self {
+            day_id: value.day_id,
+            tick: value.tick,
+            price_raw: value.price_raw,
+            market_activity_volume_units: value.market_activity_volume_units,
+            session_high_raw: value.session_high_raw,
+            session_low_raw: value.session_low_raw,
+            session_open_raw: value.session_open_raw,
+        }
+    }
+}
+
 impl SampleDocument {
     fn into_domain(self) -> Result<LiveMarketPriceSampleV1, ApplicationError> {
         let price = Price::from_raw(self.price_raw)
             .map_err(|error| codec_error(format!("price history price is invalid: {error}")))?;
-        match (self.session_high_raw, self.session_low_raw) {
-            (Some(high), Some(low)) => LiveMarketPriceSampleV1::new_with_session_range(
+        match (
+            self.session_open_raw,
+            self.session_high_raw,
+            self.session_low_raw,
+        ) {
+            (Some(open), Some(high), Some(low)) => LiveMarketPriceSampleV1::new_with_session_ohlc(
+                self.day_id,
+                self.tick,
+                price,
+                self.market_activity_volume_units,
+                open,
+                high,
+                low,
+            ),
+            (None, Some(high), Some(low)) => LiveMarketPriceSampleV1::new_with_session_range(
                 self.day_id,
                 self.tick,
                 price,
@@ -752,14 +993,14 @@ impl SampleDocument {
                 high,
                 low,
             ),
-            (None, None) => LiveMarketPriceSampleV1::new(
+            (None, None, None) => LiveMarketPriceSampleV1::new(
                 self.day_id,
                 self.tick,
                 price,
                 self.market_activity_volume_units,
             ),
             _ => Err(codec_error(
-                "price history session high and low must be provided together",
+                "price history session open, high, and low must be provided together",
             )),
         }
     }
@@ -774,6 +1015,7 @@ impl From<LiveMarketPriceSampleV1> for SampleBinaryDocument {
             market_activity_volume_units: value.market_activity_volume_units,
             session_high_raw: value.session_high_raw,
             session_low_raw: value.session_low_raw,
+            session_open_raw: value.session_open_raw,
         }
     }
 }
@@ -787,6 +1029,7 @@ impl From<SampleBinaryDocument> for SampleDocument {
             market_activity_volume_units: value.market_activity_volume_units,
             session_high_raw: value.session_high_raw,
             session_low_raw: value.session_low_raw,
+            session_open_raw: value.session_open_raw,
         }
     }
 }

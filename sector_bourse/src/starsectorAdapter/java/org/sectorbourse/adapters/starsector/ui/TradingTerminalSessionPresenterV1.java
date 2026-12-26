@@ -2270,7 +2270,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               sample.dayId(),
               sample.tick(),
               sample.price().raw(),
-              sample.marketActivityVolumeUnits()));
+              sample.marketActivityVolumeUnits(),
+              sample.sessionOpenRaw()));
       if (sample.sessionHighRaw() > 0L && sample.sessionLowRaw() > 0L) {
         extremes.add(
             new PriceChartProjectedSeriesV1.ExtremumV1(

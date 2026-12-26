@@ -314,11 +314,16 @@ mod _wire_generated_bindings {
         let field_tick = source.tick;
         let field_price_raw = source.price_raw;
         let field_market_activity_volume_units = source.market_activity_volume_units;
+        let field_session_open_raw = if source.has_session_open_raw {
+            let field_session_open_raw_value = source.session_open_raw;
+            Some(field_session_open_raw_value)
+        } else { None };
         Ok(SampleRequest {
             day_id: field_day_id,
             tick: field_tick,
             price_raw: field_price_raw,
             market_activity_volume_units: field_market_activity_volume_units,
+            session_open_raw: field_session_open_raw,
         })
     }
 

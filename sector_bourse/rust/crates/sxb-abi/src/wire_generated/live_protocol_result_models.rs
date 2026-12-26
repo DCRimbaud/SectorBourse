@@ -50,6 +50,14 @@ mod _wire_generated_bindings {
         output.reserved_cash_minor_units = value_reserved_cash_minor_units;
         let value_limit_satisfied = source.limit_satisfied;
         output.limit_satisfied = value_limit_satisfied;
+        let value_bid_price_raw = source.bid_price_raw;
+        output.bid_price_raw = value_bid_price_raw;
+        let value_ask_price_raw = source.ask_price_raw;
+        output.ask_price_raw = value_ask_price_raw;
+        let value_estimated_impact_bps_minor_units = source.estimated_impact_bps_minor_units;
+        output.estimated_impact_bps_minor_units = value_estimated_impact_bps_minor_units;
+        let value_worst_fill_price_raw = source.worst_fill_price_raw;
+        output.worst_fill_price_raw = value_worst_fill_price_raw;
         if let Some(encoded_margin_long_value) = source.margin_long {
             let value_margin_long = Box::new(encode_sxb_margin_long_preview(encoded_margin_long_value)?);
             output.margin_long = Some(value_margin_long);

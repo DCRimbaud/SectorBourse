@@ -54,6 +54,10 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
   public sxb.protocol.SxbMarginLongPreviewV1 marginLong(sxb.protocol.SxbMarginLongPreviewV1 obj) { int o = __offset(32); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbHandleReservationViewV1 reservation() { return reservation(new sxb.protocol.SxbHandleReservationViewV1()); }
   public sxb.protocol.SxbHandleReservationViewV1 reservation(sxb.protocol.SxbHandleReservationViewV1 obj) { int o = __offset(34); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public long bidPriceRaw() { int o = __offset(36); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long askPriceRaw() { int o = __offset(38); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long estimatedImpactBpsMinorUnits() { int o = __offset(40); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long worstFillPriceRaw() { int o = __offset(42); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
 
   public static int createSxbOrderPreviewResultV1(FlatBufferBuilder builder,
       int orderIdOffset,
@@ -71,8 +75,16 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
       long reservedCashMinorUnits,
       boolean limitSatisfied,
       int marginLongOffset,
-      int reservationOffset) {
-    builder.startTable(16);
+      int reservationOffset,
+      long bidPriceRaw,
+      long askPriceRaw,
+      long estimatedImpactBpsMinorUnits,
+      long worstFillPriceRaw) {
+    builder.startTable(20);
+    SxbOrderPreviewResultV1.addWorstFillPriceRaw(builder, worstFillPriceRaw);
+    SxbOrderPreviewResultV1.addEstimatedImpactBpsMinorUnits(builder, estimatedImpactBpsMinorUnits);
+    SxbOrderPreviewResultV1.addAskPriceRaw(builder, askPriceRaw);
+    SxbOrderPreviewResultV1.addBidPriceRaw(builder, bidPriceRaw);
     SxbOrderPreviewResultV1.addReservedCashMinorUnits(builder, reservedCashMinorUnits);
     SxbOrderPreviewResultV1.addEstimatedFeeMinorUnits(builder, estimatedFeeMinorUnits);
     SxbOrderPreviewResultV1.addEstimatedNotionalMinorUnits(builder, estimatedNotionalMinorUnits);
@@ -92,7 +104,7 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
     return SxbOrderPreviewResultV1.endSxbOrderPreviewResultV1(builder);
   }
 
-  public static void startSxbOrderPreviewResultV1(FlatBufferBuilder builder) { builder.startTable(16); }
+  public static void startSxbOrderPreviewResultV1(FlatBufferBuilder builder) { builder.startTable(20); }
   public static void addOrderId(FlatBufferBuilder builder, int orderIdOffset) { builder.addOffset(0, orderIdOffset, 0); }
   public static void addAccountId(FlatBufferBuilder builder, int accountIdOffset) { builder.addOffset(1, accountIdOffset, 0); }
   public static void addInstrumentId(FlatBufferBuilder builder, int instrumentIdOffset) { builder.addOffset(2, instrumentIdOffset, 0); }
@@ -109,6 +121,10 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
   public static void addLimitSatisfied(FlatBufferBuilder builder, boolean limitSatisfied) { builder.addBoolean(13, limitSatisfied, false); }
   public static void addMarginLong(FlatBufferBuilder builder, int marginLongOffset) { builder.addOffset(14, marginLongOffset, 0); }
   public static void addReservation(FlatBufferBuilder builder, int reservationOffset) { builder.addOffset(15, reservationOffset, 0); }
+  public static void addBidPriceRaw(FlatBufferBuilder builder, long bidPriceRaw) { builder.addLong(16, bidPriceRaw, 0L); }
+  public static void addAskPriceRaw(FlatBufferBuilder builder, long askPriceRaw) { builder.addLong(17, askPriceRaw, 0L); }
+  public static void addEstimatedImpactBpsMinorUnits(FlatBufferBuilder builder, long estimatedImpactBpsMinorUnits) { builder.addLong(18, estimatedImpactBpsMinorUnits, 0L); }
+  public static void addWorstFillPriceRaw(FlatBufferBuilder builder, long worstFillPriceRaw) { builder.addLong(19, worstFillPriceRaw, 0L); }
   public static int endSxbOrderPreviewResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -158,6 +174,14 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
     else _o.setMarginLong(null);
     if (reservation() != null) _o.setReservation(reservation().unpack());
     else _o.setReservation(null);
+    long _oBidPriceRaw = bidPriceRaw();
+    _o.setBidPriceRaw(_oBidPriceRaw);
+    long _oAskPriceRaw = askPriceRaw();
+    _o.setAskPriceRaw(_oAskPriceRaw);
+    long _oEstimatedImpactBpsMinorUnits = estimatedImpactBpsMinorUnits();
+    _o.setEstimatedImpactBpsMinorUnits(_oEstimatedImpactBpsMinorUnits);
+    long _oWorstFillPriceRaw = worstFillPriceRaw();
+    _o.setWorstFillPriceRaw(_oWorstFillPriceRaw);
   }
   public static int pack(FlatBufferBuilder builder, SxbOrderPreviewResultV1T _o) {
     if (_o == null) return 0;
@@ -185,6 +209,10 @@ public final class SxbOrderPreviewResultV1 extends com.google.flatbuffers.Table 
       _o.getReservedCashMinorUnits(),
       _o.getLimitSatisfied(),
       _marginLong,
-      _reservation);
+      _reservation,
+      _o.getBidPriceRaw(),
+      _o.getAskPriceRaw(),
+      _o.getEstimatedImpactBpsMinorUnits(),
+      _o.getWorstFillPriceRaw());
   }
 }

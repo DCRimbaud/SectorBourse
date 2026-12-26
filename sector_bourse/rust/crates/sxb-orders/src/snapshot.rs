@@ -215,26 +215,15 @@ impl RuntimeCashOrderSnapshotV1 {
             crate::text::require_non_negative_i64(next_global_sequence, "nextGlobalSequence")?;
         let advanced_clock_moment =
             crate::text::require_non_negative_i64(advanced_clock_moment, "advancedClockMoment")?;
-        if orders.iter().any(|order| {
-            order
-                .advanced_terms()
-                .is_some_and(|terms| terms.last_moment() > advanced_clock_moment)
-        }) {
-            return Err(error(
-                OrderErrorCode::InvalidOrderShape,
-                "高级订单状态时刻超过账户高水位",
-            ));
-        }
         if advanced_scheduler_state.as_ref().is_some_and(|state| {
-            state.last_observation_moment() > advanced_clock_moment
-                || state
-                    .boundaries()
-                    .iter()
-                    .any(|boundary| boundary.last_moment() > advanced_clock_moment)
+            state
+                .boundaries()
+                .iter()
+                .any(|boundary| boundary.last_moment() > advanced_clock_moment)
         }) {
             return Err(error(
                 OrderErrorCode::InvalidOrderShape,
-                "调度游标时刻超过高级订单时钟高水位",
+                "调度日切游标时刻超过外部日历高水位",
             ));
         }
         let mut snapshot = Self {

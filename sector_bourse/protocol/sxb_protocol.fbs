@@ -64,7 +64,7 @@ table SxbStockOnlyPolicyResultV1 { stock_only_mode: bool; }
 union SxbPlayerSettingsResultUnion { SxbMarketRuntimePolicyResultV1, SxbCompanyPolicyResultV1, SxbOrderPolicyResultV1, SxbProductIndexPolicyResultV1, SxbTerminalTradingPolicyResultV1, SxbCommodityContractPolicyResultV1, SxbCompanyDisplayNamesPolicyResultV1, SxbCompanyCatalogOverridesPolicyResultV1, SxbStockOnlyPolicyResultV1 }
 table SxbPlayerSettingsEnvelopeResultV1 { result: SxbPlayerSettingsResultUnion; warnings: [string]; }
 table SxbMarginLongPreviewV1 { leverage_half_units: long; estimated_initial_margin_minor_units: long; estimated_maintenance_margin_minor_units: long; max_buy_quantity_units: long; has_estimated_liquidation_price_raw: bool; estimated_liquidation_price_raw: long; }
-table SxbOrderPreviewResultV1 { order_id: string; account_id: string; instrument_id: string; side: string; order_type: string; requested_quantity_units: long; has_limit_price_raw: bool; limit_price_raw: long; reference_price_raw: long; expected_fill_price_raw: long; estimated_notional_minor_units: long; estimated_fee_minor_units: long; reserved_cash_minor_units: long; limit_satisfied: bool; margin_long: SxbMarginLongPreviewV1; reservation: SxbHandleReservationViewV1; }
+table SxbOrderPreviewResultV1 { order_id: string; account_id: string; instrument_id: string; side: string; order_type: string; requested_quantity_units: long; has_limit_price_raw: bool; limit_price_raw: long; reference_price_raw: long; expected_fill_price_raw: long; estimated_notional_minor_units: long; estimated_fee_minor_units: long; reserved_cash_minor_units: long; limit_satisfied: bool; margin_long: SxbMarginLongPreviewV1; reservation: SxbHandleReservationViewV1; bid_price_raw: long; ask_price_raw: long; estimated_impact_bps_minor_units: long; worst_fill_price_raw: long; }
 table SxbOrderCommandResultV1 { order_status: string; reason_code: string; order: SxbHandleOrderViewV1; reservation: SxbHandleReservationViewV1; events: [SxbHandleOrderEventViewV1]; }
 table SxbMarginCapacityEntryV1 { reservation_id: string; order_id: string; instrument_id: string; amount_minor_units: long; account_ledger_version: long; created_tick: long; status: string; consumed_amount_minor_units: long; released_amount_minor_units: long; has_settlement_tick: bool; settlement_tick: long; version: long; reserve_command_id: string; settle_command_id: string; }
 table SxbMarginCapacityMutationResultV1 { account_id: string; status: string; entry: SxbMarginCapacityEntryV1; total_held_minor_units: long; journal_state_hash: string; }
@@ -4078,6 +4078,8 @@ table SxbHostSnapshotHostPriceSampleViewV1 {
   session_high_raw: long;
   has_session_low_raw: bool;
   session_low_raw: long;
+  has_session_open_raw: bool;
+  session_open_raw: long;
 }
 
 table SxbHostSnapshotHostRiskEnvelopeV1 {
@@ -6099,6 +6101,8 @@ table SxbPriceChartProjectionsSampleRequestV1 {
   tick: long;
   price_raw: long;
   market_activity_volume_units: long;
+  has_session_open_raw: bool;
+  session_open_raw: long;
 }
 
 table SxbPriceChartTradeSummaryProjectionInputRequestV1 {

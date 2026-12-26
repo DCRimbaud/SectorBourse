@@ -952,6 +952,7 @@ impl LiveCashStockRuntimeV1 {
             })
             .collect::<Result<BTreeMap<_, _>, _>>()?;
         let mut observations = Vec::with_capacity(active_streams.len());
+        let execution_tick = market.execution_tick()?;
         for (account_id, instrument_id) in active_streams {
             let ordinal = stream_ordinals
                 .get(&(account_id.clone(), instrument_id.clone()))
@@ -962,8 +963,7 @@ impl LiveCashStockRuntimeV1 {
                         "advanced order stream is outside the runtime registry",
                     )
                 })?;
-            let sequence = market
-                .ledger_tick()
+            let sequence = execution_tick
                 .checked_mul(total_streams)
                 .and_then(|base| base.checked_add(ordinal))
                 .ok_or_else(|| {
@@ -975,12 +975,24 @@ impl LiveCashStockRuntimeV1 {
             let quote = market
                 .quote(&instrument_id)
                 .ok_or_else(|| failure(LiveRuntimeErrorCode::UnknownInstrument, &instrument_id))?;
-            let observation = MarketObservationV1::new(
+            let (observation_high, observation_low) =
+                match market.price_path_instrument(&instrument_id) {
+                    Some(entry) => (
+                        entry.state().high().max(quote.ask()),
+                        entry.state().low().min(quote.bid()),
+                    ),
+                    None => (
+                        quote.clean_mark().max(quote.ask()),
+                        quote.clean_mark().min(quote.bid()),
+                    ),
+                };
+            let observation = MarketObservationV1::new_with_calendar_moment(
+                execution_tick,
                 market.ledger_tick(),
                 quote.bid(),
                 quote.ask(),
-                quote.clean_mark().max(quote.ask()),
-                quote.clean_mark().min(quote.bid()),
+                observation_high,
+                observation_low,
                 quote.snapshot_hash().to_owned(),
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
@@ -1001,7 +1013,7 @@ impl LiveCashStockRuntimeV1 {
             &[
                 &self.generation_id.to_string(),
                 &market.day_id().to_string(),
-                &market.ledger_tick().to_string(),
+                &execution_tick.to_string(),
             ],
         );
         let command =
@@ -1116,7 +1128,11 @@ impl LiveCashStockRuntimeV1 {
             .snapshot()
             .orders()
             .iter()
-            .filter(|order| order.advanced_terms().is_some())
+            .filter(|order| {
+                order.advanced_terms().is_some()
+                    || (order.order_type() == OrderType::BasicStop
+                        && order.status() == OrderStatus::PendingTrigger)
+            })
             .map(|order| {
                 (
                     order.account_id().to_owned(),
@@ -1156,12 +1172,6 @@ impl LiveCashStockRuntimeV1 {
             return Err(failure(
                 LiveRuntimeErrorCode::UnsupportedOrderType,
                 "live runtime accepts MARKET, LIMIT and advanced BASIC_STOP only",
-            ));
-        }
-        if command.order_type() == OrderType::BasicStop && command.advanced_spec().is_none() {
-            return Err(failure(
-                LiveRuntimeErrorCode::UnsupportedOrderType,
-                "BASIC_STOP requires an advanced scheduler specification",
             ));
         }
         self.require_account(command.account_id())?;
@@ -1230,17 +1240,13 @@ impl LiveCashStockRuntimeV1 {
                 )
             })?,
         };
-        let base_expected_fill_price = quote_side_price(quote, command.side());
-        let estimated_impact_bps = market.project_execution_impact(
+        let fill_preview = market.preview_order_fill(
             command.instrument_id(),
             command.side(),
             command.requested_quantity(),
         )?;
-        let expected_fill_price = apply_impact_to_price(
-            base_expected_fill_price,
-            command.side(),
-            estimated_impact_bps,
-        )?;
+        let estimated_impact_bps = fill_preview.execution_impact_bps();
+        let expected_fill_price = fill_preview.expected_fill_price();
         let limit_satisfied = match command.order_type() {
             OrderType::Market => true,
             OrderType::Limit => match (command.side(), command.limit_price()) {
@@ -1371,6 +1377,7 @@ impl LiveCashStockRuntimeV1 {
                                 command.account_id(),
                                 command.instrument_id(),
                                 None,
+                                command.fill_policy() != OrderFillPolicy::RemainingActive,
                             )?;
                             if enforce_new_capacity
                                 && command.requested_quantity().units() > available
@@ -1736,6 +1743,10 @@ impl LiveCashStockRuntimeV1 {
                 estimated_fee,
                 reserved_cash,
                 limit_satisfied,
+                bid_price: fill_preview.bid_price(),
+                ask_price: fill_preview.ask_price(),
+                estimated_impact_bps,
+                worst_fill_price: fill_preview.worst_fill_price(),
                 margin_long,
             },
         })
@@ -1814,22 +1825,38 @@ impl LiveCashStockRuntimeV1 {
                 .margin_capacity
                 .journal(command.account_id())
                 .and_then(|journal| journal.entry(reservation.reservation_id()));
-            if !entry.is_some_and(|entry| {
-                entry.is_held()
-                    && entry.amount() == reservation.margin_capacity_amount()
-                    && entry.order_id() == order.order_id()
-            }) {
+            let margin_ok = if reservation.state() == ReservationState::Held {
+                entry.is_some_and(|entry| {
+                    entry.is_held()
+                        && entry.amount() == reservation.margin_capacity_amount()
+                        && entry.order_id() == order.order_id()
+                })
+            } else {
+                entry.is_some_and(|entry| !entry.is_held() && entry.order_id() == order.order_id())
+            };
+            if !margin_ok {
                 return Err(failure(
                     LiveRuntimeErrorCode::RecoveryRequired,
                     "short submission replay is missing its margin reservation",
                 ));
             }
-            let borrow_reserved = self
+            let pool = self
                 .stock_borrow_pools()
                 .values()
                 .find(|pool| pool.instrument_id() == command.instrument_id())
-                .is_some_and(|pool| pool.has_active_reservation(reservation.reservation_id()));
-            if !borrow_reserved {
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::RecoveryRequired,
+                        "short submission replay is missing its borrow pool",
+                    )
+                })?;
+            let borrow_ok = if reservation.state() == ReservationState::Held {
+                pool.active_reservation_quantity(reservation.reservation_id())
+                    == Some(order.remaining_quantity())
+            } else {
+                true
+            };
+            if !borrow_ok {
                 return Err(failure(
                     LiveRuntimeErrorCode::RecoveryRequired,
                     "short submission replay is missing its borrow reservation",
@@ -1891,12 +1918,6 @@ impl LiveCashStockRuntimeV1 {
         market: &mut crate::LiveMarketStateV1,
     ) -> Result<Option<String>, LiveRuntimeError> {
         let auto_batch = order.fill_policy() == OrderFillPolicy::RemainingActive;
-        if auto_batch {
-            let local_tick = market.view().local_tick();
-            if local_tick != 0 {
-                return Ok(None);
-            }
-        }
         let quote = market
             .view()
             .quote(order.instrument_id())
@@ -1974,14 +1995,13 @@ impl LiveCashStockRuntimeV1 {
         ) {
             return Ok(None);
         }
-        let base_fill_price = match order.order_type() {
-            OrderType::Market | OrderType::BasicStop => quote_side_price(&quote, order.side()),
-            OrderType::Limit => match (order.side(), order.limit_price()) {
-                (OrderSide::Buy, Some(limit)) if quote.ask() <= limit => quote.ask(),
-                (OrderSide::Sell, Some(limit)) if quote.bid() >= limit => quote.bid(),
+        if order.order_type() == OrderType::Limit {
+            match (order.side(), order.limit_price()) {
+                (OrderSide::Buy, Some(limit)) if quote.ask() <= limit => {}
+                (OrderSide::Sell, Some(limit)) if quote.bid() >= limit => {}
                 _ => return Ok(None),
-            },
-        };
+            }
+        }
         let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
         let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
@@ -1994,43 +2014,29 @@ impl LiveCashStockRuntimeV1 {
             day_consumed,
             "day liquidity budget",
         )?;
-        let mut quantity = order
-            .remaining_quantity()
-            .units()
-            .min(tick_remaining)
-            .min(day_remaining);
-        if auto_batch {
-            let base_volume =
-                u128::try_from(quote.base_volume_at_open().units()).map_err(|_| {
-                    failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        "auto-batch base volume is negative",
-                    )
-                })?;
-            let participation_cap = base_volume
-                .checked_mul(u128::from(AUTO_BATCH_MAX_PARTICIPATION_BPS))
-                .and_then(|value| value.checked_div(10_000))
-                .ok_or_else(|| {
-                    failure(
-                        LiveRuntimeErrorCode::Overflow,
-                        "auto-batch participation cap overflowed",
-                    )
-                })?;
-            let participation_cap = i64::try_from(participation_cap).map_err(|_| {
-                failure(
-                    LiveRuntimeErrorCode::Overflow,
-                    "auto-batch participation cap exceeds i64",
-                )
-            })?;
-            quantity = quantity.min(participation_cap);
-        }
+        let mut requested_quantity = order.remaining_quantity().units();
         if order.side() == OrderSide::Sell {
-            quantity = quantity.min(self.available_position(
+            requested_quantity = requested_quantity.min(self.available_position(
                 order.account_id(),
                 order.instrument_id(),
                 Some(order.order_id()),
             )?);
         }
+        let mut quantity = if auto_batch {
+            market.view().auto_batch_quantity(
+                order.instrument_id(),
+                order.side(),
+                requested_quantity,
+                tick_remaining,
+                day_remaining,
+                quote.lot_size_units().units(),
+                (order.order_type() == OrderType::Limit)
+                    .then(|| order.limit_price())
+                    .flatten(),
+            )?
+        } else {
+            requested_quantity.min(tick_remaining).min(day_remaining)
+        };
         quantity = align_down(quantity, quote.lot_size_units().units())?;
         if quantity <= 0 {
             return Ok(None);
@@ -2052,19 +2058,9 @@ impl LiveCashStockRuntimeV1 {
             .any(|fill| fill.command().order_id() == order.order_id());
         let mut quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-        let mut impact_projection = market.project_fill_impact(
-            order.instrument_id(),
-            order.account_id(),
-            order.order_id(),
-            &fill_id,
-            order.side(),
-            quantity_value,
-        )?;
-        let mut fill_price = apply_impact_to_price(
-            base_fill_price,
-            order.side(),
-            impact_projection.execution_impact(),
-        )?;
+        let mut impact_projection =
+            market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
+        let mut fill_price = impact_projection.fill_price();
         if order.side() == OrderSide::Buy && reservation.kind() != ReservationKind::OpenMarginLong {
             let affordable = affordable_units(
                 quantity,
@@ -2083,17 +2079,10 @@ impl LiveCashStockRuntimeV1 {
                     .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
                 impact_projection = market.project_fill_impact(
                     order.instrument_id(),
-                    order.account_id(),
-                    order.order_id(),
-                    &fill_id,
                     order.side(),
                     quantity_value,
                 )?;
-                fill_price = apply_impact_to_price(
-                    base_fill_price,
-                    order.side(),
-                    impact_projection.execution_impact(),
-                )?;
+                fill_price = impact_projection.fill_price();
             }
         }
         if order.order_type() == OrderType::Limit {
@@ -2154,11 +2143,11 @@ impl LiveCashStockRuntimeV1 {
             self.generation_id,
             market.ledger_tick(),
             quantity_value,
-            quote.clean_mark(),
+            impact_projection.reference_price(),
             fill_price,
             impact_projection.execution_impact(),
             RateBps::default(),
-            RateBps::default(),
+            impact_projection.realized_permanent_impact(),
             remainder_id.clone(),
             quote.participant_liquidity_input_hash().to_owned(),
             quote.market_base_snapshot_hash().to_owned(),
@@ -2354,7 +2343,7 @@ impl LiveCashStockRuntimeV1 {
                 )
             })?;
         self.margin_capacity = margin_candidate;
-        market.apply_fill_impact(impact_projection.input().clone())?;
+        market.apply_fill_impact(&impact_projection)?;
         Ok(Some(fill_id))
     }
     pub(super) fn try_fill_short_open(
@@ -2367,7 +2356,10 @@ impl LiveCashStockRuntimeV1 {
                 order.order_type(),
                 OrderType::Market | OrderType::Limit | OrderType::BasicStop
             )
-            || order.status() != OrderStatus::Active
+            || !matches!(
+                order.status(),
+                OrderStatus::Active | OrderStatus::PartiallyFilled
+            )
         {
             return Ok(None);
         }
@@ -2381,13 +2373,42 @@ impl LiveCashStockRuntimeV1 {
                     order.instrument_id(),
                 )
             })?;
-        let base_fill_price = match order.order_type() {
-            OrderType::Market | OrderType::BasicStop => quote.bid(),
-            OrderType::Limit => match order.limit_price() {
-                Some(limit) if quote.bid() >= limit => quote.bid(),
-                _ => return Ok(None),
-            },
-        };
+        if order.order_type() == OrderType::Limit
+            && order.limit_price().is_some_and(|limit| quote.bid() < limit)
+        {
+            return Ok(None);
+        }
+        let reservation = self.reservation_for_order(order).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::OrderRejected,
+                "active short order is missing its reservation",
+            )
+        })?;
+        if !reservation.kind().is_short_open() || reservation.state() != ReservationState::Held {
+            return Ok(None);
+        }
+        let pool_id = self
+            .stock_borrow_pools
+            .values()
+            .find(|pool| pool.instrument_id() == order.instrument_id())
+            .map(|pool| pool.pool_id().to_owned())
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::InsufficientBorrow,
+                    "short fill borrow pool disappeared",
+                )
+            })?;
+        let borrow_remaining = self
+            .stock_borrow_pools
+            .get(&pool_id)
+            .and_then(|pool| pool.active_reservation_quantity(reservation.reservation_id()))
+            .map(|quantity| quantity.units())
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::InsufficientBorrow,
+                    "short fill borrow reservation is missing",
+                )
+            })?;
         let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
         let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
@@ -2400,95 +2421,105 @@ impl LiveCashStockRuntimeV1 {
             day_consumed,
             "day liquidity budget",
         )?;
-        let requested = order.remaining_quantity().units();
-        let executable = requested.min(tick_remaining).min(day_remaining);
-        let executable = align_down(executable, quote.lot_size_units().units())?;
-        if executable != requested {
+        let requested = order.remaining_quantity().units().min(borrow_remaining);
+        if requested <= 0 {
             return Ok(None);
         }
-        let quantity = Quantity::from_units(requested)
+        let limit_price = (order.order_type() == OrderType::Limit)
+            .then(|| order.limit_price())
+            .flatten();
+        let quantity = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+            market.view().auto_batch_quantity(
+                order.instrument_id(),
+                order.side(),
+                requested,
+                tick_remaining,
+                day_remaining,
+                quote.lot_size_units().units(),
+                limit_price,
+            )?
+        } else {
+            requested.min(tick_remaining).min(day_remaining)
+        };
+        let quantity = align_down(quantity, quote.lot_size_units().units())?;
+        if quantity <= 0 {
+            return Ok(None);
+        }
+        let quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let global_sequence = self.accounts.orders().snapshot().next_global_sequence();
         let fill_id = format!("fill-{global_sequence}");
-        let impact_projection = market.project_fill_impact(
-            order.instrument_id(),
-            order.account_id(),
-            order.order_id(),
-            &fill_id,
-            order.side(),
-            quantity,
-        )?;
-        let fill_price = apply_impact_to_price(
-            base_fill_price,
-            order.side(),
-            impact_projection.execution_impact(),
-        )?;
+        let impact_projection =
+            market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
+        let fill_price = impact_projection.fill_price();
         if order.order_type() == OrderType::Limit
             && order.limit_price().is_some_and(|limit| fill_price < limit)
         {
             return Ok(None);
         }
-        let notional = checked_notional(fill_price, quantity)?;
+        let notional = checked_notional(fill_price, quantity_value)?;
         let fee = self
             .reservation_policy
             .fee_for(notional)
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let reservation = self.reservation_for_order(order).ok_or_else(|| {
-            failure(
-                LiveRuntimeErrorCode::OrderRejected,
-                "active short order is missing its reservation",
-            )
-        })?;
-        if !reservation.kind().is_short_open()
-            || reservation.state() != ReservationState::Held
-            || reservation.reserved_quantity() != quantity
-        {
-            return Ok(None);
-        }
         let reserved_cash = reservation
             .total_cash_reservation()
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
         let available_cash_free = self.cash_balance(order.account_id())?;
+        let release_cash_reservation = !self
+            .accounts
+            .orders()
+            .snapshot()
+            .fills()
+            .iter()
+            .any(|fill| fill.command().order_id() == order.order_id());
+        let final_tick = u64::from(market.view().ticks_per_day())
+            .checked_sub(1)
+            .zip(Some(market.view().local_tick()))
+            .is_some_and(|(last, current)| last == current);
+        let partial = quantity < order.remaining_quantity().units();
+        let expire_remainder = partial
+            && order.fill_policy() != OrderFillPolicy::RemainingActive
+            && final_tick
+            && order.time_in_force() == TimeInForce::Day;
+        let remain_active =
+            partial && fill_policy_keeps_remainder_active(order.fill_policy(), expire_remainder);
         let transaction_id = format!("tx-{fill_id}");
         let transaction_idempotency_key = stable_token(
             "live-short-open-fill-transaction",
             &[order.account_id(), order.order_id(), &fill_id],
         );
-        let borrow_id = stable_id("borrow", &[order.account_id(), &fill_id]);
+        let borrow_id = stable_id("borrow-slice", &[reservation.reservation_id(), &fill_id]);
         let lot_id = stable_id("short-lot", &[&fill_id]);
         let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
-        let pool_id = self
-            .stock_borrow_pools
-            .values()
-            .find(|pool| pool.instrument_id() == order.instrument_id())
-            .map(|pool| pool.pool_id().to_owned())
-            .ok_or_else(|| {
-                failure(
-                    LiveRuntimeErrorCode::InsufficientBorrow,
-                    "short fill borrow pool disappeared",
-                )
-            })?;
         let mut borrow_candidate = self.stock_borrow_pools.clone();
-        let contract = borrow_candidate
-            .get_mut(&pool_id)
-            .ok_or_else(|| {
-                failure(
-                    LiveRuntimeErrorCode::InsufficientBorrow,
-                    "short fill borrow pool is unavailable",
-                )
-            })?
-            .commit(
+        let pool = borrow_candidate.get_mut(&pool_id).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InsufficientBorrow,
+                "short fill borrow pool is unavailable",
+            )
+        })?;
+        let contract = pool
+            .commit_reserved_slice(
                 reservation.reservation_id().to_owned(),
                 borrow_id,
                 order.account_id().to_owned(),
+                quantity_value,
                 tick,
                 tick,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?
             .contract()
             .clone();
-        let input = ShortOpenFillInputV1::new(
+        if partial && !remain_active {
+            pool.release(
+                format!("short-open-remainder-{fill_id}"),
+                reservation.reservation_id().to_owned(),
+            )
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        }
+        let mut input = ShortOpenFillInputV1::new(
             transaction_id.clone(),
             transaction_idempotency_key.clone(),
             order.account_id().to_owned(),
@@ -2497,20 +2528,24 @@ impl LiveCashStockRuntimeV1 {
             fill_id.clone(),
             lot_id,
             market.ledger_tick(),
-            quantity,
+            quantity_value,
             fill_price,
             fee,
             available_cash_free,
         )
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?
-        .with_order_reservation(reserved_cash);
+        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        if release_cash_reservation {
+            input = input.with_order_reservation(reserved_cash);
+        }
         let plan = ShortOpenFillPlanV1::create(input, &contract).map_err(|error| {
-            let code = if error.code() == ShortTradeErrorCode::InsufficientCash {
-                LiveRuntimeErrorCode::InsufficientCash
+            if error.code() == ShortTradeErrorCode::InsufficientCash {
+                failure(
+                    LiveRuntimeErrorCode::InsufficientCash,
+                    "short open slice cannot fund its fee",
+                )
             } else {
-                LiveRuntimeErrorCode::InvalidCommand
-            };
-            child(code, error)
+                child(LiveRuntimeErrorCode::InvalidCommand, error)
+            }
         })?;
         let mut short_book = if let Some(book) = self.short_position_books.get(order.account_id()) {
             book.clone()
@@ -2522,18 +2557,55 @@ impl LiveCashStockRuntimeV1 {
             .apply_open(plan.clone())
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let mut margin_candidate = self.margin_capacity.clone();
-        margin_candidate
-            .settle(
-                order.account_id(),
-                &SettleCommandV1::new(
-                    reservation.reservation_id().to_owned(),
-                    reservation.margin_capacity_amount(),
-                    tick,
-                    format!("short-margin-settle-{fill_id}"),
-                )
-                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?,
+        if remain_active {
+            let requested_original = order.requested_quantity().units();
+            let remaining_after = order
+                .remaining_quantity()
+                .units()
+                .checked_sub(quantity)
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::Overflow,
+                        "short auto-batch remaining quantity underflow",
+                    )
+                })?;
+            let held_after_minor = mul_div_ceiling(
+                reservation.margin_capacity_amount().minor_units(),
+                remaining_after,
+                requested_original,
             )
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+            .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+            let held_after = Money::from_minor_units(held_after_minor);
+            let cumulative_released = reservation
+                .margin_capacity_amount()
+                .checked_sub(held_after)
+                .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+            margin_candidate
+                .release_held_capacity(
+                    order.account_id(),
+                    reservation.reservation_id(),
+                    cumulative_released,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        } else {
+            let consumed_margin = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+                reservation.margin_capacity_amount()
+            } else {
+                self.margin_long_initial_margin(notional, reservation.margin_leverage())?
+            };
+            margin_candidate
+                .settle(
+                    order.account_id(),
+                    &SettleCommandV1::new(
+                        reservation.reservation_id().to_owned(),
+                        consumed_margin,
+                        tick,
+                        format!("short-margin-settle-{fill_id}"),
+                    )
+                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        }
         let expected_ledger_version = self
             .accounts
             .ledger()
@@ -2546,18 +2618,62 @@ impl LiveCashStockRuntimeV1 {
             .checked_add(1)
             .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "position version overflow"))?;
         let resulting_lots = self.accounts.positions().lots(order.account_id()).to_vec();
+        let remainder_id = partial.then(|| format!("remainder-{global_sequence}"));
+        let remainder = if let Some(remainder_id) = remainder_id.as_ref() {
+            let remaining = Quantity::from_units(
+                order
+                    .remaining_quantity()
+                    .units()
+                    .checked_sub(quantity)
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "remaining fill quantity underflow",
+                        )
+                    })?,
+            )
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+            let (action, reason) = if remain_active {
+                (
+                    RemainderAction::RemainActive,
+                    ExecutionProjectionReasonCode::RemainderActive,
+                )
+            } else if expire_remainder {
+                (
+                    RemainderAction::Expire,
+                    ExecutionProjectionReasonCode::DayExpired,
+                )
+            } else {
+                (
+                    RemainderAction::CancelRemainder,
+                    ExecutionProjectionReasonCode::RemainderCancelled,
+                )
+            };
+            Some(
+                RemainderInstructionV1::new(
+                    remainder_id.clone(),
+                    order.order_id().to_owned(),
+                    remaining,
+                    action,
+                    reason,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?,
+            )
+        } else {
+            None
+        };
         let proposal = FillProposalV1::new(
             format!("proposal-{global_sequence}"),
             order.order_id().to_owned(),
             self.generation_id,
             market.ledger_tick(),
-            quantity,
-            quote.clean_mark(),
+            quantity_value,
+            impact_projection.reference_price(),
             fill_price,
             impact_projection.execution_impact(),
             RateBps::default(),
-            RateBps::default(),
-            None,
+            impact_projection.realized_permanent_impact(),
+            remainder_id,
             quote.participant_liquidity_input_hash().to_owned(),
             quote.market_base_snapshot_hash().to_owned(),
         )
@@ -2576,15 +2692,11 @@ impl LiveCashStockRuntimeV1 {
             reservation.risk_policy_id().to_owned(),
             reservation.risk_policy_hash().to_owned(),
             quote.market_base_snapshot_hash().to_owned(),
-            false,
-            None,
+            expire_remainder,
+            remainder,
             global_sequence,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let final_tick = u64::from(market.view().ticks_per_day())
-            .checked_sub(1)
-            .zip(Some(market.view().local_tick()))
-            .is_some_and(|(last, current)| last == current);
         let tick_command = CashTradingTickCommandV1::new(
             order.account_id().to_owned(),
             order.order_id().to_owned(),
@@ -2631,7 +2743,7 @@ impl LiveCashStockRuntimeV1 {
         self.stock_borrow_pools = borrow_candidate;
         self.short_position_books
             .insert(order.account_id().to_owned(), short_book);
-        market.apply_fill_impact(impact_projection.input().clone())?;
+        market.apply_fill_impact(&impact_projection)?;
         Ok(Some(fill_id))
     }
     pub(super) fn try_fill_short_cover(
@@ -2644,7 +2756,10 @@ impl LiveCashStockRuntimeV1 {
                 order.order_type(),
                 OrderType::Market | OrderType::Limit | OrderType::BasicStop
             )
-            || order.status() != OrderStatus::Active
+            || !matches!(
+                order.status(),
+                OrderStatus::Active | OrderStatus::PartiallyFilled
+            )
         {
             return Ok(None);
         }
@@ -2658,13 +2773,22 @@ impl LiveCashStockRuntimeV1 {
                     order.instrument_id(),
                 )
             })?;
-        let base_fill_price = match order.order_type() {
-            OrderType::Market | OrderType::BasicStop => quote.ask(),
-            OrderType::Limit => match order.limit_price() {
-                Some(limit) if quote.ask() <= limit => quote.ask(),
-                _ => return Ok(None),
-            },
-        };
+        if order.order_type() == OrderType::Limit
+            && order.limit_price().is_some_and(|limit| quote.ask() > limit)
+        {
+            return Ok(None);
+        }
+        let reservation = self.reservation_for_order(order).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::OrderRejected,
+                "active short-cover order is missing its reservation",
+            )
+        })?;
+        if reservation.kind() != ReservationKind::CloseShort
+            || reservation.state() != ReservationState::Held
+        {
+            return Ok(None);
+        }
         let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
         let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
@@ -2677,22 +2801,13 @@ impl LiveCashStockRuntimeV1 {
             day_consumed,
             "day liquidity budget",
         )?;
-        let requested = order.remaining_quantity().units();
-        let executable = requested.min(tick_remaining).min(day_remaining);
-        let executable = align_down(executable, quote.lot_size_units().units())?;
-        if executable != requested {
-            return Ok(None);
-        }
         let lot = self
             .short_position_books
             .get(order.account_id())
             .and_then(|book| {
                 book.lots()
                     .values()
-                    .filter(|lot| {
-                        lot.instrument_id() == order.instrument_id()
-                            && lot.quantity().units() >= requested
-                    })
+                    .filter(|lot| lot.instrument_id() == order.instrument_id())
                     .min_by(|left, right| {
                         left.opened_tick()
                             .cmp(&right.opened_tick())
@@ -2706,47 +2821,71 @@ impl LiveCashStockRuntimeV1 {
                     "short-cover order has no coverable lot",
                 )
             })?;
-        let quantity = Quantity::from_units(requested)
+        let requested = order
+            .remaining_quantity()
+            .units()
+            .min(lot.quantity().units());
+        if requested <= 0 {
+            return Ok(None);
+        }
+        let limit_price = (order.order_type() == OrderType::Limit)
+            .then(|| order.limit_price())
+            .flatten();
+        let quantity = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+            market.view().auto_batch_quantity(
+                order.instrument_id(),
+                order.side(),
+                requested,
+                tick_remaining,
+                day_remaining,
+                quote.lot_size_units().units(),
+                limit_price,
+            )?
+        } else {
+            requested.min(tick_remaining).min(day_remaining)
+        };
+        let quantity = align_down(quantity, quote.lot_size_units().units())?;
+        if quantity <= 0 {
+            return Ok(None);
+        }
+        let quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let global_sequence = self.accounts.orders().snapshot().next_global_sequence();
         let fill_id = format!("fill-{global_sequence}");
-        let impact_projection = market.project_fill_impact(
-            order.instrument_id(),
-            order.account_id(),
-            order.order_id(),
-            &fill_id,
-            order.side(),
-            quantity,
-        )?;
-        let fill_price = apply_impact_to_price(
-            base_fill_price,
-            order.side(),
-            impact_projection.execution_impact(),
-        )?;
+        let impact_projection =
+            market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
+        let fill_price = impact_projection.fill_price();
         if order.order_type() == OrderType::Limit
             && order.limit_price().is_some_and(|limit| fill_price > limit)
         {
             return Ok(None);
         }
-        let notional = checked_notional(fill_price, quantity)?;
+        let notional = checked_notional(fill_price, quantity_value)?;
         let fee = self
             .reservation_policy
             .fee_for(notional)
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let reservation = self.reservation_for_order(order).ok_or_else(|| {
-            failure(
-                LiveRuntimeErrorCode::OrderRejected,
-                "active short-cover order is missing its reservation",
-            )
-        })?;
-        if reservation.kind() != ReservationKind::CloseShort
-            || reservation.state() != ReservationState::Held
-        {
-            return Ok(None);
-        }
         let reserved_cash = reservation
             .total_cash_reservation()
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+        let release_cash_reservation = !self
+            .accounts
+            .orders()
+            .snapshot()
+            .fills()
+            .iter()
+            .any(|fill| fill.command().order_id() == order.order_id());
+        let final_tick = u64::from(market.view().ticks_per_day())
+            .checked_sub(1)
+            .zip(Some(market.view().local_tick()))
+            .is_some_and(|(last, current)| last == current);
+        let partial = quantity < order.remaining_quantity().units();
+        let expire_remainder = partial
+            && order.fill_policy() != OrderFillPolicy::RemainingActive
+            && final_tick
+            && order.time_in_force() == TimeInForce::Day;
+        let remain_active =
+            partial && fill_policy_keeps_remainder_active(order.fill_policy(), expire_remainder);
         let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let transaction_id = format!("tx-{fill_id}");
@@ -2754,20 +2893,27 @@ impl LiveCashStockRuntimeV1 {
             "live-short-cover-fill-transaction",
             &[order.account_id(), order.order_id(), &fill_id],
         );
-        let input = ShortCoverFillInputV1::new(
+        let mut input = ShortCoverFillInputV1::new(
             transaction_id.clone(),
             transaction_idempotency_key.clone(),
             fill_id.clone(),
             market.ledger_tick(),
-            quantity,
+            quantity_value,
             fill_price,
             fee,
             self.cash_balance(order.account_id())?,
         )
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?
-        .with_order_reservation(reserved_cash);
-        let plan = ShortCoverFillPlanV1::create(input, &lot)
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        if release_cash_reservation {
+            input = input.with_order_reservation(reserved_cash);
+        }
+        let plan = match ShortCoverFillPlanV1::create(input, &lot) {
+            Ok(plan) => plan,
+            Err(error) if error.code() == ShortTradeErrorCode::InsufficientCash => {
+                return Ok(None);
+            }
+            Err(error) => return Err(child(LiveRuntimeErrorCode::InvalidCommand, error)),
+        };
         let mut short_book = self
             .short_position_books
             .get(order.account_id())
@@ -2803,7 +2949,7 @@ impl LiveCashStockRuntimeV1 {
             .close_borrowed(
                 lot.borrow_id().to_owned(),
                 format!("short-cover-close-{fill_id}"),
-                quantity,
+                quantity_value,
                 tick,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
@@ -2819,18 +2965,62 @@ impl LiveCashStockRuntimeV1 {
             .checked_add(1)
             .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "position version overflow"))?;
         let resulting_lots = self.accounts.positions().lots(order.account_id()).to_vec();
+        let remainder_id = partial.then(|| format!("remainder-{global_sequence}"));
+        let remainder = if let Some(remainder_id) = remainder_id.as_ref() {
+            let remaining = Quantity::from_units(
+                order
+                    .remaining_quantity()
+                    .units()
+                    .checked_sub(quantity)
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "remaining fill quantity underflow",
+                        )
+                    })?,
+            )
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+            let (action, reason) = if remain_active {
+                (
+                    RemainderAction::RemainActive,
+                    ExecutionProjectionReasonCode::RemainderActive,
+                )
+            } else if expire_remainder {
+                (
+                    RemainderAction::Expire,
+                    ExecutionProjectionReasonCode::DayExpired,
+                )
+            } else {
+                (
+                    RemainderAction::CancelRemainder,
+                    ExecutionProjectionReasonCode::RemainderCancelled,
+                )
+            };
+            Some(
+                RemainderInstructionV1::new(
+                    remainder_id.clone(),
+                    order.order_id().to_owned(),
+                    remaining,
+                    action,
+                    reason,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?,
+            )
+        } else {
+            None
+        };
         let proposal = FillProposalV1::new(
             format!("proposal-{global_sequence}"),
             order.order_id().to_owned(),
             self.generation_id,
             market.ledger_tick(),
-            quantity,
-            quote.clean_mark(),
+            quantity_value,
+            impact_projection.reference_price(),
             fill_price,
             impact_projection.execution_impact(),
             RateBps::default(),
-            RateBps::default(),
-            None,
+            impact_projection.realized_permanent_impact(),
+            remainder_id,
             quote.participant_liquidity_input_hash().to_owned(),
             quote.market_base_snapshot_hash().to_owned(),
         )
@@ -2849,15 +3039,11 @@ impl LiveCashStockRuntimeV1 {
             reservation.risk_policy_id().to_owned(),
             reservation.risk_policy_hash().to_owned(),
             quote.market_base_snapshot_hash().to_owned(),
-            false,
-            None,
+            expire_remainder,
+            remainder,
             global_sequence,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let final_tick = u64::from(market.view().ticks_per_day())
-            .checked_sub(1)
-            .zip(Some(market.view().local_tick()))
-            .is_some_and(|(last, current)| last == current);
         let tick_command = CashTradingTickCommandV1::new(
             order.account_id().to_owned(),
             order.order_id().to_owned(),
@@ -2903,7 +3089,7 @@ impl LiveCashStockRuntimeV1 {
         self.stock_borrow_pools = borrow_candidate;
         self.short_position_books
             .insert(order.account_id().to_owned(), short_book);
-        market.apply_fill_impact(impact_projection.input().clone())?;
+        market.apply_fill_impact(&impact_projection)?;
         Ok(Some(fill_id))
     }
     pub(super) fn expire_day_orders(

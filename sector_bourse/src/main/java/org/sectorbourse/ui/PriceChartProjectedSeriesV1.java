@@ -53,6 +53,7 @@ public final class PriceChartProjectedSeriesV1 {
     private final long tick;
     private final long priceRaw;
     private final long marketActivityVolumeUnits;
+    private final long sessionOpenRaw;
 
     /** 创建样本。 */
     public SampleV1(long dayId, long tick, long priceRaw) {
@@ -61,16 +62,26 @@ public final class PriceChartProjectedSeriesV1 {
 
     /** 创建带模型市场活动量的样本。 */
     public SampleV1(long dayId, long tick, long priceRaw, long marketActivityVolumeUnits) {
+      this(dayId, tick, priceRaw, marketActivityVolumeUnits, 0L);
+    }
+
+    /** 创建带真实交易日开盘的样本；零表示旧样本没有路径证据。 */
+    public SampleV1(
+        long dayId, long tick, long priceRaw, long marketActivityVolumeUnits, long sessionOpenRaw) {
       if (dayId < 0L || tick < 0L || priceRaw <= 0L) {
         throw new IllegalArgumentException("sample day, tick, and price must be positive");
       }
       if (marketActivityVolumeUnits < 0L) {
         throw new IllegalArgumentException("marketActivityVolumeUnits must be non-negative");
       }
+      if (sessionOpenRaw < 0L) {
+        throw new IllegalArgumentException("sessionOpenRaw must be non-negative");
+      }
       this.dayId = dayId;
       this.tick = tick;
       this.priceRaw = priceRaw;
       this.marketActivityVolumeUnits = marketActivityVolumeUnits;
+      this.sessionOpenRaw = sessionOpenRaw;
     }
 
     public long dayId() {
@@ -87,6 +98,10 @@ public final class PriceChartProjectedSeriesV1 {
 
     public long marketActivityVolumeUnits() {
       return marketActivityVolumeUnits;
+    }
+
+    public long sessionOpenRaw() {
+      return sessionOpenRaw;
     }
 
     @Override
@@ -107,12 +122,13 @@ public final class PriceChartProjectedSeriesV1 {
       return dayId == that.dayId
           && tick == that.tick
           && priceRaw == that.priceRaw
-          && marketActivityVolumeUnits == that.marketActivityVolumeUnits;
+          && marketActivityVolumeUnits == that.marketActivityVolumeUnits
+          && sessionOpenRaw == that.sessionOpenRaw;
     }
 
     @Override
     public int hashCode() {
-      return Objects.hash(dayId, tick, priceRaw, marketActivityVolumeUnits);
+      return Objects.hash(dayId, tick, priceRaw, marketActivityVolumeUnits, sessionOpenRaw);
     }
   }
 

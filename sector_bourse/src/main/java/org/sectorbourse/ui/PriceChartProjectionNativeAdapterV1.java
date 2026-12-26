@@ -490,6 +490,10 @@ final class PriceChartProjectionNativeAdapterV1 {
           value.setTick(sample.tick());
           value.setPriceRaw(sample.priceRaw());
           value.setMarketActivityVolumeUnits(sample.marketActivityVolumeUnits());
+          value.setHasSessionOpenRaw(sample.sessionOpenRaw() > 0L);
+          if (sample.sessionOpenRaw() > 0L) {
+            value.setSessionOpenRaw(sample.sessionOpenRaw());
+          }
           wrapper.setValue(value);
         }
         encoded[index] = wrapper;

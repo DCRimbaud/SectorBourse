@@ -33,6 +33,10 @@ pub(crate) struct OrderPreviewResultModel {
     pub(crate) estimated_fee_minor_units: i64,
     pub(crate) reserved_cash_minor_units: i64,
     pub(crate) limit_satisfied: bool,
+    pub(crate) bid_price_raw: i64,
+    pub(crate) ask_price_raw: i64,
+    pub(crate) estimated_impact_bps_minor_units: i64,
+    pub(crate) worst_fill_price_raw: i64,
     pub(crate) margin_long: Option<MarginLongPreviewModel>,
     pub(crate) reservation: Option<ReservationView>,
 }

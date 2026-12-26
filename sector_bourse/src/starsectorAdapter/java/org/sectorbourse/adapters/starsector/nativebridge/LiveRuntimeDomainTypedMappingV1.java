@@ -1330,6 +1330,12 @@ final class LiveRuntimeDomainTypedMappingV1 {
     Price limitPrice = result.getHasLimitPriceRaw() ? Price.ofRaw(result.getLimitPriceRaw()) : null;
     Price referencePrice = positivePrice(result.getReferencePriceRaw());
     Price expectedFillPrice = positivePrice(result.getExpectedFillPriceRaw());
+    Price bidPrice = positivePrice(result.getBidPriceRaw());
+    Price askPrice = positivePrice(result.getAskPriceRaw());
+    long estimatedImpactBpsMinorUnits =
+        requireTypedNonNegative(
+            result.getEstimatedImpactBpsMinorUnits(), "estimatedImpactBpsMinorUnits");
+    Price worstFillPrice = positivePrice(result.getWorstFillPriceRaw());
     ReservationV1 reservation = typedReservation(result.getReservation());
     MarginLongPreviewV1 marginLong = typedMarginLongPreview(result.getMarginLong());
     if (!accountId.equals(command.accountId())
@@ -1370,6 +1376,10 @@ final class LiveRuntimeDomainTypedMappingV1 {
         limitPrice,
         referencePrice,
         expectedFillPrice,
+        bidPrice,
+        askPrice,
+        estimatedImpactBpsMinorUnits,
+        worstFillPrice,
         requireTypedNonNegative(
             result.getEstimatedNotionalMinorUnits(), "estimatedNotionalMinorUnits"),
         requireTypedNonNegative(result.getEstimatedFeeMinorUnits(), "estimatedFeeMinorUnits"),
@@ -3349,19 +3359,28 @@ final class LiveRuntimeDomainTypedMappingV1 {
               value.getMarketActivityVolumeUnits(), "marketActivityVolumeUnits");
       boolean hasHigh = value.getHasSessionHighRaw();
       boolean hasLow = value.getHasSessionLowRaw();
+      boolean hasOpen = value.getHasSessionOpenRaw();
       if (hasHigh != hasLow) {
         throw envelopeFailure(
             "host runtime price sample session high and low must be provided together");
       }
+      if (hasOpen && !hasHigh) {
+        throw envelopeFailure(
+            "host runtime price sample session open requires session high and low");
+      }
       long sessionHigh = 0L;
       long sessionLow = 0L;
+      long sessionOpen = 0L;
       if (hasHigh) {
         sessionHigh = requireTypedPositive(value.getSessionHighRaw(), "sessionHighRaw");
         sessionLow = requireTypedPositive(value.getSessionLowRaw(), "sessionLowRaw");
+        if (hasOpen) {
+          sessionOpen = requireTypedPositive(value.getSessionOpenRaw(), "sessionOpenRaw");
+        }
       }
       samples.add(
           new CommittedPriceSampleV1(
-              dayId, tick, Price.ofRaw(priceRaw), volume, sessionHigh, sessionLow));
+              dayId, tick, Price.ofRaw(priceRaw), volume, sessionOpen, sessionHigh, sessionLow));
     }
     if (samples.size() > maximumSamples) {
       throw envelopeFailure("host runtime price history returned more than requested");

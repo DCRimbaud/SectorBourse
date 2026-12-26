@@ -1931,6 +1931,10 @@ public final class LiveRuntimeDomainAdapterV1
     final Price limitPrice;
     final Price referencePrice;
     final Price expectedFillPrice;
+    final Price bidPrice;
+    final Price askPrice;
+    final long estimatedImpactBpsMinorUnits;
+    final Price worstFillPrice;
     final long estimatedNotionalMinorUnits;
     final long estimatedFeeMinorUnits;
     final long reservedCashMinorUnits;
@@ -1949,6 +1953,10 @@ public final class LiveRuntimeDomainAdapterV1
         Price limitPrice,
         Price referencePrice,
         Price expectedFillPrice,
+        Price bidPrice,
+        Price askPrice,
+        long estimatedImpactBpsMinorUnits,
+        Price worstFillPrice,
         long estimatedNotionalMinorUnits,
         long estimatedFeeMinorUnits,
         long reservedCashMinorUnits,
@@ -1965,9 +1973,14 @@ public final class LiveRuntimeDomainAdapterV1
       this.limitPrice = limitPrice;
       this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
       this.expectedFillPrice = Objects.requireNonNull(expectedFillPrice, "expectedFillPrice");
+      this.bidPrice = Objects.requireNonNull(bidPrice, "bidPrice");
+      this.askPrice = Objects.requireNonNull(askPrice, "askPrice");
+      this.estimatedImpactBpsMinorUnits = estimatedImpactBpsMinorUnits;
+      this.worstFillPrice = Objects.requireNonNull(worstFillPrice, "worstFillPrice");
       if (estimatedNotionalMinorUnits < 0L
           || estimatedFeeMinorUnits < 0L
-          || reservedCashMinorUnits < 0L) {
+          || reservedCashMinorUnits < 0L
+          || estimatedImpactBpsMinorUnits < 0L) {
         throw new IllegalArgumentException("preview money fields must be non-negative");
       }
       if ((orderType == OrderType.LIMIT) != (limitPrice != null)) {
@@ -2038,6 +2051,26 @@ public final class LiveRuntimeDomainAdapterV1
       return expectedFillPrice;
     }
 
+    /** 返回当前买价。 */
+    public Price bidPrice() {
+      return bidPrice;
+    }
+
+    /** 返回当前卖价。 */
+    public Price askPrice() {
+      return askPrice;
+    }
+
+    /** 返回预计成交冲击基点原始值。 */
+    public long estimatedImpactBpsMinorUnits() {
+      return estimatedImpactBpsMinorUnits;
+    }
+
+    /** 返回显式滑点预算对应的最差可接受成交价。 */
+    public Price worstFillPrice() {
+      return worstFillPrice;
+    }
+
     /** 返回预计 notional。 单位：ledger minor units，范围为大于等于 0。 Java 映射不得做浮点换算或静默截断。 */
     public long estimatedNotionalMinorUnits() {
       return estimatedNotionalMinorUnits;
@@ -2075,7 +2108,15 @@ public final class LiveRuntimeDomainAdapterV1
 
     /** 将完整原生预检结果映射为现有 Java 领域预检，不生成替代状态。 */
     public OrderPreviewV1 toDomainPreviewOrThrow() {
-      return new OrderPreviewV1(true, reservation, null, marginLong);
+      return new OrderPreviewV1(
+          true,
+          reservation,
+          null,
+          marginLong,
+          bidPrice,
+          askPrice,
+          estimatedImpactBpsMinorUnits,
+          worstFillPrice);
     }
   }
 

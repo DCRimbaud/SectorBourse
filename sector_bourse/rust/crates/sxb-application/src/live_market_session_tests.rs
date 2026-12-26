@@ -2,8 +2,9 @@
 
 use crate::{
     advance_live_market_session, decode_host_runtime_bootstrap_json,
-    decode_live_cash_stock_snapshot, decode_live_market_state, encode_live_cash_stock_snapshot,
-    encode_live_market_state, live_committed_state_hash_v3, project_market_activity_tick_units_v1,
+    decode_live_cash_stock_snapshot, decode_live_market_state, decode_live_market_state_binary,
+    encode_live_cash_stock_snapshot, encode_live_market_state, encode_live_market_state_binary,
+    live_committed_state_hash_v3, project_market_activity_tick_units_v1, LiveCashStockRuntimeV1,
     LiveMarketAdvancePlanV1, LiveMarketAdvanceResultV1, LiveMarketPriceHistoryV1,
     LiveMarketPriceSampleV1, LiveMarketSideDomainStateV1, LiveRuntimeErrorCode,
 };
@@ -19,10 +20,12 @@ use sxb_funds::{
 use sxb_market::{
     MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1,
 };
-use sxb_orders::{OrderSide, OrderSubmissionCommandV1, OrderType, TimeInForce};
+use sxb_orders::{
+    OrderCancelCommandV1, OrderCommandStatus, OrderFillPolicy, OrderReasonCode, OrderSide,
+    OrderStatus, OrderSubmissionCommandV1, OrderType, ReservationState, TimeInForce,
+};
 use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
-use sxb_types::Price;
-use sxb_types::{GenerationId, Money, Quantity};
+use sxb_types::{GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps};
 
 pub(crate) fn decode_advance_result(
     source: &[u8],
@@ -40,9 +43,24 @@ pub(crate) fn bootstrap(
     bootstrap_with_account_count(ticks_per_day, 1)
 }
 
+pub(crate) fn bootstrap_with_cash(
+    ticks_per_day: u32,
+    cash_minor_units: i64,
+) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    bootstrap_with_cash_and_account_count(ticks_per_day, 1, cash_minor_units)
+}
+
 fn bootstrap_with_account_count(
     ticks_per_day: u32,
     account_count: usize,
+) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    bootstrap_with_cash_and_account_count(ticks_per_day, account_count, 20_000_000)
+}
+
+fn bootstrap_with_cash_and_account_count(
+    ticks_per_day: u32,
+    account_count: usize,
+    cash_minor_units: i64,
 ) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
     let accounts = (0..account_count)
         .map(|index| {
@@ -53,7 +71,7 @@ fn bootstrap_with_account_count(
             };
             json!({
                 "accountId": account_id,
-                "cashMinorUnits": 20000000,
+                "cashMinorUnits": cash_minor_units,
                 "positions": []
             })
         })
@@ -572,14 +590,7 @@ fn failed_advance_publishes_nothing_and_closed_market_rejects_impact(
     assert!(closed.market.clock().is_closed());
     let error = closed
         .market
-        .project_fill_impact(
-            "equity:aaa",
-            "acct-alpha",
-            "closed-order",
-            "closed-fill",
-            OrderSide::Buy,
-            Quantity::from_units(1)?,
-        )
+        .project_fill_impact("equity:aaa", OrderSide::Buy, Quantity::from_units(1)?)
         .err()
         .ok_or("closed market must reject impact")?;
     assert_eq!(error.code(), LiveRuntimeErrorCode::InvalidMarketState);
@@ -695,5 +706,733 @@ fn multi_day_advance_closes_real_fund_and_dividend_service_clocks(
         (Some(6), Some(3))
     );
     assert_eq!(dividend_after.service_day(), Some(3));
+    Ok(())
+}
+
+#[test]
+fn price_path_drives_quotes_history_close_and_restore() -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(2)?;
+    let initial_path = result
+        .market_state
+        .price_path()
+        .ok_or("bootstrap price path is missing")?;
+    let initial = initial_path
+        .instrument("equity:aaa")
+        .ok_or("bootstrap path instrument is missing")?;
+    assert_eq!(initial.plan().parameters().price_steps_per_day(), 12);
+    assert_eq!(initial.state().step_index(), 0);
+    let initial_sample = *result
+        .market_state
+        .price_history()
+        .samples("equity:aaa")
+        .last()
+        .ok_or("initial price sample is missing")?;
+    assert_eq!(
+        initial_sample.session_open_raw(),
+        Some(initial.state().open().raw())
+    );
+
+    let mut advanced = result.market_state.clone();
+    advanced.advance_next_tick()?;
+    let advanced_path = advanced
+        .price_path()
+        .and_then(|path| path.instrument("equity:aaa"))
+        .ok_or("advanced path is missing")?;
+    assert_eq!(advanced_path.state().step_index(), 6);
+    let advanced_quote = advanced
+        .view()
+        .quote("equity:aaa")
+        .ok_or("advanced quote is missing")?;
+    assert_eq!(advanced_quote.clean_mark(), advanced_path.state().last());
+    assert_eq!(advanced_quote.bid(), advanced_path.state().bid());
+    assert_eq!(advanced_quote.ask(), advanced_path.state().ask());
+    let advanced_sample = *advanced
+        .price_history()
+        .samples("equity:aaa")
+        .last()
+        .ok_or("advanced price sample is missing")?;
+    assert_eq!(
+        advanced_sample.session_high_raw(),
+        Some(advanced_path.state().high().raw())
+    );
+    assert_eq!(
+        advanced_sample.session_low_raw(),
+        Some(advanced_path.state().low().raw())
+    );
+
+    let json = encode_live_market_state(&advanced)?;
+    let decoded_json = decode_live_market_state(&json)?;
+    assert_eq!(decoded_json, advanced);
+    let binary = encode_live_market_state_binary(&advanced)?;
+    let decoded_binary = decode_live_market_state_binary(&binary)?;
+    assert_eq!(decoded_binary, advanced);
+
+    let mut tampered: Value = serde_json::from_str(&json)?;
+    let path_source = tampered["pricePathJson"]
+        .as_str()
+        .ok_or("pricePathJson is missing")?;
+    let mut path_value: Value = serde_json::from_str(path_source)?;
+    path_value["instruments"][0]["state"]["stepIndex"] = json!(1);
+    tampered["pricePathJson"] = json!(serde_json::to_string(&path_value)?);
+    assert!(decode_live_market_state(&serde_json::to_string(&tampered)?).is_err());
+
+    let mut closed = advanced.clone();
+    closed.close_day()?;
+    let closed_path = closed
+        .price_path()
+        .and_then(|path| path.instrument("equity:aaa"))
+        .ok_or("closed path is missing")?;
+    assert_eq!(closed_path.state().step_index(), 12);
+    let final_sample = *closed
+        .price_history()
+        .samples("equity:aaa")
+        .last()
+        .ok_or("closed price sample is missing")?;
+    assert_eq!(
+        final_sample.session_open_raw(),
+        Some(closed_path.state().open().raw())
+    );
+    assert_eq!(
+        final_sample.session_high_raw(),
+        Some(closed_path.state().high().raw())
+    );
+    assert_eq!(
+        final_sample.session_low_raw(),
+        Some(closed_path.state().low().raw())
+    );
+
+    let history_before_next_day = closed.price_history().samples("equity:aaa").to_vec();
+    let facts = day_facts(&closed, 2)?;
+    closed.open_next_day(facts)?;
+    let next_day_path = closed
+        .price_path()
+        .and_then(|path| path.instrument("equity:aaa"))
+        .ok_or("next-day path is missing")?;
+    assert_eq!(next_day_path.plan().day_id(), 2);
+    assert_eq!(next_day_path.state().step_index(), 0);
+    let history = closed.price_history().samples("equity:aaa");
+    assert_eq!(
+        &history[..history_before_next_day.len()],
+        history_before_next_day.as_slice()
+    );
+    let next_day_sample = *history.last().ok_or("next-day sample is missing")?;
+    assert_eq!(next_day_sample.day_id(), 2);
+    assert_eq!(
+        next_day_sample.session_open_raw(),
+        Some(next_day_path.state().open().raw())
+    );
+    Ok(())
+}
+
+#[test]
+fn remaining_active_auto_batch_spans_days_and_survives_restore(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap_with_cash(2, 100_000_000)?;
+    let account_id = "acct-alpha";
+    let (mut runtime, market) = advance_to_local_tick(
+        result.runtime,
+        result.market_state,
+        1,
+        "path-auto-batch-late-submit",
+    )?;
+    let command = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+        account_id.to_owned(),
+        "equity:aaa".to_owned(),
+        OrderType::Market,
+        OrderSide::Buy,
+        Quantity::from_units(600)?,
+        None,
+        None,
+        None,
+        TimeInForce::Gtc,
+        GenerationId::parse("0000000001")?,
+        "path-auto-batch-cross-day".to_owned(),
+        market.ledger_tick(),
+        0,
+        None,
+        MarginLeverageV1::defaults(),
+        OrderFillPolicy::RemainingActive,
+    )?;
+    let _ = runtime.submit(&command, market.view())?;
+    let order_id = runtime
+        .orders()
+        .snapshot()
+        .orders()
+        .iter()
+        .find(|order| {
+            order.instrument_id() == "equity:aaa"
+                && order.idempotency_key() == "path-auto-batch-cross-day"
+        })
+        .ok_or("submitted order is missing")?
+        .order_id()
+        .to_owned();
+
+    let mut facts = BTreeMap::new();
+    facts.insert(2, day_facts(&market, 2)?);
+    let first = advance_live_market_session(
+        runtime,
+        market,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        LiveMarketAdvancePlanV1 {
+            request_id: "path-auto-batch-day-one".to_owned(),
+            request_hash: "1".repeat(64),
+            target: MarketClockTargetV1::new(2, 0)?,
+            day_open_facts: facts,
+            company_day_observations: Vec::new(),
+        },
+    )?;
+    let first_payload = decode_advance_result(&first.result_snapshot)?;
+    let first_day_fills: usize = first_payload
+        .ticks
+        .iter()
+        .map(|tick| tick.fill_ids.len())
+        .sum();
+    assert!(first_day_fills >= 2);
+    let first_day_filled_units: i64 = first
+        .runtime
+        .orders()
+        .snapshot()
+        .fills()
+        .iter()
+        .filter(|fill| fill.command().order_id() == order_id)
+        .map(|fill| fill.command().proposal().executable_quantity().units())
+        .sum();
+    assert!(
+        first_day_filled_units > 0 && first_day_filled_units < 600,
+        "late-day auto slice must cross the day boundary"
+    );
+    let expected_remaining = 600 - first_day_filled_units;
+    let partial = first
+        .runtime
+        .orders()
+        .order(account_id, &order_id)
+        .ok_or("partial auto-batch order is missing")?
+        .clone();
+    assert_eq!(partial.status(), OrderStatus::PartiallyFilled);
+    assert_eq!(partial.remaining_quantity().units(), expected_remaining);
+
+    let market_json = encode_live_market_state(&first.market)?;
+    let restored_market = decode_live_market_state(&market_json)?;
+    let runtime_json = encode_live_cash_stock_snapshot(&first.runtime.capture_snapshot()?)?;
+    let restored_runtime = LiveCashStockRuntimeV1::restore(
+        decode_live_cash_stock_snapshot(&runtime_json)?,
+        restored_market.view(),
+    )?;
+    let second = advance_live_market_session(
+        restored_runtime,
+        restored_market,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        LiveMarketAdvancePlanV1 {
+            request_id: "path-auto-batch-day-two".to_owned(),
+            request_hash: "2".repeat(64),
+            target: MarketClockTargetV1::new(2, 1)?,
+            day_open_facts: BTreeMap::new(),
+            company_day_observations: Vec::new(),
+        },
+    )?;
+    let completed = second
+        .runtime
+        .orders()
+        .order(account_id, &order_id)
+        .ok_or("completed auto-batch order is missing")?;
+    assert_eq!(completed.status(), OrderStatus::Completed);
+    assert_eq!(completed.remaining_quantity().units(), 0);
+    let filled_units: i64 = second
+        .runtime
+        .orders()
+        .snapshot()
+        .fills()
+        .iter()
+        .filter(|fill| fill.command().order_id() == order_id)
+        .map(|fill| fill.command().proposal().executable_quantity().units())
+        .sum();
+    assert_eq!(filled_units, 600);
+    let held_units: i128 = second
+        .runtime
+        .positions()
+        .lots(account_id)
+        .iter()
+        .filter(|lot| lot.instrument_id() == "equity:aaa")
+        .map(|lot| i128::from(lot.signed_quantity()))
+        .sum();
+    assert_eq!(held_units, 600);
+    Ok(())
+}
+
+fn advance_one_open_day(
+    runtime: LiveCashStockRuntimeV1,
+    market: crate::LiveMarketStateV1,
+    request_id: &str,
+) -> Result<(LiveCashStockRuntimeV1, crate::LiveMarketStateV1), Box<dyn std::error::Error>> {
+    let next_day = market
+        .clock()
+        .day_id()
+        .checked_add(1)
+        .ok_or("market day overflow")?;
+    let mut facts = BTreeMap::new();
+    facts.insert(next_day, day_facts(&market, next_day)?);
+    let outcome = advance_live_market_session(
+        runtime,
+        market,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        LiveMarketAdvancePlanV1 {
+            request_id: request_id.to_owned(),
+            request_hash: format!("{:064x}", next_day),
+            target: MarketClockTargetV1::new(next_day, 0)?,
+            day_open_facts: facts,
+            company_day_observations: Vec::new(),
+        },
+    )?;
+    Ok((outcome.runtime, outcome.market))
+}
+
+fn advance_to_local_tick(
+    runtime: LiveCashStockRuntimeV1,
+    market: crate::LiveMarketStateV1,
+    local_tick: u32,
+    request_id: &str,
+) -> Result<(LiveCashStockRuntimeV1, crate::LiveMarketStateV1), Box<dyn std::error::Error>> {
+    let day_id = market.clock().day_id();
+    let outcome = advance_live_market_session(
+        runtime,
+        market,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        LiveMarketAdvancePlanV1 {
+            request_id: request_id.to_owned(),
+            request_hash: format!("{:064x}", 0x1000_u64 + u64::from(local_tick)),
+            target: MarketClockTargetV1::new(day_id, local_tick)?,
+            day_open_facts: BTreeMap::new(),
+            company_day_observations: Vec::new(),
+        },
+    )?;
+    Ok((outcome.runtime, outcome.market))
+}
+
+fn restore_runtime_and_market(
+    runtime: &LiveCashStockRuntimeV1,
+    market: &crate::LiveMarketStateV1,
+) -> Result<(LiveCashStockRuntimeV1, crate::LiveMarketStateV1), Box<dyn std::error::Error>> {
+    let market_source = encode_live_market_state(market)?;
+    let restored_market = decode_live_market_state(&market_source)?;
+    let runtime_source = encode_live_cash_stock_snapshot(&runtime.capture_snapshot()?)?;
+    let runtime_snapshot = decode_live_cash_stock_snapshot(&runtime_source)?;
+    let restored_runtime =
+        LiveCashStockRuntimeV1::restore(runtime_snapshot, restored_market.view())?;
+    Ok((restored_runtime, restored_market))
+}
+
+fn find_order_id_by_key(
+    runtime: &LiveCashStockRuntimeV1,
+    account_id: &str,
+    idempotency_key: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    runtime
+        .orders()
+        .snapshot()
+        .orders()
+        .iter()
+        .find(|order| {
+            order.account_id() == account_id && order.idempotency_key() == idempotency_key
+        })
+        .map(|order| order.order_id().to_owned())
+        .ok_or_else(|| format!("order {idempotency_key} is missing").into())
+}
+
+#[test]
+fn sub_tick_scheduler_drives_plain_basic_stop_without_oco_terms(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(1)?;
+    let account_id = "acct-alpha";
+    let instrument_id = "equity:aaa";
+    let initial_ask = result
+        .market_state
+        .view()
+        .quote(instrument_id)
+        .ok_or("initial quote is missing")?
+        .ask();
+    let mut probe = result.market_state.clone();
+    let mut maximum_ask = initial_ask;
+    for _ in 0..12 {
+        if !probe.advance_price_path_execution_step()? {
+            break;
+        }
+        maximum_ask = maximum_ask.max(
+            probe
+                .view()
+                .quote(instrument_id)
+                .ok_or("probe quote is missing")?
+                .ask(),
+        );
+    }
+    assert!(
+        maximum_ask > initial_ask,
+        "path must move enough to exercise an intraday stop"
+    );
+    let far_trigger = Price::from_raw(maximum_ask.raw().checked_add(100_000).ok_or("overflow")?)?;
+    let generation = GenerationId::parse("0000000001")?;
+    let crossing_command = OrderSubmissionCommandV1::new(
+        account_id.to_owned(),
+        instrument_id.to_owned(),
+        OrderType::BasicStop,
+        OrderSide::Buy,
+        Quantity::from_units(1)?,
+        None,
+        Some(maximum_ask),
+        Some(RateBps::from_minor_units(0)?),
+        TimeInForce::Gtc,
+        generation,
+        "sub-tick-basic-stop-cross".to_owned(),
+        result.market_state.ledger_tick(),
+        0,
+    )?;
+    let far_command = OrderSubmissionCommandV1::new(
+        account_id.to_owned(),
+        instrument_id.to_owned(),
+        OrderType::BasicStop,
+        OrderSide::Buy,
+        Quantity::from_units(1)?,
+        None,
+        Some(far_trigger),
+        Some(RateBps::from_minor_units(0)?),
+        TimeInForce::Gtc,
+        generation,
+        "sub-tick-basic-stop-observe".to_owned(),
+        result.market_state.ledger_tick(),
+        0,
+    )?;
+    let mut runtime = result.runtime;
+    let market = result.market_state;
+    assert_eq!(
+        runtime.submit(&crossing_command, market.view())?.status(),
+        OrderCommandStatus::Accepted
+    );
+    assert_eq!(
+        runtime.submit(&far_command, market.view())?.status(),
+        OrderCommandStatus::Accepted
+    );
+    let crossing_order_id =
+        find_order_id_by_key(&runtime, account_id, "sub-tick-basic-stop-cross")?;
+    let far_order_id = find_order_id_by_key(&runtime, account_id, "sub-tick-basic-stop-observe")?;
+    let crossing_before = runtime
+        .orders()
+        .order(account_id, &crossing_order_id)
+        .ok_or("crossing stop is missing")?;
+    assert_eq!(crossing_before.status(), OrderStatus::PendingTrigger);
+    assert!(crossing_before.advanced_terms().is_none());
+    assert!(crossing_before.oco_group_id().is_none());
+
+    let (runtime, _market) = advance_one_open_day(runtime, market, "sub-tick-basic-stop-day")?;
+    let crossing_after = runtime
+        .orders()
+        .order(account_id, &crossing_order_id)
+        .ok_or("crossing stop disappeared")?;
+    assert_eq!(crossing_after.status(), OrderStatus::Completed);
+    assert_eq!(crossing_after.remaining_quantity().units(), 0);
+    assert!(crossing_after.advanced_terms().is_none());
+    assert!(crossing_after.oco_group_id().is_none());
+    let crossing_fills = runtime
+        .orders()
+        .snapshot()
+        .fills()
+        .iter()
+        .filter(|fill| fill.command().order_id() == crossing_order_id)
+        .count();
+    assert_eq!(crossing_fills, 1);
+
+    let far_after = runtime
+        .orders()
+        .order(account_id, &far_order_id)
+        .ok_or("far stop disappeared")?;
+    assert_eq!(far_after.status(), OrderStatus::PendingTrigger);
+    assert!(far_after.advanced_terms().is_none());
+    let far_events = runtime.orders().events(account_id, &far_order_id).len();
+    assert!(
+        far_events >= 13,
+        "single external tick must observe the stop at all 12 internal path steps, got {far_events} events"
+    );
+    Ok(())
+}
+
+fn remaining_active_short_order(
+    runtime: &mut LiveCashStockRuntimeV1,
+    market: &crate::LiveMarketStateV1,
+    side: OrderSide,
+    quantity: i64,
+    key: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let command = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+        "acct-alpha".to_owned(),
+        "equity:aaa".to_owned(),
+        OrderType::Market,
+        side,
+        Quantity::from_units(quantity)?,
+        None,
+        None,
+        None,
+        TimeInForce::Gtc,
+        GenerationId::parse("0000000001")?,
+        key.to_owned(),
+        market.ledger_tick(),
+        0,
+        None,
+        MarginLeverageV1::defaults(),
+        OrderFillPolicy::RemainingActive,
+    )?;
+    let result = if side == OrderSide::Sell {
+        runtime.submit_open_short(&command, market.view())?
+    } else {
+        runtime.submit_close_short(&command, market.view())?
+    };
+    assert_eq!(result.status(), OrderCommandStatus::Accepted);
+    find_order_id_by_key(runtime, "acct-alpha", key)
+}
+
+#[test]
+fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap_with_cash(12, 100_000_000)?;
+    let account_id = "acct-alpha";
+    let mut runtime = result.runtime;
+    let mut market = result.market_state;
+    let (runtime_at_last_tick, market_at_last_tick) =
+        advance_to_local_tick(runtime, market, 11, "short-open-ra-late-submit")?;
+    runtime = runtime_at_last_tick;
+    market = market_at_last_tick;
+    let open_order_id = remaining_active_short_order(
+        &mut runtime,
+        &market,
+        OrderSide::Sell,
+        100,
+        "short-open-ra-cross-day",
+    )?;
+
+    let (runtime_after_day1, market_after_day1) =
+        advance_one_open_day(runtime, market, "short-open-ra-day1")?;
+    runtime = runtime_after_day1;
+    market = market_after_day1;
+    let open_order = runtime
+        .orders()
+        .order(account_id, &open_order_id)
+        .ok_or("open-short order is missing")?
+        .clone();
+    assert_eq!(open_order.status(), OrderStatus::PartiallyFilled);
+    let remaining = open_order.remaining_quantity().units();
+    assert!(remaining > 0 && remaining < 100);
+    let reservation_id = open_order
+        .reservation_id()
+        .ok_or("open-short reservation is missing")?
+        .to_owned();
+    let pool = runtime
+        .stock_borrow_pools()
+        .values()
+        .next()
+        .ok_or("borrow pool is missing")?;
+    assert_eq!(
+        pool.active_reservation_quantity(&reservation_id)
+            .map(Quantity::units),
+        Some(remaining)
+    );
+    assert_eq!(pool.borrowed_quantity().units(), 100 - remaining);
+    assert_eq!(pool.reserved_quantity().units(), remaining);
+    assert_eq!(pool.unencumbered_quantity().units(), 0);
+
+    let (mut runtime, mut market) = restore_runtime_and_market(&runtime, &market)?;
+    let mut day = market.clock().day_id();
+    while runtime
+        .orders()
+        .order(account_id, &open_order_id)
+        .ok_or("open-short order disappeared")?
+        .status()
+        != OrderStatus::Completed
+    {
+        day = day.checked_add(1).ok_or("day overflow")?;
+        assert!(day < 20, "open-short auto slice did not converge");
+        let (next_runtime, next_market) =
+            advance_one_open_day(runtime, market, &format!("short-open-ra-{day}"))?;
+        runtime = next_runtime;
+        market = next_market;
+    }
+    let short_units = runtime
+        .short_position_books()
+        .get(account_id)
+        .ok_or("short book is missing")?
+        .lots()
+        .values()
+        .map(|lot| lot.quantity().units())
+        .sum::<i64>();
+    assert_eq!(short_units, 100);
+    let pool = runtime
+        .stock_borrow_pools()
+        .values()
+        .next()
+        .ok_or("borrow pool is missing")?;
+    assert_eq!(pool.borrowed_quantity().units(), 100);
+    assert_eq!(pool.reserved_quantity().units(), 0);
+
+    let (runtime_at_last_tick, market_at_last_tick) =
+        advance_to_local_tick(runtime, market, 11, "short-cover-ra-late-submit")?;
+    runtime = runtime_at_last_tick;
+    market = market_at_last_tick;
+    let cover_order_id = remaining_active_short_order(
+        &mut runtime,
+        &market,
+        OrderSide::Buy,
+        90,
+        "short-cover-ra-cross-day",
+    )?;
+    let (runtime_after_cover_day1, market_after_cover_day1) =
+        advance_one_open_day(runtime, market, "short-cover-ra-day1")?;
+    runtime = runtime_after_cover_day1;
+    market = market_after_cover_day1;
+    let cover_order = runtime
+        .orders()
+        .order(account_id, &cover_order_id)
+        .ok_or("cover order is missing")?
+        .clone();
+    assert_eq!(cover_order.status(), OrderStatus::PartiallyFilled);
+    let (mut runtime, mut market) = restore_runtime_and_market(&runtime, &market)?;
+    let (next_runtime, next_market) =
+        advance_to_local_tick(runtime, market, 11, "short-cover-ra-complete")?;
+    runtime = next_runtime;
+    market = next_market;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &cover_order_id)
+            .ok_or("cover order disappeared")?
+            .status(),
+        OrderStatus::Completed
+    );
+    let remaining_short_units = runtime
+        .short_position_books()
+        .get(account_id)
+        .map_or(0, |book| {
+            book.lots()
+                .values()
+                .map(|lot| lot.quantity().units())
+                .sum::<i64>()
+        });
+    let cover_filled_units: i64 = runtime
+        .orders()
+        .snapshot()
+        .fills()
+        .iter()
+        .filter(|fill| fill.command().order_id() == cover_order_id)
+        .map(|fill| fill.command().proposal().executable_quantity().units())
+        .sum();
+    assert_eq!(cover_filled_units, 90);
+    assert_eq!(remaining_short_units, 10);
+    let pool = runtime
+        .stock_borrow_pools()
+        .values()
+        .next()
+        .ok_or("borrow pool is missing")?;
+    assert_eq!(pool.borrowed_quantity().units(), 10);
+    assert_eq!(pool.reserved_quantity().units(), 0);
+    assert_eq!(pool.unencumbered_quantity().units(), 90);
+    assert!(pool
+        .contracts()
+        .any(|contract| contract.status() == sxb_risk::StockBorrowContractStatusV1::Closed));
+    assert!(
+        pool.contracts().any(|contract| {
+            contract.status() != sxb_risk::StockBorrowContractStatusV1::Closed
+                && contract.remaining_quantity().units() < contract.original_quantity().units()
+        }),
+        "cover auto slice must support partially closing an existing borrow lot"
+    );
+    let cover_reservation_id = cover_order
+        .reservation_id()
+        .ok_or("cover reservation is missing")?;
+    assert_eq!(
+        runtime
+            .orders()
+            .reservation(cover_reservation_id)
+            .ok_or("cover reservation disappeared")?
+            .state(),
+        ReservationState::Consumed
+    );
+    assert_eq!(
+        runtime.margin_capacity().total_held(account_id),
+        Money::zero()
+    );
+    let _ = restore_runtime_and_market(&runtime, &market)?;
+    Ok(())
+}
+
+#[test]
+fn remaining_active_short_open_cancel_releases_remaining_borrow_and_margin(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap_with_cash(12, 100_000_000)?;
+    let account_id = "acct-alpha";
+    let mut runtime = result.runtime;
+    let mut market = result.market_state;
+    let (runtime_at_last_tick, market_at_last_tick) =
+        advance_to_local_tick(runtime, market, 11, "short-open-cancel-late-submit")?;
+    runtime = runtime_at_last_tick;
+    market = market_at_last_tick;
+    let order_id = remaining_active_short_order(
+        &mut runtime,
+        &market,
+        OrderSide::Sell,
+        100,
+        "short-open-ra-cancel",
+    )?;
+    let (mut runtime, market) = advance_one_open_day(runtime, market, "short-open-ra-cancel-day1")?;
+    let order = runtime
+        .orders()
+        .order(account_id, &order_id)
+        .ok_or("partial short order is missing")?
+        .clone();
+    assert_eq!(order.status(), OrderStatus::PartiallyFilled);
+    let filled_units = 100 - order.remaining_quantity().units();
+    assert!(filled_units > 0 && filled_units < 100);
+    let reservation_id = order
+        .reservation_id()
+        .ok_or("short reservation is missing")?
+        .to_owned();
+    let cancel = OrderCancelCommandV1::new(
+        account_id.to_owned(),
+        order_id.clone(),
+        order.version(),
+        OrderStatus::Cancelled,
+        OrderReasonCode::UserCancelled,
+        market.ledger_tick(),
+        runtime.generation_id(),
+        "short-open-ra-cancel-command".to_owned(),
+        0,
+    )?;
+    let cancelled = runtime.cancel(&cancel, market.view())?;
+    assert_eq!(cancelled.status(), OrderCommandStatus::Cancelled);
+    let pool = runtime
+        .stock_borrow_pools()
+        .values()
+        .next()
+        .ok_or("borrow pool is missing")?;
+    assert_eq!(pool.active_reservation_quantity(&reservation_id), None);
+    assert!(pool.has_released_request(&reservation_id));
+    assert_eq!(pool.reserved_quantity().units(), 0);
+    assert_eq!(pool.borrowed_quantity().units(), filled_units);
+    assert_eq!(pool.unencumbered_quantity().units(), 100 - filled_units);
+    assert_eq!(
+        runtime.margin_capacity().total_held(account_id),
+        Money::zero()
+    );
+    let _ = restore_runtime_and_market(&runtime, &market)?;
     Ok(())
 }

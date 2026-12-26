@@ -123,6 +123,7 @@ pub(super) struct HostPriceSampleView {
     pub(super) market_activity_volume_units: u64,
     pub(super) session_high_raw: Option<i64>,
     pub(super) session_low_raw: Option<i64>,
+    pub(super) session_open_raw: Option<i64>,
 }
 
 impl From<LiveMarketPriceSampleV1> for HostPriceSampleView {
@@ -134,6 +135,7 @@ impl From<LiveMarketPriceSampleV1> for HostPriceSampleView {
             market_activity_volume_units: value.market_activity_volume_units(),
             session_high_raw: value.session_high_raw(),
             session_low_raw: value.session_low_raw(),
+            session_open_raw: value.session_open_raw(),
         }
     }
 }

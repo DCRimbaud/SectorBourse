@@ -901,3 +901,106 @@ fn advanced_v3_without_scheduler_state_keeps_legacy_shape() -> Result<(), Box<dy
     assert_eq!(decode_order_snapshot(&encoded)?, snapshot);
     Ok(())
 }
+
+#[test]
+fn scheduler_gtd_expiry_uses_calendar_moment_not_internal_execution_moment(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let account = "acct-gtd-calendar";
+    let instrument = "equity:test";
+    let command = OrderSubmissionCommandV1::new_with_advanced_spec(
+        account.to_owned(),
+        instrument.to_owned(),
+        OrderType::BasicStop,
+        OrderSide::Sell,
+        Quantity::from_units(5)?,
+        None,
+        Some(Price::from_raw(1_200_000)?),
+        Some(RateBps::from_minor_units(0)?),
+        TimeInForce::Gtc,
+        generation()?,
+        "scheduler-gtd-calendar".to_owned(),
+        1,
+        0,
+        Some(AdvancedOrderSpecV1::take_profit(Some(10), None)?),
+    )?;
+    let order_id = format!("ord-{account}-1");
+    let held = reservation(
+        &order_id,
+        &command,
+        ReservationKind::CloseLong,
+        Price::from_raw(1_200_000)?,
+    )?;
+    let mut owner = InMemoryOrderOwner::empty()?;
+    owner.submit(&command, &held, generation()?, 20)?;
+    let scheduler = AdvancedOrderSchedulerV1::new();
+    let before_calendar = MarketObservationV1::new_with_calendar_moment(
+        20,
+        9,
+        Price::from_raw(1_000_000)?,
+        Price::from_raw(1_001_000)?,
+        Price::from_raw(1_002_000)?,
+        Price::from_raw(999_000)?,
+        "1".repeat(64),
+    )?;
+    let first = AdvancedSchedulerTickCommandV1::new(
+        generation()?,
+        "gtd-calendar-before".to_owned(),
+        vec![scheduled(account, instrument, 1, 1, 9, before_calendar)?],
+    )?;
+    let first_result = scheduler.process_tick(&mut owner, &first)?;
+    assert_eq!(first_result.status(), OrderCommandStatus::Accepted);
+    assert!(first_result.expired_orders().is_empty());
+    assert_eq!(
+        owner
+            .order(account, &order_id)
+            .ok_or("GTD order disappeared")?
+            .status(),
+        OrderStatus::PendingTrigger
+    );
+    assert_eq!(
+        owner
+            .order(account, &order_id)
+            .ok_or("GTD order disappeared")?
+            .advanced_terms()
+            .ok_or("advanced terms disappeared")?
+            .last_moment(),
+        20,
+        "internal execution moment must advance independently from calendar expiry"
+    );
+
+    let at_calendar = MarketObservationV1::new_with_calendar_moment(
+        21,
+        10,
+        Price::from_raw(1_000_000)?,
+        Price::from_raw(1_001_000)?,
+        Price::from_raw(1_002_000)?,
+        Price::from_raw(999_000)?,
+        "2".repeat(64),
+    )?;
+    let second = AdvancedSchedulerTickCommandV1::new(
+        generation()?,
+        "gtd-calendar-at".to_owned(),
+        vec![scheduled(account, instrument, 2, 1, 10, at_calendar)?],
+    )?;
+    let second_result = scheduler.process_tick(&mut owner, &second)?;
+    assert_eq!(second_result.status(), OrderCommandStatus::Accepted);
+    assert_eq!(second_result.expired_orders().len(), 1);
+    assert_eq!(
+        owner
+            .order(account, &order_id)
+            .ok_or("expired GTD order disappeared")?
+            .status(),
+        OrderStatus::Expired
+    );
+    assert_eq!(
+        owner
+            .order(account, &order_id)
+            .ok_or("expired GTD order disappeared")?
+            .advanced_terms()
+            .ok_or("expired GTD terms disappeared")?
+            .last_moment(),
+        20
+    );
+    assert_eq!(owner.capture_snapshot().advanced_clock_moment(), 10);
+    Ok(())
+}

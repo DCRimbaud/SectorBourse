@@ -152,6 +152,63 @@ fn commit_converts_reservation_into_contract_and_replays() -> Result<(), Box<dyn
 }
 
 #[test]
+fn reserved_slice_commit_preserves_remainder_and_replays_by_borrow_id(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut pool = pool(100, 100)?;
+    pool.reserve("req-slices".to_owned(), quantity(40)?, 1)?;
+    let first = pool.commit_reserved_slice(
+        "req-slices".to_owned(),
+        "borrow-a".to_owned(),
+        ACCOUNT.to_owned(),
+        quantity(15)?,
+        1,
+        10,
+    )?;
+    assert_eq!(first.status(), StockBorrowPoolCommitStatusV1::Applied);
+    assert_eq!(first.contract().remaining_quantity().units(), 15);
+    assert_eq!(
+        pool.active_reservation_quantity("req-slices")
+            .map(|q| q.units()),
+        Some(25)
+    );
+    assert_eq!(pool.reserved_quantity().units(), 25);
+    assert_eq!(pool.borrowed_quantity().units(), 15);
+    let replay = pool.commit_reserved_slice(
+        "req-slices".to_owned(),
+        "borrow-a".to_owned(),
+        ACCOUNT.to_owned(),
+        quantity(15)?,
+        1,
+        10,
+    )?;
+    assert_eq!(replay.status(), StockBorrowPoolCommitStatusV1::Replayed);
+    assert_eq!(pool.reserved_quantity().units(), 25);
+    assert_eq!(pool.borrowed_quantity().units(), 15);
+
+    let last = pool.commit_reserved_slice(
+        "req-slices".to_owned(),
+        "borrow-b".to_owned(),
+        ACCOUNT.to_owned(),
+        quantity(25)?,
+        2,
+        10,
+    )?;
+    assert_eq!(last.status(), StockBorrowPoolCommitStatusV1::Applied);
+    assert_eq!(pool.active_reservation_quantity("req-slices"), None);
+    assert!(pool.has_released_request("req-slices"));
+    assert_eq!(pool.reserved_quantity().units(), 0);
+    assert_eq!(pool.borrowed_quantity().units(), 40);
+    assert_eq!(pool.unencumbered_quantity().units(), 60);
+    assert_eq!(
+        pool.reserve("req-slices".to_owned(), quantity(40)?, 1)
+            .err()
+            .map(|error| error.code()),
+        Some(StockBorrowPoolErrorCode::IdempotencyConflict)
+    );
+    Ok(())
+}
+
+#[test]
 fn committed_contract_cannot_open_before_reservation() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = pool(100, 100)?;
     pool.reserve("req-order".to_owned(), quantity(10)?, 10)?;
