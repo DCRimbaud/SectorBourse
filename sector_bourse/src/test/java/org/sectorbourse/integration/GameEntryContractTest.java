@@ -4577,6 +4577,22 @@ class GameEntryContractTest {
   }
 
   @Test
+  void retainedUiNeverUsesUnsupportedImmediateDisplayLists() throws IOException {
+    String runtime =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationStateV1.java");
+
+    assertFalse(runtime.contains("glGenLists("));
+    assertFalse(runtime.contains("glNewList("));
+    assertFalse(runtime.contains("glCallList("));
+    assertFalse(runtime.contains("glDeleteLists("));
+    String paint = methodBody(runtime, "void paintRetainedRoot(");
+    assertTrue(paint.contains("root.flushInvalidation()"));
+    assertTrue(paint.contains("root.paint(context)"));
+  }
+
+  @Test
   void previewAndRuntimeContainNoAsciiGlitchLayers() throws IOException {
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
