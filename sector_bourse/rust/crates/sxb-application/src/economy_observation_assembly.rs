@@ -42,6 +42,8 @@ const CLASSIFICATION_DOMAIN: &str = "SXB_ECONOMY_SECTOR_CLASSIFICATION_V1";
 const OBSERVATION_SET_DOMAIN: &str = "SXB_ECONOMY_OBSERVATION_SET_V1";
 const CLASSIFICATION_BATCH_DOMAIN: &str = "SXB_ECONOMY_CLASSIFICATION_BATCH_V1";
 const STRUCTURED_DISRUPTION_COST_MARKER: &str = "structured-disruption-cost-v1";
+/// 首日初始化占用捕获序号 0；同一游戏日首次收盘观察必须推进到 1。
+const DAILY_OBSERVATION_CAPTURE_SEQUENCE: i64 = 1;
 const MAX_IDENTIFIER_UTF16: usize = 256;
 const MAX_DISPLAY_NAME_UTF16: usize = 512;
 const MAX_MARKET_ID_UTF16: usize = 128;
@@ -845,7 +847,7 @@ fn assemble_from_classification(
         &projection_facts,
         &projection_batch.projection_batch_hash,
         game_day,
-        0,
+        DAILY_OBSERVATION_CAPTURE_SEQUENCE,
         baseline_ready,
         &expected_market_ids,
     )
@@ -2328,6 +2330,7 @@ mod tests {
 
         assert!(assembly.catalog.entries().is_empty());
         assert!(assembly.batch.baseline_ready());
+        assert_eq!(1, assembly.batch.capture_sequence());
         assert_eq!(
             vec!["market-a".to_owned(), "market-c".to_owned()],
             assembly.batch.deletion_evidence_market_ids()
@@ -2461,6 +2464,7 @@ mod tests {
         )?;
 
         assert!(!normal.batch.baseline_ready());
+        assert_eq!(0, normal.batch.capture_sequence());
         assert_eq!(1, normal.catalog.entries().len());
         assert_eq!(1, normal.batch.observations().len());
         assert_eq!("market-a", normal.batch.observations()[0].market_id());
@@ -2505,6 +2509,25 @@ mod tests {
             12,
             Some(&fallback),
         )?;
+        assert_eq!(0, fallback_assembly.batch.capture_sequence());
+        let same_day_daily = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&market),
+            &[EconomyCompanyCoverageFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::CatalogPortableCompany,
+                independent_market_id: None,
+                covered_market_ids: vec!["market-a".to_owned()],
+                missing_market_ids: Vec::new(),
+            }],
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+        assert!(
+            same_day_daily.batch.capture_sequence() > normal.batch.capture_sequence(),
+            "same-day close observation must advance beyond initialization capture sequence"
+        );
         assert_eq!(1, fallback_assembly.batch.observations().len());
         assert_eq!(
             source_hash,
