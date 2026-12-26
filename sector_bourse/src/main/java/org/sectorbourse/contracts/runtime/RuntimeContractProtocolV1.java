@@ -35,7 +35,7 @@ final class RuntimeContractProtocolV1 {
   static String marketRuntimeConfigurationHash(
       String primaryInstrumentId,
       boolean multiInstrumentEnabled,
-      int maximumInstrumentCount,
+      long maximumInstrumentCount,
       boolean synchronizedClockRequired,
       boolean dynamicInstrumentRegistrationEnabled) {
     SxbContractClosureMarketRuntimeConfigurationRequestV1T request =

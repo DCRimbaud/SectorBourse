@@ -22,6 +22,9 @@ import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyRequestV1T;
 import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyResultV1T;
 import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
+import sxb.protocol.SxbOrderCapacityPolicyResultV1T;
+import sxb.protocol.SxbOrderPolicyResultV1T;
+import sxb.protocol.SxbOrderReservationPolicyResultV1T;
 import sxb.protocol.SxbPlayerSettingsEnvelopeResultV1T;
 import sxb.protocol.SxbPlayerSettingsOperationV1;
 import sxb.protocol.SxbPlayerSettingsResultUnion;
@@ -59,13 +62,47 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
     assertEquals(50L, captured.get().getSettings().getMarket().getBoardLotSize());
 
     assertFalse(result.multiInstrumentEnabled());
-    assertEquals(12, result.maximumInstrumentCount());
+    assertEquals(12L, result.maximumInstrumentCount());
     assertTrue(result.synchronizedClockRequired());
     assertTrue(result.dynamicInstrumentRegistrationEnabled());
     assertEquals(4, result.ticksPerDay());
     assertEquals(8, result.maximumCatchUpTicksPerFrame());
     assertEquals(50L, result.boardLotSize());
     assertEquals(Arrays.asList("SETTING_WARNING"), result.warnings());
+  }
+
+  @Test
+  void acceptsUnlimitedAndLargeMarketAndGameplayOrderCounts() {
+    for (long maximum : new long[] {0L, 257L, 0xffff_ffffL}) {
+      SxbMarketRuntimePolicyResultV1T market = marketRuntime();
+      market.setMaximumInstrumentCount(maximum);
+      StarsectorPlayerSettingsPolicyProjectionV1 projection =
+          new StarsectorPlayerSettingsPolicyProjectionV1(
+              request ->
+                  response(
+                      SxbPlayerSettingsResultUnion.SxbMarketRuntimePolicyResultV1,
+                      market,
+                      new String[0]),
+              emptyNormalizer());
+      assertEquals(
+          maximum, projection.resolveMarketRuntime("{\"market\":{}}").maximumInstrumentCount());
+    }
+
+    for (long maximum : new long[] {20L, 257L, 0xffff_ffffL}) {
+      SxbOrderPolicyResultV1T order = orderPolicy(maximum);
+      StarsectorPlayerSettingsPolicyProjectionV1 projection =
+          new StarsectorPlayerSettingsPolicyProjectionV1(
+              request ->
+                  response(
+                      SxbPlayerSettingsResultUnion.SxbOrderPolicyResultV1, order, new String[0]),
+              emptyNormalizer());
+      assertEquals(
+          maximum,
+          projection
+              .resolveOrder("{\"orders\":{}}")
+              .capacityPolicy()
+              .maximumActiveOrdersPerAccount());
+    }
   }
 
   @Test
@@ -148,6 +185,23 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
     value.setMaximumCatchUpTicksPerFrame(8L);
     value.setBoardLotSize(50L);
     return value;
+  }
+
+  private static SxbOrderPolicyResultV1T orderPolicy(long maximum) {
+    SxbOrderReservationPolicyResultV1T reservation = new SxbOrderReservationPolicyResultV1T();
+    reservation.setPolicyId("starsector-reservation-v1");
+    reservation.setPriceBufferBpsMinorUnits(100_000L);
+    reservation.setImpactBufferBpsMinorUnits(4_000_000L);
+    reservation.setFeeRateBpsMinorUnits(100_000L);
+    reservation.setMinimumFeeMinorUnits(10_000L);
+    reservation.setPolicyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    SxbOrderCapacityPolicyResultV1T capacity = new SxbOrderCapacityPolicyResultV1T();
+    capacity.setPolicyId("starsector-order-capacity-v1");
+    capacity.setMaximumActiveOrdersPerAccount(maximum);
+    SxbOrderPolicyResultV1T result = new SxbOrderPolicyResultV1T();
+    result.setReservationPolicy(reservation);
+    result.setCapacityPolicy(capacity);
+    return result;
   }
 
   private static LuaSettingsBridgeNormalizer normalizerWithMarket(

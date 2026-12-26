@@ -428,11 +428,10 @@ fn decode_campaign_configuration(value: &JsonValue) -> Result<JournalCampaignSta
         || board_lot_size <= 0
         || bootstrap_shares <= 0
         || fallback_price <= 0
-        || maximum_instrument_count <= 0
+        || maximum_instrument_count < 0
         || ticks_per_day > 4_096
         || board_lot_size > 1_000_000
         || bootstrap_shares > 1_000_000_000_000
-        || maximum_instrument_count > 256
     {
         return Err("campaign start numeric bounds are invalid".to_owned());
     }

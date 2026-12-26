@@ -1,4 +1,5 @@
 // 多品种行情运行时的不可变配置 DTO；字段校验与带版本 configurationHash 由 Rust ABI156 单源计算。
+// maximumInstrumentCount 为 0 表示不限制合格公司/市场数量；正数是显式配置的市场范围偏好。
 
 package org.sectorbourse.contracts.runtime;
 
@@ -9,12 +10,12 @@ public final class MarketRuntimeConfigurationV1 {
   /** 当前配置模式版本。 */
   public static final int SCHEMA_VERSION = 1;
 
-  /** 支持的最大行情通道数。 */
-  public static final int MAX_SUPPORTED_INSTRUMENTS = 256;
+  /** 默认市场范围偏好；0 表示返回全部合格公司，没有固定业务容量上限。 */
+  public static final long DEFAULT_MAXIMUM_INSTRUMENT_COUNT = 100L;
 
   private final String primaryInstrumentId;
   private final boolean multiInstrumentEnabled;
-  private final int maximumInstrumentCount;
+  private final long maximumInstrumentCount;
   private final boolean synchronizedClockRequired;
   private final boolean dynamicInstrumentRegistrationEnabled;
   private final String configurationHash;
@@ -24,16 +25,16 @@ public final class MarketRuntimeConfigurationV1 {
    *
    * @param primaryInstrumentId 显式的主行情品种
    * @param multiInstrumentEnabled 多行情通道的总开关
-   * @param maximumInstrumentCount 配置的正数通道上限
+   * @param maximumInstrumentCount 0 表示全部合格公司；正数为显式市场范围配置
    * @param synchronizedClockRequired 所有通道是否必须共享日与tick
    * @param dynamicInstrumentRegistrationEnabled 保留的动态注册开关
    * @throws NullPointerException 如果主品种为 {@code null}
-   * @throws IllegalArgumentException 如果品种或通道上限无效
+   * @throws IllegalArgumentException 如果品种标识或数值范围无效
    */
   public MarketRuntimeConfigurationV1(
       String primaryInstrumentId,
       boolean multiInstrumentEnabled,
-      int maximumInstrumentCount,
+      long maximumInstrumentCount,
       boolean synchronizedClockRequired,
       boolean dynamicInstrumentRegistrationEnabled) {
     this.primaryInstrumentId = Objects.requireNonNull(primaryInstrumentId, "primaryInstrumentId");
@@ -54,11 +55,11 @@ public final class MarketRuntimeConfigurationV1 {
    * 为显式主品种创建当前默认配置。
    *
    * @param primaryInstrumentId 显式的主行情品种
-   * @return 支持256个通道的同步、非动态配置
+   * @return 使用默认市场范围偏好的同步、非动态配置
    */
   public static MarketRuntimeConfigurationV1 defaults(String primaryInstrumentId) {
     return new MarketRuntimeConfigurationV1(
-        primaryInstrumentId, true, MAX_SUPPORTED_INSTRUMENTS, true, false);
+        primaryInstrumentId, true, DEFAULT_MAXIMUM_INSTRUMENT_COUNT, true, false);
   }
 
   /**
@@ -80,11 +81,11 @@ public final class MarketRuntimeConfigurationV1 {
   }
 
   /**
-   * 返回配置的同步通道最大数量。
+   * 返回配置的市场范围；0 表示全部合格公司。
    *
-   * @return 从1到256的通道上限
+   * @return 0 或正数市场范围配置
    */
-  public int maximumInstrumentCount() {
+  public long maximumInstrumentCount() {
     return maximumInstrumentCount;
   }
 
