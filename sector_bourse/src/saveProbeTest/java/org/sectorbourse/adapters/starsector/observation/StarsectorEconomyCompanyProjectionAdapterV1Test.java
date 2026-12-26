@@ -134,4 +134,42 @@ class StarsectorEconomyCompanyProjectionAdapterV1Test {
     assertEquals("SXB-EQUITY-PROJECTION-INPUT", invalid.getDiagnosticCode());
     assertNotNull(adapter);
   }
+
+  @Test
+  void selectCatalogAcceptsEmptyVectorProducedByFlatBuffersUnpack() {
+    StarsectorEconomyCompanyProjectionAdapterV1 adapter =
+        new StarsectorEconomyCompanyProjectionAdapterV1(
+            request -> {
+              SxbOp102ProjectEconomyCompanyResultV1T result =
+                  new SxbOp102ProjectEconomyCompanyResultV1T();
+              result.setSelectedIndices(new long[0]);
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PROJECT_ECONOMY_COMPANY, LiveStatus.SELECTED, null, result);
+            });
+
+    assertTrue(
+        adapter
+            .selectUniqueCatalogCompanies(Collections.emptyList(), CompanyCatalogV1.empty())
+            .isEmpty());
+  }
+
+  @Test
+  void selectCatalogRejectsMissingSelectedVector() {
+    StarsectorEconomyCompanyProjectionAdapterV1 adapter =
+        new StarsectorEconomyCompanyProjectionAdapterV1(
+            request ->
+                GeneratedLiveOperationBindingsV1.response(
+                    LiveOperation.PROJECT_ECONOMY_COMPANY,
+                    LiveStatus.SELECTED,
+                    null,
+                    new SxbOp102ProjectEconomyCompanyResultV1T()));
+
+    IllegalStateException failure =
+        assertThrows(
+            IllegalStateException.class,
+            () ->
+                adapter.selectUniqueCatalogCompanies(
+                    Collections.emptyList(), CompanyCatalogV1.empty()));
+    assertEquals("economy company projection response payload is not closed", failure.getMessage());
+  }
 }
