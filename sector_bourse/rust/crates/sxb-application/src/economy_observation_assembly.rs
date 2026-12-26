@@ -2763,4 +2763,86 @@ mod tests {
         assert!(outcome.side_domains.company_day.is_some());
         Ok(())
     }
+
+    #[test]
+    fn first_close_refreshes_bootstrap_shutdown_baseline_for_same_day(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut opening = market("market-a");
+        opening.industry_income_minor_units = Some(100);
+        opening.industries[0].income_minor_units = Some(100);
+        let opening_classification =
+            classify_economy_market_observations(std::slice::from_ref(&opening))?;
+        let opening_projection_input = projection_input(&opening_classification);
+        let opening_disruptions = opening_classification
+            .results
+            .iter()
+            .map(|result| IndustryDisruptionClassificationV1 {
+                classification_hash: result.classification_hash.clone(),
+                observation: IndustryDisruptionObservationV1 {
+                    market_id: result.observation.market_id.clone(),
+                    industry_id: result.observation.industry_id.clone(),
+                    monthly_income_minor_units: result.observation.income_minor_units,
+                    remaining_disrupted_days_milli: result.observation.disrupted_days_milli,
+                    permanent_damage_minor_units: result.observation.permanent_damage_minor_units,
+                    restart_cost_minor_units: result.observation.restart_cost_minor_units,
+                    functional: result.observation.operational_evidence.functional,
+                    disrupted: result.observation.operational_evidence.disrupted,
+                },
+            })
+            .collect::<Vec<_>>();
+        let catalog = [catalog_entry()];
+        let initialization = assemble_economy_company_day_initialization(
+            complete_observation(1),
+            &opening_projection_input,
+            &opening_disruptions,
+            &catalog,
+            &default_policy(),
+            1,
+            None,
+        )?;
+        let initial_evidence = initialization
+            .shutdown_evidence
+            .clone()
+            .expect("complete bootstrap observation must carry shutdown evidence");
+        let mut domain = CompanyDayDomainV1::new(initialization.catalog.clone())?;
+        let initial = domain.observe_day(
+            &initialization.batch,
+            &initialization.lifecycle_policy,
+            1,
+            ShutdownBaselineObservationV1::Complete(initial_evidence.clone()),
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, initial.status());
+
+        let mut closing = opening;
+        closing.industry_income_minor_units = Some(175);
+        closing.industries[0].income_minor_units = Some(175);
+        let daily = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&closing),
+            &[EconomyCompanyCoverageFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::CatalogPortableCompany,
+                independent_market_id: None,
+                covered_market_ids: vec!["market-a".to_owned()],
+                missing_market_ids: Vec::new(),
+            }],
+            &catalog,
+            &default_policy(),
+            1,
+            None,
+        )?;
+        let closing_evidence = daily
+            .shutdown_evidence
+            .clone()
+            .expect("complete close observation must carry shutdown evidence");
+        assert_ne!(initial_evidence, closing_evidence);
+        let observed = domain.observe_day(
+            &daily.batch,
+            &daily.lifecycle_policy,
+            1,
+            ShutdownBaselineObservationV1::Complete(closing_evidence),
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, observed.status());
+        assert!(observed.reason_code().is_none());
+        Ok(())
+    }
 }

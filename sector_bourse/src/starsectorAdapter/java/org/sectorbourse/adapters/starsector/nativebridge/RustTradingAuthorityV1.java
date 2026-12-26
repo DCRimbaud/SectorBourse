@@ -506,6 +506,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       if (observation.dayId() <= previousDay) {
         return;
       }
+      if (!hasProductCatalog() || !hasProductQuotes()) {
+        // 股票-only 会话未安装产品服务，无需读取不存在的商品簿。
+        return;
+      }
       LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book = cashSession.commodityBook(null, null);
       List<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> positions = book.positions();
       sxb.protocol.SxbDayEndCommodityPositionV1T[] observedPositions =
@@ -574,6 +578,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   private void publishScheduledFundNavIfDue(long serviceTick, long serviceDay) {
+    if (cashSession.fundRuntimeSnapshot().isEmpty()) {
+      // 基金未初始化时服务时钟仍随市场推进；NAV 发布必须保持延后且不读取产品指数。
+      return;
+    }
     try {
       CashTradingObservationV1 observation = cashSession.observation();
       sxb.protocol.SxbOp151ProjectRuntimeDayEndRequestV1T request =
