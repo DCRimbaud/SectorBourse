@@ -91,7 +91,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static final String MOD_ID = "sector_bourse";
 
   /** 当前 Mod 发布版本，仅写入会话诊断环境上下文。 */
-  public static final String MOD_VERSION = "0.9.12-preview";
+  public static final String MOD_VERSION = "0.9.15-preview";
 
   /** 稳定终端能力标识。 */
   public static final String ABILITY_ID = "sxb_open_market";
@@ -206,6 +206,23 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return session == null ? null : session.diagnostics;
     } catch (RuntimeException | LinkageError failure) {
       return null;
+    }
+  }
+
+  /** 返回当前已加载模组元数据版本；启动早期回退到编译期版本常量。 */
+  public static String modVersion() {
+    try {
+      if (Global.getSettings() == null || Global.getSettings().getModManager() == null) {
+        return MOD_VERSION;
+      }
+      ModSpecAPI mod = Global.getSettings().getModManager().getModSpec(MOD_ID);
+      if (mod == null) {
+        return MOD_VERSION;
+      }
+      String version = mod.getVersion();
+      return version == null || version.trim().isEmpty() ? MOD_VERSION : version.trim();
+    } catch (RuntimeException | LinkageError failure) {
+      return MOD_VERSION;
     }
   }
 

@@ -18,17 +18,17 @@ import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp127ResolveWalletCreditLimitRequestV1T;
 import sxb.protocol.SxbOp127ResolveWalletCreditLimitResultV1T;
+import sxb.protocol.SxbOp128EvaluateWalletCreditLimitRequestV1T;
 import sxb.protocol.SxbOp128EvaluateWalletCreditLimitResultV1T;
 import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
-import sxb.protocol.SxbWalletCreditLimitPolicyEvaluateRequestV1T;
-import sxb.protocol.SxbWalletCreditLimitPolicyResolveRequestV1T;
 
 class StarsectorWalletCreditLimitPolicyProjectionV1Test {
   @Test
   void resolvesRawConfigurationThroughGeneratedTypedRequest() {
-    AtomicReference<SxbWalletCreditLimitPolicyResolveRequestV1T> captured =
-        new AtomicReference<SxbWalletCreditLimitPolicyResolveRequestV1T>();
+    AtomicReference<SxbOp127ResolveWalletCreditLimitRequestV1T> captured =
+        new AtomicReference<SxbOp127ResolveWalletCreditLimitRequestV1T>();
     StarsectorWalletCreditLimitPolicyProjectionV1 projection =
         new StarsectorWalletCreditLimitPolicyProjectionV1(
             request -> {
@@ -55,8 +55,8 @@ class StarsectorWalletCreditLimitPolicyProjectionV1Test {
 
   @Test
   void forwardsMissingOrNonBooleanSettingAsAbsentForRustDefault() {
-    AtomicReference<SxbWalletCreditLimitPolicyResolveRequestV1T> captured =
-        new AtomicReference<SxbWalletCreditLimitPolicyResolveRequestV1T>();
+    AtomicReference<SxbOp127ResolveWalletCreditLimitRequestV1T> captured =
+        new AtomicReference<SxbOp127ResolveWalletCreditLimitRequestV1T>();
     StarsectorWalletCreditLimitPolicyProjectionV1 projection =
         new StarsectorWalletCreditLimitPolicyProjectionV1(
             request -> {
@@ -81,8 +81,8 @@ class StarsectorWalletCreditLimitPolicyProjectionV1Test {
 
   @Test
   void evaluatesBalanceThroughGeneratedTypedRequest() {
-    AtomicReference<SxbWalletCreditLimitPolicyEvaluateRequestV1T> captured =
-        new AtomicReference<SxbWalletCreditLimitPolicyEvaluateRequestV1T>();
+    AtomicReference<SxbOp128EvaluateWalletCreditLimitRequestV1T> captured =
+        new AtomicReference<SxbOp128EvaluateWalletCreditLimitRequestV1T>();
     StarsectorWalletCreditLimitPolicyProjectionV1 projection =
         new StarsectorWalletCreditLimitPolicyProjectionV1(
             request -> {

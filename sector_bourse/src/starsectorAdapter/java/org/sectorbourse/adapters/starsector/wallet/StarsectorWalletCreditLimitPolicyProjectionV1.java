@@ -15,11 +15,11 @@ import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp127ResolveWalletCreditLimitRequestV1T;
 import sxb.protocol.SxbOp127ResolveWalletCreditLimitResultV1T;
+import sxb.protocol.SxbOp128EvaluateWalletCreditLimitRequestV1T;
 import sxb.protocol.SxbOp128EvaluateWalletCreditLimitResultV1T;
 import sxb.protocol.SxbOp157NormalizeMergedSettingsJsonResultV1T;
-import sxb.protocol.SxbWalletCreditLimitPolicyEvaluateRequestV1T;
-import sxb.protocol.SxbWalletCreditLimitPolicyResolveRequestV1T;
 
 /** 钱包信用额度策略的 Starsector Rust 端口。 */
 public final class StarsectorWalletCreditLimitPolicyProjectionV1 {
@@ -27,12 +27,12 @@ public final class StarsectorWalletCreditLimitPolicyProjectionV1 {
 
   @FunctionalInterface
   interface ResolveDelivery {
-    ResponseEnvelopeV1T invoke(SxbWalletCreditLimitPolicyResolveRequestV1T request);
+    ResponseEnvelopeV1T invoke(SxbOp127ResolveWalletCreditLimitRequestV1T request);
   }
 
   @FunctionalInterface
   interface EvaluateDelivery {
-    ResponseEnvelopeV1T invoke(SxbWalletCreditLimitPolicyEvaluateRequestV1T request);
+    ResponseEnvelopeV1T invoke(SxbOp128EvaluateWalletCreditLimitRequestV1T request);
   }
 
   public static final StarsectorWalletCreditLimitPolicyProjectionV1 INSTANCE =
@@ -81,8 +81,8 @@ public final class StarsectorWalletCreditLimitPolicyProjectionV1 {
     } catch (RuntimeException failure) {
       throw new IllegalStateException("wallet credit limit settings are not strict JSON", failure);
     }
-    SxbWalletCreditLimitPolicyResolveRequestV1T request =
-        new SxbWalletCreditLimitPolicyResolveRequestV1T();
+    SxbOp127ResolveWalletCreditLimitRequestV1T request =
+        new SxbOp127ResolveWalletCreditLimitRequestV1T();
     request.setHasConfiguredExtended(normalized.getHasWalletExtendCreditLimit());
     if (normalized.getHasWalletExtendCreditLimit()) {
       request.setConfiguredExtended(normalized.getWalletExtendCreditLimit());
@@ -105,8 +105,8 @@ public final class StarsectorWalletCreditLimitPolicyProjectionV1 {
     if (!POLICY_VERSION.equals(policy.policyVersion())) {
       throw new IllegalArgumentException("wallet credit limit policy version is unsupported");
     }
-    SxbWalletCreditLimitPolicyEvaluateRequestV1T request =
-        new SxbWalletCreditLimitPolicyEvaluateRequestV1T();
+    SxbOp128EvaluateWalletCreditLimitRequestV1T request =
+        new SxbOp128EvaluateWalletCreditLimitRequestV1T();
     request.setPolicyVersion(POLICY_VERSION);
     request.setExtended(policy.isExtended());
     request.setBalanceMinorUnits(balance.minorUnits());
