@@ -777,6 +777,7 @@ fn observation_projection_facts(
         .companies
         .iter()
         .map(|projection| EconomyCompanyObservationProjectionFactV1 {
+            company_id: projection.company.company_id().to_owned(),
             faction_id: projection.company.faction_id().to_owned(),
             normalized_sector: projection.company.normalized_sector().to_owned(),
             income_known_sum_minor_units: projection.income.known_sum_minor_units,
@@ -1783,7 +1784,11 @@ mod tests {
     use crate::industry_disruption_valuation::{
         IndustryDisruptionClassificationV1, IndustryDisruptionObservationV1,
     };
-    use sxb_corporate::{CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyMarketOwnership};
+    use sxb_corporate::{
+        CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyDayDomainV1,
+        CompanyDayMutationStatusV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+        CompanyObservationBatchV1, ShutdownBaselineObservationV1,
+    };
 
     fn npc_operating() -> EconomyCompanyProjectionOperationalEvidenceFactV1 {
         EconomyCompanyProjectionOperationalEvidenceFactV1 {
@@ -1892,6 +1897,51 @@ mod tests {
             "PUBLIC".to_owned(),
         )
         .expect("catalog entry")
+    }
+
+    fn legacy_market_instance_batch(
+        batch: &CompanyObservationBatchV1,
+    ) -> CompanyObservationBatchV1 {
+        let observations = batch
+            .observations()
+            .iter()
+            .map(|observation| {
+                let legacy_instance_id =
+                    format!("eqm-{}", &observation.market_fingerprint_hash()[..24]);
+                CompanyMarketObservationV1::new(
+                    observation.market_id().to_owned(),
+                    legacy_instance_id,
+                    observation.market_fingerprint_hash().to_owned(),
+                    observation.owner_faction_id().map(str::to_owned),
+                    observation.ownership(),
+                    observation.visibility(),
+                    observation.normalized_sector().to_owned(),
+                    observation.sector_classified(),
+                    observation.coverage(),
+                    observation.economic_flow_proxy(),
+                    observation.asset_proxy(),
+                    observation.readable(),
+                    observation.active_economy(),
+                    observation.market_generation(),
+                    observation.replacement_evidence(),
+                )
+                .expect("legacy market observation")
+            })
+            .collect();
+        CompanyObservationBatchV1::new(
+            batch.scan_id().to_owned(),
+            batch.idempotency_key().to_owned(),
+            batch.capture_sequence(),
+            batch.game_day(),
+            batch.scan_status(),
+            batch.adapter_enabled(),
+            batch.baseline_ready(),
+            batch.environment_generation(),
+            batch.source_observation_hash().to_owned(),
+            observations,
+            batch.deletion_evidence_market_ids().to_vec(),
+        )
+        .expect("legacy market observation batch")
     }
 
     fn income_for<'a>(
@@ -2554,6 +2604,106 @@ mod tests {
                 None,
             )
         );
+        Ok(())
+    }
+
+    #[test]
+    fn next_day_operating_evidence_change_does_not_replace_market_identity(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut opening = market("market-a");
+        opening.industry_income_minor_units = Some(100);
+        opening.industry_upkeep_minor_units = Some(20);
+        opening.industries[0].income_minor_units = Some(100);
+        opening.industries[0].upkeep_minor_units = Some(20);
+        let opening_classification =
+            classify_economy_market_observations(std::slice::from_ref(&opening))?;
+        let opening_projection_input = projection_input(&opening_classification);
+        let opening_disruptions = opening_classification
+            .results
+            .iter()
+            .map(|result| IndustryDisruptionClassificationV1 {
+                classification_hash: result.classification_hash.clone(),
+                observation: IndustryDisruptionObservationV1 {
+                    market_id: result.observation.market_id.clone(),
+                    industry_id: result.observation.industry_id.clone(),
+                    monthly_income_minor_units: result.observation.income_minor_units,
+                    remaining_disrupted_days_milli: result.observation.disrupted_days_milli,
+                    permanent_damage_minor_units: result.observation.permanent_damage_minor_units,
+                    restart_cost_minor_units: result.observation.restart_cost_minor_units,
+                    functional: result.observation.operational_evidence.functional,
+                    disrupted: result.observation.operational_evidence.disrupted,
+                },
+            })
+            .collect::<Vec<_>>();
+        let catalog = [catalog_entry()];
+        let initialization = assemble_economy_company_day_initialization(
+            complete_observation(1),
+            &opening_projection_input,
+            &opening_disruptions,
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+        let mut domain = CompanyDayDomainV1::new(initialization.catalog.clone())?;
+        let initial = domain.observe_day(
+            &initialization.batch,
+            &initialization.lifecycle_policy,
+            12,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, initial.status());
+
+        let mut closing = opening;
+        closing.industry_income_minor_units = Some(175);
+        closing.industry_upkeep_minor_units = Some(35);
+        closing.industries[0].income_minor_units = Some(175);
+        closing.industries[0].upkeep_minor_units = Some(35);
+        let daily = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&closing),
+            &[EconomyCompanyCoverageFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::CatalogPortableCompany,
+                independent_market_id: None,
+                covered_market_ids: vec!["market-a".to_owned()],
+                missing_market_ids: Vec::new(),
+            }],
+            &catalog,
+            &default_policy(),
+            13,
+            None,
+        )?;
+        assert_ne!(
+            initialization.batch.observations()[0].market_fingerprint_hash(),
+            daily.batch.observations()[0].market_fingerprint_hash(),
+            "test fixture must change operating evidence between days"
+        );
+        let observed = domain.observe_day(
+            &daily.batch,
+            &daily.lifecycle_policy,
+            13,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, observed.status());
+        assert!(observed.reason_code().is_none());
+
+        let legacy_batch = legacy_market_instance_batch(&initialization.batch);
+        let mut legacy_domain = CompanyDayDomainV1::new(initialization.catalog.clone())?;
+        let legacy_initial = legacy_domain.observe_day(
+            &legacy_batch,
+            &initialization.lifecycle_policy,
+            12,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, legacy_initial.status());
+        let migrated = legacy_domain.observe_day(
+            &daily.batch,
+            &daily.lifecycle_policy,
+            13,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, migrated.status());
+        assert!(migrated.reason_code().is_none());
         Ok(())
     }
 }
