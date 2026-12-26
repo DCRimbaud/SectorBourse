@@ -7,7 +7,9 @@ package org.sectorbourse.adapters.starsector.ui;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,33 @@ class TradingWorkstationDataChainHealthV1Test {
 
     String log = probe.runtimeLog.recentLines();
     assertTrue(log.contains("CONTROL_WITHOUT_HANDLER"), log);
+  }
+
+  @Test
+  void explicitActionPatternsCoverEveryProductionOptionConstant() throws Exception {
+    int checked = 0;
+    for (Field field : TradingTerminalSessionStateV1.class.getDeclaredFields()) {
+      if (!Modifier.isStatic(field.getModifiers())
+          || !Modifier.isFinal(field.getModifiers())
+          || field.getType() != String.class
+          || !field.getName().startsWith("OPTION_")) {
+        continue;
+      }
+      field.setAccessible(true);
+      String value = (String) field.get(null);
+      assertTrue(value != null && !value.isEmpty(), field.getName());
+      assertTrue(
+          TradingWorkstationDataChainHealthV1.isRegisteredAction(value),
+          "missing action pattern: " + field.getName());
+      if (field.getName().endsWith("_PREFIX")) {
+        assertTrue(
+            TradingWorkstationDataChainHealthV1.isRegisteredAction(value + "probe"),
+            "missing prefix action pattern: " + field.getName());
+      }
+      checked++;
+    }
+    assertTrue(checked >= 100, "expected full production option table, checked=" + checked);
+    assertFalse(TradingWorkstationDataChainHealthV1.isRegisteredAction("sxb.unregistered"));
   }
 
   @Test
@@ -420,8 +449,8 @@ class TradingWorkstationDataChainHealthV1Test {
             "snapshot.test",
             "StrictTestParserV1",
             viewModelField,
-            HandlerV1.of(Button.class, "paint", UiRenderContext.class),
-            HandlerV1.of(Button.class, "handleInput", UiInputEventV1.class),
+            HandlerV1.paint(Button.class),
+            HandlerV1.handleInput(Button.class),
             actionId,
             viewModelField)
         .build();

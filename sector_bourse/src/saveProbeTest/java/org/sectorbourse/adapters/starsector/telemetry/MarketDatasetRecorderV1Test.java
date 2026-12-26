@@ -136,8 +136,7 @@ class MarketDatasetRecorderV1Test {
         "sector_bourse/datasets/company-disruption-observation-v1",
         MarketDatasetRecorderV1.COMPANY_DISRUPTION_ROOT_PATH);
     assertEquals(
-        "company-disruption-observation-v1",
-        MarketDatasetRecorderV1.COMPANY_DISRUPTION_DATASET_ID);
+        "company-disruption-observation-v1", MarketDatasetRecorderV1.COMPANY_DISRUPTION_DATASET_ID);
   }
 
   private static SxbOp158RecordMarketDatasetResultV1T result(

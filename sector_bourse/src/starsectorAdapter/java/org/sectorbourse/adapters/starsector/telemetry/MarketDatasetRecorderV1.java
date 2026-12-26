@@ -33,8 +33,7 @@ public final class MarketDatasetRecorderV1 {
       "sector_bourse/datasets/company-disruption-observation-v1";
 
   /** 公司停产观察数据集标识。 */
-  public static final String COMPANY_DISRUPTION_DATASET_ID =
-      "company-disruption-observation-v1";
+  public static final String COMPANY_DISRUPTION_DATASET_ID = "company-disruption-observation-v1";
 
   private static final long SCHEMA_VERSION = 1L;
   private static final Logger LOG = Logger.getLogger(MarketDatasetRecorderV1.class);

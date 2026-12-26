@@ -1,7 +1,7 @@
 /*
  * 职责：读取原版公司目录、本模组目录和当前启用第三方 Mod 的目录分片，并应用玩家名称覆盖。
- * 边界：只做宿主 CSV/Mod 文件发现读取、安全规范化匹配、会话独占缓存和 DTO 映射；不改写规范 SourceModId 或 CompanyId。
- * 失败语义：核心目录读取失败返回空目录；单个第三方文件失败或匹配歧义记录 warning 并跳过；最终目录校验沿用 ABI155 fail-closed。
+ * 边界：只通过游戏宿主 CSV API 和确定性候选路径读取分片，不直接访问文件系统；不改写规范 SourceModId 或 CompanyId。
+ * 失败语义：核心目录读取失败返回空目录；候选缺失静默跳过，已存在分片解析失败或匹配歧义记录 warning 并跳过；最终目录校验沿用 ABI155 fail-closed。
  * 生命周期：缓存由当前 Campaign 会话持有，在安装、替换、F8 和关闭时随会话释放；无会话调用不缓存。
  */
 package org.sectorbourse.adapters.starsector.settings;
@@ -9,12 +9,9 @@ package org.sectorbourse.adapters.starsector.settings;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ModManagerAPI;
 import com.fs.starfarer.api.ModSpecAPI;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -41,6 +38,47 @@ public final class CompanyCatalogSettings {
   private static final String CATALOG_DIRECTORY = "data/config/sector_bourse/company_catalog.d";
   private static final String SETTINGS_PATH = "data/config/sector_bourse/settings.json";
   private static final Logger LOG = Global.getLogger(CompanyCatalogSettings.class);
+
+  /** 本模组随包发布的全部分片文件名，覆盖运行时可直接读取的内置公司目录。 */
+  private static final List<String> BUILTIN_CATALOG_FILE_NAMES =
+      Collections.unmodifiableList(
+          Arrays.asList(
+              "ArcLightBureau.csv",
+              "Avali_Mod_Core.csv",
+              "blackrock_driveyards.csv",
+              "BlueSeaFisher.csv",
+              "Dia_TheBlueGlacier.csv",
+              "diableavionics.csv",
+              "EmergentThreats_IX_Revival.csv",
+              "Eridani_Combine.csv",
+              "FarsightDrive.csv",
+              "fob.csv",
+              "FSF_MilitaryCorporation.csv",
+              "Goat_Aviation_Bureau.csv",
+              "HaloDynamicsShipIndustry.csv",
+              "Hdbyunm.csv",
+              "HMI_brighton.csv",
+              "HMI.csv",
+              "Jadeite_design.csv",
+              "JKF.csv",
+              "kk.csv",
+              "knights_of_ludd.csv",
+              "LLI.csv",
+              "looted_sector_cn.csv",
+              "Mayasuran Navy.csv",
+              "mik.csv",
+              "misaier.csv",
+              "MPS.csv",
+              "ORK.csv",
+              "Polaris_Prime.csv",
+              "Red_stripe.csv",
+              "SCY.csv",
+              "sector_bourse.csv",
+              "SGB.csv",
+              "shadow_ships.csv",
+              "Silence_K1eer4y.csv",
+              "Sylphon_RnD.csv",
+              "XhanEmpire.csv"));
 
   private static final CatalogSource PRODUCTION_SOURCE = new ProductionCatalogSource();
 
@@ -76,8 +114,8 @@ public final class CompanyCatalogSettings {
   /**
    * 读取基础原版表、本模组表和当前启用第三方分片，供运行时与包内测试复用。
    *
-   * <p>目录发现按 {@code company_catalog.d/*.csv} 扫描，行内 SourceModId 始终是规范身份，不随启用 Mod ID 改写。匹配先精确，再对
-   * NFKC、Locale.ROOT 小写并仅保留 Unicode 字母数字的 key 做唯一性回退；启用 ID 集合或候选规范来源出现歧义时记录 warning
+   * <p>内置分片由固定文件名清单驱动，第三方分片按 Mod ID 及其规范化文件名候选读取；行内 SourceModId 始终是规范身份， 不随启用 Mod ID 改写。匹配先精确，再对
+   * NFKC、Locale.ROOT 小写并仅保留 Unicode 字母数字的 key 做唯一性回退； 启用 ID 集合或候选规范来源出现歧义时记录 warning
    * 并跳过。第三方外部文件优先，外部没有匹配时才读取内置回退。 单个第三方文件失败不阻断其它来源；核心表和本模组表失败向上抛出，由 {@link #read(CatalogSource)}
    * 失败关闭。
    */
@@ -229,10 +267,10 @@ public final class CompanyCatalogSettings {
   private static List<CatalogFragment> loadFragments(CatalogSource source, String ownerModId) {
     List<String> relativePaths;
     try {
-      relativePaths = source.listCatalogFiles(ownerModId);
+      relativePaths = source.catalogCandidatePaths(ownerModId);
     } catch (Exception | LinkageError failure) {
       LOG.warn(
-          "[SXB][CATALOG] Could not list company catalog directory for mod " + ownerModId + ".",
+          "[SXB][CATALOG] Could not build company catalog candidates for mod " + ownerModId + ".",
           failure);
       return Collections.emptyList();
     }
@@ -263,7 +301,11 @@ public final class CompanyCatalogSettings {
   private static CatalogFragment loadFragment(
       CatalogSource source, String ownerModId, String relativePath) {
     try {
-      ParsedFragment parsed = parseFragmentRows(source.loadCsv(relativePath, ownerModId));
+      JSONArray rows = source.loadOptionalCsv(relativePath, ownerModId);
+      if (rows == null) {
+        return null;
+      }
+      ParsedFragment parsed = parseFragmentRows(rows);
       return new CatalogFragment(relativePath, parsed.sourceModId, parsed.entries);
     } catch (Exception | LinkageError failure) {
       LOG.warn(
@@ -517,13 +559,67 @@ public final class CompanyCatalogSettings {
     return true;
   }
 
+  /**
+   * 生成某个 Mod 的确定性公司目录候选路径。
+   *
+   * <p>本模组使用随包固定清单，第三方 Mod 只尝试规范 Mod ID 及大小写/空格规范化后的安全文件名； 运行期不枚举目录，缺失候选由宿主读取器返回空。
+   */
+  static List<String> catalogCandidatesForMod(String modId) {
+    if (MOD_ID.equals(modId)) {
+      List<String> paths = new ArrayList<String>(BUILTIN_CATALOG_FILE_NAMES.size());
+      for (String fileName : BUILTIN_CATALOG_FILE_NAMES) {
+        String relativePath = CATALOG_DIRECTORY + "/" + fileName;
+        if (isSafeCatalogPath(relativePath)) {
+          paths.add(relativePath);
+        }
+      }
+      Collections.sort(paths);
+      return Collections.unmodifiableList(paths);
+    }
+    if (!isSafeToken(modId)) {
+      return Collections.emptyList();
+    }
+    LinkedHashSet<String> tokens = new LinkedHashSet<String>();
+    addCandidateToken(tokens, modId);
+    String lower = modId.toLowerCase(Locale.ROOT);
+    addCandidateToken(tokens, lower);
+    addCandidateToken(tokens, lower.replace(' ', '-'));
+    addCandidateToken(tokens, lower.replace(' ', '_'));
+    List<String> paths = new ArrayList<String>(tokens.size());
+    for (String token : tokens) {
+      String relativePath = CATALOG_DIRECTORY + "/" + token + ".csv";
+      if (isSafeCatalogPath(relativePath)) {
+        paths.add(relativePath);
+      }
+    }
+    return Collections.unmodifiableList(paths);
+  }
+
+  private static void addCandidateToken(Set<String> tokens, String candidate) {
+    if (isSafeToken(candidate)) {
+      tokens.add(candidate);
+    }
+  }
+
+  static boolean isMissingCatalogResource(RuntimeException failure) {
+    if (failure == null) {
+      return false;
+    }
+    String message = failure.getMessage();
+    return message != null
+        && message.startsWith("Error loading [")
+        && message.contains("] resource, not found in [");
+  }
+
   /** 生产环境读取端口：所有文件和启用 Mod 状态都来自真实 SettingsAPI/ModManagerAPI。 */
   interface CatalogSource {
     List<String> enabledModIds() throws Exception;
 
-    List<String> listCatalogFiles(String modId) throws Exception;
+    List<String> catalogCandidatePaths(String modId) throws Exception;
 
     JSONArray loadCsv(String relativePath, String modId) throws Exception;
+
+    JSONArray loadOptionalCsv(String relativePath, String modId) throws Exception;
 
     List<CompanyCatalogEntryV1> validateFile(List<CompanyCatalogEntryV1> entries) throws Exception;
 
@@ -551,38 +647,25 @@ public final class CompanyCatalogSettings {
     }
 
     @Override
-    public List<String> listCatalogFiles(String modId) throws Exception {
-      ModManagerAPI manager = Global.getSettings().getModManager();
-      ModSpecAPI mod = manager == null ? null : manager.getModSpec(modId);
-      if (mod == null || mod.getPath() == null || mod.getPath().trim().isEmpty()) {
-        return Collections.emptyList();
-      }
-      Path root = Paths.get(mod.getPath()).toAbsolutePath().normalize();
-      Path directory = root.resolve(CATALOG_DIRECTORY).normalize();
-      if (!directory.startsWith(root) || !Files.isDirectory(directory)) {
-        return Collections.emptyList();
-      }
-      List<String> paths = new ArrayList<String>();
-      try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
-        for (Path entry : stream) {
-          String fileName = entry.getFileName().toString();
-          if (!fileName.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-            continue;
-          }
-          Path candidate = entry.toAbsolutePath().normalize();
-          if (!candidate.startsWith(directory) || !Files.isRegularFile(candidate)) {
-            continue;
-          }
-          paths.add(CATALOG_DIRECTORY + "/" + fileName);
-        }
-      }
-      Collections.sort(paths);
-      return paths;
+    public List<String> catalogCandidatePaths(String modId) {
+      return catalogCandidatesForMod(modId);
     }
 
     @Override
     public JSONArray loadCsv(String relativePath, String modId) throws Exception {
       return Global.getSettings().loadCSV(relativePath, modId);
+    }
+
+    @Override
+    public JSONArray loadOptionalCsv(String relativePath, String modId) throws Exception {
+      try {
+        return Global.getSettings().loadCSV(relativePath, modId);
+      } catch (RuntimeException missingResource) {
+        if (isMissingCatalogResource(missingResource)) {
+          return null;
+        }
+        throw missingResource;
+      }
     }
 
     @Override

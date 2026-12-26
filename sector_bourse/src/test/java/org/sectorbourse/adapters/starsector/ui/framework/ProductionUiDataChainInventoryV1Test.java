@@ -8,16 +8,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
 import org.sectorbourse.ui.UiDataChainBindingV1;
@@ -80,6 +84,101 @@ class ProductionUiDataChainInventoryV1Test {
   }
 
   @Test
+  void productionRuntimeSourcesAvoidScriptClassLoaderForbiddenApis() throws Exception {
+    List<String> forbidden =
+        Arrays.asList(
+            "java.lang.reflect.Field",
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Modifier",
+            "java.lang.reflect.Constructor",
+            "getDeclaredFields(",
+            "getDeclaredField(",
+            "getDeclaredMethods(",
+            "getDeclaredMethod(",
+            "setAccessible(",
+            "Class.forName(",
+            "java.nio.file.Files;",
+            "java.nio.file.Paths;",
+            "java.nio.file.Path;",
+            "java.nio.file.DirectoryStream;",
+            "Paths.get(",
+            "Files.",
+            "DirectoryStream<",
+            "java.io.ByteArrayOutputStream",
+            "new ByteArrayOutputStream(",
+            "java.io.File;",
+            "new File(",
+            "java.io.FileInputStream",
+            "java.io.FileOutputStream",
+            "java.io.RandomAccessFile");
+    for (String root : Arrays.asList("src/main/java", "src/starsectorAdapter/java")) {
+      List<Path> sources = new ArrayList<Path>();
+      try (Stream<Path> stream = Files.walk(Paths.get(root))) {
+        stream
+            .filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".java"))
+            .forEach(sources::add);
+      }
+      Collections.sort(sources);
+      for (Path path : sources) {
+        String source = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+        for (String token : forbidden) {
+          assertFalse(
+              source.contains(token),
+              path + " contains script-classloader-forbidden runtime API: " + token);
+        }
+      }
+    }
+  }
+
+  @Test
+  void handlerOwnerTableMatchesDeclaredMethodsForEveryFrameworkNode() throws Exception {
+    Path directory =
+        Paths.get("src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework");
+    List<Path> sources = new ArrayList<Path>();
+    try (Stream<Path> stream = Files.list(directory)) {
+      stream
+          .filter(path -> path.toString().endsWith(".java"))
+          .filter(path -> !path.getFileName().toString().equals("package-info.java"))
+          .forEach(sources::add);
+    }
+    Collections.sort(sources);
+    for (Path source : sources) {
+      String fileName = source.getFileName().toString();
+      String simpleName = fileName.substring(0, fileName.length() - ".java".length());
+      Class<?> type =
+          Class.forName(
+              "org.sectorbourse.adapters.starsector.ui.framework." + simpleName,
+              false,
+              ProductionUiDataChainInventoryV1Test.class.getClassLoader());
+      if (!UiNode.class.isAssignableFrom(type)) {
+        continue;
+      }
+      assertEquals(
+          declaringOwner(type, "paint", UiRenderContext.class),
+          UiProductionDataChainV1.paintHandlerOwner(type),
+          "paint owner drift: " + simpleName);
+      assertEquals(
+          declaringOwner(type, "handleInput", UiInputEventV1.class),
+          UiProductionDataChainV1.inputHandlerOwner(type),
+          "input owner drift: " + simpleName);
+    }
+  }
+
+  private static Class<?> declaringOwner(Class<?> type, String name, Class<?> parameter)
+      throws Exception {
+    for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+      try {
+        Method ignored = current.getDeclaredMethod(name, parameter);
+        assertTrue(ignored != null);
+        return current;
+      } catch (NoSuchMethodException ignored) {
+        // 继续检查父类声明。
+      }
+    }
+    throw new AssertionError("method not found: " + type.getName() + "." + name);
+  }
+
+  @Test
   void watchlistViewportIsPagedAndNeverSilentlyTruncated() {
     UiDataChainInventoryV1.Entry watchlist =
         entry(TradingWorkstationProductionSceneV1.productionInventory(), "market.watchlist.rows");
@@ -93,8 +192,7 @@ class ProductionUiDataChainInventoryV1Test {
 
   @Test
   void forgedHandlerAndMissingConsumerFailInventoryGate() {
-    UiDataChainBindingV1.HandlerV1 realDraw =
-        UiDataChainBindingV1.HandlerV1.of(Button.class, "paint", UiRenderContext.class);
+    UiDataChainBindingV1.HandlerV1 realDraw = UiDataChainBindingV1.HandlerV1.paint(Button.class);
     Map<String, String> states = new LinkedHashMap<String, String>();
     for (String state :
         Arrays.asList("AVAILABLE", "EMPTY", "UNAVAILABLE", "STALE", "UNSUPPORTED", "UNBOUND")) {

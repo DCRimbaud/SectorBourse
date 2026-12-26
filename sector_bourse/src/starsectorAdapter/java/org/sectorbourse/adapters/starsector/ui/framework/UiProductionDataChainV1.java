@@ -8,9 +8,11 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.sectorbourse.ui.UiDataChainBindingV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 
@@ -32,6 +34,55 @@ public final class UiProductionDataChainV1 {
   private static final Map<String, FieldSpec> FIELDS = fields();
   private static final Map<String, ControlSpec> CONTROLS = controls();
   private static final List<ControlSpec> PREFIX_CONTROLS = prefixes();
+  private static final Set<Class<?>> PAINT_OVERRIDE_TYPES =
+      immutableTypes(
+          Button.class,
+          CompanyRailViewV1.class,
+          ContextHeaderViewV1.class,
+          EntryTitleOverlayV1.class,
+          GlyphButton.class,
+          InlineTextNodeV1.class,
+          MarketRailViewV1.class,
+          MarketScreenerViewV1.class,
+          NumericInputModalV1.class,
+          PriceChartCanvasV1.class,
+          PriceChartViewV1.class,
+          ReadOnlyDataViewV1.class,
+          Row.class,
+          ScrollView.class,
+          SectorHeatmapV1.class,
+          SignalBalanceViewV1.class,
+          Surface.class,
+          Table.class,
+          Tabs.class,
+          Text.class,
+          TradingFormGroupViewV1.class,
+          TradingModalScrimV1.class,
+          TradingNavigationViewV1.class,
+          TradingOverlayPanelV1.class,
+          TradingPanelViewV1.class,
+          TradingPositionCardViewV1.class,
+          TradingSliderV1.class,
+          TradingTextFieldV1.class,
+          TradingTicketViewV1.class,
+          TradingWorkstationHeaderViewV1.class,
+          UiContainer.class,
+          UiImage.class);
+  private static final Set<Class<?>> INPUT_OVERRIDE_TYPES =
+      immutableTypes(
+          Button.class,
+          CompanyRailViewV1.class,
+          GlyphButton.class,
+          MarketRailViewV1.class,
+          PriceChartCanvasV1.class,
+          ScrollView.class,
+          SectorHeatmapV1.class,
+          Table.class,
+          Tabs.class,
+          TradingFormGroupViewV1.class,
+          TradingPositionCardViewV1.class,
+          TradingSliderV1.class,
+          TradingTextFieldV1.class);
   private static final ThreadLocal<UiDataChainCollectorV1> ACTIVE_COLLECTOR =
       new ThreadLocal<UiDataChainCollectorV1>();
 
@@ -63,7 +114,7 @@ public final class UiProductionDataChainV1 {
                 spec.abiField,
                 spec.parser,
                 spec.id,
-                UiDataChainBindingV1.HandlerV1.of(node.getClass(), "paint", UiRenderContext.class))
+                UiDataChainBindingV1.HandlerV1.paint(paintHandlerOwner(node.getClass())))
             .viewport(spec.capacity, spec.overflowPolicy, spec.totalField, spec.visibleField)
             .build();
     node.bindDataChain(binding);
@@ -85,9 +136,8 @@ public final class UiProductionDataChainV1 {
                 spec.abiField,
                 spec.parser,
                 spec.viewModelField,
-                UiDataChainBindingV1.HandlerV1.of(node.getClass(), "paint", UiRenderContext.class),
-                UiDataChainBindingV1.HandlerV1.of(
-                    node.getClass(), "handleInput", UiInputEventV1.class),
+                UiDataChainBindingV1.HandlerV1.paint(paintHandlerOwner(node.getClass())),
+                UiDataChainBindingV1.HandlerV1.handleInput(inputHandlerOwner(node.getClass())),
                 spec.actionId,
                 spec.changedFields.toArray(new String[spec.changedFields.size()]))
             .build();
@@ -105,6 +155,31 @@ public final class UiProductionDataChainV1 {
     if (collector != null) {
       collector.record(binding);
     }
+  }
+
+  /** 解析运行期节点实际继承的绘制声明类，避免脚本类加载器禁止的反射查询。 */
+  static Class<?> paintHandlerOwner(Class<?> nodeType) {
+    requireUiNodeType(nodeType);
+    if (PAINT_OVERRIDE_TYPES.contains(nodeType)) {
+      return nodeType;
+    }
+    return UiContainer.class.isAssignableFrom(nodeType) ? UiContainer.class : UiNode.class;
+  }
+
+  /** 解析运行期节点实际继承的命中声明类，避免脚本类加载器禁止的反射查询。 */
+  static Class<?> inputHandlerOwner(Class<?> nodeType) {
+    requireUiNodeType(nodeType);
+    return INPUT_OVERRIDE_TYPES.contains(nodeType) ? nodeType : UiNode.class;
+  }
+
+  private static void requireUiNodeType(Class<?> nodeType) {
+    if (nodeType == null || !UiNode.class.isAssignableFrom(nodeType)) {
+      throw new IllegalArgumentException("production handler owner must extend UiNode");
+    }
+  }
+
+  private static Set<Class<?>> immutableTypes(Class<?>... types) {
+    return Collections.unmodifiableSet(new HashSet<Class<?>>(Arrays.asList(types)));
   }
 
   private static ControlSpec resolveControl(String id) {
