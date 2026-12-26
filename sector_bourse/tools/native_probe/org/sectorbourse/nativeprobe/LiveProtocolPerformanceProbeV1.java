@@ -14,7 +14,9 @@ import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientExcept
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
@@ -306,28 +308,57 @@ public final class LiveProtocolPerformanceProbeV1 {
     LiveRuntimeDomainAdapterV1 client =
         LiveRuntimeDomainAdapterV1.bootstrapHostRuntimeClient(bootstrapRequest(), 0L);
     requireHandleCount(baseline + 1L);
+    RustTradingAuthorityV1 authority =
+        RustTradingAuthorityV1.fromLiveRuntimeClient(
+            client, "acct-player", "stock-risk-retail-2x-v1");
     try {
-      LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 before =
-          client.readHostRuntimeSnapshot("acct-player", "stock-risk-retail-2x-v1");
-      if (!before.observation().equals(client.observation())) {
-        throw new IllegalStateException("initial host snapshot observation drifted");
+      if (authority.dividendSnapshot().isPresent()) {
+        throw new IllegalStateException("fresh bootstrap unexpectedly contains dividend state");
       }
-      long beforeSequence = client.observation().sequence();
+      long beforeSequence = authority.observation().sequence();
       LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 dividend =
-          client.initializeDividendRuntime("runtime-offline-jni-probe-dividend-v1", 1L);
-      if (client.observation().sequence() != beforeSequence + 1L
+          authority.initializeDividendRuntime("runtime-offline-jni-probe-dividend-v1", 1L);
+      if (authority.observation().sequence() != beforeSequence + 1L
           || dividend.observation().sequence() != beforeSequence + 1L) {
         throw new IllegalStateException("dividend initialization did not advance one sequence");
       }
+      if (authority.hasProductCatalog() || authority.hasProductQuotes()) {
+        throw new IllegalStateException("fresh probe unexpectedly contains product state");
+      }
+      long currentSequence = authority.observation().sequence();
+      client.readRisk("acct-player", "stock-risk-retail-2x-v1");
+      client.readView("acct-player", "equity:aaa", null);
+      client.accountSnapshot("acct-player");
+      client.orderSnapshot(
+          "acct-player", null, null, CashTradingOrderScopeV1.ALL);
+      client.readDividendSnapshot(currentSequence);
+      client.readHostRuntimePriceHistory("equity:aaa", 10);
       LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 after =
           client.readHostRuntimeSnapshot("acct-player", "stock-risk-retail-2x-v1");
       if (!after.observation().equals(client.observation())
           || after.observation().sequence() != beforeSequence + 1L) {
         throw new IllegalStateException("post-dividend host snapshot observation drifted");
       }
+      LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exported =
+          client.exportCommittedSnapshot();
+      SxbOp121RestoreCommittedSnapshotRequestV1T restore =
+          new SxbOp121RestoreCommittedSnapshotRequestV1T();
+      restore.setSnapshotEnvelope(toUnsignedInts(exported.snapshotEnvelope()));
+      LiveRuntimeDomainAdapterV1 restored =
+          LiveRuntimeDomainAdapterV1.restoreCommittedSnapshot(restore, 0L);
+      requireHandleCount(baseline + 2L);
+      try {
+        if (!exported.committedStateHash().equals(restored.observation().stateHash())) {
+          throw new IllegalStateException("restored dividend state hash mismatch");
+        }
+        restored.readHostRuntimeSnapshot("acct-player", "stock-risk-retail-2x-v1");
+      } finally {
+        restored.close();
+        requireHandleCount(baseline + 1L);
+      }
       return new TypedChainEvidence(after.observation().sequence());
     } finally {
-      client.close();
+      authority.close();
       requireHandleCount(baseline);
     }
   }
