@@ -20,7 +20,7 @@ import training_contract
 
 DATASET_ID = "company-disruption-observation-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-company-disruption-export-v1"
+SCRIPT_VERSION = "sector-bourse-company-disruption-export-v2"
 DOMAIN_ID = "company_disruption_valuation"
 REQUIRED_COLUMNS = tuple(training_contract.domain_by_id(DOMAIN_ID).required_columns)
 IDENTITY_COLUMNS = ("generationId", "companyId", "instrumentId", "dayId", "tick")
@@ -75,11 +75,19 @@ def _hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _observation_paths(input_dir: Path) -> List[Path]:
+    selected: Dict[str, Path] = {}
+    for path in sorted(input_dir.glob("observations-*.json")):
+        selected[path.name] = path
+    for path in sorted(input_dir.glob("observations-*.json.data")):
+        raw_name = path.name[: -len(".data")]
+        if raw_name not in selected:
+            selected[path.name] = path
+    return [selected[name] for name in sorted(selected)]
+
+
 def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
-    paths = sorted(
-        set(input_dir.glob("observations-*.json"))
-        | set(input_dir.glob("observations-*.json.data"))
-    )
+    paths = _observation_paths(input_dir)
     if not paths:
         raise DatasetError(
             f"no observations-*.json or observations-*.json.data files found under {input_dir}"
