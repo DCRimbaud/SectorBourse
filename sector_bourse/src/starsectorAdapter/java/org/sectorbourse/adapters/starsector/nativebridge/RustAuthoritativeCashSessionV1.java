@@ -1500,6 +1500,16 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
+  /** 规范化 STATUS 结果；Rust 对空 repeated 字段按省略序列化。 */
+  static SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[] walletStatusPayload(
+      SxbOp125WalletShortTransactionResultV1T body, String label) {
+    RustWalletShortTransactionClientV1.requirePhase(body, "STATUS", label);
+    SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[] values = body.getStatuses();
+    return values == null
+        ? new SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[0]
+        : values;
+  }
+
   /** ABI125 钱包短事务 typed 客户端，只映射生成 DTO 并同步 observation。 */
   private static final class RustWalletShortTransactionClientV1 {
     private final LiveRuntimeDomainAdapterV1 client;
@@ -1728,14 +1738,8 @@ public final class RustAuthoritativeCashSessionV1
         throw unexpectedStatus(response, "wallet status");
       }
       SxbOp125WalletShortTransactionResultV1T body = requireResult(response, "wallet status");
-      requirePhase(body, "STATUS", "wallet status");
-      if (body.getPlan() != null
-          || body.getResult() != null
-          || body.getCompensation() != null
-          || body.getStatuses() == null) {
-        throw protocolFailure("wallet status payload is inconsistent");
-      }
-      SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[] values = body.getStatuses();
+      SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[] values =
+          walletStatusPayload(body, "wallet status");
       if (values.length > 1) {
         throw protocolFailure("wallet status returned multiple active transactions");
       }
@@ -1793,9 +1797,7 @@ public final class RustAuthoritativeCashSessionV1
           || (("COMPENSATION".equals(expected)) != (body.getCompensation() != null))
           || (!"STATUS".equals(expected)
               && body.getStatuses() != null
-              && body.getStatuses().length != 0)
-          || ("STATUS".equals(expected)
-              && (body.getStatuses() == null || body.getStatuses().length == 0))) {
+              && body.getStatuses().length != 0)) {
         throw protocolFailure(label + " phase payload is inconsistent");
       }
     }
