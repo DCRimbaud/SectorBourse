@@ -113,7 +113,7 @@ public final class ProtocolWireFrameCodecV1 {
    */
   public static List<byte[]> encodeRequestFrames(
       long messageId, int operation, RequestEnvelopeV1T request) {
-    if (operation < 0 || operation > 147) {
+    if (operation < 0 || operation >= sxb.protocol.LiveOperation.names.length) {
       throw new ProtocolWireException("operation is outside the generated range");
     }
     if (request == null
