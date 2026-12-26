@@ -1870,6 +1870,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
       if (value == null) {
         throw envelopeFailure("circuit breaker evidence is missing");
       }
+      // 可选字段在 DTO 构造边界使用 -1L 哨兵，避免装箱 null 自动拆箱触发空指针。
       CircuitBreakerEvidenceV1 evidence =
           new CircuitBreakerEvidenceV1(
               requireTypedText(value.getInstrumentId(), "instrumentId"),
@@ -1885,28 +1886,22 @@ final class LiveRuntimeDomainTypedMappingV1 {
               value.getDailyLimitMoveBpsRaw(),
               value.getMultiDayLimitMoveBpsRaw(),
               value.getCooldownDays(),
-              value.getHasLastTick() ? Long.valueOf(value.getLastTick()) : null,
-              value.getHasLastDay() ? Long.valueOf(value.getLastDay()) : null,
-              value.getHasLastAcceptedTick() ? Long.valueOf(value.getLastAcceptedTick()) : null,
-              value.getHasLastAcceptedRiskPriceRaw()
-                  ? Long.valueOf(value.getLastAcceptedRiskPriceRaw())
-                  : null,
-              value.getHasLastAcceptedBidRaw() ? Long.valueOf(value.getLastAcceptedBidRaw()) : null,
-              value.getHasLastAcceptedAskRaw() ? Long.valueOf(value.getLastAcceptedAskRaw()) : null,
-              value.getHasLastObservedPriceRaw()
-                  ? Long.valueOf(value.getLastObservedPriceRaw())
-                  : null,
+              value.getHasLastTick() ? value.getLastTick() : -1L,
+              value.getHasLastDay() ? value.getLastDay() : -1L,
+              value.getHasLastAcceptedTick() ? value.getLastAcceptedTick() : -1L,
+              value.getHasLastAcceptedRiskPriceRaw() ? value.getLastAcceptedRiskPriceRaw() : -1L,
+              value.getHasLastAcceptedBidRaw() ? value.getLastAcceptedBidRaw() : -1L,
+              value.getHasLastAcceptedAskRaw() ? value.getLastAcceptedAskRaw() : -1L,
+              value.getHasLastObservedPriceRaw() ? value.getLastObservedPriceRaw() : -1L,
               value.getHasCurrentDayReferencePriceRaw()
-                  ? Long.valueOf(value.getCurrentDayReferencePriceRaw())
-                  : null,
+                  ? value.getCurrentDayReferencePriceRaw()
+                  : -1L,
               Math.toIntExact(value.getRecentMoveSampleCount()),
               value.getRecentNormalVolatilityBpsRaw(),
-              value.getHasLatestRecentMoveBpsRaw()
-                  ? Long.valueOf(value.getLatestRecentMoveBpsRaw())
-                  : null,
-              value.getHasPausedUntilTick() ? Long.valueOf(value.getPausedUntilTick()) : null,
-              value.getHasDailyLimitDay() ? Long.valueOf(value.getDailyLimitDay()) : null,
-              value.getHasCooldownUntilDay() ? Long.valueOf(value.getCooldownUntilDay()) : null,
+              value.getHasLatestRecentMoveBpsRaw() ? value.getLatestRecentMoveBpsRaw() : -1L,
+              value.getHasPausedUntilTick() ? value.getPausedUntilTick() : -1L,
+              value.getHasDailyLimitDay() ? value.getDailyLimitDay() : -1L,
+              value.getHasCooldownUntilDay() ? value.getCooldownUntilDay() : -1L,
               value.getCurrentlyPaused(),
               value.getCurrentlyDailyLimited(),
               value.getCurrentlyInCooldown(),

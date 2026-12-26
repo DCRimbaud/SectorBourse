@@ -91,7 +91,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static final String MOD_ID = "sector_bourse";
 
   /** 当前 Mod 发布版本，仅写入会话诊断环境上下文。 */
-  public static final String MOD_VERSION = "0.9.18-preview";
+  public static final String MOD_VERSION = "0.9.19-preview";
 
   /** 稳定终端能力标识。 */
   public static final String ABILITY_ID = "sxb_open_market";
