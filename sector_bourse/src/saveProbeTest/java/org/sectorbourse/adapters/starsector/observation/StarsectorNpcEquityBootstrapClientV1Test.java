@@ -32,6 +32,7 @@ import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanRequestV1KindV1;
+import sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp126PlanNpcEquityBootstrapRequestV1T;
 import sxb.protocol.SxbOp126PlanNpcEquityBootstrapResultV1T;
@@ -150,6 +151,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
     SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
     result.setValuationPolicy(policy);
+    result.setBootstrapMarkets(new SxbNpcEquityBootstrapPlanSelectionViewV1T[0]);
     StarsectorNpcEquityBootstrapClientV1 client =
         new StarsectorNpcEquityBootstrapClientV1(
             request -> {
@@ -189,6 +191,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T policy = lifecyclePolicy();
     SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
     result.setLifecyclePolicy(policy);
+    result.setBootstrapMarkets(new SxbNpcEquityBootstrapPlanSelectionViewV1T[0]);
     StarsectorNpcEquityBootstrapClientV1 client =
         new StarsectorNpcEquityBootstrapClientV1(
             request -> {

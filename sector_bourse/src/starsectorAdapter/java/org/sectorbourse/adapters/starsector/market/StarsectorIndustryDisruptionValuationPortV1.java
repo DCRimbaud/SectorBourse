@@ -169,7 +169,9 @@ public final class StarsectorIndustryDisruptionValuationPortV1
     SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp106(response);
     SxbIndustryDisruptionValuationProjectionViewV1T projection = result.getProjection();
-    if (projection == null || result.getRevaluation() != null || result.getProjections() != null) {
+    if (projection == null
+        || result.getRevaluation() != null
+        || hasVectorEntries(result.getProjections())) {
       throw new IllegalStateException("industry disruption projection payload is not closed");
     }
     return mapProjection(projection);
@@ -181,7 +183,9 @@ public final class StarsectorIndustryDisruptionValuationPortV1
     SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp106(response);
     SxbIndustryDisruptionValuationRevaluationViewV1T revaluation = result.getRevaluation();
-    if (revaluation == null || result.getProjection() != null || result.getProjections() != null) {
+    if (revaluation == null
+        || result.getProjection() != null
+        || hasVectorEntries(result.getProjections())) {
       throw new IllegalStateException("industry disruption revaluation payload is not closed");
     }
     return mapRevaluation(revaluation);
@@ -216,6 +220,10 @@ public final class StarsectorIndustryDisruptionValuationPortV1
       output.put(instrumentId, mapProjection(value.getProjection()));
     }
     return Collections.unmodifiableMap(output);
+  }
+
+  private static boolean hasVectorEntries(Object[] values) {
+    return values != null && values.length > 0;
   }
 
   private static SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T facilityEvidence(

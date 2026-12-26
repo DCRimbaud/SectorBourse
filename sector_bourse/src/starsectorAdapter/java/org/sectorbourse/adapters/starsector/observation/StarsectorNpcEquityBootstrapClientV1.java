@@ -199,7 +199,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     if (result.getLifecyclePolicy() != null
         || result.getValuationPolicy() == null
         || result.getFallbackSource() != null
-        || result.getBootstrapMarkets() != null
+        || hasVectorEntries(result.getBootstrapMarkets())
         || result.getPlan() != null) {
       throw new IllegalStateException("NPC bootstrap valuation policy payload is not closed");
     }
@@ -214,7 +214,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     if (result.getLifecyclePolicy() == null
         || result.getValuationPolicy() != null
         || result.getFallbackSource() != null
-        || result.getBootstrapMarkets() != null
+        || hasVectorEntries(result.getBootstrapMarkets())
         || result.getPlan() != null) {
       throw new IllegalStateException("NPC bootstrap lifecycle policy payload is not closed");
     }
@@ -253,6 +253,10 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("NPC bootstrap plan violates DTO contract", failure);
     }
+  }
+
+  private static boolean hasVectorEntries(Object[] values) {
+    return values != null && values.length > 0;
   }
 
   private static List<NpcEquityBootstrapPlanV1.SelectionV1> decodeSelections(
