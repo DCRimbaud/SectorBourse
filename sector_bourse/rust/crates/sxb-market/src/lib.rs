@@ -26,6 +26,7 @@ mod participant_liquidity;
 mod participant_market_context;
 mod participant_open;
 mod player_market_impact_projection;
+mod price_path;
 mod snapshot;
 
 pub use day_state::LiquidityDayState;
@@ -88,6 +89,13 @@ pub use participant_market_context::{
 pub use participant_open::{DataQuality, ParticipantOpenInput};
 pub use player_market_impact_projection::{
     project_player_market_impact, PlayerMarketImpactProjectionV1,
+};
+pub use price_path::{
+    advance_step, apply_fill_on_path, finish_day, preview_fill_on_path, DailyPricePathAggregateV1,
+    DailyPricePathPlanInputV1, DailyPricePathPlanV1, PricePathDayStateInputV1, PricePathDayStateV1,
+    PricePathErrorCodeV1, PricePathErrorV1, PricePathFillProjectionV1, PricePathParametersInputV1,
+    PricePathParametersV1, PricePathStepQuoteV1, PRICE_PATH_CANONICAL_ENCODING_VERSION,
+    PRICE_PATH_MODEL_VERSION, PRICE_PATH_SCHEMA_VERSION,
 };
 pub use snapshot::LiquiditySnapshot;
 
