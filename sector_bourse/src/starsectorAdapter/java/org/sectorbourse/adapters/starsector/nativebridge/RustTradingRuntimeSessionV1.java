@@ -23,7 +23,6 @@ import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTeleme
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.market.Price;
@@ -1083,11 +1082,6 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
       String requestedAccountId, String borrowInstrumentId) {
     return cashSession.readRiskAccountProjection(
         requestedAccountId, riskPolicyId, borrowInstrumentId);
-  }
-
-  @Override
-  public Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
-    return readHostSnapshot(accountId).industryDisruptionLedger();
   }
 
   /** 读取下一市场日原始开盘观察的最小 lane carry，不构造完整宿主快照。 */

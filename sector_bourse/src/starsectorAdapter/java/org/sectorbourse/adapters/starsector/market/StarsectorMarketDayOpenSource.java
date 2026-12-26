@@ -212,7 +212,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);
-    GameEconomySnapshot economy = economyObserver.observe(sector);
+    GameEconomySnapshot economy = economyObserver.observeForMarketDay(sector);
     CompanyCatalogV1 activeCatalog = catalogMode ? companyCatalog : CompanyCatalogV1.empty();
     EconomyCompanyProjectionBatchV1 projections =
         projectionPort.project(

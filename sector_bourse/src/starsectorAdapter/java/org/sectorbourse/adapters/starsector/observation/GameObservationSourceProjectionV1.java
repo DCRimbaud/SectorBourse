@@ -141,6 +141,67 @@ final class GameObservationSourceProjectionV1 {
     return Collections.unmodifiableList(result);
   }
 
+  /**
+   * 只投影市场与工业的组合，供每日公司观察合并停产证据。
+   *
+   * <p>该路径不发送商品、条件、价格更新与事件，也不把市场或工业来源哈希写回 Java；只保留 Rust 合并后的永久损伤与重启成本，避免与随后 ABI138 公司日装配重复投影全部来源。
+   */
+  List<IndustryProjectionV1> projectIndustryEvidence(
+      List<GameMarketObservation> markets,
+      Map<
+              GameIndustryObservation,
+              List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+          evidenceSources) {
+    Objects.requireNonNull(markets, "markets");
+    Objects.requireNonNull(evidenceSources, "evidenceSources");
+    List<SxbEconomyObservationAssemblyObservationIndustryRequestV1T> industries =
+        new ArrayList<SxbEconomyObservationAssemblyObservationIndustryRequestV1T>();
+    List<SxbEconomyObservationAssemblyObservationMarketRequestV1T> marketRequests =
+        new ArrayList<SxbEconomyObservationAssemblyObservationMarketRequestV1T>(markets.size());
+    int[] industryCounts = new int[markets.size()];
+    for (int marketIndex = 0; marketIndex < markets.size(); marketIndex++) {
+      GameMarketObservation market = Objects.requireNonNull(markets.get(marketIndex), "market");
+      int industryStart = industries.size();
+      for (GameIndustryObservation industry : market.industries()) {
+        GameIndustryObservation checked = Objects.requireNonNull(industry, "industry");
+        List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1> sources =
+            evidenceSources.get(checked);
+        industries.add(
+            StarsectorEconomyTypedWireV1.toProjectionIndustry(
+                checked,
+                sources == null
+                    ? Collections
+                        .<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
+                            emptyList()
+                    : sources));
+      }
+      industryCounts[marketIndex] = industries.size() - industryStart;
+      marketRequests.add(
+          StarsectorEconomyTypedWireV1.toProjectionMarket(
+              market, refs(industryStart, industryCounts[marketIndex]), new long[0], new long[0]));
+    }
+    StarsectorEconomyTypedWireV1.ObservationSourceProjectionV1 response =
+        invoke(
+            industries,
+            Collections.<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationConditionRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationEventRequestV1T>emptyList(),
+            marketRequests);
+    requireSize(response.industries(), industries.size(), "industries");
+    requireSize(response.commodities(), 0, "commodities");
+    requireSize(response.conditions(), 0, "conditions");
+    requireSize(response.priceUpdates(), 0, "priceUpdates");
+    requireSize(response.events(), 0, "events");
+    requireSize(response.markets(), markets.size(), "markets");
+    List<IndustryProjectionV1> result = new ArrayList<IndustryProjectionV1>(industries.size());
+    for (StarsectorEconomyTypedWireV1.ObservationSourceProjectionV1.IndustryProjectionV1 source :
+        response.industries()) {
+      result.add(new IndustryProjectionV1(source.sourceHash(), source.evidence()));
+    }
+    return Collections.unmodifiableList(result);
+  }
+
   List<String> projectConditions(List<GameMarketConditionObservation> conditions) {
     Objects.requireNonNull(conditions, "conditions");
     List<SxbEconomyObservationAssemblyObservationConditionRequestV1T> encoded =

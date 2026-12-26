@@ -2,7 +2,7 @@
  * 职责：在主线程抓取原始经济观察，并把已提交公司快照交给 Rust ABI138 装配完整公司日观察。
  * 边界：只读取宿主经济 API 与 Rust 权威只读快照；不计算覆盖集合、目录模式、投影、分类或停产证据。
  * 失败语义：gameDay 非负、市场覆盖完整性和停产门控均由 Rust 校验；任何协议或领域失败向上抛出。
- * 最近修改：2026-12-23。
+ * 最近修改：2026-12-27。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -67,7 +67,7 @@ public final class StarsectorCompanyLifecycleObserver {
         authority.companyLifecycleAuthority().readDailyObservationContext();
     List<CompanyLifecycleStateV1> states = context.states();
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
-    StarsectorEconomyObserver.CaptureV1 capture = economyObserver.capture(sector);
+    StarsectorEconomyObserver.CaptureV1 capture = economyObserver.captureForCompanyDay(sector);
     return observationProjection.project(
         capture, states, companyCatalog, projectionPolicy, gameDay, ledger);
   }
