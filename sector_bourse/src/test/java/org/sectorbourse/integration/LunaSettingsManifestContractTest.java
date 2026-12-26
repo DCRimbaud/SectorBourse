@@ -48,6 +48,7 @@ class LunaSettingsManifestContractTest {
                 "sxb_developerMode",
                 "sxb_directionColorConvention",
                 "sxb_initialWorkspace",
+                "sxb_localRepair",
                 "sxb_marginLongEnabled",
                 "sxb_maximumLeverage",
                 "sxb_marketDatasetRecordingEnabled",
@@ -72,7 +73,10 @@ class LunaSettingsManifestContractTest {
     assertTrue(identifiers.contains("sxb_marginLongEnabled"));
     assertTrue(identifiers.contains("sxb_shortSellingEnabled"));
     assertTrue(identifiers.contains("sxb_developerMode"));
+    assertTrue(identifiers.contains("sxb_localRepair"));
     assertTrue(identifiers.contains("sxb_marketDatasetRecordingEnabled"));
+    assertTrue(registrar.contains("!!! May cause problems; not recommended."));
+    assertTrue(registrar.contains("!!! 可能有问题，不建议开启。"));
     assertTrue(registrar.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
     assertTrue(registrar.contains("Record training datasets"));
     assertTrue(registrar.contains("记录训练数据"));

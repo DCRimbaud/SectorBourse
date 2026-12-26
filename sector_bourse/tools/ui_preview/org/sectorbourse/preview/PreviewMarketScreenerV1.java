@@ -183,7 +183,7 @@ final class PreviewMarketScreenerV1 {
           .pager(
               new MarketScreenerContentV1.PagerV1(
                   "页 1/" + pageCount, "<", ">", false, true, () -> noOp(), () -> noOp()))
-          .footnote("选择公司只更新右侧详情；进入交易后才会打开下单票据。");
+          .footnote("");
     }
     return builder.build();
   }

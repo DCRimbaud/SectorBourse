@@ -345,7 +345,7 @@ final class PreviewPriceChartV1 {
         .leftToolbarCaption("K线周期")
         .rightToolbarCaption("指标 / 显示范围")
         .helpText("日K  |  Ctrl+滚轮 双轴 · Shift+滚轮 X轴 · 滚轮 Y轴 · 拖动")
-        .flatHistoryMessage("当前只有单一或平坦的已提交样本；K 线保持中性显示。")
+        .flatHistoryMessage("当前价格区间较窄，K 线保持中性。")
         .initialViewport(PriceChartViewportV1.initial(candles.size()))
         .build();
   }

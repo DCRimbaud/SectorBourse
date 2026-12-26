@@ -3758,6 +3758,37 @@ class GameEntryContractTest {
   }
 
   @Test
+  void localRepairSwitchGuardsRefitModuleStatusSlotsAndDefaultsOff() throws IOException {
+    String plugin =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "SectorBourseModPlugin.java");
+    String registrar =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "LunaSettingsRegistrar.java");
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "LunaSettingsBridge.java");
+    String script =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "StarsectorRefitStatusCompatibilityScript.java");
+
+    assertTrue(plugin.contains("ensureRefitStatusCompatibilityScript()"));
+    assertTrue(plugin.contains("StarsectorRefitStatusCompatibilityScript"));
+    assertTrue(registrar.contains("\"sxb_localRepair\""));
+    assertTrue(registrar.contains("!!! 可能有问题，不建议开启。"));
+    assertTrue(bridge.contains("LunaSettings.getBoolean(MOD_ID, \"sxb_localRepair\")"));
+    assertFalse(bridge.contains("sxb_developerMode &&"));
+    assertTrue(script.contains("runWhilePaused()"));
+    assertTrue(script.contains("CoreUITabId.REFIT"));
+    assertTrue(script.contains("getNumStatuses()"));
+    assertTrue(script.contains("updateNumStatusesFromMember()"));
+  }
+
+  @Test
   void monthlyDividendsUseNativeReportAndNeverDoublePostTheLedger() throws IOException {
     String plugin =
         read(

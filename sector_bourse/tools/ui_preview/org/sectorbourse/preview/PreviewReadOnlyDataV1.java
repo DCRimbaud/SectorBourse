@@ -445,12 +445,12 @@ final class PreviewReadOnlyDataV1 {
         text(
             ReadOnlyDataContentV1.TextRoleV1.SECTION,
             ReadOnlyDataContentV1.ToneV1.WARNING,
-            "实时数据暂不可读 / 已禁用交易"));
+            "数据暂不可用 / 已暂停交易"));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.MUTED,
-            "实时数据暂时不可读，交易已禁用；正在显示最后一次已提交视图。"));
+            "实时数据暂不可用，交易已暂停。"));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,

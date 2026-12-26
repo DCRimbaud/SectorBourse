@@ -19,9 +19,9 @@ public final class TradingWorkstationHeaderLayoutV1 {
   /** 槽位内容避让圆角的内缩量。 */
   public static final float CONTENT_SIDE_INSET = 10f;
 
-  public static final float NAVIGATION_WIDTH_RATIO = 0.52f;
+  public static final float NAVIGATION_WIDTH_RATIO = 0.62f;
   public static final float NAVIGATION_MIN_WIDTH = 590f;
-  public static final float NAVIGATION_MAX_WIDTH = 900f;
+  public static final float NAVIGATION_MAX_WIDTH = 1180f;
   public static final float TIME_WIDTH = 132f;
   public static final float CLOSE_WIDTH = 108f;
   public static final float MIN_ACCOUNT_WIDTH = 280f;
@@ -70,8 +70,12 @@ public final class TradingWorkstationHeaderLayoutV1 {
     float segmentY = Math.max(VERTICAL_INSET, (height - segmentHeight) * 0.5f);
     float timeWidth = TIME_WIDTH;
     float closeWidth = CLOSE_WIDTH;
+    float nonNavigationMinimumWidth =
+        HORIZONTAL_MARGIN * 2f + TIME_WIDTH + CLOSE_WIDTH + SEGMENT_GAP * 3f + MIN_ACCOUNT_WIDTH;
     float navigationWidth =
-        clamp(width * NAVIGATION_WIDTH_RATIO, NAVIGATION_MIN_WIDTH, NAVIGATION_MAX_WIDTH);
+        Math.min(
+            clamp(width * NAVIGATION_WIDTH_RATIO, NAVIGATION_MIN_WIDTH, NAVIGATION_MAX_WIDTH),
+            Math.max(0f, width - nonNavigationMinimumWidth));
 
     float navigationX = HORIZONTAL_MARGIN;
     float timeX = navigationX + navigationWidth + SEGMENT_GAP;

@@ -5,7 +5,7 @@
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.ui.readonly.banner": {
-      "text": "实时战役交易终端。订单会经过校验、预占并由交易服务确认后提交。",
+      "text": "实时交易终端。",
       "maxLength": 140
     },
     "sxb.ui.readonly.open": {
@@ -17,11 +17,11 @@
       "maxLength": 80
     },
     "sxb.ui.runtime.stale": {
-      "text": "实时数据暂时不可读，交易已禁用；正在显示最后一次已提交视图。",
+      "text": "实时数据暂不可用，交易已暂停。",
       "maxLength": 160
     },
     "sxb.ui.runtime.stale_short": {
-      "text": "实时数据暂不可读 / 已禁用交易",
+      "text": "数据暂不可用 / 已暂停交易",
       "maxLength": 48
     },
     "sxb.ui.runtime.section": {
@@ -41,7 +41,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "现金余额",
+      "text": "现金",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -77,7 +77,7 @@
       "maxLength": 32
     },
     "sxb.ui.dividend.auto.tooltip": {
-      "text": "每月按已提交持仓与收盘价的 0.10％ 自动计入原版月度报告。",
+      "text": "每月按持仓自动发放。",
       "maxLength": 128
     },
     "sxb.ui.dividend.auto.security": {
@@ -85,7 +85,7 @@
       "maxLength": 32
     },
     "sxb.ui.dividend.auto.note": {
-      "text": "每月按已提交持仓与收盘价的 0.10％ 自动计入原版月度报告。",
+      "text": "每月自动发放，月末结算。",
       "maxLength": 128
     },
     "sxb.ui.dividend.empty.no_runtime": {
@@ -217,7 +217,7 @@
       "maxLength": 64
     },
     "sxb.ui.dividend.payment_committed": {
-      "text": "分红支付已提交。",
+      "text": "分红已发放。",
       "maxLength": 48
     },
     "sxb.ui.dividend.payment_replayed": {
@@ -617,7 +617,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.account_after": {
-      "text": "当前已提交自由现金",
+      "text": "可用现金",
       "maxLength": 32
     },
     "sxb.ui.order.preview_active": {
@@ -625,7 +625,7 @@
       "maxLength": 72
     },
     "sxb.ui.order.preview_stale": {
-      "text": "已提交市场状态变化，订单预览已失效。",
+      "text": "行情已变化，请重新预览。",
       "maxLength": 88
     },
     "sxb.ui.order.preview_cancelled": {
@@ -837,7 +837,7 @@
       "maxLength": 72
     },
     "sxb.ui.exit_plan.unavailable": {
-      "text": "当前没有可验证的持仓或已提交行情。",
+      "text": "当前没有可用持仓或行情。",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.invalid_price": {
@@ -961,7 +961,7 @@
       "maxLength": 16
     },
     "sxb.ui.ticket.auto_batch_summary": {
-      "text": "整笔目标交给系统逐日执行；每日最多使用真实流动性百分之十，余额跨日保留",
+      "text": "逐日执行，每日使用不超过 10% 流动性，余额自动跨日。",
       "maxLength": 128
     },
     "sxb.ui.ticket.cash_before_submit": {
@@ -1025,7 +1025,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.no_market": {
-      "text": "当前没有已提交市场。",
+      "text": "当前没有可交易市场。",
       "maxLength": 64
     },
     "sxb.ui.order.initial_margin": {
@@ -1129,7 +1129,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.selection_hint": {
-      "text": "选择公司只更新右侧详情；进入交易后才会打开下单票据。",
+      "text": "选择公司后在右侧查看详情。",
       "maxLength": 160
     },
     "sxb.ui.market.column.company": {
@@ -1181,7 +1181,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.observation_day": {
-      "text": "观察日",
+      "text": "数据日期",
       "maxLength": 24
     },
     "sxb.ui.sector.unclassified": {
@@ -1221,7 +1221,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.movers.unavailable": {
-      "text": "当前周期没有足够的已提交历史，暂不生成涨跌榜。",
+      "text": "所选周期暂无足够历史数据。",
       "maxLength": 80
     },
     "sxb.ui.market.period.week": {
@@ -1632,8 +1632,12 @@
       "text": "研究标的",
       "maxLength": 24
     },
+    "sxb.ui.company.economy_overview": {
+      "text": "经济概览",
+      "maxLength": 24
+    },
     "sxb.ui.company.economy_unavailable": {
-      "text": "当前无法读取战役公司证据。",
+      "text": "经营数据暂不可用。",
       "maxLength": 64
     },
     "sxb.ui.company.classified_industries": {
@@ -1653,7 +1657,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.lifecycle_status": {
-      "text": "生命周期",
+      "text": "上市状态",
       "maxLength": 24
     },
     "sxb.ui.company.listed": {
@@ -1665,7 +1669,7 @@
       "maxLength": 20
     },
     "sxb.ui.company.observation_windows": {
-      "text": "有效观察期",
+      "text": "统计周期",
       "maxLength": 32
     },
     "sxb.ui.company.coverage": {
@@ -1689,7 +1693,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.position_unavailable": {
-      "text": "无法读取已提交持仓数量。",
+      "text": "当前没有持仓。",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_blocked_orders": {
@@ -1817,7 +1821,7 @@
       "maxLength": 32
     },
     "sxb.ui.chart.price_history": {
-      "text": "已提交价格历史",
+      "text": "价格历史",
       "maxLength": 32
     },
     "sxb.ui.clock.unavailable": {
@@ -1833,11 +1837,11 @@
       "maxLength": 8
     },
     "sxb.ui.chart.collecting": {
-      "text": "正在收集已提交价格点。",
+      "text": "正在等待更多价格数据。",
       "maxLength": 48
     },
     "sxb.ui.chart.flat_history": {
-      "text": "当前只有单一或平坦的已提交样本；K 线保持中性显示。",
+      "text": "当前价格区间较窄，K 线保持中性。",
       "maxLength": 96
     },
     "sxb.ui.chart.unavailable": {
@@ -1845,7 +1849,7 @@
       "maxLength": 48
     },
     "sxb.ui.chart.first_mark": {
-      "text": "已有首个已提交价格，下一市场时点起将扩展为 K 线。",
+      "text": "已有首日价格，下一交易日起生成 K 线。",
       "maxLength": 88
     },
     "sxb.ui.chart.range": {
@@ -1881,7 +1885,7 @@
       "maxLength": 24
     },
     "sxb.ui.state.loading": {
-      "text": "正在读取已提交快照",
+      "text": "正在读取行情...",
       "maxLength": 48
     },
     "sxb.ui.state.read_only": {
@@ -1889,15 +1893,15 @@
       "maxLength": 40
     },
     "sxb.ui.state.recovery": {
-      "text": "恢复模式，继续显示最后一次已提交的值。",
+      "text": "显示最近一次可用数据。",
       "maxLength": 120
     },
     "sxb.ui.state.error": {
-      "text": "已提交视图当前不可用",
+      "text": "行情暂不可用",
       "maxLength": 64
     },
     "sxb.ui.state.inconsistent_snapshot": {
-      "text": "快照组件未共享同一已提交身份",
+      "text": "数据状态不一致。",
       "maxLength": 80
     },
     "sxb.ui.state.empty.overview": {
@@ -1909,7 +1913,7 @@
       "maxLength": 72
     },
     "sxb.ui.state.empty.instrument": {
-      "text": "请选择品种以查看已提交报价",
+      "text": "请选择品种查看行情",
       "maxLength": 80
     },
     "sxb.ui.state.empty.orders": {
@@ -1969,7 +1973,7 @@
       "maxLength": 20
     },
     "sxb.ui.command.refresh.accessibility": {
-      "text": "重新读取已提交快照",
+      "text": "重新读取数据",
       "maxLength": 48
     },
     "sxb.ui.command.export_diagnostics": {
@@ -1989,7 +1993,7 @@
       "maxLength": 72
     },
     "sxb.ui.command.disabled.stale_snapshot": {
-      "text": "已提交快照已陈旧",
+      "text": "数据已过期，请刷新",
       "maxLength": 56
     },
     "sxb.ui.command.disabled.save_unknown": {
@@ -2001,7 +2005,7 @@
       "maxLength": 48
     },
     "sxb.ui.command.disabled.loading": {
-      "text": "请等待已提交快照读取完成",
+      "text": "数据加载中",
       "maxLength": 64
     },
     "sxb.ui.command.disabled.audit": {
@@ -2017,7 +2021,7 @@
       "maxLength": 20
     },
     "sxb.ui.status.committed_tick": {
-      "text": "已提交时刻",
+      "text": "更新时间",
       "maxLength": 24
     },
     "sxb.ui.status.data": {
@@ -2025,7 +2029,7 @@
       "maxLength": 16
     },
     "sxb.ui.status.data_committed": {
-      "text": "已提交",
+      "text": "正常",
       "maxLength": 20
     },
     "sxb.ui.status.data_stale": {
@@ -2573,7 +2577,7 @@
       "maxLength": 12
     },
     "sxb.ui.chart.sampled_ohlc": {
-      "text": "K线由已提交的清洁标记采样聚合。",
+      "text": "日线按每日价格生成。",
       "maxLength": 72
     },
     "sxb.ui.input.invalid_quantity": {
@@ -2685,11 +2689,11 @@
       "maxLength": 16
     },
     "sxb.ui.account.activity.no_risk": {
-      "text": "当前没有已提交风险事件。",
+      "text": "暂无风险事件。",
       "maxLength": 48
     },
     "sxb.ui.account.activity.no_ledger": {
-      "text": "当前没有已提交账户流水。",
+      "text": "暂无账户流水。",
       "maxLength": 48
     },
     "sxb.ui.account.ledger.cash": {
@@ -2853,7 +2857,7 @@
       "maxLength": 8
     },
     "sxb.ui.chart.activity.model": {
-      "text": "模型活动量",
+      "text": "参考成交量",
       "maxLength": 24
     },
     "sxb.ui.chart.activity.unavailable": {
@@ -3041,7 +3045,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.supply_unavailable": {
-      "text": "当前市场观察暂不可用。",
+      "text": "市场数据暂不可用。",
       "maxLength": 96
     },
     "sxb.ui.company.supply_none": {
@@ -3049,7 +3053,7 @@
       "maxLength": 96
     },
     "sxb.ui.company.supply_catalog_unavailable": {
-      "text": "当前存档尚无真实运营市场，无法解析该行业的供给商品。",
+      "text": "当前存档没有相关运营市场。",
       "maxLength": 160
     },
     "sxb.ui.company.structure": {
@@ -3105,7 +3109,7 @@
       "maxLength": 20
     },
     "sxb.ui.company.catalog_unavailable": {
-      "text": "该公司已在目录中登记，但当前存档尚未形成上市标的。真实生命周期成立前，财务、股本、行情和资讯均不可用。",
+      "text": "该公司尚未上市。",
       "maxLength": 220
     },
     "sxb.ui.company.catalog_trade_unavailable": {
@@ -3253,11 +3257,11 @@
       "maxLength": 16
     },
     "sxb.ui.company.section_unavailable": {
-      "text": "该页签暂无可验证的数据。",
+      "text": "暂无数据。",
       "maxLength": 80
     },
     "sxb.ui.company.ownership_unavailable": {
-      "text": "总股本来自存档冻结的发行参数；自由流通与股东名册尚未建模。",
+      "text": "当前存档未提供流通股本与股东名册。",
       "maxLength": 160
     },
     "sxb.ui.company.asset_proxy": {
@@ -3301,7 +3305,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.player_holding_coverage": {
-      "text": "当前账户已提交持仓",
+      "text": "当前持仓",
       "maxLength": 48
     },
     "sxb.ui.company.holding_ratio": {
@@ -3321,7 +3325,7 @@
       "maxLength": 48
     },
     "sxb.ui.company.estimated_monthly_dividend_unavailable": {
-      "text": "当前持仓投影不可用",
+      "text": "预计月分红暂不可用",
       "maxLength": 48
     },
     "sxb.ui.company.month": {
@@ -3329,7 +3333,7 @@
       "maxLength": 8
     },
     "sxb.ui.company.ownership_model_note": {
-      "text": "持股来自当前账户已提交持仓。预计月分红按公司月经营收入 30%% 估算，并以持仓市值每月 0.25%% 封顶；实际以月末结算为准。",
+      "text": "预计月分红按公司经营收入计算，封顶为持仓市值的 0.25%%。",
       "maxLength": 220
     },
     "sxb.ui.company.financials_title": {
@@ -3445,7 +3449,7 @@
       "maxLength": 64
     },
     "sxb.ui.company.last_observation": {
-      "text": "最近观察",
+      "text": "最近更新",
       "maxLength": 24
     },
     "sxb.ui.company.blockers": {
@@ -3621,7 +3625,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.blocker.window": {
-      "text": "观察周期不足",
+      "text": "历史数据不足",
       "maxLength": 40
     },
     "sxb.ui.company.blocker.flow": {
@@ -3941,7 +3945,7 @@
       "maxLength": 16
     },
     "sxb.ui.settlement.status.applied": {
-      "text": "终止结算已提交",
+      "text": "终止结算已完成",
       "maxLength": 48
     },
     "sxb.ui.settlement.status.replayed": {
@@ -4045,7 +4049,7 @@
       "maxLength": 20
     },
     "sxb.ui.status.legacy_contract": {
-      "text": "旧档只读合约",
+      "text": "只读旧档",
       "maxLength": 24
     },
     "sxb.ui.ticket.insufficient_cash": {
@@ -4089,7 +4093,7 @@
       "maxLength": 20
     },
     "sxb.ui.workstation.live_data": {
-      "text": "实时已提交行情",
+      "text": "实时行情",
       "maxLength": 28
     },
     "sxb.ui.attribution.title": {
@@ -4321,7 +4325,7 @@
       "maxLength": 12
     },
     "sxb.ui.company.snapshot": {
-      "text": "公司快照",
+      "text": "公司资料",
       "maxLength": 16
     },
     "sxb.ui.workstation.paused": {
@@ -4593,15 +4597,15 @@
       "maxLength": 20
     },
     "sxb.ui.commodity.book_unavailable": {
-      "text": "当前没有已提交的商品持仓视图。",
+      "text": "暂无商品持仓。",
       "maxLength": 96
     },
     "sxb.ui.commodity.preview_stale": {
-      "text": "已提交商品状态发生变化，请重新复核操作。",
+      "text": "行情已变化，请重新预览。",
       "maxLength": 96
     },
     "sxb.ui.commodity.watchlist_unavailable": {
-      "text": "商品合约不属于股票自选列表。",
+      "text": "商品不在股票自选列表中。",
       "maxLength": 80
     },
     "sxb.ui.commodity.chart_real_quote": {
@@ -4697,7 +4701,7 @@
       "maxLength": 48
     },
     "sxb.ui.commodity.cash_settlement_note": {
-      "text": "这是现金结算合约，不交付实物商品。",
+      "text": "现金结算，不交割实物。",
       "maxLength": 112
     },
     "sxb.ui.commodity.select_required": {
@@ -4737,7 +4741,7 @@
       "maxLength": 72
     },
     "sxb.ui.commodity.confirmed": {
-      "text": "商品操作已提交。",
+      "text": "操作成功。",
       "maxLength": 72
     },
     "sxb.ui.commodity.confirm_failed": {
@@ -4793,7 +4797,7 @@
       "maxLength": 24
     },
     "sxb.ui.commodity.empty": {
-      "text": "当前没有已提交商品报价。",
+      "text": "暂无商品报价。",
       "maxLength": 96
     },
     "sxb.ui.commodity.list.title": {
@@ -4841,11 +4845,11 @@
       "maxLength": 64
     },
     "sxb.ui.commodity.selection_missing": {
-      "text": "已选商品不在当前已提交报价视图中。",
+      "text": "所选商品暂无报价。",
       "maxLength": 128
     },
     "sxb.ui.commodity.snapshot_title": {
-      "text": "商品合约状态",
+      "text": "商品状态",
       "maxLength": 48
     },
     "sxb.ui.commodity.source_mod": {
@@ -4869,7 +4873,7 @@
       "maxLength": 24
     },
     "sxb.ui.risk.timeline.empty": {
-      "text": "当前已提交快照没有风险、市场可用性或订单事件。",
+      "text": "暂无风险、停牌或订单事件。",
       "maxLength": 160
     },
     "sxb.ui.risk.timeline.risk_updated": {

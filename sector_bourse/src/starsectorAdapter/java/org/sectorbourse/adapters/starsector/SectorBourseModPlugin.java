@@ -142,6 +142,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     restoreRuntimeSession();
     ensureTerminalAbility();
     ensureMarketClockScript();
+    ensureRefitStatusCompatibilityScript();
     ensureBootstrapRetryScript();
   }
 
@@ -159,6 +160,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     restoreRuntimeSession();
     ensureTerminalAbility();
     ensureMarketClockScript();
+    ensureRefitStatusCompatibilityScript();
     ensureBootstrapRetryScript();
   }
 
@@ -174,6 +176,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     restoreRuntimeSession();
     ensureTerminalAbility();
     ensureMarketClockScript();
+    ensureRefitStatusCompatibilityScript();
     ensureBootstrapRetryScript();
   }
 
@@ -378,6 +381,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     session.campaignEventJournal = null;
     session.marketClockScript = null;
     session.bootstrapRetryScript = null;
+    session.refitStatusCompatibilityScript = null;
     detachSessionMonthlyListener(session);
     session.freshBootstrapDeferred = false;
     session.rustAuthorityRebindTerminal = false;
@@ -433,6 +437,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][SESSION] Bootstrap retry script detach failed.", failure);
+    }
+    try {
+      if (session.refitStatusCompatibilityScript != null) {
+        owner.removeTransientScript(session.refitStatusCompatibilityScript);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Refit status compatibility script detach failed.", failure);
     }
   }
 
@@ -2302,6 +2313,43 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       LOG.info("[SXB][CLOCK] Campaign market clock script registered.");
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][CLOCK] Campaign market clock script could not be registered.", failure);
+    }
+  }
+
+  /** 注册开发者装配槽兼容脚本；开关默认关闭，脚本本身随当前会话生命周期摘除。 */
+  static synchronized void ensureRefitStatusCompatibilityScript() {
+    SectorAPI sector = Global.getSector();
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (sector == null || session == null) {
+      return;
+    }
+    try {
+      List<EveryFrameScript> transientScripts = sector.getTransientScripts();
+      if (session.refitStatusCompatibilityScript != null
+          && transientScripts != null
+          && transientScripts.contains(session.refitStatusCompatibilityScript)) {
+        return;
+      }
+      if (transientScripts != null) {
+        for (EveryFrameScript script : new ArrayList<EveryFrameScript>(transientScripts)) {
+          if (script instanceof StarsectorRefitStatusCompatibilityScript) {
+            sector.removeTransientScript(script);
+          }
+        }
+      }
+      StarsectorRefitStatusCompatibilityScript compatibilityScript =
+          new StarsectorRefitStatusCompatibilityScript(
+              LunaSettingsBridge::isLocalRepairEnabled, () -> isCampaignSessionCurrent(session));
+      session.refitStatusCompatibilityScript = compatibilityScript;
+      sector.addTransientScript(compatibilityScript);
+      SectorBourseDiagnosticLog.developer(
+          LOG,
+          "SXB-DEV-REFIT-COMPAT",
+          "registered enabled=" + LunaSettingsBridge.isLocalRepairEnabled());
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "[SXB][REFIT-COMPAT] Developer refit compatibility script could not be registered.",
+          failure);
     }
   }
 }

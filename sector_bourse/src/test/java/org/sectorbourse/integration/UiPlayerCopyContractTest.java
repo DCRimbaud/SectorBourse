@@ -142,6 +142,7 @@ class UiPlayerCopyContractTest {
         "\"做空  SHORT\"",
         "\"RECALLED 0\"",
         "\"BUY-IN 0\"");
+    assertFalse(controls.contains("整笔目标交给系统逐日执行"));
 
     String workstation = read(PREVIEW_ROOT + "TradingWorkstationPreview.java");
     assertNoTokens(
@@ -158,6 +159,9 @@ class UiPlayerCopyContractTest {
         "\"LIQ\"",
         "\"COST\"",
         "\"逐 tick\"");
+    assertFalse(workstation.contains("数据已提交"));
+    assertFalse(workstation.contains("按当前市值模型估算"));
+    assertFalse(workstation.contains("尚未建模"));
   }
 
   @Test
@@ -275,6 +279,25 @@ class UiPlayerCopyContractTest {
             "developer term '" + token + "' leaked in zh-Hans " + key + ": " + text);
       }
     }
+  }
+
+  @Test
+  void ordinaryPagesHideDiagnosticDetailsAndLongModelNotes() throws IOException {
+    String layout = read(UI_ROOT + "TradingTerminalWorkstationLayoutV1.java");
+    String presenter = read(UI_ROOT + "TradingTerminalWorkstationPresenterV1.java");
+    String economy = methodBody(layout, "void renderSnapshot(");
+
+    assertFalse(economy.contains("classification_hash"));
+    assertFalse(economy.contains("detected_mods"));
+    assertFalse(economy.contains("failed_reads"));
+    assertFalse(economy.contains("sourceModIds()"));
+    assertFalse(economy.contains("classification()."));
+    assertFalse(presenter.contains("sxb.ui.company.operations_note"));
+    assertFalse(presenter.contains("sxb.ui.company.financials_note"));
+    assertFalse(presenter.contains("sxb.ui.company.signal_balance_note"));
+    assertFalse(presenter.contains("sxb.ui.company.news_pressure_note"));
+    assertFalse(presenter.contains("sxb.ui.market.selection_hint"));
+    assertTrue(presenter.contains("sxb.ui.company.ownership_model_note"));
   }
 
   private static void assertNoTokens(String source, String... tokens) {

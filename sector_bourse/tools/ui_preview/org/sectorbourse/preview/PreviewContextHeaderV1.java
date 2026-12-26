@@ -158,7 +158,7 @@ final class PreviewContextHeaderV1 {
                 + PreviewCatalogSampleV1.DEFAULT_FACTION
                 + "   行业 "
                 + PreviewCatalogSampleV1.DEFAULT_SECTOR
-                + "   生命周期 正常   有效观察期 12   覆盖市场 6",
+                + "   上市状态 正常   统计周期 12   覆盖市场 6",
             ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight("数据覆盖率 92.4%", ContextHeaderContentV1.ToneV1.INFO)
         .build();

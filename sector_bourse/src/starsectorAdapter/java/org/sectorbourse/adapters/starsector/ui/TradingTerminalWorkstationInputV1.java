@@ -1079,9 +1079,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     clearWorkstationNavigationView();
     workstationHeaderNavigation = null;
     sectorBreadthTickerSnapshot = null;
-    sectorBreadthTickerPages = Collections.emptyList();
-    sectorBreadthTickerPage = 0;
-    sectorBreadthTickerRotateNanos = 0L;
+    sectorBreadthTickerEntries = Collections.emptyList();
     lastWorkstationDataFingerprint = null;
     lastWorkstationDataSnapshot = null;
     lastWorkstationSnapshotPresent = false;

@@ -87,6 +87,20 @@ public final class LunaSettingsBridge {
     }
   }
 
+  /** 读取独立的开发者自用修复开关；缺失、异常或非 LunaLib 环境一律关闭。 */
+  public static boolean isLocalRepairEnabled() {
+    if (!isLunaEnabled()) {
+      return false;
+    }
+    try {
+      Boolean enabled = LunaSettings.getBoolean(MOD_ID, "sxb_localRepair");
+      return enabled != null && enabled.booleanValue();
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.debug("[SXB][SETTINGS] Local repair switch unavailable.");
+      return false;
+    }
+  }
+
   private static JSONObject loadUncached(String path) throws IOException, JSONException {
     JSONObject base = Global.getSettings().getMergedJSONForMod(path, MOD_ID);
     JSONObject merged = overlay(base, directSource());

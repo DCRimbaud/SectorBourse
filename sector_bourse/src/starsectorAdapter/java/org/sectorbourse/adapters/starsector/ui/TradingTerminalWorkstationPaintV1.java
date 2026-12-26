@@ -164,9 +164,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     workstationPosition = null;
     quotePanelState = null;
     sectorBreadthTickerSnapshot = null;
-    sectorBreadthTickerPages = Collections.emptyList();
-    sectorBreadthTickerPage = 0;
-    sectorBreadthTickerRotateNanos = 0L;
+    sectorBreadthTickerEntries = Collections.emptyList();
     chartReadoutLabel = null;
     chartAxisLabels = Collections.emptyList();
     chartPriceAxisLabels = Collections.emptyList();

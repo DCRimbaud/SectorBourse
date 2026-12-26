@@ -202,8 +202,7 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
     group.custom = GROUP_CUSTOM;
     group.tooltipCreator =
         new TextTooltip(
-            localization.text(
-                "sxb.ui.dividend.auto.tooltip", "Auto-paid through the game's monthly report."));
+            localization.text("sxb.ui.dividend.auto.tooltip", "Paid automatically each month."));
     for (ChildPresentation childPresentation : children) {
       MonthlyReportDividendClaimV1.IncomeLineV1 line = childPresentation.line;
       FDNode child = report.getNode(group, line.instrumentId());

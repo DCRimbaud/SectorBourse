@@ -41,6 +41,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingOverlayPanelV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
@@ -333,14 +334,10 @@ abstract class TradingTerminalWorkstationStateV1
 
   float tradingInspectorWidth;
 
-  /** 顶部行业宽度轮播；完整行业集合分页显示，不在布局阶段截成固定四项。 */
+  /** 顶部行业宽度行情；完整行业集合以表格整体显示，不轮播或静默截断。 */
   CommittedSnapshotV1 sectorBreadthTickerSnapshot;
 
-  List<String> sectorBreadthTickerPages = Collections.emptyList();
-
-  int sectorBreadthTickerPage;
-
-  long sectorBreadthTickerRotateNanos;
+  List<SectorBreadthTableViewV1.EntryV1> sectorBreadthTickerEntries = Collections.emptyList();
 
   /** 防止 processInput 与 advance 对同一次关闭重复调用。 */
   boolean workstationClosing;

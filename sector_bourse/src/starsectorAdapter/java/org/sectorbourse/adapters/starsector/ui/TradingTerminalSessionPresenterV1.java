@@ -47,6 +47,7 @@ import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentatio
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CatalogMetadataV1;
@@ -139,6 +140,23 @@ import sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T;
 import sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T;
 
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
+  private static final String[] STANDARD_SECTOR_IDS = {
+    "agriculture",
+    "aquaculture",
+    "mining",
+    "refining",
+    "energy_processing",
+    "heavy_industry",
+    "consumer_goods",
+    "commercial_services",
+    "logistics",
+    "defense",
+    "population",
+    "planetary_infrastructure",
+    "life_sciences",
+    "research_services"
+  };
+
   private final Map<String, String> displayPercentTextCache =
       new LinkedHashMap<String, String>(64, 0.75f, true) {
         @Override
@@ -950,12 +968,54 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return Collections.singletonList(TradingNavigationViewV1.joinStatusItems(items));
   }
 
+  /** 顶部行业表格项；每项包含玩家可读名称、涨跌文本和方向语义色。 */
+  List<SectorBreadthTableViewV1.EntryV1> sectorBreadthTickerEntries(CommittedSnapshotV1 snapshot) {
+    List<SectorBreadthAccumulator> rows = sectorBreadthRows(snapshot);
+    Map<String, SectorBreadthAccumulator> remaining =
+        new LinkedHashMap<String, SectorBreadthAccumulator>();
+    for (SectorBreadthAccumulator row : rows) {
+      remaining.put(row.name, row);
+    }
+    List<SectorBreadthTableViewV1.EntryV1> entries =
+        new ArrayList<SectorBreadthTableViewV1.EntryV1>(STANDARD_SECTOR_IDS.length + rows.size());
+    for (String sectorId : STANDARD_SECTOR_IDS) {
+      String displayName = sectorDisplayName(sectorId);
+      SectorBreadthAccumulator row = remaining.remove(displayName);
+      entries.add(
+          new SectorBreadthTableViewV1.EntryV1(
+              displayName,
+              row == null ? "--" : sectorBreadthValue(row),
+              row == null ? SectorBreadthTableViewV1.ToneV1.MUTED : sectorBreadthTone(row)));
+    }
+    for (SectorBreadthAccumulator row : remaining.values()) {
+      entries.add(
+          new SectorBreadthTableViewV1.EntryV1(
+              row.name, sectorBreadthValue(row), sectorBreadthTone(row)));
+    }
+    return Collections.unmodifiableList(entries);
+  }
+
   static String sectorBreadthItem(SectorBreadthAccumulator sector) {
-    return sector.name
-        + " "
-        + (sector.hasChange()
-            ? String.format(Locale.ROOT, "%+.2f%%", sector.average() * 100d)
-            : "--");
+    return sector.name + " " + sectorBreadthValue(sector);
+  }
+
+  static String sectorBreadthValue(SectorBreadthAccumulator sector) {
+    return sector.hasChange()
+        ? String.format(Locale.ROOT, "%+.2f%%", sector.average() * 100d)
+        : "--";
+  }
+
+  static SectorBreadthTableViewV1.ToneV1 sectorBreadthTone(SectorBreadthAccumulator sector) {
+    if (!sector.hasChange()) {
+      return SectorBreadthTableViewV1.ToneV1.MUTED;
+    }
+    if (sector.average() > 0d) {
+      return SectorBreadthTableViewV1.ToneV1.POSITIVE;
+    }
+    if (sector.average() < 0d) {
+      return SectorBreadthTableViewV1.ToneV1.NEGATIVE;
+    }
+    return SectorBreadthTableViewV1.ToneV1.TEXT;
   }
 
   List<String> companyInstrumentIds(CommittedSnapshotV1 current) {
@@ -1369,7 +1429,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         return label("sxb.ui.asset.empty.positions", "当前没有持仓。");
       case STOCKS:
       default:
-        return label("sxb.ui.order.no_market", "当前没有已提交市场。");
+        return label("sxb.ui.order.no_market", "当前没有可交易市场。");
     }
   }
 
@@ -1710,14 +1770,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String workstationTradingLine() {
-    PersistenceStatusSummaryV1 persistence = safePersistenceStatus();
-    String data = label("sxb.ui.status.data", "DATA") + " " + workstationDataStateText();
     if (!displaySnapshot().isPresent()) {
-      return data
-          + "   |   "
-          + label("sxb.ui.status.save_state", "SAVE")
-          + " "
-          + persistenceStateText(persistence);
+      return workstationDataStateText();
     }
     CommittedSnapshotV1 current = displaySnapshot().get();
     StringBuilder line =
@@ -1731,12 +1785,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
           .append(' ')
           .append(marginRatioText(projected));
     }
-    line.append("   |   ")
+    return line.append("   |   ")
         .append(
             campaignTimePaused()
                 ? label("sxb.ui.workstation.paused", "Paused")
-                : label("sxb.ui.workstation.running", "Running"));
-    return line.append("   |   ").append(data).toString();
+                : label("sxb.ui.workstation.running", "Running"))
+        .toString();
   }
 
   String persistenceStateText(PersistenceStatusSummaryV1 status) {

@@ -68,7 +68,7 @@ final class PreviewSecondarySidePanelsV1 {
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
               TradingFormContentV1.ToneV1.INFO,
-              "生命周期 " + PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS));
+              "上市状态 " + PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS));
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
@@ -88,7 +88,7 @@ final class PreviewSecondarySidePanelsV1 {
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.TEXT,
-            "生命周期 正常   上市状态 已上市   覆盖市场 6"));
+            "上市状态 正常   已上市   覆盖市场 6"));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.BODY,

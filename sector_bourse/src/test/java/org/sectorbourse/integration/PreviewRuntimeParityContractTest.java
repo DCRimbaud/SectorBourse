@@ -168,13 +168,16 @@ class PreviewRuntimeParityContractTest {
         workstation,
         "保证金比例 184.2%",
         "详情  ",
-        "采矿 +0.70%",
-        "精炼 +0.20%",
-        "TradingNavigationViewV1.joinStatusItems(",
+        "SectorBreadthTableViewV1.EntryV1(",
+        "\"采矿\"",
+        "\"+0.70%\"",
+        "\"精炼\"",
+        "\"+0.20%\"",
         "206-03-05",
         "342.00M cr",
         "PreviewReadOnlyDataV1.accountContent()");
     assertFalse(workstation.contains("本周广度"));
+    assertFalse(workstation.contains("TradingNavigationViewV1.joinStatusItems("));
 
     assertContainsAll(
         "runtime/localization vocabulary",

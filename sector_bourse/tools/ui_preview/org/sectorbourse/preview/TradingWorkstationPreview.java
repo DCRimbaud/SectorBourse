@@ -23,6 +23,7 @@ import javax.imageio.ImageIO;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -837,7 +838,7 @@ public final class TradingWorkstationPreview {
             "3月 26日, 206",
             "12:21",
             "净资产 1.24M cr   现金余额 824.20K cr   冻结 12.45K cr",
-            "风险 健康   |   保证金比例 184.2%   |   运行中   |   数据已提交",
+            "风险 健康   |   保证金比例 184.2%   |   运行中",
             "关闭  [ESC]",
             () -> previewNoOp(),
             new TradingWorkstationHeaderViewV1.Navigation(
@@ -845,22 +846,35 @@ public final class TradingWorkstationPreview {
                 diagnostics,
                 inspector,
                 pause,
-                TradingNavigationViewV1.joinStatusItems(
-                    Arrays.asList(
-                        "农业 +0.06%",
-                        "水产 -0.12%",
-                        "采矿 +0.70%",
-                        "精炼 +0.20%",
-                        "能源加工 +0.31%",
-                        "重工业 -0.44%",
-                        "消费品 +0.18%",
-                        "商业服务 -0.05%",
-                        "物流 +0.22%",
-                        "防务 +1.40%",
-                        "人口 -0.08%",
-                        "行星基础设施 +0.11%",
-                        "生命科学 -0.27%",
-                        "科研服务 +0.35%"))));
+                Arrays.asList(
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "农业", "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "水产", "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "采矿", "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "精炼", "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "能源加工", "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "商业服务", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "物流", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "防务", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "人口", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "行星基础设施", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "生命科学", "--", SectorBreadthTableViewV1.ToneV1.MUTED),
+                    new SectorBreadthTableViewV1.EntryV1(
+                        "科研服务", "--", SectorBreadthTableViewV1.ToneV1.MUTED))));
     TradingWorkstationHeaderViewV1 view =
         new TradingWorkstationHeaderViewV1(
             Math.max(1, Math.round(header.width())),
@@ -1050,12 +1064,12 @@ public final class TradingWorkstationPreview {
             companyText(
                 CompanyResearchContentV1.TextRoleV1.BODY,
                 CompanyResearchContentV1.ToneV1.MUTED,
-                "当前存档尚无真实运营市场，无法解析该行业的供给商品。"));
+                "当前存档没有相关运营市场。"));
         blocks.add(
             companyText(
                 CompanyResearchContentV1.TextRoleV1.BODY,
                 CompanyResearchContentV1.ToneV1.MUTED,
-                "该公司已在目录中登记，但当前存档尚未形成上市标的。真实生命周期成立前，" + "财务、股本、行情和资讯均不可用。"));
+                "该公司尚未上市。"));
       }
       return new CompanyResearchContentV1(labels, COMPANY_RESEARCH_SECTION.index(), blocks, null);
     }
@@ -1187,18 +1201,13 @@ public final class TradingWorkstationPreview {
                 CompanyResearchContentV1.TextRoleV1.BODY,
                 CompanyResearchContentV1.ToneV1.INFO,
                 "阿斯克尼亚、深锚站、奥斯提亚港、风蚀中枢、晨星港、赫拉特站"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "按当前市值模型估算的公司规模，不是经审计的公司账目。"));
         break;
       case FINANCIALS:
         blocks.add(
             companyTable(
-                "公司财务 / 当前市值模型估算",
+                "公司财务",
                 previewColumns(
-                    new String[] {"指标", "数值", "数据覆盖"},
+                    new String[] {"指标", "数值", "说明"},
                     new float[] {0.34f, 0.28f, 0.38f},
                     new int[] {110, 90, 150},
                     new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
@@ -1208,18 +1217,18 @@ public final class TradingWorkstationPreview {
                     }),
                 previewRows(
                     new String[][] {
-                      {"当前市值", "13.68B cr", "当前价 × 冻结总股本"},
-                      {"公司资产（估算）", "8.21B cr", "按当前市值 60% 估算"},
-                      {"估值空间", "+10.2%", "基本面参考价 1,688.00 · 单日收敛 +0.51%"},
-                      {"月经营收入（估算）", "513.00M cr", "6/6 个来源 · 市值模型"},
-                      {"月经营维护（估算）", "342.00M cr", "6/6 个来源 · 按收入同尺度"},
-                      {"月经营结果（估算）", "+171.00M cr", "两项均完整"},
-                      {"剩余停产现金流损失", "9.77M cr (部分覆盖)", "1/2 个设施 · 市值模型"},
-                      {"1 日停产暴露", "162.86K cr (部分覆盖)", "1/2 个设施 · 市值模型"},
-                      {"60 日停产暴露", "9.77M cr (部分覆盖)", "1/2 个设施 · 市值模型"},
-                      {"120 日停产暴露", "19.54M cr (部分覆盖)", "1/2 个设施 · 市值模型"},
-                      {"永久损伤", "N/A", "1/2 个设施 · 市值模型"},
-                      {"重启成本", "N/A", "1/2 个设施 · 市值模型"}
+                      {"当前市值", "13.68B cr", "当前价 × 总股本"},
+                      {"公司资产", "8.21B cr", "市值 60%"},
+                      {"估值空间", "+10.2%", "参考价 1,688.00"},
+                      {"月经营收入", "513.00M cr", "6/6 项"},
+                      {"月经营维护", "342.00M cr", "6/6 项"},
+                      {"月经营结果", "+171.00M cr", "完整"},
+                      {"剩余停产现金流损失", "9.77M cr (部分覆盖)", "1/2 个设施"},
+                      {"1 日停产暴露", "162.86K cr (部分覆盖)", "1/2 个设施"},
+                      {"60 日停产暴露", "9.77M cr (部分覆盖)", "1/2 个设施"},
+                      {"120 日停产暴露", "19.54M cr (部分覆盖)", "1/2 个设施"},
+                      {"永久损伤", "N/A", "1/2 个设施"},
+                      {"重启成本", "N/A", "1/2 个设施"}
                     },
                     new CompanyResearchContentV1.ToneV1[] {
                       CompanyResearchContentV1.ToneV1.INFO,
@@ -1235,18 +1244,13 @@ public final class TradingWorkstationPreview {
                       CompanyResearchContentV1.ToneV1.NEGATIVE,
                       CompanyResearchContentV1.ToneV1.NEGATIVE
                     })));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "按当前市值模型估算：资产为 60%，月收入为 3.75%，保留原版收入/维护比例；非审计财报。"));
         break;
       case OWNERSHIP:
         blocks.add(
             companyTable(
                 "股本资料",
                 previewColumns(
-                    new String[] {"指标", "数值", "数据覆盖"},
+                    new String[] {"指标", "数值", "说明"},
                     new float[] {0.40f, 0.24f, 0.36f},
                     new int[] {130, 80, 140},
                     new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
@@ -1256,20 +1260,15 @@ public final class TradingWorkstationPreview {
                     }),
                 previewRows(
                     new String[][] {
-                      {"总股本", "10.00M 股", "开局冻结"},
-                      {"当前市值", "13.68B cr", "当前价 × 冻结总股本"},
-                      {"自由流通股本", "未建模", "暂无股东名册"}
+                      {"总股本", "10.00M 股", "总股本"},
+                      {"当前市值", "13.68B cr", "当前价 × 总股本"},
+                      {"自由流通股本", "暂无", "暂无股东名册"}
                     },
                     new CompanyResearchContentV1.ToneV1[] {
                       CompanyResearchContentV1.ToneV1.INFO,
                       CompanyResearchContentV1.ToneV1.TEXT,
                       CompanyResearchContentV1.ToneV1.MUTED
                     })));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "总股本来自存档冻结的发行参数；自由流通与股东名册尚未建模。"));
         blocks.add(
             companyText(
                 CompanyResearchContentV1.TextRoleV1.BODY,
