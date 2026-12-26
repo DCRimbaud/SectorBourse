@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.9.21-preview'
+version = '0.9.22-preview'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -1086,23 +1086,28 @@ tasks.register('runNativeProbe', JavaExec) {
 
 tasks.register('liveProtocolPerformanceProbe', JavaExec) {
   group = 'verification'
-  description = 'Runs the offline JVM/JNI typed frame allocation, latency, and handle lifecycle probe.'
-  onlyIf {
-    starsectorApiJarProperty.isPresent()
-        && providers.gradleProperty('sxbNativeLibrary').isPresent()
-  }
+  description = 'Runs the offline JVM/JNI typed frame, lifecycle, and cross-operation chain probe.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
   dependsOn tasks.named('nativeProbeClasses')
+  dependsOn tasks.named('rustRelease')
   classpath = sourceSets.nativeProbe.runtimeClasspath
   mainClass = 'org.sectorbourse.nativeprobe.LiveProtocolPerformanceProbeV1'
   systemProperty(
     'log4j.configuration',
     layout.projectDirectory.file('tools/native_probe/log4j.properties').asFile.toURI()
   )
-  args providers.gradleProperty('sxbNativeLibrary').orElse('').get()
+  args providers.gradleProperty('sxbNativeLibrary').orElse(
+    layout.projectDirectory.file('rust/target/release/sector_bourse_core.dll').asFile.absolutePath
+  ).get()
 }
 
 tasks.named('rustCheck') {
   dependsOn tasks.named('runNativeProbe')
+  dependsOn tasks.named('liveProtocolPerformanceProbe')
+}
+
+tasks.named('packageModReleases') {
+  dependsOn tasks.named('liveProtocolPerformanceProbe')
 }
 
 apply from: 'gradle/localization-validation.gradle'

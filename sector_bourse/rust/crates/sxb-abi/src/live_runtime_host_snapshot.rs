@@ -619,13 +619,14 @@ fn validate_side_domain_closure(
         ));
     }
     let product_bound = committed.product_catalog.is_some();
+    // 分红运行时独立于可选产品状态；只有产品报价与基金运行时要求产品目录/报价闭合。
     if committed.product_quotes.is_some() && !product_bound
-        || (committed.fund_runtime.is_some() || committed.dividend_runtime.is_some())
+        || committed.fund_runtime.is_some()
             && (!product_bound || committed.product_quotes.is_none())
     {
         return Err(snapshot_failure(
             observation,
-            "financial side domains do not close over product state",
+            "fund side domain does not close over product state",
         ));
     }
     Ok(())
