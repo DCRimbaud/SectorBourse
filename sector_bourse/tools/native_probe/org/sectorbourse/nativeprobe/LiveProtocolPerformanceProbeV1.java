@@ -1,5 +1,5 @@
 /*
- * 职责：在真实 JVM + Rust DLL JNI 路径上采集 typed 小帧分配、GC/堆、P50/P95/P99 和 live handle 生命周期证据。
+ * 职责：在真实 JVM + Rust DLL JNI 路径上采集 typed 小帧分配、GC/堆、P50/P95/P99、live handle 生命周期与跨操作连续链证据。
  * 边界：离线 JVM/JNI 探针，不启动游戏、不证明游戏实机帧时或宿主回调时序。
  * 失败语义：握手、typed 响应、失败绑定、回调清理、恢复、关闭或活动 handle 计数异常均以非零退出。
  */
@@ -61,6 +61,7 @@ public final class LiveProtocolPerformanceProbeV1 {
     }
     PerformanceEvidence performance = measureStatelessTypedFrames();
     LifecycleEvidence lifecycle = verifyLifecycle();
+    TypedChainEvidence chain = verifyStatefulTypedChain();
     long finalHandles = SectorBourseNativeBridge.activeLiveHandleCount();
     if (finalHandles != baselineHandles) {
       throw new IllegalStateException(
@@ -96,6 +97,9 @@ public final class LiveProtocolPerformanceProbeV1 {
             + " callbackCleanup=PASS"
             + " restore=PASS"
             + " close=PASS"
+            + " typedChain=PASS"
+            + " typedChainSequence="
+            + chain.sequenceAfterDividend
             + " lifecycleCycles="
             + LIFECYCLE_CYCLES
             + " activeHandlesBefore="
@@ -202,6 +206,12 @@ public final class LiveProtocolPerformanceProbeV1 {
     try {
       client.readRisk("acct-player", "stock-risk-retail-2x-v1", 99L);
     } catch (LiveRuntimeClientException expected) {
+      if (!"SXB-LIVE-HANDLE-SEQUENCE".equals(expected.diagnosticCode())) {
+        throw new IllegalStateException(
+            "sequence rejection was not surfaced from the Rust error contract: "
+                + expected.diagnosticCode(),
+            expected);
+      }
       sequenceRejected = true;
     }
     if (!sequenceRejected || !initialStateHash.equals(client.observation().stateHash())) {
@@ -289,6 +299,37 @@ public final class LiveProtocolPerformanceProbeV1 {
       }
     }
     return new LifecycleEvidence(handleId);
+  }
+
+  private static TypedChainEvidence verifyStatefulTypedChain() {
+    long baseline = SectorBourseNativeBridge.activeLiveHandleCount();
+    LiveRuntimeDomainAdapterV1 client =
+        LiveRuntimeDomainAdapterV1.bootstrapHostRuntimeClient(bootstrapRequest(), 0L);
+    requireHandleCount(baseline + 1L);
+    try {
+      LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 before =
+          client.readHostRuntimeSnapshot("acct-player", "stock-risk-retail-2x-v1");
+      if (!before.observation().equals(client.observation())) {
+        throw new IllegalStateException("initial host snapshot observation drifted");
+      }
+      long beforeSequence = client.observation().sequence();
+      LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 dividend =
+          client.initializeDividendRuntime("runtime-offline-jni-probe-dividend-v1", 1L);
+      if (client.observation().sequence() != beforeSequence + 1L
+          || dividend.observation().sequence() != beforeSequence + 1L) {
+        throw new IllegalStateException("dividend initialization did not advance one sequence");
+      }
+      LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 after =
+          client.readHostRuntimeSnapshot("acct-player", "stock-risk-retail-2x-v1");
+      if (!after.observation().equals(client.observation())
+          || after.observation().sequence() != beforeSequence + 1L) {
+        throw new IllegalStateException("post-dividend host snapshot observation drifted");
+      }
+      return new TypedChainEvidence(after.observation().sequence());
+    } finally {
+      client.close();
+      requireHandleCount(baseline);
+    }
   }
 
   private static void requireHandleCount(long expected) {
@@ -494,6 +535,14 @@ public final class LiveProtocolPerformanceProbeV1 {
 
     LifecycleEvidence(long firstHandleId) {
       this.firstHandleId = firstHandleId;
+    }
+  }
+
+  private static final class TypedChainEvidence {
+    final long sequenceAfterDividend;
+
+    TypedChainEvidence(long sequenceAfterDividend) {
+      this.sequenceAfterDividend = sequenceAfterDividend;
     }
   }
 }
