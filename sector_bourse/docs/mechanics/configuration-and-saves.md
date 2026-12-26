@@ -57,8 +57,9 @@ fallback 价格 `1,000` 信用点，每手 `100` 股。
 - `company.includePlayerOwned`、`includeNonFunctional`、`includeBuilding`、`includeUpgrading`
   控制哪些玩家/公司类型进入候选目录。
 - 更名只影响显示名，不改变稳定公司身份、持仓归属或历史。
-- 第三方 Mod 可在自身根目录提供 `data/config/sector_bourse/company_catalog.d/*.csv`，本模组在
-  `company_catalog.d/` 内置兼容命名并在外部文件缺失时回退；未启用 Mod 的目录不参与合并。
+- 本模组随包发布的 `company_catalog.d/*.csv` 由固定清单读取并在外部文件缺失时回退；第三方 Mod
+  可在自身根目录提供 `data/config/sector_bourse/company_catalog.d/<ModId>.csv`，也兼容 Mod ID
+  小写以及空格转 `-`/`_` 的确定性文件名。运行时不枚举目录，未启用 Mod 的文件不参与合并。
 - 分片行内 `SourceModId` 是决定公司身份与可移植编号的规范值，不随启用 Mod ID 的大小写、空格或标点
   改写。加载先精确匹配，精确无命中时才按 NFKC、小写并仅保留 Unicode 字母数字的 key 唯一匹配；
   启用 Mod ID 或候选规范来源出现歧义时记录警告并跳过，不执行编辑距离猜测。

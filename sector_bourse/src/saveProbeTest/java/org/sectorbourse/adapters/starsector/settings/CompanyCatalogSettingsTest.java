@@ -1,6 +1,6 @@
 /*
  * 测试职责：验证公司目录按启用 Mod 合并、规范化唯一匹配、外部优先与内置回退、恶意文件跳过、缓存与显示名覆盖。
- * 边界：使用包内注入的 CatalogSource，不启动游戏、不访问真实 Mod 文件或 DLL。
+ * 边界：使用包内注入的 CatalogSource，不启动游戏或加载 DLL；仅核对仓库内随包分片清单与真实磁盘文件一致。
  */
 package org.sectorbourse.adapters.starsector.settings;
 
@@ -13,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -31,6 +35,57 @@ import org.sectorbourse.contracts.company.CompanyCatalogV1;
 class CompanyCatalogSettingsTest {
   private static final String BASE = "data/config/sector_bourse/company_catalog.csv";
   private static final String DIRECTORY = "data/config/sector_bourse/company_catalog.d/";
+
+  @Test
+  void productionCandidatesUseFixedBuiltinManifestAndDeterministicExternalNames() {
+    List<String> builtin = CompanyCatalogSettings.catalogCandidatesForMod("sector_bourse");
+    assertEquals(36, builtin.size());
+    assertTrue(builtin.contains(DIRECTORY + "ArcLightBureau.csv"));
+    assertTrue(builtin.contains(DIRECTORY + "Mayasuran Navy.csv"));
+    assertTrue(builtin.contains(DIRECTORY + "sector_bourse.csv"));
+
+    assertEquals(
+        Arrays.asList(
+            DIRECTORY + "External Space Mod.csv",
+            DIRECTORY + "external space mod.csv",
+            DIRECTORY + "external-space-mod.csv",
+            DIRECTORY + "external_space_mod.csv"),
+        CompanyCatalogSettings.catalogCandidatesForMod("External Space Mod"));
+    assertTrue(CompanyCatalogSettings.catalogCandidatesForMod("../Evil").isEmpty());
+  }
+
+  @Test
+  void onlyHostResourceNotFoundFailureIsTreatedAsAbsentCandidate() {
+    assertTrue(
+        CompanyCatalogSettings.isMissingCatalogResource(
+            new RuntimeException(
+                "Error loading [data/config/sector_bourse/company_catalog.d/A.csv] "
+                    + "resource, not found in [/mods/a]")));
+    assertFalse(
+        CompanyCatalogSettings.isMissingCatalogResource(
+            new RuntimeException("malformed company catalog")));
+    assertFalse(CompanyCatalogSettings.isMissingCatalogResource(null));
+  }
+
+  @Test
+  void fixedBuiltinManifestMatchesEveryCheckedInCatalogFragment() throws Exception {
+    Path directory =
+        Paths.get("mod", "sector_bourse", "data", "config", "sector_bourse", "company_catalog.d");
+    List<String> onDisk = new ArrayList<String>();
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.csv")) {
+      for (Path entry : stream) {
+        onDisk.add(entry.getFileName().toString());
+      }
+    }
+    Collections.sort(onDisk);
+
+    List<String> declared = new ArrayList<String>();
+    for (String path : CompanyCatalogSettings.catalogCandidatesForMod("sector_bourse")) {
+      declared.add(path.substring(DIRECTORY.length()));
+    }
+    Collections.sort(declared);
+    assertEquals(onDisk, declared);
+  }
 
   @Test
   void loadsCoreAndOnlyEnabledThirdPartyWithBuiltinFallback() throws Exception {
@@ -420,7 +475,7 @@ class CompanyCatalogSettingsTest {
     }
 
     @Override
-    public List<String> listCatalogFiles(String modId) {
+    public List<String> catalogCandidatePaths(String modId) {
       List<String> paths = new ArrayList<String>();
       String prefix = modId + "|" + DIRECTORY;
       for (String fileKey : files.keySet()) {
@@ -448,6 +503,16 @@ class CompanyCatalogSettingsTest {
       JSONArray rows = files.get(key);
       if (rows == null) {
         throw new IOException("missing fake catalog: " + key);
+      }
+      return rows;
+    }
+
+    @Override
+    public JSONArray loadOptionalCsv(String relativePath, String modId) throws Exception {
+      String key = key(modId, relativePath);
+      JSONArray rows = files.get(key);
+      if (rows != null) {
+        loaded.add(key);
       }
       return rows;
     }

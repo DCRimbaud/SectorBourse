@@ -5,9 +5,8 @@
  */
 package org.sectorbourse.adapters.starsector.telemetry;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Optional;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCommonDiagnosticsDirectoryV1;
 
 /** Starsector common 数据集根目录的无状态薄路径适配器。 */
 public final class StarsectorCommonMarketDatasetDirectoryV1 {
@@ -31,10 +30,6 @@ public final class StarsectorCommonMarketDatasetDirectoryV1 {
 
   /** 由明确的 saves 路径构造 common 根，供离线测试注入。 */
   static String commonRootForSavesPath(String savesPath) {
-    if (savesPath == null || savesPath.trim().isEmpty()) {
-      throw new IllegalArgumentException("saves path must not be empty");
-    }
-    Path root = Paths.get(savesPath, "common").toAbsolutePath().normalize();
-    return root.toString();
+    return StarsectorCommonDiagnosticsDirectoryV1.resolveFromSavesPath(savesPath, "common");
   }
 }

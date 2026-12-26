@@ -1,11 +1,10 @@
 /*
  * 职责：描述一条生产 UI 字段或交互控件的来源、解析、ViewModel 消费、真实处理器和动作后置条件。
- * 边界：声明本身不读取业务状态；处理器名在构造时绑定到真实 Java 类型和方法，防止手写假字符串通过门禁。
- * 失败语义：缺失真实方法、空来源/消费者或交互动作缺少 committed 后置条件时立即拒绝。
+ * 边界：声明本身不读取业务状态；处理器只允许 paint 或 handleInput 两种宿主节点方法，运行期不执行反射。
+ * 失败语义：空处理器类型、空来源/消费者或交互动作缺少 committed 后置条件时立即拒绝。
  */
 package org.sectorbourse.ui;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,35 +19,26 @@ public final class UiDataChainBindingV1 {
   public static final class HandlerV1 {
     private final Class<?> owner;
     private final String methodName;
-    private final Class<?>[] parameterTypes;
     private final String canonicalName;
 
-    private HandlerV1(Class<?> owner, String methodName, Class<?>... parameterTypes) {
-      Objects.requireNonNull(owner, "owner");
+    private HandlerV1(Class<?> owner, String methodName) {
+      this.owner = Objects.requireNonNull(owner, "owner");
       this.methodName = requireNonEmpty(methodName, "handler method");
-      this.parameterTypes = parameterTypes == null ? new Class<?>[0] : parameterTypes.clone();
-      Class<?> foundOwner = null;
-      for (Class<?> current = owner; current != null; current = current.getSuperclass()) {
-        try {
-          Method method = current.getDeclaredMethod(this.methodName, this.parameterTypes);
-          if (method != null) {
-            foundOwner = current;
-            break;
-          }
-        } catch (NoSuchMethodException ignored) {
-          // 继续沿继承链解析真实绘制/命中入口。
-        }
-      }
-      if (foundOwner == null) {
+      if (!"paint".equals(this.methodName) && !"handleInput".equals(this.methodName)) {
         throw new IllegalArgumentException(
-            "unknown production UI handler: " + owner.getSimpleName() + "." + this.methodName);
+            "unsupported production UI handler method: " + this.methodName);
       }
-      this.owner = foundOwner;
-      canonicalName = foundOwner.getSimpleName() + "." + this.methodName;
+      canonicalName = this.owner.getSimpleName() + "." + this.methodName;
     }
 
-    public static HandlerV1 of(Class<?> owner, String methodName, Class<?>... parameterTypes) {
-      return new HandlerV1(owner, methodName, parameterTypes);
+    /** 绑定节点实际绘制入口；真实方法声明由离线生产清单门禁核对。 */
+    public static HandlerV1 paint(Class<?> owner) {
+      return new HandlerV1(owner, "paint");
+    }
+
+    /** 绑定节点实际命中入口；真实方法声明由离线生产清单门禁核对。 */
+    public static HandlerV1 handleInput(Class<?> owner) {
+      return new HandlerV1(owner, "handleInput");
     }
 
     public Class<?> owner() {

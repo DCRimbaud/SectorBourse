@@ -6,7 +6,6 @@
  */
 package org.sectorbourse.ui.localization;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -15,6 +14,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -195,13 +195,25 @@ public final class UiLocalizationLoader {
       throw new UiLocalizationException("missing localization resource: " + path);
     }
     try {
-      ByteArrayOutputStream output = new ByteArrayOutputStream();
       byte[] buffer = new byte[4096];
+      byte[] bytes = new byte[8192];
+      int length = 0;
       int read;
       while ((read = stream.read(buffer)) >= 0) {
-        output.write(buffer, 0, read);
+        if (read == 0) {
+          continue;
+        }
+        int required = length + read;
+        if (required > bytes.length) {
+          int grown = bytes.length <= Integer.MAX_VALUE / 2 ? bytes.length * 2 : required;
+          bytes = Arrays.copyOf(bytes, Math.max(required, grown));
+        }
+        System.arraycopy(buffer, 0, bytes, length, read);
+        length = required;
       }
-      byte[] bytes = output.toByteArray();
+      if (length != bytes.length) {
+        bytes = Arrays.copyOf(bytes, length);
+      }
       if (bytes.length >= 3
           && (bytes[0] & 0xff) == 0xef
           && (bytes[1] & 0xff) == 0xbb

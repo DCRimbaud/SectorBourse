@@ -5,9 +5,9 @@
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -94,33 +94,150 @@ final class TradingWorkstationDataChainHealthV1 {
       return;
     }
     String actionId = (String) optionData;
-    for (ActionPattern pattern : ACTION_PATTERNS) {
-      if (pattern.matches(actionId)) {
-        return;
-      }
+    if (isRegisteredAction(actionId)) {
+      return;
     }
     capture(diagnostics, INCIDENT_CODE, "UNREGISTERED_ACTION_ROUTE action=" + actionId);
   }
 
-  private static List<ActionPattern> actionPatterns() {
-    List<ActionPattern> patterns = new ArrayList<ActionPattern>();
-    for (Field field : TradingTerminalSessionStateV1.class.getDeclaredFields()) {
-      if (!Modifier.isStatic(field.getModifiers())
-          || field.getType() != String.class
-          || !field.getName().startsWith("OPTION_")) {
-        continue;
-      }
-      try {
-        field.setAccessible(true);
-        Object value = field.get(null);
-        if (value instanceof String && !((String) value).isEmpty()) {
-          patterns.add(new ActionPattern((String) value, field.getName().endsWith("_PREFIX")));
-        }
-      } catch (IllegalAccessException failure) {
-        throw new IllegalStateException("cannot read production action constant", failure);
+  static boolean isRegisteredAction(String actionId) {
+    if (actionId == null) {
+      return false;
+    }
+    for (ActionPattern pattern : ACTION_PATTERNS) {
+      if (pattern.matches(actionId)) {
+        return true;
       }
     }
-    return patterns;
+    return false;
+  }
+
+  private static List<ActionPattern> actionPatterns() {
+    return Collections.unmodifiableList(
+        Arrays.asList(
+            exact(TradingTerminalSessionStateV1.OPTION_REFRESH),
+            exact(TradingTerminalSessionStateV1.OPTION_CLOSE),
+            exact(TradingTerminalSessionStateV1.OPTION_BUY_ONE),
+            exact(TradingTerminalSessionStateV1.OPTION_BUY_TEN),
+            exact(TradingTerminalSessionStateV1.OPTION_SELL_ONE),
+            exact(TradingTerminalSessionStateV1.OPTION_SELL_TEN),
+            exact(TradingTerminalSessionStateV1.OPTION_LIMIT_BUY_ONE),
+            exact(TradingTerminalSessionStateV1.OPTION_LIMIT_SELL_ONE),
+            exact(TradingTerminalSessionStateV1.OPTION_STOP_SELL_ONE),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_MARKET_BUY),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_MARKET_SELL),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_LIMIT_BUY),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_LIMIT_SELL),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_STOP_SELL),
+            exact(TradingTerminalSessionStateV1.OPTION_DEPOSIT_ONE_THOUSAND),
+            exact(TradingTerminalSessionStateV1.OPTION_WITHDRAW_ONE_THOUSAND),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_DEPOSIT),
+            exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_WITHDRAW),
+            exact(TradingTerminalSessionStateV1.OPTION_INLINE_DEPOSIT),
+            exact(TradingTerminalSessionStateV1.OPTION_INLINE_WITHDRAW),
+            exact(TradingTerminalSessionStateV1.OPTION_TOGGLE_TIME_IN_FORCE),
+            exact(TradingTerminalSessionStateV1.OPTION_SELL_ALL_MARKET),
+            exact(TradingTerminalSessionStateV1.OPTION_SELL_ALL_LIMIT),
+            exact(TradingTerminalSessionStateV1.OPTION_STOP_ALL),
+            exact(TradingTerminalSessionStateV1.OPTION_SETTLE_TERMINATION),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_BUY),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_SELL),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_MARGIN_TOGGLE),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_SHORT),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_COVER),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_CYCLE_MODE),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_MODE_MARKET),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_MODE_LIMIT),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_MODE_STOP),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_TIF_DAY),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_TIF_GTC),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_AUTO_BATCH),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_CANCEL_AUTO_BATCH),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_FILL_QUANTITY),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_QUANTITY_EDIT),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_QUANTITY_MINUS),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_QUANTITY_PLUS),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_PRICE_EDIT),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_PRICE_LAST),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_PRICE_MINUS),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_PRICE_PLUS),
+            exact(TradingTerminalSessionStateV1.OPTION_TICKET_PREVIEW),
+            exact(TradingTerminalSessionStateV1.OPTION_TOGGLE_CAMPAIGN_PAUSE),
+            exact(TradingTerminalSessionStateV1.OPTION_POSITION_EXIT_PLAN),
+            prefix(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_MODE_PREFIX),
+            prefix(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_BASIS_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_PRICE_EDIT),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_PERCENT_EDIT),
+            prefix(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_DISTANCE_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_TIF_DAY),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_TIF_GTC),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_APPLY),
+            exact(TradingTerminalSessionStateV1.OPTION_EXIT_PLAN_CANCEL),
+            exact(TradingTerminalSessionStateV1.OPTION_POSITION_CLOSE),
+            prefix(TradingTerminalSessionStateV1.OPTION_POSITION_CLOSE_RATIO_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_LINE),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_CANDLE),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_RESET),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_FOLLOW),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_PERIOD_CYCLE),
+            prefix(TradingTerminalSessionStateV1.OPTION_CHART_PERIOD_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_INDICATOR_CYCLE),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_VOLUME),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_MACD),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_KDJ),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_MODE_CYCLE),
+            prefix(TradingTerminalSessionStateV1.OPTION_CHART_RANGE_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_RANGE_1M),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_RANGE_3M),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_RANGE_1Y),
+            exact(TradingTerminalSessionStateV1.OPTION_CHART_RANGE_ALL),
+            prefix(TradingTerminalSessionStateV1.OPTION_ASSET_FILTER_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_SORT_CHANGE),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_SORT_MARKET_CAP),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_GROUP_FACTION),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_PERIOD_CYCLE),
+            prefix(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_VIEW_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_PREVIOUS),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_NEXT),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_CLEAR_SECTOR),
+            prefix(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_SECTOR_PREFIX),
+            prefix(TradingTerminalSessionStateV1.OPTION_MARKET_SCREENER_SELECT_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_SEARCH_APPLY),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_FACTION_CYCLE),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_INDUSTRY_CYCLE),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_STATUS_CYCLE),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_CLEAR_FILTERS),
+            prefix(TradingTerminalSessionStateV1.OPTION_SELECT_CATALOG_COMPANY_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_ORDER_FILTER_CYCLE),
+            exact(TradingTerminalSessionStateV1.OPTION_ORDER_HISTORY_TOGGLE),
+            prefix(TradingTerminalSessionStateV1.OPTION_SELECT_ORDER_PREFIX),
+            prefix(TradingTerminalSessionStateV1.OPTION_ACCOUNT_ACTIVITY_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_ACCOUNT_ACTIVITY_PREVIOUS),
+            exact(TradingTerminalSessionStateV1.OPTION_ACCOUNT_ACTIVITY_NEXT),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_NEWS_PREVIOUS),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_NEWS_NEXT),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_PREVIOUS_PAGE),
+            exact(TradingTerminalSessionStateV1.OPTION_MARKET_NEXT_PAGE),
+            exact(TradingTerminalSessionStateV1.OPTION_WATCHLIST_TOGGLE),
+            prefix(TradingTerminalSessionStateV1.OPTION_CANCEL_PREFIX),
+            prefix(TradingTerminalSessionStateV1.OPTION_SELECT_MARKET_PREFIX),
+            prefix(TradingTerminalSessionStateV1.OPTION_WORKSPACE_PREFIX),
+            exact(TradingTerminalSessionStateV1.OPTION_WORKSPACE_BACK),
+            exact(TradingTerminalSessionStateV1.OPTION_TOGGLE_INSPECTOR),
+            exact(TradingTerminalSessionStateV1.OPTION_EXPORT_DIAGNOSTICS),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_MIGRATION_REVIEW),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_MIGRATION_CONFIRM),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_MIGRATION_REFRESH),
+            exact(TradingTerminalSessionStateV1.OPTION_COMPANY_MIGRATION_CLOSE),
+            prefix(TradingTerminalSessionStateV1.OPTION_TEST_PREFIX)));
+  }
+
+  private static ActionPattern exact(String value) {
+    return new ActionPattern(value, false);
+  }
+
+  private static ActionPattern prefix(String value) {
+    return new ActionPattern(value, true);
   }
 
   private static Map<String, UiDataChainInventoryV1.Entry> indexProduction() {
