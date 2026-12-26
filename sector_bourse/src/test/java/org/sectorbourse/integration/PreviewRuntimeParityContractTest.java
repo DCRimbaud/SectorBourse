@@ -178,6 +178,8 @@ class PreviewRuntimeParityContractTest {
         "PreviewReadOnlyDataV1.accountContent()");
     assertFalse(workstation.contains("本周广度"));
     assertFalse(workstation.contains("TradingNavigationViewV1.joinStatusItems("));
+    assertFalse(workstation.contains("\"商业服务\""));
+    assertFalse(workstation.contains("\"行星基础设施\""));
 
     assertContainsAll(
         "runtime/localization vocabulary",
