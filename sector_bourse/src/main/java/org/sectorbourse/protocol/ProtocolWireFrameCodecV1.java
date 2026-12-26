@@ -16,6 +16,7 @@ import java.util.List;
 import sxb.protocol.FrameDirection;
 import sxb.protocol.HandshakeV1;
 import sxb.protocol.HandshakeV1T;
+import sxb.protocol.LiveStatus;
 import sxb.protocol.MessageBody;
 import sxb.protocol.MessageBodyUnion;
 import sxb.protocol.MessageKind;
@@ -285,10 +286,27 @@ public final class ProtocolWireFrameCodecV1 {
         response.getHighResult() != null
             && response.getHighResult().getType() != 0
             && response.getHighResult().getValue() != null;
+    boolean isError = response.getStatus() == LiveStatus.ERROR;
+    boolean hasErrorContract = response.getErrorContract() != null;
+    boolean resultShapeValid =
+        isError ? !hasLow && !hasHigh && hasErrorContract : hasLow != hasHigh && !hasErrorContract;
     if (response.getSchemaVersion() != SCHEMA_VERSION
         || response.getOperation() != expectedOperation
-        || hasLow == hasHigh) {
-      throw new ProtocolWireException("response envelope identity or union is invalid");
+        || !resultShapeValid) {
+      throw new ProtocolWireException(
+          "response envelope identity or union is invalid (schema="
+              + response.getSchemaVersion()
+              + ", operation="
+              + response.getOperation()
+              + ", status="
+              + response.getStatus()
+              + ", low="
+              + hasLow
+              + ", high="
+              + hasHigh
+              + ", errorContract="
+              + hasErrorContract
+              + ")");
     }
     return response;
   }
