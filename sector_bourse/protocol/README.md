@@ -173,7 +173,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 ## 当前验证基线
 
 - `flatc 26.12.11`；101 个 wire binding 文件、841 个可达记录、159 个操作绑定。
-- 协议指纹：`83b29b88da9108252a7517d5fec7e9fdd060a6f0aea44966de0578ac480be933`。
+- 协议指纹：`e1e4e325a430efbbd33b1eab3d09eb7e7313548ec9751e64f2c4ebd0a824f4fe`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。
