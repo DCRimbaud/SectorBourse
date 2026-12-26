@@ -269,7 +269,7 @@ public final class StarsectorCampaignStartConfigurationProjectionV1 {
           source.getBootstrapSharesOutstandingUnits(),
           Price.ofRaw(source.getBootstrapFallbackPriceRaw()),
           source.getMultiInstrumentEnabled(),
-          Math.toIntExact(source.getMaximumInstrumentCount()),
+          source.getMaximumInstrumentCount(),
           policy,
           requireText(source.getValuationPolicyVersion(), "valuationPolicyVersion"),
           source.getMinimumMarketCapCredits(),

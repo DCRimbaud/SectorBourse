@@ -19,7 +19,7 @@ public final class CampaignStartConfigurationV1 {
   private final long bootstrapSharesOutstandingUnits;
   private final Price bootstrapFallbackPrice;
   private final boolean multiInstrumentEnabled;
-  private final int maximumInstrumentCount;
+  private final long maximumInstrumentCount;
   private final EconomyCompanyProjectionPolicyV1 companyProjectionPolicy;
   private final String valuationPolicyVersion;
   private final long minimumMarketCapCredits;
@@ -34,7 +34,7 @@ public final class CampaignStartConfigurationV1 {
       long bootstrapSharesOutstandingUnits,
       Price bootstrapFallbackPrice,
       boolean multiInstrumentEnabled,
-      int maximumInstrumentCount,
+      long maximumInstrumentCount,
       EconomyCompanyProjectionPolicyV1 companyProjectionPolicy,
       String valuationPolicyVersion,
       long minimumMarketCapCredits,
@@ -69,7 +69,7 @@ public final class CampaignStartConfigurationV1 {
    * @param bootstrapSharesOutstandingUnits bootstrap 股本单位
    * @param bootstrapFallbackPrice 无 mark 时的回退价
    * @param multiInstrumentEnabled 是否启用多市场通道
-   * @param maximumInstrumentCount 开局市场范围上限
+   * @param maximumInstrumentCount 开局市场范围；0 表示全部合格公司
    * @param companyProjectionPolicy 公司纳入与资格策略
    * @param valuationPolicyVersion 已核对的估值模型版本
    * @param minimumMarketCapCredits 模型市值下限
@@ -85,7 +85,7 @@ public final class CampaignStartConfigurationV1 {
       long bootstrapSharesOutstandingUnits,
       Price bootstrapFallbackPrice,
       boolean multiInstrumentEnabled,
-      int maximumInstrumentCount,
+      long maximumInstrumentCount,
       EconomyCompanyProjectionPolicyV1 companyProjectionPolicy,
       String valuationPolicyVersion,
       long minimumMarketCapCredits,
@@ -135,7 +135,7 @@ public final class CampaignStartConfigurationV1 {
   }
 
   /** 返回开局市场范围上限。 */
-  public int maximumInstrumentCount() {
+  public long maximumInstrumentCount() {
     return maximumInstrumentCount;
   }
 

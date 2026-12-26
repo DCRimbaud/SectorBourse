@@ -19,7 +19,6 @@ const RUNTIME_COMPOSITION_MULTI_DOMAIN_V1: &str =
     "SECTOR_BOURSE_SESSION_RUNTIME_COMPOSITION_MULTI_V1";
 const MARKET_CONFIGURATION_DOMAIN_V1: &str = "SECTOR_BOURSE_MARKET_RUNTIME_CONFIGURATION_V1";
 const MARKET_CONFIGURATION_SCHEMA_VERSION: u32 = 1;
-const MAX_SUPPORTED_INSTRUMENTS: u32 = 256;
 
 /// 核心会话 runtime 的稳定组件顺序。
 pub const RUNTIME_COMPONENT_NAMES_V1: [&str; 12] = [
@@ -86,9 +85,6 @@ impl MarketRuntimeConfigurationV1 {
         dynamic_instrument_registration_enabled: bool,
     ) -> Result<Self, RuntimeCompositionErrorV1> {
         require_identifier(&primary_instrument_id, 128)?;
-        if !(1..=MAX_SUPPORTED_INSTRUMENTS).contains(&maximum_instrument_count) {
-            return Err(RuntimeCompositionErrorV1::InvalidInput);
-        }
         let mut configuration = Self {
             primary_instrument_id,
             multi_instrument_enabled,
@@ -138,7 +134,7 @@ impl MarketRuntimeConfigurationV1 {
         self.multi_instrument_enabled
     }
 
-    /// 返回配置的最大工具数量。
+    /// 返回配置的最大工具数量；`0` 表示无业务上限。
     #[must_use]
     pub const fn maximum_instrument_count(&self) -> u32 {
         self.maximum_instrument_count
@@ -405,11 +401,7 @@ fn validate_markets(
     markets: &BTreeMap<String, RuntimeCompositionMarketV1>,
     impact_policy: &FillImpactTransitionPolicyV1,
 ) -> Result<(), RuntimeCompositionErrorV1> {
-    if markets.is_empty()
-        || markets.len()
-            > usize::try_from(MAX_SUPPORTED_INSTRUMENTS)
-                .map_err(|_| RuntimeCompositionErrorV1::InvalidInput)?
-    {
+    if markets.is_empty() {
         return Err(RuntimeCompositionErrorV1::InvalidInput);
     }
     for (instrument_id, market) in markets {
@@ -433,8 +425,13 @@ fn validate_configuration(
 ) -> Result<(), RuntimeCompositionErrorV1> {
     if !markets.contains_key(configuration.primary_instrument_id())
         || (!configuration.multi_instrument_enabled() && markets.len() != 1)
-        || markets.len() > configuration.maximum_instrument_count() as usize
     {
+        return Err(RuntimeCompositionErrorV1::InvalidInput);
+    }
+    let within_configured_limit = configuration.maximum_instrument_count() == 0
+        || u64::try_from(markets.len()).map_err(|_| RuntimeCompositionErrorV1::InvalidInput)?
+            <= u64::from(configuration.maximum_instrument_count());
+    if !within_configured_limit {
         return Err(RuntimeCompositionErrorV1::InvalidInput);
     }
     Ok(())
@@ -713,6 +710,54 @@ mod tests {
                 &reservation,
                 &component_ids,
             )?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn zero_instrument_limit_accepts_more_than_legacy_256_markets(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let instrument_ids = (0..257)
+            .map(|index| format!("equity:{index:03}"))
+            .collect::<Vec<_>>();
+        let instrument_refs = instrument_ids
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        let markets = markets(&instrument_refs)?;
+        let impact = impact_policy()?;
+        let reservation = reservation_policy()?;
+
+        for maximum in [0_u32, 257] {
+            let configuration = MarketRuntimeConfigurationV1::new(
+                "equity:000".to_owned(),
+                true,
+                maximum,
+                true,
+                false,
+            )?;
+            derive_runtime_identity_v1(
+                "runtime-many-markets",
+                GENERATION,
+                &markets,
+                &impact,
+                &reservation,
+                &configuration,
+            )?;
+        }
+
+        let limited =
+            MarketRuntimeConfigurationV1::new("equity:000".to_owned(), true, 256, true, false)?;
+        assert_eq!(
+            Err(RuntimeCompositionErrorV1::InvalidInput),
+            derive_runtime_identity_v1(
+                "runtime-many-markets",
+                GENERATION,
+                &markets,
+                &impact,
+                &reservation,
+                &limited,
+            )
         );
         Ok(())
     }

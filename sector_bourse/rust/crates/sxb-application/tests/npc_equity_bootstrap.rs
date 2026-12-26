@@ -79,9 +79,34 @@ fn classified(
     hash_char: char,
     key_char: char,
 ) -> EconomyCompanyProjectionClassificationFactV1 {
+    classified_with_hashes(
+        market_id,
+        faction_id,
+        sector,
+        role,
+        income,
+        upkeep,
+        disrupted_days,
+        fixed(hash_char),
+        fixed(key_char),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn classified_with_hashes(
+    market_id: &str,
+    faction_id: &str,
+    sector: &str,
+    role: EconomySectorRoleV1,
+    income: Option<i64>,
+    upkeep: Option<i64>,
+    disrupted_days: Option<i64>,
+    classification_hash: String,
+    key_hash: String,
+) -> EconomyCompanyProjectionClassificationFactV1 {
     let disrupted = disrupted_days.is_some();
     EconomyCompanyProjectionClassificationFactV1 {
-        classification_hash: fixed(hash_char),
+        classification_hash: classification_hash.clone(),
         status: EconomyClassificationStatusV1::Classified,
         role,
         aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1 {
@@ -89,7 +114,7 @@ fn classified(
             faction_id: faction_id.to_owned(),
             normalized_faction_id: faction_id.to_lowercase(),
             aggregation_identity: sector.to_owned(),
-            key_hash: fixed(key_char),
+            key_hash,
         },
         observation: EconomyCompanyProjectionObservationFactV1 {
             market_id: market_id.to_owned(),
@@ -109,7 +134,7 @@ fn classified(
             income_minor_units: income,
             upkeep_minor_units: upkeep,
             disrupted_days_milli: disrupted_days,
-            observation_hash: fixed(hash_char),
+            observation_hash: classification_hash,
         },
     }
 }
@@ -277,17 +302,64 @@ fn host_bootstrap_selection_uses_plan_priority_and_host_instrument_order() {
         assert_eq!(market.selection_hash(), original.selection_hash());
     }
 
-    assert_eq!(
-        select_npc_equity_bootstrap_host_markets_v1(&plan, true, 0, 100)
-            .expect_err("zero maximum")
-            .diagnostic_code(),
-        "SXB-NPC-BOOTSTRAP-MARKETS"
-    );
+    let all = select_npc_equity_bootstrap_host_markets_v1(&plan, true, 0, 100)
+        .expect("zero maximum returns all eligible companies");
+    assert_eq!(all.len(), plan.selections().len());
     assert_eq!(
         select_npc_equity_bootstrap_host_markets_v1(&plan, true, 2, 0)
             .expect_err("zero lot")
             .diagnostic_code(),
         "SXB-NPC-BOOTSTRAP-LOT-SIZE"
+    );
+}
+
+#[test]
+fn host_bootstrap_selection_has_no_256_company_cap_and_zero_returns_all() {
+    let classifications = (0..300)
+        .map(|index| {
+            classified_with_hashes(
+                &format!("market-{index:03}"),
+                &format!("faction-{index:03}"),
+                &format!("sector-{index:03}"),
+                EconomySectorRoleV1::Manufacturing,
+                Some(1_000_000 + index as i64),
+                Some(250_000 + index as i64),
+                None,
+                format!("{:064x}", index + 1),
+                format!("{:064x}", index + 10_000),
+            )
+        })
+        .collect::<Vec<_>>();
+    let batch = project(classifications, &[]);
+    let plan = plan_npc_equity_bootstrap_v1(
+        &batch.companies,
+        &BTreeMap::new(),
+        &[],
+        LISTING_DAY,
+        price(FALLBACK_RAW),
+        BOOTSTRAP_SHARES_OUTSTANDING_UNITS_V1,
+        valuation_policy(),
+    )
+    .expect("large bootstrap plan");
+    assert_eq!(plan.selections().len(), 300);
+
+    assert_eq!(
+        select_npc_equity_bootstrap_host_markets_v1(&plan, true, 0, 100)
+            .expect("zero returns all")
+            .len(),
+        300
+    );
+    assert_eq!(
+        select_npc_equity_bootstrap_host_markets_v1(&plan, true, 257, 100)
+            .expect("positive limit above 256")
+            .len(),
+        257
+    );
+    assert_eq!(
+        select_npc_equity_bootstrap_host_markets_v1(&plan, true, 300, 100)
+            .expect("configured horizon above 256")
+            .len(),
+        300
     );
 }
 

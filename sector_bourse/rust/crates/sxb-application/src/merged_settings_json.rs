@@ -34,7 +34,7 @@ impl MergedSettingsJsonErrorV1 {
 pub struct MergedMarketSettingsV1 {
     /// 多标的市场总开关。
     pub multi_instrument_enabled: Option<bool>,
-    /// 最大市场通道数。
+    /// 最大市场通道数；`0` 表示无业务上限，保留全部合格公司。
     pub maximum_instrument_count: Option<i64>,
     /// 每游戏日 tick 数。
     pub ticks_per_day: Option<i64>,
@@ -74,7 +74,7 @@ pub struct MergedCompanySettingsV1 {
 /// 订单设置输入。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MergedOrderSettingsV1 {
-    /// 每账户最大活跃订单数。
+    /// 每账户最大活跃订单玩法上限，必须为正整数。
     pub maximum_active_orders_per_account: Option<i64>,
 }
 

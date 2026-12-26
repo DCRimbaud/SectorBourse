@@ -29,7 +29,6 @@ const CAMPAIGN_START_CONFIGURATION_HASH_DOMAIN: &str =
 const MAXIMUM_TICKS_PER_DAY: u32 = 4_096;
 const MAXIMUM_BOARD_LOT_SIZE: i64 = 1_000_000;
 const MAXIMUM_BOOTSTRAP_SHARES_OUTSTANDING: i64 = 1_000_000_000_000;
-const MAXIMUM_SUPPORTED_INSTRUMENTS: u32 = 256;
 const TEXT_LIMIT: usize = 96;
 const ERROR_BINARY: &str = "SXB-CAMPAIGN-START-BINARY";
 const ERROR_SCHEMA: &str = "SXB-CAMPAIGN-START-SCHEMA";
@@ -147,7 +146,7 @@ impl CampaignStartConfigurationV1 {
             u32::try_from(market.maximum_instrument_count).map_err(|_| {
                 CampaignStartConfigurationErrorV1::new(
                     ERROR_SETTINGS,
-                    "maximumInstrumentCount is outside the supported range",
+                    "maximumInstrumentCount is outside the wire range",
                 )
             })?;
         let policy = &company.projection_policy;
@@ -272,7 +271,7 @@ impl CampaignStartConfigurationV1 {
         self.document.multi_instrument_enabled
     }
 
-    /// 返回开局市场通道上限。
+    /// 返回开局市场通道上限；`0` 表示无业务上限，保留全部合格公司。
     #[must_use]
     pub fn maximum_instrument_count(&self) -> u32 {
         self.document.maximum_instrument_count
@@ -399,14 +398,6 @@ fn normalize_and_validate(
             format!("bootstrapFallbackPriceRaw: {failure}"),
         )
     })?;
-    if document.maximum_instrument_count == 0
-        || document.maximum_instrument_count > MAXIMUM_SUPPORTED_INSTRUMENTS
-    {
-        return Err(CampaignStartConfigurationErrorV1::new(
-            ERROR_RANGE,
-            "maximumInstrumentCount is outside the supported range",
-        ));
-    }
     if document.minimum_market_cap_credits <= 0
         || document.maximum_market_cap_credits < document.minimum_market_cap_credits
     {
@@ -719,13 +710,26 @@ mod tests {
         let company =
             resolve_company_settings(&CompanySettingsInputV1::default()).expect("company defaults");
 
-        let mut invalid_market = market.policy.clone();
-        invalid_market.maximum_instrument_count = 0;
+        let mut unlimited_market = market.policy.clone();
+        unlimited_market.maximum_instrument_count = 0;
+        let unlimited =
+            CampaignStartConfigurationV1::from_resolved_settings(&unlimited_market, &company)
+                .expect("zero means unlimited instruments");
+        assert_eq!(unlimited.maximum_instrument_count(), 0);
+
+        let mut large_market = market.policy.clone();
+        large_market.maximum_instrument_count = 300;
+        let large = CampaignStartConfigurationV1::from_resolved_settings(&large_market, &company)
+            .expect("positive counts above 256 remain valid");
+        assert_eq!(large.maximum_instrument_count(), 300);
+
+        let mut negative_market = market.policy.clone();
+        negative_market.maximum_instrument_count = -1;
         assert_eq!(
-            CampaignStartConfigurationV1::from_resolved_settings(&invalid_market, &company)
-                .expect_err("zero instrument count")
+            CampaignStartConfigurationV1::from_resolved_settings(&negative_market, &company)
+                .expect_err("negative instrument count")
                 .diagnostic_code(),
-            ERROR_RANGE
+            ERROR_SETTINGS
         );
 
         let mut invalid_company = company;
@@ -736,6 +740,23 @@ mod tests {
                 .diagnostic_code(),
             ERROR_RANGE
         );
+    }
+
+    #[test]
+    fn accepts_zero_and_large_instrument_counts_beyond_legacy_limits() {
+        for maximum in [0_u32, 257, 300, u32::MAX] {
+            let mut document = valid_document();
+            document.maximum_instrument_count = maximum;
+            document.configuration_hash =
+                canonical_configuration_hash(&document).expect("hash before validation");
+            let decoded = CampaignStartConfigurationV1::decode_binary(&encode_document(&document))
+                .expect("zero and large values are valid wire counts");
+            assert_eq!(decoded.maximum_instrument_count(), maximum);
+            assert_eq!(
+                decoded.encode_binary().expect("binary"),
+                encode_document(&decoded.document)
+            );
+        }
     }
 
     #[test]
@@ -859,7 +880,7 @@ mod tests {
             ERROR_SCHEMA
         );
 
-        let mutations: [fn(&mut CampaignStartConfigurationDocument); 7] = [
+        let mutations: [fn(&mut CampaignStartConfigurationDocument); 6] = [
             |document: &mut CampaignStartConfigurationDocument| document.ticks_per_day = 0,
             |document: &mut CampaignStartConfigurationDocument| document.board_lot_size = 0,
             |document: &mut CampaignStartConfigurationDocument| {
@@ -868,9 +889,6 @@ mod tests {
             },
             |document: &mut CampaignStartConfigurationDocument| {
                 document.bootstrap_fallback_price_raw = -1;
-            },
-            |document: &mut CampaignStartConfigurationDocument| {
-                document.maximum_instrument_count = MAXIMUM_SUPPORTED_INSTRUMENTS + 1;
             },
             |document: &mut CampaignStartConfigurationDocument| {
                 document.minimum_market_cap_credits = 0;

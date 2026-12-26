@@ -383,41 +383,39 @@ impl NpcEquityBootstrapPlanV1 {
     }
 }
 
-/// 为 host bootstrap 构造按冻结市场范围截取、按工具身份排序的市场视图。
+/// 为 host bootstrap 构造按配置范围选择、按工具身份排序的市场视图。
 ///
 /// 选择子集仍严格遵循计划的冻结优先级；返回项只把工具规格中的每手股数替换为 host
 /// 冻结值，选择和计划哈希保持原计划值，供 ABI114 市场元数据与原始日开共用。
+/// `maximum_instrument_count=0` 表示无业务上限，返回全部合格公司；正整数是显式市场范围配置。
 pub fn select_npc_equity_bootstrap_host_markets_v1(
     plan: &NpcEquityBootstrapPlanV1,
     multi_instrument_enabled: bool,
     maximum_instrument_count: u32,
     lot_size_units: i64,
 ) -> Result<Vec<NpcEquityBootstrapSelectionV1>, NpcEquityBootstrapErrorV1> {
-    if maximum_instrument_count == 0 {
-        return Err(NpcEquityBootstrapErrorV1::invalid(
-            "SXB-NPC-BOOTSTRAP-MARKETS",
-            "maximumInstrumentCount must be positive",
-        ));
-    }
     if lot_size_units <= 0 {
         return Err(NpcEquityBootstrapErrorV1::invalid(
             "SXB-NPC-BOOTSTRAP-LOT-SIZE",
             "lotSizeUnits must be positive",
         ));
     }
-    let requested_count = if multi_instrument_enabled {
-        usize::try_from(maximum_instrument_count).map_err(|_| {
+    let selections = plan.selections();
+    let selected = if !multi_instrument_enabled {
+        &selections[..selections.len().min(1)]
+    } else if maximum_instrument_count == 0 {
+        selections
+    } else {
+        let requested_count = usize::try_from(maximum_instrument_count).map_err(|_| {
             NpcEquityBootstrapErrorV1::invalid(
                 "SXB-NPC-BOOTSTRAP-MARKETS",
                 "maximumInstrumentCount exceeds addressable range",
             )
-        })?
-    } else {
-        1
+        })?;
+        &selections[..requested_count.min(selections.len())]
     };
-    let count = requested_count.min(plan.selections().len());
-    let mut markets = Vec::with_capacity(count);
-    for selection in plan.selections().iter().take(count) {
+    let mut markets = Vec::with_capacity(selected.len());
+    for selection in selected {
         let instrument = create_equity_instrument_link(
             &selection.instrument().company,
             selection.instrument().listing_game_day,

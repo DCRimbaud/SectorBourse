@@ -2582,10 +2582,10 @@ fn validate_campaign_configuration(value: &JsonValue, path: &str) -> Result<Stri
     }
     let ticks_per_day = required_i64(object, "ticks_per_day", path)?;
     let maximum_instrument_count = required_i64(object, "maximum_instrument_count", path)?;
-    if ticks_per_day <= 0 || maximum_instrument_count <= 0 {
+    if ticks_per_day <= 0 || maximum_instrument_count < 0 {
         return Err(schema_invalid(
             path,
-            "ticks_per_day 与 maximum_instrument_count 必须为正整数。",
+            "ticks_per_day 必须为正整数，maximum_instrument_count 不得为负数。",
         ));
     }
     let numeric_fields = [

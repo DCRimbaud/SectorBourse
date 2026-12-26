@@ -100,7 +100,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
     SxbMarketRuntimePolicyResultV1T result = response.requireMarketRuntime();
     return new MarketRuntimePolicyV1(
         result.getMultiInstrumentEnabled(),
-        checkedInt(result.getMaximumInstrumentCount(), "maximumInstrumentCount", 1, 256),
+        checkedLong(result.getMaximumInstrumentCount(), "maximumInstrumentCount", 0L, 0xffff_ffffL),
         result.getSynchronizedClockRequired(),
         result.getDynamicInstrumentRegistrationEnabled(),
         checkedInt(result.getTicksPerDay(), "ticksPerDay", 1, 4096),
@@ -215,11 +215,11 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
             () ->
                 new OrderCapacityPolicyV1(
                     requireText(capacity.getPolicyId(), "policyId"),
-                    checkedInt(
+                    checkedLong(
                         capacity.getMaximumActiveOrdersPerAccount(),
                         "maximumActiveOrdersPerAccount",
-                        1,
-                        OrderCapacityPolicyV1.MAX_SUPPORTED_ACTIVE_ORDERS)));
+                        1L,
+                        0xffff_ffffL)));
     return new OrderPolicyV1(reservationPolicy, capacityPolicy, response.warnings);
   }
 
@@ -573,7 +573,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   /** 市场运行时与追赶节奏设置。 */
   public static final class MarketRuntimePolicyV1 {
     private final boolean multiInstrumentEnabled;
-    private final int maximumInstrumentCount;
+    private final long maximumInstrumentCount;
     private final boolean synchronizedClockRequired;
     private final boolean dynamicInstrumentRegistrationEnabled;
     private final int ticksPerDay;
@@ -583,7 +583,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
 
     private MarketRuntimePolicyV1(
         boolean multiInstrumentEnabled,
-        int maximumInstrumentCount,
+        long maximumInstrumentCount,
         boolean synchronizedClockRequired,
         boolean dynamicInstrumentRegistrationEnabled,
         int ticksPerDay,
@@ -604,7 +604,7 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
       return multiInstrumentEnabled;
     }
 
-    public int maximumInstrumentCount() {
+    public long maximumInstrumentCount() {
       return maximumInstrumentCount;
     }
 

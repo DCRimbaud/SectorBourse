@@ -681,6 +681,28 @@ mod tests {
     }
 
     #[test]
+    fn freeze_accepts_zero_and_large_instrument_counts() {
+        for maximum in [0_i64, 257, 300, i64::from(u32::MAX)] {
+            let mut request = freeze_request();
+            request
+                .settings
+                .as_mut()
+                .expect("settings")
+                .market
+                .as_mut()
+                .expect("market")
+                .maximum_instrument_count = Some(maximum);
+            let response = resolve_typed(request);
+            assert_eq!(response.status, "RESOLVED", "maximum={maximum}");
+            let configuration = response.configuration.expect("configuration");
+            assert_eq!(
+                configuration.maximum_instrument_count,
+                u32::try_from(maximum).expect("wire value")
+            );
+        }
+    }
+
+    #[test]
     fn decode_requires_exact_binary_snapshot_and_fails_closed() {
         let frozen = resolve_typed(freeze_request());
         let snapshot = frozen

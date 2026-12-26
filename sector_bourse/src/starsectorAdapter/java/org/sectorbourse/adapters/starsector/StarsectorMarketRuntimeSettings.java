@@ -70,9 +70,9 @@ public final class StarsectorMarketRuntimeSettings {
   /** 不含主标的身份的市场范围配置。 */
   static final class InstrumentScopeV1 {
     private final boolean multiInstrumentEnabled;
-    private final int maximumInstrumentCount;
+    private final long maximumInstrumentCount;
 
-    private InstrumentScopeV1(boolean multiInstrumentEnabled, int maximumInstrumentCount) {
+    private InstrumentScopeV1(boolean multiInstrumentEnabled, long maximumInstrumentCount) {
       this.multiInstrumentEnabled = multiInstrumentEnabled;
       this.maximumInstrumentCount = maximumInstrumentCount;
     }
@@ -81,7 +81,7 @@ public final class StarsectorMarketRuntimeSettings {
       return multiInstrumentEnabled;
     }
 
-    int maximumInstrumentCount() {
+    long maximumInstrumentCount() {
       return maximumInstrumentCount;
     }
   }
