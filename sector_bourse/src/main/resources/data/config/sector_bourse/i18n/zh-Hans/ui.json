@@ -3296,9 +3296,41 @@
       "text": "暂无股东名册",
       "maxLength": 32
     },
+    "sxb.ui.company.player_holding": {
+      "text": "我的持股",
+      "maxLength": 24
+    },
+    "sxb.ui.company.player_holding_coverage": {
+      "text": "当前账户已提交持仓",
+      "maxLength": 48
+    },
+    "sxb.ui.company.holding_ratio": {
+      "text": "我的持股比例",
+      "maxLength": 24
+    },
+    "sxb.ui.company.holding_ratio_coverage": {
+      "text": "当前持股 ÷ 冻结总股本",
+      "maxLength": 48
+    },
+    "sxb.ui.company.estimated_monthly_dividend": {
+      "text": "预计月分红",
+      "maxLength": 24
+    },
+    "sxb.ui.company.estimated_monthly_dividend_estimate": {
+      "text": "预估 · 按月末实际持仓结算",
+      "maxLength": 48
+    },
+    "sxb.ui.company.estimated_monthly_dividend_unavailable": {
+      "text": "当前持仓投影不可用",
+      "maxLength": 48
+    },
+    "sxb.ui.company.month": {
+      "text": "月",
+      "maxLength": 8
+    },
     "sxb.ui.company.ownership_model_note": {
-      "text": "总股本来自存档冻结的发行参数；自由流通与股东名册尚未建模。",
-      "maxLength": 160
+      "text": "持股来自当前账户已提交持仓。预计月分红按公司月经营收入 30%% 估算，并以持仓市值每月 0.25%% 封顶；实际以月末结算为准。",
+      "maxLength": 220
     },
     "sxb.ui.company.financials_title": {
       "text": "公司财务 / 当前市值模型估算",

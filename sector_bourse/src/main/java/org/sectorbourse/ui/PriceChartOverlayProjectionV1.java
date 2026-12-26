@@ -34,7 +34,8 @@ public final class PriceChartOverlayProjectionV1 {
     TAKE_PROFIT(false),
     BUY_FILL(true),
     SELL_FILL(true),
-    RISK_FILL(true);
+    RISK_FILL(true),
+    DO_T(true);
 
     private final boolean marker;
 

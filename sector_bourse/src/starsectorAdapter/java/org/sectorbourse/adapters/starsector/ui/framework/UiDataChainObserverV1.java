@@ -15,6 +15,11 @@ public interface UiDataChainObserverV1 {
   /** 每帧绘制后调用；paintedEntryIds 是本帧实际绘制的绑定条目。 */
   void onFrame(UiRoot root, long frameRevision, Set<String> paintedEntryIds);
 
+  /** 稳态树没有待验证动作时允许跳过整树遍历，首次绘制和动作后仍必须观察。 */
+  default boolean requiresFrameObservation() {
+    return true;
+  }
+
   /** 指针或键盘命中交互控件并准备激活时调用。 */
   void onAction(UiRoot root, UiNode node, UiDataChainBindingV1 binding);
 

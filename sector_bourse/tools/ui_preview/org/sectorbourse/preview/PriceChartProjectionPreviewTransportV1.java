@@ -2413,7 +2413,8 @@ public final class PriceChartProjectionPreviewTransportV1 {
     TAKE_PROFIT(false, 6, "TAKE_PROFIT"),
     BUY_FILL(true, 7, "BUY_FILL"),
     SELL_FILL(true, 8, "SELL_FILL"),
-    RISK_FILL(true, 9, "RISK_FILL");
+    RISK_FILL(true, 9, "RISK_FILL"),
+    DO_T(true, 10, "DO_T");
 
     final boolean marker;
     final int ordinal;

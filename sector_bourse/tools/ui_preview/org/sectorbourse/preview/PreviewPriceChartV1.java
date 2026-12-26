@@ -169,7 +169,13 @@ final class PreviewPriceChartV1 {
                 riskFillRaw,
                 candles.get(55).endDayId(),
                 0L,
-                "fill-risk"));
+                "fill-risk"),
+            overlay(
+                PriceChartOverlayProjectionV1.Kind.DO_T,
+                riskFillRaw,
+                candles.get(61).endDayId(),
+                0L,
+                "fill-dot"));
     List<PriceChartOverlayProjectionV1.OverlayV1> overlays =
         PriceChartOverlayProjectionV1.project(INSTRUMENT_ID, lastDay, 0L, overlayInputs);
     List<PriceChartEventMarkerProjectionV1.InputV1> events =

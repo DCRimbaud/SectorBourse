@@ -47,6 +47,7 @@ public final class LunaSettingsBridge {
               bool("display", "showParticipantAttribution", "sxb_showParticipantAttribution"),
               bool("display", "reduceMotion", "sxb_reduceMotion"),
               bool("display", "developerMode", "sxb_developerMode"),
+              bool("display", "marketDatasetRecordingEnabled", "sxb_marketDatasetRecordingEnabled"),
               integer("trading", "walletDepositCredits", "sxb_walletDepositCredits"),
               integer("trading", "walletWithdrawalCredits", "sxb_walletWithdrawalCredits"),
               integer("trading", "primaryOrderQuantity", "sxb_primaryOrderQuantity"),

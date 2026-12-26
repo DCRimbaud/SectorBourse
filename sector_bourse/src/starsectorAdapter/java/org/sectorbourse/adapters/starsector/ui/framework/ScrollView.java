@@ -54,8 +54,9 @@ public final class ScrollView extends UiContainer {
     if (next == scrollY) {
       return;
     }
+    int delta = next - scrollY;
     scrollY = next;
-    applyChildBounds(lastTextContext);
+    child().translateTree(0f, -delta);
     invalidate(contentViewport());
   }
 

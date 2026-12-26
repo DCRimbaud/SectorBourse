@@ -99,18 +99,10 @@ final class StarsectorRiskEventTimelineProjectionV1 {
     List<SxbRiskEventTimelineProjectionOrderEventRequestV1T> orderEvents =
         new ArrayList<SxbRiskEventTimelineProjectionOrderEventRequestV1T>();
     for (OrderReadViewV1 view : snapshot.activeOrders()) {
-      OrderReadViewV1 checked = Objects.requireNonNull(view, "orderView");
-      for (OrderEventV1 event : checked.events()) {
-        OrderEventV1 checkedEvent = Objects.requireNonNull(event, "orderEvent");
-        SxbRiskEventTimelineProjectionOrderEventRequestV1T target =
-            new SxbRiskEventTimelineProjectionOrderEventRequestV1T();
-        target.setTick(checkedEvent.tick());
-        target.setSequence(checkedEvent.eventSequence());
-        target.setToStatus(checkedEvent.toStatus().name());
-        target.setReasonCode(checkedEvent.reasonCode().map(Enum::name).orElse(null));
-        target.setOrderId(checkedEvent.orderId());
-        orderEvents.add(target);
-      }
+      appendOrderEvents(orderEvents, view);
+    }
+    for (OrderReadViewV1 view : snapshot.terminalOrders()) {
+      appendOrderEvents(orderEvents, view);
     }
     SxbOp077ProjectRiskEventTimelineRequestV1T request =
         new SxbOp077ProjectRiskEventTimelineRequestV1T();
@@ -120,6 +112,22 @@ final class StarsectorRiskEventTimelineProjectionV1 {
     request.setOrderEvents(
         orderEvents.toArray(new SxbRiskEventTimelineProjectionOrderEventRequestV1T[0]));
     return request;
+  }
+
+  private static void appendOrderEvents(
+      List<SxbRiskEventTimelineProjectionOrderEventRequestV1T> orderEvents, OrderReadViewV1 view) {
+    OrderReadViewV1 checked = Objects.requireNonNull(view, "orderView");
+    for (OrderEventV1 event : checked.events()) {
+      OrderEventV1 checkedEvent = Objects.requireNonNull(event, "orderEvent");
+      SxbRiskEventTimelineProjectionOrderEventRequestV1T target =
+          new SxbRiskEventTimelineProjectionOrderEventRequestV1T();
+      target.setTick(checkedEvent.tick());
+      target.setSequence(checkedEvent.eventSequence());
+      target.setToStatus(checkedEvent.toStatus().name());
+      target.setReasonCode(checkedEvent.reasonCode().map(Enum::name).orElse(null));
+      target.setOrderId(checkedEvent.orderId());
+      orderEvents.add(target);
+    }
   }
 
   static RiskEventTimelineViewV1 validate(SxbOp077ProjectRiskEventTimelineResultV1T response) {

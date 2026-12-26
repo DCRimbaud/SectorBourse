@@ -1938,17 +1938,7 @@ fn execute_npc_termination_locked<T: NpcTerminationReceiptBuilder>(
                     }
                 };
             let company_day_state_hash = match company_day_candidate.as_deref() {
-                Some(shared) => match shared.domain.capture_snapshot() {
-                    Ok(snapshot) => Some(snapshot.state_hash().to_owned()),
-                    Err(error) => {
-                        let result = recovery_required_result(format!(
-                            "company day capture failed after termination settlement: {error}"
-                        ));
-                        return failure_handle::<T>(
-                            handle_id, before, request, result, None, None, None, None, None,
-                        );
-                    }
-                },
+                Some(shared) => Some(shared.committed_state_hash().to_owned()),
                 None => None,
             };
             let store_state_hash = shared_workflow

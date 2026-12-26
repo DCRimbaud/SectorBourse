@@ -402,7 +402,7 @@ fn project(
     let catalog_metadata = build_catalog_metadata_map(&request.catalog_metadata, observation)?;
 
     let committed = &entry.committed;
-    let company_infos = collect_company_infos(committed, observation)?;
+    let company_infos = collect_company_infos(committed)?;
     let empty_catalog = CompanyCatalogV1::empty();
     let catalog = committed
         .company_day
@@ -740,18 +740,11 @@ fn build_catalog_metadata_map(
 
 fn collect_company_infos(
     committed: &super::LiveCommittedStateV1,
-    observation: &Observation,
 ) -> Result<BTreeMap<String, CompanyInfo>, LiveFailure> {
     let Some(shared) = committed.company_day.as_deref() else {
         return Ok(BTreeMap::new());
     };
-    let snapshot = shared.domain.capture_snapshot().map_err(|error| {
-        failure(
-            "SXB-LIVE-COMPANY-DAY",
-            observation,
-            format!("company day snapshot failed: {error}"),
-        )
-    })?;
+    let snapshot = shared.snapshot();
     let mut result = BTreeMap::new();
     for state in snapshot.lifecycle().states() {
         let instrument_id = super::host_view::company_instrument_id(state.identity().company_id());

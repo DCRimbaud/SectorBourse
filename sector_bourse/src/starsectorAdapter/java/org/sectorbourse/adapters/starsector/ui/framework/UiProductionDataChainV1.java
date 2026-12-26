@@ -39,7 +39,6 @@ public final class UiProductionDataChainV1 {
           Button.class,
           CompanyRailViewV1.class,
           ContextHeaderViewV1.class,
-          EntryTitleOverlayV1.class,
           GlyphButton.class,
           InlineTextNodeV1.class,
           MarketRailViewV1.class,

@@ -22,7 +22,7 @@ import sxb.protocol.SxbOp158RecordMarketDatasetResultV1T;
 
 class MarketDatasetRecorderV1Test {
   @Test
-  void developerModeDisabledSkipsPathAndTransport() {
+  void recordingDisabledSkipsPathAndTransport() {
     ScriptedTransport transport = new ScriptedTransport();
     CountingPathSource pathSource = new CountingPathSource("C:\\saves\\common");
     CountingReporter reporter = new CountingReporter();

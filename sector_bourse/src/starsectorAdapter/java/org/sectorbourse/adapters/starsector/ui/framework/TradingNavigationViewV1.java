@@ -499,4 +499,10 @@ public final class TradingNavigationViewV1 extends UiContainer {
         ? measured
         : Math.max(0, text.codePointCount(0, text.length())) * 7f;
   }
+
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    return primarySelectionHighlight.hasTransientAnimation(nowNanos)
+        || super.hasTransientAnimation(nowNanos);
+  }
 }

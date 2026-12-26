@@ -142,6 +142,21 @@ public interface TradingRuntimeSessionV1
     return Optional.empty();
   }
 
+  /**
+   * 投影一次月报自动股息，不登记周期 claim、不写月报、不改账本。
+   *
+   * <p>实现必须与月初真实派息使用同一 Rust 计算链；公司页只把这个只读结果显示为“预计”。
+   */
+  default Optional<MonthlyReportDividendClaimV1> previewMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
+    Objects.requireNonNull(cleanMarksByInstrument, "cleanMarksByInstrument");
+    return Optional.empty();
+  }
+
   /** 返回已提交的最近一次完整产业停产基线；尚未记录时为空。 */
   default Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
     return Optional.empty();

@@ -36,8 +36,6 @@ import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleCrossfadeV1;
-import org.sectorbourse.adapters.starsector.ui.framework.EntryTitleOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
@@ -344,18 +342,6 @@ abstract class TradingTerminalWorkstationStateV1
 
   long sectorBreadthTickerRotateNanos;
 
-  /** 入场标题与主工作台共享的单标量交叉过渡。 */
-  EntryTitleCrossfadeV1 entryTitleMotion;
-
-  /** 运行时实际绘制的入场 retained 覆盖节点。 */
-  EntryTitleOverlayV1 entryTitleOverlay;
-
-  UiRoot entryTitleUiRoot;
-
-  UiRect entryTitleViewport;
-
-  boolean entryTitleCompletionLogged;
-
   /** 防止 processInput 与 advance 对同一次关闭重复调用。 */
   boolean workstationClosing;
 
@@ -421,9 +407,6 @@ abstract class TradingTerminalWorkstationStateV1
 
   /** 首次观察到主键抬起但捕获仍在时开始计时，给迟到的 LMB_UP 留出交付宽限。 */
   long pointerReleaseGraceStartedNanos = Long.MIN_VALUE;
-
-  /** 入场标题动画最近一帧的真实单调时间，避免外部时间倍速加速 UI 过渡。 */
-  long lastEntryTitleAdvanceNanos = Long.MIN_VALUE;
 
   /** 最近绘制到工作站的战役时钟值。 */
   long lastWorkstationClockTimestamp = Long.MIN_VALUE;
@@ -1207,6 +1190,8 @@ abstract class TradingTerminalWorkstationStateV1
 
     final CustomPanelAPI panel;
 
+    final WorkstationRegionPlugin plugin;
+
     final float x;
 
     final float y;
@@ -1219,15 +1204,23 @@ abstract class TradingTerminalWorkstationStateV1
 
     final List<ListRowChromeV1> listRows = new ArrayList<ListRowChromeV1>();
 
-    WorkstationRegion(WorkstationRegionId id, CustomPanelAPI panel, float x, float y, float width) {
+    WorkstationRegion(
+        WorkstationRegionId id,
+        CustomPanelAPI panel,
+        WorkstationRegionPlugin plugin,
+        float x,
+        float y,
+        float width) {
       this.id = id;
       this.panel = panel;
+      this.plugin = plugin;
       this.x = x;
       this.y = y;
       this.width = width;
     }
 
     void clear() {
+      plugin.releaseRetainedDisplayList();
       for (UIComponentAPI host : hosts) {
         panel.removeComponent(host);
       }
@@ -1356,6 +1349,18 @@ abstract class TradingTerminalWorkstationStateV1
 
     PositionAPI position;
 
+    private UiRoot retainedDisplayListRoot;
+    private long retainedDisplayListInvalidation;
+    private long retainedDisplayListObservedInvalidation;
+    private long retainedDisplayListStableSinceNanos;
+    private int retainedDisplayListId;
+    private float retainedDisplayListX;
+    private float retainedDisplayListY;
+    private float retainedDisplayListWidth;
+    private float retainedDisplayListHeight;
+    private float retainedDisplayListViewWidth;
+    private float retainedDisplayListAlpha;
+
     WorkstationRegionPlugin() {
       this(null, null, 0f);
     }
@@ -1365,6 +1370,109 @@ abstract class TradingTerminalWorkstationStateV1
       this.backdropColor = backdropColor;
       this.backdropAlpha = TradingTerminalWorkstationPaintV1.clamp01(backdropAlpha);
       this.position = null;
+    }
+
+    /**
+     * 绘制 retained 根；静止画面编译成 OpenGL 显示列表，数据/悬停/布局失效或瞬时动画时重新绘制。
+     *
+     * <p>这只是绘制命令缓存，不改变 retained 树、数据链观察或命中语义；GPU 不支持显示列表时 会自然退回逐帧直接绘制。
+     */
+    void paintRetainedRoot(
+        UiRoot root, StarsectorUiRenderContext context, UiRect viewport, float alphaMult) {
+      Objects.requireNonNull(root, "root");
+      Objects.requireNonNull(context, "context");
+      long nowNanos = System.nanoTime();
+      // 生产宿主此前只读 sequence 而不消费脏区；这里在帧边界排空，避免长局内列表持续增长。
+      root.flushInvalidation();
+      long invalidation = root.invalidationSequence();
+      if (retainedDisplayListRoot != root
+          || retainedDisplayListObservedInvalidation != invalidation) {
+        releaseRetainedDisplayList();
+        retainedDisplayListRoot = root;
+        retainedDisplayListObservedInvalidation = invalidation;
+        retainedDisplayListStableSinceNanos = nowNanos;
+      }
+      float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
+      boolean transientVisual = alpha < 0.999f || root.hasTransientAnimation(nowNanos);
+      // 连续悬停/拖动会逐帧失效；等画面稳定一小段时间再编译显示列表，避免反复编译比直接绘制更慢。
+      boolean settled =
+          retainedDisplayListStableSinceNanos != Long.MIN_VALUE
+              && nowNanos - retainedDisplayListStableSinceNanos >= 160_000_000L;
+      if (transientVisual || !settled) {
+        root.paint(context);
+        return;
+      }
+      float x = position == null ? 0f : position.getX();
+      float y = position == null ? 0f : position.getY();
+      float width = position == null ? 0f : position.getWidth();
+      float height = position == null ? 0f : position.getHeight();
+      boolean matches =
+          retainedDisplayListId != 0
+              && retainedDisplayListRoot == root
+              && retainedDisplayListInvalidation == invalidation
+              && Float.compare(retainedDisplayListX, x) == 0
+              && Float.compare(retainedDisplayListY, y) == 0
+              && Float.compare(retainedDisplayListWidth, width) == 0
+              && Float.compare(retainedDisplayListHeight, height) == 0
+              && Float.compare(retainedDisplayListViewWidth, viewport.width()) == 0
+              && Float.compare(retainedDisplayListAlpha, alpha) == 0;
+      if (matches && GL11.glIsList(retainedDisplayListId)) {
+        GL11.glCallList(retainedDisplayListId);
+        return;
+      }
+      releaseRetainedDisplayList();
+      retainedDisplayListRoot = root;
+      retainedDisplayListObservedInvalidation = invalidation;
+      retainedDisplayListStableSinceNanos = nowNanos;
+      int listId = GL11.glGenLists(1);
+      if (listId == 0) {
+        root.paint(context);
+        return;
+      }
+      boolean compiled = false;
+      try {
+        GL11.glNewList(listId, GL11.GL_COMPILE);
+        try {
+          root.paint(context);
+          compiled = true;
+        } finally {
+          GL11.glEndList();
+        }
+      } finally {
+        if (!compiled) {
+          try {
+            GL11.glDeleteLists(listId, 1);
+          } catch (RuntimeException | LinkageError ignored) {
+            // 编译异常优先向上传播；无当前 GL 上下文时删除失败不影响后续回退。
+          }
+        }
+      }
+      retainedDisplayListRoot = root;
+      retainedDisplayListInvalidation = invalidation;
+      retainedDisplayListId = listId;
+      retainedDisplayListX = x;
+      retainedDisplayListY = y;
+      retainedDisplayListWidth = width;
+      retainedDisplayListHeight = height;
+      retainedDisplayListViewWidth = viewport.width();
+      retainedDisplayListAlpha = alpha;
+    }
+
+    void releaseRetainedDisplayList() {
+      int listId = retainedDisplayListId;
+      retainedDisplayListId = 0;
+      retainedDisplayListRoot = null;
+      retainedDisplayListInvalidation = Long.MIN_VALUE;
+      retainedDisplayListObservedInvalidation = Long.MIN_VALUE;
+      retainedDisplayListStableSinceNanos = Long.MIN_VALUE;
+      if (listId == 0) {
+        return;
+      }
+      try {
+        GL11.glDeleteLists(listId, 1);
+      } catch (RuntimeException | LinkageError ignored) {
+        // 无当前 GL 上下文或驱动不支持显示列表时退化为普通绘制，不向输入/清理路径抛错。
+      }
     }
 
     @Override
@@ -1400,7 +1508,7 @@ abstract class TradingTerminalWorkstationStateV1
       if (position == null || position.getWidth() <= 0f || position.getHeight() <= 0f) {
         return;
       }
-      float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult) * entryMainAlpha();
+      float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
       if (backdropColor != null) {
         renderBackdrop(alpha);
       }
@@ -1486,7 +1594,7 @@ abstract class TradingTerminalWorkstationStateV1
 
     @Override
     public void render(float alphaMult) {
-      float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult) * entryMainAlpha();
+      float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
       renderRetainedHeader(alpha);
       renderRetainedContextHeader(alpha);
       renderRetainedCompanyResearch(alpha);
@@ -1518,7 +1626,7 @@ abstract class TradingTerminalWorkstationStateV1
           workstationHeaderUiRoot.layout(viewport, renderContext);
           workstationHeaderLayoutDirty = false;
         }
-        workstationHeaderUiRoot.paint(renderContext);
+        paintRetainedRoot(workstationHeaderUiRoot, renderContext, viewport, alphaMult);
         navigationMarkerX = 0f;
         navigationMarkerWidth = 0f;
         TradingNavigationViewV1 navigation = workstationHeaderView.navigationView();
@@ -1555,7 +1663,7 @@ abstract class TradingTerminalWorkstationStateV1
           contextHeaderUiRoot.layout(viewport, renderContext);
           contextHeaderLayoutDirty = false;
         }
-        contextHeaderUiRoot.paint(renderContext);
+        paintRetainedRoot(contextHeaderUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1582,7 +1690,7 @@ abstract class TradingTerminalWorkstationStateV1
           companyResearchUiRoot.layout(viewport, renderContext);
           companyResearchLayoutDirty = false;
         }
-        companyResearchUiRoot.paint(renderContext);
+        paintRetainedRoot(companyResearchUiRoot, renderContext, viewport, alphaMult);
         setWorkstationPorthole(WorkspaceId.COMPANY_RESEARCH, companyResearchView.portholeBounds());
       } finally {
         renderContext.popClip();
@@ -1610,7 +1718,7 @@ abstract class TradingTerminalWorkstationStateV1
           marketScreenerUiRoot.layout(viewport, renderContext);
           marketScreenerLayoutDirty = false;
         }
-        marketScreenerUiRoot.paint(renderContext);
+        paintRetainedRoot(marketScreenerUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1637,7 +1745,7 @@ abstract class TradingTerminalWorkstationStateV1
           readOnlyDataUiRoot.layout(viewport, renderContext);
           readOnlyDataLayoutDirty = false;
         }
-        readOnlyDataUiRoot.paint(renderContext);
+        paintRetainedRoot(readOnlyDataUiRoot, renderContext, viewport, alphaMult);
         if (isSecondaryWorkspace(session().navigation.current())
             && session().navigation.current() != WorkspaceId.COMPANY_RESEARCH) {
           setWorkstationPorthole(session().navigation.current(), readOnlyDataView.portholeBounds());
@@ -1668,7 +1776,7 @@ abstract class TradingTerminalWorkstationStateV1
           priceChartUiRoot.layout(viewport, renderContext);
           priceChartLayoutDirty = false;
         }
-        priceChartUiRoot.paint(renderContext);
+        paintRetainedRoot(priceChartUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1695,7 +1803,7 @@ abstract class TradingTerminalWorkstationStateV1
           staleInspectorUiRoot.layout(viewport, renderContext);
           staleInspectorLayoutDirty = false;
         }
-        staleInspectorUiRoot.paint(renderContext);
+        paintRetainedRoot(staleInspectorUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1722,7 +1830,7 @@ abstract class TradingTerminalWorkstationStateV1
           tradingInspectorUiRoot.layout(viewport, renderContext);
           tradingInspectorLayoutDirty = false;
         }
-        tradingInspectorUiRoot.paint(renderContext);
+        paintRetainedRoot(tradingInspectorUiRoot, renderContext, viewport, alphaMult);
         UiRect inspectorPorthole = UiRect.EMPTY;
         if (tradingInspectorView instanceof TradingTicketViewV1) {
           inspectorPorthole = ((TradingTicketViewV1) tradingInspectorView).portholeBounds();
@@ -1752,7 +1860,7 @@ abstract class TradingTerminalWorkstationStateV1
           marketWatchToggleUiRoot.layout(viewport, renderContext);
           marketWatchToggleLayoutDirty = false;
         }
-        marketWatchToggleUiRoot.paint(renderContext);
+        paintRetainedRoot(marketWatchToggleUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1779,7 +1887,7 @@ abstract class TradingTerminalWorkstationStateV1
           companyRailUiRoot.layout(viewport, renderContext);
           companyRailLayoutDirty = false;
         }
-        companyRailUiRoot.paint(renderContext);
+        paintRetainedRoot(companyRailUiRoot, renderContext, viewport, alphaMult);
         setWorkstationRailPorthole(WorkspaceId.COMPANY_RESEARCH, companyRailView.portholeBounds());
       } finally {
         renderContext.popClip();
@@ -1807,7 +1915,7 @@ abstract class TradingTerminalWorkstationStateV1
           marketRailUiRoot.layout(viewport, renderContext);
           marketRailLayoutDirty = false;
         }
-        marketRailUiRoot.paint(renderContext);
+        paintRetainedRoot(marketRailUiRoot, renderContext, viewport, alphaMult);
       } finally {
         renderContext.popClip();
       }
@@ -1881,7 +1989,7 @@ abstract class TradingTerminalWorkstationStateV1
       if (events == null || events.isEmpty()) {
         return;
       }
-      if (entryTitleMotionActive() || modalOverlayOpen()) {
+      if (modalOverlayOpen()) {
         return;
       }
       if (id == WorkstationRegionId.HEADER) {
@@ -2116,10 +2224,6 @@ abstract class TradingTerminalWorkstationStateV1
   abstract boolean handleChartScroll(InputEventAPI event);
 
   abstract boolean modalOverlayOpen();
-
-  abstract boolean entryTitleMotionActive();
-
-  abstract float entryMainAlpha();
 
   abstract void setWorkstationPorthole(WorkspaceId workspace, UiRect localBounds);
 

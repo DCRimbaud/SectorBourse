@@ -12,10 +12,10 @@ public final class PriceChartBarGeometryV1 {
   /** 单根蜡烛中心距上限；真实历史不足一屏时维持稳定的最小阅读密度。 */
   public static final float MAX_BAR_SPACING = 40f;
 
-  /** 实体相对中心距的占宽；空心阳线保持细长，不随稀疏历史放大成方块。 */
-  public static final float CANDLE_BODY_FILL_RATIO = 0.42f;
+  /** 实体相对中心距的占宽；保留清晰间隔，同时避免日 K 退化为稀疏细框。 */
+  public static final float CANDLE_BODY_FILL_RATIO = 0.64f;
 
-  public static final float VOLUME_BAR_FILL_RATIO = 0.36f;
+  public static final float VOLUME_BAR_FILL_RATIO = 0.54f;
   public static final float MAX_CANDLE_BODY_WIDTH = 18f;
   public static final float MAX_VOLUME_BAR_WIDTH = 16f;
   public static final float MIN_CANDLE_BODY_WIDTH = 2f;

@@ -270,7 +270,11 @@ public final class CompanyResearchViewV1 extends UiContainer {
     for (CompanyResearchContentV1.ColumnV1 column : block.columns()) {
       columns.add(
           new Table.Column(
-              column.header(), column.weight(), column.minimumWidth(), column.alignment()));
+              column.header(),
+              column.weight(),
+              column.minimumWidth(),
+              column.alignment(),
+              column.semanticColor()));
     }
     List<Table.Row> rows = new ArrayList<Table.Row>(block.rows().size());
     for (CompanyResearchContentV1.RowV1 row : block.rows()) {

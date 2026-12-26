@@ -53,6 +53,7 @@ import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
 import org.sectorbourse.adapters.starsector.telemetry.MarketDatasetRecorderV1;
+import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletPort;
@@ -91,7 +92,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static final String MOD_ID = "sector_bourse";
 
   /** 当前 Mod 发布版本，仅写入会话诊断环境上下文。 */
-  public static final String MOD_VERSION = "0.9.27-preview";
+  public static final String MOD_VERSION = "0.9.28-preview";
 
   /** 稳定终端能力标识。 */
   public static final String ABILITY_ID = "sxb_open_market";
@@ -1337,8 +1338,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 在 Rust 市场推进提交后触发开发者模式数据集录制。 */
   private static synchronized void afterRustMarketAdvance() {
     try {
-      boolean developerMode = SectorBourseDiagnosticLog.developerMode();
-      if (!developerMode) {
+      boolean datasetRecordingEnabled =
+          StarsectorCreditAmountDisplaySettings.loadMarketDatasetRecordingEnabled();
+      if (!datasetRecordingEnabled) {
         return;
       }
       StarsectorCampaignSessionV1 session = currentSession();
@@ -1370,7 +1372,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           observation.sequence(),
           observation.dayId(),
           observation.tick(),
-          developerMode,
+          datasetRecordingEnabled,
           true,
           true);
     } catch (RuntimeException | LinkageError failure) {

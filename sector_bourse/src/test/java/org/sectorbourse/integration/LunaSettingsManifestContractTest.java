@@ -50,6 +50,7 @@ class LunaSettingsManifestContractTest {
                 "sxb_initialWorkspace",
                 "sxb_marginLongEnabled",
                 "sxb_maximumLeverage",
+                "sxb_marketDatasetRecordingEnabled",
                 "sxb_primaryOrderQuantity",
                 "sxb_reduceMotion",
                 "sxb_secondaryOrderQuantity",
@@ -71,9 +72,10 @@ class LunaSettingsManifestContractTest {
     assertTrue(identifiers.contains("sxb_marginLongEnabled"));
     assertTrue(identifiers.contains("sxb_shortSellingEnabled"));
     assertTrue(identifiers.contains("sxb_developerMode"));
+    assertTrue(identifiers.contains("sxb_marketDatasetRecordingEnabled"));
     assertTrue(registrar.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
-    assertTrue(registrar.contains("read-only market datasets"));
-    assertTrue(registrar.contains("只读市场训练数据"));
+    assertTrue(registrar.contains("Record training datasets"));
+    assertTrue(registrar.contains("记录训练数据"));
     assertFalse(registrar.contains("Performance"));
     assertFalse(registrar.contains("性能"));
     for (String removed :

@@ -325,6 +325,22 @@ fn market_cap_minor_units(current_price_raw: i64, shares_outstanding_units: i64)
     i64::try_from(product).ok()
 }
 
+/// 按当前公司市值模型返回月度经营收入原始最小单位。
+///
+/// 该函数与公司页财务投影共用同一条 `3.75% × 市值` 规则，供月度股息等需要与展示口径
+/// 保持一致的 Rust 业务路径复用；价格、股本或结果越界时返回空值并由调用方拒绝。
+#[must_use]
+pub fn model_monthly_income_minor_units(
+    current_price_raw: i64,
+    shares_outstanding_units: i64,
+) -> Option<i64> {
+    if current_price_raw <= 0 || shares_outstanding_units <= 0 {
+        return None;
+    }
+    let market_cap = market_cap_minor_units(current_price_raw, shares_outstanding_units)?;
+    proportional_minor_units(market_cap, MONTHLY_REVENUE_TO_MARKET_CAP_PPM)
+}
+
 fn proportional_minor_units(value: i64, rate_ppm: i128) -> Option<i64> {
     if value < 0 || rate_ppm < 0 {
         return None;

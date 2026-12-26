@@ -34,8 +34,6 @@ use sxb_ledger::{AccountCode, LedgerTransaction};
 use sxb_market::{InstrumentAvailability, InstrumentStatus};
 use sxb_types::Money;
 
-const RECENT_LEDGER_EVENT_LIMIT: usize = 40;
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct AccountSnapshotRequest {
@@ -483,7 +481,7 @@ fn ledger_events_view(
     observation: &Observation,
 ) -> Result<Vec<AccountLedgerEventView>, LiveFailure> {
     let transactions = runtime
-        .recent_ledger_transactions(account_id, RECENT_LEDGER_EVENT_LIMIT)
+        .recent_ledger_transactions(account_id, usize::MAX)
         .map_err(|error| {
             LiveFailure::with_observation("SXB-LIVE-ACCOUNT-LEDGER", observation.clone())
                 .diagnostic_with(error.to_string())

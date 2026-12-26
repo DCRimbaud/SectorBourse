@@ -556,7 +556,7 @@ public final class UiTheme {
             TradingWorkstationPaletteV1.WARNING,
             TradingWorkstationPaletteV1.NEGATIVE,
             TradingWorkstationPaletteV1.POSITIVE),
-        new Typography("default", 22, 26, 16, 20, 12, 16, 12, 16, 16, 20, 10, 13, true),
+        new Typography("default", 22, 26, 16, 20, 15, 19, 15, 19, 16, 20, 12, 15, true),
         new Metrics(4, 8, 12, 24, 28, 32, 48, 24, 24),
         new Borders(1, 2, 16, 8, 20),
         new NumberFormats(4, 4, 0, 2, true));

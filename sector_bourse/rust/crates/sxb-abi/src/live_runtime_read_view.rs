@@ -20,10 +20,8 @@ use super::{checked_local_tick, checked_long, fence, run_handle, LiveFailure, Ob
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use sxb_application::LiveMarketViewV1;
-use sxb_ledger::AccountCode;
+use sxb_ledger::{AccountCode, LedgerPosting};
 use sxb_orders::{OrderSide, OrderV2};
-
-const RECENT_FILL_LIMIT: usize = 20;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -426,7 +424,6 @@ pub(super) fn fills_view(
             .cmp(&left.transaction_tick)
             .then_with(|| right.fill_id.cmp(&left.fill_id))
     });
-    fills.truncate(RECENT_FILL_LIMIT);
     Ok(fills)
 }
 
@@ -438,7 +435,6 @@ fn fill_accounting(
 ) -> Result<(i64, i64, &'static str), LiveFailure> {
     let mut fee_minor_units = 0i64;
     let mut realized_pnl_minor_units = 0i64;
-    let mut position_effect = "UNKNOWN";
     for posting in evidence.transaction().postings() {
         let delta = posting
             .credit_amount()
@@ -459,20 +455,73 @@ fn fill_accounting(
                         LiveFailure::with_observation("SXB-LIVE-OVERFLOW", observation.clone())
                     })?;
             }
-            AccountCode::LongPosition
-                if posting.quantity().is_some_and(|quantity| quantity > 0)
-                    && posting.instrument_id() == Some(instrument_id) =>
-            {
-                if side == OrderSide::Buy && posting.debit_amount().minor_units() > 0 {
-                    position_effect = "OPEN_LONG";
-                } else if side == OrderSide::Sell && posting.credit_amount().minor_units() > 0 {
-                    position_effect = "CLOSE_LONG";
-                }
-            }
             _ => {}
         }
     }
+    let position_effect =
+        position_effect_from_postings(side, instrument_id, evidence.transaction().postings());
     Ok((fee_minor_units, realized_pnl_minor_units, position_effect))
+}
+
+fn position_effect_from_postings(
+    side: OrderSide,
+    instrument_id: &str,
+    postings: &[LedgerPosting],
+) -> &'static str {
+    let mut selected: Option<&LedgerPosting> = None;
+    for posting in postings {
+        if !matches!(
+            posting.account_code(),
+            AccountCode::LongPosition | AccountCode::ShortPosition
+        ) {
+            continue;
+        }
+        if posting
+            .instrument_id()
+            .is_some_and(|value| value != instrument_id)
+        {
+            continue;
+        }
+        if selected.is_some() {
+            // 一条成交出现多个持仓分录时无法仅凭摘要确定开平效果，保持 UNKNOWN。
+            return "UNKNOWN";
+        }
+        selected = Some(posting);
+    }
+    let Some(posting) = selected else {
+        return "UNKNOWN";
+    };
+    match posting.account_code() {
+        AccountCode::LongPosition if side == OrderSide::Buy => {
+            if posting.debit_amount().minor_units() > 0 {
+                "OPEN_LONG"
+            } else {
+                "UNKNOWN"
+            }
+        }
+        AccountCode::LongPosition if side == OrderSide::Sell => {
+            if posting.credit_amount().minor_units() > 0 {
+                "CLOSE_LONG"
+            } else {
+                "UNKNOWN"
+            }
+        }
+        AccountCode::ShortPosition if side == OrderSide::Sell => {
+            if posting.credit_amount().minor_units() > 0 {
+                "OPEN_SHORT"
+            } else {
+                "UNKNOWN"
+            }
+        }
+        AccountCode::ShortPosition if side == OrderSide::Buy => {
+            if posting.debit_amount().minor_units() > 0 {
+                "CLOSE_SHORT"
+            } else {
+                "UNKNOWN"
+            }
+        }
+        _ => "UNKNOWN",
+    }
 }
 
 fn event_game_day(
@@ -527,6 +576,76 @@ pub(super) fn realized_pnl_view(
 
 fn read_failure(code: &'static str, observation: &Observation) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::position_effect_from_postings;
+    use sxb_ledger::{AccountCode, LedgerPosting};
+    use sxb_orders::OrderSide;
+    use sxb_types::Money;
+
+    fn position_posting(account: AccountCode, debit: i64, credit: i64) -> LedgerPosting {
+        LedgerPosting::new(
+            account,
+            Money::from_minor_units(debit),
+            Money::from_minor_units(credit),
+            Some("eq.company-a".to_owned()),
+            Some(100),
+            None,
+            None,
+            Some("test".to_owned()),
+        )
+        .expect("position posting")
+    }
+
+    #[test]
+    fn fill_effect_classifies_long_and_short_open_and_close() {
+        assert_eq!(
+            position_effect_from_postings(
+                OrderSide::Buy,
+                "eq.company-a",
+                &[position_posting(AccountCode::LongPosition, 100, 0)],
+            ),
+            "OPEN_LONG"
+        );
+        assert_eq!(
+            position_effect_from_postings(
+                OrderSide::Sell,
+                "eq.company-a",
+                &[position_posting(AccountCode::LongPosition, 0, 100)],
+            ),
+            "CLOSE_LONG"
+        );
+        assert_eq!(
+            position_effect_from_postings(
+                OrderSide::Sell,
+                "eq.company-a",
+                &[position_posting(AccountCode::ShortPosition, 0, 100)],
+            ),
+            "OPEN_SHORT"
+        );
+        assert_eq!(
+            position_effect_from_postings(
+                OrderSide::Buy,
+                "eq.company-a",
+                &[position_posting(AccountCode::ShortPosition, 100, 0)],
+            ),
+            "CLOSE_SHORT"
+        );
+        assert_eq!(
+            position_effect_from_postings(
+                OrderSide::Sell,
+                "eq.company-a",
+                &[LedgerPosting::credit_posting(
+                    AccountCode::LongPosition,
+                    Money::from_minor_units(100),
+                )
+                .expect("legacy credit posting")],
+            ),
+            "CLOSE_LONG"
+        );
+    }
 }
 
 // @sxb-wire-bindings-begin live_runtime_read_view.rs

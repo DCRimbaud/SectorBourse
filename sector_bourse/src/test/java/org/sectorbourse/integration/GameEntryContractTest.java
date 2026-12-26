@@ -468,7 +468,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("openNativePriceEditor()"));
     assertTrue(dialog.contains(".append(ticketMode.name())"));
     assertTrue(dialog.contains(".append(orderQuantityDraft)"));
-    assertTrue(dialog.contains("if (localStateChanged)"));
+    assertTrue(dialog.contains("if (localStateChanged || snapshotChanged)"));
     assertTrue(dialog.contains("new RetainedOverlayHostPlugin("));
     assertTrue(dialog.contains("bringComponentToTop(modalHost)"));
     assertTrue(dialog.contains("numericInputModalHost = null"));
@@ -1207,7 +1207,7 @@ class GameEntryContractTest {
   }
 
   @Test
-  void developerModeIsTheOnlySwitchForOfflineMarketDatasetRecording() throws IOException {
+  void developerDiagnosticsAndMarketDatasetRecordingHaveIndependentSwitches() throws IOException {
     String settings = read("mod/sector_bourse/data/config/sector_bourse/settings.json");
     String lunaSettings =
         read(
@@ -1223,6 +1223,7 @@ class GameEntryContractTest {
                 + "SectorBourseModPlugin.java");
 
     assertTrue(settings.contains("\"developerMode\": false"));
+    assertTrue(settings.contains("\"marketDatasetRecordingEnabled\": false"));
     assertTrue(
         Files.exists(
             PROJECT_ROOT.resolve(
@@ -1237,10 +1238,20 @@ class GameEntryContractTest {
     assertFalse(recorder.contains("MessageDigest"));
     assertTrue(plugin.contains("MarketDatasetRecorderV1.recordAfterRustMarketAdvance("));
     assertTrue(plugin.contains("SXB-DATASET-HOOK"));
-    assertFalse(settings.contains("\"recordMarketDataset\""));
+    assertTrue(
+        plugin.contains(
+            "StarsectorCreditAmountDisplaySettings.loadMarketDatasetRecordingEnabled()"));
+    assertFalse(
+        plugin.contains(
+            "boolean developerMode = SectorBourseDiagnosticLog.developerMode();\n"
+                + "      if (!developerMode) {\n"
+                + "        return;\n"
+                + "      }\n"
+                + "      StarsectorCampaignSessionV1 session = currentSession();"));
     assertTrue(lunaSettings.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
-    assertTrue(lunaSettings.contains("read-only market datasets"));
-    assertTrue(lunaSettings.contains("只读市场训练数据"));
+    assertTrue(lunaSettings.contains("sxb_marketDatasetRecordingEnabled"));
+    assertTrue(lunaSettings.contains("Record training datasets"));
+    assertTrue(lunaSettings.contains("记录训练数据"));
     assertFalse(lunaSettings.contains("Performance"));
     assertFalse(lunaSettings.contains("sxb_header_performance"));
     assertFalse(lunaSettings.contains("sxb_maximumCatchUpTicksPerFrame"));
@@ -2132,6 +2143,7 @@ class GameEntryContractTest {
     assertFalse(packaged.contains("\"showAsciiGlitchEffects\""));
     assertTrue(packaged.contains("\"reduceMotion\": false"));
     assertTrue(packaged.contains("\"developerMode\": false"));
+    assertTrue(packaged.contains("\"marketDatasetRecordingEnabled\": false"));
     assertTrue(packaged.contains("\"shortSellingEnabled\": true"));
     assertTrue(packaged.contains("\"multiInstrumentEnabled\": true"));
     assertTrue(packaged.contains("\"maximumInstrumentCount\": 100"));
@@ -2256,44 +2268,38 @@ class GameEntryContractTest {
   }
 
   @Test
-  void entryCrossfadeUsesSharedScalarAndBlocksInputWithoutLayoutRebuild() throws IOException {
-    String dialog =
+  void obsoleteEntryTitleAnimationIsRemovedWithoutResidualInputBlocking() throws IOException {
+    String layout =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
-                + "TradingTerminalDialogPlugin.java");
+                + "TradingTerminalWorkstationLayoutV1.java");
+    String input =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationInputV1.java");
+    String paint =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPaintV1.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
-    String motion =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
-                + "EntryTitleCrossfadeV1.java");
-    String overlay =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
-                + "EntryTitleOverlayV1.java");
-
-    assertTrue(motion.contains("DURATION_SECONDS = 0.52f"));
-    assertTrue(motion.contains("UiEasing.EASE_IN_OUT_CUBIC"));
-    assertTrue(motion.contains("return progress.value();"));
-    assertTrue(motion.contains("return 1f - progress.value();"));
-    assertTrue(overlay.contains("WORDMARK_RESOURCE"));
-    assertTrue(overlay.contains("UiSizing.resolve"));
+    assertFalse(layout.contains("EntryTitle"));
+    assertFalse(layout.contains("renderEntryTitleOverlay"));
+    assertFalse(input.contains("EntryTitle"));
+    assertFalse(input.contains("entryTitleMotionActive"));
+    assertFalse(paint.contains("EntryTitle"));
+    assertFalse(preview.contains("EntryTitle"));
+    assertFalse(preview.contains("sxb.preview.entryMillis"));
     assertTrue(
-        dialog.contains("new EntryTitleCrossfadeV1(session.displaySettings.reduceMotion())"));
-    assertTrue(dialog.contains("new EntryTitleOverlayV1(entryTitleMotion)"));
-    assertTrue(dialog.contains("lastEntryTitleAdvanceNanos"));
-    assertTrue(dialog.contains("entryTitleMotion.advance(deltaSeconds)"));
-    assertTrue(dialog.contains("/ 1_000_000_000f"));
-    assertFalse(dialog.contains("entryTitleMotion.advance(Math.max(0f, amount))"));
-    assertTrue(dialog.contains("completeEntryMotion(\"input\")"));
-    assertTrue(dialog.contains("applyEntryMainOpacity()"));
-    assertTrue(dialog.contains("renderEntryTitleOverlay("));
-    assertTrue(dialog.contains("entryMainAlpha()"));
-    assertTrue(preview.contains("new EntryTitleCrossfadeV1(false)"));
-    assertTrue(preview.contains("new EntryTitleOverlayV1(motion)"));
-    assertTrue(preview.contains("sxb.preview.entryMillis"));
-    assertTrue(preview.contains("entry-crossfade millis="));
-    assertTrue(preview.contains("AlphaComposite.SrcOver.derive"));
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                    + "EntryTitleCrossfadeV1.java")));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                    + "EntryTitleOverlayV1.java")));
   }
 
   @Test
@@ -2872,7 +2878,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("if (event.isMouseMoveEvent())"));
     assertTrue(dialog.contains("boolean modalOverlayOpen()"));
     assertTrue(dialog.contains("boolean modalInputActiveAtStart = modalOverlayOpen();"));
-    assertTrue(dialog.contains("if (entryTitleMotionActive() || modalOverlayOpen())"));
+    assertTrue(dialog.contains("if (modalOverlayOpen())"));
   }
 
   @Test
@@ -3053,7 +3059,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("sxb.ui.chart.group.period"));
     assertTrue(dialog.contains("sxb.ui.chart.group.controls"));
     assertTrue(install.contains("new UiRoot(view)"));
-    assertTrue(render.contains("priceChartUiRoot.paint(renderContext)"));
+    assertTrue(
+        render.contains("paintRetainedRoot(priceChartUiRoot, renderContext, viewport, alphaMult)"));
     assertTrue(dialog.contains("renderRetainedPriceChart(alpha)"));
     assertTrue(dialog.contains("dispatchRetainedViewEvents(priceChartUiRoot, events);"));
     assertTrue(
@@ -3087,7 +3094,9 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("renderRetainedContextHeader(alpha);"));
     assertTrue(dialog.contains("dispatchRetainedViewEvents(contextHeaderUiRoot, events);"));
     assertTrue(refresh.contains("contextHeaderView.updateContent(stockContextHeaderContent())"));
-    assertTrue(render.contains("contextHeaderUiRoot.paint(renderContext)"));
+    assertTrue(
+        render.contains(
+            "paintRetainedRoot(contextHeaderUiRoot, renderContext, viewport, alphaMult)"));
     assertFalse(content.contains("case OVERVIEW:"));
     assertTrue(content.contains("case INSTRUMENT:"));
     assertTrue(content.contains("case MARKETS:"));
@@ -3131,7 +3140,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("renderRetainedMarketRail(alpha);"));
     assertTrue(dialog.contains("dispatchRetainedViewEvents(marketRailUiRoot, events);"));
     assertTrue(refresh.contains("marketRailView.updateContent(buildMarketRailContent())"));
-    assertTrue(render.contains("marketRailUiRoot.paint(renderContext)"));
+    assertTrue(
+        render.contains("paintRetainedRoot(marketRailUiRoot, renderContext, viewport, alphaMult)"));
     assertTrue(content.contains("isStockRailAssetFilter("));
     assertTrue(content.contains("MarketRailViewV1.rowCapacity("));
     assertTrue(content.contains("instrumentDisplayName("));
@@ -3180,7 +3190,9 @@ class GameEntryContractTest {
     assertTrue(
         refresh.contains("lastWorkstationDataFingerprint = session.workstationDataFingerprint()"));
     assertTrue(rows.contains("companyRailView.updateContent(buildCompanyRailContent(viewHeight))"));
-    assertTrue(render.contains("companyRailUiRoot.paint(renderContext)"));
+    assertTrue(
+        render.contains(
+            "paintRetainedRoot(companyRailUiRoot, renderContext, viewport, alphaMult)"));
     assertTrue(content.contains("new CompanyRailContentV1.SearchV1("));
     assertTrue(content.contains("CompanyRailViewV1.rowCapacity(viewHeight, filtersActive)"));
     assertTrue(content.contains("OPTION_COMPANY_FACTION_CYCLE"));
@@ -4355,7 +4367,7 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("sxb.ui.company.disruption_permanent_damage"));
     assertTrue(plugin.contains("sxb.ui.company.disruption_restart_cost"));
     assertTrue(plugin.contains("sxb.ui.company.total_shares"));
-    assertTrue(plugin.contains("sxb.ui.company.free_float_shares"));
+    assertTrue(plugin.contains("sxb.ui.company.player_holding"));
     assertTrue(plugin.contains("sxb.ui.company.market_cap"));
     assertTrue(plugin.contains("sxb.ui.company.ownership_model_note"));
     assertTrue(financialProjection.contains("company_financial_projection("));
@@ -4528,9 +4540,9 @@ class GameEntryContractTest {
     String roundedShape = methodBody(dialog, "private static void drawRoundedScreenShape(");
     assertTrue(roundedShape.contains("if (fill)"));
     assertTrue(roundedShape.contains("GL_TRIANGLE_FAN"));
-    assertTrue(
-        roundedShape.contains(
-            "emitRoundedVertex(left, top, top, bottom, color, topAlpha, bottomAlpha, true)"));
+    assertTrue(roundedShape.contains("emitRoundedContour("));
+    String roundedContour = methodBody(dialog, "private static void emitRoundedContour(");
+    assertTrue(roundedContour.contains("emitRoundedVertex(left, top, top, bottom,"));
     assertTrue(shell.contains("if (decorations && hoverChart)"));
     assertTrue(
         preview.contains("fillWindowBackground(graphics, layout, decorations, frameTimeNanos)"));
@@ -4542,7 +4554,9 @@ class GameEntryContractTest {
     assertTrue(preview.contains("if (outline)"));
     assertTrue(renderer.contains("clips.peekLast()"));
     assertTrue(renderer.contains(".intersection(requested)"));
-    assertTrue(renderer.contains("GL11.glScissor(0, 0, 0, 0)"));
+    String applyClip = methodBody(renderer, "private void applyClip(");
+    assertTrue(applyClip.contains("applyScissor(0, 0, 0, 0)"));
+    assertTrue(renderer.contains("GL11.glScissor(x, y, width, height)"));
     String drawText = methodBody(renderer, "public void drawText(");
     assertTrue(drawText.contains("font.drawLine(this, text, bounds, argb, opacity, alignment)"));
     assertFalse(drawText.contains("color(argb)"));

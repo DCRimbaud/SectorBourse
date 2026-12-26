@@ -67,10 +67,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
-import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.ui.framework.WatchlistToggleViewV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
-import org.sectorbourse.adapters.starsector.ui.render.StarsectorUiRenderContext;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.PositionAggregateV1;
@@ -127,7 +125,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void renderBelowFrame(float alphaMult) {
-    float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult) * entryMainAlpha();
+    float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
     long animationTimeNanos = System.nanoTime();
     // 外框、面板间隙与舷窗共享同一层极薄冷色玻璃；不绘制不透明底板，让 Campaign 地图持续可见。
     float windowWidth = workstationPosition.getWidth();
@@ -268,7 +266,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     float x = workstationPosition.getX();
     float y = workstationPosition.getY();
     float height = workstationPosition.getHeight();
-    float frameAlpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult) * entryMainAlpha();
+    float frameAlpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
     drawWorkstationHoverAccents(frameAlpha);
     TradingTerminalWorkstationPaintV1.drawLine(
         x + navigationMarkerX,
@@ -279,38 +277,6 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         frameAlpha);
     if (session().numericInputTarget == null) {
       drawWorkstationChart(frameAlpha);
-    }
-    renderEntryTitleOverlay(alphaMult);
-  }
-
-  void renderEntryTitleOverlay(float alphaMult) {
-    if (entryTitleUiRoot == null
-        || entryTitleMotion == null
-        || entryTitleMotion.titleAlpha() <= 0.001f
-        || workstationPosition == null
-        || workstationPosition.getWidth() <= 0f
-        || workstationPosition.getHeight() <= 0f) {
-      return;
-    }
-    float width = workstationPosition.getWidth();
-    float height = workstationPosition.getHeight();
-    UiRect viewport = UiRect.viewport(width, height);
-    if (entryTitleViewport == null
-        || Math.abs(entryTitleViewport.width() - width) > 0.5f
-        || Math.abs(entryTitleViewport.height() - height) > 0.5f) {
-      entryTitleUiRoot.layout(viewport);
-      entryTitleViewport = viewport;
-    }
-    StarsectorUiRenderContext renderContext =
-        new StarsectorUiRenderContext(
-            workstationPosition,
-            TradingTerminalWorkstationPaintV1.clamp01(alphaMult),
-            UiTheme.defaults());
-    renderContext.pushClip(viewport);
-    try {
-      entryTitleUiRoot.paint(renderContext);
-    } finally {
-      renderContext.popClip();
     }
   }
 
@@ -579,6 +545,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (dialog == null || workstationClosing) {
       return;
     }
+    // 本地点击可能发生在游戏时钟/市场推进之后；重建投影前先拉齐 committed observation，
+    // 否则旧 sequence 会让 ABI148/150 投影整体失败并清空当前页面。
+    refreshWorkstationRuntimeSnapshotForInteraction();
     if (session().nativeWorkstation) {
       configureWorkstationEscapeOption();
       if (!session().workstationRebuildPending) {
@@ -587,6 +556,13 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     } else {
       configureOptions(session().runtimeSnapshot);
     }
+  }
+
+  /** 在离散交互前同步一次 committed observation，避免陈旧 sequence 使动作/预览使用旧快照。 */
+  void refreshWorkstationRuntimeSnapshotForInteraction() {
+    CommittedSnapshotV1 previousRuntime = session().runtimeSnapshot.orElse(null);
+    session().runtimeSnapshot = renderRuntimeSession(null);
+    session().logRuntimeDataChange(previousRuntime, session().runtimeSnapshot.orElse(null));
   }
 
   void renderChartRegionFailure(TradingWorkstationLayoutV1.Bounds chart) {
@@ -824,11 +800,11 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void addWorkstationRegion(WorkstationRegionId id, float x, float y, float width, float height) {
+    WorkstationRegionPlugin plugin = new WorkstationRegionPlugin(id, null, 0f);
     CustomPanelAPI panel =
-        workstationContent.createCustomPanel(
-            Math.max(1f, width), Math.max(1f, height), new WorkstationRegionPlugin(id, null, 0f));
+        workstationContent.createCustomPanel(Math.max(1f, width), Math.max(1f, height), plugin);
     workstationContent.addComponent(panel).inTL(x, y);
-    workstationRegions.put(id, new WorkstationRegion(id, panel, x, y, width));
+    workstationRegions.put(id, new WorkstationRegion(id, panel, plugin, x, y, width));
   }
 
   void beginWorkstationRegion(WorkstationRegionId id) {
@@ -3134,16 +3110,16 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void setTicketMarginLeverageFromSlider(int halfUnits, boolean commit) {
     MarginLeverageV1 next =
-        MarginLeverageV1.ofHalfUnits((int) session().clampTicketMarginLeverageHalfUnits(halfUnits));
-    MarginLeverageV1 effectiveLeverage = session().effectiveTicketMarginLeverage();
-    if (next.equals(effectiveLeverage)) {
-      session().ticketMarginLeverage = effectiveLeverage;
-      if (commit) {
-        renderLocal();
-      }
-      return;
-    }
+        MarginLeverageV1.ofHalfUnits(
+            TradingTerminalSessionPresenterV1.clampTicketMarginLeverageHalfUnitsLocally(
+                halfUnits, session().tradingSettings.maximumMarginLeverageHalfUnits()));
     session().ticketMarginLeverage = next;
+    if (session().tradingSettings.marginLongEnabled()
+        && session().ticketSide == TradingTerminalSessionStateV1.TicketSide.BUY
+        && session().ticketMode != TradingTerminalSessionStateV1.TicketMode.STOP
+        && session().ticketFinancing != TradingTerminalSessionStateV1.TicketFinancing.SHORT_CLOSE) {
+      session().ticketFinancing = TradingTerminalSessionStateV1.TicketFinancing.MARGIN_LONG;
+    }
     if (activeTradingTicketView != null
         && activeTradingTicketView.form().hasAction("ticket-financing")) {
       activeTradingTicketView
@@ -3154,6 +3130,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                   + " "
                   + TradingTerminalSessionController.marginLeverageText(next));
     }
+    session()
+        .logUiDetailed(
+            "marginLeverageSelected halfUnits="
+                + next.halfUnits()
+                + " financing="
+                + session().ticketFinancing.name()
+                + " commit="
+                + commit);
     if (commit) {
       renderLocal();
     }

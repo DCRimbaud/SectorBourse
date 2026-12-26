@@ -2,8 +2,8 @@
  * 职责：把共享 Mod JSON 显示配置解析为受约束 TerminalDisplaySettingsV1。
  * 输入/输出：合并设置 JSON 输出金额、行数、工作区可见性、配色、初始工作区和开发者诊断策略。
  * 失败语义：字段缺失/越界/非法时逐项回退；隐藏诊断页不可作为初始工作区，改用总览。
- * 边界：配置错误只影响呈现，不修改账本、订单、存档或游戏对象；开发者模式统一控制详细日志
- * 和只读训练数据集记录。
+ * 边界：配置错误只影响呈现，不修改账本、订单、存档或游戏对象；开发者模式只控制详细诊断，
+ * 训练数据集由独立开关控制。
  * 最近修改：2026-12-17。
  */
 package org.sectorbourse.adapters.starsector.ui;
@@ -69,6 +69,12 @@ public final class StarsectorCreditAmountDisplaySettings {
 
   /** 开发者诊断模式开关；启用后同时提升 UI 和运行时阶段日志。 */
   public static final String DEVELOPER_MODE_KEY = "developerMode";
+
+  /** 只读训练数据集采集开关；独立于开发者诊断模式，默认关闭。 */
+  public static final String MARKET_DATASET_RECORDING_KEY = "marketDatasetRecordingEnabled";
+
+  /** 默认不录训练数据集，避免正常游玩时每个游戏日同步落盘。 */
+  public static final boolean DEFAULT_MARKET_DATASET_RECORDING_ENABLED = false;
 
   /** 减少动效开关；开启时直接显示完整工作台。 */
   public static final String REDUCE_MOTION_KEY = "reduceMotion";
@@ -330,5 +336,20 @@ public final class StarsectorCreditAmountDisplaySettings {
   /** 读取开发者诊断模式；该模式会提升运行时阶段和异常堆栈的可见性。 */
   public static boolean loadDeveloperMode() {
     return load().developerMode();
+  }
+
+  /** 独立读取只读训练数据集采集开关；任何读取失败都回退关闭。 */
+  public static boolean loadMarketDatasetRecordingEnabled() {
+    try {
+      JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
+      JSONObject display = merged.optJSONObject(DISPLAY_SECTION);
+      return display != null
+          && display.optBoolean(
+              MARKET_DATASET_RECORDING_KEY, DEFAULT_MARKET_DATASET_RECORDING_ENABLED);
+    } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "[SXB][DATASET] Dataset recording setting could not be read; using disabled.", failure);
+      return DEFAULT_MARKET_DATASET_RECORDING_ENABLED;
+    }
   }
 }

@@ -270,7 +270,7 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
             ));
         }
 
-        let document_bytes = serde_json::to_vec_pretty(&document)
+        let document_bytes = serde_json::to_vec(&document)
             .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
         let manifest_written = ensure_manifest(&manifest_path, &recorded_at)?;
         let created = write_new_atomic(&observation_path, &document_bytes)
@@ -323,12 +323,7 @@ fn record_company_disruption_dataset(
     let Some(company_day) = entry.committed.company_day.as_ref() else {
         return Ok(());
     };
-    let snapshot = company_day.domain.capture_snapshot().map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-DISRUPTION-DATASET-SNAPSHOT",
-            format!("company day snapshot failed: {error}"),
-        )
-    })?;
+    let snapshot = company_day.snapshot();
     if snapshot.lifecycle().states().is_empty() {
         return Ok(());
     }
@@ -338,7 +333,7 @@ fn record_company_disruption_dataset(
         clean_marks.insert(instrument_id.as_str(), lane.snapshot().clean_mark().raw());
     }
     let document =
-        build_company_disruption_document(observation, &snapshot, &clean_marks, recorded_at)?;
+        build_company_disruption_document(observation, snapshot, &clean_marks, recorded_at)?;
     let dataset_root = common_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let observation_path = observation_path(&dataset_root, observation);
@@ -350,7 +345,7 @@ fn record_company_disruption_dataset(
         ensure_company_manifest(&manifest_path, recorded_at)?;
         return Ok(());
     }
-    let document_bytes = serde_json::to_vec_pretty(&document).map_err(|error| {
+    let document_bytes = serde_json::to_vec(&document).map_err(|error| {
         LiveFailure::diagnostic("SXB-DISRUPTION-DATASET-SERIALIZE", error.to_string())
     })?;
     ensure_company_manifest(&manifest_path, recorded_at)?;
@@ -530,7 +525,7 @@ fn ensure_company_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFa
         format: MANIFEST_FORMAT,
         records: COMPANY_MANIFEST_RECORDS,
     };
-    let bytes = serde_json::to_vec_pretty(&manifest).map_err(|error| {
+    let bytes = serde_json::to_vec(&manifest).map_err(|error| {
         LiveFailure::diagnostic("SXB-DISRUPTION-DATASET-SERIALIZE", error.to_string())
     })?;
     let created = write_new_atomic(path, &bytes)
@@ -873,7 +868,7 @@ fn ensure_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFailure> {
         format: MANIFEST_FORMAT,
         records: MANIFEST_RECORDS,
     };
-    let bytes = serde_json::to_vec_pretty(&manifest)
+    let bytes = serde_json::to_vec(&manifest)
         .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
     let created = write_new_atomic(path, &bytes)
         .map_err(|error| write_failure("write manifest", path, error))?;
@@ -971,10 +966,9 @@ fn write_new_atomic(path: &Path, bytes: &[u8]) -> io::Result<bool> {
         .write(true)
         .create_new(true)
         .open(&temp)?;
-    let write_result = (|| -> io::Result<()> {
-        file.write_all(bytes)?;
-        file.sync_all()
-    })();
+    // 数据集是开发模式下的非权威遥测，不做每文件同步刷盘；仅保留原子替换，
+    // 避免每日主线程为几十 KB 到数百 KB 的观察文件承担 ms 级设备同步等待。
+    let write_result = file.write_all(bytes);
     drop(file);
     if let Err(error) = write_result {
         let _ = fs::remove_file(&temp);

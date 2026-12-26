@@ -154,6 +154,12 @@ public final class PriceChartViewV1 extends UiContainer {
     invalidate(bounds());
   }
 
+  @Override
+  boolean hasTransientAnimation(long nowNanos) {
+    return leftSelectionHighlight.hasTransientAnimation(nowNanos)
+        || super.hasTransientAnimation(nowNanos);
+  }
+
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
       justification = "The view owns the retained chart canvas.")

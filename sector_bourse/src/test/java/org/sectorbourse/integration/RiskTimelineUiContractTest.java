@@ -28,7 +28,7 @@ class RiskTimelineUiContractTest {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
     String timeline = methodBody(dialog, "private RiskEventTimelineViewV1 riskTimeline(");
 
-    assertTrue(dialog.contains("RISK_TIMELINE_MAX_EVENTS = 20"));
+    assertTrue(dialog.contains("RISK_TIMELINE_MAX_EVENTS = Integer.MAX_VALUE"));
     assertTrue(
         timeline
             .replaceAll("\\s+", "")

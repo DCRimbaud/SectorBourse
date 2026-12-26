@@ -22,8 +22,18 @@ public final class Table extends UiNode {
     private final float weight;
     private final int minimumWidth;
     private final UiTextAlignment alignment;
+    private final boolean semanticColor;
 
     public Column(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this(header, weight, minimumWidth, alignment, false);
+    }
+
+    public Column(
+        String header,
+        float weight,
+        int minimumWidth,
+        UiTextAlignment alignment,
+        boolean semanticColor) {
       this.header = Objects.requireNonNull(header, "header");
       if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
         throw new IllegalArgumentException("column weight/width is invalid");
@@ -31,6 +41,7 @@ public final class Table extends UiNode {
       this.weight = weight;
       this.minimumWidth = minimumWidth;
       this.alignment = Objects.requireNonNull(alignment, "alignment");
+      this.semanticColor = semanticColor;
     }
   }
 
@@ -222,6 +233,10 @@ public final class Table extends UiNode {
       for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
         int height = rowHeights.get(rowIndex).intValue();
         UiRect rowBounds = UiRect.of(content.x(), y, content.width(), height);
+        if (!context.intersectsClip(rowBounds)) {
+          y += height;
+          continue;
+        }
         if (rowIndex == selectedIndex) {
           UiRoundedGlassPaintV1.fill(
               context, rowBounds, theme.colors().surfaceAlternate(), 0.54f, 4f);
@@ -259,21 +274,26 @@ public final class Table extends UiNode {
             columns.get(columnIndex).alignment,
             headerTextArgb);
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
-          int color =
-              rows.get(rowIndex).colorArgb == Integer.MIN_VALUE
-                  ? rowTextArgb
-                  : semanticColumn(columnIndex) ? rows.get(rowIndex).colorArgb : rowTextArgb;
-          paintCell(
-              context,
-              cellLayouts.get(rowIndex).get(columnIndex),
+          int height = rowHeights.get(rowIndex).intValue();
+          UiRect cellBounds =
               UiRect.of(
                   x + cellPadding,
                   rowY + cellPadding,
                   Math.max(1, width - cellPadding * 2),
-                  Math.max(1, rowHeights.get(rowIndex).intValue() - cellPadding * 2)),
-              columns.get(columnIndex).alignment,
-              color);
-          rowY += rowHeights.get(rowIndex).intValue();
+                  Math.max(1, height - cellPadding * 2));
+          if (context.intersectsClip(cellBounds)) {
+            int color =
+                rows.get(rowIndex).colorArgb == Integer.MIN_VALUE
+                    ? rowTextArgb
+                    : semanticColumn(columnIndex) ? rows.get(rowIndex).colorArgb : rowTextArgb;
+            paintCell(
+                context,
+                cellLayouts.get(rowIndex).get(columnIndex),
+                cellBounds,
+                columns.get(columnIndex).alignment,
+                color);
+          }
+          rowY += height;
         }
         rowY = y;
         x += width;
@@ -286,10 +306,11 @@ public final class Table extends UiNode {
         if (rowIndex + 1 == rowHeights.size()) {
           break;
         }
-        context.fill(
-            UiRect.of(content.x() + 2f, lineY, Math.max(1f, content.width() - 4f), 1f),
-            theme.colors().border(),
-            0.18f);
+        UiRect separator =
+            UiRect.of(content.x() + 2f, lineY, Math.max(1f, content.width() - 4f), 1f);
+        if (context.intersectsClip(separator)) {
+          context.fill(separator, theme.colors().border(), 0.18f);
+        }
       }
     } finally {
       context.popClip();
@@ -371,6 +392,7 @@ public final class Table extends UiNode {
 
   private boolean semanticColumn(int columnIndex) {
     return columnIndex == 0
+        || columns.get(columnIndex).semanticColor
         || columnIndex + 1 == columns.size()
         || columns.get(columnIndex).alignment == UiTextAlignment.RIGHT;
   }
@@ -438,24 +460,21 @@ public final class Table extends UiNode {
       UiRect bounds,
       UiTextAlignment alignment,
       int color) {
-    if (!bounds.isPositive()) {
+    if (!bounds.isPositive() || !context.intersectsClip(bounds)) {
       return;
     }
-    context.pushClip(bounds);
-    try {
-      float y = bounds.y() + Math.max(0f, (bounds.height() - layout.height()) * 0.5f);
-      for (String line : layout.lines()) {
-        context.drawText(
-            line,
-            UiRect.of(bounds.x(), y, bounds.width(), textStyle.lineHeight()),
-            textStyle.fontKey(),
-            color,
-            1f,
-            alignment);
-        y += textStyle.lineHeight() + textStyle.lineGapValue();
-      }
-    } finally {
-      context.popClip();
+    // 布局器已经按列宽截断文本；逐单元格 pushClip 会为每一格切换 GL scissor，
+    // 在长账本/订单表中形成数百次无收益状态切换。
+    float y = bounds.y() + Math.max(0f, (bounds.height() - layout.height()) * 0.5f);
+    for (String line : layout.lines()) {
+      context.drawText(
+          line,
+          UiRect.of(bounds.x(), y, bounds.width(), textStyle.lineHeight()),
+          textStyle.fontKey(),
+          color,
+          1f,
+          alignment);
+      y += textStyle.lineHeight() + textStyle.lineGapValue();
     }
   }
 

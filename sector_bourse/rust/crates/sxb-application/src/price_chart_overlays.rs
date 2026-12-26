@@ -39,6 +39,8 @@ pub enum PriceChartOverlayKindV1 {
     SellFill,
     /// 风险处理成交标记。
     RiskFill,
+    /// 同日底仓做T的完成成交标记。
+    DoT,
 }
 
 impl PriceChartOverlayKindV1 {
@@ -56,6 +58,7 @@ impl PriceChartOverlayKindV1 {
             "BUY_FILL" => Some(Self::BuyFill),
             "SELL_FILL" => Some(Self::SellFill),
             "RISK_FILL" => Some(Self::RiskFill),
+            "DO_T" => Some(Self::DoT),
             _ => None,
         }
     }
@@ -74,6 +77,7 @@ impl PriceChartOverlayKindV1 {
             Self::BuyFill => "BUY_FILL",
             Self::SellFill => "SELL_FILL",
             Self::RiskFill => "RISK_FILL",
+            Self::DoT => "DO_T",
         }
     }
 
@@ -91,13 +95,17 @@ impl PriceChartOverlayKindV1 {
             Self::BuyFill => 7,
             Self::SellFill => 8,
             Self::RiskFill => 9,
+            Self::DoT => 10,
         }
     }
 
     /// 返回该类别是否为时间点标记。
     #[must_use]
     pub const fn marker(self) -> bool {
-        matches!(self, Self::BuyFill | Self::SellFill | Self::RiskFill)
+        matches!(
+            self,
+            Self::BuyFill | Self::SellFill | Self::RiskFill | Self::DoT
+        )
     }
 }
 
@@ -496,6 +504,25 @@ mod tests {
             tick,
             source_id: Some(source.to_owned()),
         })
+    }
+
+    #[test]
+    fn dot_overlay_is_a_stable_time_marker_after_risk_fill() {
+        let inputs = [overlay(
+            "eq.current",
+            PriceChartOverlayKindV1::DoT,
+            101,
+            1,
+            20,
+            "fill-t",
+        )];
+        let overlays = project_price_chart_overlays(Some("eq.current"), 1, 20, Some(&inputs))
+            .expect("dot overlay projection");
+        assert_eq!(overlays.len(), 1);
+        assert_eq!(overlays[0].kind, PriceChartOverlayKindV1::DoT);
+        assert_eq!(overlays[0].kind.as_str(), "DO_T");
+        assert!(overlays[0].kind.marker());
+        assert!(overlays[0].kind.ordinal() > PriceChartOverlayKindV1::RiskFill.ordinal());
     }
 
     #[test]

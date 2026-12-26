@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.log4j.Logger;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
@@ -43,9 +44,15 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
   private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
   private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
+  private static final Map<Integer, ArcUnit> ARC_UNITS = new ConcurrentHashMap<Integer, ArcUnit>();
   private static final int SPRITE_STATE_MASK =
       GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
   private final Deque<UiRect> clips = new ArrayDeque<UiRect>();
+  private boolean scissorCacheValid;
+  private int scissorX;
+  private int scissorY;
+  private int scissorWidth;
+  private int scissorHeight;
   private float[] opacityStack = new float[8];
   private int opacityDepth;
   private boolean screenScaleRead;
@@ -292,40 +299,60 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     if (fill) {
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
       GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
+      emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+      GL11.glEnd();
+      if (radius > 0.5f) {
+        // 三角扇填充本身没有边缘抗锯齿，追加同色细轮廓平滑像素边界。
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+        GL11.glEnd();
+      }
     } else {
       GL11.glEnable(GL11.GL_LINE_SMOOTH);
       GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
       GL11.glLineWidth(scaledLineWidth(borderWidth));
       GL11.glBegin(GL11.GL_LINE_LOOP);
+      emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+      GL11.glEnd();
     }
+    GL11.glPopAttrib();
+  }
+
+  private static int roundedArcSteps(float radius) {
+    if (radius <= 8f) {
+      return 32;
+    }
+    return radius <= 16f ? 48 : 64;
+  }
+
+  private static void emitRoundedContour(
+      float originX,
+      float originTop,
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float radius) {
     if (radius <= 0.5f) {
       GL11.glVertex2f(originX + left, originTop - top);
       GL11.glVertex2f(originX + right, originTop - top);
       GL11.glVertex2f(originX + right, originTop - bottom);
       GL11.glVertex2f(originX + left, originTop - bottom);
-      if (fill) {
-        GL11.glVertex2f(originX + left, originTop - top);
-      }
-    } else {
-      int steps = roundedArcSteps(radius);
-      GL11.glVertex2f(originX + left + radius, originTop - top);
-      GL11.glVertex2f(originX + right - radius, originTop - top);
-      emitRoundedArc(
-          originX, originTop, right - radius, top + radius, radius, -Math.PI * 0.5, steps);
-      GL11.glVertex2f(originX + right, originTop - (bottom - radius));
-      emitRoundedArc(originX, originTop, right - radius, bottom - radius, radius, 0.0, steps);
-      GL11.glVertex2f(originX + left + radius, originTop - bottom);
-      emitRoundedArc(
-          originX, originTop, left + radius, bottom - radius, radius, Math.PI * 0.5, steps);
-      GL11.glVertex2f(originX + left, originTop - (top + radius));
-      emitRoundedArc(originX, originTop, left + radius, top + radius, radius, Math.PI, steps);
+      return;
     }
-    GL11.glEnd();
-    GL11.glPopAttrib();
-  }
-
-  private static int roundedArcSteps(float radius) {
-    return Math.max(16, Math.min(96, (int) Math.ceil(radius * 3f)));
+    int steps = roundedArcSteps(radius);
+    GL11.glVertex2f(originX + left + radius, originTop - top);
+    GL11.glVertex2f(originX + right - radius, originTop - top);
+    emitRoundedArc(originX, originTop, right - radius, top + radius, radius, 0, steps);
+    GL11.glVertex2f(originX + right, originTop - (bottom - radius));
+    emitRoundedArc(originX, originTop, right - radius, bottom - radius, radius, 1, steps);
+    GL11.glVertex2f(originX + left + radius, originTop - bottom);
+    emitRoundedArc(originX, originTop, left + radius, bottom - radius, radius, 2, steps);
+    GL11.glVertex2f(originX + left, originTop - (top + radius));
+    emitRoundedArc(originX, originTop, left + radius, top + radius, radius, 3, steps);
   }
 
   private static void emitRoundedArc(
@@ -334,12 +361,32 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       float centerX,
       float centerY,
       float radius,
-      double startAngle,
+      int quadrant,
       int steps) {
+    ArcUnit unit = ARC_UNITS.computeIfAbsent(Integer.valueOf(steps), ArcUnit::new);
     for (int step = 1; step <= steps; step++) {
-      double angle = startAngle + (Math.PI * 0.5) * step / steps;
-      float x = centerX + (float) Math.cos(angle) * radius;
-      float y = centerY + (float) Math.sin(angle) * radius;
+      float cosine = unit.cosine[step];
+      float sine = unit.sine[step];
+      float x;
+      float y;
+      switch (quadrant) {
+        case 0:
+          x = centerX + sine * radius;
+          y = centerY - cosine * radius;
+          break;
+        case 1:
+          x = centerX + cosine * radius;
+          y = centerY + sine * radius;
+          break;
+        case 2:
+          x = centerX - sine * radius;
+          y = centerY + cosine * radius;
+          break;
+        default:
+          x = centerX - cosine * radius;
+          y = centerY - sine * radius;
+          break;
+      }
       GL11.glVertex2f(originX + x, originTop - y);
     }
   }
@@ -523,6 +570,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glEnable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
       GL11.glColor4f(red, green, blue, alpha);
       GL11.glBegin(GL11.GL_QUADS);
       for (int index = 0; index < regionCount; index++) {
@@ -541,10 +590,10 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             || textureHeight <= 0f) {
           continue;
         }
-        float left = originX + regions[offset];
-        float bottom = originTop - regions[offset + 1] - height;
-        float right = left + width;
-        float top = bottom + height;
+        float left = Math.round(originX + regions[offset]);
+        float bottom = Math.round(originTop - regions[offset + 1] - height);
+        float right = Math.max(left + 1f, Math.round(originX + regions[offset] + width));
+        float top = Math.max(bottom + 1f, Math.round(originTop - regions[offset + 1]));
         GL11.glTexCoord2f(textureX, textureY);
         GL11.glVertex2f(left, bottom);
         GL11.glTexCoord2f(textureX, textureY + textureHeight);
@@ -629,9 +678,19 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     clips.removeLast();
     if (clips.isEmpty()) {
       GL11.glPopAttrib();
+      scissorCacheValid = false;
     } else {
       applyClip(clips.peekLast());
     }
+  }
+
+  @Override
+  public boolean intersectsClip(UiRect bounds) {
+    if (bounds == null || !bounds.isPositive()) {
+      return false;
+    }
+    UiRect current = clips.peekLast();
+    return current == null || current.intersects(bounds);
   }
 
   @Override
@@ -690,12 +749,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private void applyClip(UiRect clip) {
     try {
       if (clip == null || !clip.isPositive()) {
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(0, 0, 0, 0);
+        applyScissor(0, 0, 0, 0);
         return;
       }
       if (!ensureScreenScaleLoaded()) {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        scissorCacheValid = false;
         return;
       }
       ScreenRect screen = screenRect(clip);
@@ -715,11 +774,28 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       }
       width = Math.min(width, Math.max(0, Display.getWidth() - x));
       height = Math.min(height, Math.max(0, screenHeight - y));
-      GL11.glEnable(GL11.GL_SCISSOR_TEST);
-      GL11.glScissor(x, y, width, height);
+      applyScissor(x, y, width, height);
     } catch (RuntimeException | LinkageError failure) {
       GL11.glDisable(GL11.GL_SCISSOR_TEST);
+      scissorCacheValid = false;
     }
+  }
+
+  private void applyScissor(int x, int y, int width, int height) {
+    if (scissorCacheValid
+        && scissorX == x
+        && scissorY == y
+        && scissorWidth == width
+        && scissorHeight == height) {
+      return;
+    }
+    GL11.glEnable(GL11.GL_SCISSOR_TEST);
+    GL11.glScissor(x, y, width, height);
+    scissorX = x;
+    scissorY = y;
+    scissorWidth = width;
+    scissorHeight = height;
+    scissorCacheValid = true;
   }
 
   private void setColor(int argb, float opacity) {
@@ -864,6 +940,21 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
     private boolean isPositive() {
       return width > 0f && height > 0f;
+    }
+  }
+
+  private static final class ArcUnit {
+    private final float[] cosine;
+    private final float[] sine;
+
+    private ArcUnit(int steps) {
+      cosine = new float[steps + 1];
+      sine = new float[steps + 1];
+      for (int index = 0; index <= steps; index++) {
+        double angle = (Math.PI * 0.5) * index / steps;
+        cosine[index] = (float) Math.cos(angle);
+        sine[index] = (float) Math.sin(angle);
+      }
     }
   }
 }

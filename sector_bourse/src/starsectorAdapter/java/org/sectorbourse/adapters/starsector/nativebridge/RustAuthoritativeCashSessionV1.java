@@ -416,6 +416,18 @@ public final class RustAuthoritativeCashSessionV1
         gameDay, monthBoundaryObserved, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
   }
 
+  /** 只读投影月报自动股息，不登记 claim 或修改任何账本。 */
+  public MonthlyReportDividendClaimV1 previewMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    requireOwnerThread();
+    requireOpen();
+    return client.previewMonthlyReportDividendIncome(
+        gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
+  }
+
   /** 注册分红公告。 */
   public LiveRuntimeDomainAdapterV1.DividendActionMutationV1 registerDividendAction(
       String actionId,
