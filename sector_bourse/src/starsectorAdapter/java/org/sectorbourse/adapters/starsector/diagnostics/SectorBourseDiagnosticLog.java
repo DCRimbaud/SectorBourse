@@ -8,12 +8,15 @@
 package org.sectorbourse.adapters.starsector.diagnostics;
 
 import com.fs.starfarer.api.Global;
+import java.io.IOException;
 import java.util.UUID;
 import org.apache.log4j.Logger;
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
 import org.sectorbourse.diagnostics.CompactFailureDiagnosticV1;
-import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 
 /** 受 `uiLoggingEnabled` 和 `developerMode` 控制的源头诊断入口。 */
 public final class SectorBourseDiagnosticLog {
@@ -36,19 +39,27 @@ public final class SectorBourseDiagnosticLog {
         policy.enabled,
         policy.developerMode,
         gameVersion,
-        SectorBourseModPlugin.MOD_VERSION);
+        SectorBourseModPlugin.modVersion());
   }
 
   private static LogPolicyV1 loadPolicy() {
-    // 应用启动阶段还没有 Campaign 会话，脚本类加载器禁止 native 路径访问 java.io；
-    // 此时只使用安全默认策略，等会话建立后再读取玩家显示/日志配置。
-    if (SectorBourseModPlugin.currentCampaignDiagnostics() == null) {
-      return new LogPolicyV1(true, false);
-    }
+    // 启动阶段尚不能依赖 ABI 或 Campaign 会话，只读取游戏合并 JSON 与 Luna 直接值；
+    // 这样运行时引导失败的堆栈也会遵循玩家的 developerMode 设置。
     try {
-      TerminalDisplaySettingsV1 settings = StarsectorCreditAmountDisplaySettings.load();
-      return new LogPolicyV1(settings.uiLoggingEnabled(), settings.developerMode());
-    } catch (RuntimeException | LinkageError failure) {
+      JSONObject merged =
+          LunaSettingsBridge.load(StarsectorCreditAmountDisplaySettings.SETTINGS_PATH);
+      JSONObject display =
+          merged.optJSONObject(StarsectorCreditAmountDisplaySettings.DISPLAY_SECTION);
+      if (display == null) {
+        return new LogPolicyV1(
+            StarsectorCreditAmountDisplaySettings.DEFAULT_UI_LOGGING_ENABLED, false);
+      }
+      return new LogPolicyV1(
+          display.optBoolean(
+              StarsectorCreditAmountDisplaySettings.UI_LOGGING_ENABLED_KEY,
+              StarsectorCreditAmountDisplaySettings.DEFAULT_UI_LOGGING_ENABLED),
+          display.optBoolean(StarsectorCreditAmountDisplaySettings.DEVELOPER_MODE_KEY, false));
+    } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
       return new LogPolicyV1(true, false);
     }
   }

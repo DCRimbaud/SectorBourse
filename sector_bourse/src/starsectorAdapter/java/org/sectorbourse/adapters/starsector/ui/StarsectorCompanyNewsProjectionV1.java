@@ -28,24 +28,24 @@ import sxb.protocol.SxbCompanyNewsProjectionArchiveRequestV1T;
 import sxb.protocol.SxbCompanyNewsProjectionCommodityRequestV1T;
 import sxb.protocol.SxbCompanyNewsProjectionConditionRequestV1T;
 import sxb.protocol.SxbCompanyNewsProjectionConditionRowResultV1T;
-import sxb.protocol.SxbCompanyNewsProjectionConditionRowsRequestV1T;
-import sxb.protocol.SxbCompanyNewsProjectionFeedRequestV1T;
 import sxb.protocol.SxbCompanyNewsProjectionFeedRowResultV1T;
 import sxb.protocol.SxbCompanyNewsProjectionMarketRequestV1T;
 import sxb.protocol.SxbCompanyNewsProjectionSignalRequestV1T;
+import sxb.protocol.SxbOp078ProjectCompanyConditionNewsRowsRequestV1T;
 import sxb.protocol.SxbOp078ProjectCompanyConditionNewsRowsResultV1T;
+import sxb.protocol.SxbOp079ProjectCompanyNewsFeedRequestV1T;
 import sxb.protocol.SxbOp079ProjectCompanyNewsFeedResultV1T;
 
 /** 公司条件资讯和公开资讯流的 Starsector Rust 端口。 */
 final class StarsectorCompanyNewsProjectionV1 {
   @FunctionalInterface
   interface ConditionDelivery {
-    ResponseEnvelopeV1T invoke(SxbCompanyNewsProjectionConditionRowsRequestV1T request);
+    ResponseEnvelopeV1T invoke(SxbOp078ProjectCompanyConditionNewsRowsRequestV1T request);
   }
 
   @FunctionalInterface
   interface FeedDelivery {
-    ResponseEnvelopeV1T invoke(SxbCompanyNewsProjectionFeedRequestV1T request);
+    ResponseEnvelopeV1T invoke(SxbOp079ProjectCompanyNewsFeedRequestV1T request);
   }
 
   static final StarsectorCompanyNewsProjectionV1 INSTANCE =
@@ -81,7 +81,7 @@ final class StarsectorCompanyNewsProjectionV1 {
     Objects.requireNonNull(markets, "markets");
     Objects.requireNonNull(signals, "signals");
     Map<String, PublicMarketSignalV1> byHash = signalsByHash(signals);
-    SxbCompanyNewsProjectionConditionRowsRequestV1T request =
+    SxbOp078ProjectCompanyConditionNewsRowsRequestV1T request =
         encodeConditionRequest(markets, signals, gameDay, limit, filterByGameDay);
     final ResponseEnvelopeV1T response;
     try {
@@ -121,7 +121,7 @@ final class StarsectorCompanyNewsProjectionV1 {
     Map<String, PublicMarketSignalV1> signalsByHash = signalsByHash(signals);
     Map<String, CompanyNewsArchiveEntryV1> archiveById =
         archive == null ? Collections.emptyMap() : archiveEntriesById(archive);
-    SxbCompanyNewsProjectionFeedRequestV1T request =
+    SxbOp079ProjectCompanyNewsFeedRequestV1T request =
         encodeFeedRequest(markets, signals, gameDay, archive, companyId);
     final ResponseEnvelopeV1T response;
     try {
@@ -132,14 +132,14 @@ final class StarsectorCompanyNewsProjectionV1 {
     return parseFeed(response, gameDay, signalsByHash, archiveById);
   }
 
-  static SxbCompanyNewsProjectionConditionRowsRequestV1T encodeConditionRequest(
+  static SxbOp078ProjectCompanyConditionNewsRowsRequestV1T encodeConditionRequest(
       List<GameMarketObservation> markets,
       List<PublicMarketSignalV1> signals,
       long gameDay,
       int limit,
       boolean filterByGameDay) {
-    SxbCompanyNewsProjectionConditionRowsRequestV1T request =
-        new SxbCompanyNewsProjectionConditionRowsRequestV1T();
+    SxbOp078ProjectCompanyConditionNewsRowsRequestV1T request =
+        new SxbOp078ProjectCompanyConditionNewsRowsRequestV1T();
     request.setMarkets(encodeMarkets(markets));
     request.setSignals(encodeSignals(signals));
     request.setGameDay(gameDay);
@@ -148,13 +148,14 @@ final class StarsectorCompanyNewsProjectionV1 {
     return request;
   }
 
-  static SxbCompanyNewsProjectionFeedRequestV1T encodeFeedRequest(
+  static SxbOp079ProjectCompanyNewsFeedRequestV1T encodeFeedRequest(
       List<GameMarketObservation> markets,
       List<PublicMarketSignalV1> signals,
       long gameDay,
       CompanyNewsArchiveSnapshotV1 archive,
       String companyId) {
-    SxbCompanyNewsProjectionFeedRequestV1T request = new SxbCompanyNewsProjectionFeedRequestV1T();
+    SxbOp079ProjectCompanyNewsFeedRequestV1T request =
+        new SxbOp079ProjectCompanyNewsFeedRequestV1T();
     request.setMarkets(encodeMarkets(markets));
     request.setSignals(encodeSignals(signals));
     request.setGameDay(gameDay);
