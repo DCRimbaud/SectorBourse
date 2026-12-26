@@ -856,6 +856,10 @@ fn apply_monthly_report_claim(
     };
     Ok(DividendCommandResult {
         kind: request.kind.clone(),
+        // 月报预览不会发布新 runtime，但宿主仍要求结果携带当前 runtime 身份哈希；
+        // 这里直接取同一次调用所用的 owner，避免预览响应缺少字段被 Java 端拒绝。
+        runtime_state_hash: runtime.state_hash().to_owned(),
+        service_day: runtime.service_day(),
         reporting_day: Some(reporting_day),
         period: Some(resolution.period()),
         write_report: Some(write_report),
@@ -2038,6 +2042,8 @@ mod tests {
         assert_eq!(preview.total_income_minor_units, Some(3_000_000));
         assert_eq!(preview.write_report, Some(false));
         assert_eq!(preview.outcome.as_deref(), Some("DEFERRED"));
+        assert_eq!(preview.runtime_state_hash, state_hash);
+        assert_eq!(preview.service_day, Some(0));
         assert_eq!(runtime.state_hash(), state_hash);
         Ok(())
     }

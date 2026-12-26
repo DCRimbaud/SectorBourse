@@ -1720,29 +1720,55 @@ impl LiveCashStockRuntimeV1 {
                 })?;
             let quantity = Quantity::from_units(middle)
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-            let principal = checked_notional(reserve_price, quantity)?;
-            let fee = self
-                .reservation_policy
-                .fee_for(principal)
-                .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-            let impact = buy_impact_buffer(
-                reserve_price,
-                quantity,
-                market.project_execution_impact(quote.instrument_id(), OrderSide::Buy, quantity)?,
-            )?;
-            let initial =
-                self.margin_long_initial_margin(money_add(principal, impact)?, leverage)?;
-            let cash_required = money_add(fee, impact)?;
-            let combined_required = money_add(initial, cash_required)?;
-            if combined_required <= available_margin && cash_required <= cash_free {
-                low = middle;
-            } else {
-                high = middle.checked_sub(1).ok_or_else(|| {
-                    failure(
-                        LiveRuntimeErrorCode::Overflow,
-                        "margin max-buy search lower bound overflow",
-                    )
-                })?;
+            let trial = (|| -> Result<bool, LiveRuntimeError> {
+                let principal = checked_notional(reserve_price, quantity)?;
+                let fee = self
+                    .reservation_policy
+                    .fee_for(principal)
+                    .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+                let impact = buy_impact_buffer(
+                    reserve_price,
+                    quantity,
+                    market.project_execution_impact(
+                        quote.instrument_id(),
+                        OrderSide::Buy,
+                        quantity,
+                    )?,
+                )?;
+                let initial =
+                    self.margin_long_initial_margin(money_add(principal, impact)?, leverage)?;
+                let cash_required = money_add(fee, impact)?;
+                let combined_required = money_add(initial, cash_required)?;
+                Ok(combined_required <= available_margin && cash_required <= cash_free)
+            })();
+            match trial {
+                Ok(true) => low = middle,
+                Ok(false) => {
+                    high = middle.checked_sub(1).ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "margin max-buy search lower bound overflow",
+                        )
+                    })?;
+                }
+                Err(error)
+                    if matches!(
+                        error.code(),
+                        LiveRuntimeErrorCode::Overflow
+                            | LiveRuntimeErrorCode::OrderRejected
+                            | LiveRuntimeErrorCode::InvalidMarketState
+                    ) =>
+                {
+                    // 试探数量过大导致的名义金额/费用/冲击溢出只说明该试探点不可买，
+                    // 不能中断整次二分搜索并让界面误判为“无法计算保证金”。
+                    high = middle.checked_sub(1).ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "margin max-buy search lower bound overflow",
+                        )
+                    })?;
+                }
+                Err(error) => return Err(error),
             }
         }
         Quantity::from_units(low)
