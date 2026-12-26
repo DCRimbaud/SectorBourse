@@ -1596,7 +1596,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     OptionalLong sellable = sellableQuantity(runtimeSnapshot);
     OptionalLong mark = selectedCleanMarkRaw();
     if (!context.isPresent() || !sellable.isPresent() || !mark.isPresent()) {
-      exitPlanError = label("sxb.ui.exit_plan.unavailable", "当前没有可验证的持仓或已提交行情。");
+      exitPlanError = label("sxb.ui.exit_plan.unavailable", "当前没有可用持仓或行情。");
       ui().renderLocal();
       return;
     }

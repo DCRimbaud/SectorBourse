@@ -29,7 +29,6 @@ import java.util.TreeSet;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
-import org.sectorbourse.adapters.starsector.observation.GameRuntimeIdentity;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.AssetFilter;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSort;
@@ -880,7 +879,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     return -1;
   }
 
-  /** 行业轮播只替换一个 Label，不重建导航按钮或工作区。 */
+  /** 行业表格只在提交快照变化时替换单元格，不重建导航按钮或工作区。 */
   void updateSectorBreadthTicker(long nowNanos) {
     if (workstationNavigationView == null) {
       return;
@@ -888,19 +887,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     CommittedSnapshotV1 current = session().displaySnapshot().orElse(null);
     if (current != sectorBreadthTickerSnapshot) {
       sectorBreadthTickerSnapshot = current;
-      sectorBreadthTickerPages =
-          current == null
-              ? Collections.<String>emptyList()
-              : session().sectorBreadthTickerPages(current);
-      sectorBreadthTickerPage = 0;
-      sectorBreadthTickerRotateNanos = nowNanos + 2_800_000_000L;
-    } else if (sectorBreadthTickerPages.size() > 1 && nowNanos >= sectorBreadthTickerRotateNanos) {
-      sectorBreadthTickerPage = (sectorBreadthTickerPage + 1) % sectorBreadthTickerPages.size();
-      sectorBreadthTickerRotateNanos = nowNanos + 2_800_000_000L;
-    }
-    String next = sectorBreadthTickerText();
-    if (!next.equals(workstationNavigationView.status())) {
-      workstationNavigationView.setStatus(next);
+      sectorBreadthTickerEntries =
+          current == null ? Collections.emptyList() : session().sectorBreadthTickerEntries(current);
+      workstationNavigationView.setSectorBreadthEntries(sectorBreadthTickerEntries);
       workstationHeaderLayoutDirty = true;
     }
   }
@@ -2059,7 +2048,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               viewWidth,
               viewHeight,
               stockPriceChartBuilder(null, actions, watchlistAction)
-                  .emptyMessage(session().label("sxb.ui.order.no_market", "当前没有已提交市场。"))
+                  .emptyMessage(session().label("sxb.ui.order.no_market", "当前没有可交易市场。"))
                   .build()));
       return;
     }
@@ -2747,8 +2736,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               session().money(cashReservationShortfallMinorUnits));
     } else if (session().ticketAutoBatch && session().ticketMode != TicketMode.STOP) {
       secondarySummary =
-          session()
-              .label("sxb.ui.ticket.auto_batch_summary", "整笔目标交给系统逐日执行；每日最多使用真实流动性百分之十，余额跨日保留");
+          session().label("sxb.ui.ticket.auto_batch_summary", "逐日执行，每日使用不超过 10% 流动性，余额自动跨日。");
     }
     if (!compactHeight) {
       blocks.add(
@@ -3784,100 +3772,11 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void renderSnapshot(TextPanelAPI text, GameEconomySnapshot value) {
-    GameRuntimeIdentity identity = value.identity();
-    text.addPara(
-        session().label("sxb.ui.readonly.label.game", "Game")
-            + ": "
-            + identity.gameVersion()
-            + "    "
-            + session().label("sxb.ui.readonly.label.date", "Date")
-            + ": "
-            + identity.gameDate());
-    text.addPara(
-        session().label("sxb.ui.readonly.label.player", "Player")
-            + ": "
-            + identity.playerName()
-            + "    "
-            + session().label("sxb.ui.readonly.label.faction", "Faction")
-            + ": "
-            + identity.playerFaction()
-            + "    "
-            + session().label("sxb.ui.readonly.label.iron_mode", "Iron mode")
-            + ": "
-            + (identity.ironMode()
-                ? session().label("sxb.ui.readonly.value.yes", "Yes")
-                : session().label("sxb.ui.readonly.value.no", "No")));
-    text.addPara(
-        session().label("sxb.ui.readonly.label.seed", "Seed")
-            + ": "
-            + identity.campaignSeed()
-            + "    "
-            + session().label("sxb.ui.readonly.label.difficulty", "Difficulty")
-            + ": "
-            + identity.difficulty());
-    text.addPara(
-        session().label("sxb.ui.readonly.label.factions", "Factions")
-            + ": "
-            + value.factionCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.visible_markets", "Visible markets")
-            + ": "
-            + value.visibleMarketCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.hidden_markets", "Hidden markets")
-            + ": "
-            + value.hiddenMarketCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.condition_markets", "Condition-only markets")
-            + ": "
-            + value.conditionOnlyMarketCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.failed_reads", "Failed reads")
-            + ": "
-            + value.failedMarketCount());
-    text.addPara(
-        session().label("sxb.ui.readonly.label.industry_instances", "Industry instances")
-            + ": "
-            + value.industryInstanceCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.industry_types", "Industry types")
-            + ": "
-            + value.uniqueIndustryCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.economic_commodities", "Economic commodities")
-            + ": "
-            + value.economicCommodityCount());
-    String classificationHash = value.classification().classificationHash();
-    text.addPara(
-        session().label("sxb.ui.readonly.label.semantic_classified", "Classified industries")
-            + ": "
-            + value.classification().classifiedCount()
-            + "    "
-            + session()
-                .label("sxb.ui.readonly.label.semantic_unclassified", "Unclassified industries")
-            + ": "
-            + value.classification().unclassifiedCount()
-            + "    "
-            + session()
-                .label("sxb.ui.readonly.label.semantic_conflicts", "Classification conflicts")
-            + ": "
-            + value.classification().conflictCount()
-            + "    "
-            + session().label("sxb.ui.readonly.label.classification_hash", "Classification hash")
-            + ": "
-            + classificationHash.substring(0, Math.min(12, classificationHash.length())));
-    if (!value.sourceModIds().isEmpty()) {
-      text.addPara(
-          session().label("sxb.ui.readonly.label.detected_mods", "Detected source mods")
-              + ": "
-              + joinLimited(
-                  value.sourceModIds(), session().displaySettings.visibleIndustryLimit()));
-    }
     if (!session().displaySettings.showEconomyPreview()) {
       return;
     }
     text.addPara(
-        session().label("sxb.ui.readonly.label.market_preview", "Market preview")
+        session().label("sxb.ui.company.economy_overview", "Economy overview")
             + " ("
             + value.markets().size()
             + "):");
@@ -3890,17 +3789,6 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       for (GameMarketObservation market : value.markets()) {
         text.addPara(formatMarket(market));
       }
-    }
-    if (!value.industryIds().isEmpty()) {
-      text.addPara(
-          session().label("sxb.ui.readonly.label.detected_industries", "Detected industry types")
-              + ": "
-              + joinLimited(value.industryIds(), session().displaySettings.visibleIndustryLimit())
-              + "    "
-              + session()
-                  .label(
-                      "sxb.ui.readonly.note.modded_retained",
-                      "Modded and unknown identifiers are retained for compatibility."));
     }
   }
 

@@ -26,6 +26,7 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     private final TradingNavigationViewV1.Item inspectorItem;
     private final TradingNavigationViewV1.Item pauseItem;
     private final String status;
+    private final List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries;
 
     public Navigation(
         List<TradingNavigationViewV1.Item> primaryItems,
@@ -33,6 +34,31 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
         TradingNavigationViewV1.Item inspectorItem,
         TradingNavigationViewV1.Item pauseItem,
         String status) {
+      this(
+          primaryItems,
+          diagnosticsItem,
+          inspectorItem,
+          pauseItem,
+          status,
+          Collections.<SectorBreadthTableViewV1.EntryV1>emptyList());
+    }
+
+    public Navigation(
+        List<TradingNavigationViewV1.Item> primaryItems,
+        TradingNavigationViewV1.Item diagnosticsItem,
+        TradingNavigationViewV1.Item inspectorItem,
+        TradingNavigationViewV1.Item pauseItem,
+        List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
+      this(primaryItems, diagnosticsItem, inspectorItem, pauseItem, "", sectorBreadthEntries);
+    }
+
+    private Navigation(
+        List<TradingNavigationViewV1.Item> primaryItems,
+        TradingNavigationViewV1.Item diagnosticsItem,
+        TradingNavigationViewV1.Item inspectorItem,
+        TradingNavigationViewV1.Item pauseItem,
+        String status,
+        List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
       Objects.requireNonNull(primaryItems, "primaryItems");
       if (primaryItems.isEmpty()) {
         throw new IllegalArgumentException("primaryItems must not be empty");
@@ -43,6 +69,11 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       this.inspectorItem = inspectorItem;
       this.pauseItem = pauseItem;
       this.status = status == null ? "" : status;
+      this.sectorBreadthEntries =
+          sectorBreadthEntries == null
+              ? Collections.<SectorBreadthTableViewV1.EntryV1>emptyList()
+              : Collections.unmodifiableList(
+                  new ArrayList<SectorBreadthTableViewV1.EntryV1>(sectorBreadthEntries));
     }
 
     public List<TradingNavigationViewV1.Item> primaryItems() {
@@ -63,6 +94,10 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
 
     public String status() {
       return status;
+    }
+
+    public List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries() {
+      return sectorBreadthEntries;
     }
   }
 
@@ -135,15 +170,26 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
 
     Navigation navigation = checked.navigation;
     pauseButtonId = navigation.pauseItem() == null ? null : navigation.pauseItem().id();
+    int navigationWidth = Math.max(1, Math.round(header.navigation().width()));
+    int navigationHeight = Math.max(1, Math.round(header.navigation().height()));
     navigationView =
-        new TradingNavigationViewV1(
-            Math.max(1, Math.round(header.navigation().width())),
-            Math.max(1, Math.round(header.navigation().height())),
-            navigation.primaryItems(),
-            navigation.diagnosticsItem(),
-            navigation.inspectorItem(),
-            navigation.pauseItem(),
-            navigation.status());
+        navigation.sectorBreadthEntries().isEmpty()
+            ? new TradingNavigationViewV1(
+                navigationWidth,
+                navigationHeight,
+                navigation.primaryItems(),
+                navigation.diagnosticsItem(),
+                navigation.inspectorItem(),
+                navigation.pauseItem(),
+                navigation.status())
+            : new TradingNavigationViewV1(
+                navigationWidth,
+                navigationHeight,
+                navigation.primaryItems(),
+                navigation.diagnosticsItem(),
+                navigation.inspectorItem(),
+                navigation.pauseItem(),
+                navigation.sectorBreadthEntries());
     clockDate =
         new Text(UiStyle.of().fillWidth(true), checked.clockDate, LINE, theme.colors().text(), 1f);
     clockTime =

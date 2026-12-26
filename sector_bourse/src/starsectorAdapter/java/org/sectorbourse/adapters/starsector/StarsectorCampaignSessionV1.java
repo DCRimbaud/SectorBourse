@@ -101,6 +101,9 @@ final class StarsectorCampaignSessionV1 {
   /** 当前战役独占的延迟引导脚本；关闭时按精确引用摘除。 */
   StarsectorBootstrapRetryScript bootstrapRetryScript;
 
+  /** 当前战役独占的开发者装配槽兼容脚本；关闭时按精确引用摘除。 */
+  StarsectorRefitStatusCompatibilityScript refitStatusCompatibilityScript;
+
   /** 当前战役独占的月报股息监听器；F8 同 sector 重载时替换旧实例。 */
   StarsectorMonthlyDividendIncomeListenerV1 monthlyDividendListener;
 

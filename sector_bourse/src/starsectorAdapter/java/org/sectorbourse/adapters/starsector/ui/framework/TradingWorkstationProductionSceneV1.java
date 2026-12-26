@@ -580,7 +580,7 @@ public final class TradingWorkstationProductionSceneV1 {
     return ContextHeaderContentV1.builder()
         .leading("公司研究 · 科尔文材料集团", ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing("目录已绑定", "可复核迁移", ContextHeaderContentV1.ToneV1.INFO)
-        .detail("所属势力 英仙座  行业 材料  生命周期 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
+        .detail("所属势力 英仙座  行业 材料  上市状态 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
         .action(
             new ContextHeaderContentV1.ActionV1(
                 "sxb.company.migration.review",
@@ -669,7 +669,7 @@ public final class TradingWorkstationProductionSceneV1 {
             sectorId -> actions.press("sxb.market.screener.sector:" + sectorId))
         .pager(pager)
         .emptyMessage("当前筛选没有可比较公司。")
-        .footnote("选择公司只更新右侧详情；进入交易后打开票据。")
+        .footnote("")
         .build();
   }
 
@@ -1383,7 +1383,7 @@ public final class TradingWorkstationProductionSceneV1 {
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.INFO,
-            "会话 00000041 日 240 市场点 0 数据 已提交"));
+            "会话 00000041 日 240 市场点 0"));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.SECTION,

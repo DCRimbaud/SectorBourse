@@ -44,6 +44,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartTradeSummaryV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
@@ -442,11 +443,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             TradingFormContentV1.TextRoleV1.TITLE,
             TradingFormContentV1.ToneV1.ACCENT,
             session().label("sxb.ui.exit_plan.title", "仓位止盈 / 止损计划")));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            session().label("sxb.ui.exit_plan.subtitle", "计划只在触发后提交退出订单；不会提前卖出持仓。")));
     ExitPlanMode[] modes = {
       ExitPlanMode.TAKE_PROFIT, ExitPlanMode.STOP_LOSS, ExitPlanMode.TRAILING_STOP
     };
@@ -967,22 +963,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session().campaignTimePaused(),
             () -> buttonPressed(TradingTerminalSessionController.OPTION_TOGGLE_CAMPAIGN_PAUSE));
     sectorBreadthTickerSnapshot = session().displaySnapshot().orElse(null);
-    sectorBreadthTickerPages =
+    sectorBreadthTickerEntries =
         sectorBreadthTickerSnapshot == null
-            ? Collections.<String>emptyList()
-            : session().sectorBreadthTickerPages(sectorBreadthTickerSnapshot);
-    sectorBreadthTickerPage = 0;
-    sectorBreadthTickerRotateNanos = System.nanoTime() + 2_800_000_000L;
+            ? Collections.<SectorBreadthTableViewV1.EntryV1>emptyList()
+            : session().sectorBreadthTickerEntries(sectorBreadthTickerSnapshot);
     return new TradingWorkstationHeaderViewV1.Navigation(
-        primaryItems, diagnosticsItem, inspectorItem, pauseItem, sectorBreadthTickerText());
-  }
-
-  String sectorBreadthTickerText() {
-    if (sectorBreadthTickerPages.isEmpty()) {
-      return "";
-    }
-    int page = Math.min(sectorBreadthTickerPage, sectorBreadthTickerPages.size() - 1);
-    return sectorBreadthTickerPages.get(page);
+        primaryItems, diagnosticsItem, inspectorItem, pauseItem, sectorBreadthTickerEntries);
   }
 
   CompanyRailContentV1 buildCompanyRailContent(int viewHeight) {
@@ -1777,7 +1763,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                         + sectorId))
         .pager(pager)
         .emptyMessage(emptyMessage)
-        .footnote(session().label("sxb.ui.market.selection_hint", "选择公司只更新右侧详情；进入交易后才会打开下单票据。"))
+        .footnote("")
         .build();
   }
 
@@ -2623,7 +2609,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     "sxb.ui.company.supply_catalog_unavailable",
-                    "No live operating market exists in this save, so supplied goods cannot be resolved.")));
+                    "No matching operating market exists in this save.")));
     blocks.add(
         companyText(
             CompanyResearchContentV1.TextRoleV1.BODY,
@@ -2631,10 +2617,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .productLabel(
                     "sxb.ui.company.catalog_unavailable",
-                    "This company is present in the catalog but has not become a listed instrument "
-                        + "in the current save. Financial, equity, market and news data remain "
-                        + "unavailable until the real lifecycle exists.",
-                    "该公司已在目录中登记，但当前存档尚未形成上市标的。真实生命周期成立前，财务、股本、" + "行情和资讯均不可用。")));
+                    "This company is not listed yet.",
+                    "该公司尚未上市。")));
     return companyResearchContent(blocks, null);
   }
 
@@ -2697,15 +2681,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             CompanyResearchContentV1.TextRoleV1.BODY,
             CompanyResearchContentV1.ToneV1.INFO,
             companyFundamentalSummaryLine(market.snapshot().instrumentId(), market)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.signal_balance_note",
-                    "Events use weighted pressure and valuation uses a 5 percent daily fundamental pull; "
-                        + "operating result is already in the reference price.")));
     blocks.add(
         companyText(
             CompanyResearchContentV1.TextRoleV1.SECTION,
@@ -2830,14 +2805,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             CompanyResearchContentV1.TextRoleV1.BODY,
             CompanyResearchContentV1.ToneV1.INFO,
             companyMarketFootprintText(state, 8)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.operations_note",
-                    "Model estimates linked to current market cap; not audited company accounts.")));
     return companyResearchContent(blocks, null);
   }
 
@@ -2856,23 +2823,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         companyFinancialTable(instrumentId, market);
     if (table.isPresent()) {
       blocks.add(table.get());
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.CAPTION,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session()
-                  .label(
-                      "sxb.ui.company.financials_note",
-                      "Model estimates linked to current market cap; not audited statements.")));
     } else {
       blocks.add(
           companyText(
               CompanyResearchContentV1.TextRoleV1.BODY,
               CompanyResearchContentV1.ToneV1.MUTED,
-              session()
-                  .label(
-                      "sxb.ui.company.section_unavailable",
-                      "No committed evidence is available for this section.")));
+              session().label("sxb.ui.company.section_unavailable", "No data is available.")));
     }
     return companyResearchContent(blocks, null);
   }
@@ -3032,10 +2988,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     "sxb.ui.company.ownership_model_note",
-                    "Holdings come from the current committed account. Estimated monthly "
-                        + "dividends use 30% of modeled company operating income, capped at "
-                        + "0.25% of holding market value per month; settlement uses month-end "
-                        + "holdings.")));
+                    "Estimated monthly dividends use company income and a 0.25% market-value cap.")));
     if (!state.coveredMarketIds().isEmpty()) {
       blocks.add(
           companyText(
@@ -3064,15 +3017,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 .label(CompanyResearchSectionV1.NEWS.labelKey(), "News")
                 .toUpperCase(Locale.ROOT)));
     blocks.add(companySignalBalanceBlock(market));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.signal_balance_note",
-                    "Events use weighted pressure and valuation uses a 5 percent daily fundamental pull; "
-                        + "operating result is already in the reference price.")));
     blocks.add(companyFundamentalDriversTable(market.snapshot().instrumentId(), market));
     blocks.add(
         companyText(
@@ -3094,14 +3038,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     CompanyNewsFeedV1.PageV1 page = feed.page(session().companyNewsPage, pageSize);
     session().companyNewsPage = page.pageIndex();
     blocks.add(companyNewsTable(page.rows()));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.news_pressure_note",
-                    "Public-event pressure is weighted across sources and excludes valuation pull.")));
     int remaining = page.totalRows() - page.pageIndex() * pageSize - page.rows().size();
     blocks.add(
         companyText(
@@ -5050,7 +4986,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
               TradingFormContentV1.ToneV1.INFO,
-              session().productLabel("sxb.ui.company.lifecycle_status", "LIFECYCLE", "生命周期")
+              session().productLabel("sxb.ui.company.lifecycle_status", "LISTING STATUS", "上市状态")
                   + " "
                   + session().catalogCompanyStatusText(catalogCompany.get())));
       blocks.add(
@@ -5060,9 +4996,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               session()
                   .productLabel(
                       "sxb.ui.company.catalog_trade_unavailable",
-                      "Trading is unavailable because this catalog candidate has no listed instrument "
-                          + "in the current save.",
-                      "该公司是目录候选，当前存档没有对应上市标的，因此不能交易。")));
+                      "This company is not listed yet.",
+                      "该公司尚未上市。")));
       return new TradingFormContentV1(blocks).withDataChainSurface("company");
     }
     appendSelectedCompanySideSummary(blocks, snapshot);
@@ -5072,15 +5007,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             TradingFormContentV1.ToneV1.MUTED,
             session()
                 .productLabel(
-                    "sxb.ui.dividend.auto.note",
-                    "Each month, 0.10 percent of committed closing position value is paid automatically "
-                        + "in the game's monthly report.",
-                    "每月按已提交持仓与收盘价的 0.10％ 自动计入原版月度报告。")));
+                    "sxb.ui.dividend.auto.note", "Paid automatically each month.", "每月自动发放。")));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.INFO,
-            session().label("sxb.ui.company.lifecycle_status", "LIFECYCLE")
+            session().label("sxb.ui.company.lifecycle_status", "LISTING STATUS")
                 + " "
                 + companyLifecycleForSelected(snapshot)));
     return new TradingFormContentV1(blocks).withDataChainSurface("company");
@@ -5394,8 +5326,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         .leftToolbarCaption(session().label("sxb.ui.chart.group.period", "K线周期"))
         .rightToolbarCaption(session().label("sxb.ui.chart.group.controls", "指标 / 显示范围"))
         .helpText(priceChartHelpText())
-        .flatHistoryMessage(
-            session().label("sxb.ui.chart.flat_history", "当前只有单一或平坦的已提交样本；K 线保持中性显示。"))
+        .flatHistoryMessage(session().label("sxb.ui.chart.flat_history", "当前价格区间较窄，K 线保持中性。"))
         .initialViewport(session().chartViewport)
         .initialPriceViewport(session().chartPriceViewport)
         .listener(
@@ -6719,7 +6650,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   .productLabel(
                       "sxb.ui.risk.timeline.empty",
                       "No risk, market availability, or order events in this committed snapshot.",
-                      "当前已提交快照没有风险、市场可用性或订单事件。")));
+                      "暂无风险、停牌或订单事件。")));
       return;
     }
     for (RiskEventTimelineViewV1.EventV1 event : timeline.events()) {

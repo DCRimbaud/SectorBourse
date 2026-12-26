@@ -75,8 +75,7 @@ final class PlayerFacingCopyV1 {
       case SETTLED:
         return text(localizer, "sxb.ui.status.settled", "Settled", "已结算");
       case LEGACY_PRICE_CONTRACT:
-        return text(
-            localizer, "sxb.ui.status.legacy_contract", "Legacy read-only contract", "旧档只读合约");
+        return text(localizer, "sxb.ui.status.legacy_contract", "Read-only save", "只读旧档");
       default:
         throw new AssertionError("unreachable instrument status");
     }
@@ -465,7 +464,7 @@ final class PlayerFacingCopyV1 {
     switch (status) {
       case APPLIED:
         return text(
-            localizer, "sxb.ui.settlement.status.applied", "Settlement submitted", "终止结算已提交");
+            localizer, "sxb.ui.settlement.status.applied", "Settlement completed", "终止结算已完成");
       case REPLAYED:
         return text(
             localizer,

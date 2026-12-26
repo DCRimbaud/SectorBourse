@@ -49,6 +49,7 @@ public final class UiProductionDataChainV1 {
           ReadOnlyDataViewV1.class,
           Row.class,
           ScrollView.class,
+          SectorBreadthTableViewV1.class,
           SectorHeatmapV1.class,
           SignalBalanceViewV1.class,
           Surface.class,

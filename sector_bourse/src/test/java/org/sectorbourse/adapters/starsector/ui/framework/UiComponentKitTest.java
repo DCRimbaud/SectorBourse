@@ -389,6 +389,69 @@ class UiComponentKitTest {
   }
 
   @Test
+  void sectorBreadthTableUsesConfiguredDirectionColorsWithoutOverlap() {
+    UiTheme.resetActiveDirectionConvention();
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    try {
+      UiTheme.activateDirectionConvention(PriceDirectionColorConvention.CHINESE, "zh-Hans");
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      List<SectorBreadthTableViewV1.EntryV1> entries =
+          Arrays.asList(
+              new SectorBreadthTableViewV1.EntryV1(
+                  "农业", "+4.97%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "水产", "-1.42%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "采矿", "+2.10%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "精炼", "-0.30%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "能源加工", "+1.22%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "重工业", "+5.08%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+              new SectorBreadthTableViewV1.EntryV1(
+                  "消费品", "--", SectorBreadthTableViewV1.ToneV1.MUTED));
+      SectorBreadthTableViewV1 view = new SectorBreadthTableViewV1(entries);
+      UiRoot root = new UiRoot(view);
+
+      root.layout(UiRect.viewport(420f, 36f), context);
+      root.paint(context);
+
+      assertEquals(2, view.rowCount());
+      assertEquals(4, view.columnCount());
+      assertEquals(14, view.children().size());
+      assertEquals(colors.positive(), ((Text) view.children().get(1)).colorArgb());
+      assertEquals(colors.negative(), ((Text) view.children().get(3)).colorArgb());
+      assertEquals(colors.mutedText(), ((Text) view.children().get(13)).colorArgb());
+      for (int index = 0; index < entries.size(); index++) {
+        Text name = (Text) view.children().get(index * 2);
+        Text value = (Text) view.children().get(index * 2 + 1);
+        assertInside(view.bounds(), name.bounds());
+        assertInside(view.bounds(), value.bounds());
+        assertTrue(name.bounds().right() <= value.bounds().x());
+        assertEquals(entries.get(index).name(), name.text());
+        assertEquals(entries.get(index).value(), value.text());
+      }
+
+      UiTheme.activateDirectionConvention(PriceDirectionColorConvention.INTERNATIONAL, "en-US");
+      SectorBreadthTableViewV1 swapped = new SectorBreadthTableViewV1(entries);
+      UiTheme.Colors international = UiTheme.defaults().colors();
+      assertTrue(international.positive() != colors.positive());
+      assertEquals(international.positive(), ((Text) swapped.children().get(1)).colorArgb());
+      assertEquals(international.negative(), ((Text) swapped.children().get(3)).colorArgb());
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
+    }
+  }
+
+  private static void assertInside(UiRect outer, UiRect inner) {
+    assertTrue(inner.x() >= outer.x());
+    assertTrue(inner.y() >= outer.y());
+    assertTrue(inner.right() <= outer.right());
+    assertTrue(inner.bottom() <= outer.bottom());
+  }
+
+  @Test
   void companyResearchSharesTabsScrollTableAndPagerInOneTree() {
     AtomicInteger selectedTab = new AtomicInteger(-1);
     AtomicInteger nextPage = new AtomicInteger();

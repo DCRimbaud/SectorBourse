@@ -69,6 +69,7 @@ public final class TradingNavigationViewV1 extends UiContainer {
   private final Button inspectorButton;
   private final Button pauseButton;
   private final Text statusText;
+  private final SectorBreadthTableViewV1 sectorBreadthTable;
   private String statusValue;
   private final Map<String, Button> byId;
   private final List<Button> trailingButtons;
@@ -83,7 +84,25 @@ public final class TradingNavigationViewV1 extends UiContainer {
       Item diagnosticsItem,
       Item inspectorItem,
       String status) {
-    this(width, height, primaryItems, diagnosticsItem, inspectorItem, null, status);
+    this(width, height, primaryItems, diagnosticsItem, inspectorItem, null, status, null);
+  }
+
+  public TradingNavigationViewV1(
+      int width,
+      int height,
+      List<Item> primaryItems,
+      Item diagnosticsItem,
+      Item inspectorItem,
+      List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
+    this(
+        width,
+        height,
+        primaryItems,
+        diagnosticsItem,
+        inspectorItem,
+        null,
+        "",
+        sectorBreadthEntries);
   }
 
   /** 创建带可选暂停/继续按钮的单行导航；暂停按钮位于详情与诊断之前。 */
@@ -95,6 +114,38 @@ public final class TradingNavigationViewV1 extends UiContainer {
       Item inspectorItem,
       Item pauseItem,
       String status) {
+    this(width, height, primaryItems, diagnosticsItem, inspectorItem, pauseItem, status, null);
+  }
+
+  /** 创建带可选暂停/继续按钮和结构化行业行情表的单行导航。 */
+  public TradingNavigationViewV1(
+      int width,
+      int height,
+      List<Item> primaryItems,
+      Item diagnosticsItem,
+      Item inspectorItem,
+      Item pauseItem,
+      List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
+    this(
+        width,
+        height,
+        primaryItems,
+        diagnosticsItem,
+        inspectorItem,
+        pauseItem,
+        "",
+        sectorBreadthEntries);
+  }
+
+  private TradingNavigationViewV1(
+      int width,
+      int height,
+      List<Item> primaryItems,
+      Item diagnosticsItem,
+      Item inspectorItem,
+      Item pauseItem,
+      String status,
+      List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0 || primaryItems == null || primaryItems.isEmpty()) {
       throw new IllegalArgumentException("navigation requires positive size and primary items");
@@ -144,18 +195,22 @@ public final class TradingNavigationViewV1 extends UiContainer {
     trailingButtons = Collections.unmodifiableList(createdTrailing);
     primaryButtons = Collections.unmodifiableList(created);
     byId = Collections.unmodifiableMap(createdById);
+    sectorBreadthTable = new SectorBreadthTableViewV1(sectorBreadthEntries);
+    boolean tableMode = !sectorBreadthTable.entries().isEmpty();
     statusText =
         new Text(
             UiStyle.of(),
-            status == null ? "" : status,
+            tableMode || status == null ? "" : status,
             UiTextStyle.singleLine("default", Math.max(10, Math.min(12, height / 4)))
                 .wrap(true, 4)
                 .lineGap(0)
                 .ellipsize(false),
             UiTheme.defaults().colors().info(),
             1f);
-    statusValue = status == null ? "" : status;
+    statusValue =
+        tableMode ? joinBreadthEntries(sectorBreadthTable.entries()) : status == null ? "" : status;
     addChild(statusText);
+    addChild(sectorBreadthTable);
   }
 
   public List<Button> buttons() {
@@ -188,6 +243,10 @@ public final class TradingNavigationViewV1 extends UiContainer {
     return statusValue;
   }
 
+  public List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries() {
+    return sectorBreadthTable.entries();
+  }
+
   /** 替换既有稳定 ID 的标签；用于暂停/继续等原地状态切换，不重建节点树。 */
   public void setButtonLabel(String id, String value) {
     Button button = byId.get(id);
@@ -200,11 +259,28 @@ public final class TradingNavigationViewV1 extends UiContainer {
   /** 替换行业只更新一个文本节点，不重建导航按钮。 */
   public void setStatus(String value) {
     String next = value == null ? "" : value;
-    if (statusValue.equals(next)) {
+    if (statusValue.equals(next) && sectorBreadthTable.entries().isEmpty()) {
       return;
     }
     statusValue = next;
     statusText.setText(next);
+    sectorBreadthTable.setEntries(Collections.<SectorBreadthTableViewV1.EntryV1>emptyList());
+    invalidateLayout();
+  }
+
+  /** 原地替换行业表格项，不重建导航按钮或槽位轨道。 */
+  public void setSectorBreadthEntries(List<SectorBreadthTableViewV1.EntryV1> entries) {
+    List<SectorBreadthTableViewV1.EntryV1> next =
+        entries == null
+            ? Collections.<SectorBreadthTableViewV1.EntryV1>emptyList()
+            : new ArrayList<SectorBreadthTableViewV1.EntryV1>(entries);
+    if (sectorBreadthTable.entries().equals(next)) {
+      return;
+    }
+    sectorBreadthTable.setEntries(next);
+    statusValue = joinBreadthEntries(sectorBreadthTable.entries());
+    statusText.setText("");
+    invalidateLayout();
   }
 
   /** 把多个状态项连接成可在布局阶段按宽度排版的单值。 */
@@ -270,9 +346,15 @@ public final class TradingNavigationViewV1 extends UiContainer {
       pendingFromIndex = -1;
       pendingStartNanos = Long.MIN_VALUE;
     }
-    if (statusText.bounds().isPositive()) {
-      UiRect text = statusText.bounds();
-      UiRect bed = UiRect.of(text.x() - 2f, text.y(), text.width() + 4f, text.height());
+    UiRect contentBounds =
+        sectorBreadthTable.entries().isEmpty() ? statusText.bounds() : sectorBreadthTable.bounds();
+    if (contentBounds.isPositive()) {
+      UiRect bed =
+          UiRect.of(
+              contentBounds.x() - 2f,
+              contentBounds.y(),
+              contentBounds.width() + 4f,
+              contentBounds.height());
       UiRoundedGlassPaintV1.fillPanel(
           context,
           bed,
@@ -346,7 +428,18 @@ public final class TradingNavigationViewV1 extends UiContainer {
     float statusWidth = Math.max(0f, trailingStart - STATUS_GAP - statusX);
     int statusY = originY + VERTICAL_INSET;
     int statusHeight = Math.max(1, viewHeight - VERTICAL_INSET * 2);
-    if (statusWidth >= MINIMUM_STATUS_WIDTH) {
+    if (!sectorBreadthTable.entries().isEmpty()) {
+      if (statusWidth >= 80f) {
+        UiLayoutPass.layoutChild(
+            sectorBreadthTable,
+            UiRect.of(
+                Math.round(statusX), statusY, Math.max(1, Math.round(statusWidth)), statusHeight),
+            context);
+      } else {
+        UiLayoutPass.layoutChild(sectorBreadthTable, UiRect.EMPTY, context);
+      }
+      UiLayoutPass.layoutChild(statusText, UiRect.EMPTY, context);
+    } else if (statusWidth >= MINIMUM_STATUS_WIDTH) {
       int statusWidthPx = Math.max(1, Math.round(statusWidth));
       int lineHeight = Math.max(1, statusText.textStyle().lineHeight());
       int fittingLines =
@@ -363,7 +456,16 @@ public final class TradingNavigationViewV1 extends UiContainer {
           context);
     } else {
       UiLayoutPass.layoutChild(statusText, UiRect.EMPTY, context);
+      UiLayoutPass.layoutChild(sectorBreadthTable, UiRect.EMPTY, context);
     }
+  }
+
+  private static String joinBreadthEntries(List<SectorBreadthTableViewV1.EntryV1> entries) {
+    List<String> items = new ArrayList<String>(entries.size());
+    for (SectorBreadthTableViewV1.EntryV1 entry : entries) {
+      items.add(entry.name() + " " + entry.value());
+    }
+    return joinStatusItems(items);
   }
 
   private Button createButton(

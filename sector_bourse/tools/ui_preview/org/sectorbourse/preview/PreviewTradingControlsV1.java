@@ -690,7 +690,7 @@ final class PreviewTradingControlsV1 {
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
               TradingFormContentV1.ToneV1.MUTED,
-              "整笔目标交给系统逐日执行；每日最多使用真实流动性百分之十，余额跨日保留"));
+              "逐日执行，每日使用不超过 10% 流动性，余额自动跨日。"));
     }
     form.add(
         TradingFormContentV1.row(

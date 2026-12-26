@@ -5,7 +5,7 @@
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.ui.readonly.banner": {
-      "text": "Live campaign terminal. Orders are validated and reserved, then submitted after the trading service confirms them.",
+      "text": "Live trading terminal.",
       "maxLength": 140
     },
     "sxb.ui.readonly.open": {
@@ -17,11 +17,11 @@
       "maxLength": 80
     },
     "sxb.ui.runtime.stale": {
-      "text": "Live data is temporarily unreadable. Trading is disabled; showing the last committed view.",
+      "text": "Live data is unavailable. Trading is paused.",
       "maxLength": 160
     },
     "sxb.ui.runtime.stale_short": {
-      "text": "LIVE DATA STALE / TRADING DISABLED",
+      "text": "DATA UNAVAILABLE / TRADING PAUSED",
       "maxLength": 48
     },
     "sxb.ui.runtime.section": {
@@ -41,7 +41,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "Cash balance",
+      "text": "Cash",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -77,7 +77,7 @@
       "maxLength": 32
     },
     "sxb.ui.dividend.auto.tooltip": {
-      "text": "Each month, 0.10 percent of committed closing position value is paid automatically in the game's monthly report.",
+      "text": "Paid automatically each month.",
       "maxLength": 128
     },
     "sxb.ui.dividend.auto.security": {
@@ -85,7 +85,7 @@
       "maxLength": 32
     },
     "sxb.ui.dividend.auto.note": {
-      "text": "Each month, 0.10 percent of committed closing position value is paid automatically in the game's monthly report.",
+      "text": "Paid automatically at month end.",
       "maxLength": 128
     },
     "sxb.ui.dividend.empty.no_runtime": {
@@ -217,7 +217,7 @@
       "maxLength": 64
     },
     "sxb.ui.dividend.payment_committed": {
-      "text": "Dividend payment committed.",
+      "text": "Dividend paid.",
       "maxLength": 48
     },
     "sxb.ui.dividend.payment_replayed": {
@@ -617,7 +617,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.account_after": {
-      "text": "Committed free cash",
+      "text": "Available cash",
       "maxLength": 32
     },
     "sxb.ui.order.preview_active": {
@@ -625,7 +625,7 @@
       "maxLength": 72
     },
     "sxb.ui.order.preview_stale": {
-      "text": "Order preview expired because the committed market state changed.",
+      "text": "Market data changed. Preview the order again.",
       "maxLength": 88
     },
     "sxb.ui.order.preview_cancelled": {
@@ -837,7 +837,7 @@
       "maxLength": 72
     },
     "sxb.ui.exit_plan.unavailable": {
-      "text": "No verified position or committed market is available.",
+      "text": "No position or market data is available.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.invalid_price": {
@@ -961,7 +961,7 @@
       "maxLength": 16
     },
     "sxb.ui.ticket.auto_batch_summary": {
-      "text": "The full target is executed day by day using at most 10 percent of real liquidity; the remainder carries across days",
+      "text": "Executed daily using up to 10%% of liquidity; the remainder carries over.",
       "maxLength": 160
     },
     "sxb.ui.ticket.cash_before_submit": {
@@ -1025,7 +1025,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.no_market": {
-      "text": "No committed market is available.",
+      "text": "No tradable market is available.",
       "maxLength": 64
     },
     "sxb.ui.order.initial_margin": {
@@ -1129,7 +1129,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.selection_hint": {
-      "text": "Selecting a company only updates the inspector. Enter Trade to open the order ticket.",
+      "text": "Select a company to view its details.",
       "maxLength": 160
     },
     "sxb.ui.market.column.company": {
@@ -1181,7 +1181,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.observation_day": {
-      "text": "Observed day",
+      "text": "Data date",
       "maxLength": 24
     },
     "sxb.ui.sector.unclassified": {
@@ -1221,7 +1221,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.movers.unavailable": {
-      "text": "No committed history is available for the selected period.",
+      "text": "Not enough history for this period.",
       "maxLength": 96
     },
     "sxb.ui.market.period.week": {
@@ -1632,8 +1632,12 @@
       "text": "Research subject",
       "maxLength": 24
     },
+    "sxb.ui.company.economy_overview": {
+      "text": "Economy overview",
+      "maxLength": 24
+    },
     "sxb.ui.company.economy_unavailable": {
-      "text": "Campaign company evidence is unavailable.",
+      "text": "Operating data is unavailable.",
       "maxLength": 64
     },
     "sxb.ui.company.classified_industries": {
@@ -1653,7 +1657,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.lifecycle_status": {
-      "text": "Lifecycle",
+      "text": "Listing status",
       "maxLength": 24
     },
     "sxb.ui.company.listed": {
@@ -1665,7 +1669,7 @@
       "maxLength": 20
     },
     "sxb.ui.company.observation_windows": {
-      "text": "Observation periods",
+      "text": "Periods",
       "maxLength": 32
     },
     "sxb.ui.company.coverage": {
@@ -1689,7 +1693,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.position_unavailable": {
-      "text": "Committed position quantity is unavailable.",
+      "text": "No position is available.",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_blocked_orders": {
@@ -1817,7 +1821,7 @@
       "maxLength": 32
     },
     "sxb.ui.chart.price_history": {
-      "text": "Committed price history",
+      "text": "Price history",
       "maxLength": 32
     },
     "sxb.ui.clock.unavailable": {
@@ -1833,11 +1837,11 @@
       "maxLength": 8
     },
     "sxb.ui.chart.collecting": {
-      "text": "Collecting committed price points.",
+      "text": "Waiting for more price data.",
       "maxLength": 48
     },
     "sxb.ui.chart.flat_history": {
-      "text": "Only a single or flat committed sample is available; the candle remains neutral.",
+      "text": "The price range is narrow; the candle stays neutral.",
       "maxLength": 96
     },
     "sxb.ui.chart.unavailable": {
@@ -1845,7 +1849,7 @@
       "maxLength": 48
     },
     "sxb.ui.chart.first_mark": {
-      "text": "The first committed price is available; candles expand from the next market point.",
+      "text": "The first day is recorded; candles expand from the next trading day.",
       "maxLength": 88
     },
     "sxb.ui.chart.range": {
@@ -1881,7 +1885,7 @@
       "maxLength": 24
     },
     "sxb.ui.state.loading": {
-      "text": "Reading committed snapshot",
+      "text": "Loading market data...",
       "maxLength": 48
     },
     "sxb.ui.state.read_only": {
@@ -1889,15 +1893,15 @@
       "maxLength": 40
     },
     "sxb.ui.state.recovery": {
-      "text": "Recovery mode. Last committed values remain visible.",
+      "text": "Showing the last available data.",
       "maxLength": 120
     },
     "sxb.ui.state.error": {
-      "text": "The committed view is unavailable",
+      "text": "Market data is unavailable.",
       "maxLength": 64
     },
     "sxb.ui.state.inconsistent_snapshot": {
-      "text": "Snapshot components do not share one committed identity",
+      "text": "Data state is inconsistent.",
       "maxLength": 80
     },
     "sxb.ui.state.empty.overview": {
@@ -1909,7 +1913,7 @@
       "maxLength": 72
     },
     "sxb.ui.state.empty.instrument": {
-      "text": "Select an instrument to inspect its committed quote",
+      "text": "Select an instrument to view its quote.",
       "maxLength": 80
     },
     "sxb.ui.state.empty.orders": {
@@ -1969,7 +1973,7 @@
       "maxLength": 20
     },
     "sxb.ui.command.refresh.accessibility": {
-      "text": "Reload the committed snapshot",
+      "text": "Reload data",
       "maxLength": 48
     },
     "sxb.ui.command.export_diagnostics": {
@@ -1989,7 +1993,7 @@
       "maxLength": 72
     },
     "sxb.ui.command.disabled.stale_snapshot": {
-      "text": "The committed snapshot is stale",
+      "text": "Data is stale; refresh",
       "maxLength": 56
     },
     "sxb.ui.command.disabled.save_unknown": {
@@ -2001,7 +2005,7 @@
       "maxLength": 48
     },
     "sxb.ui.command.disabled.loading": {
-      "text": "Wait for the committed snapshot to load",
+      "text": "Loading data",
       "maxLength": 64
     },
     "sxb.ui.command.disabled.audit": {
@@ -2017,7 +2021,7 @@
       "maxLength": 20
     },
     "sxb.ui.status.committed_tick": {
-      "text": "Committed tick",
+      "text": "Updated",
       "maxLength": 24
     },
     "sxb.ui.status.data": {
@@ -2025,7 +2029,7 @@
       "maxLength": 16
     },
     "sxb.ui.status.data_committed": {
-      "text": "COMMITTED",
+      "text": "LIVE",
       "maxLength": 20
     },
     "sxb.ui.status.data_stale": {
@@ -2573,7 +2577,7 @@
       "maxLength": 12
     },
     "sxb.ui.chart.sampled_ohlc": {
-      "text": "Sampled OHLC from committed clean marks.",
+      "text": "Daily prices build the daily candles.",
       "maxLength": 72
     },
     "sxb.ui.input.invalid_quantity": {
@@ -2685,11 +2689,11 @@
       "maxLength": 16
     },
     "sxb.ui.account.activity.no_risk": {
-      "text": "No committed risk events.",
+      "text": "No risk events.",
       "maxLength": 48
     },
     "sxb.ui.account.activity.no_ledger": {
-      "text": "No committed account movements.",
+      "text": "No account activity.",
       "maxLength": 48
     },
     "sxb.ui.account.ledger.cash": {
@@ -2853,7 +2857,7 @@
       "maxLength": 8
     },
     "sxb.ui.chart.activity.model": {
-      "text": "MODEL ACTIVITY",
+      "text": "ESTIMATED VOLUME",
       "maxLength": 24
     },
     "sxb.ui.chart.activity.unavailable": {
@@ -3041,7 +3045,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.supply_unavailable": {
-      "text": "Current market observations are unavailable.",
+      "text": "Market data is unavailable.",
       "maxLength": 96
     },
     "sxb.ui.company.supply_none": {
@@ -3049,7 +3053,7 @@
       "maxLength": 96
     },
     "sxb.ui.company.supply_catalog_unavailable": {
-      "text": "No live operating market exists in this save, so supplied goods cannot be resolved.",
+      "text": "No matching operating market exists in this save.",
       "maxLength": 160
     },
     "sxb.ui.company.structure": {
@@ -3105,7 +3109,7 @@
       "maxLength": 20
     },
     "sxb.ui.company.catalog_unavailable": {
-      "text": "This company is present in the catalog but has not become a listed instrument in the current save. Financial, equity, market and news data remain unavailable until the real lifecycle exists.",
+      "text": "This company is not listed yet.",
       "maxLength": 220
     },
     "sxb.ui.company.catalog_trade_unavailable": {
@@ -3253,11 +3257,11 @@
       "maxLength": 16
     },
     "sxb.ui.company.section_unavailable": {
-      "text": "No verifiable data is available for this section yet.",
+      "text": "No data is available.",
       "maxLength": 80
     },
     "sxb.ui.company.ownership_unavailable": {
-      "text": "Total shares use the save-frozen issuance settings; free float and holder registry are not modeled.",
+      "text": "Float shares and holder records are unavailable in this save.",
       "maxLength": 160
     },
     "sxb.ui.company.asset_proxy": {
@@ -3301,7 +3305,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.player_holding_coverage": {
-      "text": "Current committed account position",
+      "text": "Current position",
       "maxLength": 48
     },
     "sxb.ui.company.holding_ratio": {
@@ -3321,7 +3325,7 @@
       "maxLength": 48
     },
     "sxb.ui.company.estimated_monthly_dividend_unavailable": {
-      "text": "Position projection unavailable",
+      "text": "Estimated monthly dividend unavailable",
       "maxLength": 48
     },
     "sxb.ui.company.month": {
@@ -3329,7 +3333,7 @@
       "maxLength": 8
     },
     "sxb.ui.company.ownership_model_note": {
-      "text": "Holdings come from the current committed account. Estimated monthly dividends use 30%% of modeled company operating income, capped at 0.25%% of holding market value per month; settlement uses month-end holdings.",
+      "text": "Estimated monthly dividends use company income, capped at 0.25%% of market value.",
       "maxLength": 220
     },
     "sxb.ui.company.financials_title": {
@@ -3445,7 +3449,7 @@
       "maxLength": 64
     },
     "sxb.ui.company.last_observation": {
-      "text": "Last observation",
+      "text": "Updated",
       "maxLength": 24
     },
     "sxb.ui.company.blockers": {
@@ -3621,7 +3625,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.blocker.window": {
-      "text": "Observation period incomplete",
+      "text": "Not enough history",
       "maxLength": 40
     },
     "sxb.ui.company.blocker.flow": {
@@ -3941,7 +3945,7 @@
       "maxLength": 16
     },
     "sxb.ui.settlement.status.applied": {
-      "text": "Settlement submitted",
+      "text": "Settlement completed",
       "maxLength": 48
     },
     "sxb.ui.settlement.status.replayed": {
@@ -4045,7 +4049,7 @@
       "maxLength": 20
     },
     "sxb.ui.status.legacy_contract": {
-      "text": "Legacy read-only",
+      "text": "Read-only save",
       "maxLength": 24
     },
     "sxb.ui.ticket.insufficient_cash": {
@@ -4089,7 +4093,7 @@
       "maxLength": 20
     },
     "sxb.ui.workstation.live_data": {
-      "text": "Live committed market data",
+      "text": "Live market data",
       "maxLength": 28
     },
     "sxb.ui.attribution.title": {
@@ -4321,7 +4325,7 @@
       "maxLength": 12
     },
     "sxb.ui.company.snapshot": {
-      "text": "Company snapshot",
+      "text": "Company profile",
       "maxLength": 20
     },
     "sxb.ui.workstation.paused": {
@@ -4593,15 +4597,15 @@
       "maxLength": 20
     },
     "sxb.ui.commodity.book_unavailable": {
-      "text": "No committed commodity book is available.",
+      "text": "No commodity position is available.",
       "maxLength": 96
     },
     "sxb.ui.commodity.preview_stale": {
-      "text": "The committed commodity state changed. Review the action again.",
+      "text": "Market data changed. Preview the action again.",
       "maxLength": 96
     },
     "sxb.ui.commodity.watchlist_unavailable": {
-      "text": "Commodity contracts are not part of the equity watchlist.",
+      "text": "Commodities are not part of the stock watchlist.",
       "maxLength": 80
     },
     "sxb.ui.commodity.chart_real_quote": {
@@ -4697,7 +4701,7 @@
       "maxLength": 48
     },
     "sxb.ui.commodity.cash_settlement_note": {
-      "text": "This is a cash-settled contract. No physical commodity is delivered.",
+      "text": "Cash-settled; no physical delivery.",
       "maxLength": 112
     },
     "sxb.ui.commodity.select_required": {
@@ -4737,7 +4741,7 @@
       "maxLength": 72
     },
     "sxb.ui.commodity.confirmed": {
-      "text": "The commodity action was submitted.",
+      "text": "Completed.",
       "maxLength": 72
     },
     "sxb.ui.commodity.confirm_failed": {
@@ -4793,7 +4797,7 @@
       "maxLength": 24
     },
     "sxb.ui.commodity.empty": {
-      "text": "No committed commodity quotes are available.",
+      "text": "No commodity quotes are available.",
       "maxLength": 96
     },
     "sxb.ui.commodity.list.title": {
@@ -4841,11 +4845,11 @@
       "maxLength": 64
     },
     "sxb.ui.commodity.selection_missing": {
-      "text": "The selected commodity is no longer present in the committed quote view.",
+      "text": "The selected commodity has no current quote.",
       "maxLength": 128
     },
     "sxb.ui.commodity.snapshot_title": {
-      "text": "COMMODITY CONTRACT STATUS",
+      "text": "COMMODITY STATUS",
       "maxLength": 48
     },
     "sxb.ui.commodity.source_mod": {
@@ -4869,7 +4873,7 @@
       "maxLength": 24
     },
     "sxb.ui.risk.timeline.empty": {
-      "text": "No risk, market availability, or order events in this committed snapshot.",
+      "text": "No risk, halt, or order events.",
       "maxLength": 160
     },
     "sxb.ui.risk.timeline.risk_updated": {
