@@ -6,6 +6,7 @@
 package org.sectorbourse.contracts.order;
 
 import java.util.Optional;
+import org.sectorbourse.contracts.market.Price;
 
 /**
  * 不可变的订单预览，不包含任何已提交的变更。
@@ -24,6 +25,18 @@ public final class OrderPreviewV1 {
 
   /** 可选保证金多头经济预览。 */
   private final MarginLongPreviewV1 marginLong;
+
+  /** 当前买价；不可用预览为空。 */
+  private final Price bidPrice;
+
+  /** 当前卖价；不可用预览为空。 */
+  private final Price askPrice;
+
+  /** 预计成交冲击基点原始值。 */
+  private final long estimatedImpactBpsMinorUnits;
+
+  /** 显式滑点预算对应的最差成交价；不可用预览为空。 */
+  private final Price worstFillPrice;
 
   /**
    * 创建一个预览结果。
@@ -49,10 +62,38 @@ public final class OrderPreviewV1 {
       ReservationV1 reservation,
       OrderReasonCode reasonCode,
       MarginLongPreviewV1 marginLong) {
+    this(available, reservation, reasonCode, marginLong, null, null, 0L, null);
+  }
+
+  /**
+   * 创建带真实盘口、预计冲击和最差成交价的预览。
+   *
+   * @param available 预占检查是否通过
+   * @param reservation 可用时必填
+   * @param reasonCode 不可用时必填
+   * @param marginLong 可选保证金多头经济预览
+   * @param bidPrice 可用时当前买价
+   * @param askPrice 可用时当前卖价
+   * @param estimatedImpactBpsMinorUnits 预计冲击基点原始值
+   * @param worstFillPrice 可用时滑点预算内的最差成交价
+   */
+  public OrderPreviewV1(
+      boolean available,
+      ReservationV1 reservation,
+      OrderReasonCode reasonCode,
+      MarginLongPreviewV1 marginLong,
+      Price bidPrice,
+      Price askPrice,
+      long estimatedImpactBpsMinorUnits,
+      Price worstFillPrice) {
     this.available = available;
     this.reservation = reservation;
     this.reasonCode = reasonCode;
     this.marginLong = marginLong;
+    this.bidPrice = bidPrice;
+    this.askPrice = askPrice;
+    this.estimatedImpactBpsMinorUnits = estimatedImpactBpsMinorUnits;
+    this.worstFillPrice = worstFillPrice;
   }
 
   /**
@@ -89,5 +130,25 @@ public final class OrderPreviewV1 {
    */
   public Optional<MarginLongPreviewV1> marginLong() {
     return Optional.ofNullable(marginLong);
+  }
+
+  /** 返回可用预览的当前买价。 */
+  public Optional<Price> bidPrice() {
+    return Optional.ofNullable(bidPrice);
+  }
+
+  /** 返回可用预览的当前卖价。 */
+  public Optional<Price> askPrice() {
+    return Optional.ofNullable(askPrice);
+  }
+
+  /** 返回预计成交冲击基点原始值。 */
+  public long estimatedImpactBpsMinorUnits() {
+    return estimatedImpactBpsMinorUnits;
+  }
+
+  /** 返回可用预览的滑点预算最差成交价。 */
+  public Optional<Price> worstFillPrice() {
+    return Optional.ofNullable(worstFillPrice);
   }
 }

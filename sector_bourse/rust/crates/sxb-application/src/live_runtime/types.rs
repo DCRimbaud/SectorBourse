@@ -14,7 +14,6 @@
 use super::*;
 
 pub(crate) const MAX_IDENTIFIER_BYTES: usize = 256;
-pub(crate) const AUTO_BATCH_MAX_PARTICIPATION_BPS: u64 = 1_000;
 pub(crate) const DEBT_DAILY_INTEREST_BPS: i64 = 5;
 pub(crate) const COMMODITY_FULL_CASH_CONTRACT_POLICY_ID: &str = "commodity-contract-cash-1x-v1";
 pub(crate) const COMMODITY_FULL_CASH_MARGIN_POLICY_ID: &str = "commodity-margin-cash-1x-v1";
@@ -361,6 +360,10 @@ pub struct LiveOrderPreviewV1 {
     pub(super) limit_price: Option<Price>,
     pub(super) reference_price: Price,
     pub(super) expected_fill_price: Price,
+    pub(super) bid_price: Price,
+    pub(super) ask_price: Price,
+    pub(super) estimated_impact_bps: RateBps,
+    pub(super) worst_fill_price: Price,
     pub(super) estimated_notional: Money,
     pub(super) estimated_fee: Money,
     pub(super) reserved_cash: Money,
@@ -439,6 +442,30 @@ impl LiveOrderPreviewV1 {
     #[must_use]
     pub const fn expected_fill_price(&self) -> Price {
         self.expected_fill_price
+    }
+
+    /// 返回当前 bid 价格。
+    #[must_use]
+    pub const fn bid_price(&self) -> Price {
+        self.bid_price
+    }
+
+    /// 返回当前 ask 价格。
+    #[must_use]
+    pub const fn ask_price(&self) -> Price {
+        self.ask_price
+    }
+
+    /// 返回预计成交冲击。
+    #[must_use]
+    pub const fn estimated_impact_bps(&self) -> RateBps {
+        self.estimated_impact_bps
+    }
+
+    /// 返回玩家滑点预算对应的最差可接受成交价。
+    #[must_use]
+    pub const fn worst_fill_price(&self) -> Price {
+        self.worst_fill_price
     }
 
     /// 返回按参考价格估算的名义金额。

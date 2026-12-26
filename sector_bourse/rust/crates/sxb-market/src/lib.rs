@@ -72,7 +72,7 @@ pub use market_session_clock::{
     MarketClockErrorCodeV1, MarketClockErrorV1, MarketClockMultiDayPolicyV1, MarketClockPolicyV1,
     MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneContextV1,
     MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1, MarketLaneImpactInputV1,
-    MarketSessionClockV1,
+    MarketPathLaneQuoteV1, MarketSessionClockV1,
 };
 pub use market_state::{FillStagedCommitMarketStateV1, InstrumentAvailability, InstrumentStatus};
 pub use market_tick_allocation::{

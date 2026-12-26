@@ -183,6 +183,8 @@ struct SampleRequest {
     tick: i64,
     price_raw: i64,
     market_activity_volume_units: i64,
+    #[serde(default)]
+    session_open_raw: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -818,6 +820,7 @@ fn projected_series_response(
                 tick: sample.tick,
                 price_raw: sample.price_raw,
                 market_activity_volume_units: sample.market_activity_volume_units,
+                session_open_raw: sample.session_open_raw,
             })
         })
         .collect::<Vec<_>>();

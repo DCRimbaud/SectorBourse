@@ -23,6 +23,8 @@ public class SxbPriceChartProjectionsSampleRequestV1T {
   private long tick;
   private long priceRaw;
   private long marketActivityVolumeUnits;
+  private boolean hasSessionOpenRaw;
+  private long sessionOpenRaw;
 
   public long getDayId() { return dayId; }
 
@@ -40,11 +42,21 @@ public class SxbPriceChartProjectionsSampleRequestV1T {
 
   public void setMarketActivityVolumeUnits(long marketActivityVolumeUnits) { this.marketActivityVolumeUnits = marketActivityVolumeUnits; }
 
+  public boolean getHasSessionOpenRaw() { return hasSessionOpenRaw; }
+
+  public void setHasSessionOpenRaw(boolean hasSessionOpenRaw) { this.hasSessionOpenRaw = hasSessionOpenRaw; }
+
+  public long getSessionOpenRaw() { return sessionOpenRaw; }
+
+  public void setSessionOpenRaw(long sessionOpenRaw) { this.sessionOpenRaw = sessionOpenRaw; }
+
 
   public SxbPriceChartProjectionsSampleRequestV1T() {
     this.dayId = 0L;
     this.tick = 0L;
     this.priceRaw = 0L;
     this.marketActivityVolumeUnits = 0L;
+    this.hasSessionOpenRaw = false;
+    this.sessionOpenRaw = 0L;
   }
 }

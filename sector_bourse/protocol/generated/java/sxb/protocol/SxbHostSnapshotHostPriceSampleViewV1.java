@@ -34,6 +34,8 @@ public final class SxbHostSnapshotHostPriceSampleViewV1 extends com.google.flatb
   public long sessionHighRaw() { int o = __offset(14); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean hasSessionLowRaw() { int o = __offset(16); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public long sessionLowRaw() { int o = __offset(18); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSessionOpenRaw() { int o = __offset(20); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long sessionOpenRaw() { int o = __offset(22); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
 
   public static int createSxbHostSnapshotHostPriceSampleViewV1(FlatBufferBuilder builder,
       long dayId,
@@ -43,20 +45,24 @@ public final class SxbHostSnapshotHostPriceSampleViewV1 extends com.google.flatb
       boolean hasSessionHighRaw,
       long sessionHighRaw,
       boolean hasSessionLowRaw,
-      long sessionLowRaw) {
-    builder.startTable(8);
+      long sessionLowRaw,
+      boolean hasSessionOpenRaw,
+      long sessionOpenRaw) {
+    builder.startTable(10);
+    SxbHostSnapshotHostPriceSampleViewV1.addSessionOpenRaw(builder, sessionOpenRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addSessionLowRaw(builder, sessionLowRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addSessionHighRaw(builder, sessionHighRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addMarketActivityVolumeUnits(builder, marketActivityVolumeUnits);
     SxbHostSnapshotHostPriceSampleViewV1.addPriceRaw(builder, priceRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addTick(builder, tick);
     SxbHostSnapshotHostPriceSampleViewV1.addDayId(builder, dayId);
+    SxbHostSnapshotHostPriceSampleViewV1.addHasSessionOpenRaw(builder, hasSessionOpenRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addHasSessionLowRaw(builder, hasSessionLowRaw);
     SxbHostSnapshotHostPriceSampleViewV1.addHasSessionHighRaw(builder, hasSessionHighRaw);
     return SxbHostSnapshotHostPriceSampleViewV1.endSxbHostSnapshotHostPriceSampleViewV1(builder);
   }
 
-  public static void startSxbHostSnapshotHostPriceSampleViewV1(FlatBufferBuilder builder) { builder.startTable(8); }
+  public static void startSxbHostSnapshotHostPriceSampleViewV1(FlatBufferBuilder builder) { builder.startTable(10); }
   public static void addDayId(FlatBufferBuilder builder, long dayId) { builder.addLong(0, dayId, 0L); }
   public static void addTick(FlatBufferBuilder builder, long tick) { builder.addLong(1, tick, 0L); }
   public static void addPriceRaw(FlatBufferBuilder builder, long priceRaw) { builder.addLong(2, priceRaw, 0L); }
@@ -65,6 +71,8 @@ public final class SxbHostSnapshotHostPriceSampleViewV1 extends com.google.flatb
   public static void addSessionHighRaw(FlatBufferBuilder builder, long sessionHighRaw) { builder.addLong(5, sessionHighRaw, 0L); }
   public static void addHasSessionLowRaw(FlatBufferBuilder builder, boolean hasSessionLowRaw) { builder.addBoolean(6, hasSessionLowRaw, false); }
   public static void addSessionLowRaw(FlatBufferBuilder builder, long sessionLowRaw) { builder.addLong(7, sessionLowRaw, 0L); }
+  public static void addHasSessionOpenRaw(FlatBufferBuilder builder, boolean hasSessionOpenRaw) { builder.addBoolean(8, hasSessionOpenRaw, false); }
+  public static void addSessionOpenRaw(FlatBufferBuilder builder, long sessionOpenRaw) { builder.addLong(9, sessionOpenRaw, 0L); }
   public static int endSxbHostSnapshotHostPriceSampleViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -98,6 +106,10 @@ public final class SxbHostSnapshotHostPriceSampleViewV1 extends com.google.flatb
     _o.setHasSessionLowRaw(_oHasSessionLowRaw);
     long _oSessionLowRaw = sessionLowRaw();
     _o.setSessionLowRaw(_oSessionLowRaw);
+    boolean _oHasSessionOpenRaw = hasSessionOpenRaw();
+    _o.setHasSessionOpenRaw(_oHasSessionOpenRaw);
+    long _oSessionOpenRaw = sessionOpenRaw();
+    _o.setSessionOpenRaw(_oSessionOpenRaw);
   }
   public static int pack(FlatBufferBuilder builder, SxbHostSnapshotHostPriceSampleViewV1T _o) {
     if (_o == null) return 0;
@@ -110,6 +122,8 @@ public final class SxbHostSnapshotHostPriceSampleViewV1 extends com.google.flatb
       _o.getHasSessionHighRaw(),
       _o.getSessionHighRaw(),
       _o.getHasSessionLowRaw(),
-      _o.getSessionLowRaw());
+      _o.getSessionLowRaw(),
+      _o.getHasSessionOpenRaw(),
+      _o.getSessionOpenRaw());
   }
 }

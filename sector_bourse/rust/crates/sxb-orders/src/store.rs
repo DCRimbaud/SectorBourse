@@ -567,14 +567,16 @@ impl InMemoryOrderOwner {
                 .checked_add(1)
                 .ok_or_else(|| error(OrderErrorCode::Overflow, "sequence counter overflow"))?,
         );
-        let advanced_clock_moment =
-            if command.advanced_spec().is_some() || self.snapshot.advanced_clock_moment() > 0 {
-                self.snapshot
-                    .advanced_clock_moment()
-                    .max(command.created_moment())
-            } else {
-                self.snapshot.advanced_clock_moment()
-            };
+        let advanced_clock_moment = if command.advanced_spec().is_some()
+            || command.order_type() == OrderType::BasicStop
+            || self.snapshot.advanced_clock_moment() > 0
+        {
+            self.snapshot
+                .advanced_clock_moment()
+                .max(command.created_moment())
+        } else {
+            self.snapshot.advanced_clock_moment()
+        };
         let snapshot = self.rebuild_snapshot_with_counters_and_clock(
             &orders,
             &reservations,
@@ -1150,12 +1152,21 @@ impl InMemoryOrderOwner {
         if order.status().is_terminal() {
             return OrderResultV1::new(terminal_status(order.status()), Some(order), None, None);
         }
-        let Some(terms) = order.advanced_terms().cloned() else {
-            return Ok(OrderResultV1::rejected(OrderReasonCode::InvalidCommand));
-        };
         let moment = command.observation().moment();
-        if moment < self.snapshot.advanced_clock_moment() || moment < terms.last_moment() {
+        let calendar_moment = command.observation().calendar_moment();
+        let terms = order.advanced_terms().cloned();
+        if calendar_moment < self.snapshot.advanced_clock_moment()
+            || terms
+                .as_ref()
+                .is_some_and(|value| moment < value.last_moment())
+        {
             return Ok(OrderResultV1::rejected(OrderReasonCode::TimeRegression));
+        }
+        if terms.is_none()
+            && (order.order_type() != OrderType::BasicStop
+                || order.status() != OrderStatus::PendingTrigger)
+        {
+            return Ok(OrderResultV1::rejected(OrderReasonCode::InvalidCommand));
         }
         let observation_key = ObservationKeyV1::encode(
             command.account_id().to_owned(),
@@ -1171,43 +1182,76 @@ impl InMemoryOrderOwner {
         {
             return Ok(OrderResultV1::rejected(OrderReasonCode::StaleVersion));
         }
-        if order.status() != OrderStatus::PendingTrigger || terms.trigger_lock().is_some() {
+        if order.status() != OrderStatus::PendingTrigger
+            || terms
+                .as_ref()
+                .is_some_and(|value| value.trigger_lock().is_some())
+        {
             return OrderResultV1::new(OrderCommandStatus::Replayed, Some(order), None, None);
         }
-        let evaluation =
-            terms.evaluate(order.side(), order.trigger_price(), command.observation())?;
-        let triggered = evaluation.triggered();
-        let trigger_reason = if triggered {
-            Some(match terms.kind() {
-                Some(AdvancedOrderKindV1::TakeProfit) => OrderReasonCode::TakeProfitTriggered,
-                Some(AdvancedOrderKindV1::TrailingStop) => OrderReasonCode::TrailingStopTriggered,
-                None => OrderReasonCode::BasicStopTriggered,
-            })
-        } else {
-            None
-        };
-        let updated = if let Some(reason) = trigger_reason {
-            order.transition_with_advanced_terms(
-                order.remaining_quantity(),
-                OrderStatus::Active,
-                order.reservation_id().map(str::to_owned),
-                Some(reason),
-                Some(evaluation.terms().clone()),
-            )?
-        } else {
-            let reason = if terms.kind() == Some(AdvancedOrderKindV1::TrailingStop) {
-                OrderReasonCode::TrailingReferenceUpdated
+        let (triggered, trigger_reason, updated) = if let Some(terms) = terms.as_ref() {
+            let evaluation =
+                terms.evaluate(order.side(), order.trigger_price(), command.observation())?;
+            let triggered = evaluation.triggered();
+            let trigger_reason = if triggered {
+                Some(match terms.kind() {
+                    Some(AdvancedOrderKindV1::TakeProfit) => OrderReasonCode::TakeProfitTriggered,
+                    Some(AdvancedOrderKindV1::TrailingStop) => {
+                        OrderReasonCode::TrailingStopTriggered
+                    }
+                    None => OrderReasonCode::BasicStopTriggered,
+                })
             } else {
-                OrderReasonCode::PendingTrigger
+                None
             };
-            order.observe_with_advanced_terms(reason, Some(evaluation.terms().clone()))?
+            let updated = if let Some(reason) = trigger_reason {
+                order.transition_with_advanced_terms(
+                    order.remaining_quantity(),
+                    OrderStatus::Active,
+                    order.reservation_id().map(str::to_owned),
+                    Some(reason),
+                    Some(evaluation.terms().clone()),
+                )?
+            } else {
+                let reason = if terms.kind() == Some(AdvancedOrderKindV1::TrailingStop) {
+                    OrderReasonCode::TrailingReferenceUpdated
+                } else {
+                    OrderReasonCode::PendingTrigger
+                };
+                order.observe_with_advanced_terms(reason, Some(evaluation.terms().clone()))?
+            };
+            (triggered, trigger_reason, updated)
+        } else {
+            let trigger_price = order
+                .trigger_price()
+                .ok_or_else(|| invalid("普通 BASIC_STOP 缺少触发价"))?;
+            let triggered = crate::advanced::basic_stop_trigger_price(
+                order.side(),
+                trigger_price,
+                command.observation(),
+            )
+            .is_some();
+            if triggered {
+                (
+                    true,
+                    Some(OrderReasonCode::BasicStopTriggered),
+                    order.transition(
+                        order.remaining_quantity(),
+                        OrderStatus::Active,
+                        order.reservation_id().map(str::to_owned),
+                        Some(OrderReasonCode::BasicStopTriggered),
+                    )?,
+                )
+            } else {
+                (false, None, order.observe(OrderReasonCode::PendingTrigger)?)
+            }
         };
         let event = lifecycle_event(
             &updated,
             updated.version(),
             Some(order.status()),
             updated.status(),
-            moment,
+            calendar_moment,
             Some(command.attempt_id().to_owned()),
             Money::zero(),
             None,
@@ -1223,13 +1267,13 @@ impl InMemoryOrderOwner {
         let mut events = self.events.clone();
         append_event(&mut events, updated.account_id(), updated.order_id(), event);
         let mut reservations = self.reservations.clone();
-        if triggered {
+        if triggered && terms.is_some() {
             terminate_oco_sibling(
                 &self.orders,
                 &order,
                 OrderStatus::Cancelled,
                 OrderReasonCode::OcoSiblingTriggered,
-                moment,
+                calendar_moment,
                 command.attempt_id(),
                 Some(command.observation().snapshot_hash()),
                 next_global,
@@ -1252,7 +1296,7 @@ impl InMemoryOrderOwner {
             next_global
                 .checked_add(1)
                 .ok_or_else(|| error(OrderErrorCode::Overflow, "全局序列溢出"))?,
-            self.snapshot.advanced_clock_moment().max(moment),
+            self.snapshot.advanced_clock_moment().max(calendar_moment),
         )?;
         *self = Self::restore_snapshot(snapshot)?;
         OrderResultV1::new(
@@ -1374,7 +1418,9 @@ impl InMemoryOrderOwner {
             let advanced = order
                 .advanced_terms()
                 .cloned()
-                .map(|terms| terms.with_last_moment(command.current_moment()))
+                .map(|terms| {
+                    terms.with_last_moment(terms.last_moment().max(command.current_moment()))
+                })
                 .transpose()?;
             let terminal = order.transition_with_advanced_terms(
                 order.remaining_quantity(),

@@ -731,7 +731,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
-        let tick = i64::try_from(market.ledger_tick())
+        let tick = i64::try_from(market.execution_tick()?)
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let policy_id = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?
@@ -828,7 +828,7 @@ impl LiveCashStockRuntimeV1 {
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationRiskEvidenceV1, LiveRuntimeError> {
-        let tick = i64::try_from(market.ledger_tick())
+        let tick = i64::try_from(market.execution_tick()?)
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         LiquidationRiskEvidenceV1::new(
             tick,
@@ -1035,14 +1035,15 @@ impl LiveCashStockRuntimeV1 {
                 }
             }
 
-            let elapsed = market
-                .ledger_tick()
-                .checked_sub(u64::try_from(confirmed_tick).map_err(|_| {
-                    failure(
-                        LiveRuntimeErrorCode::SnapshotMismatch,
-                        "confirmed liquidation tick is negative",
-                    )
-                })?);
+            let elapsed =
+                market
+                    .execution_tick()?
+                    .checked_sub(u64::try_from(confirmed_tick).map_err(|_| {
+                        failure(
+                            LiveRuntimeErrorCode::SnapshotMismatch,
+                            "confirmed liquidation tick is negative",
+                        )
+                    })?);
             if existing_plan
                 .as_ref()
                 .is_none_or(|plan| plan.pending_batch().is_none())
@@ -1245,7 +1246,7 @@ impl LiveCashStockRuntimeV1 {
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationBudgetSnapshotV1, LiveRuntimeError> {
-        let tick = i64::try_from(market.ledger_tick())
+        let tick = i64::try_from(market.execution_tick()?)
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let mut budgets = Vec::with_capacity(snapshot.positions().len());
         let mut budget_tokens = Vec::with_capacity(snapshot.positions().len());
@@ -1398,12 +1399,13 @@ impl LiveCashStockRuntimeV1 {
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?,
             );
         }
+        let execution_tick = market.execution_tick()?.to_string();
         let plan_id = stable_id(
             "liquidation-plan",
             &[
                 account_id,
                 &confirmed_tick.to_string(),
-                &market.ledger_tick().to_string(),
+                &execution_tick,
                 evidence.snapshot_hash(),
             ],
         );
@@ -1433,7 +1435,7 @@ impl LiveCashStockRuntimeV1 {
         existing_plan: Option<LiquidationPlanV1>,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Option<String>, Option<LiquidationPlanV1>), LiveRuntimeError> {
-        let tick = i64::try_from(market.ledger_tick())
+        let tick = i64::try_from(market.execution_tick()?)
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let evidence = self.liquidation_risk_evidence(account_id, snapshot, market)?;
         let budget = self.liquidation_budget_snapshot(snapshot, market)?;
@@ -1628,6 +1630,7 @@ impl LiveCashStockRuntimeV1 {
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<String, LiveRuntimeError> {
+        let execution_tick = market.execution_tick()?.to_string();
         let mut quote_evidence = String::new();
         for (instrument_id, state) in market.clock().lanes().markets() {
             let quote = state.snapshot();
@@ -1643,7 +1646,7 @@ impl LiveCashStockRuntimeV1 {
                 snapshot.status().as_str(),
                 &self.generation_id.to_string(),
                 &market.day_id().to_string(),
-                &market.ledger_tick().to_string(),
+                &execution_tick,
                 &self
                     .accounts
                     .ledger()

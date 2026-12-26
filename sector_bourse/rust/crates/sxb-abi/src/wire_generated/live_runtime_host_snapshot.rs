@@ -227,6 +227,11 @@ mod _wire_generated_bindings {
             let value_session_low_raw = encoded_session_low_raw_value;
             output.session_low_raw = value_session_low_raw;
         }
+        output.has_session_open_raw = source.session_open_raw.is_some();
+        if let Some(encoded_session_open_raw_value) = source.session_open_raw {
+            let value_session_open_raw = encoded_session_open_raw_value;
+            output.session_open_raw = value_session_open_raw;
+        }
         Ok(output)
     }
 

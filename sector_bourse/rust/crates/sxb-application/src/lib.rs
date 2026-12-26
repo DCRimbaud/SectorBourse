@@ -81,6 +81,7 @@ mod ledger_tick;
 mod live_committed_transaction;
 mod live_market_advance;
 mod live_market_price_history;
+mod live_market_price_path;
 #[cfg(test)]
 mod live_market_session_tests;
 mod live_market_state;
@@ -372,8 +373,12 @@ pub use live_market_advance::{
 pub use live_market_price_history::{
     LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, MAX_PRICE_HISTORY_READ_SAMPLES,
 };
+pub use live_market_price_path::{
+    LiveInstrumentPricePathV1, LiveMarketPricePathStateV1, LivePricePathExecutionPolicyV1,
+};
 pub use live_market_state::{
     LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveMarketViewV1,
+    LiveOrderFillPreviewV1,
 };
 pub use live_runtime::{
     CommodityMarketEvidenceV1, CommodityTradePreviewV1, DebtRepaymentResultV1,

@@ -382,7 +382,8 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
                   sample.dayId(),
                   sample.tick(),
                   sample.price().raw(),
-                  sample.marketActivityVolumeUnits()));
+                  sample.marketActivityVolumeUnits(),
+                  sample.sessionOpenRaw()));
         }
         int candles =
             PriceChartProjectedSeriesV1.project(

@@ -1020,6 +1020,77 @@ impl MarketClockAdvanceV1 {
     }
 }
 
+/// 外部市场 tick 边界上的单标的路径报价投影。
+///
+/// 路径核在每个内部步产出新的真实报价与冲击状态；应用层在外部 tick 边界把同一组
+/// 值交给市场时钟，替换旧的价格转移输出，同时保持外部预算、tick 游标和日消耗不变。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketPathLaneQuoteV1 {
+    clean_mark: Price,
+    bid: Price,
+    ask: Price,
+    impact_state: ImpactState,
+}
+
+impl MarketPathLaneQuoteV1 {
+    /// 创建并校验一组路径报价；价格必须满足 `bid <= clean <= ask`，冲击状态哈希必须可重算。
+    pub fn new(
+        clean_mark: Price,
+        bid: Price,
+        ask: Price,
+        impact_state: ImpactState,
+    ) -> Result<Self, MarketClockErrorV1> {
+        if bid > clean_mark || clean_mark > ask {
+            return Err(failure(
+                MarketClockErrorCodeV1::InvalidState,
+                "path quote bid, clean mark, and ask are not ordered",
+            ));
+        }
+        let impact_hash = impact_state.recompute_hash().map_err(|error| {
+            failure(
+                MarketClockErrorCodeV1::InvalidState,
+                format!("path impact state hash failed: {error}"),
+            )
+        })?;
+        if impact_hash != impact_state.impact_state_hash() {
+            return Err(failure(
+                MarketClockErrorCodeV1::InvalidState,
+                "path impact state hash does not re-derive",
+            ));
+        }
+        Ok(Self {
+            clean_mark,
+            bid,
+            ask,
+            impact_state,
+        })
+    }
+
+    /// 返回路径 clean mark。
+    #[must_use]
+    pub const fn clean_mark(&self) -> Price {
+        self.clean_mark
+    }
+
+    /// 返回路径 bid。
+    #[must_use]
+    pub const fn bid(&self) -> Price {
+        self.bid
+    }
+
+    /// 返回路径 ask。
+    #[must_use]
+    pub const fn ask(&self) -> Price {
+        self.ask
+    }
+
+    /// 返回路径冲击状态。
+    #[must_use]
+    pub const fn impact_state(&self) -> &ImpactState {
+        &self.impact_state
+    }
+}
+
 /// 已校验、带有闭合状态哈希的不可变多 lane 市场会话时钟。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketSessionClockV1 {
@@ -1035,6 +1106,20 @@ pub struct MarketSessionClockV1 {
 impl MarketSessionClockV1 {
     /// 从已提交 lane 集合创建同步市场会话时钟。
     pub fn from_lanes(lanes: MarketLaneSetV1) -> Result<Self, MarketClockErrorV1> {
+        let closed = lanes.markets().values().all(|state| {
+            state.day_state().tick_cursor() == u64::from(state.day_state().ticks_per_day())
+        });
+        Self::from_lanes_with_closed(lanes, closed)
+    }
+
+    /// 从已提交 lane 集合创建显式阶段的市场会话时钟。
+    ///
+    /// 同一外部 tick 内运行多个内部路径步时，最后可执行 tick 的成交会把 `tickCursor`
+    /// 推进到 `ticksPerDay`，但外部日尚未关闭；`closed=false` 表示仍需继续内部路径并显式闭市。
+    pub fn from_lanes_with_closed(
+        lanes: MarketLaneSetV1,
+        closed: bool,
+    ) -> Result<Self, MarketClockErrorV1> {
         let first = lanes.markets().values().next().ok_or_else(|| {
             failure(
                 MarketClockErrorCodeV1::InvalidState,
@@ -1066,10 +1151,22 @@ impl MarketSessionClockV1 {
                 ));
             }
         }
-        let closed = lanes
+        let exhausted = lanes
             .markets()
             .values()
             .all(|state| state.day_state().tick_cursor() == u64::from(ticks_per_day));
+        if closed && !exhausted {
+            return Err(failure(
+                MarketClockErrorCodeV1::InvalidState,
+                "closed market clock requires every lane tick cursor at day end",
+            ));
+        }
+        if !closed && snapshot_tick >= u64::from(ticks_per_day) {
+            return Err(failure(
+                MarketClockErrorCodeV1::InvalidState,
+                "open market clock cannot carry a closed snapshot tick",
+            ));
+        }
         let local_tick = u32::try_from(snapshot_tick).map_err(|_| {
             failure(
                 MarketClockErrorCodeV1::ArithmeticOverflow,
@@ -1397,6 +1494,176 @@ impl MarketSessionClockV1 {
             target,
             MarketClockPolicyV1::strict(),
         ))
+    }
+
+    /// 用路径核产出的真实报价推进到下一外部 tick。
+    ///
+    /// 转换只替换报价、冲击状态与可执行价，外部 tick 预算、日消耗、成交游标和参与者上下文
+    /// 全部保持原值；任一 lane 缺失、身份不符、哈希失败或报价倒置时整次转换拒绝。
+    pub fn advance_to_next_tick_with_path_quotes(
+        &self,
+        quotes: &BTreeMap<String, MarketPathLaneQuoteV1>,
+    ) -> Result<MarketClockAdvanceV1, MarketClockErrorV1> {
+        if self.closed {
+            return Err(failure(
+                MarketClockErrorCodeV1::DayNotComplete,
+                "closed market day cannot advance to another tick",
+            ));
+        }
+        let next_tick = self.local_tick.checked_add(1).ok_or_else(|| {
+            failure(
+                MarketClockErrorCodeV1::ArithmeticOverflow,
+                "path-driven market tick overflow",
+            )
+        })?;
+        if next_tick >= self.ticks_per_day {
+            return Err(failure(
+                MarketClockErrorCodeV1::DayNotComplete,
+                "path-driven tick advance cannot pass the last executable tick",
+            ));
+        }
+        if quotes.len() != self.lanes.markets().len()
+            || quotes.keys().ne(self.lanes.markets().keys())
+        {
+            return Err(failure(
+                MarketClockErrorCodeV1::InvalidState,
+                "path quote set differs from the committed lane identities",
+            ));
+        }
+        let mut next_lanes = BTreeMap::new();
+        for (instrument_id, before) in self.lanes.markets() {
+            validate_market_lane_state_v1(before).map_err(lane_failure)?;
+            let path_quote = quotes.get(instrument_id).ok_or_else(|| {
+                failure(
+                    MarketClockErrorCodeV1::InvalidState,
+                    format!("path quote is missing lane {instrument_id}"),
+                )
+            })?;
+            if path_quote.impact_state.instrument_id() != instrument_id {
+                return Err(failure(
+                    MarketClockErrorCodeV1::InvalidState,
+                    format!("path impact identity differs for lane {instrument_id}"),
+                ));
+            }
+            let before_snapshot = before.snapshot();
+            let before_day = before.day_state();
+            let next_day_version = before_day
+                .state_version()
+                .checked_add(1)
+                .ok_or_else(|| overflow("path day-state version"))?;
+            require_signed_version(next_day_version, "path day-state version")?;
+            let next_snapshot_version = before_snapshot
+                .state_version()
+                .checked_add(1)
+                .ok_or_else(|| overflow("path snapshot version"))?;
+            require_signed_version(next_snapshot_version, "path snapshot version")?;
+            let target_cursor = before_day
+                .tick_cursor()
+                .max(u64::try_from(next_tick).map_err(|_| {
+                    failure(
+                        MarketClockErrorCodeV1::ArithmeticOverflow,
+                        "path tick exceeds addressable range",
+                    )
+                })?);
+            let next_day = before_day
+                .with_progress(
+                    before_day.daily_player_consumed(),
+                    before_day.tick_consumed().to_vec(),
+                    target_cursor,
+                    before_day.last_committed_fill_seq(),
+                    next_day_version,
+                )
+                .map_err(|error| {
+                    failure(
+                        MarketClockErrorCodeV1::InvalidState,
+                        format!("path day state failed: {error}"),
+                    )
+                })?;
+            let tick_index = usize::try_from(next_tick).map_err(|_| {
+                failure(
+                    MarketClockErrorCodeV1::ArithmeticOverflow,
+                    "path tick exceeds addressable range",
+                )
+            })?;
+            let tick_budget = next_day
+                .tick_budget()
+                .get(tick_index)
+                .copied()
+                .ok_or_else(|| {
+                    failure(
+                        MarketClockErrorCodeV1::InvalidState,
+                        "path tick budget is missing",
+                    )
+                })?;
+            let next_snapshot = LiquiditySnapshot::new(
+                before_snapshot.schema_version(),
+                before_snapshot.canonical_encoding_version(),
+                before_snapshot.instrument_id().to_owned(),
+                u64::from(next_tick),
+                before_snapshot.day_id(),
+                before_snapshot.generation_id().to_owned(),
+                path_quote.clean_mark,
+                path_quote.bid,
+                path_quote.ask,
+                before_snapshot.spread_bps(),
+                before_snapshot.effective_spread_bps(),
+                before_snapshot.lot_size_units(),
+                before_snapshot.base_volume_at_open(),
+                tick_budget,
+                before_snapshot.daily_player_budget(),
+                before_snapshot.daily_player_consumed(),
+                path_quote.impact_state.permanent_impact(),
+                before_snapshot.temporary_impact_cap_bps(),
+                path_quote.impact_state.permanent_impact_cap_bps(),
+                path_quote.impact_state.inventory_pressure_bps(),
+                path_quote.impact_state.inventory_pressure_cap_bps(),
+                path_quote.impact_state.state_version(),
+                path_quote.impact_state.impact_state_hash().to_owned(),
+                before_snapshot.liquidity_policy_version(),
+                before_snapshot.liquidity_policy_hash().to_owned(),
+                before_snapshot.market_base_snapshot_hash().to_owned(),
+                before_snapshot.participant_open_input_id().to_owned(),
+                before_snapshot.participant_open_input_hash().to_owned(),
+                before_snapshot.participant_liquidity_input_id().to_owned(),
+                before_snapshot
+                    .participant_liquidity_input_hash()
+                    .to_owned(),
+                next_snapshot_version,
+            )
+            .map_err(|error| {
+                failure(
+                    MarketClockErrorCodeV1::InvalidState,
+                    format!("path snapshot failed: {error}"),
+                )
+            })?;
+            let next_state = FillStagedCommitMarketStateV1::with_execution(
+                next_snapshot,
+                next_day,
+                path_quote.impact_state.clone(),
+                before.instrument_status(),
+                before.availability(),
+                path_quote.clean_mark,
+            )
+            .and_then(|state| state.with_participant_context(before.participant_context().cloned()))
+            .map_err(|error| {
+                failure(
+                    MarketClockErrorCodeV1::InvalidState,
+                    format!("path lane composite failed: {error}"),
+                )
+            })?;
+            validate_market_lane_state_v1(&next_state).map_err(lane_failure)?;
+            next_lanes.insert(instrument_id.clone(), next_state);
+        }
+        let lane_set = MarketLaneSetV1::new(next_lanes).map_err(lane_failure)?;
+        let state = Self::from_lanes(lane_set)?;
+        Ok(MarketClockAdvanceV1 {
+            state,
+            status: MarketClockAdvanceStatusV1::Advanced,
+            closed_days: Vec::new(),
+            opened_days: Vec::new(),
+            ticks_advanced: 1,
+            impacts_applied: 0,
+        })
     }
 
     /// 在当前日已闭市后，使用完整外部日开事实打开下一市场日。
@@ -2147,6 +2414,13 @@ fn overflow(label: &str) -> MarketClockErrorV1 {
         MarketClockErrorCodeV1::ArithmeticOverflow,
         format!("{label} overflow"),
     )
+}
+
+fn require_signed_version(value: u64, label: &str) -> Result<(), MarketClockErrorV1> {
+    if i64::try_from(value).is_err() {
+        return Err(overflow(label));
+    }
+    Ok(())
 }
 
 pub(crate) fn failure(

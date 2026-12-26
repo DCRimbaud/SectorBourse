@@ -12,6 +12,7 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
   private final long marketActivityVolumeUnits;
   private final long sessionHighRaw;
   private final long sessionLowRaw;
+  private final long sessionOpenRaw;
 
   /**
    * 创建样本。
@@ -21,7 +22,7 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
    * @param price 正已提交价格
    */
   public CommittedPriceSampleV1(long dayId, long tick, Price price) {
-    this(dayId, tick, price, 0L, 0L, 0L);
+    this(dayId, tick, price, 0L, 0L, 0L, 0L);
   }
 
   /**
@@ -34,7 +35,7 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
    */
   public CommittedPriceSampleV1(
       long dayId, long tick, Price price, long marketActivityVolumeUnits) {
-    this(dayId, tick, price, marketActivityVolumeUnits, 0L, 0L);
+    this(dayId, tick, price, marketActivityVolumeUnits, 0L, 0L, 0L);
   }
 
   /**
@@ -54,10 +55,33 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
       long marketActivityVolumeUnits,
       long sessionHighRaw,
       long sessionLowRaw) {
+    this(dayId, tick, price, marketActivityVolumeUnits, 0L, sessionHighRaw, sessionLowRaw);
+  }
+
+  /**
+   * 创建带真实 session open/high/low 的路径样本。
+   *
+   * @param dayId 非负市场日
+   * @param tick 非负日内 tick
+   * @param price 正已提交价格
+   * @param marketActivityVolumeUnits 非负模型活动量；零表示未知
+   * @param sessionOpenRaw 模型日线开盘 raw；零表示旧样本或未知
+   * @param sessionHighRaw 模型日线高点 raw；零表示未知
+   * @param sessionLowRaw 模型日线低点 raw；零表示未知
+   */
+  public CommittedPriceSampleV1(
+      long dayId,
+      long tick,
+      Price price,
+      long marketActivityVolumeUnits,
+      long sessionOpenRaw,
+      long sessionHighRaw,
+      long sessionLowRaw) {
     this.dayId = dayId;
     this.tick = tick;
     this.price = Objects.requireNonNull(price, "price");
     this.marketActivityVolumeUnits = marketActivityVolumeUnits;
+    this.sessionOpenRaw = sessionOpenRaw;
     this.sessionHighRaw = sessionHighRaw;
     this.sessionLowRaw = sessionLowRaw;
   }
@@ -92,6 +116,11 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
     return sessionLowRaw;
   }
 
+  /** 返回模型日线开盘 raw；零表示旧样本或尚无路径证据。 */
+  public long sessionOpenRaw() {
+    return sessionOpenRaw;
+  }
+
   @Override
   public int compareTo(CommittedPriceSampleV1 other) {
     Objects.requireNonNull(other, "other");
@@ -112,12 +141,19 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
         && price.equals(that.price)
         && marketActivityVolumeUnits == that.marketActivityVolumeUnits
         && sessionHighRaw == that.sessionHighRaw
-        && sessionLowRaw == that.sessionLowRaw;
+        && sessionLowRaw == that.sessionLowRaw
+        && sessionOpenRaw == that.sessionOpenRaw;
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(
-        dayId, tick, price, marketActivityVolumeUnits, sessionHighRaw, sessionLowRaw);
+        dayId,
+        tick,
+        price,
+        marketActivityVolumeUnits,
+        sessionHighRaw,
+        sessionLowRaw,
+        sessionOpenRaw);
   }
 }

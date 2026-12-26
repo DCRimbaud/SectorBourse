@@ -176,16 +176,24 @@ if ($Check) {
   if (-not $javaOutputFull.StartsWith($protocolRootFull, [StringComparison]::OrdinalIgnoreCase)) {
     throw "refusing to clean Java output outside protocol directory: $javaOutputFull"
   }
-  Get-ChildItem -LiteralPath $javaOutputDirectory -Filter '*.java' -File -Recurse | ForEach-Object {
-    Remove-Item -LiteralPath $_.FullName -Force
-  }
   $stagingJavaPrefix = $stagingJava.TrimEnd('\') + '\'
-  Get-ChildItem -LiteralPath $stagingJava -Filter '*.java' -File -Recurse | ForEach-Object {
-    $relative = $_.FullName.Substring($stagingJavaPrefix.Length)
-    $destination = Join-Path $javaOutputDirectory $relative
+  $expectedJavaFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  $stagedJavaFiles = Get-ChildItem -LiteralPath $stagingJava -Filter '*.java' -File -Recurse
+  # 先覆盖写入全部 staging 文件，最后才清理过期文件，避免中断时留下大面积删除。
+  foreach ($stagedFile in $stagedJavaFiles) {
+    $sourceRelative = $stagedFile.FullName.Substring($stagingJavaPrefix.Length)
+    $destination = Join-Path $javaOutputDirectory $sourceRelative
     $destinationDirectory = Split-Path -Parent $destination
     New-Item -ItemType Directory -Force -Path $destinationDirectory | Out-Null
-    Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
+    Copy-Item -LiteralPath $stagedFile.FullName -Destination $destination -Force
+    [void]$expectedJavaFiles.Add($sourceRelative)
+  }
+  $javaOutputPrefix = $javaOutputFull.TrimEnd('\') + '\'
+  Get-ChildItem -LiteralPath $javaOutputDirectory -Filter '*.java' -File -Recurse | ForEach-Object {
+    $relative = $_.FullName.Substring($javaOutputPrefix.Length)
+    if (-not $expectedJavaFiles.Contains($relative)) {
+      Remove-Item -LiteralPath $_.FullName -Force
+    }
   }
   Write-Output "Generated Rust: $rustOutputPath"
   Write-Output "Generated Java: $javaOutputDirectory"

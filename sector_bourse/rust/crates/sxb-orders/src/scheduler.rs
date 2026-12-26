@@ -141,6 +141,7 @@ impl AdvancedSchedulerTickCommandV1 {
         }
         let mut previous_sequence = 0;
         let mut previous_moment = 0;
+        let mut previous_calendar_moment = 0;
         for observation in &observations {
             if observation.sequence() <= previous_sequence {
                 return Err(error(
@@ -154,8 +155,15 @@ impl AdvancedSchedulerTickCommandV1 {
                     "调度 tick 内游戏时间发生回退",
                 ));
             }
+            if observation.observation().calendar_moment() < previous_calendar_moment {
+                return Err(error(
+                    OrderErrorCode::TimeRegression,
+                    "调度 tick 内外部日历时间发生回退",
+                ));
+            }
             previous_sequence = observation.sequence();
             previous_moment = observation.moment();
+            previous_calendar_moment = observation.observation().calendar_moment();
         }
         let input_hash = tick_hash(generation_id, &observations)?;
         Ok(Self {
@@ -997,7 +1005,7 @@ impl AdvancedOrderSchedulerV1 {
             let expiry = owner.expire_due_advanced_orders(&AdvancedOrderExpiryCommandV1::new(
                 scheduled.account_id().to_owned(),
                 command.generation_id(),
-                scheduled.moment(),
+                scheduled.observation().calendar_moment(),
                 format!("scheduler-expiry-{}", scheduled.sequence()),
                 0,
             )?)?;
@@ -1021,7 +1029,8 @@ impl AdvancedOrderSchedulerV1 {
                     order.account_id() == scheduled.account_id()
                         && order.instrument_id() == scheduled.instrument_id()
                         && order.status() == OrderStatus::PendingTrigger
-                        && order.advanced_terms().is_some()
+                        && (order.advanced_terms().is_some()
+                            || order.order_type() == crate::OrderType::BasicStop)
                 })
                 .cloned()
                 .collect::<Vec<_>>();
@@ -1213,6 +1222,7 @@ fn validate_tick_against_owner(
     let mut previous_sequence = state.last_observation_sequence();
     let mut previous_moment = state.last_observation_moment();
     let mut projected_streams = std::collections::BTreeMap::new();
+    let calendar_high_water = owner.snapshot().advanced_clock_moment();
     for observation in command.observations() {
         if observation.sequence() < previous_sequence {
             return Some(OrderReasonCode::ObservationRegression);
@@ -1228,6 +1238,9 @@ fn validate_tick_against_owner(
         if observation.moment() < previous_moment {
             return Some(OrderReasonCode::TimeRegression);
         }
+        if observation.observation().calendar_moment() < calendar_high_water {
+            return Some(OrderReasonCode::TimeRegression);
+        }
         previous_moment = observation.moment();
         let stream_key = format!(
             "{}\0{}",
@@ -1239,7 +1252,9 @@ fn validate_tick_against_owner(
         let has_orders = owner.snapshot().orders().iter().any(|order| {
             order.account_id() == observation.account_id()
                 && order.instrument_id() == observation.instrument_id()
-                && order.advanced_terms().is_some()
+                && (order.advanced_terms().is_some()
+                    || (order.order_type() == crate::OrderType::BasicStop
+                        && order.status() == OrderStatus::PendingTrigger))
         });
         if stream.is_none() && !has_orders {
             return Some(OrderReasonCode::SchedulerStreamMismatch);
@@ -1423,6 +1438,7 @@ fn observation_hash(
     number(&mut writer, day_id)?;
     number(&mut writer, tick)?;
     number(&mut writer, observation.moment())?;
+    number(&mut writer, observation.calendar_moment())?;
     number(&mut writer, observation.bid().raw())?;
     number(&mut writer, observation.ask().raw())?;
     number(&mut writer, observation.high().raw())?;

@@ -25894,6 +25894,10 @@ pub mod sxb {
             pub const VT_LIMIT_SATISFIED: ::flatbuffers::VOffsetT = 30;
             pub const VT_MARGIN_LONG: ::flatbuffers::VOffsetT = 32;
             pub const VT_RESERVATION: ::flatbuffers::VOffsetT = 34;
+            pub const VT_BID_PRICE_RAW: ::flatbuffers::VOffsetT = 36;
+            pub const VT_ASK_PRICE_RAW: ::flatbuffers::VOffsetT = 38;
+            pub const VT_ESTIMATED_IMPACT_BPS_MINOR_UNITS: ::flatbuffers::VOffsetT = 40;
+            pub const VT_WORST_FILL_PRICE_RAW: ::flatbuffers::VOffsetT = 42;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -25906,6 +25910,10 @@ pub mod sxb {
                 args: &'args SxbOrderPreviewResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOrderPreviewResultV1<'bldr>> {
                 let mut builder = SxbOrderPreviewResultV1Builder::new(_fbb);
+                builder.add_worst_fill_price_raw(args.worst_fill_price_raw);
+                builder.add_estimated_impact_bps_minor_units(args.estimated_impact_bps_minor_units);
+                builder.add_ask_price_raw(args.ask_price_raw);
+                builder.add_bid_price_raw(args.bid_price_raw);
                 builder.add_reserved_cash_minor_units(args.reserved_cash_minor_units);
                 builder.add_estimated_fee_minor_units(args.estimated_fee_minor_units);
                 builder.add_estimated_notional_minor_units(args.estimated_notional_minor_units);
@@ -25956,6 +25964,10 @@ pub mod sxb {
                 let reservation = self.reservation().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let bid_price_raw = self.bid_price_raw();
+                let ask_price_raw = self.ask_price_raw();
+                let estimated_impact_bps_minor_units = self.estimated_impact_bps_minor_units();
+                let worst_fill_price_raw = self.worst_fill_price_raw();
                 SxbOrderPreviewResultV1T {
                     order_id,
                     account_id,
@@ -25973,6 +25985,10 @@ pub mod sxb {
                     limit_satisfied,
                     margin_long,
                     reservation,
+                    bid_price_raw,
+                    ask_price_raw,
+                    estimated_impact_bps_minor_units,
+                    worst_fill_price_raw,
                 }
             }
 
@@ -26103,6 +26119,38 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbHandleReservationViewV1>>(SxbOrderPreviewResultV1::VT_RESERVATION, None)}
             }
+
+            #[inline]
+            pub fn bid_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOrderPreviewResultV1::VT_BID_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn ask_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOrderPreviewResultV1::VT_ASK_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn estimated_impact_bps_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOrderPreviewResultV1::VT_ESTIMATED_IMPACT_BPS_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn worst_fill_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOrderPreviewResultV1::VT_WORST_FILL_PRICE_RAW, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOrderPreviewResultV1<'_> {
@@ -26127,6 +26175,10 @@ pub mod sxb {
                     .visit_field::<bool>("limit_satisfied", Self::VT_LIMIT_SATISFIED, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbMarginLongPreviewV1>>("margin_long", Self::VT_MARGIN_LONG, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbHandleReservationViewV1>>("reservation", Self::VT_RESERVATION, false)?
+                    .visit_field::<i64>("bid_price_raw", Self::VT_BID_PRICE_RAW, false)?
+                    .visit_field::<i64>("ask_price_raw", Self::VT_ASK_PRICE_RAW, false)?
+                    .visit_field::<i64>("estimated_impact_bps_minor_units", Self::VT_ESTIMATED_IMPACT_BPS_MINOR_UNITS, false)?
+                    .visit_field::<i64>("worst_fill_price_raw", Self::VT_WORST_FILL_PRICE_RAW, false)?
                     .finish();
                 Ok(())
             }
@@ -26149,6 +26201,10 @@ pub mod sxb {
             pub limit_satisfied: bool,
             pub margin_long: Option<::flatbuffers::WIPOffset<SxbMarginLongPreviewV1<'a>>>,
             pub reservation: Option<::flatbuffers::WIPOffset<SxbHandleReservationViewV1<'a>>>,
+            pub bid_price_raw: i64,
+            pub ask_price_raw: i64,
+            pub estimated_impact_bps_minor_units: i64,
+            pub worst_fill_price_raw: i64,
         }
 
         impl<'a> Default for SxbOrderPreviewResultV1Args<'a> {
@@ -26171,6 +26227,10 @@ pub mod sxb {
                     limit_satisfied: false,
                     margin_long: None,
                     reservation: None,
+                    bid_price_raw: 0,
+                    ask_price_raw: 0,
+                    estimated_impact_bps_minor_units: 0,
+                    worst_fill_price_raw: 0,
                 }
             }
         }
@@ -26262,6 +26322,26 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_bid_price_raw(&mut self, bid_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOrderPreviewResultV1::VT_BID_PRICE_RAW, bid_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_ask_price_raw(&mut self, ask_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOrderPreviewResultV1::VT_ASK_PRICE_RAW, ask_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_estimated_impact_bps_minor_units(&mut self, estimated_impact_bps_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOrderPreviewResultV1::VT_ESTIMATED_IMPACT_BPS_MINOR_UNITS, estimated_impact_bps_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_worst_fill_price_raw(&mut self, worst_fill_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOrderPreviewResultV1::VT_WORST_FILL_PRICE_RAW, worst_fill_price_raw, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOrderPreviewResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOrderPreviewResultV1Builder {
@@ -26296,6 +26376,10 @@ pub mod sxb {
                 ds.field("limit_satisfied", &self.limit_satisfied());
                 ds.field("margin_long", &self.margin_long());
                 ds.field("reservation", &self.reservation());
+                ds.field("bid_price_raw", &self.bid_price_raw());
+                ds.field("ask_price_raw", &self.ask_price_raw());
+                ds.field("estimated_impact_bps_minor_units", &self.estimated_impact_bps_minor_units());
+                ds.field("worst_fill_price_raw", &self.worst_fill_price_raw());
                 ds.finish()
             }
         }
@@ -26319,6 +26403,10 @@ pub mod sxb {
             pub limit_satisfied: bool,
             pub margin_long: Option<alloc::boxed::Box<SxbMarginLongPreviewV1T>>,
             pub reservation: Option<alloc::boxed::Box<SxbHandleReservationViewV1T>>,
+            pub bid_price_raw: i64,
+            pub ask_price_raw: i64,
+            pub estimated_impact_bps_minor_units: i64,
+            pub worst_fill_price_raw: i64,
         }
 
         impl Default for SxbOrderPreviewResultV1T {
@@ -26340,6 +26428,10 @@ pub mod sxb {
                     limit_satisfied: false,
                     margin_long: None,
                     reservation: None,
+                    bid_price_raw: 0,
+                    ask_price_raw: 0,
+                    estimated_impact_bps_minor_units: 0,
+                    worst_fill_price_raw: 0,
                 }
             }
         }
@@ -26379,6 +26471,10 @@ pub mod sxb {
                 let reservation = self.reservation.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let bid_price_raw = self.bid_price_raw;
+                let ask_price_raw = self.ask_price_raw;
+                let estimated_impact_bps_minor_units = self.estimated_impact_bps_minor_units;
+                let worst_fill_price_raw = self.worst_fill_price_raw;
                 SxbOrderPreviewResultV1::create(_fbb, &SxbOrderPreviewResultV1Args{
                     order_id,
                     account_id,
@@ -26396,6 +26492,10 @@ pub mod sxb {
                     limit_satisfied,
                     margin_long,
                     reservation,
+                    bid_price_raw,
+                    ask_price_raw,
+                    estimated_impact_bps_minor_units,
+                    worst_fill_price_raw,
                 })
             }
         }
@@ -151698,6 +151798,8 @@ pub mod sxb {
             pub const VT_SESSION_HIGH_RAW: ::flatbuffers::VOffsetT = 14;
             pub const VT_HAS_SESSION_LOW_RAW: ::flatbuffers::VOffsetT = 16;
             pub const VT_SESSION_LOW_RAW: ::flatbuffers::VOffsetT = 18;
+            pub const VT_HAS_SESSION_OPEN_RAW: ::flatbuffers::VOffsetT = 20;
+            pub const VT_SESSION_OPEN_RAW: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -151710,12 +151812,14 @@ pub mod sxb {
                 args: &'args SxbHostSnapshotHostPriceSampleViewV1Args
             ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotHostPriceSampleViewV1<'bldr>> {
                 let mut builder = SxbHostSnapshotHostPriceSampleViewV1Builder::new(_fbb);
+                builder.add_session_open_raw(args.session_open_raw);
                 builder.add_session_low_raw(args.session_low_raw);
                 builder.add_session_high_raw(args.session_high_raw);
                 builder.add_market_activity_volume_units(args.market_activity_volume_units);
                 builder.add_price_raw(args.price_raw);
                 builder.add_tick(args.tick);
                 builder.add_day_id(args.day_id);
+                builder.add_has_session_open_raw(args.has_session_open_raw);
                 builder.add_has_session_low_raw(args.has_session_low_raw);
                 builder.add_has_session_high_raw(args.has_session_high_raw);
                 builder.finish()
@@ -151730,6 +151834,8 @@ pub mod sxb {
                 let session_high_raw = self.session_high_raw();
                 let has_session_low_raw = self.has_session_low_raw();
                 let session_low_raw = self.session_low_raw();
+                let has_session_open_raw = self.has_session_open_raw();
+                let session_open_raw = self.session_open_raw();
                 SxbHostSnapshotHostPriceSampleViewV1T {
                     day_id,
                     tick,
@@ -151739,6 +151845,8 @@ pub mod sxb {
                     session_high_raw,
                     has_session_low_raw,
                     session_low_raw,
+                    has_session_open_raw,
+                    session_open_raw,
                 }
             }
 
@@ -151805,6 +151913,22 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbHostSnapshotHostPriceSampleViewV1::VT_SESSION_LOW_RAW, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn has_session_open_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbHostSnapshotHostPriceSampleViewV1::VT_HAS_SESSION_OPEN_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn session_open_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbHostSnapshotHostPriceSampleViewV1::VT_SESSION_OPEN_RAW, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostPriceSampleViewV1<'_> {
@@ -151821,6 +151945,8 @@ pub mod sxb {
                     .visit_field::<i64>("session_high_raw", Self::VT_SESSION_HIGH_RAW, false)?
                     .visit_field::<bool>("has_session_low_raw", Self::VT_HAS_SESSION_LOW_RAW, false)?
                     .visit_field::<i64>("session_low_raw", Self::VT_SESSION_LOW_RAW, false)?
+                    .visit_field::<bool>("has_session_open_raw", Self::VT_HAS_SESSION_OPEN_RAW, false)?
+                    .visit_field::<i64>("session_open_raw", Self::VT_SESSION_OPEN_RAW, false)?
                     .finish();
                 Ok(())
             }
@@ -151835,6 +151961,8 @@ pub mod sxb {
             pub session_high_raw: i64,
             pub has_session_low_raw: bool,
             pub session_low_raw: i64,
+            pub has_session_open_raw: bool,
+            pub session_open_raw: i64,
         }
 
         impl<'a> Default for SxbHostSnapshotHostPriceSampleViewV1Args {
@@ -151849,6 +151977,8 @@ pub mod sxb {
                     session_high_raw: 0,
                     has_session_low_raw: false,
                     session_low_raw: 0,
+                    has_session_open_raw: false,
+                    session_open_raw: 0,
                 }
             }
         }
@@ -151900,6 +152030,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_has_session_open_raw(&mut self, has_session_open_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbHostSnapshotHostPriceSampleViewV1::VT_HAS_SESSION_OPEN_RAW, has_session_open_raw, false);
+            }
+
+            #[inline]
+            pub fn add_session_open_raw(&mut self, session_open_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbHostSnapshotHostPriceSampleViewV1::VT_SESSION_OPEN_RAW, session_open_raw, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostPriceSampleViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostPriceSampleViewV1Builder {
@@ -151926,6 +152066,8 @@ pub mod sxb {
                 ds.field("session_high_raw", &self.session_high_raw());
                 ds.field("has_session_low_raw", &self.has_session_low_raw());
                 ds.field("session_low_raw", &self.session_low_raw());
+                ds.field("has_session_open_raw", &self.has_session_open_raw());
+                ds.field("session_open_raw", &self.session_open_raw());
                 ds.finish()
             }
         }
@@ -151941,6 +152083,8 @@ pub mod sxb {
             pub session_high_raw: i64,
             pub has_session_low_raw: bool,
             pub session_low_raw: i64,
+            pub has_session_open_raw: bool,
+            pub session_open_raw: i64,
         }
 
         impl Default for SxbHostSnapshotHostPriceSampleViewV1T {
@@ -151954,6 +152098,8 @@ pub mod sxb {
                     session_high_raw: 0,
                     has_session_low_raw: false,
                     session_low_raw: 0,
+                    has_session_open_raw: false,
+                    session_open_raw: 0,
                 }
             }
         }
@@ -151971,6 +152117,8 @@ pub mod sxb {
                 let session_high_raw = self.session_high_raw;
                 let has_session_low_raw = self.has_session_low_raw;
                 let session_low_raw = self.session_low_raw;
+                let has_session_open_raw = self.has_session_open_raw;
+                let session_open_raw = self.session_open_raw;
                 SxbHostSnapshotHostPriceSampleViewV1::create(_fbb, &SxbHostSnapshotHostPriceSampleViewV1Args{
                     day_id,
                     tick,
@@ -151980,6 +152128,8 @@ pub mod sxb {
                     session_high_raw,
                     has_session_low_raw,
                     session_low_raw,
+                    has_session_open_raw,
+                    session_open_raw,
                 })
             }
         }
@@ -210289,6 +210439,8 @@ pub mod sxb {
             pub const VT_TICK: ::flatbuffers::VOffsetT = 6;
             pub const VT_PRICE_RAW: ::flatbuffers::VOffsetT = 8;
             pub const VT_MARKET_ACTIVITY_VOLUME_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HAS_SESSION_OPEN_RAW: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SESSION_OPEN_RAW: ::flatbuffers::VOffsetT = 14;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -210301,10 +210453,12 @@ pub mod sxb {
                 args: &'args SxbPriceChartProjectionsSampleRequestV1Args
             ) -> ::flatbuffers::WIPOffset<SxbPriceChartProjectionsSampleRequestV1<'bldr>> {
                 let mut builder = SxbPriceChartProjectionsSampleRequestV1Builder::new(_fbb);
+                builder.add_session_open_raw(args.session_open_raw);
                 builder.add_market_activity_volume_units(args.market_activity_volume_units);
                 builder.add_price_raw(args.price_raw);
                 builder.add_tick(args.tick);
                 builder.add_day_id(args.day_id);
+                builder.add_has_session_open_raw(args.has_session_open_raw);
                 builder.finish()
             }
 
@@ -210313,11 +210467,15 @@ pub mod sxb {
                 let tick = self.tick();
                 let price_raw = self.price_raw();
                 let market_activity_volume_units = self.market_activity_volume_units();
+                let has_session_open_raw = self.has_session_open_raw();
+                let session_open_raw = self.session_open_raw();
                 SxbPriceChartProjectionsSampleRequestV1T {
                     day_id,
                     tick,
                     price_raw,
                     market_activity_volume_units,
+                    has_session_open_raw,
+                    session_open_raw,
                 }
             }
 
@@ -210352,6 +210510,22 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbPriceChartProjectionsSampleRequestV1::VT_MARKET_ACTIVITY_VOLUME_UNITS, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn has_session_open_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbPriceChartProjectionsSampleRequestV1::VT_HAS_SESSION_OPEN_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn session_open_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbPriceChartProjectionsSampleRequestV1::VT_SESSION_OPEN_RAW, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbPriceChartProjectionsSampleRequestV1<'_> {
@@ -210364,6 +210538,8 @@ pub mod sxb {
                     .visit_field::<i64>("tick", Self::VT_TICK, false)?
                     .visit_field::<i64>("price_raw", Self::VT_PRICE_RAW, false)?
                     .visit_field::<i64>("market_activity_volume_units", Self::VT_MARKET_ACTIVITY_VOLUME_UNITS, false)?
+                    .visit_field::<bool>("has_session_open_raw", Self::VT_HAS_SESSION_OPEN_RAW, false)?
+                    .visit_field::<i64>("session_open_raw", Self::VT_SESSION_OPEN_RAW, false)?
                     .finish();
                 Ok(())
             }
@@ -210374,6 +210550,8 @@ pub mod sxb {
             pub tick: i64,
             pub price_raw: i64,
             pub market_activity_volume_units: i64,
+            pub has_session_open_raw: bool,
+            pub session_open_raw: i64,
         }
 
         impl<'a> Default for SxbPriceChartProjectionsSampleRequestV1Args {
@@ -210384,6 +210562,8 @@ pub mod sxb {
                     tick: 0,
                     price_raw: 0,
                     market_activity_volume_units: 0,
+                    has_session_open_raw: false,
+                    session_open_raw: 0,
                 }
             }
         }
@@ -210415,6 +210595,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_has_session_open_raw(&mut self, has_session_open_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbPriceChartProjectionsSampleRequestV1::VT_HAS_SESSION_OPEN_RAW, has_session_open_raw, false);
+            }
+
+            #[inline]
+            pub fn add_session_open_raw(&mut self, session_open_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbPriceChartProjectionsSampleRequestV1::VT_SESSION_OPEN_RAW, session_open_raw, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbPriceChartProjectionsSampleRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbPriceChartProjectionsSampleRequestV1Builder {
@@ -210437,6 +210627,8 @@ pub mod sxb {
                 ds.field("tick", &self.tick());
                 ds.field("price_raw", &self.price_raw());
                 ds.field("market_activity_volume_units", &self.market_activity_volume_units());
+                ds.field("has_session_open_raw", &self.has_session_open_raw());
+                ds.field("session_open_raw", &self.session_open_raw());
                 ds.finish()
             }
         }
@@ -210448,6 +210640,8 @@ pub mod sxb {
             pub tick: i64,
             pub price_raw: i64,
             pub market_activity_volume_units: i64,
+            pub has_session_open_raw: bool,
+            pub session_open_raw: i64,
         }
 
         impl Default for SxbPriceChartProjectionsSampleRequestV1T {
@@ -210457,6 +210651,8 @@ pub mod sxb {
                     tick: 0,
                     price_raw: 0,
                     market_activity_volume_units: 0,
+                    has_session_open_raw: false,
+                    session_open_raw: 0,
                 }
             }
         }
@@ -210470,11 +210666,15 @@ pub mod sxb {
                 let tick = self.tick;
                 let price_raw = self.price_raw;
                 let market_activity_volume_units = self.market_activity_volume_units;
+                let has_session_open_raw = self.has_session_open_raw;
+                let session_open_raw = self.session_open_raw;
                 SxbPriceChartProjectionsSampleRequestV1::create(_fbb, &SxbPriceChartProjectionsSampleRequestV1Args{
                     day_id,
                     tick,
                     price_raw,
                     market_activity_volume_units,
+                    has_session_open_raw,
+                    session_open_raw,
                 })
             }
         }

@@ -359,6 +359,12 @@ fn advance_live_market_session_from_source(
     let mut company_days = Vec::new();
     let original_fund = side_candidate.fund_runtime.clone();
     let original_dividend = side_candidate.dividend_runtime.clone();
+    if market_candidate.price_path().is_none() {
+        return Err(failure(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            "legacy market snapshot is read-only",
+        ));
+    }
 
     while !target_reached(market_candidate.clock(), target) {
         if market_candidate.clock().is_closed() {
@@ -408,17 +414,56 @@ fn advance_live_market_session_from_source(
             continue;
         }
 
-        market_candidate.observe_official_close_current()?;
         let day_id = market_candidate.clock().day_id();
         let local_tick = market_candidate.clock().local_tick();
         let ledger_tick = market_candidate.ledger_tick();
-        let (fill_ids, mut expired_order_ids) =
-            runtime_candidate.execute_market_tick(&mut market_candidate)?;
+        let mut fill_ids = Vec::new();
+        let mut expired_order_ids = Vec::new();
+        execute_path_step(
+            &mut runtime_candidate,
+            &mut market_candidate,
+            &mut fill_ids,
+            &mut expired_order_ids,
+        )?;
         let next_local = local_tick
             .checked_add(1)
             .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "market local tick overflow"))?;
         let ticks_per_day = market_candidate.clock().ticks_per_day();
         if next_local < ticks_per_day {
+            let next_target = market_candidate.price_path_target_step(next_local)?;
+            loop {
+                let current_step = market_candidate
+                    .price_path()
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::InvalidMarketState,
+                            "price path disappeared during internal step execution",
+                        )
+                    })?
+                    .common_step_index()?;
+                let Some(next_step) = current_step.checked_add(1) else {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::Overflow,
+                        "price path step overflow",
+                    ));
+                };
+                if next_step >= next_target {
+                    break;
+                }
+                if !market_candidate.advance_price_path_execution_step()? {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        "price path ended before the external tick target",
+                    ));
+                }
+                execute_path_step(
+                    &mut runtime_candidate,
+                    &mut market_candidate,
+                    &mut fill_ids,
+                    &mut expired_order_ids,
+                )?;
+            }
+            market_candidate.observe_official_close_current()?;
             let advance = market_candidate.advance_next_tick()?;
             if advance.status() != MarketClockAdvanceStatusV1::Advanced {
                 return Err(failure(
@@ -429,6 +474,10 @@ fn advance_live_market_session_from_source(
             market_candidate.advance_ledger_tick()?;
             runtime_candidate.observe_committed_market_quotes(market_candidate.view())?;
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
+            fill_ids.sort();
+            fill_ids.dedup();
+            expired_order_ids.sort();
+            expired_order_ids.dedup();
             ticks.push(LiveMarketAdvanceTickV1 {
                 day_id,
                 local_tick,
@@ -437,6 +486,14 @@ fn advance_live_market_session_from_source(
                 expired_order_ids,
             });
         } else {
+            while market_candidate.advance_price_path_execution_step()? {
+                execute_path_step(
+                    &mut runtime_candidate,
+                    &mut market_candidate,
+                    &mut fill_ids,
+                    &mut expired_order_ids,
+                )?;
+            }
             let advance = market_candidate.close_day()?;
             // 最后可执行 tick 的成交影响会先把全部 lane 推到闭市游标；此时 close_day 的
             // 幂等 Replayed 与首次 Advanced 都表示闭市完成，仍须以最终时钟状态为准。
@@ -450,6 +507,7 @@ fn advance_live_market_session_from_source(
                     "day close did not reach the closed market cursor",
                 ));
             }
+            market_candidate.observe_official_close_current()?;
             expired_order_ids.extend(runtime_candidate.execute_day_end(market_candidate.view())?);
             expired_order_ids.sort();
             expired_order_ids.dedup();
@@ -468,6 +526,8 @@ fn advance_live_market_session_from_source(
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
             market_candidate.advance_ledger_tick()?;
             closed_days.push(day_id);
+            fill_ids.sort();
+            fill_ids.dedup();
             ticks.push(LiveMarketAdvanceTickV1 {
                 day_id,
                 local_tick,
@@ -536,6 +596,18 @@ fn advance_live_market_session_from_source(
         result_snapshot,
         replayed: false,
     })
+}
+
+fn execute_path_step(
+    runtime: &mut LiveCashStockRuntimeV1,
+    market: &mut LiveMarketStateV1,
+    fill_ids: &mut Vec<String>,
+    expired_order_ids: &mut Vec<String>,
+) -> Result<(), LiveRuntimeError> {
+    let (fills, expired) = runtime.execute_market_tick(market)?;
+    fill_ids.extend(fills);
+    expired_order_ids.extend(expired);
+    Ok(())
 }
 
 fn index_raw_day_open_observations(

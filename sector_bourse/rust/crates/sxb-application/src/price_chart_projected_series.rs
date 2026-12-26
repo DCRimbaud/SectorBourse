@@ -67,6 +67,8 @@ pub struct PriceChartSampleV1 {
     pub price_raw: i64,
     /// 模型市场活动量；零表示来源不可用。
     pub market_activity_volume_units: i64,
+    /// 真实交易日开盘价；`None` 表示旧样本或没有路径证据。
+    pub session_open_raw: Option<i64>,
 }
 
 /// 不改变开收盘的真实价格极值观测。
@@ -189,6 +191,9 @@ pub fn project_price_chart_series(
         if sample.market_activity_volume_units < 0 {
             return Err(PriceChartProjectedSeriesErrorV1::VolumeNegative);
         }
+        if sample.session_open_raw.is_some_and(|open| open <= 0) {
+            return Err(PriceChartProjectedSeriesErrorV1::SampleInvalid);
+        }
         if let Some(prior) = previous {
             if sample.day_id < prior.day_id
                 || sample.day_id == prior.day_id && sample.tick < prior.tick
@@ -212,7 +217,13 @@ pub fn project_price_chart_series(
                 ));
             }
             first = Some(sample);
-            open = previous.map_or(sample.price_raw, |prior| prior.price_raw);
+            open = if period == PriceChartPeriodV1::Tick {
+                previous.map_or(sample.price_raw, |prior| prior.price_raw)
+            } else {
+                sample
+                    .session_open_raw
+                    .unwrap_or_else(|| previous.map_or(sample.price_raw, |prior| prior.price_raw))
+            };
             high = open.max(sample.price_raw);
             low = open.min(sample.price_raw);
             previous_bucket = bucket;
@@ -305,7 +316,25 @@ mod tests {
             tick,
             price_raw: price,
             market_activity_volume_units: 0,
+            session_open_raw: None,
         })
+    }
+
+    #[test]
+    fn session_open_drives_non_tick_bucket_open() {
+        let samples = [Some(PriceChartSampleV1 {
+            day_id: 3,
+            tick: 0,
+            price_raw: 101,
+            market_activity_volume_units: 10,
+            session_open_raw: Some(95),
+        })];
+        let days = project_price_chart_series(&samples, &[], PriceChartPeriodV1::Day, 10)
+            .expect("day projection");
+        assert_eq!(days[0].open, 95);
+        let ticks = project_price_chart_series(&samples, &[], PriceChartPeriodV1::Tick, 10)
+            .expect("tick projection");
+        assert_eq!(ticks[0].open, 101);
     }
 
     fn extreme(day: i64, tick: i64, price: i64) -> Option<PriceChartExtremumV1> {
@@ -444,18 +473,21 @@ mod tests {
                 tick: 0,
                 price_raw: 10,
                 market_activity_volume_units: 100,
+                session_open_raw: None,
             }),
             Some(PriceChartSampleV1 {
                 day_id: 1,
                 tick: 1,
                 price_raw: 12,
                 market_activity_volume_units: 200,
+                session_open_raw: None,
             }),
             Some(PriceChartSampleV1 {
                 day_id: 2,
                 tick: 0,
                 price_raw: 13,
                 market_activity_volume_units: 0,
+                session_open_raw: None,
             }),
         ];
         let days = project_price_chart_series(&samples, &[], PriceChartPeriodV1::Day, 10)
@@ -469,12 +501,14 @@ mod tests {
                 tick: 0,
                 price_raw: 10,
                 market_activity_volume_units: i64::MAX,
+                session_open_raw: None,
             }),
             Some(PriceChartSampleV1 {
                 day_id: 1,
                 tick: 1,
                 price_raw: 11,
                 market_activity_volume_units: 1,
+                session_open_raw: None,
             }),
         ];
         assert_eq!(
@@ -531,7 +565,8 @@ mod tests {
                         day_id: 1,
                         tick: 1,
                         price_raw: 11,
-                        market_activity_volume_units: -1
+                        market_activity_volume_units: -1,
+                        session_open_raw: None,
                     })
                 ],
                 &[],

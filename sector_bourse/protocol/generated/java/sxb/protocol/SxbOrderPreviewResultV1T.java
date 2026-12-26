@@ -35,6 +35,10 @@ public class SxbOrderPreviewResultV1T {
   private boolean limitSatisfied;
   private sxb.protocol.SxbMarginLongPreviewV1T marginLong;
   private sxb.protocol.SxbHandleReservationViewV1T reservation;
+  private long bidPriceRaw;
+  private long askPriceRaw;
+  private long estimatedImpactBpsMinorUnits;
+  private long worstFillPriceRaw;
 
   public String getOrderId() { return orderId; }
 
@@ -100,6 +104,22 @@ public class SxbOrderPreviewResultV1T {
 
   public void setReservation(sxb.protocol.SxbHandleReservationViewV1T reservation) { this.reservation = reservation; }
 
+  public long getBidPriceRaw() { return bidPriceRaw; }
+
+  public void setBidPriceRaw(long bidPriceRaw) { this.bidPriceRaw = bidPriceRaw; }
+
+  public long getAskPriceRaw() { return askPriceRaw; }
+
+  public void setAskPriceRaw(long askPriceRaw) { this.askPriceRaw = askPriceRaw; }
+
+  public long getEstimatedImpactBpsMinorUnits() { return estimatedImpactBpsMinorUnits; }
+
+  public void setEstimatedImpactBpsMinorUnits(long estimatedImpactBpsMinorUnits) { this.estimatedImpactBpsMinorUnits = estimatedImpactBpsMinorUnits; }
+
+  public long getWorstFillPriceRaw() { return worstFillPriceRaw; }
+
+  public void setWorstFillPriceRaw(long worstFillPriceRaw) { this.worstFillPriceRaw = worstFillPriceRaw; }
+
 
   public SxbOrderPreviewResultV1T() {
     this.orderId = null;
@@ -118,5 +138,9 @@ public class SxbOrderPreviewResultV1T {
     this.limitSatisfied = false;
     this.marginLong = null;
     this.reservation = null;
+    this.bidPriceRaw = 0L;
+    this.askPriceRaw = 0L;
+    this.estimatedImpactBpsMinorUnits = 0L;
+    this.worstFillPriceRaw = 0L;
   }
 }

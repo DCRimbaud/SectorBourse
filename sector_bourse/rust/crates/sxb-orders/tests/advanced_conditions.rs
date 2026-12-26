@@ -264,6 +264,81 @@ fn take_profit_locks_trigger_and_replays_observation_key() -> Result<(), Box<dyn
 }
 
 #[test]
+fn plain_basic_stop_triggers_without_synthetic_oco_or_advanced_terms(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let command = OrderSubmissionCommandV1::new(
+        "acct-advanced".to_owned(),
+        "equity:test".to_owned(),
+        OrderType::BasicStop,
+        OrderSide::Sell,
+        Quantity::from_units(10)?,
+        None,
+        Some(Price::from_raw(100_000)?),
+        Some(RateBps::from_minor_units(0)?),
+        TimeInForce::Gtc,
+        generation()?,
+        "plain-stop-submit".to_owned(),
+        1,
+        0,
+    )?;
+    let order_id = "ord-acct-advanced-1";
+    let held = reservation(
+        order_id,
+        &command,
+        ReservationKind::CloseLong,
+        Price::from_raw(100_000)?,
+    )?;
+    let mut owner = InMemoryOrderOwner::empty()?;
+    assert_eq!(
+        owner.submit(&command, &held, generation()?, 20)?.status(),
+        OrderCommandStatus::Accepted
+    );
+    let initial = owner
+        .order("acct-advanced", order_id)
+        .ok_or("missing plain BasicStop")?;
+    assert_eq!(initial.status(), OrderStatus::PendingTrigger);
+    assert!(initial.advanced_terms().is_none());
+    assert!(initial.oco_group_id().is_none());
+
+    let observation = MarketObservationV1::new_with_calendar_moment(
+        2,
+        1,
+        Price::from_raw(99_000)?,
+        Price::from_raw(100_000)?,
+        Price::from_raw(100_500)?,
+        Price::from_raw(98_500)?,
+        "1".repeat(64),
+    )?;
+    let trigger = AdvancedOrderMarketCommandV1::new(
+        "acct-advanced".to_owned(),
+        order_id.to_owned(),
+        initial.version(),
+        generation()?,
+        observation,
+        "plain-stop-trigger".to_owned(),
+        0,
+    )?;
+    let result = owner.observe_advanced_market(&trigger)?;
+    assert_eq!(result.status(), OrderCommandStatus::Updated);
+    let triggered = owner
+        .order("acct-advanced", order_id)
+        .ok_or("missing triggered plain BasicStop")?;
+    assert_eq!(triggered.status(), OrderStatus::Active);
+    assert_eq!(
+        triggered.reason_code(),
+        Some(OrderReasonCode::BasicStopTriggered)
+    );
+    assert!(triggered.advanced_terms().is_none());
+    assert!(triggered.oco_group_id().is_none());
+    assert_eq!(
+        owner.capture_snapshot().advanced_clock_moment(),
+        1,
+        "the external calendar high-water mark must not absorb the execution sub-step moment"
+    );
+    Ok(())
+}
+
+#[test]
 fn oco_trigger_and_cancel_terminate_sibling_atomically() -> Result<(), Box<dyn std::error::Error>> {
     let group = "oco-exit-1".to_owned();
     let take_profit = advanced_command(

@@ -485,7 +485,7 @@ mod tests {
     const EXPECTED_FINAL_PUBLIC_EVENTS_HASH: &str =
         "73e510c82c25711797ffddde34b10185e3c158d509ab6e61bbb82c1e6a72b056";
     const EXPECTED_FINAL_COMMITTED_HASH: &str =
-        "f133eec76c5935f2121f2a76fd179506cc19fc2e448bac8ca8ce97807c61f979";
+        "bf4b6169baa1ff5cbac7536a8b68bfa2f438763ebe54f35b30835ad6a716a85b";
 
     #[derive(Clone, Copy)]
     struct AbiLongRunRng {

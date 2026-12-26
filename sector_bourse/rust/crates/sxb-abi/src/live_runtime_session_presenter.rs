@@ -709,9 +709,10 @@ fn project(
     );
 
     let (has_ticket_estimated_value, ticket_estimated_value_minor_units) =
-        estimated_ticket_value(request, selected_quote, ticket_side, ticket_mode);
+        estimated_ticket_value(request, market, selected_quote, ticket_side, ticket_mode);
     let (_, cash_reservation) = cash_reservation(
         runtime,
+        market,
         selected_quote,
         ticket_side,
         ticket_mode,
@@ -1619,6 +1620,7 @@ fn company_supply_summary(request: &PresenterRequest) -> (bool, Vec<String>, u32
 
 fn estimated_ticket_value(
     request: &PresenterRequest,
+    market: LiveMarketViewV1<'_>,
     quote: Option<&sxb_market::LiquiditySnapshot>,
     ticket_side: &str,
     ticket_mode: &str,
@@ -1629,16 +1631,31 @@ fn estimated_ticket_value(
     let Some(quote) = quote else {
         return (false, 0);
     };
-    let price = if ticket_mode == "MARKET" {
-        if ticket_side == "BUY" {
-            quote.ask().raw()
-        } else {
-            quote.bid().raw()
+    let price = match ticket_mode {
+        "MARKET" | "LIMIT" => {
+            let side = match ticket_side {
+                "BUY" => OrderSide::Buy,
+                "SELL" => OrderSide::Sell,
+                _ => return (false, 0),
+            };
+            let Ok(quantity) = Quantity::from_units(request.ticket_quantity_units) else {
+                return (false, 0);
+            };
+            match market.preview_order_fill(quote.instrument_id(), side, quantity) {
+                Ok(preview) => preview.expected_fill_price().raw(),
+                Err(_) => {
+                    if request.has_conditional_price {
+                        request.conditional_price_raw
+                    } else if side == OrderSide::Buy {
+                        quote.ask().raw()
+                    } else {
+                        quote.bid().raw()
+                    }
+                }
+            }
         }
-    } else if request.has_conditional_price {
-        request.conditional_price_raw
-    } else {
-        return (false, 0);
+        "STOP" if request.has_conditional_price => request.conditional_price_raw,
+        _ => return (false, 0),
     };
     match i128::from(price).checked_mul(i128::from(request.ticket_quantity_units)) {
         Some(value) => match i64::try_from(value) {
@@ -1651,6 +1668,7 @@ fn estimated_ticket_value(
 
 fn cash_reservation(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     quote: Option<&sxb_market::LiquiditySnapshot>,
     ticket_side: &str,
     ticket_mode: &str,
@@ -1672,6 +1690,33 @@ fn cash_reservation(
     let Ok(quantity) = Quantity::from_units(request.ticket_quantity_units) else {
         return (false, None);
     };
+    if market
+        .price_path_instrument(quote.instrument_id())
+        .is_some()
+    {
+        let Ok(fill_preview) =
+            market.preview_order_fill(quote.instrument_id(), OrderSide::Buy, quantity)
+        else {
+            return (false, None);
+        };
+        let Some(estimate) = path_cash_buy_reservation(
+            base_price,
+            quantity,
+            fill_preview.execution_impact_bps().minor_units(),
+            runtime.reservation_policy(),
+        ) else {
+            return (false, None);
+        };
+        return (
+            true,
+            Some((
+                estimate.0.minor_units(),
+                estimate.1.minor_units(),
+                estimate.2.minor_units(),
+                estimate.3.minor_units(),
+            )),
+        );
+    }
     let Ok(estimate) = estimate_cash_buy_reservation(
         base_price,
         quantity,
@@ -1691,6 +1736,42 @@ fn cash_reservation(
             estimate.total().minor_units(),
         )),
     )
+}
+
+fn path_cash_buy_reservation(
+    base_price: Price,
+    quantity: Quantity,
+    impact_bps_minor_units: i64,
+    policy: &sxb_orders::OrderReservationPolicyV1,
+) -> Option<(Money, Money, Money, Money)> {
+    if impact_bps_minor_units < 0 {
+        return None;
+    }
+    let principal_raw = i128::from(base_price.raw()).checked_mul(i128::from(quantity.units()))?;
+    let principal_raw = i64::try_from(principal_raw).ok()?;
+    let price_buffer = scale_bps_ceiling(principal_raw, policy.price_buffer_bps().minor_units())?;
+    let principal = Money::from_minor_units(principal_raw.checked_add(price_buffer)?);
+    let fee = policy.fee_for(principal).ok()?;
+    let buffered_price_raw = base_price.raw().checked_add(scale_bps_ceiling(
+        base_price.raw(),
+        policy.price_buffer_bps().minor_units(),
+    )?)?;
+    let impact_delta_raw = scale_bps_ceiling(buffered_price_raw, impact_bps_minor_units)?;
+    let impact_minor_units =
+        i64::try_from(i128::from(impact_delta_raw).checked_mul(i128::from(quantity.units()))?)
+            .ok()?;
+    let impact = Money::from_minor_units(impact_minor_units);
+    let total = principal.checked_add(fee).ok()?.checked_add(impact).ok()?;
+    Some((principal, fee, impact, total))
+}
+
+fn scale_bps_ceiling(value: i64, rate_minor_units: i64) -> Option<i64> {
+    let numerator = i128::from(value).checked_mul(i128::from(rate_minor_units))?;
+    let denominator = i128::from(sxb_types::RATE_BPS_RATIO_DENOMINATOR);
+    let rounded = numerator
+        .checked_add(denominator.checked_sub(1)?)?
+        .checked_div(denominator)?;
+    i64::try_from(rounded).ok()
 }
 
 fn reservation_base_price(

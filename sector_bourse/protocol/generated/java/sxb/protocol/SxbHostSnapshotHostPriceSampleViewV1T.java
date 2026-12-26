@@ -27,6 +27,8 @@ public class SxbHostSnapshotHostPriceSampleViewV1T {
   private long sessionHighRaw;
   private boolean hasSessionLowRaw;
   private long sessionLowRaw;
+  private boolean hasSessionOpenRaw;
+  private long sessionOpenRaw;
 
   public long getDayId() { return dayId; }
 
@@ -60,6 +62,14 @@ public class SxbHostSnapshotHostPriceSampleViewV1T {
 
   public void setSessionLowRaw(long sessionLowRaw) { this.sessionLowRaw = sessionLowRaw; }
 
+  public boolean getHasSessionOpenRaw() { return hasSessionOpenRaw; }
+
+  public void setHasSessionOpenRaw(boolean hasSessionOpenRaw) { this.hasSessionOpenRaw = hasSessionOpenRaw; }
+
+  public long getSessionOpenRaw() { return sessionOpenRaw; }
+
+  public void setSessionOpenRaw(long sessionOpenRaw) { this.sessionOpenRaw = sessionOpenRaw; }
+
 
   public SxbHostSnapshotHostPriceSampleViewV1T() {
     this.dayId = 0L;
@@ -70,5 +80,7 @@ public class SxbHostSnapshotHostPriceSampleViewV1T {
     this.sessionHighRaw = 0L;
     this.hasSessionLowRaw = false;
     this.sessionLowRaw = 0L;
+    this.hasSessionOpenRaw = false;
+    this.sessionOpenRaw = 0L;
   }
 }
