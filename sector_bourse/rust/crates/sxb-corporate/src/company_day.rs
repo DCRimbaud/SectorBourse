@@ -31,6 +31,8 @@ use sxb_canonical::{
 const COMPANY_DAY_SCHEMA_VERSION_V1: u32 = 1;
 const COMPANY_DAY_ENCODING_VERSION_V1: u32 = 1;
 const COMPANY_DAY_STATE_HASH_DOMAIN_V1: &str = "SXB_COMPANY_DAY_SNAPSHOT_V1";
+/// 证据摘要派生市场实例标识的兼容前缀长度。
+const LEGACY_MARKET_INSTANCE_HASH_PREFIX_LEN_V1: usize = 24;
 
 static NEXT_COMPANY_DAY_OWNER_ID_V1: AtomicU64 = AtomicU64::new(1);
 
@@ -1180,18 +1182,36 @@ fn validate_batch_market_identity(
         {
             return Err(CompanyDayReasonCodeV1::DuplicateMarketObservation);
         }
-        let changed_instance = prior_by_target_and_market
-            .get(&(target.clone(), observation.market_id().to_owned()))
-            .is_some_and(|values| {
-                values
-                    .iter()
-                    .any(|value| value.market_instance_id() != observation.market_instance_id())
-            });
-        if changed_instance && !observation.replacement_evidence() {
+        let prior =
+            prior_by_target_and_market.get(&(target.clone(), observation.market_id().to_owned()));
+        let changed_instance = prior.is_some_and(|values| {
+            values
+                .iter()
+                .any(|value| value.market_instance_id() != observation.market_instance_id())
+        });
+        let only_legacy_identity_migration = prior.is_some_and(|values| {
+            values.iter().all(|value| {
+                value.market_instance_id() == observation.market_instance_id()
+                    || is_legacy_evidence_derived_market_instance(value)
+            })
+        });
+        if changed_instance
+            && !only_legacy_identity_migration
+            && !observation.replacement_evidence()
+        {
             return Err(CompanyDayReasonCodeV1::MarketIdentityConflict);
         }
     }
     Ok(())
+}
+
+fn is_legacy_evidence_derived_market_instance(observation: &CompanyMarketObservationV1) -> bool {
+    let fingerprint = observation.market_fingerprint_hash();
+    observation.market_instance_id()
+        == format!(
+            "eqm-{}",
+            &fingerprint[..LEGACY_MARKET_INSTANCE_HASH_PREFIX_LEN_V1]
+        )
 }
 
 fn prior_observations(

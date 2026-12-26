@@ -75,6 +75,8 @@ pub struct EconomyCompanyObservationSourceFactV1 {
 /// 一家经济公司形成生命周期观察所需的原始投影事实。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EconomyCompanyObservationProjectionFactV1 {
+    /// 公司规范身份标识；与外部市场标识共同派生跨日稳定的市场实例。
+    pub company_id: String,
     /// 公司所属势力标识。
     pub faction_id: String,
     /// 公司规范化行业标识。
@@ -142,7 +144,7 @@ pub fn project_economy_company_observations(
         let economic_flow = u64::try_from(economic_flow)
             .map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?;
         let market_fingerprint = market_fingerprint(market_id, &market_sources)?;
-        let market_instance_id = format!("eqm-{}", &market_fingerprint[..DISPLAY_HASH_LENGTH]);
+        let market_instance_id = market_instance_id(&projection.company_id, market_id)?;
         let ownership = if player_owned {
             CompanyMarketOwnership::Player
         } else {
@@ -319,6 +321,23 @@ fn market_fingerprint(
     Ok(writer.finish_hex())
 }
 
+fn market_instance_id(
+    company_id: &str,
+    market_id: &str,
+) -> Result<String, EconomyCompanyObservationErrorV1> {
+    // 实例身份只绑定公司和外部市场，不能包含每日会变化的经营证据。
+    let mut writer = CanonicalWriter::new("SXB_COMPANY_MARKET_INSTANCE_V1")
+        .map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?;
+    writer
+        .text(company_id)
+        .map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?;
+    writer
+        .text(market_id)
+        .map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?;
+    let instance_hash = writer.finish_hex();
+    Ok(format!("eqm-{}", &instance_hash[..DISPLAY_HASH_LENGTH]))
+}
+
 fn fingerprint_set_hash(
     observations: &[CompanyMarketObservationV1],
 ) -> Result<String, EconomyCompanyObservationErrorV1> {
@@ -381,6 +400,7 @@ mod tests {
     #[test]
     fn combines_sources_in_one_market_and_preserves_exact_economic_flow() {
         let projection = projection(
+            "company-hegemony-heavy",
             "hegemony",
             "heavy_industry",
             200,
@@ -405,12 +425,14 @@ mod tests {
     #[test]
     fn different_companies_sharing_market_keep_distinct_market_instances() {
         let first = projection(
+            "company-hegemony-heavy-a",
             "hegemony",
             "heavy_industry",
             100,
             vec![source("market-a", 'a', true, false)],
         );
         let second = projection(
+            "company-hegemony-heavy-b",
             "hegemony",
             "heavy_industry",
             100,
@@ -432,6 +454,40 @@ mod tests {
             "company-scan-12-0-false-cccccccccccccccccccccccc",
             batch.idempotency_key()
         );
+    }
+
+    #[test]
+    fn daily_operating_evidence_does_not_change_market_instance_identity(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let opening = projection(
+            "company-hegemony-heavy",
+            "hegemony",
+            "heavy_industry",
+            100,
+            vec![source("market-a", 'a', true, false)],
+        );
+        let closing = projection(
+            "company-hegemony-heavy",
+            "hegemony",
+            "heavy_industry",
+            175,
+            vec![source("market-a", 'b', true, false)],
+        );
+
+        let opening_observation =
+            project_economy_company_observations(&opening).expect("opening observations");
+        let closing_observation =
+            project_economy_company_observations(&closing).expect("closing observations");
+
+        assert_eq!(
+            opening_observation[0].market_instance_id(),
+            closing_observation[0].market_instance_id()
+        );
+        assert_ne!(
+            opening_observation[0].market_fingerprint_hash(),
+            closing_observation[0].market_fingerprint_hash()
+        );
+        Ok(())
     }
 
     #[test]
@@ -463,6 +519,7 @@ mod tests {
     #[test]
     fn player_owned_and_disrupted_sources_update_market_state() {
         let projection = projection(
+            "company-hegemony-heavy",
             "hegemony",
             "heavy_industry",
             50,
@@ -503,6 +560,7 @@ mod tests {
     #[test]
     fn invalid_hash_and_negative_day_fail_closed() {
         let projection = projection(
+            "company-hegemony-heavy",
             "hegemony",
             "heavy_industry",
             100,
@@ -525,12 +583,14 @@ mod tests {
     }
 
     fn projection(
+        company_id: &str,
         faction_id: &str,
         normalized_sector: &str,
         income_known_sum_minor_units: i64,
         sources: Vec<EconomyCompanyObservationSourceFactV1>,
     ) -> EconomyCompanyObservationProjectionFactV1 {
         EconomyCompanyObservationProjectionFactV1 {
+            company_id: company_id.to_owned(),
             faction_id: faction_id.to_owned(),
             normalized_sector: normalized_sector.to_owned(),
             income_known_sum_minor_units,

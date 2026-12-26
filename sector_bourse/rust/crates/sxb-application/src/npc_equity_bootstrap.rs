@@ -1041,6 +1041,7 @@ fn observations_for_projection(
     projection: &EconomyCompanyProjectionV1,
 ) -> Result<Vec<sxb_corporate::CompanyMarketObservationV1>, NpcEquityBootstrapErrorV1> {
     let fact = EconomyCompanyObservationProjectionFactV1 {
+        company_id: projection.company.company_id().to_owned(),
         faction_id: projection.company.faction_id().to_owned(),
         normalized_sector: projection.company.normalized_sector().to_owned(),
         income_known_sum_minor_units: projection.income.known_sum_minor_units,
