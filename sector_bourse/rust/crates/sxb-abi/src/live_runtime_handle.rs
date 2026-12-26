@@ -1528,6 +1528,14 @@ pub(crate) fn initialize(source: &str) -> String {
 
 #[cfg(test)]
 pub(crate) fn initialize_test_fixture() -> String {
+    initialize_test_fixture_with_reference_price(100_000, 20_000_000)
+}
+
+#[cfg(test)]
+fn initialize_test_fixture_with_reference_price(
+    reference_price_raw: i64,
+    primary_account_cash_minor_units: i64,
+) -> String {
     let request = json!({
         "schemaVersion": 1,
         "runtimeId": "runtime-live-test",
@@ -1568,7 +1576,7 @@ pub(crate) fn initialize_test_fixture() -> String {
             "displayNameKey": "sxb.company.equity.aaa",
             "status": "ACTIVE",
             "terminationPolicyId": null,
-            "referencePriceRaw": 100000,
+            "referencePriceRaw": reference_price_raw,
             "volatilityState": "NORMAL",
             "eventTags": [],
             "instrumentAvailability": "TRADABLE",
@@ -1614,7 +1622,7 @@ pub(crate) fn initialize_test_fixture() -> String {
         }],
         "accounts": [{
             "accountId": "acct-alpha",
-            "cashMinorUnits": 20000000,
+            "cashMinorUnits": primary_account_cash_minor_units,
             "positions": [{
                 "lotId": "lot-a",
                 "instrumentId": "equity:aaa",
@@ -6415,13 +6423,13 @@ mod tests {
         account_snapshot, advance_and_set_external_quotes, advance_market_request,
         catalog_budget_after_replacement, close, commit_ledger,
         committed_restore_request_from_snapshot, has_committed_transaction, initialize,
-        initialize_test_fixture, install_product_catalog, lock_product_catalogs,
-        market_day_open_facts_json, observe_product_catalog, order_snapshot, preview,
-        preview_margin_long, read_company_valuation, read_current_commodity_contracts,
-        read_day_consumed, read_product_catalog, read_view, replace_product_indices,
-        reserve_margin_capacity, restore, set_external_quotes, set_quotes, settle_margin_capacity,
-        snapshot, submit, submit_margin_long, SharedProductCatalog,
-        MAX_ACTIVE_PRODUCT_CATALOG_BYTES,
+        initialize_test_fixture, initialize_test_fixture_with_reference_price,
+        install_product_catalog, lock_product_catalogs, market_day_open_facts_json,
+        observe_product_catalog, order_snapshot, preview, preview_margin_long,
+        read_company_valuation, read_current_commodity_contracts, read_day_consumed,
+        read_product_catalog, read_view, replace_product_indices, reserve_margin_capacity, restore,
+        set_external_quotes, set_quotes, settle_margin_capacity, snapshot, submit,
+        submit_margin_long, SharedProductCatalog, MAX_ACTIVE_PRODUCT_CATALOG_BYTES,
     };
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
@@ -7677,6 +7685,12 @@ mod tests {
             .as_i64()
             .ok_or("margin amount is missing")?;
         assert!(margin_amount > 0);
+        assert!(
+            preview["result"]["marginLong"]["maxBuyQuantityUnits"]
+                .as_i64()
+                .is_some_and(|value| value > 0),
+            "margin preview must expose a positive max-buy quantity: {preview}"
+        );
         assert_eq!(
             preview["result"]["reservedCashMinorUnits"],
             preview["result"]["reservation"]["feeBufferMinorUnits"]
@@ -7706,6 +7720,31 @@ mod tests {
             submitted["result"]["reservation"]["marginLeverageHalfUnits"],
             10
         );
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn high_price_margin_long_preview_keeps_max_buy_quantity_when_trial_overflows(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        // 2,000 信用点的股价对应 20,000,000 raw；旧二分搜索在首个 5e11 股试探点
+        // 计算名义金额时溢出，并把整次“全部”预览误判为无法计算保证金。
+        let initialized = response(&initialize_test_fixture_with_reference_price(
+            20_000_000,
+            10_000_000_000,
+        ))?;
+        let handle_id = handle(&initialized)?;
+
+        let preview = response(&preview_margin_long(
+            handle_id,
+            &fenced_leveraged_submission(0, "abi-margin-high-price-preview"),
+        ))?;
+        assert_eq!(preview["status"], "PREVIEWED", "preview: {preview}");
+        let max_buy_units = preview["result"]["marginLong"]["maxBuyQuantityUnits"]
+            .as_i64()
+            .ok_or("maxBuyQuantityUnits is missing")?;
+        assert!(max_buy_units >= 100, "max buy units: {max_buy_units}");
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }

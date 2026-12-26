@@ -44,7 +44,7 @@ public final class MarketRailViewV1 extends UiContainer {
   private static final String NAME_FONT = "insignia12bold";
   private static final String ASSET_TAG_FONT = "arial12bold";
   private static final String COMPACT_META_FONT = "arial10";
-  private static final String SMALL_META_FONT = "dialog9";
+  private static final String SMALL_META_FONT = "small_fonts8";
   private static final int ASSET_TAG_PADDING = 2;
   private static final int ASSET_TAG_GAP = 2;
   private static final int ASSET_TAG_HEIGHT = 17;

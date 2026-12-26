@@ -7,17 +7,19 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+use sxb_application::LiveMarketStateV1;
 use sxb_corporate::{CompanyDaySnapshotV1, IndustryDisruptionLedgerSnapshotV1};
 use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_market::ParticipantMarketContextV1;
 
-use super::{run_handle, HandleEntry, LiveFailure, Observation};
+use super::{run_handle, LiveFailure, Observation};
 
 const SCHEMA_VERSION: u32 = 1;
 const DATASET_ID: &str = "market-dataset-v1";
@@ -32,6 +34,7 @@ const COMPANY_MANIFEST_RECORDS: &str = "one disruption observation per company";
 const STATUS_RECORDED: &str = "RECORDED";
 const STATUS_ALREADY_RECORDED: &str = "ALREADY_RECORDED";
 const STATUS_PROJECTED: &str = "PROJECTED";
+const STATUS_QUEUED: &str = "QUEUED";
 const STATUS_REPLAYED: &str = "REPLAYED";
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
@@ -232,23 +235,47 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
     run_handle(handle_id, |entry| {
         let observation = entry.observation()?;
         validate_request(&request, &observation)?;
+        let pending_failure = take_writer_failure();
         let common_root = validate_common_root(&request.common_root)?;
+        if common_root.exists() && !common_root.is_dir() {
+            return Err(write_failure(
+                "dataset common root is not a directory",
+                &common_root,
+                io::Error::new(
+                    io::ErrorKind::NotADirectory,
+                    "common root is not a directory",
+                ),
+            ));
+        }
         let recorded_at = format_rfc3339_millis(now_unix_millis());
-        let document = build_document(entry, &observation, &recorded_at)?;
-        let dataset_root = dataset_root(&common_root);
+        let capture = DatasetWriteCapture {
+            observation: observation.clone(),
+            common_root,
+            recorded_at,
+            market: entry.committed.market.clone(),
+            company_day: entry.committed.company_day.clone(),
+        };
+        let dataset_root = dataset_root(&capture.common_root);
         let manifest_path = dataset_root.join(MANIFEST_FILE);
         let observation_path = observation_path(&dataset_root, &observation);
-        fs::create_dir_all(&dataset_root)
-            .map_err(|error| write_failure("create dataset directory", &dataset_root, error))?;
 
-        let existing = if observation_path.exists() {
-            Some(validate_existing_document(&observation_path, &document)?)
-        } else {
-            None
-        };
-        if let Some(existing_bytes) = existing {
-            let manifest_written = ensure_manifest(&manifest_path, &recorded_at)?;
-            record_company_disruption_dataset(entry, &observation, &common_root, &recorded_at)?;
+        // 重复 tick 的原文校验很便宜且不常发生，保持在调用线程同步完成，
+        // 这样重放与冲突仍可立即返回稳定错误。首次落盘则交给后台写入线程。
+        if observation_path.exists() {
+            let document =
+                build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
+            let existing_bytes = validate_existing_document(&observation_path, &document)?;
+            let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+            record_company_disruption_dataset(
+                &capture.market,
+                capture
+                    .company_day
+                    .as_deref()
+                    .map(super::SharedCompanyDayDomain::snapshot),
+                &capture.observation,
+                &capture.common_root,
+                &capture.recorded_at,
+            )?;
             return Ok((
                 observation.clone(),
                 STATUS_REPLAYED,
@@ -270,64 +297,291 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
             ));
         }
 
-        let document_bytes = serde_json::to_vec(&document)
-            .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
-        let manifest_written = ensure_manifest(&manifest_path, &recorded_at)?;
-        let created = write_new_atomic(&observation_path, &document_bytes)
-            .map_err(|error| write_failure("write observation", &observation_path, error))?;
-        let observation_bytes = if created {
-            u64::try_from(document_bytes.len()).map_err(|_| {
-                LiveFailure::diagnostic("SXB-DATASET-OVERFLOW", "observation bytes exceed u64")
-            })?
-        } else {
-            validate_existing_document(&observation_path, &document)?
-        };
-        let already_recorded = !created;
-        record_company_disruption_dataset(entry, &observation, &common_root, &recorded_at)?;
-        Ok((
-            observation.clone(),
-            if already_recorded {
-                STATUS_REPLAYED
-            } else {
-                STATUS_PROJECTED
+        let record_count = capture.market.clock().lanes().markets().len();
+        let queued_result = result(
+            &observation,
+            &DatasetPaths {
+                dataset_root: &dataset_root,
+                manifest_path: &manifest_path,
+                observation_path: &observation_path,
             },
-            result(
-                &observation,
-                &DatasetPaths {
-                    dataset_root: &dataset_root,
-                    manifest_path: &manifest_path,
-                    observation_path: &observation_path,
-                },
-                DatasetWriteSummary {
-                    outcome: if already_recorded {
-                        STATUS_ALREADY_RECORDED
-                    } else {
-                        STATUS_RECORDED
-                    },
-                    already_recorded,
-                    record_count: document.records.len(),
-                    observation_bytes,
-                    manifest_written,
-                },
-            )?,
-        ))
+            DatasetWriteSummary {
+                outcome: STATUS_QUEUED,
+                already_recorded: false,
+                record_count,
+                observation_bytes: 0,
+                manifest_written: false,
+            },
+        )?;
+        enqueue_dataset_write(capture)?;
+        if let Some((code, detail)) = pending_failure {
+            return Err(LiveFailure::diagnostic(code, detail));
+        }
+        Ok((observation, STATUS_PROJECTED, queued_result))
     })
 }
 
+struct DatasetWriteCapture {
+    observation: Observation,
+    common_root: PathBuf,
+    recorded_at: String,
+    market: Arc<LiveMarketStateV1>,
+    company_day: Option<Arc<super::SharedCompanyDayDomain>>,
+}
+
+struct DatasetWriteJob {
+    capture: DatasetWriteCapture,
+}
+
+struct DatasetWriterState {
+    jobs: VecDeque<DatasetWriteJob>,
+    queued: u64,
+    completed: u64,
+    failures: VecDeque<(&'static str, String)>,
+    #[cfg(test)]
+    completed_results: VecDeque<RecordMarketDatasetResult>,
+}
+
+struct DatasetWriterShared {
+    state: Mutex<DatasetWriterState>,
+    ready: Condvar,
+}
+
+static DATASET_WRITER: OnceLock<DatasetWriterShared> = OnceLock::new();
+static DATASET_WRITER_STARTED: OnceLock<bool> = OnceLock::new();
+
+fn dataset_writer_shared() -> &'static DatasetWriterShared {
+    DATASET_WRITER.get_or_init(|| DatasetWriterShared {
+        state: Mutex::new(DatasetWriterState {
+            jobs: VecDeque::new(),
+            queued: 0,
+            completed: 0,
+            failures: VecDeque::new(),
+            #[cfg(test)]
+            completed_results: VecDeque::new(),
+        }),
+        ready: Condvar::new(),
+    })
+}
+
+fn ensure_dataset_writer_started() -> Result<(), LiveFailure> {
+    let started = *DATASET_WRITER_STARTED.get_or_init(|| {
+        let shared = dataset_writer_shared();
+        std::thread::Builder::new()
+            .name("sxb-dataset-writer".to_owned())
+            .spawn(move || dataset_writer_loop(shared))
+            .is_ok()
+    });
+    if started {
+        Ok(())
+    } else {
+        Err(LiveFailure::diagnostic(
+            "SXB-DATASET-WRITE",
+            "dataset writer thread could not be started",
+        ))
+    }
+}
+
+fn enqueue_dataset_write(capture: DatasetWriteCapture) -> Result<(), LiveFailure> {
+    ensure_dataset_writer_started()?;
+    let shared = dataset_writer_shared();
+    let mut state = shared
+        .state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    state.queued = state.queued.checked_add(1).ok_or_else(|| {
+        LiveFailure::diagnostic("SXB-DATASET-OVERFLOW", "dataset queue sequence exceeds u64")
+    })?;
+    state.jobs.push_back(DatasetWriteJob { capture });
+    shared.ready.notify_one();
+    Ok(())
+}
+
+fn take_writer_failure() -> Option<(&'static str, String)> {
+    let shared = dataset_writer_shared();
+    let mut state = shared
+        .state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    state.failures.pop_front()
+}
+
+#[cfg(test)]
+fn flush_market_dataset_writer_for_tests(
+) -> Result<Vec<RecordMarketDatasetResult>, Box<dyn std::error::Error>> {
+    use std::time::{Duration, Instant};
+
+    let shared = dataset_writer_shared();
+    let target = {
+        let state = shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.queued
+    };
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut state = shared
+        .state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    while state.completed < target {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("timed out waiting for dataset writer".into());
+        }
+        let (next, _) = shared
+            .ready
+            .wait_timeout(state, remaining)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state = next;
+    }
+    if let Some((code, detail)) = state.failures.pop_front() {
+        return Err(format!("dataset writer failed: {code}: {detail}").into());
+    }
+    Ok(state.completed_results.drain(..).collect())
+}
+
+fn dataset_writer_loop(shared: &'static DatasetWriterShared) {
+    loop {
+        let job = {
+            let mut state = shared
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            loop {
+                if let Some(job) = state.jobs.pop_front() {
+                    break job;
+                }
+                state = shared
+                    .ready
+                    .wait(state)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+            }
+        };
+        let outcome = execute_dataset_job(job.capture);
+        let mut state = shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match outcome {
+            Ok(result) => {
+                #[cfg(test)]
+                state.completed_results.push_back(result);
+                #[cfg(not(test))]
+                let _ = result;
+            }
+            Err(failure) => {
+                eprintln!(
+                    "[SXB][DATASET] {}: {}",
+                    failure.code,
+                    failure.diagnostic.as_deref().unwrap_or("unknown failure")
+                );
+                state
+                    .failures
+                    .push_back((failure.code, failure.diagnostic.unwrap_or_default()));
+            }
+        }
+        state.completed = state.completed.saturating_add(1);
+        shared.ready.notify_all();
+    }
+}
+
+fn execute_dataset_job(
+    capture: DatasetWriteCapture,
+) -> Result<RecordMarketDatasetResult, LiveFailure> {
+    let dataset_root = dataset_root(&capture.common_root);
+    let manifest_path = dataset_root.join(MANIFEST_FILE);
+    let observation_path = observation_path(&dataset_root, &capture.observation);
+    let document = build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
+    fs::create_dir_all(&dataset_root)
+        .map_err(|error| write_failure("create dataset directory", &dataset_root, error))?;
+    if observation_path.exists() {
+        let existing_bytes = validate_existing_document(&observation_path, &document)?;
+        let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+        record_company_disruption_dataset(
+            &capture.market,
+            capture
+                .company_day
+                .as_deref()
+                .map(super::SharedCompanyDayDomain::snapshot),
+            &capture.observation,
+            &capture.common_root,
+            &capture.recorded_at,
+        )?;
+        return result(
+            &capture.observation,
+            &DatasetPaths {
+                dataset_root: &dataset_root,
+                manifest_path: &manifest_path,
+                observation_path: &observation_path,
+            },
+            DatasetWriteSummary {
+                outcome: STATUS_ALREADY_RECORDED,
+                already_recorded: true,
+                record_count: document.records.len(),
+                observation_bytes: existing_bytes,
+                manifest_written,
+            },
+        );
+    }
+    let document_bytes = serde_json::to_vec(&document)
+        .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
+    let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+    let created = write_new_atomic(&observation_path, &document_bytes)
+        .map_err(|error| write_failure("write observation", &observation_path, error))?;
+    let observation_bytes = if created {
+        u64::try_from(document_bytes.len()).map_err(|_| {
+            LiveFailure::diagnostic("SXB-DATASET-OVERFLOW", "observation bytes exceed u64")
+        })?
+    } else {
+        validate_existing_document(&observation_path, &document)?
+    };
+    let already_recorded = !created;
+    record_company_disruption_dataset(
+        &capture.market,
+        capture
+            .company_day
+            .as_deref()
+            .map(super::SharedCompanyDayDomain::snapshot),
+        &capture.observation,
+        &capture.common_root,
+        &capture.recorded_at,
+    )?;
+    result(
+        &capture.observation,
+        &DatasetPaths {
+            dataset_root: &dataset_root,
+            manifest_path: &manifest_path,
+            observation_path: &observation_path,
+        },
+        DatasetWriteSummary {
+            outcome: if already_recorded {
+                STATUS_ALREADY_RECORDED
+            } else {
+                STATUS_RECORDED
+            },
+            already_recorded,
+            record_count: document.records.len(),
+            observation_bytes,
+            manifest_written,
+        },
+    )
+}
+
 fn record_company_disruption_dataset(
-    entry: &HandleEntry,
+    market_state: &LiveMarketStateV1,
+    company_day: Option<&CompanyDaySnapshotV1>,
     observation: &Observation,
     common_root: &Path,
     recorded_at: &str,
 ) -> Result<(), LiveFailure> {
-    let Some(company_day) = entry.committed.company_day.as_ref() else {
+    let Some(snapshot) = company_day else {
         return Ok(());
     };
-    let snapshot = company_day.snapshot();
     if snapshot.lifecycle().states().is_empty() {
         return Ok(());
     }
-    let market = entry.committed.market.view();
+    let market = market_state.view();
     let mut clean_marks = BTreeMap::new();
     for (instrument_id, lane) in market.clock().lanes().markets() {
         clean_marks.insert(instrument_id.as_str(), lane.snapshot().clean_mark().raw());
@@ -693,11 +947,10 @@ fn safe_token(value: &str) -> String {
 }
 
 fn build_document(
-    entry: &HandleEntry,
+    market_state: &LiveMarketStateV1,
     observation: &Observation,
     recorded_at: &str,
 ) -> Result<MarketDatasetDocument, LiveFailure> {
-    let market_state = &entry.committed.market;
     market_state.validate().map_err(|error| {
         LiveFailure::diagnostic("SXB-DATASET-MARKET", format!("committed market: {error}"))
     })?;
@@ -1378,9 +1631,9 @@ mod tests {
         else {
             return Err("unexpected ABI158 result variant".into());
         };
-        assert_eq!(result.outcome.as_deref(), Some(STATUS_RECORDED));
+        assert_eq!(result.outcome.as_deref(), Some(STATUS_QUEUED));
         assert!(!result.already_recorded);
-        assert!(result.manifest_written);
+        assert!(!result.manifest_written);
         assert_eq!(result.record_count, 2);
         let observation_path = PathBuf::from(
             result
@@ -1388,6 +1641,18 @@ mod tests {
                 .as_deref()
                 .ok_or("observationPath is missing")?,
         );
+        let completed = super::flush_market_dataset_writer_for_tests()?;
+        let written = completed
+            .iter()
+            .find(|entry| {
+                result.observation_path.as_deref() == Some(entry.observation_path.as_str())
+            })
+            .ok_or("background dataset result is missing")?;
+        assert_eq!(written.outcome, STATUS_RECORDED);
+        assert!(!written.already_recorded);
+        assert!(written.manifest_written);
+        assert_eq!(written.record_count, 2);
+        assert!(written.observation_bytes > 0);
         let manifest_path = PathBuf::from(
             result
                 .manifest_path
@@ -1504,6 +1769,7 @@ mod tests {
         let first = op_158_record_market_dataset_live_typed(handle_id, request.clone())
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
         let observation_path = PathBuf::from(first.2.observation_path);
+        super::flush_market_dataset_writer_for_tests()?;
         let mut document: Value = serde_json::from_slice(&fs::read(&observation_path)?)?;
         let record = document["records"]
             .as_array_mut()
