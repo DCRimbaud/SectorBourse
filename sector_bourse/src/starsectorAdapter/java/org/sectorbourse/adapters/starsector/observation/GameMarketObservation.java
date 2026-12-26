@@ -291,6 +291,59 @@ public final class GameMarketObservation {
         projectedSourceHash);
   }
 
+  /** 返回只替换条件来源哈希的市场观察；其余字段与未投影来源哈希保持不变。 */
+  GameMarketObservation withProjectedConditions(
+      List<GameMarketConditionObservation> projectedConditions) {
+    return new GameMarketObservation(
+        marketId,
+        name,
+        factionId,
+        factionName,
+        size,
+        playerOwned,
+        stabilityMilli,
+        netIncomeMinorUnits,
+        grossIncomeMinorUnits,
+        exportIncomeMinorUnits,
+        industryIncomeMinorUnits,
+        industryUpkeepMinorUnits,
+        tags,
+        industryNames,
+        industryIds,
+        economicCommodityCount,
+        industries,
+        commodities,
+        Collections.unmodifiableList(
+            new ArrayList<GameMarketConditionObservation>(
+                Objects.requireNonNull(projectedConditions, "projectedConditions"))));
+  }
+
+  /** 返回只替换工业停产证据的市场观察；用于每日公司观察的轻量证据投影。 */
+  GameMarketObservation withMergedIndustryEvidence(List<GameIndustryObservation> mergedIndustries) {
+    return new GameMarketObservation(
+        marketId,
+        name,
+        factionId,
+        factionName,
+        size,
+        playerOwned,
+        stabilityMilli,
+        netIncomeMinorUnits,
+        grossIncomeMinorUnits,
+        exportIncomeMinorUnits,
+        industryIncomeMinorUnits,
+        industryUpkeepMinorUnits,
+        tags,
+        industryNames,
+        industryIds,
+        economicCommodityCount,
+        Collections.unmodifiableList(
+            new ArrayList<GameIndustryObservation>(
+                Objects.requireNonNull(mergedIndustries, "mergedIndustries"))),
+        commodities,
+        conditions);
+  }
+
   public String marketId() {
     return marketId;
   }

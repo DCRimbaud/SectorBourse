@@ -219,6 +219,30 @@ public final class GameIndustryObservation {
         projectedSourceHash);
   }
 
+  /** 返回只绑定 Rust 已合并停产证据、不要求来源哈希的轻量观察。 */
+  GameIndustryObservation withMergedEvidence(
+      OptionalLong mergedPermanentDamageMinorUnits, OptionalLong mergedRestartCostMinorUnits) {
+    return new GameIndustryObservation(
+        id,
+        displayName,
+        sourceModId,
+        tags,
+        industry,
+        structure,
+        other,
+        functional,
+        disrupted,
+        building,
+        upgrading,
+        incomeMinorUnits,
+        upkeepMinorUnits,
+        disruptedDaysMilli,
+        supplyCommodityIds,
+        demandCommodityIds,
+        requireNonNegative(mergedPermanentDamageMinorUnits, "permanentDamageMinorUnits"),
+        requireNonNegative(mergedRestartCostMinorUnits, "restartCostMinorUnits"));
+  }
+
   public String id() {
     return id;
   }

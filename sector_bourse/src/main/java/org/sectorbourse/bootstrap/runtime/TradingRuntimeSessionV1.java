@@ -15,7 +15,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.Price;
@@ -154,11 +153,6 @@ public interface TradingRuntimeSessionV1
       Map<String, Price> cleanMarksByInstrument) {
     Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
     Objects.requireNonNull(cleanMarksByInstrument, "cleanMarksByInstrument");
-    return Optional.empty();
-  }
-
-  /** 返回已提交的最近一次完整产业停产基线；尚未记录时为空。 */
-  default Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
     return Optional.empty();
   }
 
