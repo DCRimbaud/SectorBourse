@@ -1784,11 +1784,17 @@ mod tests {
     use crate::industry_disruption_valuation::{
         IndustryDisruptionClassificationV1, IndustryDisruptionObservationV1,
     };
+    use crate::{
+        advance_live_market_session, LiveCompanyDayObservationV1, LiveMarketAdvancePlanV1,
+        LiveMarketSideDomainStateV1,
+    };
+    use std::collections::BTreeMap;
     use sxb_corporate::{
         CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyDayDomainV1,
         CompanyDayMutationStatusV1, CompanyMarketObservationV1, CompanyMarketOwnership,
         CompanyObservationBatchV1, ShutdownBaselineObservationV1,
     };
+    use sxb_market::MarketClockTargetV1;
 
     fn npc_operating() -> EconomyCompanyProjectionOperationalEvidenceFactV1 {
         EconomyCompanyProjectionOperationalEvidenceFactV1 {
@@ -2642,14 +2648,14 @@ mod tests {
             &opening_disruptions,
             &catalog,
             &default_policy(),
-            12,
+            1,
             None,
         )?;
         let mut domain = CompanyDayDomainV1::new(initialization.catalog.clone())?;
         let initial = domain.observe_day(
             &initialization.batch,
             &initialization.lifecycle_policy,
-            12,
+            1,
             ShutdownBaselineObservationV1::NotObserved,
         )?;
         assert_eq!(CompanyDayMutationStatusV1::Applied, initial.status());
@@ -2670,7 +2676,7 @@ mod tests {
             }],
             &catalog,
             &default_policy(),
-            13,
+            2,
             None,
         )?;
         assert_ne!(
@@ -2681,7 +2687,7 @@ mod tests {
         let observed = domain.observe_day(
             &daily.batch,
             &daily.lifecycle_policy,
-            13,
+            2,
             ShutdownBaselineObservationV1::NotObserved,
         )?;
         assert_eq!(CompanyDayMutationStatusV1::Applied, observed.status());
@@ -2692,18 +2698,69 @@ mod tests {
         let legacy_initial = legacy_domain.observe_day(
             &legacy_batch,
             &initialization.lifecycle_policy,
-            12,
+            1,
             ShutdownBaselineObservationV1::NotObserved,
         )?;
         assert_eq!(CompanyDayMutationStatusV1::Applied, legacy_initial.status());
         let migrated = legacy_domain.observe_day(
             &daily.batch,
             &daily.lifecycle_policy,
-            13,
+            2,
             ShutdownBaselineObservationV1::NotObserved,
         )?;
         assert_eq!(CompanyDayMutationStatusV1::Applied, migrated.status());
         assert!(migrated.reason_code().is_none());
+
+        let bootstrap = crate::live_market_session_tests::bootstrap(1)?;
+        let mut day_open_facts = BTreeMap::new();
+        day_open_facts.insert(
+            2,
+            crate::live_market_session_tests::day_facts(&bootstrap.market_state, 2)?,
+        );
+        day_open_facts.insert(
+            3,
+            crate::live_market_session_tests::day_facts(&bootstrap.market_state, 3)?,
+        );
+        let outcome = advance_live_market_session(
+            bootstrap.runtime,
+            bootstrap.market_state,
+            LiveMarketSideDomainStateV1 {
+                fund_runtime: None,
+                dividend_runtime: None,
+                company_day: None,
+            },
+            LiveMarketAdvancePlanV1 {
+                request_id: "company-day-full-chain".to_owned(),
+                request_hash: "1".repeat(64),
+                target: MarketClockTargetV1::new(3, 0)?,
+                day_open_facts,
+                company_day_observations: vec![
+                    LiveCompanyDayObservationV1 {
+                        game_day: 1,
+                        batch: initialization.batch.clone(),
+                        policy: initialization.lifecycle_policy.clone(),
+                        shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
+                        catalog: Some(initialization.catalog.clone()),
+                    },
+                    LiveCompanyDayObservationV1 {
+                        game_day: 2,
+                        batch: daily.batch.clone(),
+                        policy: daily.lifecycle_policy.clone(),
+                        shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
+                        catalog: Some(daily.catalog.clone()),
+                    },
+                ],
+            },
+        )?;
+        let payload =
+            crate::live_market_session_tests::decode_advance_result(&outcome.result_snapshot)?;
+        assert_eq!(payload.closed_days, vec![1, 2]);
+        assert_eq!(payload.company_days.len(), 2);
+        assert_eq!(payload.company_days[0].game_day, 1);
+        assert_eq!(payload.company_days[0].status, "APPLIED");
+        assert_eq!(payload.company_days[1].game_day, 2);
+        assert_eq!(payload.company_days[1].status, "APPLIED");
+        assert!(outcome.side_domains.company_day.is_some());
         Ok(())
     }
 }

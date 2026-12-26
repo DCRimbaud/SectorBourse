@@ -24,7 +24,7 @@ use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
 use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
 
-fn decode_advance_result(
+pub(crate) fn decode_advance_result(
     source: &[u8],
 ) -> Result<LiveMarketAdvanceResultV1, Box<dyn std::error::Error>> {
     Ok(decode_binary_snapshot(
@@ -141,7 +141,7 @@ fn buy_command(
     )?)
 }
 
-fn day_facts(
+pub(crate) fn day_facts(
     market: &crate::LiveMarketStateV1,
     day_id: u64,
 ) -> Result<MarketDayOpenFactsV1, Box<dyn std::error::Error>> {
