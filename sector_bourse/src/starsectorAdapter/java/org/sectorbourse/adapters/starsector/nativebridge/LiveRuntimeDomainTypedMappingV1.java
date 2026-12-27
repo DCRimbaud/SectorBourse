@@ -2840,6 +2840,33 @@ final class LiveRuntimeDomainTypedMappingV1 {
     return carry;
   }
 
+  static Optional<CompanyNewsArchiveSnapshotV1> typedCompanyNewsArchive(
+      sxb.protocol.SxbOp161ReadCompanyNewsArchiveResultV1T result) {
+    if (result == null || result.getArchive() == null) {
+      throw envelopeFailure("company news archive result is missing");
+    }
+    sxb.protocol.SxbHostSnapshotCompanyNewsArchiveViewV1T archive = result.getArchive();
+    sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T[] sourceEntries =
+        archive.getNewsEntries();
+    if (sourceEntries == null) {
+      throw envelopeFailure("company news archive entries are missing");
+    }
+    if (!archive.getBound()) {
+      return Optional.empty();
+    }
+    List<CompanyNewsArchiveEntryV1> entries =
+        new ArrayList<CompanyNewsArchiveEntryV1>(sourceEntries.length);
+    for (sxb.protocol.SxbHostSnapshotHostCompanyNewsEntryViewV1T source : sourceEntries) {
+      if (source == null) {
+        throw envelopeFailure("company news archive contains a null entry");
+      }
+      entries.add(CompanyNewsArchiveEntryV1.fromHostSnapshotEntry(source));
+    }
+    return Optional.of(
+        CompanyNewsArchiveSnapshotV1.fromHostSnapshot(
+            entries, requireTypedSha256(archive.getNewsStateHash(), "newsStateHash")));
+  }
+
   static sxb.protocol.SxbOp011AccountSnapshotResultV1T asOp011AccountSnapshot(
       sxb.protocol.SxbAccountSnapshotAccountSnapshotResultV1T source) {
     if (source == null) {
@@ -3134,13 +3161,15 @@ final class LiveRuntimeDomainTypedMappingV1 {
         value.getIndustryDisruption() == null
             ? Optional.<IndustryDisruptionLedgerSnapshotV1>empty()
             : Optional.of(typedIndustryDisruptionLedger(value.getIndustryDisruption()));
+    Optional<CompanyNewsArchiveSnapshotV1> archive =
+        value.getBound() && value.getNewsStateHash() != null && !value.getNewsStateHash().isEmpty()
+            ? Optional.of(
+                CompanyNewsArchiveSnapshotV1.fromHostSnapshot(news, value.getNewsStateHash()))
+            : Optional.<CompanyNewsArchiveSnapshotV1>empty();
     return new ParsedCompanyProjection(
         Collections.unmodifiableList(states),
         Collections.unmodifiableMap(byInstrument),
-        value.getBound()
-            ? Optional.of(
-                CompanyNewsArchiveSnapshotV1.fromHostSnapshot(news, value.getNewsStateHash()))
-            : Optional.<CompanyNewsArchiveSnapshotV1>empty(),
+        archive,
         ledger);
   }
 

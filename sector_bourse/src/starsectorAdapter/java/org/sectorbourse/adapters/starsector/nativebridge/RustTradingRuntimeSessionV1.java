@@ -1069,7 +1069,7 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
 
   @Override
   public Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive() {
-    return readHostSnapshot(accountId).companyNewsArchive();
+    return client.readCompanyNewsArchiveTyped(client.observation().sequence());
   }
 
   @Override

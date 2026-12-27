@@ -93,6 +93,27 @@ pub(super) struct ReadMarketDayOpenCarryResult {
     pub(super) lanes: Vec<MarketDayOpenCarryView>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ReadCompanyNewsArchiveRequest {
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompanyNewsArchiveView {
+    pub(super) bound: bool,
+    pub(super) news_entries: Vec<HostCompanyNewsEntryView>,
+    pub(super) news_state_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ReadCompanyNewsArchiveResult {
+    pub(super) archive: CompanyNewsArchiveView,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct HostRuntimeSnapshotResult {
@@ -411,6 +432,56 @@ pub(crate) fn op_160_read_market_day_open_carry_live_typed(
             observation,
             "AVAILABLE",
             ReadMarketDayOpenCarryResult { lanes },
+        ))
+    })
+}
+
+/// ABI161：按需读取公司历史新闻档案，避免每次完整宿主快照都重建新闻排序与哈希。
+pub(crate) fn op_161_read_company_news_archive_live_typed(
+    handle_id: u64,
+    request: ReadCompanyNewsArchiveRequest,
+) -> Result<(Observation, &'static str, ReadCompanyNewsArchiveResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let committed = &entry.committed;
+        let market = committed.market.view();
+        committed.market.validate().map_err(|error| {
+            failure(
+                "SXB-LIVE-MARKET",
+                &observation,
+                format!("committed market validates failed: {error}"),
+            )
+        })?;
+        validate_observation_state_hash(entry, &observation)?;
+        validate_market_fence(market, &observation)?;
+        let domains = host_view::company_domain_views(entry, market, &observation);
+        validate_side_domain_closure(committed, &domains, &observation)?;
+        let archive = match committed.company_day.as_deref() {
+            Some(shared) => {
+                let (news_entries, news_state_hash) =
+                    company_news_entries(shared.snapshot().lifecycle(), &observation)?;
+                CompanyNewsArchiveView {
+                    bound: true,
+                    news_entries,
+                    news_state_hash,
+                }
+            }
+            None => CompanyNewsArchiveView {
+                bound: false,
+                news_entries: Vec::new(),
+                news_state_hash: String::new(),
+            },
+        };
+        Ok((
+            observation,
+            "AVAILABLE",
+            ReadCompanyNewsArchiveResult { archive },
         ))
     })
 }
@@ -885,7 +956,6 @@ fn company_projection(
             )
         })
         .collect::<Vec<_>>();
-    let (news_entries, news_state_hash) = company_news_entries(lifecycle, observation)?;
     let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
         None
     } else {
@@ -896,9 +966,9 @@ fn company_projection(
     Ok(HostCompaniesView {
         bound: true,
         states,
-        news_entries,
+        news_entries: Vec::new(),
         industry_disruption,
-        news_state_hash,
+        news_state_hash: String::new(),
     })
 }
 
@@ -1644,6 +1714,36 @@ mod tests {
         let rejected = super::op_160_read_market_day_open_carry_live_typed(
             handle,
             super::ReadMarketDayOpenCarryRequest {
+                expected_generation: "0000000001".to_owned(),
+                expected_sequence: sequence.saturating_add(1),
+            },
+        );
+        assert!(rejected.is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn company_news_archive_is_on_demand_and_fenced() -> Result<(), Box<dyn Error>> {
+        let _guard = LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, sequence) = initialized_handle()?;
+        let (observation, status, result) = super::op_161_read_company_news_archive_live_typed(
+            handle,
+            super::ReadCompanyNewsArchiveRequest {
+                expected_generation: "0000000001".to_owned(),
+                expected_sequence: sequence,
+            },
+        )
+        .map_err(|_| "company news archive read failed")?;
+        assert_eq!(status, "AVAILABLE");
+        assert_eq!(observation.sequence, sequence);
+        assert!(!result.archive.bound);
+        assert!(result.archive.news_entries.is_empty());
+        assert!(result.archive.news_state_hash.is_empty());
+        let rejected = super::op_161_read_company_news_archive_live_typed(
+            handle,
+            super::ReadCompanyNewsArchiveRequest {
                 expected_generation: "0000000001".to_owned(),
                 expected_sequence: sequence.saturating_add(1),
             },

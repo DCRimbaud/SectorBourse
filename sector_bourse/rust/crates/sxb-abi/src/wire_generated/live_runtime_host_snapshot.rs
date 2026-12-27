@@ -81,6 +81,24 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn encode_sxb_host_snapshot_company_news_archive_view(
+        source: CompanyNewsArchiveView,
+    ) -> Result<wire::SxbHostSnapshotCompanyNewsArchiveViewV1T, String> {
+        let mut output = wire::SxbHostSnapshotCompanyNewsArchiveViewV1T::default();
+        let value_bound = source.bound;
+        output.bound = value_bound;
+        let mut value_news_entries_wire = Vec::with_capacity(source.news_entries.len());
+        for value_news_entries_item in source.news_entries {
+            let value_news_entries_value = encode_sxb_host_snapshot_host_company_news_entry_view(value_news_entries_item)?;
+            value_news_entries_wire.push(value_news_entries_value);
+        }
+        let value_news_entries = value_news_entries_wire;
+        output.news_entries = Some(value_news_entries);
+        let value_news_state_hash = source.news_state_hash.to_owned();
+        output.news_state_hash = Some(value_news_state_hash);
+        Ok(output)
+    }
+
     pub(crate) fn encode_sxb_host_snapshot_host_runtime_snapshot_result(
         source: HostRuntimeSnapshotResult,
     ) -> Result<wire::SxbHostSnapshotHostRuntimeSnapshotResultV1T, String> {
@@ -885,6 +903,27 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn decode_op_161_request(
+        source: &wire::SxbOp161ReadCompanyNewsArchiveRequestV1T,
+    ) -> Result<ReadCompanyNewsArchiveRequest, String> {
+        let field_expected_generation_wire = source.expected_generation.as_ref().ok_or_else(|| "missing required field expected_generation".to_owned())?;
+        let field_expected_generation = field_expected_generation_wire.clone();
+        let field_expected_sequence = source.expected_sequence;
+        Ok(ReadCompanyNewsArchiveRequest {
+            expected_generation: field_expected_generation,
+            expected_sequence: field_expected_sequence,
+        })
+    }
+
+    pub(crate) fn encode_op_161_result(
+        source: ReadCompanyNewsArchiveResult,
+    ) -> Result<wire::SxbOp161ReadCompanyNewsArchiveResultV1T, String> {
+        let mut output = wire::SxbOp161ReadCompanyNewsArchiveResultV1T::default();
+        let value_archive = Box::new(encode_sxb_host_snapshot_company_news_archive_view(source.archive)?);
+        output.archive = Some(value_archive);
+        Ok(output)
+    }
+
     pub(crate) fn invoke_op_122_live(
         handle_id: u64,
         request: &wire::SxbOp122ReadHostRuntimeSnapshotRequestV1T,
@@ -958,6 +997,25 @@ mod _wire_generated_bindings {
             observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
             result: sxb_protocol::OperationResultLowT::NONE,
             high_result: sxb_protocol::OperationResultHighT::SxbOp160ReadMarketDayOpenCarryResultV1(Box::new(body)),
+        })
+    }
+
+    pub(crate) fn invoke_op_161_live(
+        handle_id: u64,
+        request: &wire::SxbOp161ReadCompanyNewsArchiveRequestV1T,
+    ) -> Result<crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess, crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure> {
+        let decoded = decode_op_161_request(request).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let (observation, status_name, result) = op_161_read_company_news_archive_live_typed(handle_id, decoded).map_err(|failure| crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure))?;
+        let body = encode_op_161_result(result).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        let status = crate::live_runtime_handle::live_protocol_dispatch::status_from_name(status_name).map_err(crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request)?;
+        Ok(crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status,
+            diagnostic_code: (status_name == "REJECTED").then(|| "SXB-LIVE-COMMAND-REJECTED".to_owned()),
+            diagnostic: None,
+            handle_id: Some(handle_id),
+            observation: Some(crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation)),
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result: sxb_protocol::OperationResultHighT::SxbOp161ReadCompanyNewsArchiveResultV1(Box::new(body)),
         })
     }
 
