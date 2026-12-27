@@ -18,6 +18,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use sxb_canonical::{
     decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
     BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
@@ -1073,19 +1074,184 @@ fn portable_company_id(
 }
 
 #[derive(Clone)]
+struct EventChunk {
+    events: Vec<CompanyLifecycleEventV1>,
+    by_key: BTreeMap<String, usize>,
+}
+
+impl EventChunk {
+    fn new() -> Self {
+        Self {
+            events: Vec::new(),
+            by_key: BTreeMap::new(),
+        }
+    }
+
+    fn push(&mut self, event: CompanyLifecycleEventV1, global_index: usize) {
+        self.by_key
+            .insert(event.idempotency_key().to_owned(), global_index);
+        self.events.push(event);
+    }
+}
+
+#[derive(Clone)]
+struct EventStore {
+    chunks: Vec<Arc<EventChunk>>,
+    len: usize,
+}
+
+impl EventStore {
+    const CHUNK_EVENTS: usize = 256;
+
+    fn new() -> Self {
+        Self {
+            chunks: Vec::new(),
+            len: 0,
+        }
+    }
+
+    fn from_vec(events: Vec<CompanyLifecycleEventV1>) -> Self {
+        let mut store = Self::new();
+        for event in events {
+            store.push(event);
+        }
+        store
+    }
+
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &CompanyLifecycleEventV1> {
+        self.chunks.iter().flat_map(|chunk| chunk.events.iter())
+    }
+
+    fn get(&self, index: usize) -> Option<&CompanyLifecycleEventV1> {
+        let chunk_index = index / Self::CHUNK_EVENTS;
+        let offset = index % Self::CHUNK_EVENTS;
+        self.chunks
+            .get(chunk_index)
+            .and_then(|chunk| chunk.events.get(offset))
+    }
+
+    fn push(&mut self, event: CompanyLifecycleEventV1) {
+        let needs_chunk = self
+            .chunks
+            .last()
+            .is_none_or(|chunk| chunk.events.len() >= Self::CHUNK_EVENTS);
+        if needs_chunk {
+            let mut chunk = EventChunk::new();
+            chunk.push(event, self.len);
+            self.chunks.push(Arc::new(chunk));
+        } else if let Some(chunk) = self.chunks.last_mut() {
+            Arc::make_mut(chunk).push(event, self.len);
+        }
+        self.len = self.len.saturating_add(1);
+    }
+
+    fn find_by_idempotency_key(&self, key: &str) -> Option<&CompanyLifecycleEventV1> {
+        for chunk in self.chunks.iter().rev() {
+            if let Some(index) = chunk.by_key.get(key) {
+                return self.get(*index);
+            }
+        }
+        None
+    }
+
+    fn contains(&self, candidate: &CompanyLifecycleEventV1) -> bool {
+        self.iter().any(|event| event == candidate)
+    }
+
+    fn to_vec(&self) -> Vec<CompanyLifecycleEventV1> {
+        self.iter().cloned().collect()
+    }
+}
+
+#[derive(Clone)]
 struct BatchRecord {
     batch: CompanyObservationBatchV1,
     policy_hash: String,
-    events: Vec<CompanyLifecycleEventV1>,
+    event_indices: Vec<usize>,
+    record_hash: String,
 }
 
 impl BatchRecord {
-    fn as_contract(&self) -> Result<CompanyLifecycleBatchRecordV1, CompanyError> {
-        CompanyLifecycleBatchRecordV1::new(
-            self.batch.clone(),
-            self.policy_hash.clone(),
-            self.events.clone(),
-        )
+    fn new(
+        batch: CompanyObservationBatchV1,
+        policy_hash: String,
+        event_indices: Vec<usize>,
+        events: &EventStore,
+    ) -> Result<Self, CompanyError> {
+        let mut record = Self {
+            batch,
+            policy_hash,
+            event_indices,
+            record_hash: String::new(),
+        };
+        record.record_hash = record.compute_record_hash(events)?;
+        Ok(record)
+    }
+
+    fn new_for_pending(
+        batch: CompanyObservationBatchV1,
+        policy_hash: String,
+        event_indices: Vec<usize>,
+        pending: &[CompanyLifecycleEventV1],
+    ) -> Result<Self, CompanyError> {
+        let mut writer = super::writer("COMPANY_LIFECYCLE_BATCH_RECORD_V1")?;
+        super::hash_text(&mut writer, batch.batch_hash())?;
+        super::hash_text(&mut writer, &policy_hash)?;
+        super::hash_text(&mut writer, &pending.len().to_string())?;
+        for event in pending {
+            super::hash_text(&mut writer, event.event_hash())?;
+        }
+        Ok(Self {
+            batch,
+            policy_hash,
+            event_indices,
+            record_hash: writer.finish_hex(),
+        })
+    }
+
+    fn resolved_events(
+        &self,
+        events: &EventStore,
+    ) -> Result<Vec<CompanyLifecycleEventV1>, CompanyError> {
+        self.event_indices
+            .iter()
+            .map(|index| {
+                events
+                    .get(*index)
+                    .cloned()
+                    .ok_or_else(|| CompanyError::new("batch event index is out of range"))
+            })
+            .collect()
+    }
+
+    fn as_contract(
+        &self,
+        events: &EventStore,
+    ) -> Result<CompanyLifecycleBatchRecordV1, CompanyError> {
+        let resolved = self.resolved_events(events)?;
+        CompanyLifecycleBatchRecordV1::new(self.batch.clone(), self.policy_hash.clone(), resolved)
+    }
+
+    fn compute_record_hash(&self, events: &EventStore) -> Result<String, CompanyError> {
+        let mut writer = super::writer("COMPANY_LIFECYCLE_BATCH_RECORD_V1")?;
+        super::hash_text(&mut writer, self.batch.batch_hash())?;
+        super::hash_text(&mut writer, &self.policy_hash)?;
+        super::hash_text(&mut writer, &self.event_indices.len().to_string())?;
+        for index in &self.event_indices {
+            let event = events
+                .get(*index)
+                .ok_or_else(|| CompanyError::new("batch event index is out of range"))?;
+            super::hash_text(&mut writer, event.event_hash())?;
+        }
+        Ok(writer.finish_hex())
+    }
+
+    fn record_hash(&self) -> &str {
+        &self.record_hash
     }
 }
 
@@ -1106,9 +1272,8 @@ pub struct CompanyLifecycleEngineV1 {
     owner_id: u64,
     catalog: CompanyCatalogV1,
     states: BTreeMap<String, CompanyLifecycleStateV1>,
-    batches: BTreeMap<String, BatchRecord>,
-    events: Vec<CompanyLifecycleEventV1>,
-    events_by_key: BTreeMap<String, CompanyLifecycleEventV1>,
+    batches: BTreeMap<String, Arc<BatchRecord>>,
+    events: EventStore,
     environment_generation: i64,
 }
 
@@ -1121,8 +1286,7 @@ impl CompanyLifecycleEngineV1 {
             catalog,
             states: BTreeMap::new(),
             batches: BTreeMap::new(),
-            events: Vec::new(),
-            events_by_key: BTreeMap::new(),
+            events: EventStore::new(),
             environment_generation: -1,
         }
     }
@@ -1160,8 +1324,7 @@ impl CompanyLifecycleEngineV1 {
             catalog: effective_catalog,
             states: BTreeMap::new(),
             batches: BTreeMap::new(),
-            events: snapshot.events().to_vec(),
-            events_by_key: BTreeMap::new(),
+            events: EventStore::from_vec(snapshot.events().to_vec()),
             environment_generation: snapshot.environment_generation(),
         };
         for state in snapshot.states() {
@@ -1169,19 +1332,41 @@ impl CompanyLifecycleEngineV1 {
                 .states
                 .insert(state.identity().company_id().to_owned(), state.clone());
         }
-        for event in &engine.events {
-            engine
-                .events_by_key
-                .insert(event.idempotency_key().to_owned(), event.clone());
-        }
+        let event_indices_by_id = engine
+            .events
+            .iter()
+            .enumerate()
+            .map(|(index, event)| (event.event_id().to_owned(), index))
+            .collect::<BTreeMap<_, _>>();
         for record in snapshot.batches() {
+            let event_indices = record
+                .events()
+                .iter()
+                .map(|event| {
+                    event_indices_by_id
+                        .get(event.event_id())
+                        .copied()
+                        .ok_or_else(|| {
+                            CompanyError::new(
+                                "restored batch references an unknown lifecycle event",
+                            )
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let batch_record = BatchRecord::new(
+                record.batch().clone(),
+                record.policy_hash().to_owned(),
+                event_indices,
+                &engine.events,
+            )?;
+            if batch_record.record_hash() != record.record_hash() {
+                return Err(CompanyError::new(
+                    "restored batch record hash does not re-derive",
+                ));
+            }
             engine.batches.insert(
                 record.batch().idempotency_key().to_owned(),
-                BatchRecord {
-                    batch: record.batch().clone(),
-                    policy_hash: record.policy_hash().to_owned(),
-                    events: record.events().to_vec(),
-                },
+                Arc::new(batch_record),
             );
         }
         if engine.capture_snapshot()? != snapshot {
@@ -1197,14 +1382,64 @@ impl CompanyLifecycleEngineV1 {
         let batches = self
             .batches
             .values()
-            .map(BatchRecord::as_contract)
+            .map(|record| record.as_contract(&self.events))
             .collect::<Result<Vec<_>, _>>()?;
         CompanyLifecycleSnapshotV1::new(
             self.states.values().cloned().collect(),
-            self.events.clone(),
+            self.events.to_vec(),
             batches,
             self.environment_generation,
         )
+    }
+
+    pub(crate) fn lifecycle_state_hash(&self) -> Result<String, CompanyError> {
+        let mut writer = super::writer("COMPANY_LIFECYCLE_SNAPSHOT_V1")?;
+        super::hash_text(&mut writer, &self.environment_generation.to_string())?;
+        super::hash_text(&mut writer, &self.states.len().to_string())?;
+        for state in self.states.values() {
+            super::hash_text(&mut writer, state.state_hash())?;
+        }
+        super::hash_text(&mut writer, &self.events.len().to_string())?;
+        for event in self.events.iter() {
+            super::hash_text(&mut writer, event.event_hash())?;
+        }
+        super::hash_text(&mut writer, &self.batches.len().to_string())?;
+        for batch in self.batches.values() {
+            super::hash_text(&mut writer, batch.record_hash())?;
+        }
+        Ok(writer.finish_hex())
+    }
+
+    pub(crate) fn lifecycle_watermark(&self) -> (Option<u64>, Option<u64>) {
+        let mut best: Option<(u64, u64)> = None;
+        for record in self.batches.values() {
+            let day = record.batch.game_day();
+            let sequence = record.batch.capture_sequence();
+            best = match best {
+                None => Some((day, sequence)),
+                Some((current_day, _)) if day > current_day => Some((day, sequence)),
+                Some((current_day, current_sequence))
+                    if day == current_day && sequence > current_sequence =>
+                {
+                    Some((day, sequence))
+                }
+                Some(current) => Some(current),
+            };
+        }
+        match best {
+            Some((day, sequence)) => (Some(day), Some(sequence)),
+            None => (None, None),
+        }
+    }
+
+    pub(crate) fn batch_record(
+        &self,
+        idempotency_key: &str,
+    ) -> Result<Option<CompanyLifecycleBatchRecordV1>, CompanyError> {
+        self.batches
+            .get(idempotency_key)
+            .map(|record| record.as_contract(&self.events))
+            .transpose()
     }
 
     /// 按公司编号查询。
@@ -1286,7 +1521,7 @@ impl CompanyLifecycleEngineV1 {
         if let Some(previous) = self.batches.get(batch.idempotency_key()) {
             if previous.batch == *batch && previous.policy_hash == policy.policy_hash() {
                 return Ok(CompanyLifecycleMutationResultV1::replayed(
-                    previous.events.clone(),
+                    previous.resolved_events(&self.events)?,
                 ));
             }
             return Ok(CompanyLifecycleMutationResultV1::conflict());
@@ -1294,11 +1529,12 @@ impl CompanyLifecycleEngineV1 {
         if batch.scan_status() != CompanyScanStatus::Complete || !batch.adapter_enabled() {
             self.batches.insert(
                 batch.idempotency_key().to_owned(),
-                BatchRecord {
-                    batch: batch.clone(),
-                    policy_hash: policy.policy_hash().to_owned(),
-                    events: Vec::new(),
-                },
+                Arc::new(BatchRecord::new(
+                    batch.clone(),
+                    policy.policy_hash().to_owned(),
+                    Vec::new(),
+                    &self.events,
+                )?),
             );
             return Ok(CompanyLifecycleMutationResultV1::applied(Vec::new()));
         }
@@ -1428,33 +1664,44 @@ impl CompanyLifecycleEngineV1 {
             pending.push(event);
         }
 
-        let mut candidate_events = self.events.clone();
-        let mut candidate_events_by_key = self.events_by_key.clone();
+        let mut pending_by_key: BTreeMap<&str, &CompanyLifecycleEventV1> = BTreeMap::new();
         for event in &pending {
-            if let Some(existing) = candidate_events_by_key.get(event.idempotency_key()) {
+            if let Some(existing) = self.events.find_by_idempotency_key(event.idempotency_key()) {
                 if existing != event {
                     return Ok(CompanyLifecycleMutationResultV1::conflict());
                 }
+            } else if let Some(existing) = pending_by_key.get(event.idempotency_key()) {
+                if *existing != event {
+                    return Ok(CompanyLifecycleMutationResultV1::conflict());
+                }
             } else {
-                candidate_events.push(event.clone());
-                candidate_events_by_key.insert(event.idempotency_key().to_owned(), event.clone());
+                pending_by_key.insert(event.idempotency_key(), event);
             }
         }
-        let mut candidate_batches = self.batches.clone();
-        candidate_batches.insert(
-            batch.idempotency_key().to_owned(),
-            BatchRecord {
-                batch: batch.clone(),
-                policy_hash: policy.policy_hash().to_owned(),
-                events: pending.clone(),
-            },
-        );
-        self.states = candidate_states;
-        self.events = candidate_events;
-        self.events_by_key = candidate_events_by_key;
-        self.batches = candidate_batches;
-        self.environment_generation = i64::try_from(batch.environment_generation())
+        let environment_generation = i64::try_from(batch.environment_generation())
             .map_err(|_| CompanyError::new("environment generation exceeds i64"))?;
+
+        let mut event_indices = Vec::with_capacity(pending.len());
+        let mut next_index = self.events.len();
+        for _ in &pending {
+            event_indices.push(next_index);
+            next_index = next_index
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("lifecycle event index overflow"))?;
+        }
+        let batch_record = BatchRecord::new_for_pending(
+            batch.clone(),
+            policy.policy_hash().to_owned(),
+            event_indices,
+            &pending,
+        )?;
+        for event in &pending {
+            self.events.push(event.clone());
+        }
+        self.states = candidate_states;
+        self.batches
+            .insert(batch.idempotency_key().to_owned(), Arc::new(batch_record));
+        self.environment_generation = environment_generation;
         Ok(CompanyLifecycleMutationResultV1::applied(pending))
     }
 
@@ -1490,7 +1737,7 @@ impl CompanyLifecycleEngineV1 {
         policy: &CompanyLifecyclePolicyV1,
     ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
         let before = self.require_state(company_id)?.clone();
-        if let Some(existing) = self.events_by_key.get(idempotency_key) {
+        if let Some(existing) = self.events.find_by_idempotency_key(idempotency_key) {
             return Ok(
                 if direct_request_matches(
                     existing,
@@ -1535,7 +1782,7 @@ impl CompanyLifecycleEngineV1 {
         game_day: u64,
     ) -> Result<CompanySettlementCandidateV1, CompanyError> {
         let before = self.require_state(company_id)?.clone();
-        if let Some(existing) = self.events_by_key.get(settlement_id) {
+        if let Some(existing) = self.events.find_by_idempotency_key(settlement_id) {
             if existing.company_id() != company_id
                 || existing.game_day() != game_day
                 || existing.source_observation_hash() != settlement_evidence_hash
@@ -1611,16 +1858,8 @@ impl CompanyLifecycleEngineV1 {
         }
         let mut states = self.states.clone();
         states.insert(candidate.company_id.clone(), candidate.after.clone());
-        let mut events = self.events.clone();
-        events.push(candidate.event.clone());
-        let mut events_by_key = self.events_by_key.clone();
-        events_by_key.insert(
-            candidate.event.idempotency_key().to_owned(),
-            candidate.event.clone(),
-        );
         self.states = states;
-        self.events = events;
-        self.events_by_key = events_by_key;
+        self.events.push(candidate.event.clone());
         candidate.published = true;
         Ok(())
     }
@@ -1687,7 +1926,7 @@ impl CompanyLifecycleEngineV1 {
     ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
         let before = self.require_state(company_id)?.clone();
         let candidate = ownership_resolved_state(&before, policy)?;
-        if let Some(existing) = self.events_by_key.get(idempotency_key) {
+        if let Some(existing) = self.events.find_by_idempotency_key(idempotency_key) {
             return Ok(
                 if direct_request_matches(
                     existing,
@@ -1737,13 +1976,8 @@ impl CompanyLifecycleEngineV1 {
     ) -> Result<(), CompanyError> {
         let mut states = self.states.clone();
         states.insert(after.identity().company_id().to_owned(), after);
-        let mut events = self.events.clone();
-        events.push(event.clone());
-        let mut events_by_key = self.events_by_key.clone();
-        events_by_key.insert(event.idempotency_key().to_owned(), event);
         self.states = states;
-        self.events = events;
-        self.events_by_key = events_by_key;
+        self.events.push(event);
         Ok(())
     }
 

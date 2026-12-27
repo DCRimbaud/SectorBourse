@@ -496,7 +496,9 @@ fn install_snapshot(
         .is_some_and(|shared| {
             shared.lifecycle_state_hash == snapshot.state_hash()
                 && shared.domain.lifecycle().catalog() == &catalog
-                && shared.snapshot().lifecycle() == &snapshot
+                && shared
+                    .snapshot()
+                    .is_ok_and(|value| value.lifecycle() == &snapshot)
         });
     if existing_matches {
         return Ok(CommandOutcome {

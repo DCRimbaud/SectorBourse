@@ -897,7 +897,12 @@ fn monthly_dividend_company_inputs(
     if shares_outstanding_units <= 0 {
         return Ok(Vec::new());
     }
-    let snapshot = company_day.snapshot();
+    let snapshot = company_day.snapshot().map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-COMPANY-DAY",
+            format!("monthly dividend company snapshot: {error}"),
+        )
+    })?;
     let market = entry.committed.market.view();
     let mut inputs = Vec::new();
     for state in snapshot.lifecycle().states() {

@@ -358,7 +358,7 @@ fn build_result(
         company_day,
         industry_disruption,
         lifecycle_markets,
-    } = company_domain_views(entry, market, observation);
+    } = company_domain_views(entry, market, observation)?;
     let account = super::account_snapshot::committed_account_result(
         runtime,
         market,
@@ -467,16 +467,21 @@ pub(super) fn company_domain_views(
     entry: &HandleEntry,
     market: sxb_application::LiveMarketViewV1<'_>,
     observation: &Observation,
-) -> CompanyDomainViews {
+) -> Result<CompanyDomainViews, LiveFailure> {
     let Some(shared) = entry.committed.company_day.as_deref() else {
-        return CompanyDomainViews {
+        return Ok(CompanyDomainViews {
             company_lifecycle: SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND"),
             company_day: SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND"),
             industry_disruption: SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND"),
             lifecycle_markets: Vec::new(),
-        };
+        });
     };
-    let day_snapshot = shared.snapshot();
+    let day_snapshot = shared.snapshot().map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-COMPANY-DAY",
+            format!("company day snapshot: {error}"),
+        )
+    })?;
     let lifecycle = day_snapshot.lifecycle();
     let shutdown_baseline = day_snapshot.shutdown_baseline();
     let lifecycle_item_count = lifecycle.states().len();
@@ -540,30 +545,54 @@ pub(super) fn company_domain_views(
             company_listed: Some(state.listed()),
         });
     }
-    CompanyDomainViews {
-        company_lifecycle: SideDomainView::bound(
+    let company_lifecycle = match shared.encoded_lifecycle_bytes() {
+        Ok(encoded) => SideDomainView::bound(
             lifecycle_status,
             lifecycle.state_hash().to_owned(),
-            shared.encoded_lifecycle.clone(),
+            encoded.to_vec(),
             lifecycle_item_count,
             lifecycle_reason,
         ),
-        company_day: SideDomainView::bound(
+        Err(_) => SideDomainView::unavailable(
+            Some(lifecycle.state_hash().to_owned()),
+            "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
+            Some(lifecycle_item_count),
+        ),
+    };
+    let company_day = match shared.encoded_day_bytes() {
+        Ok(encoded) => SideDomainView::bound(
             company_day_status,
             day_snapshot.state_hash().to_owned(),
-            shared.encoded_day.clone(),
+            encoded.to_vec(),
             lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len()),
             company_day_reason,
         ),
-        industry_disruption: SideDomainView::bound(
+        Err(_) => SideDomainView::unavailable(
+            Some(day_snapshot.state_hash().to_owned()),
+            "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
+            Some(lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len())),
+        ),
+    };
+    let industry_disruption = match shared.encoded_industry_disruption_bytes() {
+        Ok(encoded) => SideDomainView::bound(
             baseline_status,
             shutdown_baseline.state_hash().to_owned(),
-            shared.encoded_industry_disruption.clone(),
+            encoded.to_vec(),
             shutdown_baseline.facilities().len(),
             baseline_reason,
         ),
+        Err(_) => SideDomainView::unavailable(
+            Some(shutdown_baseline.state_hash().to_owned()),
+            "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
+            Some(shutdown_baseline.facilities().len()),
+        ),
+    };
+    Ok(CompanyDomainViews {
+        company_lifecycle,
+        company_day,
+        industry_disruption,
         lifecycle_markets,
-    }
+    })
 }
 
 fn shutdown_baseline_is_stale(

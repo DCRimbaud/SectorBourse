@@ -744,7 +744,12 @@ fn collect_company_infos(
     let Some(shared) = committed.company_day.as_deref() else {
         return Ok(BTreeMap::new());
     };
-    let snapshot = shared.snapshot();
+    let snapshot = shared.snapshot().map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-COMPANY-DAY",
+            format!("session market company snapshot: {error}"),
+        )
+    })?;
     let mut result = BTreeMap::new();
     for state in snapshot.lifecycle().states() {
         let instrument_id = super::host_view::company_instrument_id(state.identity().company_id());

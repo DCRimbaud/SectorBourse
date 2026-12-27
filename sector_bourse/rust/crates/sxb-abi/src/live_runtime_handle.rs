@@ -591,10 +591,15 @@ impl LiveCommittedStateV1 {
                     format!("committed snapshot dividend runtime: {error}"),
                 )
             })?;
-        let company_day_snapshot = self
-            .company_day
-            .as_deref()
-            .map(SharedCompanyDayDomain::snapshot);
+        let company_day_snapshot = match self.company_day.as_deref() {
+            Some(shared) => Some(shared.snapshot().map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("committed snapshot company day: {error}"),
+                )
+            })?),
+            None => None,
+        };
         let company_day_json = company_day_snapshot
             .map(encode_company_day_snapshot)
             .transpose()
@@ -714,10 +719,10 @@ struct SharedDividendRuntime {
 /// 停产基线为空时继续沿用旧生命周期摘要；基线一旦存在则绑定完整公司日组合摘要。
 struct SharedCompanyDayDomain {
     domain: CompanyDayDomainV1,
-    snapshot: CompanyDaySnapshotV1,
-    encoded_lifecycle: Vec<u8>,
-    encoded_day: Vec<u8>,
-    encoded_industry_disruption: Vec<u8>,
+    snapshot: OnceLock<Result<CompanyDaySnapshotV1, String>>,
+    encoded_lifecycle: OnceLock<Result<Vec<u8>, String>>,
+    encoded_day: OnceLock<Result<Vec<u8>, String>>,
+    encoded_industry_disruption: OnceLock<Result<Vec<u8>, String>>,
     state_hash: String,
     lifecycle_state_hash: String,
     legacy_hash_compatible: bool,
@@ -732,9 +737,16 @@ struct SharedTerminationWorkflow {
 }
 
 impl SharedCompanyDayDomain {
-    /// 返回与当前不可变 company day owner 同步的已捕获快照，避免只读请求重复深拷贝。
-    fn snapshot(&self) -> &CompanyDaySnapshotV1 {
-        &self.snapshot
+    /// 按需捕获与当前不可变 company day owner 同步的快照，避免每日推进提前复制整份历史。
+    fn snapshot(&self) -> Result<&CompanyDaySnapshotV1, &str> {
+        match self.snapshot.get_or_init(|| {
+            self.domain
+                .capture_snapshot()
+                .map_err(|error| error.to_string())
+        }) {
+            Ok(value) => Ok(value),
+            Err(error) => Err(error),
+        }
     }
 
     fn committed_state_hash(&self) -> &str {
@@ -744,54 +756,60 @@ impl SharedCompanyDayDomain {
             &self.state_hash
         }
     }
+
+    fn encoded_lifecycle_bytes(&self) -> Result<&[u8], &str> {
+        match self.encoded_lifecycle.get_or_init(|| {
+            self.snapshot().map_err(str::to_owned).and_then(|snapshot| {
+                encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())
+                    .map_err(|error| error.to_string())
+            })
+        }) {
+            Ok(value) => Ok(value),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn encoded_day_bytes(&self) -> Result<&[u8], &str> {
+        match self.encoded_day.get_or_init(|| {
+            self.snapshot().map_err(str::to_owned).and_then(|snapshot| {
+                encode_company_day_snapshot_binary(snapshot).map_err(|error| error.to_string())
+            })
+        }) {
+            Ok(value) => Ok(value),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn encoded_industry_disruption_bytes(&self) -> Result<&[u8], &str> {
+        match self.encoded_industry_disruption.get_or_init(|| {
+            self.snapshot().map_err(str::to_owned).and_then(|snapshot| {
+                encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())
+                    .map_err(|error| error.to_string())
+            })
+        }) {
+            Ok(value) => Ok(value),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 fn share_company_day_domain(
     domain: CompanyDayDomainV1,
 ) -> Result<Arc<SharedCompanyDayDomain>, LiveFailure> {
-    let snapshot = domain.capture_snapshot().map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-DAY",
-            format!("company day snapshot: {error}"),
-        )
-    })?;
-    let state_hash = snapshot.state_hash().to_owned();
-    let lifecycle_state_hash = snapshot.lifecycle().state_hash().to_owned();
-    let encoded_day = encode_company_day_snapshot_binary(&snapshot).map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-DAY",
-            format!("company day encoding: {error}"),
-        )
-    })?;
-    let encoded_lifecycle = encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())
-        .map_err(|error| {
+    let (state_hash, lifecycle_state_hash) =
+        domain.committed_snapshot_hashes().map_err(|error| {
             LiveFailure::diagnostic(
-                "SXB-LIVE-COMPANY-LIFECYCLE",
-                format!("company lifecycle encoding: {error}"),
+                "SXB-LIVE-COMPANY-DAY",
+                format!("company day state hashes: {error}"),
             )
         })?;
-    let encoded_industry_disruption = encode_industry_disruption_ledger_binary(
-        snapshot.shutdown_baseline(),
-    )
-    .map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-LIVE-INDUSTRY-DISRUPTION",
-            format!("industry disruption encoding: {error}"),
-        )
-    })?;
-    if encoded_day.len() > 96 * 1024 * 1024 {
-        return Err(LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-DAY",
-            "company day snapshot exceeds 96 MiB",
-        ));
-    }
-    let legacy_hash_compatible = snapshot.shutdown_baseline().is_empty();
+    let legacy_hash_compatible = domain.shutdown_baseline().is_empty();
     Ok(Arc::new(SharedCompanyDayDomain {
         domain,
-        snapshot,
-        encoded_lifecycle,
-        encoded_day,
-        encoded_industry_disruption,
+        snapshot: OnceLock::new(),
+        encoded_lifecycle: OnceLock::new(),
+        encoded_day: OnceLock::new(),
+        encoded_industry_disruption: OnceLock::new(),
         state_hash,
         lifecycle_state_hash,
         legacy_hash_compatible,

@@ -266,12 +266,18 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                 build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
             let existing_bytes = validate_existing_document(&observation_path, &document)?;
             let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+            let company_day = match capture.company_day.as_deref() {
+                Some(shared) => Some(shared.snapshot().map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        format!("dataset company snapshot: {error}"),
+                    )
+                })?),
+                None => None,
+            };
             record_company_disruption_dataset(
                 &capture.market,
-                capture
-                    .company_day
-                    .as_deref()
-                    .map(super::SharedCompanyDayDomain::snapshot),
+                company_day,
                 &capture.observation,
                 &capture.common_root,
                 &capture.recorded_at,
@@ -498,12 +504,18 @@ fn execute_dataset_job(
     if observation_path.exists() {
         let existing_bytes = validate_existing_document(&observation_path, &document)?;
         let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+        let company_day = match capture.company_day.as_deref() {
+            Some(shared) => Some(shared.snapshot().map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("dataset company snapshot: {error}"),
+                )
+            })?),
+            None => None,
+        };
         record_company_disruption_dataset(
             &capture.market,
-            capture
-                .company_day
-                .as_deref()
-                .map(super::SharedCompanyDayDomain::snapshot),
+            company_day,
             &capture.observation,
             &capture.common_root,
             &capture.recorded_at,
@@ -537,12 +549,18 @@ fn execute_dataset_job(
         validate_existing_document(&observation_path, &document)?
     };
     let already_recorded = !created;
+    let company_day = match capture.company_day.as_deref() {
+        Some(shared) => Some(shared.snapshot().map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-COMPANY-DAY",
+                format!("dataset company snapshot: {error}"),
+            )
+        })?),
+        None => None,
+    };
     record_company_disruption_dataset(
         &capture.market,
-        capture
-            .company_day
-            .as_deref()
-            .map(super::SharedCompanyDayDomain::snapshot),
+        company_day,
         &capture.observation,
         &capture.common_root,
         &capture.recorded_at,
