@@ -21,6 +21,7 @@ import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
+import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
@@ -1115,6 +1116,29 @@ final class LiveRuntimeDomainCorporateV1 {
             ? Optional.<IndustryDisruptionLedgerSnapshotV1>empty()
             : Optional.of(typedIndustryDisruptionLedger(result.getIndustryDisruption()));
     return new CompanyDailyObservationContextV1(states, ledger);
+  }
+
+  /** 以生成 typed ABI161 按需读取公司历史新闻档案。 */
+  Optional<CompanyNewsArchiveSnapshotV1> readCompanyNewsArchiveTyped(long expectedSequence) {
+    owner.requireOwnerThread();
+    owner.requireOpen();
+    requireNonNegative(expectedSequence, "expectedSequence");
+    ObservationV1 before = owner.observation;
+    sxb.protocol.SxbOp161ReadCompanyNewsArchiveRequestV1T request =
+        new sxb.protocol.SxbOp161ReadCompanyNewsArchiveRequestV1T();
+    request.setExpectedGeneration(before.generation.value());
+    request.setExpectedSequence(expectedSequence);
+    sxb.protocol.ResponseEnvelopeV1T response =
+        owner.invokeTyped(
+            sxb.protocol.LiveOperation.READ_COMPANY_NEWS_ARCHIVE,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "company-news-archive:" + before.generation.value() + ":" + expectedSequence);
+    owner.requireTypedReadObservation(response, before, "company news archive");
+    if (response.getStatus() != sxb.protocol.LiveStatus.AVAILABLE) {
+      throw envelopeFailure("company news archive returned an unsupported status");
+    }
+    return typedCompanyNewsArchive(GeneratedLiveOperationBindingsV1.requireResultOp161(response));
   }
 
   private sxb.protocol.ResponseEnvelopeV1T invokeDividendTyped(

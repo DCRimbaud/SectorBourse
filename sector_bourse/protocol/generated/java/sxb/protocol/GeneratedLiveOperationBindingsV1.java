@@ -1468,6 +1468,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union160.setValue(body);
         envelope.setHighBody(union160);
         break;
+      case LiveOperation.READ_COMPANY_NEWS_ARCHIVE:
+        if (!(body instanceof SxbOp161ReadCompanyNewsArchiveRequestV1T)) {
+          throw new IllegalArgumentException("operation 161 requires SxbOp161ReadCompanyNewsArchiveRequestV1T");
+        }
+        OperationRequestHighUnion union161 = new OperationRequestHighUnion();
+        union161.setType(OperationRequestHigh.SxbOp161ReadCompanyNewsArchiveRequestV1);
+        union161.setValue(body);
+        envelope.setHighBody(union161);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2937,6 +2946,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion160.setType(OperationResultHigh.SxbOp160ReadMarketDayOpenCarryResultV1);
         resultUnion160.setValue(body);
         envelope.setHighResult(resultUnion160);
+        break;
+      case LiveOperation.READ_COMPANY_NEWS_ARCHIVE:
+        if (!(body instanceof SxbOp161ReadCompanyNewsArchiveResultV1T)) {
+          throw new IllegalArgumentException("operation 161 requires SxbOp161ReadCompanyNewsArchiveResultV1T");
+        }
+        OperationResultHighUnion resultUnion161 = new OperationResultHighUnion();
+        resultUnion161.setType(OperationResultHigh.SxbOp161ReadCompanyNewsArchiveResultV1);
+        resultUnion161.setValue(body);
+        envelope.setHighResult(resultUnion161);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -6000,6 +6018,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp160ReadMarketDayOpenCarryResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 160", failure);
+    }
+  }
+
+  /** 校验并返回 ABI161 的生成 typed result。 */
+  public static SxbOp161ReadCompanyNewsArchiveResultV1T requireResultOp161(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.READ_COMPANY_NEWS_ARCHIVE) {
+      throw new IllegalArgumentException("response operation mismatch for 161");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 161");
+    }
+    try {
+      return result.asSxbOp161ReadCompanyNewsArchiveResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 161", failure);
     }
   }
 

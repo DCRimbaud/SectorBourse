@@ -1450,6 +1450,11 @@ public final class LiveRuntimeDomainAdapterV1
     return corporateDomain.readCompanyDailyObservationContextTyped(expectedSequence);
   }
 
+  /** 以生成 typed ABI161 按需读取公司历史新闻档案。 */
+  public Optional<CompanyNewsArchiveSnapshotV1> readCompanyNewsArchiveTyped(long expectedSequence) {
+    return corporateDomain.readCompanyNewsArchiveTyped(expectedSequence);
+  }
+
   /**
    * 对当前账户和标的执行一次全量 NPC 现金终止结算。
    *

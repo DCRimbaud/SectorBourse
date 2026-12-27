@@ -467,6 +467,7 @@ OP_NAMES.update(
         158: "RECORD_MARKET_DATASET",
         159: "READ_COMPANY_OBSERVATION_CONTEXT",
         160: "READ_MARKET_DAY_OPEN_CARRY",
+        161: "READ_COMPANY_NEWS_ARCHIVE",
     }
 )
 
@@ -704,6 +705,10 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     160: (
         record_descriptor("live_runtime_host_snapshot.rs", "ReadMarketDayOpenCarryRequest"),
         record_descriptor("live_runtime_host_snapshot.rs", "ReadMarketDayOpenCarryResult"),
+    ),
+    161: (
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyNewsArchiveRequest"),
+        record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyNewsArchiveResult"),
     ),
 }
 
