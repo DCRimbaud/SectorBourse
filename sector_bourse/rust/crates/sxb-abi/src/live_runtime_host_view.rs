@@ -463,6 +463,87 @@ pub(super) struct CompanyDomainViews {
     pub(super) lifecycle_markets: Vec<LifecycleMarketRequest>,
 }
 
+/// 公司侧域在单个已提交观察点的只读可用性状态，不携带或编码历史快照正文。
+pub(super) struct CompanyDomainStatuses {
+    pub(super) company_lifecycle: &'static str,
+    pub(super) company_day: &'static str,
+    pub(super) industry_disruption: &'static str,
+    pub(super) lifecycle_markets: Vec<LifecycleMarketRequest>,
+}
+
+pub(super) fn company_domain_statuses(
+    entry: &HandleEntry,
+    market: sxb_application::LiveMarketViewV1<'_>,
+    observation: &Observation,
+) -> CompanyDomainStatuses {
+    let Some(shared) = entry.committed.company_day.as_deref() else {
+        return CompanyDomainStatuses {
+            company_lifecycle: "UNBOUND",
+            company_day: "UNBOUND",
+            industry_disruption: "UNBOUND",
+            lifecycle_markets: Vec::new(),
+        };
+    };
+    let lifecycle = shared.domain.lifecycle();
+    let shutdown_baseline = shared.domain.shutdown_baseline();
+    let required_company_day = if market.clock().is_closed() {
+        observation.day_id
+    } else {
+        observation.day_id.saturating_sub(1)
+    };
+    let lifecycle_status = if lifecycle.has_no_history() {
+        "EMPTY"
+    } else if company_lifecycle_engine_is_stale(lifecycle, required_company_day) {
+        "STALE"
+    } else {
+        "AVAILABLE"
+    };
+    let company_day_status = if lifecycle.has_no_history() && shutdown_baseline.is_empty() {
+        "EMPTY"
+    } else if company_lifecycle_engine_is_stale(lifecycle, required_company_day)
+        || shutdown_baseline_is_stale(shutdown_baseline, required_company_day)
+    {
+        "STALE"
+    } else {
+        "AVAILABLE"
+    };
+    let baseline_status = if shutdown_baseline.is_empty() {
+        "EMPTY"
+    } else if shutdown_baseline_is_stale(shutdown_baseline, required_company_day) {
+        "STALE"
+    } else {
+        "AVAILABLE"
+    };
+    let mut lifecycle_markets = Vec::new();
+    for state in lifecycle.state_values() {
+        let instrument_id = company_instrument_id(state.identity().company_id());
+        if !market.contains_instrument(&instrument_id) {
+            continue;
+        }
+        let instrument_lifecycle = state.instrument_lifecycle();
+        lifecycle_markets.push(LifecycleMarketRequest {
+            instrument_id,
+            market_status: instrument_lifecycle_name(instrument_lifecycle).to_owned(),
+            market_availability: if state.listed()
+                && instrument_lifecycle == InstrumentLifecycle::Active
+            {
+                "TRADABLE".to_owned()
+            } else {
+                "HALTED".to_owned()
+            },
+            company_present: true,
+            company_lifecycle: Some(instrument_lifecycle_name(instrument_lifecycle).to_owned()),
+            company_listed: Some(state.listed()),
+        });
+    }
+    CompanyDomainStatuses {
+        company_lifecycle: lifecycle_status,
+        company_day: company_day_status,
+        industry_disruption: baseline_status,
+        lifecycle_markets,
+    }
+}
+
 pub(super) fn company_domain_views(
     entry: &HandleEntry,
     market: sxb_application::LiveMarketViewV1<'_>,
@@ -615,6 +696,25 @@ fn company_lifecycle_is_stale(
     let mut saw_observation = false;
     let mut latest = i64::MIN;
     for state in snapshot.states() {
+        let last = state.last_valid_observation_game_day();
+        if last >= 0 {
+            saw_observation = true;
+            latest = latest.max(last);
+        }
+    }
+    saw_observation && latest < required_day
+}
+
+fn company_lifecycle_engine_is_stale(
+    lifecycle: &sxb_corporate::CompanyLifecycleEngineV1,
+    required_day: u64,
+) -> bool {
+    let Ok(required_day) = i64::try_from(required_day) else {
+        return true;
+    };
+    let mut saw_observation = false;
+    let mut latest = i64::MIN;
+    for state in lifecycle.state_values() {
         let last = state.last_valid_observation_game_day();
         if last >= 0 {
             saw_observation = true;

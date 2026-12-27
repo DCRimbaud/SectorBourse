@@ -971,6 +971,22 @@ impl LiveMarketStateV1 {
         self.refresh_hash()
     }
 
+    /// 在批量事务内记录当前刻度报价但延后完整官方收盘哈希。
+    pub(crate) fn observe_official_close_current_deferred(
+        &mut self,
+    ) -> Result<(), LiveRuntimeError> {
+        self.official_close_history
+            .observe_committed_quotes_deferred(
+                self.clock
+                    .lanes()
+                    .markets()
+                    .values()
+                    .map(|state| state.snapshot()),
+            )
+            .map_err(official_close_failure)?;
+        Ok(())
+    }
+
     /// 认证指定完整交易日的官方收盘。
     pub fn certify_official_close_day(&mut self, day_id: u64) -> Result<usize, LiveRuntimeError> {
         let certified = self
@@ -979,6 +995,24 @@ impl LiveMarketStateV1 {
             .map_err(official_close_failure)?;
         self.refresh_hash()?;
         Ok(certified)
+    }
+
+    /// 在批量事务内认证指定完整交易日但延后历史与市场哈希。
+    pub(crate) fn certify_official_close_day_deferred(
+        &mut self,
+        day_id: u64,
+    ) -> Result<usize, LiveRuntimeError> {
+        self.official_close_history
+            .certify_day_deferred(day_id, self.clock.ticks_per_day())
+            .map_err(official_close_failure)
+    }
+
+    /// 在已提交候选的最终边界统一刷新官方收盘历史哈希与市场状态哈希。
+    pub(crate) fn refresh_official_close_hash(&mut self) -> Result<(), LiveRuntimeError> {
+        self.official_close_history
+            .refresh_hash()
+            .map_err(official_close_failure)?;
+        self.refresh_hash_without_recording()
     }
 
     /// 按唯一策略投影一笔已决定成交的影响。

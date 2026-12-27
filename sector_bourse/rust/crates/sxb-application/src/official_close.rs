@@ -596,6 +596,18 @@ impl OfficialCloseHistoryV1 {
         &mut self,
         quotes: impl IntoIterator<Item = &'a LiquiditySnapshot>,
     ) -> Result<usize, OfficialCloseErrorV1> {
+        let inserted = self.observe_committed_quotes_deferred(quotes)?;
+        if inserted > 0 {
+            self.refresh_hash()?;
+        }
+        Ok(inserted)
+    }
+
+    /// 在同一事务内只追加当前报价并延后历史哈希，由调用方在最终提交边界统一刷新。
+    pub(crate) fn observe_committed_quotes_deferred<'a>(
+        &mut self,
+        quotes: impl IntoIterator<Item = &'a LiquiditySnapshot>,
+    ) -> Result<usize, OfficialCloseErrorV1> {
         let mut pending = BTreeMap::<(String, u64, u64), OfficialCloseTickV1>::new();
         for quote in quotes {
             let instrument_id =
@@ -645,14 +657,22 @@ impl OfficialCloseHistoryV1 {
                 .or_default()
                 .insert(tick.tick(), tick);
         }
-        if inserted > 0 {
-            self.refresh_hash()?;
-        }
         Ok(inserted)
     }
 
     /// 对指定游戏日封存所有完整标的；不完整标的不会产生认证记录。
     pub fn certify_day(
+        &mut self,
+        game_day: u64,
+        ticks_per_day: u32,
+    ) -> Result<usize, OfficialCloseErrorV1> {
+        let certified = self.certify_day_deferred(game_day, ticks_per_day)?;
+        self.refresh_hash()?;
+        Ok(certified)
+    }
+
+    /// 在同一事务内认证指定日并延后历史哈希，由调用方在最终提交边界统一刷新。
+    pub(crate) fn certify_day_deferred(
         &mut self,
         game_day: u64,
         ticks_per_day: u32,
@@ -704,7 +724,6 @@ impl OfficialCloseHistoryV1 {
             certified = certified.saturating_add(1);
         }
         observations.retain(|_, days| !days.is_empty());
-        self.refresh_hash()?;
         Ok(certified)
     }
 
@@ -1063,7 +1082,8 @@ impl OfficialCloseHistoryV1 {
         decode_history_document(document)
     }
 
-    fn refresh_hash(&mut self) -> Result<(), OfficialCloseErrorV1> {
+    /// 重算完整官方收盘历史的规范哈希。
+    pub(crate) fn refresh_hash(&mut self) -> Result<(), OfficialCloseErrorV1> {
         self.state_hash = compute_state_hash_streaming(&self.observations, &self.snapshots)?;
         Ok(())
     }

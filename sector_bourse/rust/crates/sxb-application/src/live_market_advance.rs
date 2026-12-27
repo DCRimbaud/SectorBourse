@@ -463,7 +463,7 @@ fn advance_live_market_session_from_source(
                     &mut expired_order_ids,
                 )?;
             }
-            market_candidate.observe_official_close_current()?;
+            market_candidate.observe_official_close_current_deferred()?;
             let advance = market_candidate.advance_next_tick()?;
             if advance.status() != MarketClockAdvanceStatusV1::Advanced {
                 return Err(failure(
@@ -507,11 +507,11 @@ fn advance_live_market_session_from_source(
                     "day close did not reach the closed market cursor",
                 ));
             }
-            market_candidate.observe_official_close_current()?;
+            market_candidate.observe_official_close_current_deferred()?;
             expired_order_ids.extend(runtime_candidate.execute_day_end(market_candidate.view())?);
             expired_order_ids.sort();
             expired_order_ids.dedup();
-            market_candidate.certify_official_close_day(day_id)?;
+            market_candidate.certify_official_close_day_deferred(day_id)?;
             if let Some(observation) = company_observations.get(&day_id) {
                 company_days.push(apply_company_day_observation(
                     &mut side_candidate,
@@ -537,6 +537,7 @@ fn advance_live_market_session_from_source(
             });
         }
     }
+    market_candidate.refresh_official_close_hash()?;
     if !open_source.is_empty() {
         return Err(failure(
             LiveRuntimeErrorCode::InvalidCommand,
