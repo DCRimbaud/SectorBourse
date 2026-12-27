@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.observation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,11 +33,57 @@ import org.sectorbourse.contracts.market.RatePpm;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
+import sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyCompanyMarketObservationViewV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyRequestV1KindV1;
+import sxb.protocol.SxbEnumCoreCompanyMarketOwnershipV1;
 import sxb.protocol.SxbOp138AssembleEconomyObservationRequestV1T;
 import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 class StarsectorCompanyDayObservationProjectionV1Test {
+  @Test
+  void mapsPlayerOwnedMarketWithoutOwnerFactionIdIntoLifecycleBatch() {
+    SxbEconomyObservationAssemblyCompanyMarketObservationViewV1T row =
+        new SxbEconomyObservationAssemblyCompanyMarketObservationViewV1T();
+    row.setMarketId("market-a");
+    row.setMarketInstanceId("instance-a");
+    row.setMarketFingerprintHash(repeat('a', 64));
+    row.setOwnerFactionId(null);
+    row.setOwnership("PLAYER");
+    row.setVisibility("VISIBLE");
+    row.setNormalizedSector("heavy_industry");
+    row.setSectorClassified(true);
+    row.setCoveragePpm(1_000_000L);
+    row.setEconomicFlowProxy(100L);
+    row.setAssetProxy(100L);
+    row.setReadable(true);
+    row.setActiveEconomy(true);
+    row.setMarketGeneration(1L);
+    row.setReplacementEvidence(false);
+    SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T batch =
+        new SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T();
+    batch.setScanId("scan-1");
+    batch.setIdempotencyKey("idem-1");
+    batch.setCaptureSequence(1L);
+    batch.setGameDay(12L);
+    batch.setScanStatus("COMPLETE");
+    batch.setAdapterEnabled(true);
+    batch.setBaselineReady(true);
+    batch.setEnvironmentGeneration(1L);
+    batch.setSourceObservationHash(repeat('b', 64));
+    batch.setObservations(new SxbEconomyObservationAssemblyCompanyMarketObservationViewV1T[] {row});
+    batch.setDeletionEvidenceMarketIds(new String[0]);
+
+    SxbCompanyLifecycleCompanyObservationBatchRequestV1T result =
+        StarsectorEconomyTypedWireV1.toLifecycleBatch(batch);
+
+    assertEquals(1, result.getObservations().length);
+    assertNull(result.getObservations()[0].getOwnerFactionId());
+    assertEquals(
+        SxbEnumCoreCompanyMarketOwnershipV1.Player, result.getObservations()[0].getOwnership());
+  }
+
   @Test
   void encodesRawObservationCoverageIntoGeneratedTypedRequest() {
     AtomicReference<SxbOp138AssembleEconomyObservationRequestV1T> captured =

@@ -113,7 +113,17 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
     long observedCampaignDay =
         clock == null ? lastObservedCampaignDay : StarsectorCampaignTime.gameDay(clock);
     Optional<RustTradingAuthorityV1> optional = authorityProvider.get();
-    int ticksPerDay = optional.isPresent() ? optional.get().ticksPerDay() : 1;
+    int ticksPerDay;
+    if (optional.isPresent()) {
+      try {
+        ticksPerDay = optional.get().ticksPerDay();
+      } catch (RuntimeException | LinkageError failure) {
+        logClockFailure(failure);
+        return;
+      }
+    } else {
+      ticksPerDay = 1;
+    }
     int observedCampaignTick =
         clock == null
             ? lastObservedCampaignTick
@@ -132,12 +142,16 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       pollRustAuthority(optional, clock, observedCampaignDay, observedCampaignTick);
       failureLogged = false;
     } catch (RuntimeException | LinkageError failure) {
-      SectorBourseDiagnosticLog.developerWithReason(
-          LOG, "SXB-DEV-CLOCK-FAIL", "poll Rust market clock", failure);
-      if (!failureLogged) {
-        LOG.warn("[SXB][CLOCK] Rust market clock advancement failed closed.", failure);
-        failureLogged = true;
-      }
+      logClockFailure(failure);
+    }
+  }
+
+  private void logClockFailure(Throwable failure) {
+    SectorBourseDiagnosticLog.developerWithReason(
+        LOG, "SXB-DEV-CLOCK-FAIL", "poll Rust market clock", failure);
+    if (!failureLogged) {
+      LOG.warn("[SXB][CLOCK] Rust market clock advancement failed closed.", failure);
+      failureLogged = true;
     }
   }
 
@@ -155,6 +169,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
     if (before.dayId() > campaignDay) {
       return;
     }
+    long startedNanos = System.nanoTime();
     boolean advanced;
     if (before.dayId() < campaignDay) {
       advanced =
@@ -176,6 +191,30 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
             || (after.dayId() == campaignDay && after.tick() < campaignTick);
     if (advanced) {
       afterAdvance.run();
+    }
+    long elapsedUs = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
+    if (after.dayId() != before.dayId() || elapsedUs >= 20_000L) {
+      SectorBourseDiagnosticLog.developer(
+          LOG,
+          "SXB-DEV-DAY-SLOW",
+          "ctx=clock beforeDay="
+              + before.dayId()
+              + " beforeTick="
+              + before.tick()
+              + " afterDay="
+              + after.dayId()
+              + " afterTick="
+              + after.tick()
+              + " campaignDay="
+              + campaignDay
+              + " campaignTick="
+              + campaignTick
+              + " elapsedUs="
+              + elapsedUs
+              + " advanced="
+              + advanced
+              + " catchUpPending="
+              + catchUpPending);
     }
   }
 

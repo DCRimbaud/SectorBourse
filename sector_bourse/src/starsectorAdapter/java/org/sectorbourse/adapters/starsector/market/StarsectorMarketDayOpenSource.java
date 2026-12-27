@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
@@ -173,7 +174,10 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       List<String> instrumentIds,
       Map<String, MarketDayOpenCarryV1> currentMarkets,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
+    long startedNanos = System.nanoTime();
     DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
+    long collectUs = elapsedUs(startedNanos);
+    long participantsStartedNanos = System.nanoTime();
     List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
         new ArrayList<SxbMarketAdvanceRawDayOpenLaneDtoV1T>();
     Map<String, ParticipantMarketContextV1> contexts =
@@ -198,6 +202,18 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       contexts.put(instrumentId, participant.context());
       lanes.add(encodeObservedRawLane(selection, participant));
     }
+    long participantsUs = elapsedUs(participantsStartedNanos);
+    logDayTiming(
+        "ctx=day-open day="
+            + targetDay
+            + " totalUs="
+            + elapsedUs(startedNanos)
+            + " collectUs="
+            + collectUs
+            + " participantsUs="
+            + participantsUs
+            + " lanes="
+            + lanes.size());
     SxbMarketAdvanceRawDayOpenObservationDtoV1T observation =
         new SxbMarketAdvanceRawDayOpenObservationDtoV1T();
     observation.setDayId(targetDay);
@@ -209,14 +225,20 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       long targetDay,
       List<String> currentInstrumentIds,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
+    long startedNanos = System.nanoTime();
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);
+    long economyStartedNanos = System.nanoTime();
     GameEconomySnapshot economy = economyObserver.observeForMarketDay(sector);
+    long economyUs = elapsedUs(economyStartedNanos);
     CompanyCatalogV1 activeCatalog = catalogMode ? companyCatalog : CompanyCatalogV1.empty();
+    long projectionStartedNanos = System.nanoTime();
     EconomyCompanyProjectionBatchV1 projections =
         projectionPort.project(
             economy.classification(), projectionPolicy, activeCatalog, targetDay);
+    long projectionUs = elapsedUs(projectionStartedNanos);
+    long planStartedNanos = System.nanoTime();
     Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections =
         new LinkedHashMap<String, NpcEquityBootstrapPlanV1.SelectionV1>();
     if (initialSelections != null) {
@@ -237,11 +259,39 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         selections.put(selection.instrumentId(), selection);
       }
     }
+    long planUs = elapsedUs(planStartedNanos);
+    long signalsStartedNanos = System.nanoTime();
     Map<String, PublicMarketSignalBatchV1> signalBatches =
         Objects.requireNonNull(
             publicSignalAdapter.observe(sector, economy, projections, targetDay),
             "publicSignalBatches");
+    long signalsUs = elapsedUs(signalsStartedNanos);
+    logDayTiming(
+        "ctx=day-inputs day="
+            + targetDay
+            + " totalUs="
+            + elapsedUs(startedNanos)
+            + " economyUs="
+            + economyUs
+            + " projectionUs="
+            + projectionUs
+            + " planUs="
+            + planUs
+            + " signalsUs="
+            + signalsUs
+            + " markets="
+            + economy.visibleMarketCount()
+            + " selections="
+            + selections.size());
     return new DayInputs(selections, signalBatches);
+  }
+
+  private static long elapsedUs(long startedNanos) {
+    return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
+  }
+
+  private static void logDayTiming(String context) {
+    SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-DAY-SLOW", context);
   }
 
   private static SxbMarketAdvanceRawDayOpenLaneDtoV1T encodeObservedRawLane(
