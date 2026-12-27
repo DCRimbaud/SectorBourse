@@ -15,6 +15,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的公司研究左栏入口。 */
@@ -118,6 +119,9 @@ final class PreviewCompanyRailV1 {
               status,
               tone(status),
               name.equals(selectedName),
+              PlayerFactionColorPresetV1.values()[
+                  index % PlayerFactionColorPresetV1.values().length]
+                  .argb(),
               PreviewCompanyRailV1::noOp));
     }
     CompanyRailContentV1.PagerV1 pager =

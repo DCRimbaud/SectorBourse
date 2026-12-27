@@ -208,8 +208,9 @@ public final class TradingFormViewV1 extends UiContainer {
               UiStyle.of().fillWidth(true),
               text.text(),
               textStyle(text.role(), text.alignment()),
-              text.tone().argb(),
-              1f);
+              text.colorArgb() != 0 ? text.colorArgb() : text.tone().argb(),
+              1f,
+              text.highlights());
       if (!text.id().isEmpty()) {
         if (createdActions.containsKey(text.id())
             || createdTextFields.containsKey(text.id())
@@ -285,7 +286,7 @@ public final class TradingFormViewV1 extends UiContainer {
             cellStyle,
             cell.text(),
             textStyle(cell.role(), cell.alignment()),
-            cell.tone().argb(),
+            cell.colorArgb() != 0 ? cell.colorArgb() : cell.tone().argb(),
             1f);
       case BUTTON:
         TradingFormContentV1.ActionV1 action = cell.action();

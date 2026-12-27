@@ -663,13 +663,11 @@ public final class MarketRailViewV1 extends UiContainer {
       int tone = row.tone().argb();
       UiRect nameRect = nameBounds.get(row.id());
       if (nameRect != null) {
-        drawText(
-            context,
-            row.name(),
-            nameRect,
-            NAME_FONT,
-            row.selected() ? colors.focus() : colors.text(),
-            UiTextAlignment.LEFT);
+        int nameColor =
+            row.nameColorArgb() != 0
+                ? row.nameColorArgb()
+                : row.selected() ? colors.focus() : colors.text();
+        drawText(context, row.name(), nameRect, NAME_FONT, nameColor, UiTextAlignment.LEFT);
       }
       UiRect priceRect = priceBounds.get(row.id());
       if (priceRect != null && !row.priceText().isEmpty()) {
@@ -904,7 +902,8 @@ public final class MarketRailViewV1 extends UiContainer {
       MarketRailContentV1.RowV1 right = next.rows().get(index);
       if (!left.id().equals(right.id())
           || left.selected() != right.selected()
-          || left.watched() != right.watched()) {
+          || left.watched() != right.watched()
+          || left.nameColorArgb() != right.nameColorArgb()) {
         return false;
       }
     }

@@ -7,6 +7,8 @@ package org.sectorbourse.adapters.starsector.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
 class LunaSettingsBridgeLocaleTest {
@@ -20,6 +22,10 @@ class LunaSettingsBridgeLocaleTest {
         LunaSettingsBridge.canonicalTextValue("sxb_directionColorConvention", "Chinese"));
     assertEquals("instrument", LunaSettingsBridge.canonicalTextValue("sxb_initialWorkspace", "行情"));
     assertEquals("GTC", LunaSettingsBridge.canonicalTextValue("sxb_defaultTimeInForce", "撤单前有效"));
+    assertEquals(
+        "amber", LunaSettingsBridge.canonicalTextValue("sxb_playerFactionColorPreset", "琥珀色"));
+    assertEquals(
+        "purple", LunaSettingsBridge.canonicalTextValue("sxb_playerFactionColorPreset", "Purple"));
   }
 
   @Test
@@ -33,5 +39,22 @@ class LunaSettingsBridgeLocaleTest {
     assertEquals("简体中文", LunaSettingsBridge.canonicalTextValue("sxb_language", "简体中文"));
     assertEquals(
         "future-value", LunaSettingsBridge.canonicalTextValue("sxb_unknown", "future-value"));
+  }
+
+  @Test
+  void bridgeOverlayWritesPlayerFactionColorPreset() throws Exception {
+    JSONObject base =
+        new JSONObject("{display:{playerFactionColorPreset:'purple',reduceMotion:false}}");
+    JSONObject merged =
+        LunaSettingsBridge.overlay(
+            base,
+            (key, type) ->
+                "sxb_playerFactionColorPreset".equals(key)
+                        && type == LunaSettingsBridge.ValueType.TEXT
+                    ? Optional.of("green")
+                    : Optional.empty());
+
+    assertEquals("green", merged.getJSONObject("display").getString("playerFactionColorPreset"));
+    assertEquals(false, merged.getJSONObject("display").getBoolean("reduceMotion"));
   }
 }

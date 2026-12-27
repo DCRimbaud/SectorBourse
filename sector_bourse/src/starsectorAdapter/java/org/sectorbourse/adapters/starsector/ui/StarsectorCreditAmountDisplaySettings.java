@@ -15,6 +15,7 @@ import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
@@ -60,6 +61,9 @@ public final class StarsectorCreditAmountDisplaySettings {
 
   /** 涨跌配色约定键。 */
   public static final String DIRECTION_COLOR_CONVENTION_KEY = "directionColorConvention";
+
+  /** 玩家势力公司名预设色键。 */
+  public static final String PLAYER_FACTION_COLOR_PRESET_KEY = "playerFactionColorPreset";
 
   /** UI 运行日志开关。 */
   public static final String UI_LOGGING_ENABLED_KEY = "uiLoggingEnabled";
@@ -147,8 +151,8 @@ public final class StarsectorCreditAmountDisplaySettings {
     }
   }
 
-  private static SxbTerminalDisplaySettingsInputV1T toTyped(JSONObject source)
-      throws JSONException {
+  /** 把合并显示 JSON 映射为 ABI84 typed 输入；供生产解析与离线桥接测试共用。 */
+  static SxbTerminalDisplaySettingsInputV1T toTyped(JSONObject source) throws JSONException {
     SxbTerminalDisplaySettingsInputV1T target = new SxbTerminalDisplaySettingsInputV1T();
     copyBoolean(
         source,
@@ -158,6 +162,10 @@ public final class StarsectorCreditAmountDisplaySettings {
     if (source.has(DIRECTION_COLOR_CONVENTION_KEY)
         && !source.isNull(DIRECTION_COLOR_CONVENTION_KEY)) {
       target.setDirectionColorConvention(requireString(source, DIRECTION_COLOR_CONVENTION_KEY));
+    }
+    if (source.has(PLAYER_FACTION_COLOR_PRESET_KEY)
+        && !source.isNull(PLAYER_FACTION_COLOR_PRESET_KEY)) {
+      target.setPlayerFactionColorPreset(requireString(source, PLAYER_FACTION_COLOR_PRESET_KEY));
     }
     copyLong(
         source,
@@ -286,6 +294,11 @@ public final class StarsectorCreditAmountDisplaySettings {
   /** 读取玩家涨跌配色约定；非法值回退到美股式绿涨红跌。 */
   public static PriceDirectionColorConvention loadDirectionColorConvention() {
     return load().directionColorConvention();
+  }
+
+  /** 读取玩家势力公司名预设色；缺失或非法时回退默认紫色。 */
+  public static PlayerFactionColorPresetV1 loadPlayerFactionColorPreset() {
+    return load().playerFactionColorPreset();
   }
 
   /** 读取只读经济预览的市场行数；缺失或越界时回退默认值。 */

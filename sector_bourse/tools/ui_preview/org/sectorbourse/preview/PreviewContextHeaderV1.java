@@ -12,6 +12,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的共享顶部上下文信息条入口。 */
@@ -63,6 +65,9 @@ final class PreviewContextHeaderV1 {
     return ContextHeaderContentV1.builder()
         .leading(
             PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE, ContextHeaderContentV1.ToneV1.ACCENT)
+        .leadingHighlights(
+            new UiTextHighlightV1(
+                PreviewCatalogSampleV1.DEFAULT_COMPANY, PlayerFactionColorPresetV1.PURPLE.argb()))
         .trailing(
             PreviewCatalogSampleV1.DEFAULT_PRICE,
             PreviewCatalogSampleV1.DEFAULT_DAY_DELTA
@@ -91,6 +96,9 @@ final class PreviewContextHeaderV1 {
         .trailing("82 家上市公司", "51 上涨 / 27 下跌 / 4 平盘   待历史 0", ContextHeaderContentV1.ToneV1.INFO)
         .detail("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%", ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%", ContextHeaderContentV1.ToneV1.INFO)
+        .detailRightHighlights(
+            new UiTextHighlightV1("晶格材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
+            new UiTextHighlightV1("天工集团", PlayerFactionColorPresetV1.BLUE.argb()))
         .build();
   }
 
@@ -131,7 +139,13 @@ final class PreviewContextHeaderV1 {
                     + (candidate
                         ? PreviewCatalogSampleV1.CANDIDATE_COMPANY
                         : PreviewCatalogSampleV1.DEFAULT_COMPANY),
-                ContextHeaderContentV1.ToneV1.ACCENT);
+                ContextHeaderContentV1.ToneV1.ACCENT)
+            .leadingHighlights(
+                new UiTextHighlightV1(
+                    candidate
+                        ? PreviewCatalogSampleV1.CANDIDATE_COMPANY
+                        : PreviewCatalogSampleV1.DEFAULT_COMPANY,
+                    PlayerFactionColorPresetV1.PURPLE.argb()));
     if (candidate) {
       return builder
           .trailing(

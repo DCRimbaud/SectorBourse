@@ -9,7 +9,7 @@ use sxb_application::{
     parse_merged_settings_json, MergedCommodityContractSettingsV1, MergedCompanyNamesSettingsV1,
     MergedCompanySettingsV1, MergedMarketSettingsV1, MergedOrderSettingsV1,
     MergedPlayerSettingsSnapshotV1, MergedProductIndexSettingsV1, MergedProductsSettingsV1,
-    MergedTerminalTradingSettingsV1,
+    MergedTerminalDisplaySettingsV1, MergedTerminalTradingSettingsV1,
 };
 use sxb_protocol::generated::sxb::protocol as wire;
 
@@ -94,6 +94,7 @@ fn encode_settings(
     settings: MergedPlayerSettingsSnapshotV1,
 ) -> wire::SxbMergedPlayerSettingsInputV1T {
     let mut output = wire::SxbMergedPlayerSettingsInputV1T::default();
+    output.display = Some(Box::new(encode_display(settings.display)));
     output.market = Some(Box::new(encode_market(settings.market)));
     output.company = Some(Box::new(encode_company(settings.company)));
     output.orders = Some(Box::new(encode_orders(settings.orders)));
@@ -102,6 +103,42 @@ fn encode_settings(
     output.contracts = Some(Box::new(encode_contracts(settings.contracts)));
     output.company_names = Some(Box::new(encode_company_names(settings.company_names)));
     output.products = Some(Box::new(encode_products(settings.products)));
+    output
+}
+
+fn encode_display(
+    value: MergedTerminalDisplaySettingsV1,
+) -> wire::SxbTerminalDisplaySettingsInputV1T {
+    let mut output = wire::SxbTerminalDisplaySettingsInputV1T::default();
+    output.has_abbreviate_large_credit_amounts = value.abbreviate_large_credit_amounts.is_some();
+    output.abbreviate_large_credit_amounts = value.abbreviate_large_credit_amounts.unwrap_or(false);
+    output.direction_color_convention = value.direction_color_convention;
+    output.has_visible_order_limit = value.visible_order_limit.is_some();
+    output.visible_order_limit = value.visible_order_limit.unwrap_or(0);
+    output.has_visible_fill_limit = value.visible_fill_limit.is_some();
+    output.visible_fill_limit = value.visible_fill_limit.unwrap_or(0);
+    output.has_visible_market_limit = value.visible_market_limit.is_some();
+    output.visible_market_limit = value.visible_market_limit.unwrap_or(0);
+    output.has_visible_industry_limit = value.visible_industry_limit.is_some();
+    output.visible_industry_limit = value.visible_industry_limit.unwrap_or(0);
+    output.has_industry_names_per_market_limit = value.industry_names_per_market_limit.is_some();
+    output.industry_names_per_market_limit = value.industry_names_per_market_limit.unwrap_or(0);
+    output.has_show_economy_preview = value.show_economy_preview.is_some();
+    output.show_economy_preview = value.show_economy_preview.unwrap_or(false);
+    output.has_show_participant_attribution = value.show_participant_attribution.is_some();
+    output.show_participant_attribution = value.show_participant_attribution.unwrap_or(false);
+    output.has_show_diagnostics_workspace = value.show_diagnostics_workspace.is_some();
+    output.show_diagnostics_workspace = value.show_diagnostics_workspace.unwrap_or(false);
+    output.initial_workspace = value.initial_workspace;
+    output.has_ui_logging_enabled = value.ui_logging_enabled.is_some();
+    output.ui_logging_enabled = value.ui_logging_enabled.unwrap_or(false);
+    output.has_ui_logging_detailed = value.ui_logging_detailed.is_some();
+    output.ui_logging_detailed = value.ui_logging_detailed.unwrap_or(false);
+    output.has_developer_mode = value.developer_mode.is_some();
+    output.developer_mode = value.developer_mode.unwrap_or(false);
+    output.has_reduce_motion = value.reduce_motion.is_some();
+    output.reduce_motion = value.reduce_motion.unwrap_or(false);
+    output.player_faction_color_preset = value.player_faction_color_preset;
     output
 }
 
@@ -254,7 +291,7 @@ mod tests {
     fn maps_typed_settings_and_wallet_flag() {
         let mut request = sxb_protocol::generated::sxb::protocol::SxbOp157NormalizeMergedSettingsJsonRequestV1T::default();
         request.merged_settings_json = Some(
-            r#"{"wallet":{"extendCreditLimitTo64Bit":true},"market":{"ticksPerDay":4},"company":{"bootstrapSharesOutstandingBillions":0.25}}"#.to_owned(),
+            r#"{"wallet":{"extendCreditLimitTo64Bit":true},"display":{"abbreviateLargeCreditAmounts":true,"playerFactionColorPreset":"green"},"market":{"ticksPerDay":4},"company":{"bootstrapSharesOutstandingBillions":0.25}}"#.to_owned(),
         );
         let Ok(success) = op_157_normalize_merged_settings_json_wire_typed(0, &request) else {
             panic!("wire response");
@@ -272,6 +309,13 @@ mod tests {
         assert!(result.has_wallet_extend_credit_limit);
         assert!(result.wallet_extend_credit_limit);
         let settings = result.settings.as_ref().expect("settings");
+        let display = settings.display.as_ref().expect("display");
+        assert!(display.has_abbreviate_large_credit_amounts);
+        assert!(display.abbreviate_large_credit_amounts);
+        assert_eq!(
+            display.player_faction_color_preset.as_deref(),
+            Some("green")
+        );
         let market = settings.market.as_ref().expect("market");
         assert!(market.has_ticks_per_day);
         assert_eq!(market.ticks_per_day, 4);

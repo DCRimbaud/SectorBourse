@@ -1,5 +1,5 @@
 /*
- * 职责：在 retained tree 中测量并绘制一段可换行、可省略的本地化文本。
+ * 职责：在 retained tree 中测量并绘制一段可换行、可省略的本地化文本，并可只高亮精确子串。
  * 输入/输出：文本内容、文本规格和父级约束输出行列表、自然尺寸和绘制命令。
  * 不变量：绘制行与测量行完全相同；文本不会越过节点内容区；代理对不会被切断。
  * 边界：不执行本地化、不创建 LabelAPI、不读取业务状态或交易命令。
@@ -7,6 +7,9 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /** 由共享布局引擎先测量、再绘制的文本叶子。 */
@@ -15,15 +18,54 @@ public final class Text extends UiNode {
   private UiTextStyle textStyle;
   private int colorArgb;
   private float opacity;
+  private final List<UiTextHighlightV1> highlights;
   private UiTextLayoutV1 textLayout = UiTextLayoutV1.empty();
 
   /** 使用显式布局样式和文本规格创建文本节点。 */
   public Text(UiStyle style, String text, UiTextStyle textStyle, int colorArgb, float opacity) {
+    this(style, text, textStyle, colorArgb, opacity, Collections.<UiTextHighlightV1>emptyList());
+  }
+
+  /** 创建可对单个精确子串使用独立颜色的文本节点。 */
+  public Text(
+      UiStyle style,
+      String text,
+      UiTextStyle textStyle,
+      int colorArgb,
+      float opacity,
+      String highlightText,
+      int highlightColorArgb) {
+    this(
+        style,
+        text,
+        textStyle,
+        colorArgb,
+        opacity,
+        highlightText == null || highlightText.isEmpty() || (highlightColorArgb >>> 24) == 0
+            ? Collections.<UiTextHighlightV1>emptyList()
+            : Collections.singletonList(new UiTextHighlightV1(highlightText, highlightColorArgb)));
+  }
+
+  /** 创建可对多个精确子串分别着色的文本节点。 */
+  public Text(
+      UiStyle style,
+      String text,
+      UiTextStyle textStyle,
+      int colorArgb,
+      float opacity,
+      List<UiTextHighlightV1> highlights) {
     super(style);
     this.text = Objects.requireNonNull(text, "text");
     this.textStyle = Objects.requireNonNull(textStyle, "textStyle");
     this.colorArgb = colorArgb;
     this.opacity = requireOpacity(opacity);
+    List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>();
+    if (highlights != null) {
+      for (UiTextHighlightV1 highlight : highlights) {
+        copied.add(Objects.requireNonNull(highlight, "highlight"));
+      }
+    }
+    this.highlights = Collections.unmodifiableList(copied);
   }
 
   public String text() {
@@ -120,13 +162,15 @@ public final class Text extends UiNode {
     try {
       int y = content.y();
       for (String line : textLayout.lines()) {
-        context.drawText(
+        UiHighlightedTextV1.draw(
+            context,
             line,
             UiRect.of(content.x(), y, content.width(), textStyle.lineHeight()),
             textStyle.fontKey(),
             colorArgb,
             opacity,
-            textStyle.alignment());
+            textStyle.alignment(),
+            highlights);
         y += textStyle.lineHeight() + textStyle.lineGapValue();
       }
     } finally {

@@ -997,6 +997,7 @@ public final class PriceChartCanvasV1 extends UiNode {
         header.hasInstrument = true;
         header.instrumentText = fitted;
         header.instrumentRect = UiRect.of(row.x(), row.y(), leftRight - row.x(), row.height());
+        header.instrumentColor = copy.instrumentNameColorArgb();
       }
     }
 
@@ -1764,7 +1765,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           header.instrumentText,
           header.instrumentRect,
           UI_FONT,
-          colors.text(),
+          header.instrumentColor != 0 ? header.instrumentColor : colors.text(),
           1f,
           UiTextAlignment.LEFT);
     }
@@ -3848,6 +3849,7 @@ public final class PriceChartCanvasV1 extends UiNode {
     private boolean hasChange;
     private boolean hasPeriod;
     private boolean hasInstrument;
+    private int instrumentColor;
     private List<MetricCellLayoutV1> metricCells = Collections.emptyList();
     private List<UiRect> metricBounds = Collections.emptyList();
   }

@@ -14,6 +14,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的公司行动与诊断右侧面板入口。 */
@@ -106,31 +108,35 @@ final class PreviewSecondarySidePanelsV1 {
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.INFO, "分红公告"));
     blocks.add(
-        TradingFormContentV1.text(
+        TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.TEXT,
-            "科尔文材料集团  已公告  公告日 206-02-20  记录日 206-03-02  支付日 206-03-12  每股 0.2400 cr"));
+            "科尔文材料集团  已公告  公告日 206-02-20  记录日 206-03-02  支付日 206-03-12  每股 0.2400 cr",
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb())));
     blocks.add(
-        TradingFormContentV1.text(
+        TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.TEXT,
-            "哈尔登民生集团  已公告  公告日 206-02-14  记录日 206-02-24  支付日 206-03-06  每股 0.1800 cr"));
+            "哈尔登民生集团  已公告  公告日 206-02-14  记录日 206-02-24  支付日 206-03-06  每股 0.1800 cr",
+            new UiTextHighlightV1("哈尔登民生集团", PlayerFactionColorPresetV1.BLUE.argb())));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.INFO, "权益记录"));
     blocks.add(
-        TradingFormContentV1.text(
+        TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.POSITIVE,
-            "科尔文材料集团  应收  数量 100  24.0000 cr  记录日 206-03-02"));
+            "科尔文材料集团  应收  数量 100  24.0000 cr  记录日 206-03-02",
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb())));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.INFO, "当前支付"));
     blocks.add(
-        TradingFormContentV1.text(
+        TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.TEXT,
-            "科尔文材料集团  应收  剩余 24.0000 cr  可支付。"));
+            "科尔文材料集团  应收  剩余 24.0000 cr  可支付。",
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb())));
     blocks.add(
         TradingFormContentV1.row(
             30,

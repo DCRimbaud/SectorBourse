@@ -19,6 +19,7 @@ class TerminalDisplaySettingsV1Test {
 
     assertTrue(settings.abbreviateLargeCreditAmounts());
     assertEquals(PriceDirectionColorConvention.CHINESE, settings.directionColorConvention());
+    assertEquals(PlayerFactionColorPresetV1.PURPLE, settings.playerFactionColorPreset());
     assertEquals(5, settings.visibleOrderLimit());
     assertEquals(5, settings.visibleFillLimit());
     assertEquals(8, settings.visibleMarketLimit());
@@ -87,6 +88,29 @@ class TerminalDisplaySettingsV1Test {
     assertThrows(IllegalArgumentException.class, () -> settingsWithLimits(5, 5, 65, 16, 4));
     assertThrows(IllegalArgumentException.class, () -> settingsWithLimits(5, 5, 8, 129, 4));
     assertThrows(IllegalArgumentException.class, () -> settingsWithLimits(5, 5, 8, 16, 33));
+  }
+
+  @Test
+  void explicitPlayerPresetIsRetained() {
+    TerminalDisplaySettingsV1 settings =
+        new TerminalDisplaySettingsV1(
+            true,
+            PriceDirectionColorConvention.INTERNATIONAL,
+            5,
+            5,
+            8,
+            16,
+            4,
+            true,
+            true,
+            true,
+            WorkspaceId.INSTRUMENT,
+            true,
+            false,
+            false,
+            PlayerFactionColorPresetV1.CYAN);
+
+    assertEquals(PlayerFactionColorPresetV1.CYAN, settings.playerFactionColorPreset());
   }
 
   @Test

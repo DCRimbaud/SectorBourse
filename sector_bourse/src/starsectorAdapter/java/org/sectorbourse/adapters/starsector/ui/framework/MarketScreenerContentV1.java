@@ -131,8 +131,22 @@ public final class MarketScreenerContentV1 {
     private final String rowId;
     private final List<String> cells;
     private final ToneV1 tone;
+    private final int highlightColumnIndex;
+    private final String highlightText;
+    private final int highlightColorArgb;
 
     public RowV1(String rowId, List<String> cells, ToneV1 tone) {
+      this(rowId, cells, tone, -1, "", 0);
+    }
+
+    /** 创建只对指定列内精确子串着色的表格行。 */
+    public RowV1(
+        String rowId,
+        List<String> cells,
+        ToneV1 tone,
+        int highlightColumnIndex,
+        String highlightText,
+        int highlightColorArgb) {
       this.rowId = requireText(rowId, "row id");
       if (cells == null) {
         throw new IllegalArgumentException("row cells must not be null");
@@ -143,6 +157,12 @@ public final class MarketScreenerContentV1 {
       }
       this.cells = Collections.unmodifiableList(copied);
       this.tone = Objects.requireNonNull(tone, "tone");
+      if (highlightColumnIndex < -1 || highlightColumnIndex >= copied.size()) {
+        throw new IllegalArgumentException("highlight column index is outside row range");
+      }
+      this.highlightColumnIndex = highlightColumnIndex;
+      this.highlightText = highlightText == null ? "" : highlightText;
+      this.highlightColorArgb = highlightColorArgb;
     }
 
     public String rowId() {
@@ -156,6 +176,18 @@ public final class MarketScreenerContentV1 {
     public ToneV1 tone() {
       return tone;
     }
+
+    public int highlightColumnIndex() {
+      return highlightColumnIndex;
+    }
+
+    public String highlightText() {
+      return highlightText;
+    }
+
+    public int highlightColorArgb() {
+      return highlightColorArgb;
+    }
   }
 
   /** 一个按行业聚合的真实板块热度 tile 规格。 */
@@ -168,6 +200,8 @@ public final class MarketScreenerContentV1 {
     private final ToneV1 tone;
     private final float intensity;
     private final boolean selected;
+    private final String leaderHighlightText;
+    private final int leaderHighlightColorArgb;
 
     public HeatmapTileV1(
         String sectorId,
@@ -178,6 +212,21 @@ public final class MarketScreenerContentV1 {
         ToneV1 tone,
         float intensity,
         boolean selected) {
+      this(sectorId, name, returnText, breadthText, leaderText, tone, intensity, selected, "", 0);
+    }
+
+    /** 创建只在代表公司名子串上使用势力色的热度 tile。 */
+    public HeatmapTileV1(
+        String sectorId,
+        String name,
+        String returnText,
+        String breadthText,
+        String leaderText,
+        ToneV1 tone,
+        float intensity,
+        boolean selected,
+        String leaderHighlightText,
+        int leaderHighlightColorArgb) {
       this.sectorId = requireText(sectorId, "sector id");
       this.name = requireText(name, "sector name");
       this.returnText = Objects.requireNonNull(returnText, "returnText");
@@ -189,6 +238,8 @@ public final class MarketScreenerContentV1 {
       }
       this.intensity = intensity;
       this.selected = selected;
+      this.leaderHighlightText = leaderHighlightText == null ? "" : leaderHighlightText;
+      this.leaderHighlightColorArgb = leaderHighlightColorArgb;
     }
 
     public String sectorId() {
@@ -221,6 +272,14 @@ public final class MarketScreenerContentV1 {
 
     public boolean selected() {
       return selected;
+    }
+
+    public String leaderHighlightText() {
+      return leaderHighlightText;
+    }
+
+    public int leaderHighlightColorArgb() {
+      return leaderHighlightColorArgb;
     }
   }
 

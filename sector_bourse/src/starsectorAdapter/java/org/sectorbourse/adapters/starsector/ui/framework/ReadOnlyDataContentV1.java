@@ -110,11 +110,27 @@ public final class ReadOnlyDataContentV1 {
     private final TextRoleV1 role;
     private final ToneV1 tone;
     private final String text;
+    private final int colorArgb;
+    private final String highlightText;
+    private final int highlightColorArgb;
 
     private TextV1(TextRoleV1 role, ToneV1 tone, String text) {
+      this(role, tone, text, 0, "", 0);
+    }
+
+    private TextV1(
+        TextRoleV1 role,
+        ToneV1 tone,
+        String text,
+        int colorArgb,
+        String highlightText,
+        int highlightColorArgb) {
       this.role = Objects.requireNonNull(role, "role");
       this.tone = Objects.requireNonNull(tone, "tone");
       this.text = Objects.requireNonNull(text, "text");
+      this.colorArgb = colorArgb;
+      this.highlightText = highlightText == null ? "" : highlightText;
+      this.highlightColorArgb = highlightColorArgb;
     }
 
     public TextRoleV1 role() {
@@ -127,6 +143,21 @@ public final class ReadOnlyDataContentV1 {
 
     public String text() {
       return text;
+    }
+
+    /** 返回整段显式颜色；零值表示沿用 tone。 */
+    public int colorArgb() {
+      return colorArgb;
+    }
+
+    /** 返回只着色的精确子串；空串表示无子串高亮。 */
+    public String highlightText() {
+      return highlightText;
+    }
+
+    /** 返回子串高亮颜色；零值表示未启用。 */
+    public int highlightColorArgb() {
+      return highlightColorArgb;
     }
   }
 
@@ -169,14 +200,34 @@ public final class ReadOnlyDataContentV1 {
     private final String rowId;
     private final List<String> cells;
     private final ToneV1 tone;
+    private final int highlightColumnIndex;
+    private final String highlightText;
+    private final int highlightColorArgb;
 
     public RowV1(String rowId, List<String> cells, ToneV1 tone) {
+      this(rowId, cells, tone, -1, "", 0);
+    }
+
+    /** 创建可只在指定列内精确子串使用独立颜色的表格行。 */
+    public RowV1(
+        String rowId,
+        List<String> cells,
+        ToneV1 tone,
+        int highlightColumnIndex,
+        String highlightText,
+        int highlightColorArgb) {
       this.rowId = requireText(rowId, "row id");
       if (cells == null) {
         throw new IllegalArgumentException("cells must not be null");
       }
       this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
       this.tone = Objects.requireNonNull(tone, "tone");
+      if (highlightColumnIndex < -1 || highlightColumnIndex >= this.cells.size()) {
+        throw new IllegalArgumentException("highlight column index is outside row range");
+      }
+      this.highlightColumnIndex = highlightColumnIndex;
+      this.highlightText = highlightText == null ? "" : highlightText;
+      this.highlightColorArgb = highlightColorArgb;
     }
 
     public String rowId() {
@@ -189,6 +240,18 @@ public final class ReadOnlyDataContentV1 {
 
     public ToneV1 tone() {
       return tone;
+    }
+
+    public int highlightColumnIndex() {
+      return highlightColumnIndex;
+    }
+
+    public String highlightText() {
+      return highlightText;
+    }
+
+    public int highlightColorArgb() {
+      return highlightColorArgb;
     }
   }
 
@@ -398,6 +461,17 @@ public final class ReadOnlyDataContentV1 {
 
   public static TextV1 text(TextRoleV1 role, ToneV1 tone, String text) {
     return new TextV1(role, tone, text);
+  }
+
+  /** 创建整段使用独立 ARGB 颜色的文字块。 */
+  public static TextV1 text(TextRoleV1 role, ToneV1 tone, String text, int colorArgb) {
+    return new TextV1(role, tone, text, colorArgb, "", 0);
+  }
+
+  /** 创建只在精确子串上使用独立 ARGB 颜色的文字块。 */
+  public static TextV1 highlightedText(
+      TextRoleV1 role, ToneV1 tone, String text, String highlightText, int highlightColorArgb) {
+    return new TextV1(role, tone, text, 0, highlightText, highlightColorArgb);
   }
 
   public static TableV1 table(

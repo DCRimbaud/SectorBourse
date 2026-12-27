@@ -448,7 +448,14 @@ public final class MarketScreenerViewV1 extends UiContainer {
     }
     List<Table.Row> rows = new ArrayList<Table.Row>(content.rows().size());
     for (MarketScreenerContentV1.RowV1 row : content.rows()) {
-      rows.add(new Table.Row(row.rowId(), row.cells(), row.tone().argb()));
+      rows.add(
+          new Table.Row(
+              row.rowId(),
+              row.cells(),
+              row.tone().argb(),
+              row.highlightColumnIndex(),
+              row.highlightText(),
+              row.highlightColorArgb()));
     }
     Table created =
         new Table(

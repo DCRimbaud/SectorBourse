@@ -26,6 +26,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiInputEventV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.PriceChartBarGeometryV1;
 import org.sectorbourse.ui.PriceChartEventMarkerProjectionV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
@@ -411,6 +412,11 @@ final class PreviewPriceChartV1 {
     @Override
     public String instrumentName() {
       return PreviewCatalogSampleV1.DEFAULT_COMPANY;
+    }
+
+    @Override
+    public int instrumentNameColorArgb() {
+      return PlayerFactionColorPresetV1.PURPLE.argb();
     }
 
     @Override

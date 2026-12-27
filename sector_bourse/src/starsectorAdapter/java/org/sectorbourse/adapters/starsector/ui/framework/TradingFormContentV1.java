@@ -279,9 +279,17 @@ public final class TradingFormContentV1 {
     private final ToneV1 tone;
     private final String text;
     private final UiTextAlignment alignment;
+    private final int colorArgb;
+    private final List<UiTextHighlightV1> highlights;
 
     private TextBlockV1(
-        String id, TextRoleV1 role, ToneV1 tone, String text, UiTextAlignment alignment) {
+        String id,
+        TextRoleV1 role,
+        ToneV1 tone,
+        String text,
+        UiTextAlignment alignment,
+        int colorArgb,
+        List<UiTextHighlightV1> highlights) {
       if (id == null || id.length() > 96) {
         throw new IllegalArgumentException("text id must contain 0 to 96 characters");
       }
@@ -290,6 +298,14 @@ public final class TradingFormContentV1 {
       this.tone = Objects.requireNonNull(tone, "tone");
       this.text = Objects.requireNonNull(text, "text");
       this.alignment = Objects.requireNonNull(alignment, "alignment");
+      this.colorArgb = colorArgb;
+      List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>();
+      if (highlights != null) {
+        for (UiTextHighlightV1 highlight : highlights) {
+          copied.add(Objects.requireNonNull(highlight, "highlight"));
+        }
+      }
+      this.highlights = Collections.unmodifiableList(copied);
     }
 
     public String id() {
@@ -310,6 +326,15 @@ public final class TradingFormContentV1 {
 
     public UiTextAlignment alignment() {
       return alignment;
+    }
+
+    /** 返回显式 ARGB 颜色；零值表示沿用语义 tone。 */
+    public int colorArgb() {
+      return colorArgb;
+    }
+
+    public List<UiTextHighlightV1> highlights() {
+      return highlights;
     }
   }
 
@@ -505,6 +530,7 @@ public final class TradingFormContentV1 {
     private final ActionV1 action;
     private final TextInputSpecV1 textInput;
     private final SliderSpecV1 slider;
+    private final int colorArgb;
 
     private CellV1(
         CellKindV1 kind,
@@ -517,7 +543,8 @@ public final class TradingFormContentV1 {
         String text,
         ActionV1 action,
         TextInputSpecV1 textInput,
-        SliderSpecV1 slider) {
+        SliderSpecV1 slider,
+        int colorArgb) {
       if (!Float.isFinite(weight) || weight <= 0f || minimumWidth < 0 || fixedWidth < 0) {
         throw new IllegalArgumentException("cell weight must be positive and widths non-negative");
       }
@@ -532,6 +559,7 @@ public final class TradingFormContentV1 {
       this.action = action;
       this.textInput = textInput;
       this.slider = slider;
+      this.colorArgb = colorArgb;
     }
 
     public CellKindV1 kind() {
@@ -563,7 +591,8 @@ public final class TradingFormContentV1 {
           text,
           action,
           textInput,
-          slider);
+          slider,
+          colorArgb);
     }
 
     public TextRoleV1 role() {
@@ -592,6 +621,11 @@ public final class TradingFormContentV1 {
 
     public SliderSpecV1 slider() {
       return slider;
+    }
+
+    /** 返回显式 ARGB 颜色；零值表示沿用语义 tone。 */
+    public int colorArgb() {
+      return colorArgb;
     }
   }
 
@@ -629,17 +663,48 @@ public final class TradingFormContentV1 {
   }
 
   public static TextBlockV1 text(TextRoleV1 role, ToneV1 tone, String text) {
-    return new TextBlockV1("", role, tone, text, UiTextAlignment.LEFT);
+    return new TextBlockV1(
+        "", role, tone, text, UiTextAlignment.LEFT, 0, Collections.<UiTextHighlightV1>emptyList());
   }
 
   public static TextBlockV1 text(
       TextRoleV1 role, ToneV1 tone, String text, UiTextAlignment alignment) {
-    return new TextBlockV1("", role, tone, text, alignment);
+    return new TextBlockV1(
+        "", role, tone, text, alignment, 0, Collections.<UiTextHighlightV1>emptyList());
   }
 
   public static TextBlockV1 text(
       String id, TextRoleV1 role, ToneV1 tone, String text, UiTextAlignment alignment) {
-    return new TextBlockV1(Objects.requireNonNull(id, "id"), role, tone, text, alignment);
+    return new TextBlockV1(
+        Objects.requireNonNull(id, "id"),
+        role,
+        tone,
+        text,
+        alignment,
+        0,
+        Collections.<UiTextHighlightV1>emptyList());
+  }
+
+  /** 创建整段使用显式 ARGB 颜色的文字块。 */
+  public static TextBlockV1 text(TextRoleV1 role, ToneV1 tone, String text, int colorArgb) {
+    return new TextBlockV1(
+        "",
+        role,
+        tone,
+        text,
+        UiTextAlignment.LEFT,
+        colorArgb,
+        Collections.<UiTextHighlightV1>emptyList());
+  }
+
+  /** 创建只对多个精确子串分别着色的文字块。 */
+  public static TextBlockV1 highlightedText(
+      TextRoleV1 role, ToneV1 tone, String text, UiTextHighlightV1... highlights) {
+    List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>();
+    if (highlights != null) {
+      Collections.addAll(copied, highlights);
+    }
+    return new TextBlockV1("", role, tone, text, UiTextAlignment.LEFT, 0, copied);
   }
 
   public static SpanV1 span(String text, ToneV1 tone) {
@@ -681,7 +746,32 @@ public final class TradingFormContentV1 {
         Objects.requireNonNull(text, "text"),
         null,
         null,
-        null);
+        null,
+        0);
+  }
+
+  /** 创建整格使用显式 ARGB 颜色的文字单元。 */
+  public static CellV1 textCell(
+      TextRoleV1 role,
+      ToneV1 tone,
+      String text,
+      float weight,
+      int minimumWidth,
+      UiTextAlignment alignment,
+      int colorArgb) {
+    return new CellV1(
+        CellKindV1.TEXT,
+        weight,
+        minimumWidth,
+        0,
+        Objects.requireNonNull(role, "role"),
+        Objects.requireNonNull(tone, "tone"),
+        Objects.requireNonNull(alignment, "alignment"),
+        Objects.requireNonNull(text, "text"),
+        null,
+        null,
+        null,
+        colorArgb);
   }
 
   public static CellV1 textCell(TextRoleV1 role, ToneV1 tone, String text, float weight) {
@@ -700,7 +790,8 @@ public final class TradingFormContentV1 {
         null,
         Objects.requireNonNull(action, "action"),
         null,
-        null);
+        null,
+        0);
   }
 
   public static CellV1 buttonCell(ActionV1 action, float weight) {
@@ -719,7 +810,8 @@ public final class TradingFormContentV1 {
         null,
         null,
         Objects.requireNonNull(textInput, "textInput"),
-        null);
+        null,
+        0);
   }
 
   public static CellV1 textFieldCell(TextInputSpecV1 textInput, float weight) {
@@ -738,11 +830,12 @@ public final class TradingFormContentV1 {
         null,
         null,
         null,
-        Objects.requireNonNull(slider, "slider"));
+        Objects.requireNonNull(slider, "slider"),
+        0);
   }
 
   public static CellV1 spacerCell(float weight) {
-    return new CellV1(CellKindV1.SPACER, weight, 0, 0, null, null, null, null, null, null, null);
+    return new CellV1(CellKindV1.SPACER, weight, 0, 0, null, null, null, null, null, null, null, 0);
   }
 
   public static SpacerBlockV1 spacer(int height) {

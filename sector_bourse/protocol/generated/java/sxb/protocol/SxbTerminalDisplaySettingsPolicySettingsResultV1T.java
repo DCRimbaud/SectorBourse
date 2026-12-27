@@ -33,6 +33,7 @@ public class SxbTerminalDisplaySettingsPolicySettingsResultV1T {
   private boolean uiLoggingEnabled;
   private boolean uiLoggingDetailed;
   private boolean reduceMotion;
+  private String playerFactionColorPreset;
 
   public boolean getAbbreviateLargeCreditAmounts() { return abbreviateLargeCreditAmounts; }
 
@@ -90,6 +91,10 @@ public class SxbTerminalDisplaySettingsPolicySettingsResultV1T {
 
   public void setReduceMotion(boolean reduceMotion) { this.reduceMotion = reduceMotion; }
 
+  public String getPlayerFactionColorPreset() { return playerFactionColorPreset; }
+
+  public void setPlayerFactionColorPreset(String playerFactionColorPreset) { this.playerFactionColorPreset = playerFactionColorPreset; }
+
 
   public SxbTerminalDisplaySettingsPolicySettingsResultV1T() {
     this.abbreviateLargeCreditAmounts = false;
@@ -106,5 +111,6 @@ public class SxbTerminalDisplaySettingsPolicySettingsResultV1T {
     this.uiLoggingEnabled = false;
     this.uiLoggingDetailed = false;
     this.reduceMotion = false;
+    this.playerFactionColorPreset = null;
   }
 }

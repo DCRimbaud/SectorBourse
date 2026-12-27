@@ -17,6 +17,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 
 /** 行情页共享 retained 视图的 Java2D 示意入口。 */
 final class PreviewMarketScreenerV1 {
@@ -47,12 +48,17 @@ final class PreviewMarketScreenerV1 {
             ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场信息"));
     blocks.add(
         ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY, ReadOnlyDataContentV1.ToneV1.FOCUS, "晶格材料集团"));
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.FOCUS,
+            "晶格材料集团",
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
-        ReadOnlyDataContentV1.text(
+        ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.MUTED,
-            "晶格材料集团 - 采矿 - 有机物、矿石"));
+            "晶格材料集团 - 采矿 - 有机物、矿石",
+            "晶格材料集团",
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -130,6 +136,10 @@ final class PreviewMarketScreenerV1 {
                 : returnValue < 0
                     ? MarketScreenerContentV1.ToneV1.NEGATIVE
                     : MarketScreenerContentV1.ToneV1.MUTED;
+        String leaderName = noLeader(sector[6]) ? "" : sector[6];
+        int leaderColor =
+            PlayerFactionColorPresetV1.values()[index % PlayerFactionColorPresetV1.values().length]
+                .argb();
         tiles.add(
             new MarketScreenerContentV1.HeatmapTileV1(
                 "preview-sector-" + index,
@@ -139,7 +149,9 @@ final class PreviewMarketScreenerV1 {
                 noLeader(sector[6]) ? "暂无可用代表公司" : "领涨 " + sector[6] + " " + sector[7],
                 tone,
                 (float) Math.min(1d, Math.abs(returnValue) / 6d),
-                false));
+                false,
+                leaderName,
+                leaderColor));
         rows.add(
             new MarketScreenerContentV1.RowV1(
                 "preview-sector-row-" + index,
@@ -148,7 +160,10 @@ final class PreviewMarketScreenerV1 {
                     sector[1],
                     "上涨 " + sector[3] + "   下跌 " + sector[4] + "   平盘 " + sector[5],
                     noLeader(sector[6]) ? "暂无可用代表公司" : "领涨 " + sector[6] + " " + sector[7]),
-                tone));
+                tone,
+                leaderName.isEmpty() ? -1 : 3,
+                leaderName,
+                leaderColor));
       }
       builder
           .list("板块排行", sectorColumns(), rows, "", (row, index) -> noOp())
@@ -166,17 +181,23 @@ final class PreviewMarketScreenerV1 {
             !PreviewCatalogSampleV1.PUBLIC_WEEK_CHANGES[source].startsWith("-")
                 ? MarketScreenerContentV1.ToneV1.POSITIVE
                 : MarketScreenerContentV1.ToneV1.NEGATIVE;
+        String companyName = PreviewCatalogSampleV1.PUBLIC_NAMES[source];
         rows.add(
             new MarketScreenerContentV1.RowV1(
                 "preview-market-row-" + source,
                 Arrays.asList(
-                    PreviewCatalogSampleV1.PUBLIC_NAMES[source],
+                    companyName,
                     PreviewCatalogSampleV1.PUBLIC_SECTORS[source],
                     PreviewCatalogSampleV1.PUBLIC_PRICES[source],
                     PreviewCatalogSampleV1.PUBLIC_WEEK_CHANGES[source],
                     PreviewCatalogSampleV1.PUBLIC_ASSET_SIZES[source],
                     PreviewCatalogSampleV1.PUBLIC_STATUSES[source]),
-                tone));
+                tone,
+                0,
+                companyName,
+                PlayerFactionColorPresetV1.values()[
+                    source % PlayerFactionColorPresetV1.values().length]
+                    .argb()));
       }
       builder
           .list("行情列表 · 周涨跌", listColumns(), rows, "preview-market-row-0", (row, index) -> noOp())

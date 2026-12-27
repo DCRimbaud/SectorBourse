@@ -18,6 +18,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** 公司目录人工迁移 Modal 的 Java2D retained 示意。 */
@@ -188,10 +190,13 @@ final class PreviewCompanyCatalogMigrationV1 {
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "目标公司"));
     blocks.add(
-        TradingFormContentV1.text(
+        TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.TEXT,
-            "科尔文材料集团 (CMG) · 奥雷利安工业集团 (AIG) · 哈尔登民生集团 (HPG) · 另有 9"));
+            "科尔文材料集团 (CMG) · 奥雷利安工业集团 (AIG) · 哈尔登民生集团 (HPG) · 另有 9",
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
+            new UiTextHighlightV1("奥雷利安工业集团", PlayerFactionColorPresetV1.CYAN.argb()),
+            new UiTextHighlightV1("哈尔登民生集团", PlayerFactionColorPresetV1.BLUE.argb())));
   }
 
   private static TradingFormContentV1.CellV1 button(

@@ -416,7 +416,8 @@ pub use merged_settings_json::{
     parse_merged_settings_json, MergedCommodityContractSettingsV1, MergedCompanyNamesSettingsV1,
     MergedCompanySettingsV1, MergedMarketSettingsV1, MergedOrderSettingsV1,
     MergedPlayerSettingsSnapshotV1, MergedProductIndexSettingsV1, MergedProductsSettingsV1,
-    MergedSettingsJsonErrorV1, MergedSettingsJsonSnapshotV1, MergedTerminalTradingSettingsV1,
+    MergedSettingsJsonErrorV1, MergedSettingsJsonSnapshotV1, MergedTerminalDisplaySettingsV1,
+    MergedTerminalTradingSettingsV1,
 };
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
@@ -630,7 +631,7 @@ pub use terminal_acceptance_report_projection::{
     AcceptanceReportProjectionV1,
 };
 pub use terminal_display_settings_policy::{
-    resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
+    resolve_terminal_display_settings, PlayerFactionColorPresetV1, TerminalDisplaySettingsInputV1,
     TerminalDisplaySettingsResolutionV1, TerminalDisplaySettingsV1,
     TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
 };

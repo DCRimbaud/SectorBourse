@@ -69,6 +69,7 @@ struct SettingsResult {
     ui_logging_enabled: bool,
     ui_logging_detailed: bool,
     reduce_motion: bool,
+    player_faction_color_preset: &'static str,
 }
 
 impl From<TerminalDisplaySettingsResolutionV1> for ResolutionResult {
@@ -92,6 +93,7 @@ impl From<TerminalDisplaySettingsResolutionV1> for ResolutionResult {
                 ui_logging_enabled: settings.ui_logging_enabled,
                 ui_logging_detailed: settings.ui_logging_detailed,
                 reduce_motion: settings.reduce_motion,
+                player_faction_color_preset: settings.player_faction_color_preset.persisted_name(),
             }),
             warnings: value
                 .warnings
@@ -167,6 +169,7 @@ pub(crate) fn display_input_from_wire(
             .has_developer_mode
             .then_some(settings.developer_mode),
         reduce_motion: settings.has_reduce_motion.then_some(settings.reduce_motion),
+        player_faction_color_preset: settings.player_faction_color_preset.clone(),
     }
 }
 
@@ -200,6 +203,9 @@ fn resolve_wire_result(
                 ui_logging_enabled: settings.ui_logging_enabled,
                 ui_logging_detailed: settings.ui_logging_detailed,
                 reduce_motion: settings.reduce_motion,
+                player_faction_color_preset: Some(
+                    settings.player_faction_color_preset.to_owned(),
+                ),
             }
         ))
     });
@@ -262,6 +268,7 @@ fn input(source: &Map<String, Value>) -> TerminalDisplaySettingsInputV1 {
         ui_logging_detailed: boolean(source, "uiLoggingDetailed"),
         developer_mode: boolean(source, "developerMode"),
         reduce_motion: boolean(source, "reduceMotion"),
+        player_faction_color_preset: text(source, "playerFactionColorPreset"),
     }
 }
 
@@ -306,10 +313,11 @@ mod tests {
     #[test]
     fn resolves_nested_display_settings_and_defaults() {
         let result = parse(&resolve_json(
-            r#"{"settings":{"display":{"directionColorConvention":"red_up_green_down","visibleOrderLimit":12,"visibleFillLimit":14,"visibleMarketLimit":20,"visibleIndustryLimit":40,"industryNamesPerMarketLimit":6,"initialWorkspace":"overview","showParticipantAttribution":false,"reduceMotion":true}}}"#,
+            r#"{"settings":{"display":{"directionColorConvention":"red_up_green_down","playerFactionColorPreset":"green","visibleOrderLimit":12,"visibleFillLimit":14,"visibleMarketLimit":20,"visibleIndustryLimit":40,"industryNamesPerMarketLimit":6,"initialWorkspace":"overview","showParticipantAttribution":false,"reduceMotion":true}}}"#,
         ));
         assert_eq!(result["status"], "RESOLVED");
         assert_eq!(result["settings"]["directionColorConvention"], "CHINESE");
+        assert_eq!(result["settings"]["playerFactionColorPreset"], "GREEN");
         assert_eq!(result["settings"]["visibleOrderLimit"], 12);
         assert_eq!(result["settings"]["initialWorkspace"], "instrument");
         assert_eq!(result["settings"]["showParticipantAttribution"], false);

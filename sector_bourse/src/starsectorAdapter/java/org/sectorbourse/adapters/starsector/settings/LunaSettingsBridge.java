@@ -23,6 +23,7 @@ import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -42,6 +43,7 @@ public final class LunaSettingsBridge {
           Arrays.asList(
               bool("display", "abbreviateLargeCreditAmounts", "sxb_abbreviateLargeAmounts"),
               text("display", "directionColorConvention", "sxb_directionColorConvention"),
+              text("display", "playerFactionColorPreset", "sxb_playerFactionColorPreset"),
               text("display", "initialWorkspace", "sxb_initialWorkspace"),
               bool("display", "showEconomyPreview", "sxb_showEconomyPreview"),
               bool("display", "showParticipantAttribution", "sxb_showParticipantAttribution"),
@@ -232,6 +234,10 @@ public final class LunaSettingsBridge {
       }
     } else if ("sxb_initialWorkspace".equals(fieldId)) {
       return canonicalWorkspace(value);
+    } else if ("sxb_playerFactionColorPreset".equals(fieldId)) {
+      return PlayerFactionColorPresetV1.fromValue(value)
+          .map(PlayerFactionColorPresetV1::id)
+          .orElse(value);
     } else if ("sxb_defaultTimeInForce".equals(fieldId)) {
       if ("Day".equals(value) || "DAY".equals(value) || "当日有效".equals(value)) {
         return "DAY";

@@ -16,6 +16,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的共享左侧自选/股票轨道入口。 */
@@ -89,6 +90,9 @@ final class PreviewMarketRailV1 {
       boolean selected = name.equals(selectedName);
       boolean watched =
           name.equals(PreviewCatalogSampleV1.DEFAULT_COMPANY) || name.equals("三相基因集团");
+      int nameColor =
+          PlayerFactionColorPresetV1.values()[source % PlayerFactionColorPresetV1.values().length]
+              .argb();
       rows.add(
           new MarketRailContentV1.RowV1(
               "preview-row-" + source,
@@ -103,6 +107,7 @@ final class PreviewMarketRailV1 {
               MarketRailContentV1.ToneV1.ACCENT,
               selected,
               watched,
+              nameColor,
               PreviewMarketRailV1::noOp,
               PreviewMarketRailV1::noOp));
     }

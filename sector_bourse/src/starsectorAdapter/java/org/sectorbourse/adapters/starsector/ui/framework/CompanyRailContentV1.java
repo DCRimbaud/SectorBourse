@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import org.sectorbourse.ui.CompanyNameColorV1;
 
 /** 公司研究左栏与 Java2D 示意共用的不可变内容规格。 */
 public final class CompanyRailContentV1 {
@@ -227,6 +228,7 @@ public final class CompanyRailContentV1 {
     private final String name;
     private final String statusText;
     private final ToneV1 statusTone;
+    private final int nameColorArgb;
     private final boolean selected;
     private final Runnable activation;
 
@@ -237,10 +239,23 @@ public final class CompanyRailContentV1 {
         ToneV1 statusTone,
         boolean selected,
         Runnable activation) {
+      this(id, name, statusText, statusTone, selected, CompanyNameColorV1.UNSET_ARGB, activation);
+    }
+
+    /** 创建带独立公司名颜色的行；状态列与选中背景保持原有规则。 */
+    public RowV1(
+        String id,
+        String name,
+        String statusText,
+        ToneV1 statusTone,
+        boolean selected,
+        int nameColorArgb,
+        Runnable activation) {
       this.id = requireText(id, "row id", 160);
       this.name = requireText(name, "row name", 240);
       this.statusText = requireText(statusText, "row status", 48);
       this.statusTone = Objects.requireNonNull(statusTone, "status tone");
+      this.nameColorArgb = nameColorArgb;
       this.selected = selected;
       this.activation = Objects.requireNonNull(activation, "row activation");
     }
@@ -259,6 +274,11 @@ public final class CompanyRailContentV1 {
 
     public ToneV1 statusTone() {
       return statusTone;
+    }
+
+    /** 返回公司名独立色；零值表示沿用原有选中/正文色规则。 */
+    public int nameColorArgb() {
+      return nameColorArgb;
     }
 
     public boolean selected() {

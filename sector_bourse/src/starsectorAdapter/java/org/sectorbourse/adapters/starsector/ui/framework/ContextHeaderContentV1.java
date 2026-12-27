@@ -7,6 +7,9 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /** 运行时和 Java2D 预览共同消费的顶部上下文信息条规格。 */
@@ -102,6 +105,7 @@ public final class ContextHeaderContentV1 {
   public static final class BuilderV1 {
     private String leading = "";
     private ToneV1 leadingTone = ToneV1.TEXT;
+    private List<UiTextHighlightV1> leadingHighlights = Collections.emptyList();
     private String trailingValue = "";
     private String trailingMeta = "";
     private ToneV1 trailingTone = ToneV1.TEXT;
@@ -109,11 +113,24 @@ public final class ContextHeaderContentV1 {
     private ToneV1 detailTone = ToneV1.MUTED;
     private String detailRight = "";
     private ToneV1 detailRightTone = ToneV1.INFO;
+    private List<UiTextHighlightV1> detailRightHighlights = Collections.emptyList();
     private ActionV1 action;
 
     public BuilderV1 leading(String value, ToneV1 tone) {
       leading = optionalText(value, "leading", 240);
       leadingTone = Objects.requireNonNull(tone, "leading tone");
+      return this;
+    }
+
+    /** 指定 leading 文本内需要独立着色的精确子串。 */
+    public BuilderV1 leadingHighlights(UiTextHighlightV1... values) {
+      leadingHighlights = copyHighlights(values);
+      return this;
+    }
+
+    /** 指定 detailRight 文本内需要独立着色的精确子串。 */
+    public BuilderV1 detailRightHighlights(UiTextHighlightV1... values) {
+      detailRightHighlights = copyHighlights(values);
       return this;
     }
 
@@ -144,10 +161,22 @@ public final class ContextHeaderContentV1 {
     public ContextHeaderContentV1 build() {
       return new ContextHeaderContentV1(this);
     }
+
+    private static List<UiTextHighlightV1> copyHighlights(UiTextHighlightV1... values) {
+      if (values == null || values.length == 0) {
+        return Collections.emptyList();
+      }
+      List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>(values.length);
+      for (UiTextHighlightV1 value : values) {
+        copied.add(Objects.requireNonNull(value, "highlight"));
+      }
+      return Collections.unmodifiableList(copied);
+    }
   }
 
   private final String leading;
   private final ToneV1 leadingTone;
+  private final List<UiTextHighlightV1> leadingHighlights;
   private final String trailingValue;
   private final String trailingMeta;
   private final ToneV1 trailingTone;
@@ -155,11 +184,13 @@ public final class ContextHeaderContentV1 {
   private final ToneV1 detailTone;
   private final String detailRight;
   private final ToneV1 detailRightTone;
+  private final List<UiTextHighlightV1> detailRightHighlights;
   private final ActionV1 action;
 
   private ContextHeaderContentV1(BuilderV1 builder) {
     leading = builder.leading;
     leadingTone = builder.leadingTone;
+    leadingHighlights = builder.leadingHighlights;
     trailingValue = builder.trailingValue;
     trailingMeta = builder.trailingMeta;
     trailingTone = builder.trailingTone;
@@ -167,6 +198,7 @@ public final class ContextHeaderContentV1 {
     detailTone = builder.detailTone;
     detailRight = builder.detailRight;
     detailRightTone = builder.detailRightTone;
+    detailRightHighlights = builder.detailRightHighlights;
     action = builder.action;
   }
 
@@ -180,6 +212,10 @@ public final class ContextHeaderContentV1 {
 
   public ToneV1 leadingTone() {
     return leadingTone;
+  }
+
+  public List<UiTextHighlightV1> leadingHighlights() {
+    return leadingHighlights;
   }
 
   public String trailingValue() {
@@ -208,6 +244,10 @@ public final class ContextHeaderContentV1 {
 
   public ToneV1 detailRightTone() {
     return detailRightTone;
+  }
+
+  public List<UiTextHighlightV1> detailRightHighlights() {
+    return detailRightHighlights;
   }
 
   public ActionV1 action() {

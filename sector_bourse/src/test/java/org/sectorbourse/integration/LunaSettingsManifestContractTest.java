@@ -51,6 +51,7 @@ class LunaSettingsManifestContractTest {
                 "sxb_marginLongEnabled",
                 "sxb_maximumLeverage",
                 "sxb_marketDatasetRecordingEnabled",
+                "sxb_playerFactionColorPreset",
                 "sxb_primaryOrderQuantity",
                 "sxb_reduceMotion",
                 "sxb_secondaryOrderQuantity",
@@ -69,6 +70,7 @@ class LunaSettingsManifestContractTest {
     }
     assertFalse(identifiers.contains("sxb_language"));
     assertTrue(identifiers.contains("sxb_directionColorConvention"));
+    assertTrue(identifiers.contains("sxb_playerFactionColorPreset"));
     assertTrue(identifiers.contains("sxb_marginLongEnabled"));
     assertTrue(identifiers.contains("sxb_shortSellingEnabled"));
     assertTrue(identifiers.contains("sxb_developerMode"));

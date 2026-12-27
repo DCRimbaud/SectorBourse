@@ -47,6 +47,7 @@ public class SxbTerminalDisplaySettingsInputV1T {
   private boolean developerMode;
   private boolean hasReduceMotion;
   private boolean reduceMotion;
+  private String playerFactionColorPreset;
 
   public boolean getHasAbbreviateLargeCreditAmounts() { return hasAbbreviateLargeCreditAmounts; }
 
@@ -160,6 +161,10 @@ public class SxbTerminalDisplaySettingsInputV1T {
 
   public void setReduceMotion(boolean reduceMotion) { this.reduceMotion = reduceMotion; }
 
+  public String getPlayerFactionColorPreset() { return playerFactionColorPreset; }
+
+  public void setPlayerFactionColorPreset(String playerFactionColorPreset) { this.playerFactionColorPreset = playerFactionColorPreset; }
+
 
   public SxbTerminalDisplaySettingsInputV1T() {
     this.hasAbbreviateLargeCreditAmounts = false;
@@ -190,5 +195,6 @@ public class SxbTerminalDisplaySettingsInputV1T {
     this.developerMode = false;
     this.hasReduceMotion = false;
     this.reduceMotion = false;
+    this.playerFactionColorPreset = null;
   }
 }

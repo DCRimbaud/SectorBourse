@@ -16,6 +16,7 @@ import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.MutableCommodityQuantity;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -27,6 +28,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import org.apache.log4j.Logger;
@@ -165,6 +167,7 @@ public final class StarsectorEconomyObserver {
             ? Collections.<MarketAPI>emptyList()
             : new ArrayList<MarketAPI>(economy.getMarketsCopy());
     Set<String> factionIds = new HashSet<String>();
+    Map<String, Integer> factionColorsById = new TreeMap<String, Integer>();
     Set<String> industryIds = new TreeSet<String>();
     Set<String> commodityIds = new TreeSet<String>();
     Set<String> rawSourceModIds = new HashSet<String>();
@@ -203,6 +206,7 @@ public final class StarsectorEconomyObserver {
         FactionAPI faction = market.getFaction();
         String factionName =
             faction == null ? factionId : safe(faction.getDisplayName(), factionId);
+        rememberFactionColor(factionColorsById, factionId, faction);
         List<GameIndustryObservation> observedIndustries = new ArrayList<GameIndustryObservation>();
         List<Industry> sourceIndustries = market.getIndustries();
         if (sourceIndustries != null) {
@@ -305,7 +309,9 @@ public final class StarsectorEconomyObserver {
     if (factions != null) {
       for (FactionAPI faction : factions) {
         if (faction != null) {
-          factionIds.add(safe(faction.getId(), "unknown"));
+          String factionId = safe(faction.getId(), "unknown");
+          factionIds.add(factionId);
+          rememberFactionColor(factionColorsById, factionId, faction);
         }
       }
     }
@@ -347,7 +353,8 @@ public final class StarsectorEconomyObserver {
         new ArrayList<String>(industryIds),
         visibleMarkets,
         industryEvidenceSources,
-        includeConditions);
+        includeConditions,
+        factionColorsById);
   }
 
   private static String formatDate(CampaignClockAPI clock) {
@@ -371,6 +378,33 @@ public final class StarsectorEconomyObserver {
   private static String safePlayerFaction(SectorAPI sector) {
     FactionAPI faction = sector.getPlayerFaction();
     return faction == null ? "unknown" : safe(faction.getDisplayName(), "unknown");
+  }
+
+  /**
+   * 捕获 FactionAPI 的基础 UI 色；调用真实接口前已由 starfarer.api.jar 核对返回 java.awt.Color。
+   * 颜色读取失败只省略该势力颜色，不阻断市场观察，也不回退或生成默认势力色。
+   */
+  static Integer captureFactionColor(FactionAPI faction) {
+    if (faction == null) {
+      return null;
+    }
+    try {
+      Color color = faction.getBaseUIColor();
+      return color == null ? null : Integer.valueOf(color.getRGB());
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
+  }
+
+  private static void rememberFactionColor(
+      Map<String, Integer> factionColorsById, String factionId, FactionAPI faction) {
+    if (factionColorsById.containsKey(factionId)) {
+      return;
+    }
+    Integer color = captureFactionColor(faction);
+    if (color != null) {
+      factionColorsById.put(factionId, color);
+    }
   }
 
   private static String safe(String value, String fallback) {
@@ -719,6 +753,7 @@ public final class StarsectorEconomyObserver {
     private final int economicCommodityCount;
     private final List<String> industryIds;
     private final List<GameMarketObservation> markets;
+    private final Map<String, Integer> factionColorsById;
     private final Map<
             GameIndustryObservation,
             List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
@@ -745,7 +780,8 @@ public final class StarsectorEconomyObserver {
                 GameIndustryObservation,
                 List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
             industryEvidenceSources,
-        boolean conditionsCaptured) {
+        boolean conditionsCaptured,
+        Map<String, Integer> factionColorsById) {
       this.identity = Objects.requireNonNull(identity, "identity");
       this.factionCount = factionCount;
       this.visibleMarketCount = visibleMarketCount;
@@ -771,6 +807,10 @@ public final class StarsectorEconomyObserver {
       this.markets =
           Collections.unmodifiableList(
               new ArrayList<GameMarketObservation>(Objects.requireNonNull(markets, "markets")));
+      this.factionColorsById =
+          Collections.unmodifiableMap(
+              new TreeMap<String, Integer>(
+                  Objects.requireNonNull(factionColorsById, "factionColorsById")));
       this.industryEvidenceSources =
           Objects.requireNonNull(industryEvidenceSources, "industryEvidenceSources");
       this.conditionsCaptured = conditionsCaptured;
@@ -801,7 +841,8 @@ public final class StarsectorEconomyObserver {
           uniqueIndustryCount,
           economicCommodityCount,
           industryIds,
-          projected);
+          projected,
+          factionColorsById);
     }
 
     private static List<GameMarketObservation> withoutConditions(
@@ -840,6 +881,7 @@ public final class StarsectorEconomyObserver {
     private final List<String> sourceModIds;
     private final List<String> industryIds;
     private final List<GameMarketObservation> markets;
+    private final Map<String, Integer> factionColorsById;
 
     CaptureV1(
         GameRuntimeIdentity identity,
@@ -856,6 +898,40 @@ public final class StarsectorEconomyObserver {
         int economicCommodityCount,
         List<String> industryIds,
         List<GameMarketObservation> markets) {
+      this(
+          identity,
+          factionCount,
+          visibleMarketCount,
+          hiddenMarketCount,
+          conditionOnlyMarketCount,
+          failedMarketCount,
+          failedIndustryCount,
+          failedCommodityCount,
+          sourceModIds,
+          industryInstanceCount,
+          uniqueIndustryCount,
+          economicCommodityCount,
+          industryIds,
+          markets,
+          Collections.<String, Integer>emptyMap());
+    }
+
+    CaptureV1(
+        GameRuntimeIdentity identity,
+        int factionCount,
+        int visibleMarketCount,
+        int hiddenMarketCount,
+        int conditionOnlyMarketCount,
+        int failedMarketCount,
+        int failedIndustryCount,
+        int failedCommodityCount,
+        List<String> sourceModIds,
+        int industryInstanceCount,
+        int uniqueIndustryCount,
+        int economicCommodityCount,
+        List<String> industryIds,
+        List<GameMarketObservation> markets,
+        Map<String, Integer> factionColorsById) {
       this.identity = Objects.requireNonNull(identity, "identity");
       this.factionCount = factionCount;
       this.visibleMarketCount = visibleMarketCount;
@@ -876,6 +952,10 @@ public final class StarsectorEconomyObserver {
       this.markets =
           Collections.unmodifiableList(
               new ArrayList<GameMarketObservation>(Objects.requireNonNull(markets, "markets")));
+      this.factionColorsById =
+          Collections.unmodifiableMap(
+              new TreeMap<String, Integer>(
+                  Objects.requireNonNull(factionColorsById, "factionColorsById")));
     }
 
     int visibleMarketCount() {
@@ -914,7 +994,8 @@ public final class StarsectorEconomyObserver {
           economicCommodityCount,
           industryIds,
           markets,
-          Objects.requireNonNull(classification, "classification"));
+          Objects.requireNonNull(classification, "classification"),
+          factionColorsById);
     }
   }
 }

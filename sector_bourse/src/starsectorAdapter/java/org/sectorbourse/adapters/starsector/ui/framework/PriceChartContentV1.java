@@ -291,6 +291,11 @@ public final class PriceChartContentV1 {
       return "";
     }
 
+    /** 标的名称的独立 ARGB 颜色；零值表示沿用图表正文色。 */
+    default int instrumentNameColorArgb() {
+      return 0;
+    }
+
     /** 当前周期玩家可读名称。 */
     default String periodLabel() {
       return "";

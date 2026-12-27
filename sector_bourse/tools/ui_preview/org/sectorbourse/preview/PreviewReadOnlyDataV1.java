@@ -25,6 +25,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
@@ -261,7 +262,16 @@ final class PreviewReadOnlyDataV1 {
               : row[0].equals("卖出")
                   ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
                   : ReadOnlyDataContentV1.ToneV1.POSITIVE;
-      rows.add(row("preview-order-" + index, row, tone));
+      rows.add(
+          new ReadOnlyDataContentV1.RowV1(
+              "preview-order-" + index,
+              Arrays.asList(row),
+              tone,
+              2,
+              row[2],
+              PlayerFactionColorPresetV1.values()[
+                  index % PlayerFactionColorPresetV1.values().length]
+                  .argb()));
     }
     blocks.add(
         table(
@@ -323,10 +333,12 @@ final class PreviewReadOnlyDataV1 {
             ReadOnlyDataContentV1.ToneV1.MUTED,
             "召回 0   强制买券 0   活动风险订单 1   熔断状态 0"));
     blocks.add(
-        text(
+        ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.TEXT,
-            "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40"));
+            "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40",
+            "科尔文材料集团",
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -452,10 +464,11 @@ final class PreviewReadOnlyDataV1 {
             ReadOnlyDataContentV1.ToneV1.MUTED,
             "实时数据暂不可用，交易已暂停。"));
     blocks.add(
-        text(
+        ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.TEXT,
-            PreviewCatalogSampleV1.DEFAULT_COMPANY));
+            PreviewCatalogSampleV1.DEFAULT_COMPANY,
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -535,12 +548,17 @@ final class PreviewReadOnlyDataV1 {
     List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<>();
     for (int index = 0; index < positions.length; index++) {
       rows.add(
-          row(
+          new ReadOnlyDataContentV1.RowV1(
               "preview-position-" + index,
-              positions[index],
+              Arrays.asList(positions[index]),
               positions[index][1].startsWith("-")
                   ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
-                  : ReadOnlyDataContentV1.ToneV1.POSITIVE));
+                  : ReadOnlyDataContentV1.ToneV1.POSITIVE,
+              0,
+              positions[index][0],
+              PlayerFactionColorPresetV1.values()[
+                  index % PlayerFactionColorPresetV1.values().length]
+                  .argb()));
     }
     return rows;
   }
@@ -559,11 +577,6 @@ final class PreviewReadOnlyDataV1 {
   private static ReadOnlyDataContentV1.ColumnV1 column(
       String header, float weight, int minimumWidth, UiTextAlignment alignment) {
     return new ReadOnlyDataContentV1.ColumnV1(header, weight, minimumWidth, alignment);
-  }
-
-  private static ReadOnlyDataContentV1.RowV1 row(
-      String id, String[] cells, ReadOnlyDataContentV1.ToneV1 tone) {
-    return new ReadOnlyDataContentV1.RowV1(id, Arrays.asList(cells), tone);
   }
 
   private static ReadOnlyDataContentV1.TableV1 table(

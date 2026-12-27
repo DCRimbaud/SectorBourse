@@ -50,6 +50,9 @@ public final class Table extends UiNode {
     private final String rowId;
     private final List<String> cells;
     private final int colorArgb;
+    private final int highlightColumnIndex;
+    private final String highlightText;
+    private final int highlightColorArgb;
 
     public Row(String rowId, List<String> cells) {
       this(rowId, cells, Integer.MIN_VALUE);
@@ -57,6 +60,17 @@ public final class Table extends UiNode {
 
     /** 创建带主题语义颜色的行；使用默认行色时保留双参数构造器。 */
     public Row(String rowId, List<String> cells, int colorArgb) {
+      this(rowId, cells, colorArgb, -1, "", 0);
+    }
+
+    /** 创建可只在指定列内精确子串使用独立颜色的行。 */
+    public Row(
+        String rowId,
+        List<String> cells,
+        int colorArgb,
+        int highlightColumnIndex,
+        String highlightText,
+        int highlightColorArgb) {
       if (rowId == null || rowId.trim().isEmpty()) {
         throw new IllegalArgumentException("rowId must not be blank");
       }
@@ -66,6 +80,12 @@ public final class Table extends UiNode {
       this.rowId = rowId;
       this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
       this.colorArgb = colorArgb;
+      if (highlightColumnIndex < -1 || highlightColumnIndex >= this.cells.size()) {
+        throw new IllegalArgumentException("highlight column index is outside row range");
+      }
+      this.highlightColumnIndex = highlightColumnIndex;
+      this.highlightText = highlightText == null ? "" : highlightText;
+      this.highlightColorArgb = highlightColorArgb;
     }
 
     public String rowId() {
@@ -75,6 +95,21 @@ public final class Table extends UiNode {
     /** 返回调用方指定的主题颜色哨兵；默认行使用 Integer.MIN_VALUE。 */
     public int colorArgb() {
       return colorArgb;
+    }
+
+    /** 返回独立着色列索引；-1 表示不覆盖任何单元格。 */
+    public int highlightColumnIndex() {
+      return highlightColumnIndex;
+    }
+
+    /** 返回精确着色子串；空串表示整格使用独立颜色。 */
+    public String highlightText() {
+      return highlightText;
+    }
+
+    /** 返回单元格独立颜色；零值表示未启用。 */
+    public int highlightColorArgb() {
+      return highlightColorArgb;
     }
   }
 
@@ -272,7 +307,9 @@ public final class Table extends UiNode {
             UiRect.of(
                 x + cellPadding, content.y(), Math.max(1, width - cellPadding * 2), headerHeight),
             columns.get(columnIndex).alignment,
-            headerTextArgb);
+            headerTextArgb,
+            "",
+            0);
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
           int height = rowHeights.get(rowIndex).intValue();
           UiRect cellBounds =
@@ -282,16 +319,29 @@ public final class Table extends UiNode {
                   Math.max(1, width - cellPadding * 2),
                   Math.max(1, height - cellPadding * 2));
           if (context.intersectsClip(cellBounds)) {
+            Row row = rows.get(rowIndex);
             int color =
-                rows.get(rowIndex).colorArgb == Integer.MIN_VALUE
+                row.colorArgb == Integer.MIN_VALUE
                     ? rowTextArgb
-                    : semanticColumn(columnIndex) ? rows.get(rowIndex).colorArgb : rowTextArgb;
+                    : semanticColumn(columnIndex) ? row.colorArgb : rowTextArgb;
+            String highlightText = "";
+            int highlightColor = 0;
+            if (columnIndex == row.highlightColumnIndex && row.highlightColorArgb != 0) {
+              if (row.highlightText.isEmpty()) {
+                color = row.highlightColorArgb;
+              } else {
+                highlightText = row.highlightText;
+                highlightColor = row.highlightColorArgb;
+              }
+            }
             paintCell(
                 context,
                 cellLayouts.get(rowIndex).get(columnIndex),
                 cellBounds,
                 columns.get(columnIndex).alignment,
-                color);
+                color,
+                highlightText,
+                highlightColor);
           }
           rowY += height;
         }
@@ -459,7 +509,9 @@ public final class Table extends UiNode {
       UiTextLayoutV1 layout,
       UiRect bounds,
       UiTextAlignment alignment,
-      int color) {
+      int color,
+      String highlightText,
+      int highlightColor) {
     if (!bounds.isPositive() || !context.intersectsClip(bounds)) {
       return;
     }
@@ -467,13 +519,16 @@ public final class Table extends UiNode {
     // 在长账本/订单表中形成数百次无收益状态切换。
     float y = bounds.y() + Math.max(0f, (bounds.height() - layout.height()) * 0.5f);
     for (String line : layout.lines()) {
-      context.drawText(
+      UiHighlightedTextV1.draw(
+          context,
           line,
           UiRect.of(bounds.x(), y, bounds.width(), textStyle.lineHeight()),
           textStyle.fontKey(),
           color,
           1f,
-          alignment);
+          alignment,
+          highlightText,
+          highlightColor);
       y += textStyle.lineHeight() + textStyle.lineGapValue();
     }
   }
