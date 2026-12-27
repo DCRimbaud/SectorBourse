@@ -147,7 +147,7 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
             } else {
                 Vec::new()
             };
-            let result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
+            let mut result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
             if request.kind == "PREVIEW_MONTHLY_REPORT_INCOME" {
                 let output = serde_json::to_value(result)
                     .map_err(|error| dividend_failure(error.to_string(), &before))?;
@@ -159,6 +159,17 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                     None,
                 ));
             }
+            let runtime_override = if request.kind == "CLAIM_MONTHLY_REPORT_INCOME" {
+                apply_monthly_report_debt_offset(
+                    &entry.committed.runtime,
+                    entry.committed.market.view(),
+                    &request,
+                    &before,
+                    &mut result,
+                )?
+            } else {
+                None
+            };
             if request.kind == "SETTLE_PAYMENT" {
                 let claim_id = required(request.claim_id.clone(), "claimId", &before)?;
                 if let Some(receipt) = candidate.payment_receipt(&claim_id) {
@@ -250,7 +261,7 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                 DividendPublishPayload {
                     status: "DIVIDEND_COMMAND_APPLIED",
                     result,
-                    runtime_override: None,
+                    runtime_override,
                 },
             )
         }) {
@@ -347,10 +358,21 @@ fn dividend_command_live_typed(
         } else {
             Vec::new()
         };
-        let result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
+        let mut result = apply_command(&mut candidate, &request, &before, &company_inputs)?;
         if request.kind == "PREVIEW_MONTHLY_REPORT_INCOME" {
             return Ok((before, "UNCHANGED", result));
         }
+        let runtime_override = if request.kind == "CLAIM_MONTHLY_REPORT_INCOME" {
+            apply_monthly_report_debt_offset(
+                &entry.committed.runtime,
+                entry.committed.market.view(),
+                &request,
+                &before,
+                &mut result,
+            )?
+        } else {
+            None
+        };
         if request.kind == "SETTLE_PAYMENT" {
             let claim_id = required(request.claim_id.clone(), "claimId", &before)?;
             if let Some(receipt) = candidate.payment_receipt(&claim_id) {
@@ -431,7 +453,7 @@ fn dividend_command_live_typed(
             DividendPublishPayload {
                 status: "DIVIDEND_COMMAND_APPLIED",
                 result,
-                runtime_override: None,
+                runtime_override,
             },
         )
     })
@@ -882,6 +904,92 @@ fn apply_monthly_report_claim(
         net_minor_units: Some(projection.net_minor_units),
         ..DividendCommandResult::default()
     })
+}
+
+fn apply_monthly_report_debt_offset(
+    committed_runtime: &LiveCashStockRuntimeV1,
+    market: sxb_application::LiveMarketViewV1<'_>,
+    request: &FencedDividendCommandRequest,
+    before: &Observation,
+    result: &mut DividendCommandResult,
+) -> Result<Option<LiveCashStockRuntimeV1>, LiveFailure> {
+    if result.write_report != Some(true) {
+        return Ok(None);
+    }
+    let outcome = result.outcome.as_deref().unwrap_or("DEFERRED");
+    if !matches!(outcome, "APPLIED" | "REPLAYED") {
+        return Ok(None);
+    }
+    let account_id = request
+        .account_id
+        .as_deref()
+        .ok_or_else(|| invalid_request("accountId is required", before))?;
+    let period = result
+        .period
+        .ok_or_else(|| invalid_request("period is required", before))?;
+    if !committed_runtime.account_ids().contains(account_id) {
+        return Ok(None);
+    }
+    let mut candidate = committed_runtime.clone();
+    let offset = if outcome == "APPLIED" {
+        let available = Money::from_minor_units(result.net_minor_units.unwrap_or(0).max(0));
+        candidate
+            .apply_monthly_dividend_to_outstanding_debt(account_id, period, available, market)
+            .map_err(|error| dividend_failure(error, before))?
+    } else {
+        candidate
+            .monthly_dividend_debt_offset(account_id, period)
+            .map_err(|error| dividend_failure(error, before))?
+    };
+    if offset.minor_units() <= 0 {
+        return Ok(None);
+    }
+    let total_income = result
+        .total_income_minor_units
+        .ok_or_else(|| invalid_request("totalIncomeMinorUnits is required", before))?;
+    let net = result
+        .net_minor_units
+        .ok_or_else(|| invalid_request("netMinorUnits is required", before))?;
+    if offset.minor_units() > total_income || offset.minor_units() > net.max(0) {
+        return Err(dividend_failure(
+            "monthly dividend debt offset exceeds report income",
+            before,
+        ));
+    }
+    let mut remaining = offset.minor_units();
+    for line in &mut result.lines {
+        if remaining <= 0 {
+            break;
+        }
+        if line.payable || line.amount_minor_units <= 0 {
+            continue;
+        }
+        let applied = line.amount_minor_units.min(remaining);
+        line.amount_minor_units = line
+            .amount_minor_units
+            .checked_sub(applied)
+            .ok_or_else(|| invalid_request("dividend line underflow", before))?;
+        remaining = remaining
+            .checked_sub(applied)
+            .ok_or_else(|| invalid_request("dividend offset underflow", before))?;
+    }
+    if remaining != 0 {
+        return Err(dividend_failure(
+            "monthly dividend debt offset cannot be allocated to income lines",
+            before,
+        ));
+    }
+    result.lines.retain(|line| line.amount_minor_units > 0);
+    result.total_income_minor_units = Some(
+        total_income
+            .checked_sub(offset.minor_units())
+            .ok_or_else(|| invalid_request("dividend total income underflow", before))?,
+    );
+    result.net_minor_units = Some(
+        net.checked_sub(offset.minor_units())
+            .ok_or_else(|| invalid_request("dividend net underflow", before))?,
+    );
+    Ok(Some(candidate))
 }
 
 fn monthly_dividend_company_inputs(
@@ -1447,6 +1555,9 @@ mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
+    use sxb_ledger::{
+        AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
+    };
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
@@ -1761,6 +1872,123 @@ mod tests {
         );
         dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
         dispatch(handle_id, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        Ok(())
+    }
+
+    #[test]
+    fn monthly_report_dividend_automatically_offsets_debt_and_replays_same_report_lines(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let generation = "0000000001";
+        super::super::run_handle(handle_id, |entry| {
+            let before = entry.observation()?;
+            let mut runtime = entry.committed.runtime.clone();
+            let debt = LedgerTransaction::new(
+                "seed-monthly-debt".to_owned(),
+                "acct-alpha".to_owned(),
+                "seed-monthly-debt-key".to_owned(),
+                entry.committed.market.ledger_tick(),
+                LedgerTransactionKind::DividendPayment,
+                LedgerStatus::Committed,
+                None,
+                None,
+                None,
+                None,
+                vec![
+                    LedgerPosting::debit_posting(
+                        AccountCode::DividendExpense,
+                        sxb_types::Money::from_minor_units(5_000_000),
+                    )
+                    .map_err(|error| LiveFailure::diagnostic("SXB-TEST-SEED", error.to_string()))?,
+                    LedgerPosting::credit_posting(
+                        AccountCode::Debt,
+                        sxb_types::Money::from_minor_units(5_000_000),
+                    )
+                    .map_err(|error| LiveFailure::diagnostic("SXB-TEST-SEED", error.to_string()))?,
+                ],
+            )
+            .map_err(|error| LiveFailure::diagnostic("SXB-TEST-SEED", error.to_string()))?;
+            runtime
+                .commit_dividend_transaction(debt, entry.committed.market.view())
+                .map_err(|error| LiveFailure::diagnostic("SXB-TEST-SEED", error.to_string()))?;
+            let mut candidate = entry.committed.clone();
+            candidate.runtime = runtime;
+            super::super::commit_committed_candidate_payload(entry, candidate, before, ())?;
+            Ok(())
+        })
+        .map_err(|failure| format!("seed failed: {}", failure.code))?;
+
+        let initialized_dividend = dispatch(
+            handle_id,
+            42,
+            &command(
+                generation,
+                1,
+                json!({
+                    "kind": "INITIALIZE_RUNTIME",
+                    "runtimeId": "monthly-report-debt-offset-abi",
+                    "serviceDay": 0
+                }),
+            )?,
+        )?;
+        assert_eq!(
+            initialized_dividend["status"],
+            "DIVIDEND_RUNTIME_INITIALIZED"
+        );
+        let body = json!({
+            "kind": "CLAIM_MONTHLY_REPORT_INCOME",
+            "gameDay": 31,
+            "monthBoundaryObserved": true,
+            "accountId": "acct-alpha",
+            "signedUnits": [{"instrumentId": "equity:aaa", "signedUnits": 10000}],
+            "cleanMarks": [{"instrumentId": "equity:aaa", "priceRaw": 10000000}]
+        });
+        let applied = dispatch(handle_id, 42, &command(generation, 2, body.clone())?)?;
+        assert_eq!(applied["status"], "DIVIDEND_COMMAND_APPLIED");
+        assert_eq!(applied["sequence"], 3);
+        assert_eq!(applied["result"]["outcome"], "APPLIED");
+        assert_eq!(applied["result"]["writeReport"], true);
+        assert_eq!(
+            applied["result"]["lines"][0]["amountMinorUnits"],
+            95_000_000
+        );
+        assert_eq!(applied["result"]["totalIncomeMinorUnits"], 95_000_000);
+        assert_eq!(applied["result"]["netMinorUnits"], 95_000_000);
+        let applied_hash = applied["stateHash"]
+            .as_str()
+            .ok_or("applied stateHash is missing")?
+            .to_owned();
+
+        let exported = dispatch(
+            handle_id,
+            crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
+            "",
+        )?;
+        let single_key = exported["result"]["singleKeySnapshot"]
+            .as_str()
+            .ok_or("exported singleKeySnapshot is missing")?;
+        let restored = dispatch(
+            0,
+            crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            single_key,
+        )?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        assert_eq!(restored["sequence"], 3);
+        assert_eq!(restored["stateHash"], applied_hash);
+        let restored_handle = handle(&restored)?;
+        let replayed = dispatch(restored_handle, 42, &command(generation, 2, body)?)?;
+        assert_eq!(replayed["status"], "UNCHANGED");
+        assert_eq!(replayed["sequence"], 3);
+        assert_eq!(replayed["stateHash"], applied_hash);
+        assert_eq!(replayed["result"]["outcome"], "REPLAYED");
+        assert_eq!(
+            replayed["result"]["lines"][0]["amountMinorUnits"],
+            95_000_000
+        );
+        assert_eq!(replayed["result"]["totalIncomeMinorUnits"], 95_000_000);
+        dispatch(handle_id, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
         Ok(())
     }
 

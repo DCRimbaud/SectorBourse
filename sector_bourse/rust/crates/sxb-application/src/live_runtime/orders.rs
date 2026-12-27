@@ -864,6 +864,7 @@ impl LiveCashStockRuntimeV1 {
         let mut expired_order_ids = self.process_advanced_scheduler_tick(market.view())?;
         let fill_ids = sorted_evidence_ids(self.execute_eligible_orders(market)?);
         self.record_liquidation_plan_fills(market.view())?;
+        self.settle_insolvent_margin_loans(market.view())?;
         self.observe_risk_confirmations(market.view())?;
         expired_order_ids.extend(self.submit_confirmed_liquidation_batches(market.view())?);
         self.validate_state_with_market(market.view())?;
@@ -876,6 +877,7 @@ impl LiveCashStockRuntimeV1 {
     ) -> Result<Vec<String>, LiveRuntimeError> {
         let mut expired = self.expire_day_orders(market)?;
         self.settle_borrow_day_end(market)?;
+        self.settle_insolvent_margin_loans(market)?;
         expired.extend(self.process_advanced_scheduler_day_boundary(market)?);
         Ok(sorted_unique_evidence_ids(expired))
     }

@@ -1923,7 +1923,7 @@ fn margin_preview_for_quantity(
         None
     };
     let generation_id = request.expected_generation.clone()?;
-    let market_tick = i64::try_from(quote.tick()).ok()?;
+    let market_tick = i64::try_from(market.ledger_tick()).ok()?;
     let command = create_cash_order_ticket(CashOrderTicketFactoryInputV1 {
         mode: mode.to_owned(),
         account_id: account_id.to_owned(),
@@ -2021,6 +2021,54 @@ mod tests {
         round_half_up_div, PresenterRequest, SupplyClassification, SupplyCommodity, SupplyIndustry,
         SupplyMarket,
     };
+
+    fn base_presenter_request() -> PresenterRequest {
+        PresenterRequest {
+            schema_version: 1,
+            expected_generation: Some("0000000001".to_owned()),
+            expected_sequence: 0,
+            account_id: Some("acct-alpha".to_owned()),
+            selected_instrument_id: Some("equity:aaa".to_owned()),
+            ticket_side: Some("BUY".to_owned()),
+            ticket_mode: Some("MARKET".to_owned()),
+            ticket_financing: Some("CASH".to_owned()),
+            ticket_margin_leverage_half_units: 4,
+            maximum_margin_leverage_half_units: 4,
+            has_ticket_quantity: true,
+            ticket_quantity_units: 100,
+            has_conditional_price: false,
+            conditional_price_raw: 0,
+            order_time_in_force: Some("GTC".to_owned()),
+            position_close_percentage: 100,
+            exit_plan_mode: Some("TAKE_PROFIT".to_owned()),
+            exit_plan_trigger_basis: Some("RETURN_PERCENT".to_owned()),
+            exit_plan_percent_bps: 1_000,
+            exit_plan_trailing_distance_bps: 0,
+            exit_plan_distance_bps: 0,
+            exit_plan_quantity_percentage: 100,
+            stop_trigger_discount_bps: 500,
+            close_total_units: 0,
+            close_percentage: 100,
+            close_step: 1,
+            selected_order_id: None,
+            has_display_price_change: false,
+            display_price_reference_raw: 0,
+            display_price_current_raw: 0,
+            has_display_return: false,
+            display_return_pnl_minor_units: 0,
+            display_return_cost_minor_units: 0,
+            has_display_order_quantity: false,
+            display_order_requested_units: 0,
+            display_order_remaining_units: 0,
+            has_display_company_supply: false,
+            display_company_sector_id: String::new(),
+            display_company_faction_id: String::new(),
+            display_company_covered_market_ids: Vec::new(),
+            display_company_maximum_commodities: 0,
+            display_company_markets: Vec::new(),
+            display_company_classifications: Vec::new(),
+        }
+    }
 
     #[test]
     fn close_quantity_truncates_and_aligns_steps() {
@@ -2390,6 +2438,56 @@ mod tests {
             ..request
         };
         assert!(op_150_project_session_presenter_live_typed(handle_id, fenced).is_err());
+        let _ = super::super::close(handle_id);
+    }
+
+    #[test]
+    fn margin_preview_uses_ledger_tick_after_multiple_days() {
+        let initialized: serde_json::Value =
+            serde_json::from_str(&super::super::initialize_test_fixture()).expect("fixture JSON");
+        let handle_id = initialized["handleId"].as_u64().expect("fixture handle");
+        let first: serde_json::Value = serde_json::from_str(&super::super::advance_market_request(
+            handle_id,
+            0,
+            "margin-preview-day-one",
+            1,
+            1,
+            Vec::new(),
+        ))
+        .expect("first advance JSON");
+        assert_eq!(first["status"], "APPLIED");
+        let day_two_facts =
+            super::super::market_day_open_facts_json(handle_id, 2).expect("day two facts");
+        let second: serde_json::Value =
+            serde_json::from_str(&super::super::advance_market_request(
+                handle_id,
+                1,
+                "margin-preview-day-two",
+                2,
+                0,
+                day_two_facts,
+            ))
+            .expect("second advance JSON");
+        assert_eq!(second["status"], "APPLIED");
+
+        let request = PresenterRequest {
+            expected_sequence: 2,
+            ticket_financing: Some("MARGIN_LONG".to_owned()),
+            ..base_presenter_request()
+        };
+        let (_, status, result) =
+            match op_150_project_session_presenter_live_typed(handle_id, request) {
+                Ok(value) => value,
+                Err(failure) => panic!(
+                    "margin presenter projection failed: {}: {}",
+                    failure.code,
+                    failure.diagnostic.unwrap_or_default()
+                ),
+            };
+        assert_eq!(status, "PROJECTED");
+        assert!(result.has_ticket_margin_preview);
+        assert!(result.ticket_maximum_margin_buy_quantity_units >= 100);
+        assert!(result.ticket_margin_preview_bounded_max_buy_units >= 100);
         let _ = super::super::close(handle_id);
     }
 }

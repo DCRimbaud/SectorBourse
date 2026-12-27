@@ -3139,6 +3139,7 @@ fn preview_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -
             let command = request
                 .command
                 .into_command(entry.committed.market.view())?;
+            ensure_account_can_trade(&entry.committed.runtime, &observation, command.account_id())?;
             let market_view = entry.committed.market.view();
             let (preview, reservation) = match intent {
                 SubmissionIntent::Cash => entry
@@ -3215,6 +3216,7 @@ fn submit_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) ->
             let command = request
                 .command
                 .into_command(entry.committed.market.view())?;
+            ensure_account_can_trade(&entry.committed.runtime, &before, command.account_id())?;
             let mut candidate = entry.committed.runtime.clone();
             let market_view = entry.committed.market.view();
             let result = match intent {
@@ -3278,6 +3280,24 @@ enum SubmissionIntent {
     Cash,
     MarginLong,
     CloseShort,
+}
+
+pub(super) fn ensure_account_can_trade(
+    runtime: &LiveCashStockRuntimeV1,
+    observation: &Observation,
+    account_id: &str,
+) -> Result<(), LiveFailure> {
+    if runtime
+        .has_outstanding_debt(account_id)
+        .map_err(|error| runtime_failure(error, Some(observation.clone())))?
+    {
+        return Err(LiveFailure::with_observation(
+            "SXB-LIVE-ACCOUNT-INDEBTED",
+            observation.clone(),
+        )
+        .diagnostic_with("account has outstanding debt; repay it before trading"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -3366,6 +3386,7 @@ fn preview_with_intent_live_typed(
         let command = request
             .command
             .into_command(entry.committed.market.view())?;
+        ensure_account_can_trade(&entry.committed.runtime, &observation, command.account_id())?;
         let market_view = entry.committed.market.view();
         let (preview, reservation) = match intent {
             SubmissionIntent::Cash => entry
@@ -3411,6 +3432,7 @@ fn submit_with_intent_live_typed(
         let command = request
             .command
             .into_command(entry.committed.market.view())?;
+        ensure_account_can_trade(&entry.committed.runtime, &before, command.account_id())?;
         let mut candidate = entry.committed.runtime.clone();
         let market_view = entry.committed.market.view();
         let result = match intent {

@@ -41,7 +41,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "Cash",
+      "text": "Available cash",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -53,7 +53,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.position_value": {
-      "text": "Position value",
+      "text": "Position market value",
       "maxLength": 28
     },
     "sxb.ui.runtime.total_cash": {

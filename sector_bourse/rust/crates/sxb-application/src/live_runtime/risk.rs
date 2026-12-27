@@ -568,6 +568,7 @@ impl LiveCashStockRuntimeV1 {
         }
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
             self.settle_borrow_fee_payable(&account_id, game_day, market)?;
+            self.accrue_and_settle_financing_fee(&account_id, game_day, market)?;
         }
 
         let recall_targets = self
