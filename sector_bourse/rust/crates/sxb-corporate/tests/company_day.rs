@@ -512,6 +512,46 @@ fn observation(
     )?)
 }
 
+#[test]
+fn committed_hashes_match_captured_snapshot_across_one_year_of_history() -> TestResult {
+    let policy = policy()?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    for day in 1..=366_u64 {
+        let batch = batch(
+            &format!("company-batch-long-{day:04}"),
+            &format!("company-scan-long-{day:04}"),
+            0,
+            day,
+            true,
+            vec![observation("market-a", "instance-a")?],
+            Vec::new(),
+        )?;
+        let result = domain.observe_day(
+            &batch,
+            &policy,
+            day,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(result.status(), CompanyDayMutationStatusV1::Applied);
+    }
+    let snapshot = domain.capture_snapshot()?;
+    assert_eq!(domain.state_hash()?, snapshot.state_hash());
+    assert_eq!(
+        domain.committed_snapshot_state_hash()?,
+        snapshot.state_hash()
+    );
+    assert_eq!(
+        domain.committed_lifecycle_state_hash()?,
+        snapshot.lifecycle().state_hash()
+    );
+    let (snapshot_hash, lifecycle_hash) = domain.committed_snapshot_hashes()?;
+    assert_eq!(snapshot_hash, snapshot.state_hash());
+    assert_eq!(lifecycle_hash, snapshot.lifecycle().state_hash());
+    let cloned = domain.clone();
+    assert_eq!(cloned.capture_snapshot()?, snapshot);
+    Ok(())
+}
+
 fn batch(
     idempotency_key: &str,
     scan_id: &str,

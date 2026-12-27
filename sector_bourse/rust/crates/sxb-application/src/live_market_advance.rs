@@ -986,12 +986,7 @@ fn apply_company_day_observation(
             ),
         ));
     }
-    let snapshot = domain.capture_snapshot().map_err(|error| {
-        failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            format!("company day snapshot failed: {error}"),
-        )
-    })?;
+    let state_hash = result.state_hash().to_owned();
     Ok(LiveMarketAdvanceCompanyDayV1 {
         game_day: observation.game_day,
         status: result.status().persisted_name().to_owned(),
@@ -1005,7 +1000,7 @@ fn apply_company_day_observation(
             .lifecycle_reason_code()
             .map(|value| value.persisted_name().to_owned()),
         shutdown_baseline: result.shutdown_baseline().persisted_name().to_owned(),
-        state_hash: snapshot.state_hash().to_owned(),
+        state_hash,
     })
 }
 

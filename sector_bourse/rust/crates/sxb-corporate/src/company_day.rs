@@ -483,21 +483,34 @@ impl CompanyDaySnapshotV1 {
     }
 
     fn compute_state_hash(&self) -> Result<String, CompanyDayError> {
-        let mut writer =
-            CanonicalWriter::new(COMPANY_DAY_STATE_HASH_DOMAIN_V1).map_err(|failure| {
-                error(
-                    CompanyDayErrorCodeV1::CanonicalEncoding,
-                    format!("company day state hash failed: {failure}"),
-                )
-            })?;
-        hash_text(&mut writer, &COMPANY_DAY_SCHEMA_VERSION_V1.to_string())?;
-        hash_text(&mut writer, &COMPANY_DAY_ENCODING_VERSION_V1.to_string())?;
-        hash_text(&mut writer, self.lifecycle.state_hash())?;
-        hash_text(&mut writer, self.shutdown_baseline.state_hash())?;
-        hash_optional_u64(&mut writer, self.last_lifecycle_game_day)?;
-        hash_optional_u64(&mut writer, self.last_capture_sequence)?;
-        Ok(writer.finish_hex())
+        compute_company_day_state_hash(
+            self.lifecycle.state_hash(),
+            self.shutdown_baseline.state_hash(),
+            self.last_lifecycle_game_day,
+            self.last_capture_sequence,
+        )
     }
+}
+
+fn compute_company_day_state_hash(
+    lifecycle_state_hash: &str,
+    shutdown_baseline_state_hash: &str,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+) -> Result<String, CompanyDayError> {
+    let mut writer = CanonicalWriter::new(COMPANY_DAY_STATE_HASH_DOMAIN_V1).map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day state hash failed: {failure}"),
+        )
+    })?;
+    hash_text(&mut writer, &COMPANY_DAY_SCHEMA_VERSION_V1.to_string())?;
+    hash_text(&mut writer, &COMPANY_DAY_ENCODING_VERSION_V1.to_string())?;
+    hash_text(&mut writer, lifecycle_state_hash)?;
+    hash_text(&mut writer, shutdown_baseline_state_hash)?;
+    hash_optional_u64(&mut writer, last_lifecycle_game_day)?;
+    hash_optional_u64(&mut writer, last_capture_sequence)?;
+    Ok(writer.finish_hex())
 }
 
 /// 公司生命周期与停产基线共享的 committed side domain。
@@ -566,7 +579,30 @@ impl CompanyDayDomainV1 {
 
     /// 返回当前 committed 组合状态哈希。
     pub fn state_hash(&self) -> Result<String, CompanyDayError> {
-        Ok(self.capture_snapshot()?.state_hash().to_owned())
+        self.committed_snapshot_state_hash()
+    }
+
+    /// 直接从当前引擎和历史游标派生与不可变快照一致的组合哈希，避免为读哈希复制整份历史。
+    pub fn committed_snapshot_state_hash(&self) -> Result<String, CompanyDayError> {
+        Ok(self.committed_snapshot_hashes()?.0)
+    }
+
+    /// 一次遍历同时派生公司日组合哈希与生命周期快照哈希。
+    pub fn committed_snapshot_hashes(&self) -> Result<(String, String), CompanyDayError> {
+        let (last_lifecycle_game_day, last_capture_sequence) = self.lifecycle.lifecycle_watermark();
+        let lifecycle_state_hash = self.lifecycle.lifecycle_state_hash()?;
+        let snapshot_hash = compute_company_day_state_hash(
+            &lifecycle_state_hash,
+            self.shutdown_baseline.state_hash(),
+            last_lifecycle_game_day,
+            last_capture_sequence,
+        )?;
+        Ok((snapshot_hash, lifecycle_state_hash))
+    }
+
+    /// 直接派生当前生命周期引擎的规范快照哈希，不复制历史事件与批次。
+    pub fn committed_lifecycle_state_hash(&self) -> Result<String, CompanyDayError> {
+        Ok(self.lifecycle.lifecycle_state_hash()?)
     }
 
     /// 准备一次完整公司日事务候选，不修改当前 committed 状态。
@@ -828,8 +864,186 @@ impl CompanyDayDomainV1 {
         &mut self,
         observation: &CompanyDayObservationV1,
     ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
-        let mut candidate = self.prepare(observation)?;
-        self.commit_prepared(&mut candidate)
+        let batch = observation.batch();
+        let policy = observation.policy();
+        let game_day = observation.game_day();
+        let (last_lifecycle_game_day, last_capture_sequence) = self.lifecycle.lifecycle_watermark();
+        let allow_same_day_initialization_refresh = last_lifecycle_game_day == Some(game_day)
+            && last_capture_sequence == Some(0)
+            && batch.capture_sequence() > 0;
+
+        if batch.game_day() != game_day {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                CompanyDayReasonCodeV1::GameDayMismatch,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+
+        if let Some(record) = self.lifecycle.batch_record(batch.idempotency_key())? {
+            if record.batch() != batch || record.policy_hash() != policy.policy_hash() {
+                let state_hash = self.committed_snapshot_state_hash()?;
+                return Ok(CompanyDayMutationResultV1::rejected(
+                    CompanyDayReasonCodeV1::IdempotencyConflict,
+                    &state_hash,
+                    Some(CompanyLifecycleMutationStatusV1::Conflict),
+                    Some(CompanyLifecycleReasonCodeV1::IdempotencyConflict),
+                ));
+            }
+            let (baseline, disposition, reject) = validate_shutdown_baseline_components(
+                &self.shutdown_baseline,
+                observation.shutdown_baseline(),
+                game_day,
+                allow_same_day_initialization_refresh,
+            );
+            if let Some(reason) = reject {
+                let state_hash = self.committed_snapshot_state_hash()?;
+                return Ok(CompanyDayMutationResultV1::rejected(
+                    reason,
+                    &state_hash,
+                    Some(CompanyLifecycleMutationStatusV1::Replayed),
+                    None,
+                ));
+            }
+            if disposition == ShutdownBaselineDispositionV1::Applied {
+                let baseline = baseline
+                    .ok_or_else(|| corrupted("applied shutdown baseline candidate is missing"))?;
+                self.shutdown_baseline = baseline;
+            }
+            let state_hash = self.committed_snapshot_state_hash()?;
+            let status = if disposition == ShutdownBaselineDispositionV1::Applied {
+                CompanyDayMutationStatusV1::Applied
+            } else {
+                CompanyDayMutationStatusV1::Replayed
+            };
+            return Ok(CompanyDayMutationResultV1 {
+                status,
+                reason_code: None,
+                lifecycle_status: Some(CompanyLifecycleMutationStatusV1::Replayed),
+                lifecycle_reason_code: None,
+                events: record.events().to_vec(),
+                shutdown_baseline: disposition,
+                state_hash,
+            });
+        }
+
+        if batch.scan_status() != CompanyScanStatus::Complete || !batch.adapter_enabled() {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                CompanyDayReasonCodeV1::IncompleteObservation,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+        if let Some(reason) =
+            validate_order_components(last_lifecycle_game_day, last_capture_sequence, batch)
+        {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                reason,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+        if validate_catalog_entries(self.lifecycle.catalog()).is_err()
+            || validate_catalog_identity_closure(&self.lifecycle).is_err()
+        {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                CompanyDayReasonCodeV1::CatalogIdentityMismatch,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+        if let Err(reason) = validate_market_closure(&self.lifecycle, batch) {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                reason,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+        let (candidate_baseline, baseline_disposition, baseline_reject) =
+            validate_shutdown_baseline_components(
+                &self.shutdown_baseline,
+                observation.shutdown_baseline(),
+                game_day,
+                allow_same_day_initialization_refresh,
+            );
+        if let Some(reason) = baseline_reject {
+            let state_hash = self.committed_snapshot_state_hash()?;
+            return Ok(CompanyDayMutationResultV1::rejected(
+                reason,
+                &state_hash,
+                None,
+                None,
+            ));
+        }
+
+        let lifecycle = self.lifecycle.observe(batch, policy);
+        match lifecycle.status() {
+            CompanyLifecycleMutationStatusV1::Applied => {
+                if baseline_disposition == ShutdownBaselineDispositionV1::Applied {
+                    let baseline = candidate_baseline.ok_or_else(|| {
+                        corrupted("applied shutdown baseline candidate is missing")
+                    })?;
+                    self.shutdown_baseline = baseline;
+                }
+                let state_hash = self.committed_snapshot_state_hash()?;
+                Ok(CompanyDayMutationResultV1::from_lifecycle(
+                    CompanyDayMutationStatusV1::Applied,
+                    None,
+                    Some(&lifecycle),
+                    baseline_disposition,
+                    state_hash,
+                ))
+            }
+            CompanyLifecycleMutationStatusV1::Replayed => {
+                if baseline_disposition == ShutdownBaselineDispositionV1::Applied {
+                    let baseline = candidate_baseline.ok_or_else(|| {
+                        corrupted("applied shutdown baseline candidate is missing")
+                    })?;
+                    self.shutdown_baseline = baseline;
+                }
+                let state_hash = self.committed_snapshot_state_hash()?;
+                let status = if baseline_disposition == ShutdownBaselineDispositionV1::Applied {
+                    CompanyDayMutationStatusV1::Applied
+                } else {
+                    CompanyDayMutationStatusV1::Replayed
+                };
+                Ok(CompanyDayMutationResultV1::from_lifecycle(
+                    status,
+                    None,
+                    Some(&lifecycle),
+                    baseline_disposition,
+                    state_hash,
+                ))
+            }
+            CompanyLifecycleMutationStatusV1::Conflict => {
+                let state_hash = self.committed_snapshot_state_hash()?;
+                Ok(CompanyDayMutationResultV1::rejected(
+                    CompanyDayReasonCodeV1::IdempotencyConflict,
+                    &state_hash,
+                    Some(CompanyLifecycleMutationStatusV1::Conflict),
+                    Some(CompanyLifecycleReasonCodeV1::IdempotencyConflict),
+                ))
+            }
+            CompanyLifecycleMutationStatusV1::Rejected => {
+                let state_hash = self.committed_snapshot_state_hash()?;
+                Ok(CompanyDayMutationResultV1::rejected(
+                    CompanyDayReasonCodeV1::LifecycleRejected,
+                    &state_hash,
+                    Some(CompanyLifecycleMutationStatusV1::Rejected),
+                    lifecycle.reason_code(),
+                ))
+            }
+        }
     }
 
     /// 在一个原子事务中执行标准公司日观察并立即提交。
@@ -1264,12 +1478,24 @@ fn validate_order(
     base: &CompanyDaySnapshotV1,
     batch: &CompanyObservationBatchV1,
 ) -> Option<CompanyDayReasonCodeV1> {
-    let last_day = base.last_lifecycle_game_day()?;
+    validate_order_components(
+        base.last_lifecycle_game_day(),
+        base.last_capture_sequence(),
+        batch,
+    )
+}
+
+fn validate_order_components(
+    last_day: Option<u64>,
+    last_sequence: Option<u64>,
+    batch: &CompanyObservationBatchV1,
+) -> Option<CompanyDayReasonCodeV1> {
+    let last_day = last_day?;
     if batch.game_day() < last_day {
         return Some(CompanyDayReasonCodeV1::GameDayRegressed);
     }
     if batch.game_day() == last_day {
-        let last_sequence = base.last_capture_sequence().unwrap_or(0);
+        let last_sequence = last_sequence.unwrap_or(0);
         if batch.capture_sequence() <= last_sequence {
             return Some(CompanyDayReasonCodeV1::CaptureSequenceOutOfOrder);
         }
@@ -1285,6 +1511,20 @@ type BaselineValidation = (
 
 fn validate_shutdown_baseline(
     base: &CompanyDaySnapshotV1,
+    observation: &ShutdownBaselineObservationV1,
+    game_day: u64,
+    allow_same_day_initialization_refresh: bool,
+) -> BaselineValidation {
+    validate_shutdown_baseline_components(
+        base.shutdown_baseline(),
+        observation,
+        game_day,
+        allow_same_day_initialization_refresh,
+    )
+}
+
+fn validate_shutdown_baseline_components(
+    current: &IndustryDisruptionLedgerSnapshotV1,
     observation: &ShutdownBaselineObservationV1,
     game_day: u64,
     allow_same_day_initialization_refresh: bool,
@@ -1309,7 +1549,6 @@ fn validate_shutdown_baseline(
             Some(CompanyDayReasonCodeV1::ShutdownGameDayMismatch),
         );
     };
-    let current = base.shutdown_baseline();
     if current.is_empty() {
         return (
             Some(candidate),

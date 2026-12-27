@@ -20,11 +20,10 @@ use std::sync::Arc;
 #[cfg(test)]
 use sxb_application::advance_live_market_session;
 use sxb_application::{
-    encode_live_market_state_binary, market_advance_request_hash, LiveCompanyDayObservationV1,
-    LiveMarketAdvanceCompanyDayV1, LiveMarketAdvanceDividendServiceV1,
-    LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1, LiveMarketAdvancePlanV1,
-    LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1, LiveMarketAdvanceTickV1,
-    LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
+    market_advance_request_hash, LiveCompanyDayObservationV1, LiveMarketAdvanceCompanyDayV1,
+    LiveMarketAdvanceDividendServiceV1, LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1,
+    LiveMarketAdvancePlanV1, LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1,
+    LiveMarketAdvanceTickV1, LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
 };
 use sxb_canonical::{
     decode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
@@ -614,10 +613,6 @@ fn advance_market_session_entry(
         return Ok(success_market_outcome(before, "REPLAYED", result));
     }
 
-    encode_live_market_state_binary(&outcome.market).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-MARKET", before.clone())
-            .diagnostic_with(error.to_string())
-    })?;
     let fund_runtime = match outcome.side_domains.fund_runtime {
         Some(owner) => {
             let encoded = encode_fund_runtime_snapshot_binary(&owner).map_err(|error| {

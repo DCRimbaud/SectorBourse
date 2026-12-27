@@ -352,11 +352,16 @@ pub(crate) fn op_159_read_company_observation_context_live_typed(
         })?;
         validate_observation_state_hash(entry, &observation)?;
         validate_market_fence(market, &observation)?;
-        let domains = host_view::company_domain_views(entry, market, &observation);
+        let domains = host_view::company_domain_views(entry, market, &observation)?;
         validate_side_domain_closure(committed, &domains, &observation)?;
         let (states, industry_disruption) = match committed.company_day.as_deref() {
             Some(shared) => {
-                let snapshot = shared.snapshot();
+                let snapshot = shared.snapshot().map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        format!("company observation context snapshot: {error}"),
+                    )
+                })?;
                 let states = snapshot
                     .lifecycle()
                     .states()
@@ -460,12 +465,18 @@ pub(crate) fn op_161_read_company_news_archive_live_typed(
         })?;
         validate_observation_state_hash(entry, &observation)?;
         validate_market_fence(market, &observation)?;
-        let domains = host_view::company_domain_views(entry, market, &observation);
+        let domains = host_view::company_domain_views(entry, market, &observation)?;
         validate_side_domain_closure(committed, &domains, &observation)?;
         let archive = match committed.company_day.as_deref() {
             Some(shared) => {
+                let snapshot = shared.snapshot().map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        format!("company news snapshot: {error}"),
+                    )
+                })?;
                 let (news_entries, news_state_hash) =
-                    company_news_entries(shared.snapshot().lifecycle(), &observation)?;
+                    company_news_entries(snapshot.lifecycle(), &observation)?;
                 CompanyNewsArchiveView {
                     bound: true,
                     news_entries,
@@ -643,7 +654,7 @@ fn build_snapshot_result(
         ));
     }
 
-    let domains = host_view::company_domain_views(entry, market, observation);
+    let domains = host_view::company_domain_views(entry, market, observation)?;
     validate_side_domain_closure(committed, &domains, observation)?;
     let companies = company_projection(committed, &domains, observation)?;
     let lifecycle_markets = domains.lifecycle_markets;
@@ -944,7 +955,12 @@ fn company_projection(
             "company lifecycle domain is not readable",
         ));
     }
-    let snapshot = shared.snapshot();
+    let snapshot = shared.snapshot().map_err(|error| {
+        snapshot_failure(
+            observation,
+            format!("company day snapshot is unavailable: {error}"),
+        )
+    })?;
     let lifecycle = snapshot.lifecycle();
     let states = lifecycle
         .states()
