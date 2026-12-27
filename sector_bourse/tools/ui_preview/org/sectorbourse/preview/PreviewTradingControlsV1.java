@@ -25,6 +25,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiStyle;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
@@ -497,7 +498,8 @@ final class PreviewTradingControlsV1 {
                 PreviewCatalogSampleV1.DEFAULT_COMPANY,
                 3f,
                 130,
-                UiTextAlignment.LEFT),
+                UiTextAlignment.LEFT,
+                PlayerFactionColorPresetV1.PURPLE.argb()),
             TradingFormContentV1.textCell(
                 TradingFormContentV1.TextRoleV1.VALUE,
                 TradingFormContentV1.ToneV1.ACCENT,
@@ -846,7 +848,8 @@ final class PreviewTradingControlsV1 {
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.TITLE,
             TradingFormContentV1.ToneV1.ACCENT,
-            PreviewCatalogSampleV1.DEFAULT_COMPANY));
+            PreviewCatalogSampleV1.DEFAULT_COMPANY,
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.BODY,

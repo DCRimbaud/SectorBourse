@@ -58,6 +58,9 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
   public boolean developerMode() { int o = __offset(54); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean hasReduceMotion() { int o = __offset(56); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean reduceMotion() { int o = __offset(58); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String playerFactionColorPreset() { int o = __offset(60); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer playerFactionColorPresetAsByteBuffer() { return __vector_as_bytebuffer(60, 1); }
+  public ByteBuffer playerFactionColorPresetInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 60, 1); }
 
   public static int createSxbTerminalDisplaySettingsInputV1(FlatBufferBuilder builder,
       boolean hasAbbreviateLargeCreditAmounts,
@@ -87,13 +90,15 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
       boolean hasDeveloperMode,
       boolean developerMode,
       boolean hasReduceMotion,
-      boolean reduceMotion) {
-    builder.startTable(28);
+      boolean reduceMotion,
+      int playerFactionColorPresetOffset) {
+    builder.startTable(29);
     SxbTerminalDisplaySettingsInputV1.addIndustryNamesPerMarketLimit(builder, industryNamesPerMarketLimit);
     SxbTerminalDisplaySettingsInputV1.addVisibleIndustryLimit(builder, visibleIndustryLimit);
     SxbTerminalDisplaySettingsInputV1.addVisibleMarketLimit(builder, visibleMarketLimit);
     SxbTerminalDisplaySettingsInputV1.addVisibleFillLimit(builder, visibleFillLimit);
     SxbTerminalDisplaySettingsInputV1.addVisibleOrderLimit(builder, visibleOrderLimit);
+    SxbTerminalDisplaySettingsInputV1.addPlayerFactionColorPreset(builder, playerFactionColorPresetOffset);
     SxbTerminalDisplaySettingsInputV1.addInitialWorkspace(builder, initialWorkspaceOffset);
     SxbTerminalDisplaySettingsInputV1.addDirectionColorConvention(builder, directionColorConventionOffset);
     SxbTerminalDisplaySettingsInputV1.addReduceMotion(builder, reduceMotion);
@@ -120,7 +125,7 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
     return SxbTerminalDisplaySettingsInputV1.endSxbTerminalDisplaySettingsInputV1(builder);
   }
 
-  public static void startSxbTerminalDisplaySettingsInputV1(FlatBufferBuilder builder) { builder.startTable(28); }
+  public static void startSxbTerminalDisplaySettingsInputV1(FlatBufferBuilder builder) { builder.startTable(29); }
   public static void addHasAbbreviateLargeCreditAmounts(FlatBufferBuilder builder, boolean hasAbbreviateLargeCreditAmounts) { builder.addBoolean(0, hasAbbreviateLargeCreditAmounts, false); }
   public static void addAbbreviateLargeCreditAmounts(FlatBufferBuilder builder, boolean abbreviateLargeCreditAmounts) { builder.addBoolean(1, abbreviateLargeCreditAmounts, false); }
   public static void addDirectionColorConvention(FlatBufferBuilder builder, int directionColorConventionOffset) { builder.addOffset(2, directionColorConventionOffset, 0); }
@@ -149,6 +154,7 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
   public static void addDeveloperMode(FlatBufferBuilder builder, boolean developerMode) { builder.addBoolean(25, developerMode, false); }
   public static void addHasReduceMotion(FlatBufferBuilder builder, boolean hasReduceMotion) { builder.addBoolean(26, hasReduceMotion, false); }
   public static void addReduceMotion(FlatBufferBuilder builder, boolean reduceMotion) { builder.addBoolean(27, reduceMotion, false); }
+  public static void addPlayerFactionColorPreset(FlatBufferBuilder builder, int playerFactionColorPresetOffset) { builder.addOffset(28, playerFactionColorPresetOffset, 0); }
   public static int endSxbTerminalDisplaySettingsInputV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -222,11 +228,14 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
     _o.setHasReduceMotion(_oHasReduceMotion);
     boolean _oReduceMotion = reduceMotion();
     _o.setReduceMotion(_oReduceMotion);
+    String _oPlayerFactionColorPreset = playerFactionColorPreset();
+    _o.setPlayerFactionColorPreset(_oPlayerFactionColorPreset);
   }
   public static int pack(FlatBufferBuilder builder, SxbTerminalDisplaySettingsInputV1T _o) {
     if (_o == null) return 0;
     int _directionColorConvention = _o.getDirectionColorConvention() == null ? 0 : builder.createString(_o.getDirectionColorConvention());
     int _initialWorkspace = _o.getInitialWorkspace() == null ? 0 : builder.createString(_o.getInitialWorkspace());
+    int _playerFactionColorPreset = _o.getPlayerFactionColorPreset() == null ? 0 : builder.createString(_o.getPlayerFactionColorPreset());
     return createSxbTerminalDisplaySettingsInputV1(
       builder,
       _o.getHasAbbreviateLargeCreditAmounts(),
@@ -256,6 +265,7 @@ public final class SxbTerminalDisplaySettingsInputV1 extends com.google.flatbuff
       _o.getHasDeveloperMode(),
       _o.getDeveloperMode(),
       _o.getHasReduceMotion(),
-      _o.getReduceMotion());
+      _o.getReduceMotion(),
+      _playerFactionColorPreset);
   }
 }

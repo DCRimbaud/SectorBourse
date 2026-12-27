@@ -1,5 +1,5 @@
 /*
- * 职责：保存一次主线程经济观察后的市场、失败计数、来源模组和语义分类结果，并提供稳定阵营名索引。
+ * 职责：保存一次主线程经济观察后的市场、失败计数、来源模组和语义分类结果，并提供稳定阵营名与运行时颜色索引。
  * 边界：构造器只做一次防御性复制，只读列表直接暴露已验证的不可变结果；快照不得持有 SectorAPI/MarketAPI 等活对象。
  * 失败语义：单项读取失败通过失败计数保留诊断，不能伪装成完整行情或放宽下游投影。
  * 最近修改：2026-12-10。
@@ -66,6 +66,9 @@ public final class GameEconomySnapshot {
 
   /** 阵营标识到本地化显示名的只读索引；同一阵营只保留首个稳定观察值。 */
   private final Map<String, String> factionNamesById;
+
+  /** 阵营标识到 FactionAPI.getBaseUIColor() 原始 ARGB 的只读索引。 */
+  private final Map<String, Integer> factionColorsById;
 
   /** 对每个保留工业执行的不可变语义分类。 */
   private final EconomySectorClassificationBatchV1 classification;
@@ -152,6 +155,43 @@ public final class GameEconomySnapshot {
       List<String> industryIds,
       List<GameMarketObservation> markets,
       EconomySectorClassificationBatchV1 classification) {
+    this(
+        identity,
+        factionCount,
+        visibleMarketCount,
+        hiddenMarketCount,
+        conditionOnlyMarketCount,
+        failedMarketCount,
+        failedIndustryCount,
+        failedCommodityCount,
+        sourceModIds,
+        industryInstanceCount,
+        uniqueIndustryCount,
+        economicCommodityCount,
+        industryIds,
+        markets,
+        classification,
+        Collections.<String, Integer>emptyMap());
+  }
+
+  /** 构造带完整诊断、分类与运行时势力颜色的主快照。 */
+  public GameEconomySnapshot(
+      GameRuntimeIdentity identity,
+      int factionCount,
+      int visibleMarketCount,
+      int hiddenMarketCount,
+      int conditionOnlyMarketCount,
+      int failedMarketCount,
+      int failedIndustryCount,
+      int failedCommodityCount,
+      List<String> sourceModIds,
+      int industryInstanceCount,
+      int uniqueIndustryCount,
+      int economicCommodityCount,
+      List<String> industryIds,
+      List<GameMarketObservation> markets,
+      EconomySectorClassificationBatchV1 classification,
+      Map<String, Integer> factionColorsById) {
     this.identity = Objects.requireNonNull(identity, "identity");
     this.factionCount = factionCount;
     this.visibleMarketCount = visibleMarketCount;
@@ -179,6 +219,15 @@ public final class GameEconomySnapshot {
       }
     }
     this.factionNamesById = Collections.unmodifiableMap(factionNames);
+    TreeMap<String, Integer> factionColors = new TreeMap<String, Integer>();
+    for (Map.Entry<String, Integer> entry :
+        Objects.requireNonNull(factionColorsById, "factionColorsById").entrySet()) {
+      String factionId = Objects.requireNonNull(entry.getKey(), "factionColorId").trim();
+      if (!factionId.isEmpty()) {
+        factionColors.put(factionId, Objects.requireNonNull(entry.getValue(), "factionColor"));
+      }
+    }
+    this.factionColorsById = Collections.unmodifiableMap(factionColors);
     this.classification = Objects.requireNonNull(classification, "classification");
   }
 
@@ -272,6 +321,11 @@ public final class GameEconomySnapshot {
   /** 返回稳定的阵营显示名索引，不因每次 UI 查询复制整张市场列表。 */
   public Map<String, String> factionNamesById() {
     return factionNamesById;
+  }
+
+  /** 返回观察层捕获的势力原始 ARGB 颜色；离线预览和旧测试可保持空映射。 */
+  public Map<String, Integer> factionColorsById() {
+    return factionColorsById;
   }
 
   public EconomySectorClassificationBatchV1 classification() {

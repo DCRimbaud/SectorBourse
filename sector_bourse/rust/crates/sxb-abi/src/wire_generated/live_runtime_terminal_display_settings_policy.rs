@@ -75,6 +75,8 @@ mod _wire_generated_bindings {
         output.ui_logging_detailed = value_ui_logging_detailed;
         let value_reduce_motion = source.reduce_motion;
         output.reduce_motion = value_reduce_motion;
+        let value_player_faction_color_preset = source.player_faction_color_preset.to_owned();
+        output.player_faction_color_preset = Some(value_player_faction_color_preset);
         Ok(output)
     }
 

@@ -251,7 +251,12 @@ public final class CompanyResearchViewV1 extends UiContainer {
     }
     Text text =
         new Text(
-            UiStyle.of().fillWidth(true), block.text(), style.textStyle, block.tone().argb(), 1f);
+            UiStyle.of().fillWidth(true),
+            block.text(),
+            style.textStyle,
+            block.tone().argb(),
+            1f,
+            block.highlights());
     body.addChild(text);
   }
 

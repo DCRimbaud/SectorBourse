@@ -44,6 +44,43 @@ pub struct MergedMarketSettingsV1 {
     pub board_lot_size: Option<i64>,
 }
 
+/// 终端显示设置输入；字段缺失或类型错误均保持为 `None`。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MergedTerminalDisplaySettingsV1 {
+    /// 大额信用点缩写开关。
+    pub abbreviate_large_credit_amounts: Option<bool>,
+    /// 原始涨跌配色配置值。
+    pub direction_color_convention: Option<String>,
+    /// 活动订单可见行数。
+    pub visible_order_limit: Option<i64>,
+    /// 近期成交可见行数。
+    pub visible_fill_limit: Option<i64>,
+    /// 市场列表可见行数。
+    pub visible_market_limit: Option<i64>,
+    /// 单行行业标识数。
+    pub visible_industry_limit: Option<i64>,
+    /// 单市场行业名称数。
+    pub industry_names_per_market_limit: Option<i64>,
+    /// 经济预览开关。
+    pub show_economy_preview: Option<bool>,
+    /// NPC 参与者归因开关。
+    pub show_participant_attribution: Option<bool>,
+    /// 诊断工作区可见性。
+    pub show_diagnostics_workspace: Option<bool>,
+    /// 原始初始工作区配置值。
+    pub initial_workspace: Option<String>,
+    /// UI 日志总开关。
+    pub ui_logging_enabled: Option<bool>,
+    /// UI 详细日志开关。
+    pub ui_logging_detailed: Option<bool>,
+    /// 开发者模式开关。
+    pub developer_mode: Option<bool>,
+    /// 减少动效开关。
+    pub reduce_motion: Option<bool>,
+    /// 玩家势力公司名预设色原始配置值。
+    pub player_faction_color_preset: Option<String>,
+}
+
 /// 公司投影、bootstrap 与估值设置输入。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MergedCompanySettingsV1 {
@@ -158,6 +195,8 @@ pub struct MergedProductsSettingsV1 {
 /// 玩家设置策略输入树的 Rust 只读快照。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MergedPlayerSettingsSnapshotV1 {
+    /// 终端显示设置。
+    pub display: MergedTerminalDisplaySettingsV1,
     /// 市场设置。
     pub market: MergedMarketSettingsV1,
     /// 公司设置。
@@ -622,6 +661,7 @@ fn format_number_text(value: f64) -> String {
 }
 
 fn extract_player_settings(root: &BTreeMap<String, JsonValue>) -> MergedPlayerSettingsSnapshotV1 {
+    let display = section(root, "display");
     let market = section(root, "market");
     let company = section(root, "company");
     let orders = section(root, "orders");
@@ -631,6 +671,24 @@ fn extract_player_settings(root: &BTreeMap<String, JsonValue>) -> MergedPlayerSe
     let company_names = object_section(root, "companyNames");
     let products = section(root, "products");
     MergedPlayerSettingsSnapshotV1 {
+        display: MergedTerminalDisplaySettingsV1 {
+            abbreviate_large_credit_amounts: boolean_value(display, "abbreviateLargeCreditAmounts"),
+            direction_color_convention: text_value(display, "directionColorConvention"),
+            visible_order_limit: integer_value(display, "visibleOrderLimit"),
+            visible_fill_limit: integer_value(display, "visibleFillLimit"),
+            visible_market_limit: integer_value(display, "visibleMarketLimit"),
+            visible_industry_limit: integer_value(display, "visibleIndustryLimit"),
+            industry_names_per_market_limit: integer_value(display, "industryNamesPerMarketLimit"),
+            show_economy_preview: boolean_value(display, "showEconomyPreview"),
+            show_participant_attribution: boolean_value(display, "showParticipantAttribution"),
+            show_diagnostics_workspace: boolean_value(display, "showDiagnosticsWorkspace"),
+            initial_workspace: text_value(display, "initialWorkspace"),
+            ui_logging_enabled: boolean_value(display, "uiLoggingEnabled"),
+            ui_logging_detailed: boolean_value(display, "uiLoggingDetailed"),
+            developer_mode: boolean_value(display, "developerMode"),
+            reduce_motion: boolean_value(display, "reduceMotion"),
+            player_faction_color_preset: text_value(display, "playerFactionColorPreset"),
+        },
         market: MergedMarketSettingsV1 {
             multi_instrument_enabled: boolean_value(market, "multiInstrumentEnabled"),
             maximum_instrument_count: integer_value(market, "maximumInstrumentCount"),
@@ -803,6 +861,7 @@ mod tests {
         let source = r#"{
             "schemaVersion": 16,
             "wallet": {"extendCreditLimitTo64Bit": true},
+            "display": {"playerFactionColorPreset": "green", "abbreviateLargeCreditAmounts": true},
             "market": {"multiInstrumentEnabled": true, "maximumInstrumentCount": 100, "boardLotSize": 100},
             "products": {"stockOnlyMode": true},
             "company": {
@@ -821,6 +880,14 @@ mod tests {
         assert!(parsed.campaign_start_valid);
         assert!(parsed.has_wallet_extend_credit_limit);
         assert!(parsed.wallet_extend_credit_limit);
+        assert_eq!(
+            parsed
+                .settings
+                .display
+                .player_faction_color_preset
+                .as_deref(),
+            Some("green")
+        );
         assert_eq!(parsed.settings.market.maximum_instrument_count, Some(100));
         assert_eq!(
             parsed

@@ -15,6 +15,7 @@ import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.input.InputEventAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
+import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
 import java.awt.Color;
 import java.util.ArrayList;
@@ -1234,10 +1235,12 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       }
       if (market.isPresent() && session().showsQuote()) {
         FillStagedCommitMarketStateV1 state = market.get();
-        text.addPara(
+        String instrumentId = state.snapshot().instrumentId();
+        String companyName = session().instrumentDisplayName(instrumentId);
+        String line =
             session().label("sxb.ui.runtime.instrument", "Instrument")
                 + ": "
-                + session().instrumentDisplayName(state.snapshot().instrumentId())
+                + companyName
                 + " | "
                 + session().label("sxb.ui.runtime.reference_price", "Reference price")
                 + ": "
@@ -1249,7 +1252,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
                 + " | "
                 + session().label("sxb.ui.runtime.ask", "Ask")
                 + ": "
-                + session().money(state.snapshot().ask().raw()));
+                + session().money(state.snapshot().ask().raw());
+        LabelAPI label = text.addPara(line);
+        applyCompanyNameHighlight(
+            label, label.getText(), line, companyName, session().companyNameColor(instrumentId));
         renderPriceChange(text, snapshot, state);
       }
       if (session().navigation.current() == WorkspaceId.COMPANY_RESEARCH) {

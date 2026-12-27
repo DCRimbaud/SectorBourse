@@ -1061,11 +1061,15 @@ abstract class TradingTerminalSessionStateV1 {
           leaderChangePpm >= 0L
               ? label("sxb.ui.market.leader_gain", "领涨")
               : label("sxb.ui.market.leader_loss", "领跌");
-      return direction
-          + " "
-          + instrumentDisplayName(leaderInstrumentId)
-          + " "
-          + signedPercent(leaderChangePpm);
+      return direction + " " + leaderName() + " " + signedPercent(leaderChangePpm);
+    }
+
+    String leaderName() {
+      return leaderInstrumentId.isEmpty() ? "" : instrumentDisplayName(leaderInstrumentId);
+    }
+
+    int leaderColorArgb() {
+      return leaderInstrumentId.isEmpty() ? 0 : companyNameColor(leaderInstrumentId);
     }
   }
 
@@ -1317,4 +1321,6 @@ abstract class TradingTerminalSessionStateV1 {
   abstract String label(String key, String fallback);
 
   abstract String instrumentDisplayName(String instrumentId);
+
+  abstract int companyNameColor(String instrumentId);
 }

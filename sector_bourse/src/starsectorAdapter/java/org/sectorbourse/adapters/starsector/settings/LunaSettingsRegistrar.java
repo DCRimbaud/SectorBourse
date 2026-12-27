@@ -14,6 +14,7 @@ import com.fs.starfarer.api.Global;
 import lunalib.lunaSettings.LunaSettings;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 
 /** 精简后的 LunaLib 玩家设置。 */
 public final class LunaSettingsRegistrar {
@@ -56,6 +57,15 @@ public final class LunaSettingsRegistrar {
               "中国模式红涨绿跌；国际模式绿涨红跌。"),
           text.value("Chinese", "中国模式"),
           text.value("Chinese,International,Auto", "中国模式,国际模式,自动"),
+          general);
+      api.radio(
+          "sxb_playerFactionColorPreset",
+          text.value("Player faction company color", "玩家势力公司颜色"),
+          text.value(
+              "Color used for company names owned by the player faction. Reopen the terminal to apply.",
+              "玩家势力所属公司名的文字颜色；重开交易终端生效。"),
+          PlayerFactionColorPresetV1.DEFAULT.displayLabel(chinese),
+          PlayerFactionColorPresetV1.options(chinese),
           general);
       api.bool(
           "sxb_abbreviateLargeAmounts",

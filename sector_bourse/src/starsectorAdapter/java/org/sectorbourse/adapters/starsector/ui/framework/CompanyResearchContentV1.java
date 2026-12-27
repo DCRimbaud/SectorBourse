@@ -65,11 +65,20 @@ public final class CompanyResearchContentV1 {
     private final TextRoleV1 role;
     private final ToneV1 tone;
     private final String text;
+    private final List<UiTextHighlightV1> highlights;
 
-    private TextBlockV1(TextRoleV1 role, ToneV1 tone, String text) {
+    private TextBlockV1(
+        TextRoleV1 role, ToneV1 tone, String text, List<UiTextHighlightV1> highlights) {
       this.role = Objects.requireNonNull(role, "role");
       this.tone = Objects.requireNonNull(tone, "tone");
       this.text = Objects.requireNonNull(text, "text");
+      List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>();
+      if (highlights != null) {
+        for (UiTextHighlightV1 highlight : highlights) {
+          copied.add(Objects.requireNonNull(highlight, "highlight"));
+        }
+      }
+      this.highlights = Collections.unmodifiableList(copied);
     }
 
     public TextRoleV1 role() {
@@ -82,6 +91,10 @@ public final class CompanyResearchContentV1 {
 
     public String text() {
       return text;
+    }
+
+    public List<UiTextHighlightV1> highlights() {
+      return highlights;
     }
   }
 
@@ -309,7 +322,17 @@ public final class CompanyResearchContentV1 {
 
   /** 创建一段文字块。 */
   public static TextBlockV1 text(TextRoleV1 role, ToneV1 tone, String text) {
-    return new TextBlockV1(role, tone, text);
+    return new TextBlockV1(role, tone, text, Collections.<UiTextHighlightV1>emptyList());
+  }
+
+  /** 创建只在多个精确子串上使用独立颜色的文字块。 */
+  public static TextBlockV1 highlightedText(
+      TextRoleV1 role, ToneV1 tone, String text, UiTextHighlightV1... highlights) {
+    List<UiTextHighlightV1> copied = new ArrayList<UiTextHighlightV1>();
+    if (highlights != null) {
+      Collections.addAll(copied, highlights);
+    }
+    return new TextBlockV1(role, tone, text, copied);
   }
 
   /** 创建表格块；空行集仍显示带标题和表头的空表。 */

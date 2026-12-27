@@ -44,6 +44,9 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
   public boolean uiLoggingEnabled() { int o = __offset(26); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean uiLoggingDetailed() { int o = __offset(28); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean reduceMotion() { int o = __offset(30); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String playerFactionColorPreset() { int o = __offset(32); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer playerFactionColorPresetAsByteBuffer() { return __vector_as_bytebuffer(32, 1); }
+  public ByteBuffer playerFactionColorPresetInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 32, 1); }
 
   public static int createSxbTerminalDisplaySettingsPolicySettingsResultV1(FlatBufferBuilder builder,
       boolean abbreviateLargeCreditAmounts,
@@ -59,13 +62,15 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
       int initialWorkspaceOffset,
       boolean uiLoggingEnabled,
       boolean uiLoggingDetailed,
-      boolean reduceMotion) {
-    builder.startTable(14);
+      boolean reduceMotion,
+      int playerFactionColorPresetOffset) {
+    builder.startTable(15);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addIndustryNamesPerMarketLimit(builder, industryNamesPerMarketLimit);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addVisibleIndustryLimit(builder, visibleIndustryLimit);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addVisibleMarketLimit(builder, visibleMarketLimit);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addVisibleFillLimit(builder, visibleFillLimit);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addVisibleOrderLimit(builder, visibleOrderLimit);
+    SxbTerminalDisplaySettingsPolicySettingsResultV1.addPlayerFactionColorPreset(builder, playerFactionColorPresetOffset);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addInitialWorkspace(builder, initialWorkspaceOffset);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addDirectionColorConvention(builder, directionColorConventionOffset);
     SxbTerminalDisplaySettingsPolicySettingsResultV1.addReduceMotion(builder, reduceMotion);
@@ -78,7 +83,7 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
     return SxbTerminalDisplaySettingsPolicySettingsResultV1.endSxbTerminalDisplaySettingsPolicySettingsResultV1(builder);
   }
 
-  public static void startSxbTerminalDisplaySettingsPolicySettingsResultV1(FlatBufferBuilder builder) { builder.startTable(14); }
+  public static void startSxbTerminalDisplaySettingsPolicySettingsResultV1(FlatBufferBuilder builder) { builder.startTable(15); }
   public static void addAbbreviateLargeCreditAmounts(FlatBufferBuilder builder, boolean abbreviateLargeCreditAmounts) { builder.addBoolean(0, abbreviateLargeCreditAmounts, false); }
   public static void addDirectionColorConvention(FlatBufferBuilder builder, int directionColorConventionOffset) { builder.addOffset(1, directionColorConventionOffset, 0); }
   public static void addVisibleOrderLimit(FlatBufferBuilder builder, long visibleOrderLimit) { builder.addLong(2, visibleOrderLimit, 0L); }
@@ -93,6 +98,7 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
   public static void addUiLoggingEnabled(FlatBufferBuilder builder, boolean uiLoggingEnabled) { builder.addBoolean(11, uiLoggingEnabled, false); }
   public static void addUiLoggingDetailed(FlatBufferBuilder builder, boolean uiLoggingDetailed) { builder.addBoolean(12, uiLoggingDetailed, false); }
   public static void addReduceMotion(FlatBufferBuilder builder, boolean reduceMotion) { builder.addBoolean(13, reduceMotion, false); }
+  public static void addPlayerFactionColorPreset(FlatBufferBuilder builder, int playerFactionColorPresetOffset) { builder.addOffset(14, playerFactionColorPresetOffset, 0); }
   public static int endSxbTerminalDisplaySettingsPolicySettingsResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -138,11 +144,14 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
     _o.setUiLoggingDetailed(_oUiLoggingDetailed);
     boolean _oReduceMotion = reduceMotion();
     _o.setReduceMotion(_oReduceMotion);
+    String _oPlayerFactionColorPreset = playerFactionColorPreset();
+    _o.setPlayerFactionColorPreset(_oPlayerFactionColorPreset);
   }
   public static int pack(FlatBufferBuilder builder, SxbTerminalDisplaySettingsPolicySettingsResultV1T _o) {
     if (_o == null) return 0;
     int _directionColorConvention = _o.getDirectionColorConvention() == null ? 0 : builder.createString(_o.getDirectionColorConvention());
     int _initialWorkspace = _o.getInitialWorkspace() == null ? 0 : builder.createString(_o.getInitialWorkspace());
+    int _playerFactionColorPreset = _o.getPlayerFactionColorPreset() == null ? 0 : builder.createString(_o.getPlayerFactionColorPreset());
     return createSxbTerminalDisplaySettingsPolicySettingsResultV1(
       builder,
       _o.getAbbreviateLargeCreditAmounts(),
@@ -158,6 +167,7 @@ public final class SxbTerminalDisplaySettingsPolicySettingsResultV1 extends com.
       _initialWorkspace,
       _o.getUiLoggingEnabled(),
       _o.getUiLoggingDetailed(),
-      _o.getReduceMotion());
+      _o.getReduceMotion(),
+      _playerFactionColorPreset);
   }
 }

@@ -1140,6 +1140,7 @@ class GameEntryContractTest {
 
     assertTrue(settings.contains("\"abbreviateLargeCreditAmounts\": true"));
     assertTrue(settings.contains("\"directionColorConvention\": \"chinese\""));
+    assertTrue(settings.contains("\"playerFactionColorPreset\": \"purple\""));
     assertTrue(settings.contains("\"language\": \"auto\""));
     assertTrue(settings.contains("\"initialWorkspace\": \"instrument\""));
     assertTrue(settings.contains("\"showDiagnosticsWorkspace\": true"));
@@ -1165,6 +1166,7 @@ class GameEntryContractTest {
     assertFalse(displaySettings.contains("\"showAsciiGlitchEffects\""));
     assertTrue(displaySettings.contains("\"reduceMotion\""));
     assertTrue(displaySettings.contains("\"directionColorConvention\""));
+    assertTrue(displaySettings.contains("\"playerFactionColorPreset\""));
     assertTrue(displaySettings.contains("LunaSettingsBridge.load"));
     assertTrue(displaySettings.contains("TerminalDisplaySettingsV1"));
     assertTrue(displaySettings.contains("abbreviateLargeCreditAmounts"));
@@ -1178,6 +1180,7 @@ class GameEntryContractTest {
     assertTrue(displaySettings.contains("loadUiLoggingEnabled()"));
     assertTrue(displaySettings.contains("loadUiLoggingDetailed()"));
     assertTrue(displaySettings.contains("loadDirectionColorConvention()"));
+    assertTrue(displaySettings.contains("loadPlayerFactionColorPreset()"));
     assertTrue(displaySettings.contains("loadVisibleMarketLimit()"));
     assertTrue(displaySettings.contains("loadVisibleIndustryLimit()"));
     assertTrue(displaySettings.contains("loadVisibleFillLimit()"));
@@ -1203,6 +1206,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("hasSelectedPreviousCleanMark"));
     assertFalse(dialog.contains("previousCleanMark("));
     assertTrue(lunaSettings.contains("sxb_directionColorConvention"));
+    assertTrue(lunaSettings.contains("sxb_playerFactionColorPreset"));
     assertFalse(lunaSettings.contains("sxb_language"));
     assertFalse(lunaSettings.contains("English,简体中文,Auto"));
     assertFalse(lunaSettings.contains("sxb_visibleMarketLimit"));
@@ -2134,6 +2138,7 @@ class GameEntryContractTest {
     assertTrue(packaged.contains("\"extendCreditLimitTo64Bit\": true"));
     assertTrue(packaged.contains("\"abbreviateLargeCreditAmounts\": true"));
     assertTrue(packaged.contains("\"directionColorConvention\": \"chinese\""));
+    assertTrue(packaged.contains("\"playerFactionColorPreset\": \"purple\""));
     assertTrue(packaged.contains("\"language\": \"auto\""));
     assertTrue(packaged.contains("\"initialWorkspace\": \"instrument\""));
     assertTrue(packaged.contains("\"showDiagnosticsWorkspace\": true"));

@@ -18164,6 +18164,7 @@ pub mod sxb {
             pub const VT_DEVELOPER_MODE: ::flatbuffers::VOffsetT = 54;
             pub const VT_HAS_REDUCE_MOTION: ::flatbuffers::VOffsetT = 56;
             pub const VT_REDUCE_MOTION: ::flatbuffers::VOffsetT = 58;
+            pub const VT_PLAYER_FACTION_COLOR_PRESET: ::flatbuffers::VOffsetT = 60;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -18181,6 +18182,7 @@ pub mod sxb {
                 builder.add_visible_market_limit(args.visible_market_limit);
                 builder.add_visible_fill_limit(args.visible_fill_limit);
                 builder.add_visible_order_limit(args.visible_order_limit);
+                if let Some(x) = args.player_faction_color_preset { builder.add_player_faction_color_preset(x); }
                 if let Some(x) = args.initial_workspace { builder.add_initial_workspace(x); }
                 if let Some(x) = args.direction_color_convention { builder.add_direction_color_convention(x); }
                 builder.add_reduce_motion(args.reduce_motion);
@@ -18240,6 +18242,9 @@ pub mod sxb {
                 let developer_mode = self.developer_mode();
                 let has_reduce_motion = self.has_reduce_motion();
                 let reduce_motion = self.reduce_motion();
+                let player_faction_color_preset = self.player_faction_color_preset().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbTerminalDisplaySettingsInputV1T {
                     has_abbreviate_large_credit_amounts,
                     abbreviate_large_credit_amounts,
@@ -18269,6 +18274,7 @@ pub mod sxb {
                     developer_mode,
                     has_reduce_motion,
                     reduce_motion,
+                    player_faction_color_preset,
                 }
             }
 
@@ -18495,6 +18501,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<bool>(SxbTerminalDisplaySettingsInputV1::VT_REDUCE_MOTION, Some(false)).unwrap()}
             }
+
+            #[inline]
+            pub fn player_faction_color_preset(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminalDisplaySettingsInputV1::VT_PLAYER_FACTION_COLOR_PRESET, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbTerminalDisplaySettingsInputV1<'_> {
@@ -18531,6 +18545,7 @@ pub mod sxb {
                     .visit_field::<bool>("developer_mode", Self::VT_DEVELOPER_MODE, false)?
                     .visit_field::<bool>("has_reduce_motion", Self::VT_HAS_REDUCE_MOTION, false)?
                     .visit_field::<bool>("reduce_motion", Self::VT_REDUCE_MOTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("player_faction_color_preset", Self::VT_PLAYER_FACTION_COLOR_PRESET, false)?
                     .finish();
                 Ok(())
             }
@@ -18565,6 +18580,7 @@ pub mod sxb {
             pub developer_mode: bool,
             pub has_reduce_motion: bool,
             pub reduce_motion: bool,
+            pub player_faction_color_preset: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbTerminalDisplaySettingsInputV1Args<'a> {
@@ -18599,6 +18615,7 @@ pub mod sxb {
                     developer_mode: false,
                     has_reduce_motion: false,
                     reduce_motion: false,
+                    player_faction_color_preset: None,
                 }
             }
         }
@@ -18750,6 +18767,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_player_faction_color_preset(&mut self, player_faction_color_preset: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminalDisplaySettingsInputV1::VT_PLAYER_FACTION_COLOR_PRESET, player_faction_color_preset);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminalDisplaySettingsInputV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbTerminalDisplaySettingsInputV1Builder {
@@ -18796,6 +18818,7 @@ pub mod sxb {
                 ds.field("developer_mode", &self.developer_mode());
                 ds.field("has_reduce_motion", &self.has_reduce_motion());
                 ds.field("reduce_motion", &self.reduce_motion());
+                ds.field("player_faction_color_preset", &self.player_faction_color_preset());
                 ds.finish()
             }
         }
@@ -18831,6 +18854,7 @@ pub mod sxb {
             pub developer_mode: bool,
             pub has_reduce_motion: bool,
             pub reduce_motion: bool,
+            pub player_faction_color_preset: Option<alloc::string::String>,
         }
 
         impl Default for SxbTerminalDisplaySettingsInputV1T {
@@ -18864,6 +18888,7 @@ pub mod sxb {
                     developer_mode: false,
                     has_reduce_motion: false,
                     reduce_motion: false,
+                    player_faction_color_preset: None,
                 }
             }
         }
@@ -18905,6 +18930,9 @@ pub mod sxb {
                 let developer_mode = self.developer_mode;
                 let has_reduce_motion = self.has_reduce_motion;
                 let reduce_motion = self.reduce_motion;
+                let player_faction_color_preset = self.player_faction_color_preset.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbTerminalDisplaySettingsInputV1::create(_fbb, &SxbTerminalDisplaySettingsInputV1Args{
                     has_abbreviate_large_credit_amounts,
                     abbreviate_large_credit_amounts,
@@ -18934,6 +18962,7 @@ pub mod sxb {
                     developer_mode,
                     has_reduce_motion,
                     reduce_motion,
+                    player_faction_color_preset,
                 })
             }
         }
@@ -237150,6 +237179,7 @@ pub mod sxb {
             pub const VT_UI_LOGGING_ENABLED: ::flatbuffers::VOffsetT = 26;
             pub const VT_UI_LOGGING_DETAILED: ::flatbuffers::VOffsetT = 28;
             pub const VT_REDUCE_MOTION: ::flatbuffers::VOffsetT = 30;
+            pub const VT_PLAYER_FACTION_COLOR_PRESET: ::flatbuffers::VOffsetT = 32;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -237167,6 +237197,7 @@ pub mod sxb {
                 builder.add_visible_market_limit(args.visible_market_limit);
                 builder.add_visible_fill_limit(args.visible_fill_limit);
                 builder.add_visible_order_limit(args.visible_order_limit);
+                if let Some(x) = args.player_faction_color_preset { builder.add_player_faction_color_preset(x); }
                 if let Some(x) = args.initial_workspace { builder.add_initial_workspace(x); }
                 if let Some(x) = args.direction_color_convention { builder.add_direction_color_convention(x); }
                 builder.add_reduce_motion(args.reduce_motion);
@@ -237198,6 +237229,9 @@ pub mod sxb {
                 let ui_logging_enabled = self.ui_logging_enabled();
                 let ui_logging_detailed = self.ui_logging_detailed();
                 let reduce_motion = self.reduce_motion();
+                let player_faction_color_preset = self.player_faction_color_preset().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbTerminalDisplaySettingsPolicySettingsResultV1T {
                     abbreviate_large_credit_amounts,
                     direction_color_convention,
@@ -237213,6 +237247,7 @@ pub mod sxb {
                     ui_logging_enabled,
                     ui_logging_detailed,
                     reduce_motion,
+                    player_faction_color_preset,
                 }
             }
 
@@ -237327,6 +237362,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<bool>(SxbTerminalDisplaySettingsPolicySettingsResultV1::VT_REDUCE_MOTION, Some(false)).unwrap()}
             }
+
+            #[inline]
+            pub fn player_faction_color_preset(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbTerminalDisplaySettingsPolicySettingsResultV1::VT_PLAYER_FACTION_COLOR_PRESET, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbTerminalDisplaySettingsPolicySettingsResultV1<'_> {
@@ -237349,6 +237392,7 @@ pub mod sxb {
                     .visit_field::<bool>("ui_logging_enabled", Self::VT_UI_LOGGING_ENABLED, false)?
                     .visit_field::<bool>("ui_logging_detailed", Self::VT_UI_LOGGING_DETAILED, false)?
                     .visit_field::<bool>("reduce_motion", Self::VT_REDUCE_MOTION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("player_faction_color_preset", Self::VT_PLAYER_FACTION_COLOR_PRESET, false)?
                     .finish();
                 Ok(())
             }
@@ -237369,6 +237413,7 @@ pub mod sxb {
             pub ui_logging_enabled: bool,
             pub ui_logging_detailed: bool,
             pub reduce_motion: bool,
+            pub player_faction_color_preset: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbTerminalDisplaySettingsPolicySettingsResultV1Args<'a> {
@@ -237389,6 +237434,7 @@ pub mod sxb {
                     ui_logging_enabled: false,
                     ui_logging_detailed: false,
                     reduce_motion: false,
+                    player_faction_color_preset: None,
                 }
             }
         }
@@ -237470,6 +237516,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_player_faction_color_preset(&mut self, player_faction_color_preset: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbTerminalDisplaySettingsPolicySettingsResultV1::VT_PLAYER_FACTION_COLOR_PRESET, player_faction_color_preset);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbTerminalDisplaySettingsPolicySettingsResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbTerminalDisplaySettingsPolicySettingsResultV1Builder {
@@ -237502,6 +237553,7 @@ pub mod sxb {
                 ds.field("ui_logging_enabled", &self.ui_logging_enabled());
                 ds.field("ui_logging_detailed", &self.ui_logging_detailed());
                 ds.field("reduce_motion", &self.reduce_motion());
+                ds.field("player_faction_color_preset", &self.player_faction_color_preset());
                 ds.finish()
             }
         }
@@ -237523,6 +237575,7 @@ pub mod sxb {
             pub ui_logging_enabled: bool,
             pub ui_logging_detailed: bool,
             pub reduce_motion: bool,
+            pub player_faction_color_preset: Option<alloc::string::String>,
         }
 
         impl Default for SxbTerminalDisplaySettingsPolicySettingsResultV1T {
@@ -237542,6 +237595,7 @@ pub mod sxb {
                     ui_logging_enabled: false,
                     ui_logging_detailed: false,
                     reduce_motion: false,
+                    player_faction_color_preset: None,
                 }
             }
         }
@@ -237569,6 +237623,9 @@ pub mod sxb {
                 let ui_logging_enabled = self.ui_logging_enabled;
                 let ui_logging_detailed = self.ui_logging_detailed;
                 let reduce_motion = self.reduce_motion;
+                let player_faction_color_preset = self.player_faction_color_preset.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbTerminalDisplaySettingsPolicySettingsResultV1::create(_fbb, &SxbTerminalDisplaySettingsPolicySettingsResultV1Args{
                     abbreviate_large_credit_amounts,
                     direction_color_convention,
@@ -237584,6 +237641,7 @@ pub mod sxb {
                     ui_logging_enabled,
                     ui_logging_detailed,
                     reduce_motion,
+                    player_faction_color_preset,
                 })
             }
         }

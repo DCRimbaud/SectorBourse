@@ -432,9 +432,16 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
 
   private void addTextBlock(Column body, ReadOnlyDataContentV1.TextV1 block) {
     TextRole role = role(block.role());
+    int colorArgb = block.colorArgb() != 0 ? block.colorArgb() : block.tone().argb();
     body.addChild(
         new Text(
-            UiStyle.of().fillWidth(true), block.text(), role.textStyle, block.tone().argb(), 1f));
+            UiStyle.of().fillWidth(true),
+            block.text(),
+            role.textStyle,
+            colorArgb,
+            1f,
+            block.highlightText(),
+            block.highlightColorArgb()));
   }
 
   private void addTableBlock(Column body, ReadOnlyDataContentV1.TableV1 block) {
@@ -455,7 +462,14 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     }
     List<Table.Row> rows = new ArrayList<Table.Row>(block.rows().size());
     for (ReadOnlyDataContentV1.RowV1 row : block.rows()) {
-      rows.add(new Table.Row(row.rowId(), row.cells(), row.tone().argb()));
+      rows.add(
+          new Table.Row(
+              row.rowId(),
+              row.cells(),
+              row.tone().argb(),
+              row.highlightColumnIndex(),
+              row.highlightText(),
+              row.highlightColorArgb()));
     }
     Table table =
         new Table(

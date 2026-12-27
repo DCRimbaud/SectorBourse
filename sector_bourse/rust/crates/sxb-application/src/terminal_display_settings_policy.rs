@@ -27,6 +27,54 @@ const DEFAULT_SHOW_DIAGNOSTICS_WORKSPACE: bool = true;
 const DEFAULT_UI_LOGGING_ENABLED: bool = true;
 const DEFAULT_UI_LOGGING_DETAILED: bool = false;
 const DEFAULT_REDUCE_MOTION: bool = false;
+/// 默认玩家势力公司名预设色。
+const DEFAULT_PLAYER_FACTION_COLOR_PRESET: PlayerFactionColorPresetV1 =
+    PlayerFactionColorPresetV1::Purple;
+
+/// 玩家势力公司名的预设色；只提供有限常用选项，默认紫色。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerFactionColorPresetV1 {
+    /// 默认紫色。
+    Purple,
+    /// 蓝色。
+    Blue,
+    /// 青色。
+    Cyan,
+    /// 绿色。
+    Green,
+    /// 琥珀色。
+    Amber,
+    /// 红色。
+    Red,
+}
+
+impl PlayerFactionColorPresetV1 {
+    /// 返回稳定枚举名。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::Purple => "PURPLE",
+            Self::Blue => "BLUE",
+            Self::Cyan => "CYAN",
+            Self::Green => "GREEN",
+            Self::Amber => "AMBER",
+            Self::Red => "RED",
+        }
+    }
+
+    /// 解析配置字符串；大小写和首尾空白不敏感。
+    fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "purple" => Some(Self::Purple),
+            "blue" => Some(Self::Blue),
+            "cyan" => Some(Self::Cyan),
+            "green" => Some(Self::Green),
+            "amber" => Some(Self::Amber),
+            "red" => Some(Self::Red),
+            _ => None,
+        }
+    }
+}
 
 /// 终端一级工作区的稳定标识。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,6 +151,8 @@ pub enum TerminalDisplaySettingsWarningV1 {
     InvalidInitialWorkspace,
     /// 隐藏诊断页时请求从诊断页启动，已回到行情页。
     HiddenDiagnosticsWorkspace,
+    /// 玩家势力公司名预设色未命中已登记选项。
+    InvalidPlayerFactionColorPreset,
 }
 
 impl TerminalDisplaySettingsWarningV1 {
@@ -118,6 +168,7 @@ impl TerminalDisplaySettingsWarningV1 {
             Self::InvalidDirectionColorConvention => "INVALID_DIRECTION_COLOR_CONVENTION",
             Self::InvalidInitialWorkspace => "INVALID_INITIAL_WORKSPACE",
             Self::HiddenDiagnosticsWorkspace => "HIDDEN_DIAGNOSTICS_WORKSPACE",
+            Self::InvalidPlayerFactionColorPreset => "INVALID_PLAYER_FACTION_COLOR_PRESET",
         }
     }
 }
@@ -155,6 +206,8 @@ pub struct TerminalDisplaySettingsInputV1 {
     pub developer_mode: Option<bool>,
     /// 减少动效开关。
     pub reduce_motion: Option<bool>,
+    /// 玩家势力公司名预设色原始配置值。
+    pub player_faction_color_preset: Option<String>,
 }
 
 /// 已归一且可供 UI 构造的显示设置。
@@ -188,6 +241,8 @@ pub struct TerminalDisplaySettingsV1 {
     pub ui_logging_detailed: bool,
     /// 减少动效开关。
     pub reduce_motion: bool,
+    /// 已归一玩家势力公司名预设色。
+    pub player_faction_color_preset: PlayerFactionColorPresetV1,
 }
 
 /// 归一结果及逐项回退诊断。
@@ -215,6 +270,16 @@ pub fn resolve_terminal_display_settings(
             }
             parsed
         }
+    };
+    let player_faction_color_preset = match input.player_faction_color_preset.as_deref() {
+        None => DEFAULT_PLAYER_FACTION_COLOR_PRESET,
+        Some(value) => match PlayerFactionColorPresetV1::parse(value) {
+            Some(preset) => preset,
+            None => {
+                warnings.push(TerminalDisplaySettingsWarningV1::InvalidPlayerFactionColorPreset);
+                DEFAULT_PLAYER_FACTION_COLOR_PRESET
+            }
+        },
     };
     let visible_order_limit = bounded(
         input.visible_order_limit,
@@ -305,6 +370,7 @@ pub fn resolve_terminal_display_settings(
             ui_logging_enabled,
             ui_logging_detailed,
             reduce_motion: input.reduce_motion.unwrap_or(DEFAULT_REDUCE_MOTION),
+            player_faction_color_preset,
         },
         warnings,
     }
@@ -332,8 +398,8 @@ fn bounded(
 #[cfg(test)]
 mod tests {
     use super::{
-        resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
-        TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
+        resolve_terminal_display_settings, PlayerFactionColorPresetV1,
+        TerminalDisplaySettingsInputV1, TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
     };
     use crate::price_direction_color_convention::PriceDirectionColorConventionV1;
 
@@ -356,6 +422,10 @@ mod tests {
         );
         assert!(resolved.settings.ui_logging_enabled);
         assert!(!resolved.settings.ui_logging_detailed);
+        assert_eq!(
+            resolved.settings.player_faction_color_preset,
+            PlayerFactionColorPresetV1::Purple
+        );
     }
 
     #[test]
@@ -370,6 +440,7 @@ mod tests {
             initial_workspace: Some(" OVERVIEW ".to_owned()),
             show_participant_attribution: Some(false),
             reduce_motion: Some(true),
+            player_faction_color_preset: Some(" GREEN ".to_owned()),
             ..TerminalDisplaySettingsInputV1::default()
         });
         assert!(resolved.warnings.is_empty());
@@ -388,6 +459,10 @@ mod tests {
         );
         assert!(!resolved.settings.show_participant_attribution);
         assert!(resolved.settings.reduce_motion);
+        assert_eq!(
+            resolved.settings.player_faction_color_preset,
+            PlayerFactionColorPresetV1::Green
+        );
     }
 
     #[test]
@@ -400,6 +475,7 @@ mod tests {
             visible_industry_limit: Some(129),
             industry_names_per_market_limit: Some(33),
             initial_workspace: Some("missing".to_owned()),
+            player_faction_color_preset: Some("orange".to_owned()),
             ..TerminalDisplaySettingsInputV1::default()
         });
         assert_eq!(
@@ -415,13 +491,20 @@ mod tests {
             resolved.settings.initial_workspace,
             TerminalWorkspaceV1::Instrument
         );
-        assert_eq!(resolved.warnings.len(), 7);
+        assert_eq!(
+            resolved.settings.player_faction_color_preset,
+            PlayerFactionColorPresetV1::Purple
+        );
+        assert_eq!(resolved.warnings.len(), 8);
         assert!(resolved
             .warnings
             .contains(&TerminalDisplaySettingsWarningV1::InvalidDirectionColorConvention));
         assert!(resolved
             .warnings
             .contains(&TerminalDisplaySettingsWarningV1::InvalidInitialWorkspace));
+        assert!(resolved
+            .warnings
+            .contains(&TerminalDisplaySettingsWarningV1::InvalidPlayerFactionColorPreset));
     }
 
     #[test]

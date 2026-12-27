@@ -116,6 +116,7 @@ import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
+import org.sectorbourse.ui.CompanyNameColorV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
@@ -129,6 +130,7 @@ import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportPresetV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.RuntimeSnapshotDisplayPolicyV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -345,7 +347,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     String prefix =
         (instrumentId.equals(selectedInstrumentId) ? "> " : "")
             + (marketGroupByFaction ? marketFactionGroupMarker(instrumentId) + " " : "");
-    return prefix + compactInstrumentName(instrumentDisplayName(instrumentId), 10);
+    return prefix + marketWatchCompanyName(instrumentId);
+  }
+
+  /** 返回行情行内可独立着色的公司名片段。 */
+  String marketWatchCompanyName(String instrumentId) {
+    return compactInstrumentName(instrumentDisplayName(instrumentId), 10);
   }
 
   /** 返回行情行的周期涨跌文本；无真实参考价时明确显示不可用。 */
@@ -1210,6 +1217,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
           projection.screenerRowsById.get(instrumentId);
       FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
       String name = instrumentDisplayName(instrumentId);
+      int nameColor = companyNameColor(instrumentId);
       String sector = instrumentSectorName(instrumentId);
       if (market == null || projected == null) {
         rows.add(
@@ -1217,7 +1225,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                 instrumentId,
                 Arrays.asList(
                     name, sector, "-", label("sxb.ui.market.return.failed", "读取失败"), "-", "-"),
-                MarketScreenerContentV1.ToneV1.MUTED));
+                MarketScreenerContentV1.ToneV1.MUTED,
+                0,
+                name,
+                nameColor));
         continue;
       }
       ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
@@ -1244,7 +1255,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                   marketReturnText(summary),
                   marketCap,
                   status),
-              screenerTone(projected.tone)));
+              screenerTone(projected.tone),
+              0,
+              name,
+              nameColor));
     }
     return rows;
   }
@@ -1282,7 +1296,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               aggregate.leaderText(),
               aggregate.tone(),
               aggregate.intensity(),
-              aggregate.sectorId.equals(marketSectorFilter)));
+              aggregate.sectorId.equals(marketSectorFilter),
+              aggregate.leaderName(),
+              aggregate.leaderColorArgb()));
     }
     return tiles;
   }
@@ -1300,7 +1316,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                   aggregate.returnText(),
                   aggregate.breadthText(),
                   aggregate.leaderText()),
-              aggregate.tone()));
+              aggregate.tone(),
+              aggregate.leaderName().isEmpty() ? -1 : 3,
+              aggregate.leaderName(),
+              aggregate.leaderColorArgb()));
     }
     return rows;
   }
@@ -1839,6 +1858,33 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
           company.identity().companyId(), localization.requestedLocale(), catalogDisplayName);
     }
     return label("sxb.ui.workstation.unlisted_company", "Unclassified listed company");
+  }
+
+  /** 解析当前公司名文本色；玩家势力走显示设置预设，其余取本次 FactionAPI 观察色。 */
+  int companyNameColor(String instrumentId) {
+    CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
+    return company == null
+        ? TradingWorkstationPaletteV1.TEXT
+        : companyNameColorForFaction(company.identity().factionId());
+  }
+
+  /** 解析未上市目录公司的名称颜色。 */
+  int catalogCompanyNameColor(CompanyCatalogEntryV1 entry) {
+    return entry == null
+        ? TradingWorkstationPaletteV1.TEXT
+        : companyNameColorForFaction(entry.factionId());
+  }
+
+  int companyNameColorForFaction(String factionId) {
+    Map<String, Integer> runtimeColors =
+        snapshot.isPresent()
+            ? snapshot.get().factionColorsById()
+            : Collections.<String, Integer>emptyMap();
+    return CompanyNameColorV1.resolve(
+        factionId,
+        runtimeColors,
+        displaySettings.playerFactionColorPreset(),
+        TradingWorkstationPaletteV1.TEXT);
   }
 
   String instrumentSectorName(String instrumentId) {

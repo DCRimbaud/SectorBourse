@@ -321,13 +321,16 @@ public final class SectorHeatmapV1 extends UiNode {
           1f,
           UiTextAlignment.LEFT);
       String leader = fitLine(context, tile.leaderText(), BODY_FONT, content.width());
-      context.drawText(
+      UiHighlightedTextV1.draw(
+          context,
           leader,
           UiRect.of(content.x(), content.y() + 54f, content.width(), 16f),
           BODY_FONT,
           colors.text(),
           0.92f,
-          UiTextAlignment.LEFT);
+          UiTextAlignment.LEFT,
+          tile.leaderHighlightText(),
+          tile.leaderHighlightColorArgb());
     } finally {
       context.popClip();
     }

@@ -384,6 +384,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       Color rowColor =
           selected ? WORKSTATION_ACCENT : marketChangeColor(current, instrumentId, market);
       nameLabel.setColor(rowColor);
+      applyMarketWatchNameHighlight(nameLabel, name, instrumentId);
       changeLabel.setColor(rowColor);
       if (button.isChecked() != selected) {
         button.setChecked(selected);
@@ -1228,6 +1229,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               21f,
               name,
               rowColor);
+      applyMarketWatchNameHighlight(nameLabel, name, instrumentId);
       LabelAPI changeLabel =
           addWorkstationPassiveTextAt(
               rowX + columns.changeLeft(),
@@ -1738,15 +1740,20 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     }
     String instrumentId = selected.get().snapshot().instrumentId();
     CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
-    addFittedPara(
-        ui,
+    String companyName = session().instrumentDisplayName(instrumentId);
+    String headerText =
         session()
                 .label("sxb.ui.context.company_research", "COMPANY RESEARCH")
                 .toUpperCase(Locale.ROOT)
             + "  |  "
-            + session().instrumentDisplayName(instrumentId),
-        WORKSTATION_ACCENT,
-        0f);
+            + companyName;
+    LabelAPI header = addFittedPara(ui, headerText, WORKSTATION_ACCENT, 0f);
+    applyCompanyNameHighlight(
+        header,
+        header.getText(),
+        headerText,
+        companyName,
+        session().companyNameColor(instrumentId));
     ViewV1 sessionReturn =
         session().currentSessionReturnSummary(snapshot, instrumentId, selected.get());
     ViewV1 periodReturn = session().marketReturnSummary(snapshot, instrumentId, selected.get());
@@ -1793,15 +1800,21 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void renderCatalogCompanyHeader(TooltipMakerAPI ui, CompanyCatalogEntryV1 entry) {
     ui.setParaFontDefault();
-    addFittedPara(
-        ui,
+    String companyName =
+        session().catalogCompanyDisplayName(entry, session().localization.requestedLocale());
+    String headerText =
         session()
                 .label("sxb.ui.context.company_research", "COMPANY RESEARCH")
                 .toUpperCase(Locale.ROOT)
             + "  |  "
-            + session().catalogCompanyDisplayName(entry, session().localization.requestedLocale()),
-        WORKSTATION_ACCENT,
-        0f);
+            + companyName;
+    LabelAPI header = addFittedPara(ui, headerText, WORKSTATION_ACCENT, 0f);
+    applyCompanyNameHighlight(
+        header,
+        header.getText(),
+        headerText,
+        companyName,
+        session().catalogCompanyNameColor(entry));
     addFittedPara(
         ui,
         session().productLabel("sxb.ui.company.faction", "FACTION", "势力")
@@ -2238,7 +2251,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                 session().instrumentDisplayName(instrumentId),
                 4f,
                 100,
-                UiTextAlignment.LEFT),
+                UiTextAlignment.LEFT,
+                session().companyNameColor(instrumentId)),
             TradingFormContentV1.textCell(
                 TradingFormContentV1.TextRoleV1.VALUE,
                 TradingFormContentV1.ToneV1.ACCENT,
@@ -2901,6 +2915,49 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         spacing);
   }
 
+  /** 在已拟合的行内只用公司名颜色高亮公司与完整行对应的精确片段。 */
+  static void applyCompanyNameHighlight(
+      LabelAPI label,
+      String displayedText,
+      String fullText,
+      String companyName,
+      int companyColorArgb) {
+    if (label == null
+        || displayedText == null
+        || displayedText.isEmpty()
+        || fullText == null
+        || companyName == null
+        || companyName.isEmpty()
+        || (companyColorArgb >>> 24) == 0) {
+      return;
+    }
+    String highlight = companyName;
+    if (!displayedText.contains(companyName)) {
+      int start = fullText.indexOf(companyName);
+      if (start < 0
+          || displayedText.length() <= start
+          || !displayedText.startsWith(fullText.substring(0, start))) {
+        return;
+      }
+      int end = Math.min(displayedText.length(), start + companyName.length());
+      highlight = displayedText.substring(start, end);
+      if (highlight.isEmpty()) {
+        return;
+      }
+    }
+    label.setHighlight(highlight);
+    label.setHighlightColor(new Color(companyColorArgb, true));
+  }
+
+  void applyMarketWatchNameHighlight(LabelAPI label, String displayedName, String instrumentId) {
+    applyCompanyNameHighlight(
+        label,
+        displayedName,
+        session().marketWatchNameText(instrumentId),
+        session().marketWatchCompanyName(instrumentId),
+        session().companyNameColor(instrumentId));
+  }
+
   static String fitWorkstationTextLines(
       TooltipMakerAPI tooltip, String text, float availableWidth) {
     return fitWorkstationTextLines(tooltip, text, availableWidth, Integer.MAX_VALUE);
@@ -3203,12 +3260,20 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               + "  "
               + session().signedPercent(presenter.selectedCleanMarkChangePpm);
     }
+    String companyName = session().instrumentDisplayName(instrumentId);
+    int companyNameColor = session().companyNameColor(instrumentId);
     setStableQuoteText(
         ui,
         state.title,
         TradingTerminalSessionController.priceText(market.snapshot().cleanMark()),
         width);
-    setStableQuoteText(ui, state.name, session().instrumentBusinessTitle(instrumentId), width);
+    setStableQuoteText(
+        ui,
+        state.name,
+        session().instrumentBusinessTitle(instrumentId),
+        width,
+        companyName,
+        companyNameColor);
     setStableQuoteText(
         ui,
         state.change,
@@ -3328,7 +3393,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (!riskText.isEmpty()) {
       compactDetail.append("   ").append(riskText);
     }
-    setStableQuoteText(ui, state.title, compactTitle, width);
+    setStableQuoteText(ui, state.title, compactTitle, width, companyName, companyNameColor);
     setStableQuoteText(ui, state.quote, compactDetail.toString(), width);
   }
 
@@ -3341,6 +3406,20 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       label.setText(fitted);
       // Text 更新后必须重新测量；否则部分字体实现会保留上一帧的旧字形布局并叠在新文本后面。
       label.autoSizeToWidth(Math.max(1f, width - 4f));
+    }
+  }
+
+  static void setStableQuoteText(
+      TooltipMakerAPI ui,
+      LabelAPI label,
+      String text,
+      float width,
+      String companyName,
+      int companyNameColor) {
+    setStableQuoteText(ui, label, text, width);
+    if (label != null) {
+      applyCompanyNameHighlight(
+          label, label.getText(), text == null ? "" : text, companyName, companyNameColor);
     }
   }
 
@@ -3416,9 +3495,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     Optional<CompanyCatalogEntryV1> catalogCompany = session().selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
       CompanyCatalogEntryV1 entry = catalogCompany.get();
-      text.addPara(
-          session().catalogCompanyDisplayName(entry, session().localization.requestedLocale()),
-          Color.CYAN);
+      String companyName =
+          session().catalogCompanyDisplayName(entry, session().localization.requestedLocale());
+      text.addPara(companyName, new Color(session().catalogCompanyNameColor(entry), true));
       text.addPara(
           session()
               .productLabel(
@@ -3431,11 +3510,17 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     }
     Optional<FillStagedCommitMarketStateV1> market = session().selectedMarket(runtimeState);
     if (market.isPresent()) {
-      text.addPara(
-          session().label("sxb.ui.company.subject", "Research subject")
-              + ": "
-              + session().instrumentDisplayName(market.get().snapshot().instrumentId()),
-          Color.CYAN);
+      String instrumentId = market.get().snapshot().instrumentId();
+      String companyName = session().instrumentDisplayName(instrumentId);
+      String subjectText =
+          session().label("sxb.ui.company.subject", "Research subject") + ": " + companyName;
+      LabelAPI subject = text.addPara(subjectText, Color.CYAN);
+      applyCompanyNameHighlight(
+          subject,
+          subject.getText(),
+          subjectText,
+          companyName,
+          session().companyNameColor(instrumentId));
       renderCompanyLifecycle(text, runtimeState, market.get());
     }
     if (!session().snapshot.isPresent()) {
@@ -3540,9 +3625,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     for (String instrumentId : new ArrayList<String>(runtimeState.markets().keySet())) {
       FillStagedCommitMarketStateV1 market = runtimeState.markets().get(instrumentId);
       String marker = instrumentId.equals(session().selectedInstrumentId) ? "> " : "  ";
-      text.addPara(
+      String companyName = session().instrumentDisplayName(instrumentId);
+      String line =
           marker
-              + session().instrumentDisplayName(instrumentId)
+              + companyName
               + " | "
               + session().label("sxb.ui.runtime.bid", "Bid")
               + ": "
@@ -3554,7 +3640,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               + " | "
               + session().instrumentStatusText(market.instrumentStatus())
               + " | "
-              + session().availabilityText(market.availability()));
+              + session().availabilityText(market.availability());
+      LabelAPI label = text.addPara(line);
+      applyCompanyNameHighlight(
+          label, label.getText(), line, companyName, session().companyNameColor(instrumentId));
     }
   }
 
@@ -3677,13 +3766,15 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       TradingRuntimeSessionV1.OrderFactV1 fact =
           presenter.orderFactsById.get(view.order().orderId());
       long filled = fact != null && fact.hasFilledUnits ? fact.filledUnits : -1L;
+      String instrumentId = view.order().instrumentId();
+      String companyName = session().instrumentDisplayName(instrumentId);
       StringBuilder line =
           new StringBuilder("  ")
               .append(session().sideText(view.order().side()))
               .append(" ")
               .append(session().orderTypeText(view.order().orderType()))
               .append("  ")
-              .append(session().instrumentDisplayName(view.order().instrumentId()))
+              .append(companyName)
               .append("  ")
               .append(session().label("sxb.ui.orders.filled", "已成交"))
               .append(" ")
@@ -3707,7 +3798,13 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                       .append(" ")
                       .append(session().money(price.raw())));
       line.append(" | ").append(session().orderStatusText(view.order().status()));
-      text.addPara(line.toString());
+      LabelAPI label = text.addPara(line.toString());
+      applyCompanyNameHighlight(
+          label,
+          label.getText(),
+          line.toString(),
+          companyName,
+          session().companyNameColor(instrumentId));
     }
     if (activeOrders.size() > shown.size()) {
       text.addPara(
@@ -3722,11 +3819,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     }
     text.addPara(session().label("sxb.ui.orders.fills", "Recent fills"), Color.CYAN);
     for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
-      text.addPara(
+      String companyName = session().instrumentDisplayName(fill.instrumentId());
+      String line =
           "  "
               + session().sideText(fill.side())
               + " "
-              + session().instrumentDisplayName(fill.instrumentId())
+              + companyName
               + " "
               + fill.quantity().units()
               + " @ "
@@ -3742,7 +3840,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               + " | "
               + session().label("sxb.ui.orders.fill_tick", "Tick")
               + " "
-              + fill.transactionTick());
+              + fill.transactionTick();
+      LabelAPI label = text.addPara(line);
+      applyCompanyNameHighlight(
+          label,
+          label.getText(),
+          line,
+          companyName,
+          session().companyNameColor(fill.instrumentId()));
     }
   }
 

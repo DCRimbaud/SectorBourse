@@ -210,7 +210,8 @@ public final class ContextHeaderViewV1 extends UiContainer {
           UiRect.of(left, top, leadingWidth, ROW_ONE_HEIGHT),
           TITLE_FONT,
           current.leadingTone().argb(),
-          UiTextAlignment.LEFT);
+          UiTextAlignment.LEFT,
+          current.leadingHighlights());
     }
     if (trailingWidth <= 0f) {
       return;
@@ -284,7 +285,8 @@ public final class ContextHeaderViewV1 extends UiContainer {
           UiRect.of(right - rightWidth, top, rightWidth, ROW_TWO_HEIGHT),
           BODY_FONT,
           content.detailRightTone().argb(),
-          UiTextAlignment.RIGHT);
+          UiTextAlignment.RIGHT,
+          content.detailRightHighlights());
     }
   }
 
@@ -296,6 +298,26 @@ public final class ContextHeaderViewV1 extends UiContainer {
       String font,
       int argb,
       UiTextAlignment alignment) {
+    drawFitted(
+        context,
+        painted,
+        text,
+        bounds,
+        font,
+        argb,
+        alignment,
+        Collections.<UiTextHighlightV1>emptyList());
+  }
+
+  private static void drawFitted(
+      UiRenderContext context,
+      List<UiRect> painted,
+      String text,
+      UiRect bounds,
+      String font,
+      int argb,
+      UiTextAlignment alignment,
+      List<UiTextHighlightV1> highlights) {
     if (text == null || text.isEmpty() || bounds.width() <= 0f) {
       return;
     }
@@ -305,7 +327,7 @@ public final class ContextHeaderViewV1 extends UiContainer {
     }
     context.pushClip(bounds);
     try {
-      context.drawText(fitted, bounds, font, argb, 1f, alignment);
+      UiHighlightedTextV1.draw(context, fitted, bounds, font, argb, 1f, alignment, highlights);
       painted.add(bounds);
     } finally {
       context.popClip();

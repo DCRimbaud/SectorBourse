@@ -52,6 +52,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingSliderV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationProductionSceneV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.MarketBreadthViewV1;
@@ -102,6 +103,7 @@ import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingListWindowV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
@@ -218,11 +220,22 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               TradingFormContentV1.TextRoleV1.SECTION,
               TradingFormContentV1.ToneV1.MUTED,
               session().label("sxb.ui.company_migration.targets", "目标公司")));
+      List<UiTextHighlightV1> targetHighlights = new ArrayList<UiTextHighlightV1>();
+      String locale = session().localization.requestedLocale();
+      for (CompanyCatalogMigrationUiPort.TargetCompanyV1 target : preview.mappedTargets()) {
+        String displayName = target.displayName(locale);
+        if (!displayName.isEmpty()) {
+          targetHighlights.add(
+              new UiTextHighlightV1(
+                  displayName, companyCatalogMigrationTargetColor(target, locale)));
+        }
+      }
       blocks.add(
-          TradingFormContentV1.text(
+          TradingFormContentV1.highlightedText(
               TradingFormContentV1.TextRoleV1.BODY,
               TradingFormContentV1.ToneV1.TEXT,
-              companyCatalogMigrationTargetSummary(preview)));
+              companyCatalogMigrationTargetSummary(preview),
+              targetHighlights.toArray(new UiTextHighlightV1[targetHighlights.size()])));
     }
   }
 
@@ -381,6 +394,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           .append(remaining);
     }
     return summary.toString();
+  }
+
+  int companyCatalogMigrationTargetColor(
+      CompanyCatalogMigrationUiPort.TargetCompanyV1 target, String locale) {
+    String displayName = target.displayName(locale);
+    for (CompanyCatalogEntryV1 entry : session().companyCatalog.entries()) {
+      if ((!target.ticker().isEmpty() && target.ticker().equalsIgnoreCase(entry.ticker()))
+          || displayName.equals(entry.displayName(locale))) {
+        return session().catalogCompanyNameColor(entry);
+      }
+    }
+    return TradingWorkstationPaletteV1.TEXT;
   }
 
   String companyCatalogMigrationPreviewHeadline(CompanyCatalogMigrationUiPort.PreviewV1 preview) {
@@ -1118,6 +1143,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               companySelectionStatusTone(selectionKey),
               TradingTerminalSessionController.companySelectionIsActive(
                   selectionKey, session().selectedInstrumentId, session().selectedCatalogCompanyId),
+              companySelectionNameColor(selectionKey),
               companySelectionActivation(selectionKey)));
     }
     return TradingWorkstationProductionSceneV1.buildCompanyRail(
@@ -1146,6 +1172,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session()
                     .catalogCompanyDisplayName(entry, session().localization.requestedLocale()))
         .orElse("");
+  }
+
+  int companySelectionNameColor(String key) {
+    if (key.startsWith("instrument:")) {
+      return session().companyNameColor(key.substring("instrument:".length()));
+    }
+    String companyId = key.substring("catalog:".length());
+    return session()
+        .companyCatalog
+        .findByCompanyId(companyId)
+        .map(session()::catalogCompanyNameColor)
+        .orElse(session().companyNameColorForFaction(""));
   }
 
   Runnable companySelectionActivation(String key) {
@@ -1317,6 +1355,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               MarketRailContentV1.ToneV1.ACCENT,
               selected,
               session().watchlistInstrumentIds.contains(instrumentId),
+              session().companyNameColor(instrumentId),
               () ->
                   buttonPressed(
                       TradingTerminalSessionController.OPTION_SELECT_MARKET_PREFIX + instrumentId),
@@ -1403,6 +1442,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     FillStagedCommitMarketStateV1 market = selected.get();
     String instrumentId = market.snapshot().instrumentId();
+    String companyName = session().instrumentDisplayName(instrumentId);
+    int companyNameColor = session().companyNameColor(instrumentId);
     SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(current);
     ViewV1 sessionReturn = session().currentSessionReturnSummary(current, instrumentId, market);
     ViewV1 period = session().marketReturnSummary(current, instrumentId, market);
@@ -1416,12 +1457,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.FOCUS,
-            session().instrumentDisplayName(instrumentId)));
+            companyName,
+            companyNameColor));
     blocks.add(
-        ReadOnlyDataContentV1.text(
+        ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.MUTED,
-            session().instrumentBusinessTitle(instrumentId)));
+            session().instrumentBusinessTitle(instrumentId),
+            companyName,
+            companyNameColor));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -2010,11 +2054,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 && session().watchlistInstrumentIds.contains(session().selectedInstrumentId)
             ? session().label("sxb.ui.watchlist.remove", "Remove watchlist")
             : session().label("sxb.ui.watchlist.add", "Add watchlist");
+    String companyName = session().instrumentDisplayName(instrumentId);
+    int companyNameColor = session().companyNameColor(instrumentId);
     ContextHeaderContentV1.BuilderV1 builder =
         ContextHeaderContentV1.builder()
             .leading(
                 contextHeaderCopy(session().instrumentBusinessTitle(instrumentId), 240),
                 ContextHeaderContentV1.ToneV1.ACCENT)
+            .leadingHighlights(new UiTextHighlightV1(companyName, companyNameColor))
             .trailing(
                 TradingTerminalSessionController.priceText(market.snapshot().cleanMark()),
                 changeText,
@@ -2068,11 +2115,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     int failed = marketBreadth.failed;
     String bestName = "";
     String worstName = "";
+    int bestColor = 0;
+    int worstColor = 0;
     ViewV1 bestReturn = null;
     ViewV1 worstReturn = null;
     if (projection != null && projection.hasBestPeriodPerformer) {
       String instrumentId = projection.bestPeriodInstrumentId;
       bestName = session().instrumentDisplayName(instrumentId);
+      bestColor = session().companyNameColor(instrumentId);
       bestReturn =
           session()
               .marketReturnSummary(snapshot, instrumentId, snapshot.markets().get(instrumentId));
@@ -2080,6 +2130,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (projection != null && projection.hasWorstPeriodPerformer) {
       String instrumentId = projection.worstPeriodInstrumentId;
       worstName = session().instrumentDisplayName(instrumentId);
+      worstColor = session().companyNameColor(instrumentId);
       worstReturn =
           session()
               .marketReturnSummary(snapshot, instrumentId, snapshot.markets().get(instrumentId));
@@ -2141,6 +2192,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                         + worstName
                         + " "
                         + session().marketReturnText(worstReturn));
+    List<UiTextHighlightV1> performerHighlights = new ArrayList<UiTextHighlightV1>();
+    if (!bestName.isEmpty() && right.contains(bestName)) {
+      performerHighlights.add(new UiTextHighlightV1(bestName, bestColor));
+    }
+    if (!worstName.isEmpty() && right.contains(worstName)) {
+      performerHighlights.add(new UiTextHighlightV1(worstName, worstColor));
+    }
     return ContextHeaderContentV1.builder()
         .leading(contextHeaderTitle(WorkspaceId.MARKETS), ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing(
@@ -2163,7 +2221,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                             "Sector history is still being collected")
                     : sectorSummary.toString()),
             ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight(right, ContextHeaderContentV1.ToneV1.INFO);
+        .detailRight(right, ContextHeaderContentV1.ToneV1.INFO)
+        .detailRightHighlights(
+            performerHighlights.toArray(new UiTextHighlightV1[performerHighlights.size()]));
   }
 
   ContextHeaderContentV1.BuilderV1 ordersContextHeaderContent(CommittedSnapshotV1 snapshot) {
@@ -2272,16 +2332,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     Optional<CompanyCatalogEntryV1> catalogCompany = session().selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
       CompanyCatalogEntryV1 entry = catalogCompany.get();
+      String companyName =
+          session().catalogCompanyDisplayName(entry, session().localization.requestedLocale());
       return ContextHeaderContentV1.builder()
           .leading(
               contextHeaderCopy(
                   session().label("sxb.ui.context.company_research", "Company research")
                       + " · "
-                      + session()
-                          .catalogCompanyDisplayName(
-                              entry, session().localization.requestedLocale()),
+                      + companyName,
                   240),
               ContextHeaderContentV1.ToneV1.ACCENT)
+          .leadingHighlights(
+              new UiTextHighlightV1(companyName, session().catalogCompanyNameColor(entry)))
           .trailing(
               session().catalogCompanyShortStatusText(entry),
               session()
@@ -2313,6 +2375,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     String instrumentId = selected.get().snapshot().instrumentId();
     CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
+    String companyName = session().instrumentDisplayName(instrumentId);
+    int companyNameColor = session().companyNameColor(instrumentId);
     ViewV1 sessionReturn =
         session().currentSessionReturnSummary(snapshot, instrumentId, selected.get());
     return ContextHeaderContentV1.builder()
@@ -2320,9 +2384,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             contextHeaderCopy(
                 session().label("sxb.ui.context.company_research", "Company research")
                     + " · "
-                    + session().instrumentDisplayName(instrumentId),
+                    + companyName,
                 240),
             ContextHeaderContentV1.ToneV1.ACCENT)
+        .leadingHighlights(new UiTextHighlightV1(companyName, companyNameColor))
         .trailing(
             session().label("sxb.ui.workstation.last", "LAST")
                 + " "
@@ -3829,6 +3894,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 : order.side() == OrderSide.SELL
                     ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
                     : ReadOnlyDataContentV1.ToneV1.POSITIVE;
+        String companyName = session().instrumentDisplayName(order.instrumentId());
         rows.add(
             new ReadOnlyDataContentV1.RowV1(
                 order.orderId(),
@@ -3836,11 +3902,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     session().sideText(order.side()),
                     session().orderTypeText(order.orderType())
                         + session().orderExecutionSuffix(order),
-                    session().instrumentDisplayName(order.instrumentId()),
+                    companyName,
                     order.remainingQuantity().units() + "/" + order.requestedQuantity().units(),
                     priceText,
                     session().orderStatusText(order.status())),
-                tone));
+                tone,
+                2,
+                companyName,
+                session().companyNameColor(order.instrumentId())));
       }
       blocks.add(
           readOnlyTable(
@@ -3921,11 +3990,22 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         for (AccountLedgerEventV1 event :
             TradingListWindowV1.page(
                 snapshot.account().recentLedgerEvents(), session().accountActivityPage, capacity)) {
-          blocks.add(
-              readOnlyText(
-                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                  ReadOnlyDataContentV1.ToneV1.TEXT,
-                  ledgerEventText(event)));
+          String line = ledgerEventText(event);
+          if (event.instrumentId() == null) {
+            blocks.add(
+                readOnlyText(
+                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                    ReadOnlyDataContentV1.ToneV1.TEXT,
+                    line));
+          } else {
+            blocks.add(
+                ReadOnlyDataContentV1.highlightedText(
+                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                    ReadOnlyDataContentV1.ToneV1.TEXT,
+                    line,
+                    session().instrumentDisplayName(event.instrumentId()),
+                    session().companyNameColor(event.instrumentId())));
+          }
         }
       }
     } else if (session().accountActivityMode == AccountActivityMode.RISK) {
@@ -3940,23 +4020,34 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       } else {
         for (RiskEventTimelineViewV1.EventV1 event :
             TradingListWindowV1.page(timeline.events(), session().accountActivityPage, capacity)) {
-          String detail =
+          String companyName =
               event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET
                       && !event.detail().isEmpty()
-                  ? "  " + session().instrumentDisplayName(event.detail())
+                  ? session().instrumentDisplayName(event.detail())
                   : "";
-          blocks.add(
-              readOnlyText(
-                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                  readOnlyRiskEventTone(event.severity()),
-                  session().riskEventKindText(event.kind())
-                      + "  "
-                      + session().riskEventSeverityText(event.severity())
-                      + "  "
-                      + session().label("sxb.ui.orders.fill_tick", "TICK")
-                      + " "
-                      + event.tick()
-                      + detail));
+          String line =
+              session().riskEventKindText(event.kind())
+                  + "  "
+                  + session().riskEventSeverityText(event.severity())
+                  + "  "
+                  + session().label("sxb.ui.orders.fill_tick", "TICK")
+                  + " "
+                  + event.tick();
+          if (companyName.isEmpty()) {
+            blocks.add(
+                readOnlyText(
+                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                    readOnlyRiskEventTone(event.severity()),
+                    line));
+          } else {
+            blocks.add(
+                ReadOnlyDataContentV1.highlightedText(
+                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                    readOnlyRiskEventTone(event.severity()),
+                    line + "  " + companyName,
+                    companyName,
+                    session().companyNameColor(event.detail())));
+          }
         }
       }
     } else {
@@ -4029,7 +4120,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           readOnlyText(
               ReadOnlyDataContentV1.TextRoleV1.BODY,
               ReadOnlyDataContentV1.ToneV1.TEXT,
-              session().instrumentDisplayName(market.snapshot().instrumentId())));
+              session().instrumentDisplayName(market.snapshot().instrumentId()),
+              session().companyNameColor(market.snapshot().instrumentId())));
       blocks.add(
           readOnlyText(
               ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -4252,6 +4344,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       String average = aggregate == null ? "-" : aggregate.averageCostText;
       boolean valued = position.isComplete();
       long pnl = position.unrealizedPnlMinorUnits().orElse(0L);
+      String companyName = session().instrumentDisplayName(position.instrumentId());
       ReadOnlyDataContentV1.ToneV1 tone =
           !valued
               ? ReadOnlyDataContentV1.ToneV1.MUTED
@@ -4266,7 +4359,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           new ReadOnlyDataContentV1.RowV1(
               position.instrumentId(),
               java.util.Arrays.asList(
-                  session().instrumentDisplayName(position.instrumentId()),
+                  companyName,
                   position.signedUnits().isPresent()
                       ? Long.toString(position.signedUnits().getAsLong())
                       : "-",
@@ -4279,7 +4372,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                       ? session().money(position.marketValueMinorUnits().getAsLong())
                       : "-",
                   valued ? session().signedMoney(pnl) : "-"),
-              tone));
+              tone,
+              0,
+              companyName,
+              session().companyNameColor(position.instrumentId())));
     }
     return rows;
   }
@@ -4413,19 +4509,23 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     List<ReadOnlyDataContentV1.RowV1> rows =
         new ArrayList<ReadOnlyDataContentV1.RowV1>(fills.size());
     for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      String companyName = session().instrumentDisplayName(fill.instrumentId());
       rows.add(
           new ReadOnlyDataContentV1.RowV1(
               fill.fillId(),
               java.util.Arrays.asList(
                   session().sideText(fill.side()),
-                  session().instrumentDisplayName(fill.instrumentId()),
+                  companyName,
                   Long.toString(fill.quantity().units()),
                   TradingTerminalSessionController.priceText(fill.fillPrice()),
                   session().optionalMoney(fill.feeMinorUnits()),
                   session().optionalSignedMoney(fill.realizedPnlMinorUnits())),
               fill.side() == OrderSide.SELL
                   ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
-                  : ReadOnlyDataContentV1.ToneV1.POSITIVE));
+                  : ReadOnlyDataContentV1.ToneV1.POSITIVE,
+              1,
+              companyName,
+              session().companyNameColor(fill.instrumentId())));
     }
     return rows;
   }
@@ -4433,6 +4533,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   static ReadOnlyDataContentV1.TextV1 readOnlyText(
       ReadOnlyDataContentV1.TextRoleV1 role, ReadOnlyDataContentV1.ToneV1 tone, String text) {
     return ReadOnlyDataContentV1.text(role, tone, text);
+  }
+
+  static ReadOnlyDataContentV1.TextV1 readOnlyText(
+      ReadOnlyDataContentV1.TextRoleV1 role,
+      ReadOnlyDataContentV1.ToneV1 tone,
+      String text,
+      int colorArgb) {
+    return ReadOnlyDataContentV1.text(role, tone, text, colorArgb);
   }
 
   static ReadOnlyDataContentV1.ActionV1 readOnlyAction(
@@ -4858,7 +4966,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.TITLE,
             TradingFormContentV1.ToneV1.ACCENT,
-            session().instrumentDisplayName(order.instrumentId())));
+            session().instrumentDisplayName(order.instrumentId()),
+            session().companyNameColor(order.instrumentId())));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.BODY,
@@ -5550,6 +5659,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       @Override
       public String instrumentName() {
         return instrumentId == null ? "" : session().instrumentDisplayName(instrumentId);
+      }
+
+      @Override
+      public int instrumentNameColorArgb() {
+        return instrumentId == null ? 0 : session().companyNameColor(instrumentId);
       }
 
       @Override
@@ -6654,11 +6768,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       return;
     }
     for (RiskEventTimelineViewV1.EventV1 event : timeline.events()) {
-      blocks.add(
-          readOnlyText(
-              ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-              readOnlyRiskEventTone(event.severity()),
-              session().riskEventLine(event)));
+      if (event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET && !event.detail().isEmpty()) {
+        blocks.add(
+            ReadOnlyDataContentV1.highlightedText(
+                ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                readOnlyRiskEventTone(event.severity()),
+                session().riskEventLine(event),
+                session().instrumentDisplayName(event.detail()),
+                session().companyNameColor(event.detail())));
+      } else {
+        blocks.add(
+            readOnlyText(
+                ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                readOnlyRiskEventTone(event.severity()),
+                session().riskEventLine(event)));
+      }
     }
   }
 

@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.sectorbourse.ui.CompanyNameColorV1;
 
 /** 交易和行情页左侧自选/股票轨道共用的不可变内容规格。 */
 public final class MarketRailContentV1 {
@@ -154,6 +155,7 @@ public final class MarketRailContentV1 {
     private final String assetTag;
     private final ToneV1 assetTone;
     private final ToneV1 tone;
+    private final int nameColorArgb;
     private final boolean selected;
     private final boolean watched;
     private final Runnable selectActivation;
@@ -181,6 +183,7 @@ public final class MarketRailContentV1 {
           ToneV1.ACCENT,
           selected,
           watched,
+          CompanyNameColorV1.UNSET_ARGB,
           selectActivation,
           toggleWatchlistActivation);
     }
@@ -199,6 +202,37 @@ public final class MarketRailContentV1 {
         boolean watched,
         Runnable selectActivation,
         Runnable toggleWatchlistActivation) {
+      this(
+          id,
+          name,
+          priceText,
+          metaText,
+          changeText,
+          tone,
+          assetTag,
+          assetTone,
+          selected,
+          watched,
+          CompanyNameColorV1.UNSET_ARGB,
+          selectActivation,
+          toggleWatchlistActivation);
+    }
+
+    /** 创建带独立公司名颜色的双行条目；其余字段仍按原语义色和选中态绘制。 */
+    public RowV1(
+        String id,
+        String name,
+        String priceText,
+        String metaText,
+        String changeText,
+        ToneV1 tone,
+        String assetTag,
+        ToneV1 assetTone,
+        boolean selected,
+        boolean watched,
+        int nameColorArgb,
+        Runnable selectActivation,
+        Runnable toggleWatchlistActivation) {
       this.id = requireText(id, "row id", 120);
       this.name = requireText(name, "row name", 240);
       this.priceText = optionalText(priceText, "row price text", 48);
@@ -210,6 +244,7 @@ public final class MarketRailContentV1 {
       this.assetTag = assetTag == null ? "" : assetTag;
       this.assetTone = Objects.requireNonNull(assetTone, "assetTone");
       this.tone = Objects.requireNonNull(tone, "tone");
+      this.nameColorArgb = nameColorArgb;
       this.selected = selected;
       this.watched = watched;
       this.selectActivation = Objects.requireNonNull(selectActivation, "select activation");
@@ -247,6 +282,11 @@ public final class MarketRailContentV1 {
 
     public ToneV1 tone() {
       return tone;
+    }
+
+    /** 返回公司名独立色；零值表示沿用原有选中/正文色规则。 */
+    public int nameColorArgb() {
+      return nameColorArgb;
     }
 
     public boolean selected() {

@@ -1,5 +1,5 @@
 /*
- * 职责：保存经过范围校验的终端显示策略，包括行数、金额缩写、预览、初始工作区和运行日志级别。
+ * 职责：保存经过范围校验的终端显示策略，包括行数、金额缩写、玩家势力预设色、预览、初始工作区和运行日志级别。
  * 边界：设置只影响呈现；不得改变账本、订单、风险、存档或业务哈希。
  */
 package org.sectorbourse.ui;
@@ -75,11 +75,18 @@ public final class TerminalDisplaySettingsV1 {
   /** 默认播放终端入场标题交叉过渡。 */
   public static final boolean DEFAULT_REDUCE_MOTION = false;
 
+  /** 默认玩家势力公司名预设色。 */
+  public static final PlayerFactionColorPresetV1 DEFAULT_PLAYER_FACTION_COLOR_PRESET =
+      PlayerFactionColorPresetV1.DEFAULT;
+
   /** 大额信用点是否使用 K/M/B/T 缩写。 */
   private final boolean abbreviateLargeCreditAmounts;
 
   /** 玩家选择的涨跌方向配色约定。 */
   private final PriceDirectionColorConvention directionColorConvention;
+
+  /** 玩家势力公司名使用的预设色。 */
+  private final PlayerFactionColorPresetV1 playerFactionColorPreset;
 
   /** 活动订单最大可见行数。 */
   private final int visibleOrderLimit;
@@ -133,9 +140,46 @@ public final class TerminalDisplaySettingsV1 {
       boolean uiLoggingEnabled,
       boolean uiLoggingDetailed,
       boolean reduceMotion) {
+    this(
+        abbreviateLargeCreditAmounts,
+        directionColorConvention,
+        visibleOrderLimit,
+        visibleFillLimit,
+        visibleMarketLimit,
+        visibleIndustryLimit,
+        industryNamesPerMarketLimit,
+        showEconomyPreview,
+        showParticipantAttribution,
+        showDiagnosticsWorkspace,
+        initialWorkspace,
+        uiLoggingEnabled,
+        uiLoggingDetailed,
+        reduceMotion,
+        DEFAULT_PLAYER_FACTION_COLOR_PRESET);
+  }
+
+  /** 创建带玩家势力预设色的显示设置；其余字段沿用同一校验契约。 */
+  public TerminalDisplaySettingsV1(
+      boolean abbreviateLargeCreditAmounts,
+      PriceDirectionColorConvention directionColorConvention,
+      int visibleOrderLimit,
+      int visibleFillLimit,
+      int visibleMarketLimit,
+      int visibleIndustryLimit,
+      int industryNamesPerMarketLimit,
+      boolean showEconomyPreview,
+      boolean showParticipantAttribution,
+      boolean showDiagnosticsWorkspace,
+      WorkspaceId initialWorkspace,
+      boolean uiLoggingEnabled,
+      boolean uiLoggingDetailed,
+      boolean reduceMotion,
+      PlayerFactionColorPresetV1 playerFactionColorPreset) {
     this.abbreviateLargeCreditAmounts = abbreviateLargeCreditAmounts;
     this.directionColorConvention =
         Objects.requireNonNull(directionColorConvention, "directionColorConvention");
+    this.playerFactionColorPreset =
+        Objects.requireNonNull(playerFactionColorPreset, "playerFactionColorPreset");
     this.visibleOrderLimit =
         requireRange(
             visibleOrderLimit,
@@ -194,7 +238,8 @@ public final class TerminalDisplaySettingsV1 {
         DEFAULT_INITIAL_WORKSPACE,
         DEFAULT_UI_LOGGING_ENABLED,
         DEFAULT_UI_LOGGING_DETAILED,
-        DEFAULT_REDUCE_MOTION);
+        DEFAULT_REDUCE_MOTION,
+        DEFAULT_PLAYER_FACTION_COLOR_PRESET);
   }
 
   public boolean abbreviateLargeCreditAmounts() {
@@ -203,6 +248,11 @@ public final class TerminalDisplaySettingsV1 {
 
   public PriceDirectionColorConvention directionColorConvention() {
     return directionColorConvention;
+  }
+
+  /** 返回玩家势力公司名预设色。 */
+  public PlayerFactionColorPresetV1 playerFactionColorPreset() {
+    return playerFactionColorPreset;
   }
 
   public int visibleOrderLimit() {

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
@@ -465,6 +466,9 @@ public final class TradingWorkstationProductionSceneV1 {
     String[] tickers = {"CMG", "LAT", "HAL", "TRI"};
     for (int index = 0; index < names.length; index++) {
       String instrumentId = "instrument-" + index;
+      int nameColor =
+          PlayerFactionColorPresetV1.values()[index % PlayerFactionColorPresetV1.values().length]
+              .argb();
       rows.add(
           new MarketRailContentV1.RowV1(
               instrumentId,
@@ -479,6 +483,7 @@ public final class TradingWorkstationProductionSceneV1 {
               MarketRailContentV1.ToneV1.ACCENT,
               index == 0,
               index < 2,
+              nameColor,
               () -> actions.press("sxb.select-market:" + instrumentId),
               () -> actions.press("sxb.watchlist.toggle:" + instrumentId)));
     }
@@ -521,6 +526,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 "上市",
                 CompanyRailContentV1.ToneV1.POSITIVE,
                 true,
+                PlayerFactionColorPresetV1.PURPLE.argb(),
                 () -> actions.press("sxb.select-market:instrument:0")),
             new CompanyRailContentV1.RowV1(
                 "catalog:1",
@@ -528,6 +534,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 "已暂停",
                 CompanyRailContentV1.ToneV1.WARNING,
                 false,
+                PlayerFactionColorPresetV1.CYAN.argb(),
                 () -> actions.press("sxb.select-company-catalog:catalog:1")));
     return buildCompanyRail(
         "公司",
@@ -561,6 +568,8 @@ public final class TradingWorkstationProductionSceneV1 {
   private static ContextHeaderContentV1 contextHeaderContent(ActionPortV1 actions) {
     return ContextHeaderContentV1.builder()
         .leading("科尔文材料集团 · 材料", ContextHeaderContentV1.ToneV1.ACCENT)
+        .leadingHighlights(
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()))
         .trailing("1367.70", "+24.10 +1.80%", ContextHeaderContentV1.ToneV1.POSITIVE)
         .detail(
             "买价 1367.10  卖价 1368.30  价差 1.20  现金 824.20K cr", ContextHeaderContentV1.ToneV1.MUTED)
@@ -579,6 +588,8 @@ public final class TradingWorkstationProductionSceneV1 {
   private static ContextHeaderContentV1 companyContextHeaderContent(ActionPortV1 actions) {
     return ContextHeaderContentV1.builder()
         .leading("公司研究 · 科尔文材料集团", ContextHeaderContentV1.ToneV1.ACCENT)
+        .leadingHighlights(
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()))
         .trailing("目录已绑定", "可复核迁移", ContextHeaderContentV1.ToneV1.INFO)
         .detail("所属势力 英仙座  行业 材料  上市状态 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
         .action(
@@ -621,7 +632,10 @@ public final class TradingWorkstationProductionSceneV1 {
             new MarketScreenerContentV1.RowV1(
                 "instrument:0",
                 Arrays.asList("科尔文材料集团", "材料", "+1.80%", "上市"),
-                MarketScreenerContentV1.ToneV1.POSITIVE),
+                MarketScreenerContentV1.ToneV1.POSITIVE,
+                0,
+                "科尔文材料集团",
+                PlayerFactionColorPresetV1.PURPLE.argb()),
             new MarketScreenerContentV1.RowV1(
                 "sector:mining",
                 Arrays.asList("采矿", "采矿", "+0.70%", "18 家"),
@@ -636,7 +650,9 @@ public final class TradingWorkstationProductionSceneV1 {
                 "领涨 晶格材料集团 +4.80%",
                 MarketScreenerContentV1.ToneV1.POSITIVE,
                 0.62f,
-                true),
+                true,
+                "晶格材料集团",
+                PlayerFactionColorPresetV1.CYAN.argb()),
             new MarketScreenerContentV1.HeatmapTileV1(
                 "sector:consumer",
                 "消费品",
@@ -645,7 +661,9 @@ public final class TradingWorkstationProductionSceneV1 {
                 "领涨 天工集团 -2.10%",
                 MarketScreenerContentV1.ToneV1.NEGATIVE,
                 0.44f,
-                false));
+                false,
+                "天工集团",
+                PlayerFactionColorPresetV1.BLUE.argb()));
     return MarketScreenerContentV1.builder("列表", "板块热度")
         .selectedView(
             heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST,
@@ -741,6 +759,11 @@ public final class TradingWorkstationProductionSceneV1 {
           @Override
           public String instrumentName() {
             return "科尔文材料集团";
+          }
+
+          @Override
+          public int instrumentNameColorArgb() {
+            return PlayerFactionColorPresetV1.PURPLE.argb();
           }
 
           @Override
@@ -1173,7 +1196,10 @@ public final class TradingWorkstationProductionSceneV1 {
             new ReadOnlyDataContentV1.RowV1(
                 "order-1",
                 Arrays.asList("买入", "限价", "科尔文材料集团", "40/100", "1360.00", "活动中"),
-                ReadOnlyDataContentV1.ToneV1.POSITIVE));
+                ReadOnlyDataContentV1.ToneV1.POSITIVE,
+                2,
+                "科尔文材料集团",
+                PlayerFactionColorPresetV1.PURPLE.argb()));
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     blocks.add(
         ReadOnlyDataContentV1.text(
@@ -1206,10 +1232,12 @@ public final class TradingWorkstationProductionSceneV1 {
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场信息"));
     blocks.add(
-        ReadOnlyDataContentV1.text(
+        ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.FOCUS,
-            "科尔文材料集团 1367.70 +1.80%"));
+            "科尔文材料集团 1367.70 +1.80%",
+            "科尔文材料集团",
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(ReadOnlyDataContentV1.actionList("", list));
     return new ReadOnlyDataContentV1(
         Collections.<String>emptyList(),
@@ -1241,10 +1269,12 @@ public final class TradingWorkstationProductionSceneV1 {
             ReadOnlyDataContentV1.ToneV1.SUCCESS,
             "健康 保证金比例 184.2% 保证金权益 1.24M cr 可用保证金 612.40K cr"));
     blocks.add(
-        ReadOnlyDataContentV1.text(
+        ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.INFO,
-            "账本流水 206-03-14 成交 +3.65K cr 科尔文材料集团 x40"));
+            "账本流水 206-03-14 成交 +3.65K cr 科尔文材料集团 x40",
+            "科尔文材料集团",
+            PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -1344,10 +1374,11 @@ public final class TradingWorkstationProductionSceneV1 {
             CompanyResearchContentV1.ToneV1.MUTED,
             "公司概览"));
     blocks.add(
-        CompanyResearchContentV1.text(
+        CompanyResearchContentV1.highlightedText(
             CompanyResearchContentV1.TextRoleV1.BODY,
             CompanyResearchContentV1.ToneV1.TEXT,
-            "科尔文材料集团专注材料加工，覆盖六个市场，当前上市且风险健康。"));
+            "科尔文材料集团专注材料加工，覆盖六个市场，当前上市且风险健康。",
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb())));
     blocks.add(CompanyResearchContentV1.signalBalance(533_500L, 43_200L));
     blocks.add(CompanyResearchContentV1.table("近期事件", columns, rows));
     return new CompanyResearchContentV1(

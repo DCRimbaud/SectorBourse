@@ -13,6 +13,7 @@ import java.util.function.Function;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
@@ -74,6 +75,9 @@ final class StarsectorTerminalDisplaySettingsResolverV1 {
     PriceDirectionColorConvention direction =
         parseDirection(
             requireText(fields.getDirectionColorConvention(), "directionColorConvention"));
+    PlayerFactionColorPresetV1 playerFactionColorPreset =
+        parsePlayerFactionColorPreset(
+            requireText(fields.getPlayerFactionColorPreset(), "playerFactionColorPreset"));
     int visibleOrderLimit = requireInt(fields.getVisibleOrderLimit(), "visibleOrderLimit");
     int visibleFillLimit = requireInt(fields.getVisibleFillLimit(), "visibleFillLimit");
     int visibleMarketLimit = requireInt(fields.getVisibleMarketLimit(), "visibleMarketLimit");
@@ -107,7 +111,8 @@ final class StarsectorTerminalDisplaySettingsResolverV1 {
             initialWorkspace,
             uiLoggingEnabled,
             uiLoggingDetailed,
-            reduceMotion),
+            reduceMotion,
+            playerFactionColorPreset),
         warnings);
   }
 
@@ -131,6 +136,14 @@ final class StarsectorTerminalDisplaySettingsResolverV1 {
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("terminal display settings direction is unknown", failure);
     }
+  }
+
+  private static PlayerFactionColorPresetV1 parsePlayerFactionColorPreset(String value) {
+    return PlayerFactionColorPresetV1.fromValue(value)
+        .orElseThrow(
+            () ->
+                new IllegalStateException(
+                    "terminal display settings player faction color preset is unknown"));
   }
 
   private static WorkspaceId parseWorkspace(String value) {

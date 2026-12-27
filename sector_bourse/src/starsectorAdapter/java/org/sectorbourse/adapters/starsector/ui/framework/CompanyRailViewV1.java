@@ -659,12 +659,16 @@ public final class CompanyRailViewV1 extends UiContainer {
       int statusLeft = Math.round(bounds().right() - SIDE_PADDING - statusWidth);
       int nameLeft = Math.round(bounds().x() + SIDE_PADDING);
       int nameWidth = Math.max(1, statusLeft - 6 - nameLeft);
+      int nameColor =
+          row.nameColorArgb() != 0
+              ? row.nameColorArgb()
+              : row.selected() ? colors.focus() : colors.text();
       drawText(
           context,
           row.name(),
           UiRect.of(nameLeft, rowButton.bounds().y(), nameWidth, ROW_HEIGHT),
           BODY_FONT,
-          row.selected() ? colors.focus() : colors.text(),
+          nameColor,
           UiTextAlignment.LEFT);
       drawText(
           context,
