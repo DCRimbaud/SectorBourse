@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.ledger.Money;
@@ -396,12 +397,22 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       int targetTick,
       int ticksPerDay,
       LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
+    long startedNanos = System.nanoTime();
+    long dayOpenUs = 0L;
+    long companyUs = 0L;
+    long commitUs = 0L;
+    long fundUs = 0L;
+    long commodityUs = 0L;
+    int companyCount = 0;
+    boolean dayBoundary = targetDay > observation.dayId();
     try {
       sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] dayOpenFacts =
           new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0];
-      if (targetDay > observation.dayId()) {
+      if (dayBoundary) {
+        long dayOpenStartedNanos = System.nanoTime();
         StarsectorMarketDayOpenSource.RawDayOpenPlanV1 raw =
             planRawDayOpenObservation(observation.dayId(), targetDay);
+        dayOpenUs = elapsedUs(dayOpenStartedNanos);
         dayOpenFacts =
             new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] {
               raw.advanceObservation()
@@ -409,16 +420,19 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       }
       List<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyObservations =
           new ArrayList<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>();
-      if (targetDay > observation.dayId()) {
+      if (dayBoundary) {
         if (companyDaySource == null) {
           throw new IllegalStateException("company day observation source is not bound");
         }
         for (long closedDay = observation.dayId();
             closedDay < targetDay;
             closedDay = Math.addExact(closedDay, 1L)) {
+          long companyStartedNanos = System.nanoTime();
           companyObservations.add(
               Objects.requireNonNull(
                   companyDaySource.apply(closedDay), "company day observation " + closedDay));
+          companyUs += elapsedUs(companyStartedNanos);
+          companyCount++;
         }
       }
       sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T target =
@@ -435,8 +449,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       request.setCompanyDayObservations(
           companyObservations.toArray(
               new sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T[0]));
+      long commitStartedNanos = System.nanoTime();
       LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result =
           cashSession.advanceMarketSession(request);
+      commitUs = elapsedUs(commitStartedNanos);
       if (result.rejected()) {
         throw new IllegalStateException(
             "Rust market advance rejected: "
@@ -449,18 +465,52 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       if (result.applied()
           && result.fundServiceAfterTick().isPresent()
           && result.fundServiceAfterDay().isPresent()) {
+        long fundStartedNanos = System.nanoTime();
         publishScheduledFundNavIfDue(
             result.fundServiceAfterTick().getAsLong(), result.fundServiceAfterDay().getAsLong());
+        fundUs = elapsedUs(fundStartedNanos);
       }
       long previousDay = observation.dayId();
       if (cashSession.observation().dayId() > previousDay) {
+        long commodityStartedNanos = System.nanoTime();
         processCommodityDayEnd(previousDay);
+        commodityUs = elapsedUs(commodityStartedNanos);
+      }
+      long totalUs = elapsedUs(startedNanos);
+      if (dayBoundary || totalUs >= 50_000L) {
+        SectorBourseDiagnosticLog.developer(
+            LOG,
+            "SXB-DEV-DAY-SLOW",
+            "ctx=advance dayBoundary="
+                + dayBoundary
+                + " targetDay="
+                + targetDay
+                + " targetTick="
+                + targetTick
+                + " totalUs="
+                + totalUs
+                + " dayOpenUs="
+                + dayOpenUs
+                + " companyUs="
+                + companyUs
+                + " companyCount="
+                + companyCount
+                + " commitUs="
+                + commitUs
+                + " fundUs="
+                + fundUs
+                + " commodityUs="
+                + commodityUs);
       }
       return result;
     } catch (RuntimeException | LinkageError failure) {
       markFailed("Rust market advancement failed");
       throw failure;
     }
+  }
+
+  private static long elapsedUs(long startedNanos) {
+    return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
   }
 
   private StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planRawDayOpenObservation(

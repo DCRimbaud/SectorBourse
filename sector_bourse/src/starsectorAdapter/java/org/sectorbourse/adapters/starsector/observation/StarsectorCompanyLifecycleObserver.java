@@ -10,6 +10,8 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -20,6 +22,7 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 
 /** 将当前战役经济和已提交公司状态交给 Rust 单入口完成公司日观察装配。 */
 public final class StarsectorCompanyLifecycleObserver {
+  private static final Logger LOG = Logger.getLogger(StarsectorCompanyLifecycleObserver.class);
   private final SectorAPI sector;
   private final StarsectorEconomyObserver economyObserver;
   private final CompanyCatalogV1 companyCatalog;
@@ -63,12 +66,42 @@ public final class StarsectorCompanyLifecycleObserver {
   public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepareObservation(
       RustTradingAuthorityV1 authority, long gameDay) {
     Objects.requireNonNull(authority, "authority");
+    long startedNanos = System.nanoTime();
+    long contextStartedNanos = System.nanoTime();
     CompanyDailyObservationContextV1 context =
         authority.companyLifecycleAuthority().readDailyObservationContext();
+    long contextUs = elapsedUs(contextStartedNanos);
     List<CompanyLifecycleStateV1> states = context.states();
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
+    long captureStartedNanos = System.nanoTime();
     StarsectorEconomyObserver.CaptureV1 capture = economyObserver.captureForCompanyDay(sector);
-    return observationProjection.project(
-        capture, states, companyCatalog, projectionPolicy, gameDay, ledger);
+    long captureUs = elapsedUs(captureStartedNanos);
+    long projectStartedNanos = System.nanoTime();
+    sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T result =
+        observationProjection.project(
+            capture, states, companyCatalog, projectionPolicy, gameDay, ledger);
+    long projectUs = elapsedUs(projectStartedNanos);
+    SectorBourseDiagnosticLog.developer(
+        LOG,
+        "SXB-DEV-DAY-SLOW",
+        "ctx=company-day day="
+            + gameDay
+            + " totalUs="
+            + elapsedUs(startedNanos)
+            + " contextUs="
+            + contextUs
+            + " captureUs="
+            + captureUs
+            + " projectUs="
+            + projectUs
+            + " states="
+            + states.size()
+            + " markets="
+            + capture.visibleMarketCount());
+    return result;
+  }
+
+  private static long elapsedUs(long startedNanos) {
+    return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
   }
 }

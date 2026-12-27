@@ -934,7 +934,7 @@ final class StarsectorEconomyTypedWireV1 {
       target.setMarketInstanceId(requireText(item.getMarketInstanceId(), "marketInstanceId"));
       target.setMarketFingerprintHash(
           requireHash(item.getMarketFingerprintHash(), "marketFingerprintHash"));
-      target.setOwnerFactionId(requireText(item.getOwnerFactionId(), "ownerFactionId"));
+      target.setOwnerFactionId(nullableText(item.getOwnerFactionId()));
       target.setOwnership(ownership(item.getOwnership()));
       target.setVisibility(visibility(item.getVisibility()));
       target.setNormalizedSector(requireText(item.getNormalizedSector(), "normalizedSector"));
@@ -955,7 +955,7 @@ final class StarsectorEconomyTypedWireV1 {
     return output;
   }
 
-  private static SxbCompanyLifecycleCompanyObservationBatchRequestV1T toLifecycleBatch(
+  static SxbCompanyLifecycleCompanyObservationBatchRequestV1T toLifecycleBatch(
       SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T source) {
     requireTable(source, "company observation batch");
     SxbCompanyLifecycleCompanyObservationBatchRequestV1T output =
@@ -983,7 +983,7 @@ final class StarsectorEconomyTypedWireV1 {
       target.setMarketInstanceId(requireText(item.getMarketInstanceId(), "marketInstanceId"));
       target.setMarketFingerprintHash(
           requireHash(item.getMarketFingerprintHash(), "marketFingerprintHash"));
-      target.setOwnerFactionId(requireText(item.getOwnerFactionId(), "ownerFactionId"));
+      target.setOwnerFactionId(nullableText(item.getOwnerFactionId()));
       target.setOwnership(ownership(item.getOwnership()));
       target.setVisibility(visibility(item.getVisibility()));
       target.setNormalizedSector(requireText(item.getNormalizedSector(), "normalizedSector"));
@@ -1100,6 +1100,10 @@ final class StarsectorEconomyTypedWireV1 {
       throw new IllegalStateException(label + " is missing");
     }
     return value;
+  }
+
+  private static String nullableText(String value) {
+    return value == null || value.trim().isEmpty() ? null : value;
   }
 
   private static void requireTable(Object value, String label) {
