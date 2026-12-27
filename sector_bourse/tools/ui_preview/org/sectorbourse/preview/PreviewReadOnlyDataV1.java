@@ -95,12 +95,7 @@ final class PreviewReadOnlyDataV1 {
     if (graphics == null || hole == null || !hole.isPositive()) {
       return;
     }
-    float radius =
-        Math.max(
-            4f,
-            Math.min(
-                TradingWorkstationPortholeV1.OPENING_RADIUS,
-                Math.min(hole.width(), hole.height()) * 0.5f - 2f));
+    float radius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
     float band = TradingWorkstationPortholeV1.FRAME_BAND;
     Graphics2D g = (Graphics2D) graphics.create();
     try {

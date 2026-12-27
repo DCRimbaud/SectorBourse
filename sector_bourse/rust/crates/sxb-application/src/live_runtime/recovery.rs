@@ -15,6 +15,14 @@
 use super::*;
 
 impl LiveCashStockRuntimeV1 {
+    /// 在提交候选前复核运行时与当前市场之间的全部闭包不变量。
+    pub fn validate_against_market(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        self.validate_state_with_market(market)
+    }
+
     pub(crate) fn validate_state_with_market(
         &self,
         market: crate::LiveMarketViewV1<'_>,

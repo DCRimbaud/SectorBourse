@@ -401,6 +401,11 @@ impl InMemoryStagedLedger {
         self.ledger.capture_snapshot()
     }
 
+    /// 直接从当前已提交索引派生快照状态哈希，不复制完整交易历史。
+    pub fn state_hash(&self) -> Result<String, LedgerError> {
+        self.ledger.state_hash()
+    }
+
     /// 返回已提交投影用于一个账户。
     #[must_use]
     pub fn account_projection(&self, account_id: &str) -> AccountProjection {

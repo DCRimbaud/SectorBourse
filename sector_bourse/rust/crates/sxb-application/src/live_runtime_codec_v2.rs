@@ -9,6 +9,7 @@ use crate::live_termination::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
+use std::collections::{BTreeMap, BTreeSet};
 use sxb_canonical::{
     decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
     BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
@@ -39,13 +40,15 @@ use sxb_risk::{
     encode_circuit_breaker_state, encode_circuit_breaker_state_binary,
     encode_liquidation_confirmation_state, encode_liquidation_confirmation_state_binary,
     encode_liquidation_plan_snapshot, encode_liquidation_plan_snapshot_binary,
-    encode_margin_capacity_snapshot, encode_margin_capacity_snapshot_binary,
-    LiquidationPlanSnapshotV1, MarginCapacityBookV1, StockBorrowPoolSnapshotV1, StockRiskPolicyV1,
+    encode_margin_capacity_snapshot, encode_margin_capacity_snapshot_binary, CircuitBreakerStateV1,
+    LiquidationConfirmationStateV1, LiquidationPlanSnapshotV1, LiquidationPlanV1,
+    MarginCapacityBookV1, StockBorrowPoolSnapshotV1, StockBorrowPoolV1, StockRiskPolicyV1,
 };
 use sxb_settlement::TerminationSettlementCommandV1;
 use sxb_short::{
     decode_short_position_book_snapshot, decode_short_position_book_snapshot_binary,
     encode_short_position_book_snapshot, encode_short_position_book_snapshot_binary,
+    ShortPositionBookV1,
 };
 use sxb_types::{GenerationId, Money, Price, Quantity, RateBps, RatePpm};
 
@@ -434,19 +437,68 @@ fn termination_receipt_from_dto(
     .map_err(|e| codec_failure(e.to_string()))
 }
 
+pub(crate) struct RuntimeStateHashParts<'a> {
+    pub(crate) generation_id: GenerationId,
+    pub(crate) max_active_orders: u64,
+    pub(crate) reservation_policy: &'a OrderReservationPolicyV1,
+    pub(crate) account_ids: &'a BTreeSet<String>,
+    pub(crate) ledger_state_hash: &'a str,
+    pub(crate) position_state_hash: &'a str,
+    pub(crate) order_state_hash: &'a str,
+    pub(crate) margin_capacity: &'a MarginCapacityBookV1,
+    pub(crate) stock_borrow_pools: &'a BTreeMap<String, StockBorrowPoolV1>,
+    pub(crate) short_position_books: &'a BTreeMap<String, ShortPositionBookV1>,
+    pub(crate) risk_confirmation_states: &'a BTreeMap<String, LiquidationConfirmationStateV1>,
+    pub(crate) circuit_breaker_states: &'a BTreeMap<String, CircuitBreakerStateV1>,
+    pub(crate) liquidation_plans: &'a BTreeMap<String, LiquidationPlanV1>,
+    pub(crate) commodity_contract_policy: &'a CommodityContractPolicyV1,
+    pub(crate) commodity_margin_policy: &'a CommodityMarginPolicyV1,
+    pub(crate) commodity_contract_book: &'a CommodityContractBookV1,
+    pub(crate) termination_receipt_count: usize,
+}
+
 pub(crate) fn compute_state_hash(
     snapshot: &LiveCashStockSnapshotV1,
 ) -> Result<String, LiveRuntimeError> {
-    let policy = snapshot.reservation_policy();
+    let parts = RuntimeStateHashParts {
+        generation_id: snapshot.generation_id(),
+        max_active_orders: snapshot.max_active_orders(),
+        reservation_policy: snapshot.reservation_policy(),
+        account_ids: snapshot.account_ids(),
+        ledger_state_hash: snapshot.ledger().state_hash(),
+        position_state_hash: snapshot.positions().state_hash(),
+        order_state_hash: snapshot.orders().state_hash(),
+        margin_capacity: snapshot.margin_capacity(),
+        stock_borrow_pools: snapshot.stock_borrow_pools(),
+        short_position_books: snapshot.short_position_books(),
+        risk_confirmation_states: snapshot.risk_confirmation_states(),
+        circuit_breaker_states: snapshot.circuit_breaker_states(),
+        liquidation_plans: snapshot.liquidation_plans(),
+        commodity_contract_policy: snapshot.commodity_contract_policy(),
+        commodity_margin_policy: snapshot.commodity_margin_policy(),
+        commodity_contract_book: snapshot.commodity_contract_book(),
+        termination_receipt_count: snapshot.termination_receipt_count(),
+    };
+    compute_state_hash_parts(parts, snapshot.termination_receipts().iter())
+}
+
+pub(crate) fn compute_state_hash_parts<'a, I>(
+    parts: RuntimeStateHashParts<'a>,
+    termination_receipts: I,
+) -> Result<String, LiveRuntimeError>
+where
+    I: IntoIterator<Item = &'a LiveTerminationSettlementRecordV1>,
+{
+    let policy = parts.reservation_policy;
     let mut writer = CanonicalWriter::new(HASH_DOMAIN).map_err(canonical_failure)?;
     writer
         .unsigned_int("version", 2)
         .map_err(canonical_failure)?;
     writer
         .text("generationId")
-        .and_then(|()| writer.text(&snapshot.generation_id().to_string()))
+        .and_then(|()| writer.text(&parts.generation_id.to_string()))
         .map_err(canonical_failure)?;
-    signed_u64(&mut writer, "maxActiveOrders", snapshot.max_active_orders())?;
+    signed_u64(&mut writer, "maxActiveOrders", parts.max_active_orders)?;
     writer
         .text("reservationPolicyId")
         .and_then(|()| writer.text(policy.policy_id()))
@@ -466,54 +518,57 @@ pub(crate) fn compute_state_hash(
     writer
         .hash_reference("reservationPolicyHash", policy.policy_hash())
         .map_err(canonical_failure)?;
-    signed_count(&mut writer, "accountCount", snapshot.account_ids().len())?;
-    for account_id in snapshot.account_ids() {
+    signed_count(&mut writer, "accountCount", parts.account_ids.len())?;
+    for account_id in parts.account_ids {
         writer.text(account_id).map_err(canonical_failure)?;
     }
     writer
-        .hash_reference("ledgerStateHash", snapshot.ledger().state_hash())
+        .hash_reference("ledgerStateHash", parts.ledger_state_hash)
         .map_err(canonical_failure)?;
     writer
-        .hash_reference("positionStateHash", snapshot.positions().state_hash())
+        .hash_reference("positionStateHash", parts.position_state_hash)
         .map_err(canonical_failure)?;
     writer
-        .hash_reference("orderStateHash", snapshot.orders().state_hash())
+        .hash_reference("orderStateHash", parts.order_state_hash)
         .map_err(canonical_failure)?;
-    if !snapshot.margin_capacity().journals().is_empty() {
+    if !parts.margin_capacity.journals().is_empty() {
         signed_count(
             &mut writer,
             "marginAccountCount",
-            snapshot.margin_capacity().journals().len(),
+            parts.margin_capacity.journals().len(),
         )?;
-        for (account_id, journal) in snapshot.margin_capacity().journals() {
+        for (account_id, journal) in parts.margin_capacity.journals() {
             writer.text(account_id).map_err(canonical_failure)?;
             writer
                 .hash_reference("marginAccountStateHash", journal.state_hash())
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.stock_borrow_pools().is_empty() {
+    if !parts.stock_borrow_pools.is_empty() {
         signed_count(
             &mut writer,
             "stockBorrowPoolCount",
-            snapshot.stock_borrow_pools().len(),
+            parts.stock_borrow_pools.len(),
         )?;
-        for (pool_id, pool) in snapshot.stock_borrow_pools() {
+        for (pool_id, pool) in parts.stock_borrow_pools {
             writer.text(pool_id).map_err(canonical_failure)?;
-            let encoded = StockBorrowPoolSnapshotV1::new(pool.clone())
-                .map_err(|e| codec_failure(e.to_string()))?;
             writer
-                .hash_reference("stockBorrowPoolStateHash", encoded.state_hash())
+                .hash_reference(
+                    "stockBorrowPoolStateHash",
+                    &pool
+                        .snapshot_state_hash()
+                        .map_err(|e| codec_failure(e.to_string()))?,
+                )
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.short_position_books().is_empty() {
+    if !parts.short_position_books.is_empty() {
         signed_count(
             &mut writer,
             "shortPositionBookCount",
-            snapshot.short_position_books().len(),
+            parts.short_position_books.len(),
         )?;
-        for (account_id, book) in snapshot.short_position_books() {
+        for (account_id, book) in parts.short_position_books {
             writer.text(account_id).map_err(canonical_failure)?;
             writer
                 .text(
@@ -523,13 +578,13 @@ pub(crate) fn compute_state_hash(
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.risk_confirmation_states().is_empty() {
+    if !parts.risk_confirmation_states.is_empty() {
         signed_count(
             &mut writer,
             "riskStateCount",
-            snapshot.risk_confirmation_states().len(),
+            parts.risk_confirmation_states.len(),
         )?;
-        for (account_id, state) in snapshot.risk_confirmation_states() {
+        for (account_id, state) in parts.risk_confirmation_states {
             writer.text(account_id).map_err(canonical_failure)?;
             writer
                 .text(
@@ -539,13 +594,13 @@ pub(crate) fn compute_state_hash(
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.circuit_breaker_states().is_empty() {
+    if !parts.circuit_breaker_states.is_empty() {
         signed_count(
             &mut writer,
             "breakerStateCount",
-            snapshot.circuit_breaker_states().len(),
+            parts.circuit_breaker_states.len(),
         )?;
-        for (instrument_id, state) in snapshot.circuit_breaker_states() {
+        for (instrument_id, state) in parts.circuit_breaker_states {
             writer.text(instrument_id).map_err(canonical_failure)?;
             writer
                 .text(
@@ -555,13 +610,13 @@ pub(crate) fn compute_state_hash(
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.liquidation_plans().is_empty() {
+    if !parts.liquidation_plans.is_empty() {
         signed_count(
             &mut writer,
             "liquidationPlanCount",
-            snapshot.liquidation_plans().len(),
+            parts.liquidation_plans.len(),
         )?;
-        for (account_id, plan) in snapshot.liquidation_plans() {
+        for (account_id, plan) in parts.liquidation_plans {
             writer.text(account_id).map_err(canonical_failure)?;
             let encoded = LiquidationPlanSnapshotV1::new(plan.clone())
                 .map_err(|e| codec_failure(e.to_string()))?;
@@ -570,38 +625,38 @@ pub(crate) fn compute_state_hash(
                 .map_err(canonical_failure)?;
         }
     }
-    if !snapshot.commodity_contract_book().positions().is_empty()
-        || !snapshot.commodity_contract_book().intents().is_empty()
-        || !snapshot.commodity_contract_book().receipts().is_empty()
-        || !snapshot.commodity_contract_book().marks().is_empty()
-        || !snapshot.commodity_contract_book().expiries().is_empty()
+    if !parts.commodity_contract_book.positions().is_empty()
+        || !parts.commodity_contract_book.intents().is_empty()
+        || !parts.commodity_contract_book.receipts().is_empty()
+        || !parts.commodity_contract_book.marks().is_empty()
+        || !parts.commodity_contract_book.expiries().is_empty()
     {
         writer
             .hash_reference(
                 "commodityContractPolicyHash",
-                &commodity_contract_policy_hash(snapshot.commodity_contract_policy()),
+                &commodity_contract_policy_hash(parts.commodity_contract_policy),
             )
             .map_err(canonical_failure)?;
         writer
             .hash_reference(
                 "commodityMarginPolicyHash",
-                snapshot.commodity_margin_policy().policy_hash(),
+                parts.commodity_margin_policy.policy_hash(),
             )
             .map_err(canonical_failure)?;
         writer
             .hash_reference(
                 "commodityContractBookHash",
-                snapshot.commodity_contract_book().state_hash(),
+                parts.commodity_contract_book.state_hash(),
             )
             .map_err(canonical_failure)?;
     }
-    if !snapshot.termination_receipts().is_empty() {
+    if parts.termination_receipt_count > 0 {
         signed_count(
             &mut writer,
             "terminationReceiptCount",
-            snapshot.termination_receipts().len(),
+            parts.termination_receipt_count,
         )?;
-        for receipt in snapshot.termination_receipts() {
+        for receipt in termination_receipts {
             writer
                 .text(receipt.command().settlement().idempotency_key())
                 .map_err(canonical_failure)?;

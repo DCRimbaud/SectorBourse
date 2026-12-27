@@ -12,7 +12,7 @@
 use crate::contracts::{AccountCode, LedgerError, LedgerErrorCode, LedgerStatus};
 use crate::digest::transaction_order;
 use crate::model::{LedgerPosting, LedgerTransaction};
-use crate::snapshot::LedgerSnapshot;
+use crate::snapshot::{compute_hash_from_iter, LedgerSnapshot};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use sxb_types::Money;
@@ -237,11 +237,23 @@ impl InMemoryLedger {
     pub fn capture_snapshot(&self) -> Result<LedgerSnapshot, LedgerError> {
         let mut accounts = BTreeMap::new();
         for (account_id, transactions) in &self.by_account_id {
-            let mut ordered: Vec<LedgerTransaction> = transactions.values().cloned().collect();
-            ordered.sort_by(transaction_order);
-            accounts.insert(account_id.clone(), ordered);
+            // 内层 BTreeMap 已按 (tick, transactionId) 规范排序，直接复制即可保持快照顺序。
+            accounts.insert(
+                account_id.clone(),
+                transactions.values().cloned().collect::<Vec<_>>(),
+            );
         }
         LedgerSnapshot::new(accounts)
+    }
+
+    /// 直接从已排序索引派生快照状态哈希，避免热路径复制和重排全部历史交易。
+    pub fn state_hash(&self) -> Result<String, LedgerError> {
+        compute_hash_from_iter(
+            self.by_account_id.len(),
+            self.by_account_id
+                .iter()
+                .map(|(account_id, transactions)| (account_id, transactions.values())),
+        )
     }
 
     /// 恢复一个完整快照到 fresh 账本不包含 restoring 暂存状态。

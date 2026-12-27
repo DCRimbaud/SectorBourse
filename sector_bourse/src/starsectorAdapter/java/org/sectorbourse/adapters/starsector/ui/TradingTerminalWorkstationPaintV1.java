@@ -54,6 +54,8 @@ import org.sectorbourse.ui.WorkspaceId;
 abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstationLayoutV1 {
   private static final java.util.Map<Integer, ArcUnit> ARC_UNITS =
       new ConcurrentHashMap<Integer, ArcUnit>();
+  private final float[] portholeRingVertices =
+      new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
 
   void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
     if (bounds == null || bounds.width() <= 0f || bounds.height() <= 0f) {
@@ -568,7 +570,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   /**
    * 填充带单个圆角舷窗开口的面板。
    *
-   * <p>按开口上下边界直接切成三条带，开口内不写入任何像素，底层 Campaign 星图保持可见。该路径每帧执行，使用固定 顺序绘制，不创建边界集合或临时排序。
+   * <p>外轮廓与开口轮廓组成一条闭合三角形带，整块面板一次写出；开口内不写入任何像素，底层 Campaign 星图保持可见。该路径每帧执行，顶点写入固定缓冲，不创建临时集合。
    */
   void drawRoundedLocalWithHole(
       Color color,
@@ -592,104 +594,46 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       drawRoundedLocalRect(color, x, y, width, height, radius, strength);
       return;
     }
-    float effectiveRadius = Math.max(0f, Math.min(radius, Math.min(width, height) * 0.5f));
-    float topHeight = hole.y() - y;
-    if (topHeight > 0.01f) {
-      drawRoundedLocalRect(color, x, y, width, topHeight, effectiveRadius, strength);
-      if (topHeight > effectiveRadius) {
-        float squareHeight = Math.min(effectiveRadius, topHeight);
-        drawLocalRect(color, x, hole.y() - squareHeight, width, squareHeight, strength);
-      }
-    }
-    float holeHeight = hole.bottom() - hole.y();
-    if (holeHeight > 0.01f) {
-      if (hole.x() > x) {
-        drawLocalRect(color, x, hole.y(), hole.x() - x, holeHeight, strength);
-      }
-      if (hole.right() < x + width) {
-        drawLocalRect(
-            color, hole.right(), hole.y(), x + width - hole.right(), holeHeight, strength);
-      }
-    }
-    float bottomHeight = y + height - hole.bottom();
-    if (bottomHeight > 0.01f) {
-      drawRoundedLocalRect(color, x, hole.bottom(), width, bottomHeight, effectiveRadius, strength);
-      if (bottomHeight > effectiveRadius) {
-        float squareHeight = Math.min(effectiveRadius, bottomHeight);
-        drawLocalRect(color, x, hole.bottom(), width, squareHeight, strength);
-      }
-    }
-    fillRoundedHoleCornerPockets(color, hole, strength);
-  }
-
-  /**
-   * 把方形挖洞的四角补回成与舷窗开口同半径的圆角外沿。
-   *
-   * <p>金属边带覆盖开口半径以外的圆角环；若只挖方孔，方角会从圆环外露出一块透明地图。 这里以方孔角点 为扇心，沿同心圆弧逐段三角扇填充，内缘精确贴合开口弧，不再向开口内溢出。
-   */
-  void fillRoundedHoleCornerPockets(Color color, UiRect hole, float strength) {
-    if (hole == null || !(strength > 0f)) {
-      return;
-    }
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
-    GL11.glDisable(GL11.GL_TEXTURE_2D);
-    GL11.glEnable(GL11.GL_BLEND);
-    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    setFillColor(color, clamp01(strength));
+    float outerRadius = Math.max(0f, Math.min(radius, Math.min(width, height) * 0.5f));
+    float holeRadius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
+    int floatCount =
+        TradingWorkstationPortholeV1.writeRingVertices(
+            x,
+            y,
+            width,
+            height,
+            outerRadius,
+            hole.x(),
+            hole.y(),
+            hole.width(),
+            hole.height(),
+            holeRadius,
+            portholeRingVertices);
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_COLOR_BUFFER_BIT);
     try {
-      float radius =
-          Math.max(
-              4f,
-              Math.min(
-                  TradingWorkstationPortholeV1.OPENING_RADIUS,
-                  Math.min(hole.width(), hole.height()) * 0.5f - 2f));
-      if (radius > 0.5f) {
-        int segments = Math.max(12, Math.min(48, (int) Math.ceil(radius * 0.75f)));
-        emitRoundedHoleCornerFan(hole, radius, segments, false, false);
-        emitRoundedHoleCornerFan(hole, radius, segments, true, false);
-        emitRoundedHoleCornerFan(hole, radius, segments, true, true);
-        emitRoundedHoleCornerFan(hole, radius, segments, false, true);
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glDisable(GL11.GL_LINE_SMOOTH);
+      GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      setFillColor(color, strength);
+      float originX = workstationPosition.getX();
+      float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+      GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+      for (int index = 0; index < floatCount; index += 2) {
+        GL11.glVertex2f(
+            originX + portholeRingVertices[index], originTop - portholeRingVertices[index + 1]);
       }
+      GL11.glEnd();
     } finally {
       GL11.glPopAttrib();
     }
-  }
-
-  void emitRoundedHoleCornerFan(
-      UiRect hole, float radius, int segments, boolean right, boolean bottom) {
-    float cornerX = right ? hole.right() : hole.x();
-    float cornerY = bottom ? hole.bottom() : hole.y();
-    float centerX = right ? hole.right() - radius : hole.x() + radius;
-    float centerY = bottom ? hole.bottom() - radius : hole.y() + radius;
-    double startAngle;
-    double endAngle;
-    if (!bottom && !right) {
-      startAngle = -Math.PI * 0.5;
-      endAngle = -Math.PI;
-    } else if (!bottom) {
-      startAngle = -Math.PI * 0.5;
-      endAngle = 0.0;
-    } else if (right) {
-      startAngle = 0.0;
-      endAngle = Math.PI * 0.5;
-    } else {
-      startAngle = Math.PI * 0.5;
-      endAngle = Math.PI;
-    }
-    GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-    emitLocalVertex(cornerX, cornerY);
-    for (int index = 0; index <= segments; index++) {
-      double angle = startAngle + (endAngle - startAngle) * index / (double) segments;
-      emitLocalVertex(
-          centerX + (float) Math.cos(angle) * radius, centerY + (float) Math.sin(angle) * radius);
-    }
-    GL11.glEnd();
-  }
-
-  void emitLocalVertex(float localX, float localY) {
-    GL11.glVertex2f(
-        workstationPosition.getX() + localX,
-        workstationPosition.getY() + workstationPosition.getHeight() - localY);
   }
 
   /** 飞船舷窗：共享外框玻璃已在底层呼吸，这里只画金属边带、密封圈、内缘流光与四角铆钉。 */
@@ -699,12 +643,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     }
     float strength = clamp01(alpha);
     float band = TradingWorkstationPortholeV1.FRAME_BAND;
-    float radius =
-        Math.max(
-            4f,
-            Math.min(
-                TradingWorkstationPortholeV1.OPENING_RADIUS,
-                Math.min(hole.width(), hole.height()) * 0.5f - 2f));
+    float radius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
     float rimAlpha = TradingWorkstationPortholeV1.glassRimAlpha(animationTimeNanos);
     float glassInset = 4f;
     drawRoundedLocalOutline(

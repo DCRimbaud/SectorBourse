@@ -589,7 +589,7 @@ fn advance_live_market_session_from_source(
     )?;
     market_candidate.insert_receipt_deferred(receipt)?;
     market_candidate.refresh_official_close_hash()?;
-    market_candidate.validate_for_advance()?;
+    market_candidate.validate_for_advance_after_refresh()?;
     Ok(LiveMarketAdvanceOutcomeV1 {
         runtime: runtime_candidate,
         market: market_candidate,

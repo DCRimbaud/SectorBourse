@@ -513,21 +513,41 @@ fn compute_company_day_state_hash(
     Ok(writer.finish_hex())
 }
 
+fn committed_snapshot_hashes_for(
+    lifecycle: &CompanyLifecycleEngineV1,
+    shutdown_baseline: &IndustryDisruptionLedgerSnapshotV1,
+) -> Result<(String, String), CompanyDayError> {
+    let (last_lifecycle_game_day, last_capture_sequence) = lifecycle.lifecycle_watermark();
+    let lifecycle_state_hash = lifecycle.lifecycle_state_hash()?;
+    let snapshot_hash = compute_company_day_state_hash(
+        &lifecycle_state_hash,
+        shutdown_baseline.state_hash(),
+        last_lifecycle_game_day,
+        last_capture_sequence,
+    )?;
+    Ok((snapshot_hash, lifecycle_state_hash))
+}
+
 /// 公司生命周期与停产基线共享的 committed side domain。
 #[derive(Clone)]
 pub struct CompanyDayDomainV1 {
     owner_id: u64,
     lifecycle: CompanyLifecycleEngineV1,
     shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+    cached_hashes: Option<(String, String)>,
 }
 
 impl CompanyDayDomainV1 {
     /// 创建空公司日域。
     pub fn new(catalog: CompanyCatalogV1) -> Result<Self, CompanyDayError> {
+        let lifecycle = CompanyLifecycleEngineV1::new(catalog);
+        let shutdown_baseline = IndustryDisruptionLedgerSnapshotV1::empty()?;
+        let cached_hashes = committed_snapshot_hashes_for(&lifecycle, &shutdown_baseline)?;
         Ok(Self {
             owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
-            lifecycle: CompanyLifecycleEngineV1::new(catalog),
-            shutdown_baseline: IndustryDisruptionLedgerSnapshotV1::empty()?,
+            lifecycle,
+            shutdown_baseline,
+            cached_hashes: Some(cached_hashes),
         })
     }
 
@@ -540,12 +560,17 @@ impl CompanyDayDomainV1 {
         if snapshot.recompute_state_hash()? != snapshot.state_hash() {
             return Err(corrupted("company day snapshot state hash mismatch"));
         }
+        let cached_hashes = Some((
+            snapshot.state_hash().to_owned(),
+            snapshot.lifecycle().state_hash().to_owned(),
+        ));
         let lifecycle = CompanyLifecycleEngineV1::restore(snapshot.lifecycle.clone(), catalog)?;
         validate_catalog_identity_closure(&lifecycle)?;
         Ok(Self {
             owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
             lifecycle,
             shutdown_baseline: snapshot.shutdown_baseline,
+            cached_hashes,
         })
     }
 
@@ -565,9 +590,10 @@ impl CompanyDayDomainV1 {
 
     /// 返回可变公司生命周期引擎。
     ///
-    /// 该入口供未来 live handle 在候选副本上执行结算或所有权命令；computed 组合哈希
-    /// 始终由 `capture_snapshot` 重新派生，不缓存可变摘要。
+    /// 该入口供 live handle 在候选副本上执行结算或所有权命令；取得可变引用时立即作废旧摘要缓存，
+    /// 下一次哈希读取再重新派生。
     pub fn lifecycle_mut(&mut self) -> &mut CompanyLifecycleEngineV1 {
+        self.cached_hashes = None;
         &mut self.lifecycle
     }
 
@@ -589,19 +615,17 @@ impl CompanyDayDomainV1 {
 
     /// 一次遍历同时派生公司日组合哈希与生命周期快照哈希。
     pub fn committed_snapshot_hashes(&self) -> Result<(String, String), CompanyDayError> {
-        let (last_lifecycle_game_day, last_capture_sequence) = self.lifecycle.lifecycle_watermark();
-        let lifecycle_state_hash = self.lifecycle.lifecycle_state_hash()?;
-        let snapshot_hash = compute_company_day_state_hash(
-            &lifecycle_state_hash,
-            self.shutdown_baseline.state_hash(),
-            last_lifecycle_game_day,
-            last_capture_sequence,
-        )?;
-        Ok((snapshot_hash, lifecycle_state_hash))
+        if let Some(cached) = &self.cached_hashes {
+            return Ok(cached.clone());
+        }
+        committed_snapshot_hashes_for(&self.lifecycle, &self.shutdown_baseline)
     }
 
     /// 直接派生当前生命周期引擎的规范快照哈希，不复制历史事件与批次。
     pub fn committed_lifecycle_state_hash(&self) -> Result<String, CompanyDayError> {
+        if let Some((_, lifecycle_hash)) = &self.cached_hashes {
+            return Ok(lifecycle_hash.clone());
+        }
         Ok(self.lifecycle.lifecycle_state_hash()?)
     }
 
@@ -825,8 +849,13 @@ impl CompanyDayDomainV1 {
             after.lifecycle.clone(),
             self.lifecycle.catalog().clone(),
         )?;
+        let cached_hashes = Some((
+            after.state_hash().to_owned(),
+            after.lifecycle().state_hash().to_owned(),
+        ));
         self.lifecycle = lifecycle;
         self.shutdown_baseline = after.shutdown_baseline;
+        self.cached_hashes = cached_hashes;
         candidate.published = true;
         Ok(candidate.result.clone())
     }
@@ -853,8 +882,13 @@ impl CompanyDayDomainV1 {
             candidate.base_snapshot.lifecycle.clone(),
             self.lifecycle.catalog().clone(),
         )?;
+        let cached_hashes = Some((
+            candidate.base_snapshot.state_hash().to_owned(),
+            candidate.base_snapshot.lifecycle().state_hash().to_owned(),
+        ));
         self.lifecycle = restored;
         self.shutdown_baseline = candidate.base_snapshot.shutdown_baseline.clone();
+        self.cached_hashes = cached_hashes;
         candidate.published = false;
         Ok(())
     }
@@ -911,6 +945,7 @@ impl CompanyDayDomainV1 {
                 let baseline = baseline
                     .ok_or_else(|| corrupted("applied shutdown baseline candidate is missing"))?;
                 self.shutdown_baseline = baseline;
+                self.refresh_cached_hashes()?;
             }
             let state_hash = self.committed_snapshot_state_hash()?;
             let status = if disposition == ShutdownBaselineDispositionV1::Applied {
@@ -995,6 +1030,7 @@ impl CompanyDayDomainV1 {
                     })?;
                     self.shutdown_baseline = baseline;
                 }
+                self.refresh_cached_hashes()?;
                 let state_hash = self.committed_snapshot_state_hash()?;
                 Ok(CompanyDayMutationResultV1::from_lifecycle(
                     CompanyDayMutationStatusV1::Applied,
@@ -1010,6 +1046,7 @@ impl CompanyDayDomainV1 {
                         corrupted("applied shutdown baseline candidate is missing")
                     })?;
                     self.shutdown_baseline = baseline;
+                    self.refresh_cached_hashes()?;
                 }
                 let state_hash = self.committed_snapshot_state_hash()?;
                 let status = if baseline_disposition == ShutdownBaselineDispositionV1::Applied {
@@ -1073,6 +1110,12 @@ impl CompanyDayDomainV1 {
                 "company day candidate belongs to another owner",
             ));
         }
+        Ok(())
+    }
+
+    fn refresh_cached_hashes(&mut self) -> Result<(), CompanyDayError> {
+        let hashes = committed_snapshot_hashes_for(&self.lifecycle, &self.shutdown_baseline)?;
+        self.cached_hashes = Some(hashes);
         Ok(())
     }
 

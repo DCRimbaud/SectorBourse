@@ -448,11 +448,11 @@ struct LiveCommittedStateV1 {
 
 impl LiveCommittedStateV1 {
     fn state_hash(&self) -> Result<String, LiveFailure> {
-        let snapshot = self
+        let runtime_state_hash = self
             .runtime
-            .capture_snapshot()
+            .state_hash()
             .map_err(|error| runtime_failure(error, None))?;
-        self.state_hash_for_runtime_hash(snapshot.state_hash())
+        self.state_hash_for_runtime_hash(&runtime_state_hash)
     }
 
     fn state_hash_for_runtime_hash(&self, runtime_state_hash: &str) -> Result<String, LiveFailure> {
@@ -1482,11 +1482,11 @@ fn committed_observation(
             "runtime and market generation ids differ",
         ));
     }
-    let snapshot = committed
+    let runtime_state_hash = committed
         .runtime
-        .capture_snapshot()
+        .state_hash()
         .map_err(|error| runtime_failure(error, None))?;
-    let state_hash = committed.state_hash_for_runtime_hash(snapshot.state_hash())?;
+    let state_hash = committed.state_hash_for_runtime_hash(&runtime_state_hash)?;
     Ok(Observation {
         sequence,
         generation: runtime_generation,
@@ -1919,11 +1919,11 @@ pub(crate) fn seed_long_price_history_for_test(handle_id: u64) -> Result<(), Str
             .sequence
             .checked_add(1)
             .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sequence overflow"))?;
-        let runtime_snapshot = committed
+        let runtime_state_hash = committed
             .runtime
-            .capture_snapshot()
+            .state_hash()
             .map_err(|error| runtime_failure(error, None))?;
-        let state_hash = committed.state_hash_for_runtime_hash(runtime_snapshot.state_hash())?;
+        let state_hash = committed.state_hash_for_runtime_hash(&runtime_state_hash)?;
         entry.sequence = next_sequence;
         entry.state_hash = state_hash;
         entry.committed = committed;
@@ -4939,16 +4939,20 @@ fn commit_committed_candidate_payload<T>(
         return Err(LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before)
             .diagnostic_with("sequence exceeds signed Java long range"));
     }
-    let snapshot = candidate
+    candidate
         .runtime
-        .capture_snapshot()
+        .validate_against_market(candidate.market.view())
+        .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+    let runtime_state_hash = candidate
+        .runtime
+        .state_hash()
         .map_err(|error| runtime_failure(error, Some(before.clone())))?;
     let state_hash = candidate
-        .state_hash_for_runtime_hash(snapshot.state_hash())
+        .state_hash_for_runtime_hash(&runtime_state_hash)
         .map_err(|failure| attach_observation(failure, &before))?;
     let observation = Observation {
         sequence: next_sequence,
-        generation: snapshot.generation_id().to_string(),
+        generation: candidate.runtime.generation_id().to_string(),
         day_id: candidate.market.clock().day_id(),
         tick: u64::from(candidate.market.clock().local_tick()),
         ledger_tick: candidate.market.ledger_tick(),
