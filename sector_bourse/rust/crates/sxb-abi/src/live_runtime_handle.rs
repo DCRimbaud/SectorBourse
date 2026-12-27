@@ -350,8 +350,9 @@ use sxb_application::{
     encode_live_market_state_binary,
 };
 use sxb_application::{
-    decode_host_runtime_bootstrap_protocol, decode_live_market_state_binary,
-    live_committed_state_hash_v3, live_committed_state_hash_v4, live_committed_state_hash_v5,
+    decode_host_runtime_bootstrap_protocol,
+    decode_live_market_state_binary_with_state_hash_candidates, live_committed_state_hash_v3,
+    live_committed_state_hash_v4, live_committed_state_hash_v5,
     pending_public_events::PublicEventStoreV1, validate_live_market_side_domain_clock_state,
     CampaignStartConfigurationV1, HostRuntimeBootstrapResultV1, LiveCashStockRuntimeV1,
     LiveMarketSideDomainStateV1, LiveMarketStateV1, LiveMarketViewV1, LiveOrderPreviewV1,
@@ -366,7 +367,7 @@ use sxb_corporate::{
     encode_dividend_runtime_snapshot,
 };
 use sxb_corporate::{
-    decode_company_catalog_binary, decode_company_day_snapshot_binary,
+    decode_company_catalog_binary, decode_company_day_snapshot_binary_with_state_hash_candidates,
     decode_dividend_runtime_snapshot_binary, encode_company_day_snapshot_binary,
     encode_company_lifecycle_snapshot_binary, encode_dividend_runtime_snapshot_binary,
     encode_industry_disruption_ledger_binary, CompanyDayDomainV1, CompanyDaySnapshotV1,
@@ -456,6 +457,61 @@ impl LiveCommittedStateV1 {
     }
 
     fn state_hash_for_runtime_hash(&self, runtime_state_hash: &str) -> Result<String, LiveFailure> {
+        let company_lifecycle = self
+            .company_day
+            .as_deref()
+            .map(SharedCompanyDayDomain::committed_state_hash);
+        self.state_hash_with_components(
+            runtime_state_hash,
+            self.market.state_hash(),
+            company_lifecycle,
+        )
+    }
+
+    fn state_hash_candidates_for_runtime_hash(
+        &self,
+        runtime_state_hash: &str,
+        market_state_hash_candidates: &[String],
+        company_state_hash_candidates: Option<&[String]>,
+    ) -> Result<Vec<String>, LiveFailure> {
+        let fallback_company = self
+            .company_day
+            .as_deref()
+            .map(|value| vec![value.committed_state_hash().to_owned()]);
+        let company_candidates = match (company_state_hash_candidates, fallback_company.as_deref())
+        {
+            (Some(candidates), _) => Some(candidates),
+            (None, Some(candidates)) => Some(candidates),
+            (None, None) => None,
+        };
+        let mut candidates = Vec::new();
+        for market_hash in market_state_hash_candidates {
+            match company_candidates {
+                Some(company_hashes) => {
+                    for company_hash in company_hashes {
+                        candidates.push(self.state_hash_with_components(
+                            runtime_state_hash,
+                            market_hash,
+                            Some(company_hash.as_str()),
+                        )?);
+                    }
+                }
+                None => candidates.push(self.state_hash_with_components(
+                    runtime_state_hash,
+                    market_hash,
+                    None,
+                )?),
+            }
+        }
+        Ok(candidates)
+    }
+
+    fn state_hash_with_components(
+        &self,
+        runtime_state_hash: &str,
+        market_state_hash: &str,
+        company_lifecycle: Option<&str>,
+    ) -> Result<String, LiveFailure> {
         let product_catalog = self
             .product_catalog
             .as_deref()
@@ -472,10 +528,6 @@ impl LiveCommittedStateV1 {
             .dividend_runtime
             .as_deref()
             .map(|value| value.owner.state_hash());
-        let company_lifecycle = self
-            .company_day
-            .as_deref()
-            .map(SharedCompanyDayDomain::committed_state_hash);
         let termination_events = self
             .termination_events
             .as_deref()
@@ -491,7 +543,7 @@ impl LiveCommittedStateV1 {
         let result = if let Some(public_events) = public_events {
             live_committed_state_hash_v5(
                 runtime_state_hash,
-                self.market.state_hash(),
+                market_state_hash,
                 self.primary_instrument_id.as_deref(),
                 self.bootstrap_hash.as_deref(),
                 product_catalog,
@@ -509,7 +561,7 @@ impl LiveCommittedStateV1 {
         } else if let Some(configuration) = self.campaign_start_configuration.as_ref() {
             live_committed_state_hash_v4(
                 runtime_state_hash,
-                self.market.state_hash(),
+                market_state_hash,
                 self.primary_instrument_id.as_deref(),
                 self.bootstrap_hash.as_deref(),
                 product_catalog,
@@ -524,7 +576,7 @@ impl LiveCommittedStateV1 {
         } else {
             live_committed_state_hash_v3(
                 runtime_state_hash,
-                self.market.state_hash(),
+                market_state_hash,
                 self.primary_instrument_id.as_deref(),
                 self.bootstrap_hash.as_deref(),
                 product_catalog,
@@ -2347,6 +2399,12 @@ struct CommittedStateBinaryRestoreParts<'a> {
     public_events_snapshot: Option<&'a [u8]>,
 }
 
+struct RestoredCommittedStateV1 {
+    committed: LiveCommittedStateV1,
+    legacy_committed_state_hash: Option<String>,
+    requires_canonical_rewrite: bool,
+}
+
 #[cfg(test)]
 fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFailure> {
     let request: CommittedRestoreRequest = parse_request(source)?;
@@ -2576,19 +2634,21 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             .as_deref(),
         public_events_snapshot: public_events_snapshot.as_deref(),
     };
-    restore_committed_state_binary_parts(&parts)
+    restore_committed_state_binary_parts(&parts).map(|restored| restored.committed)
 }
 
 fn restore_committed_state_binary_parts(
     parts: &CommittedStateBinaryRestoreParts<'_>,
-) -> Result<LiveCommittedStateV1, LiveFailure> {
-    let market_state =
-        decode_live_market_state_binary(parts.market_state_snapshot).map_err(|error| {
-            LiveFailure::diagnostic(
-                "SXB-LIVE-MARKET",
-                format!("committed restore market state: {error}"),
-            )
-        })?;
+) -> Result<RestoredCommittedStateV1, LiveFailure> {
+    let (market_state, market_state_hash_candidates) =
+        decode_live_market_state_binary_with_state_hash_candidates(parts.market_state_snapshot)
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-MARKET",
+                    format!("committed restore market state: {error}"),
+                )
+            })?;
+    let mut requires_canonical_rewrite = market_state_hash_candidates.len() > 1;
     let market = Arc::new(market_state);
     if (parts.product_quote_snapshot.is_some() || parts.fund_runtime_snapshot.is_some())
         && parts.product_catalog_snapshot.is_none()
@@ -2733,6 +2793,8 @@ fn restore_committed_state_binary_parts(
             "committed termination domains require company day and catalog",
         ));
     }
+    let mut company_lifecycle_hash_candidates = Vec::new();
+    let mut company_day_hash_candidates = Vec::new();
     let company_day = match parts.company_catalog_snapshot {
         Some(catalog_snapshot) => {
             let catalog = decode_company_catalog_binary(catalog_snapshot).map_err(|error| {
@@ -2741,7 +2803,12 @@ fn restore_committed_state_binary_parts(
                     format!("committed restore company catalog: {error}"),
                 )
             })?;
-            let snapshot = decode_company_day_snapshot_binary(
+            let (
+                snapshot,
+                lifecycle_candidates,
+                day_candidates,
+                company_requires_canonical_rewrite,
+            ) = decode_company_day_snapshot_binary_with_state_hash_candidates(
                 parts.company_day_snapshot.ok_or_else(|| {
                     LiveFailure::diagnostic(
                         "SXB-LIVE-COMPANY-DAY",
@@ -2755,6 +2822,9 @@ fn restore_committed_state_binary_parts(
                     format!("committed restore company day: {error}"),
                 )
             })?;
+            company_lifecycle_hash_candidates = lifecycle_candidates;
+            company_day_hash_candidates = day_candidates;
+            requires_canonical_rewrite |= company_requires_canonical_rewrite;
             let domain = CompanyDayDomainV1::restore(snapshot, catalog).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-COMPANY-DAY",
@@ -2765,6 +2835,13 @@ fn restore_committed_state_binary_parts(
         }
         None => None,
     };
+    let company_committed_hash_candidates = company_day.as_deref().map(|value| {
+        if value.legacy_hash_compatible {
+            company_lifecycle_hash_candidates.clone()
+        } else {
+            company_day_hash_candidates.clone()
+        }
+    });
     let termination_events_decoded = parts
         .termination_events_snapshot
         .map(|source| {
@@ -2945,6 +3022,7 @@ fn restore_committed_state_binary_parts(
         termination_store,
         public_events,
     };
+    let mut legacy_committed_state_hash = None;
     if let Some(expected) = parts.committed_state_hash {
         let snapshot = committed
             .runtime
@@ -2961,13 +3039,40 @@ fn restore_committed_state_binary_parts(
                 )
             })?;
         if actual != expected {
-            return Err(LiveFailure::diagnostic(
-                "SXB-LIVE-CANONICAL",
-                "committedStateHash does not match the restored committed state",
-            ));
+            let legacy_candidates = committed
+                .state_hash_candidates_for_runtime_hash(
+                    snapshot.state_hash(),
+                    &market_state_hash_candidates,
+                    company_committed_hash_candidates.as_deref(),
+                )
+                .map_err(|failure| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-CANONICAL",
+                        failure.diagnostic.unwrap_or_else(|| {
+                            "restored legacy committed state hash failed".to_owned()
+                        }),
+                    )
+                })?;
+            if legacy_candidates
+                .iter()
+                .any(|candidate| candidate != &actual && candidate == expected)
+            {
+                legacy_committed_state_hash = Some(expected.to_owned());
+            } else {
+                return Err(LiveFailure::diagnostic(
+                    "SXB-LIVE-CANONICAL",
+                    "committedStateHash does not match the restored committed state",
+                ));
+            }
         }
     }
-    Ok(committed)
+    let requires_canonical_rewrite =
+        requires_canonical_rewrite || legacy_committed_state_hash.is_some();
+    Ok(RestoredCommittedStateV1 {
+        committed,
+        legacy_committed_state_hash,
+        requires_canonical_rewrite,
+    })
 }
 
 #[cfg(test)]

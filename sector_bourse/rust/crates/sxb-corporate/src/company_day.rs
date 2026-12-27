@@ -5,9 +5,10 @@
 //! 校验，全部通过后才同时发布生命周期与停产基线。
 
 use crate::{
-    category_for_sector, compute_portable_company_id, decode_company_lifecycle_snapshot,
-    decode_company_lifecycle_snapshot_binary, encode_company_lifecycle_snapshot,
-    encode_company_lifecycle_snapshot_binary,
+    category_for_sector, compute_portable_company_id,
+    decode_company_lifecycle_snapshot_binary_with_state_hash_candidates,
+    decode_company_lifecycle_snapshot_with_state_hash_candidates,
+    encode_company_lifecycle_snapshot, encode_company_lifecycle_snapshot_binary,
     shutdown_baseline::{
         decode_industry_disruption_ledger_binary, decode_industry_disruption_ledger_value,
         encode_industry_disruption_ledger, encode_industry_disruption_ledger_binary,
@@ -1220,15 +1221,37 @@ pub fn encode_company_day_snapshot(
 
 /// 解码公司日组合快照，并兼容旧档仅含生命周期快照的载荷。
 pub fn decode_company_day_snapshot(source: &str) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
+    decode_company_day_snapshot_with_state_hash_candidates(source).map(|value| value.0)
+}
+
+fn decode_company_day_snapshot_with_state_hash_candidates(
+    source: &str,
+) -> Result<(CompanyDaySnapshotV1, Vec<String>, Vec<String>, bool), CompanyDayError> {
     let root: Value = serde_json::from_str(source)
         .map_err(|failure| corrupted(format!("company day snapshot decoding failed: {failure}")))?;
     let object = root
         .as_object()
         .ok_or_else(|| corrupted("company day snapshot must be a JSON object"))?;
     if !object.contains_key("lifecycle_snapshot") {
-        return decode_company_lifecycle_snapshot(source)
-            .map_err(CompanyDayError::from)
-            .and_then(CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot);
+        let (lifecycle, lifecycle_candidates, requires_canonical_rewrite) =
+            decode_company_lifecycle_snapshot_with_state_hash_candidates(source)
+                .map_err(CompanyDayError::from)?;
+        let snapshot = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(lifecycle)?;
+        let mut snapshot_candidates = vec![snapshot.state_hash().to_owned()];
+        if let Some(legacy_lifecycle_hash) = lifecycle_candidates.get(1) {
+            snapshot_candidates.push(compute_company_day_state_hash(
+                legacy_lifecycle_hash,
+                snapshot.shutdown_baseline().state_hash(),
+                snapshot.last_lifecycle_game_day(),
+                snapshot.last_capture_sequence(),
+            )?);
+        }
+        return Ok((
+            snapshot,
+            lifecycle_candidates,
+            snapshot_candidates,
+            requires_canonical_rewrite,
+        ));
     }
     let document: CompanyDaySnapshotJson = serde_json::from_value(root)
         .map_err(|failure| corrupted(format!("company day snapshot decoding failed: {failure}")))?;
@@ -1237,26 +1260,77 @@ pub fn decode_company_day_snapshot(source: &str) -> Result<CompanyDaySnapshotV1,
     {
         return Err(corrupted("company day snapshot version mismatch"));
     }
-    let lifecycle = decode_company_lifecycle_snapshot(&document.lifecycle_snapshot)?;
+    let (lifecycle, lifecycle_candidates, requires_canonical_rewrite) =
+        decode_company_lifecycle_snapshot_with_state_hash_candidates(&document.lifecycle_snapshot)
+            .map_err(CompanyDayError::from)?;
     let had_shutdown_baseline = document
         .shutdown_baseline
         .as_ref()
         .is_some_and(|value| !value.is_null());
-    let shutdown_baseline = match document.shutdown_baseline {
+    let shutdown_baseline = match document.shutdown_baseline.clone() {
         Some(value) if !value.is_null() => decode_industry_disruption_ledger_value(value)?,
         _ => IndustryDisruptionLedgerSnapshotV1::empty()?,
     };
     let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
     if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
         || snapshot.last_capture_sequence() != document.last_capture_sequence
-        || snapshot.state_hash() != document.state_hash
     {
-        return Err(corrupted("company day snapshot watermark or hash mismatch"));
+        return Err(corrupted("company day snapshot watermark mismatch"));
     }
-    if had_shutdown_baseline && encode_company_day_snapshot(&snapshot)? != source {
-        return Err(corrupted("company day snapshot JSON is not canonical"));
+    let snapshot_candidates = validate_company_day_snapshot_hash_candidates(
+        &snapshot,
+        &document.state_hash,
+        &lifecycle_candidates,
+    )?;
+    if had_shutdown_baseline {
+        let canonical = CompanyDaySnapshotJson {
+            schema_version: document.schema_version,
+            canonical_encoding_version: document.canonical_encoding_version,
+            lifecycle_snapshot: document.lifecycle_snapshot,
+            shutdown_baseline: document.shutdown_baseline,
+            last_lifecycle_game_day: document.last_lifecycle_game_day,
+            last_capture_sequence: document.last_capture_sequence,
+            state_hash: document.state_hash,
+        };
+        if serde_json::to_string(&canonical).map_err(|failure| {
+            corrupted(format!("company day snapshot encoding failed: {failure}"))
+        })? != source
+        {
+            return Err(corrupted("company day snapshot JSON is not canonical"));
+        }
     }
-    Ok(snapshot)
+    Ok((
+        snapshot,
+        lifecycle_candidates,
+        snapshot_candidates,
+        requires_canonical_rewrite,
+    ))
+}
+
+fn validate_company_day_snapshot_hash_candidates(
+    snapshot: &CompanyDaySnapshotV1,
+    stored_snapshot_hash: &str,
+    lifecycle_candidates: &[String],
+) -> Result<Vec<String>, CompanyDayError> {
+    let current_snapshot_hash = snapshot.state_hash();
+    if stored_snapshot_hash == current_snapshot_hash {
+        return Ok(vec![current_snapshot_hash.to_owned()]);
+    }
+    for legacy_lifecycle_hash in lifecycle_candidates.iter().skip(1) {
+        let legacy_snapshot_hash = compute_company_day_state_hash(
+            legacy_lifecycle_hash,
+            snapshot.shutdown_baseline().state_hash(),
+            snapshot.last_lifecycle_game_day(),
+            snapshot.last_capture_sequence(),
+        )?;
+        if legacy_snapshot_hash == stored_snapshot_hash {
+            return Ok(vec![
+                current_snapshot_hash.to_owned(),
+                stored_snapshot_hash.to_owned(),
+            ]);
+        }
+    }
+    Err(corrupted("company day snapshot hash mismatch"))
 }
 
 /// 把公司日组合快照编码为版本化二进制快照。
@@ -1289,6 +1363,16 @@ pub fn encode_company_day_snapshot_binary(
 pub fn decode_company_day_snapshot_binary(
     source: &[u8],
 ) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
+    decode_company_day_snapshot_binary_with_state_hash_candidates(source).map(|value| value.0)
+}
+
+/// 解码二进制公司日快照，并返回哈希候选与规范重写标记。
+///
+/// 返回值依次为迁移后的快照、生命周期哈希候选、公司日组哈希候选、源文档是否需要规范重写；
+/// 每个列表首项是当前哈希，仅当旧组件哈希确实匹配存档原值时才追加历史候选。
+pub fn decode_company_day_snapshot_binary_with_state_hash_candidates(
+    source: &[u8],
+) -> Result<(CompanyDaySnapshotV1, Vec<String>, Vec<String>, bool), CompanyDayError> {
     let document: CompanyDayBinaryDto = decode_binary_snapshot(
         BinarySnapshotKind::CompanyDay,
         source,
@@ -1305,18 +1389,28 @@ pub fn decode_company_day_snapshot_binary(
     {
         return Err(corrupted("company day binary snapshot version mismatch"));
     }
-    let lifecycle = decode_company_lifecycle_snapshot_binary(&document.lifecycle_snapshot)?;
+    let (lifecycle, lifecycle_candidates, requires_canonical_rewrite) =
+        decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(
+            &document.lifecycle_snapshot,
+        )?;
     let shutdown_baseline = decode_industry_disruption_ledger_binary(&document.shutdown_baseline)?;
     let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
     if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
         || snapshot.last_capture_sequence() != document.last_capture_sequence
-        || snapshot.state_hash() != document.state_hash
     {
-        return Err(corrupted(
-            "company day binary snapshot watermark or hash mismatch",
-        ));
+        return Err(corrupted("company day binary snapshot watermark mismatch"));
     }
-    Ok(snapshot)
+    let snapshot_candidates = validate_company_day_snapshot_hash_candidates(
+        &snapshot,
+        &document.state_hash,
+        &lifecycle_candidates,
+    )?;
+    Ok((
+        snapshot,
+        lifecycle_candidates,
+        snapshot_candidates,
+        requires_canonical_rewrite,
+    ))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1692,4 +1786,123 @@ fn error(code: CompanyDayErrorCodeV1, message: impl Into<String>) -> CompanyDayE
 
 fn corrupted(message: impl Into<String>) -> CompanyDayError {
     error(CompanyDayErrorCodeV1::SnapshotCorrupt, message)
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+    use crate::{
+        company_lifecycle_snapshot_document,
+        encode_company_lifecycle_snapshot_with_event_order_and_hash, SnapshotBinaryJson,
+    };
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    fn encode_legacy_company_day(
+        snapshot: &CompanyDaySnapshotV1,
+    ) -> Result<Vec<u8>, CompanyDayError> {
+        let legacy_lifecycle_hash = snapshot.lifecycle().compute_legacy_state_hash()?;
+        let legacy_lifecycle_binary = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &SnapshotBinaryJson::from(company_lifecycle_snapshot_document(
+                snapshot.lifecycle(),
+                false,
+                &legacy_lifecycle_hash,
+                1,
+            )),
+            crate::MAX_CANONICAL_BYTES,
+        )
+        .map_err(|failure| corrupted(failure.to_string()))?;
+        let legacy_day_hash = compute_company_day_state_hash(
+            &legacy_lifecycle_hash,
+            snapshot.shutdown_baseline().state_hash(),
+            snapshot.last_lifecycle_game_day(),
+            snapshot.last_capture_sequence(),
+        )?;
+        let document = CompanyDayBinaryDto {
+            schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
+            canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
+            lifecycle_snapshot: legacy_lifecycle_binary,
+            shutdown_baseline: encode_industry_disruption_ledger_binary(
+                snapshot.shutdown_baseline(),
+            )?,
+            last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+            last_capture_sequence: snapshot.last_capture_sequence(),
+            state_hash: legacy_day_hash,
+        };
+        encode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|failure| corrupted(failure.to_string()))
+    }
+
+    #[test]
+    fn legacy_lifecycle_and_company_day_hashes_remain_verifiable_without_tamper_bypass(
+    ) -> TestResult {
+        let snapshot = CompanyDaySnapshotV1::empty()?;
+        let legacy_lifecycle_hash = snapshot.lifecycle().compute_legacy_state_hash()?;
+        let legacy_day_hash = compute_company_day_state_hash(
+            &legacy_lifecycle_hash,
+            snapshot.shutdown_baseline().state_hash(),
+            snapshot.last_lifecycle_game_day(),
+            snapshot.last_capture_sequence(),
+        )?;
+        let legacy_binary = encode_legacy_company_day(&snapshot)?;
+        let (decoded, lifecycle_candidates, day_candidates, requires_canonical_rewrite) =
+            decode_company_day_snapshot_binary_with_state_hash_candidates(&legacy_binary)?;
+        assert_eq!(decoded, snapshot);
+        assert!(requires_canonical_rewrite);
+        assert_eq!(
+            lifecycle_candidates,
+            vec![
+                snapshot.lifecycle().state_hash().to_owned(),
+                legacy_lifecycle_hash.clone()
+            ]
+        );
+        assert_eq!(
+            day_candidates,
+            vec![snapshot.state_hash().to_owned(), legacy_day_hash.clone()]
+        );
+
+        let legacy_lifecycle_json = encode_company_lifecycle_snapshot_with_event_order_and_hash(
+            snapshot.lifecycle(),
+            false,
+            &legacy_lifecycle_hash,
+            1,
+        )?;
+        let baseline_json = encode_industry_disruption_ledger(snapshot.shutdown_baseline())?;
+        let legacy_day_json = serde_json::to_string(&CompanyDaySnapshotJson {
+            schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
+            canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
+            lifecycle_snapshot: legacy_lifecycle_json,
+            shutdown_baseline: Some(serde_json::from_str(&baseline_json)?),
+            last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+            last_capture_sequence: snapshot.last_capture_sequence(),
+            state_hash: legacy_day_hash.clone(),
+        })?;
+        let (json_decoded, _, json_day_candidates, json_requires_rewrite) =
+            decode_company_day_snapshot_with_state_hash_candidates(&legacy_day_json)?;
+        assert_eq!(json_decoded, snapshot);
+        assert!(json_requires_rewrite);
+        assert_eq!(
+            json_day_candidates,
+            vec![snapshot.state_hash().to_owned(), legacy_day_hash]
+        );
+
+        let mut tampered_document: CompanyDayBinaryDto = decode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &legacy_binary,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        tampered_document.state_hash = "0".repeat(64);
+        let tampered = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &tampered_document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        assert!(decode_company_day_snapshot_binary_with_state_hash_candidates(&tampered).is_err());
+        Ok(())
+    }
 }
