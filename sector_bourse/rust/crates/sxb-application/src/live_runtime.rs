@@ -389,6 +389,42 @@ impl LiveCashStockRuntimeV1 {
             self.termination_receipts.records().cloned().collect(),
         )
     }
+    /// 直接派生与完整快照一致的组合状态哈希，不复制或重建账户、订单与历史交易索引。
+    pub fn state_hash(&self) -> Result<String, LiveRuntimeError> {
+        let ledger_state_hash = self
+            .accounts
+            .ledger()
+            .state_hash()
+            .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        let position_state_hash = self
+            .accounts
+            .positions()
+            .state_hash()
+            .map_err(|error| child(LiveRuntimeErrorCode::PositionRejected, error))?;
+        let order_state_hash = self.accounts.orders().snapshot().state_hash();
+        crate::live_runtime_codec::compute_state_hash_parts(
+            crate::live_runtime_codec::RuntimeStateHashParts {
+                generation_id: self.generation_id,
+                max_active_orders: self.max_active_orders,
+                reservation_policy: &self.reservation_policy,
+                account_ids: &self.account_ids,
+                ledger_state_hash: &ledger_state_hash,
+                position_state_hash: &position_state_hash,
+                order_state_hash,
+                margin_capacity: &self.margin_capacity,
+                stock_borrow_pools: &self.stock_borrow_pools,
+                short_position_books: &self.short_position_books,
+                risk_confirmation_states: &self.risk_confirmation_states,
+                circuit_breaker_states: &self.circuit_breaker_states,
+                liquidation_plans: &self.liquidation_plans,
+                commodity_contract_policy: &self.commodity_contract_policy,
+                commodity_margin_policy: &self.commodity_margin_policy,
+                commodity_contract_book: &self.commodity_contract_book,
+                termination_receipt_count: self.termination_receipts.len(),
+            },
+            self.termination_receipts.records(),
+        )
+    }
     /// 将当前运行时快照编码为精确规范 JSON。
     pub fn encode_canonical_snapshot(&self) -> Result<String, LiveRuntimeError> {
         crate::live_runtime_codec::encode_live_cash_stock_snapshot(&self.capture_snapshot()?)

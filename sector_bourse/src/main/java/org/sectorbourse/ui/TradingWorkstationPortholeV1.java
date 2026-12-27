@@ -63,7 +63,261 @@ public final class TradingWorkstationPortholeV1 {
   /** 呼吸灯光周期：7.2 秒完成一次从暗到亮再回暗的缓慢过渡。 */
   public static final long BREATH_PERIOD_NANOS = 7_200_000_000L;
 
+  /** 运行时环形面板网格每个圆角的采样步数；固定值保证帧间顶点顺序稳定。 */
+  public static final int RING_CORNER_STEPS = 24;
+
+  /** 环形面板单帧最多写入的浮点数（xy 交错、外/内顶点成对）。 */
+  public static final int RING_VERTEX_FLOATS = 4 * (4 * RING_CORNER_STEPS + 5);
+
+  private static final float[] RING_COSINE = new float[RING_CORNER_STEPS + 1];
+  private static final float[] RING_SINE = new float[RING_CORNER_STEPS + 1];
+
+  static {
+    double stepAngle = Math.PI * 0.5d / RING_CORNER_STEPS;
+    for (int step = 0; step <= RING_CORNER_STEPS; step++) {
+      double angle = stepAngle * step;
+      RING_COSINE[step] = (float) Math.cos(angle);
+      RING_SINE[step] = (float) Math.sin(angle);
+    }
+  }
+
   private TradingWorkstationPortholeV1() {}
+
+  /**
+   * 返回舷窗开口与金属框共享的圆角半径。
+   *
+   * @param width 开口宽度
+   * @param height 开口高度
+   * @return 不超过短边一半并保留 2px 直边的圆角半径
+   */
+  public static float openingRadius(float width, float height) {
+    requireFinite(width, "width");
+    requireFinite(height, "height");
+    return Math.max(
+        0f, Math.min(OPENING_RADIUS, Math.max(0f, Math.min(width, height) * 0.5f - 2f)));
+  }
+
+  /**
+   * 把“圆角面板减圆角开口”写成单条闭合三角形带。
+   *
+   * <p>外轮廓与开口轮廓使用相同参数点和固定采样表；顶点按外、内交替写入，整圈直接闭合成一条 strip，避免分块填充的 接缝、重复混合或圆角补片方向错误。坐标保持本地 y
+   * 向下，由运行时统一翻转到 GL。
+   *
+   * @return 实际写入的浮点数数量；目标数组不足时抛出异常
+   */
+  public static int writeRingVertices(
+      float outerX,
+      float outerY,
+      float outerWidth,
+      float outerHeight,
+      float outerRadius,
+      float holeX,
+      float holeY,
+      float holeWidth,
+      float holeHeight,
+      float holeRadius,
+      float[] target) {
+    requireFinite(outerX, "outerX");
+    requireFinite(outerY, "outerY");
+    requireFinite(outerWidth, "outerWidth");
+    requireFinite(outerHeight, "outerHeight");
+    requireFinite(outerRadius, "outerRadius");
+    requireFinite(holeX, "holeX");
+    requireFinite(holeY, "holeY");
+    requireFinite(holeWidth, "holeWidth");
+    requireFinite(holeHeight, "holeHeight");
+    requireFinite(holeRadius, "holeRadius");
+    if (outerWidth <= 0f || outerHeight <= 0f || holeWidth <= 0f || holeHeight <= 0f) {
+      throw new IllegalArgumentException("ring geometry requires positive dimensions");
+    }
+    if (target == null || target.length < RING_VERTEX_FLOATS) {
+      throw new IllegalArgumentException("ring vertex buffer is too small");
+    }
+    float safeOuterRadius =
+        Math.max(0f, Math.min(outerRadius, Math.min(outerWidth, outerHeight) * 0.5f));
+    float safeHoleRadius =
+        Math.max(0f, Math.min(holeRadius, Math.min(holeWidth, holeHeight) * 0.5f));
+    Writer writer = new Writer(target);
+    emitPair(writer, outerX + safeOuterRadius, outerY, holeX + safeHoleRadius, holeY);
+    emitPair(
+        writer,
+        outerX + outerWidth - safeOuterRadius,
+        outerY,
+        holeX + holeWidth - safeHoleRadius,
+        holeY);
+    emitQuadrant(
+        writer,
+        outerX,
+        outerY,
+        outerWidth,
+        outerHeight,
+        safeOuterRadius,
+        holeX,
+        holeY,
+        holeWidth,
+        holeHeight,
+        safeHoleRadius,
+        0);
+    emitPair(
+        writer,
+        outerX + outerWidth,
+        outerY + outerHeight - safeOuterRadius,
+        holeX + holeWidth,
+        holeY + holeHeight - safeHoleRadius);
+    emitQuadrant(
+        writer,
+        outerX,
+        outerY,
+        outerWidth,
+        outerHeight,
+        safeOuterRadius,
+        holeX,
+        holeY,
+        holeWidth,
+        holeHeight,
+        safeHoleRadius,
+        1);
+    emitPair(
+        writer,
+        outerX + safeOuterRadius,
+        outerY + outerHeight,
+        holeX + safeHoleRadius,
+        holeY + holeHeight);
+    emitQuadrant(
+        writer,
+        outerX,
+        outerY,
+        outerWidth,
+        outerHeight,
+        safeOuterRadius,
+        holeX,
+        holeY,
+        holeWidth,
+        holeHeight,
+        safeHoleRadius,
+        2);
+    emitPair(writer, outerX, outerY + safeOuterRadius, holeX, holeY + safeHoleRadius);
+    emitQuadrant(
+        writer,
+        outerX,
+        outerY,
+        outerWidth,
+        outerHeight,
+        safeOuterRadius,
+        holeX,
+        holeY,
+        holeWidth,
+        holeHeight,
+        safeHoleRadius,
+        3);
+    return writer.index;
+  }
+
+  private static void emitQuadrant(
+      Writer writer,
+      float outerX,
+      float outerY,
+      float outerWidth,
+      float outerHeight,
+      float outerRadius,
+      float holeX,
+      float holeY,
+      float holeWidth,
+      float holeHeight,
+      float holeRadius,
+      int quadrant) {
+    float outerCenterX;
+    float outerCenterY;
+    float innerCenterX;
+    float innerCenterY;
+    switch (quadrant) {
+      case 0:
+        outerCenterX = outerX + outerWidth - outerRadius;
+        outerCenterY = outerY + outerRadius;
+        innerCenterX = holeX + holeWidth - holeRadius;
+        innerCenterY = holeY + holeRadius;
+        break;
+      case 1:
+        outerCenterX = outerX + outerWidth - outerRadius;
+        outerCenterY = outerY + outerHeight - outerRadius;
+        innerCenterX = holeX + holeWidth - holeRadius;
+        innerCenterY = holeY + holeHeight - holeRadius;
+        break;
+      case 2:
+        outerCenterX = outerX + outerRadius;
+        outerCenterY = outerY + outerHeight - outerRadius;
+        innerCenterX = holeX + holeRadius;
+        innerCenterY = holeY + holeHeight - holeRadius;
+        break;
+      default:
+        outerCenterX = outerX + outerRadius;
+        outerCenterY = outerY + outerRadius;
+        innerCenterX = holeX + holeRadius;
+        innerCenterY = holeY + holeRadius;
+        break;
+    }
+    for (int step = 1; step <= RING_CORNER_STEPS; step++) {
+      float cosine = RING_COSINE[step];
+      float sine = RING_SINE[step];
+      float outerPointX;
+      float outerPointY;
+      float innerPointX;
+      float innerPointY;
+      switch (quadrant) {
+        case 0:
+          outerPointX = outerCenterX + sine * outerRadius;
+          outerPointY = outerCenterY - cosine * outerRadius;
+          innerPointX = innerCenterX + sine * holeRadius;
+          innerPointY = innerCenterY - cosine * holeRadius;
+          break;
+        case 1:
+          outerPointX = outerCenterX + cosine * outerRadius;
+          outerPointY = outerCenterY + sine * outerRadius;
+          innerPointX = innerCenterX + cosine * holeRadius;
+          innerPointY = innerCenterY + sine * holeRadius;
+          break;
+        case 2:
+          outerPointX = outerCenterX - sine * outerRadius;
+          outerPointY = outerCenterY + cosine * outerRadius;
+          innerPointX = innerCenterX - sine * holeRadius;
+          innerPointY = innerCenterY + cosine * holeRadius;
+          break;
+        default:
+          outerPointX = outerCenterX - cosine * outerRadius;
+          outerPointY = outerCenterY - sine * outerRadius;
+          innerPointX = innerCenterX - cosine * holeRadius;
+          innerPointY = innerCenterY - sine * holeRadius;
+          break;
+      }
+      writer.outer(outerPointX, outerPointY);
+      writer.inner(innerPointX, innerPointY);
+    }
+  }
+
+  private static void emitPair(
+      Writer writer, float outerPointX, float outerPointY, float innerPointX, float innerPointY) {
+    writer.outer(outerPointX, outerPointY);
+    writer.inner(innerPointX, innerPointY);
+  }
+
+  private static final class Writer {
+    private final float[] target;
+    private int index;
+
+    private Writer(float[] target) {
+      this.target = target;
+    }
+
+    private void outer(float x, float y) {
+      target[index++] = x;
+      target[index++] = y;
+    }
+
+    private void inner(float x, float y) {
+      target[index++] = x;
+      target[index++] = y;
+    }
+  }
 
   /**
    * 返回给定动画时间对应的呼吸相位（0–1）；时间 0 位于中间亮度，避免默认预览过暗。

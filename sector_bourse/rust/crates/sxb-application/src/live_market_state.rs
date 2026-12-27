@@ -959,6 +959,15 @@ impl LiveMarketStateV1 {
                 "live market committed hash does not re-derive",
             ));
         }
+        self.validate_for_advance_structure()
+    }
+
+    /// 在事务边界刚刷新完整哈希后只复核结构不变量，避免连续两次重算同一哈希。
+    pub(crate) fn validate_for_advance_after_refresh(&self) -> Result<(), LiveRuntimeError> {
+        self.validate_for_advance_structure()
+    }
+
+    fn validate_for_advance_structure(&self) -> Result<(), LiveRuntimeError> {
         self.validate_price_path()?;
         self.price_history
             .validate_against_market(self.view())

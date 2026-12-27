@@ -1205,6 +1205,18 @@ impl StockBorrowPoolSnapshotV1 {
     }
 }
 
+impl StockBorrowPoolV1 {
+    /// 直接派生借券池快照载荷哈希，不构造完整持久化 JSON 或复制池对象。
+    pub fn snapshot_state_hash(&self) -> Result<String, StockBorrowPoolError> {
+        validate_pool_snapshot(self)?;
+        let payload = pool_to_dto(self)?;
+        let payload_json = serde_json::to_string(&payload).map_err(|_| {
+            StockBorrowPoolError::new(StockBorrowPoolErrorCode::InvalidInput, "snapshot")
+        })?;
+        pool_snapshot_hash(&payload_json)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct StockBorrowPoolBinarySnapshotDto {

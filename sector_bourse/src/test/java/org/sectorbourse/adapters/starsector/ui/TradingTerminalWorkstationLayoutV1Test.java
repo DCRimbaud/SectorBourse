@@ -22,7 +22,7 @@ class TradingTerminalWorkstationLayoutV1Test {
                     "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                         + "TradingTerminalWorkstationLayoutV1.java")),
             StandardCharsets.UTF_8);
-    int previewHeader = layout.indexOf("sxb.ui.readonly.label.market_preview");
+    int previewHeader = layout.indexOf("sxb.ui.company.economy_overview");
     int marketLoop =
         layout.indexOf("for (GameMarketObservation market : value.markets())", previewHeader);
 

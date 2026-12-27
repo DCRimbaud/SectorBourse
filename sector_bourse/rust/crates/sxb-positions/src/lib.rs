@@ -328,6 +328,11 @@ impl InMemoryPositionLotStore {
         RuntimePositionSnapshotV1::new(self.accounts.clone())
     }
 
+    /// 直接从当前账户快照集合派生规范状态哈希，避免热路径复制全部持仓批次。
+    pub fn state_hash(&self) -> Result<String, PositionError> {
+        compute_state_hash(&self.accounts)
+    }
+
     /// 返回已提交批次用于一个账户。
     #[must_use]
     pub fn lots(&self, account_id: &str) -> &[PositionLotV1] {

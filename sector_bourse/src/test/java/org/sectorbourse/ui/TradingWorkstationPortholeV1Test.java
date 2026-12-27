@@ -1,7 +1,7 @@
 /*
  * 测试职责：验证飞船舷窗几何只由真实内容测量后的剩余空间决定，并在空间不足时隐藏。
  * 边界：只做纯几何与阈值测试，不启动游戏、不读取资源或正式存档。
- * 最近修改：2026-12-16。
+ * 最近修改：2026-12-27。
  */
 package org.sectorbourse.ui;
 
@@ -18,6 +18,54 @@ class TradingWorkstationPortholeV1Test {
   void openingUsesLargeSpaceshipWindowCornerRadius() {
     assertEquals(64f, TradingWorkstationPortholeV1.OPENING_RADIUS, 0.001f);
     assertEquals(6f, TradingWorkstationPortholeV1.FRAME_BAND, 0.001f);
+    assertEquals(53f, TradingWorkstationPortholeV1.openingRadius(356f, 110f), 0.001f);
+    assertEquals(64f, TradingWorkstationPortholeV1.openingRadius(300f, 400f), 0.001f);
+    assertEquals(0f, TradingWorkstationPortholeV1.openingRadius(0f, 100f), 0.001f);
+  }
+
+  @Test
+  void portholeRingMeshClosesAndKeepsEveryVertexOnItsOwnContour() {
+    float outerX = 0f;
+    float outerY = 0f;
+    float outerWidth = 368f;
+    float outerHeight = 930f;
+    float holeX = 22f;
+    float holeY = 500f;
+    float holeWidth = 324f;
+    float holeHeight = 110f;
+    float holeRadius = TradingWorkstationPortholeV1.openingRadius(holeWidth, holeHeight);
+    float[] vertices = new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
+
+    int written =
+        TradingWorkstationPortholeV1.writeRingVertices(
+            outerX,
+            outerY,
+            outerWidth,
+            outerHeight,
+            16f,
+            holeX,
+            holeY,
+            holeWidth,
+            holeHeight,
+            holeRadius,
+            vertices);
+
+    assertEquals(TradingWorkstationPortholeV1.RING_VERTEX_FLOATS, written);
+    for (int index = 0; index < written; index += 4) {
+      float outerPointX = vertices[index];
+      float outerPointY = vertices[index + 1];
+      float innerPointX = vertices[index + 2];
+      float innerPointY = vertices[index + 3];
+      assertTrue(outerPointX >= outerX && outerPointX <= outerX + outerWidth);
+      assertTrue(outerPointY >= outerY && outerPointY <= outerY + outerHeight);
+      assertTrue(innerPointX >= holeX && innerPointX <= holeX + holeWidth);
+      assertTrue(innerPointY >= holeY && innerPointY <= holeY + holeHeight);
+    }
+    int last = written - 4;
+    assertEquals(vertices[0], vertices[last], 0.001f);
+    assertEquals(vertices[1], vertices[last + 1], 0.001f);
+    assertEquals(vertices[2], vertices[last + 2], 0.001f);
+    assertEquals(vertices[3], vertices[last + 3], 0.001f);
   }
 
   @Test

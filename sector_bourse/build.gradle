@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.9.41-preview'
+version = '0.9.42-preview'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -1052,10 +1052,10 @@ tasks.register('rustTest', Exec) {
 
 tasks.register('rustRelease', Exec) {
   group = 'build'
-  description = 'Builds the release Rust workspace and single native DLL.'
+  description = 'Builds the release Rust ABI crate and single native DLL.'
   workingDir layout.projectDirectory.dir('rust')
   doFirst { requireRustToolchain() }
-  commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('build --locked --workspace --release')
+  commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('build --locked --release --package sxb-abi --lib')
 }
 
 tasks.register('rustCheck') {

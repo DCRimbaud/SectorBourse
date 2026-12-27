@@ -211,6 +211,7 @@ fn execution_snapshot_and_market_codec_round_trip_and_bind_v3_hash(
     assert_eq!(encode_live_market_state(&decoded_market)?, market_json);
 
     let execution = result.runtime.capture_snapshot()?;
+    assert_eq!(result.runtime.state_hash()?, execution.state_hash());
     let execution_json = encode_live_cash_stock_snapshot(&execution)?;
     let value: Value = serde_json::from_str(&execution_json)?;
     assert!(value.get("quotes").is_none());

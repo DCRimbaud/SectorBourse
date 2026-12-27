@@ -106,9 +106,25 @@ impl LedgerSnapshot {
 fn compute_hash(
     transactions_by_account: &BTreeMap<String, Vec<LedgerTransaction>>,
 ) -> Result<String, LedgerError> {
+    compute_hash_from_iter(
+        transactions_by_account.len(),
+        transactions_by_account
+            .iter()
+            .map(|(account_id, transactions)| (account_id, transactions.iter())),
+    )
+}
+
+pub(crate) fn compute_hash_from_iter<'a, I, T>(
+    account_count: usize,
+    accounts: I,
+) -> Result<String, LedgerError>
+where
+    I: IntoIterator<Item = (&'a String, T)>,
+    T: ExactSizeIterator<Item = &'a LedgerTransaction>,
+{
     let mut writer = CanonicalWriter::new(HASH_DOMAIN).map_err(canonical_error)?;
-    write_decimal(&mut writer, transactions_by_account.len())?;
-    for (account_id, transactions) in transactions_by_account {
+    write_decimal(&mut writer, account_count)?;
+    for (account_id, transactions) in accounts {
         writer.text(account_id).map_err(canonical_error)?;
         write_decimal(&mut writer, transactions.len())?;
         for transaction in transactions {

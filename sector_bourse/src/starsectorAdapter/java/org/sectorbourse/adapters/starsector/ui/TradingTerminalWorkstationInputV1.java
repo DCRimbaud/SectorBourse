@@ -1049,6 +1049,13 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     if (!session().nativeWorkstation || workstationRoot == null) {
       return;
     }
+    // 重建前核对提交代际，避免跨日后仍用旧快照触发 MKT 栅栏失败再重试。
+    if (session().runtimeProvider != null && session().committedRuntimeChanged()) {
+      CommittedSnapshotV1 previousRuntime = session().runtimeSnapshot.orElse(null);
+      session().refreshEconomySnapshot(true);
+      session().runtimeSnapshot = renderRuntimeSession(null);
+      session().logRuntimeDataChange(previousRuntime, session().runtimeSnapshot.orElse(null));
+    }
     positionHitRouter.clear(UiPositionHitRouterV1.LayerV1.BASE);
     float width =
         workstationRoot.getPosition().getWidth() > 0f
