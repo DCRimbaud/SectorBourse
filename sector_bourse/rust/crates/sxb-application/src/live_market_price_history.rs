@@ -5,7 +5,7 @@
 //! 路径激活的新交易日样本携带真实 session open/high/low；旧日样本保持只读原区间。
 
 use crate::market_activity_projection::project_market_activity_tick_units_v1;
-use crate::market_wave_dynamics::derive_session_range_v1;
+use crate::market_wave_dynamics::{derive_session_range_v1, MAX_HISTORY_CLOSES};
 use crate::{
     ApplicationError, ApplicationErrorCode, LiveMarketViewV1, LiveRuntimeError,
     LiveRuntimeErrorCode,
@@ -27,6 +27,7 @@ const PRICE_HISTORY_CHAIN_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_MARKET_PRICE_H
 const PRICE_HISTORY_CODEC_VERSION: u32 = 1;
 const MAX_INSTRUMENT_IDENTIFIER_LENGTH: usize = 128;
 const EMPTY_CHAIN_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const PRICE_HISTORY_CHUNK_SAMPLES: usize = 64;
 
 /// 一条用于图表与前序洁净价读取的已提交收盘前价格样本。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -189,17 +190,110 @@ pub struct LiveMarketPriceHistoryV1 {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct InstrumentPriceHistory {
+struct PriceHistoryChunk {
     samples: Vec<LiveMarketPriceSampleV1>,
     chain_hashes: Vec<String>,
 }
 
+// 已完成块用不可变链从新到旧连接，尾部块最多 64 条；克隆历史时只复制链指针和尾部常量大小，
+// 避免市场每日提交为全部历史分配新 Vec。
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct PriceHistoryChunkNode {
+    chunk: PriceHistoryChunk,
+    previous: Option<Arc<PriceHistoryChunkNode>>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct InstrumentPriceHistory {
+    completed: Option<Arc<PriceHistoryChunkNode>>,
+    tail: PriceHistoryChunk,
+    len: usize,
+}
+
 impl InstrumentPriceHistory {
     fn current_chain_hash(&self) -> &str {
-        self.chain_hashes
+        self.tail
+            .chain_hashes
             .last()
+            .or_else(|| {
+                self.completed
+                    .as_deref()
+                    .and_then(|node| node.chunk.chain_hashes.last())
+            })
             .map(String::as_str)
             .unwrap_or(EMPTY_CHAIN_HASH)
+    }
+
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn last(&self) -> Option<&LiveMarketPriceSampleV1> {
+        self.tail
+            .samples
+            .last()
+            .or_else(|| self.completed.as_deref()?.chunk.samples.last())
+    }
+
+    fn newest_chunks(&self) -> Vec<&PriceHistoryChunk> {
+        let mut chunks = Vec::new();
+        if !self.tail.samples.is_empty() {
+            chunks.push(&self.tail);
+        }
+        let mut cursor = self.completed.as_deref();
+        while let Some(node) = cursor {
+            chunks.push(&node.chunk);
+            cursor = node.previous.as_deref();
+        }
+        chunks
+    }
+
+    fn samples_iter(&self) -> impl Iterator<Item = LiveMarketPriceSampleV1> + '_ {
+        let mut chunks = self.newest_chunks();
+        chunks.reverse();
+        chunks
+            .into_iter()
+            .flat_map(|chunk| chunk.samples.iter().copied())
+    }
+
+    fn recent_daily_closes(&self, maximum: usize) -> Vec<i64> {
+        if maximum == 0 {
+            return Vec::new();
+        }
+        let mut newest = Vec::with_capacity(maximum);
+        let mut newest_day = None;
+        'chunks: for chunk in self.newest_chunks() {
+            for sample in chunk.samples.iter().rev() {
+                if newest_day != Some(sample.day_id) {
+                    newest_day = Some(sample.day_id);
+                    newest.push(sample.price_raw);
+                    if newest.len() >= maximum {
+                        break 'chunks;
+                    }
+                }
+            }
+        }
+        newest.reverse();
+        newest
+    }
+
+    fn pop_last(&mut self) -> Option<LiveMarketPriceSampleV1> {
+        let removed = self.tail.samples.pop();
+        if removed.is_some() {
+            self.tail.chain_hashes.pop();
+            self.len = self.len.saturating_sub(1);
+        }
+        if self.tail.samples.is_empty() {
+            if let Some(node) = self.completed.take() {
+                self.tail = node.chunk.clone();
+                self.completed = node.previous.clone();
+            }
+        }
+        removed
     }
 }
 
@@ -307,7 +401,7 @@ impl LiveMarketPriceHistoryV1 {
             if self
                 .instruments
                 .get(instrument_id)
-                .and_then(|history| history.samples.last())
+                .and_then(|history| history.last())
                 .is_some_and(|last| last.key() > sample.key())
             {
                 return Err(LiveRuntimeError::new(
@@ -351,7 +445,6 @@ impl LiveMarketPriceHistoryV1 {
                 .get(instrument_id)
                 .ok_or_else(|| codec_error("price history is missing a committed market lane"))?;
             let actual = history
-                .samples
                 .last()
                 .copied()
                 .ok_or_else(|| codec_error("price history lane is empty"))?;
@@ -389,13 +482,38 @@ impl LiveMarketPriceHistoryV1 {
         Ok(())
     }
 
-    /// 按时间升序返回单个标的保留的全部样本。
+    /// 返回单个标的当前保留的最新样本数量。
     #[must_use]
-    pub fn samples(&self, instrument_id: &str) -> &[LiveMarketPriceSampleV1] {
+    pub fn sample_count(&self, instrument_id: &str) -> usize {
         self.instruments
             .get(instrument_id)
-            .map(|history| history.samples.as_slice())
-            .unwrap_or(&[])
+            .map_or(0, |history| history.len())
+    }
+
+    /// 返回单个标的的最后一个样本，不复制完整历史。
+    #[must_use]
+    pub fn latest_sample(&self, instrument_id: &str) -> Option<LiveMarketPriceSampleV1> {
+        self.instruments
+            .get(instrument_id)
+            .and_then(|history| history.last())
+            .copied()
+    }
+
+    /// 返回单个标的最近的日收盘窗口，仅从分块末尾向前读取所需天数。
+    #[must_use]
+    pub fn recent_daily_closes(&self, instrument_id: &str, maximum: usize) -> Vec<i64> {
+        self.instruments
+            .get(instrument_id)
+            .map_or_else(Vec::new, |history| history.recent_daily_closes(maximum))
+    }
+
+    /// 按时间升序返回单个标的保留的全部样本。
+    #[must_use]
+    pub fn samples(&self, instrument_id: &str) -> Vec<LiveMarketPriceSampleV1> {
+        self.instruments
+            .get(instrument_id)
+            .map(|history| history.samples_iter().collect())
+            .unwrap_or_default()
     }
 
     /// 从可选排他游标向前分页读取至多 `maximum_samples` 条样本。
@@ -404,17 +522,27 @@ impl LiveMarketPriceHistoryV1 {
         instrument_id: &str,
         before: Option<(u64, u64)>,
         maximum_samples: usize,
-    ) -> Result<&[LiveMarketPriceSampleV1], ApplicationError> {
+    ) -> Result<Vec<LiveMarketPriceSampleV1>, ApplicationError> {
         if maximum_samples == 0 || maximum_samples > MAX_PRICE_HISTORY_READ_SAMPLES {
             return Err(codec_error("maximumSamples 超出单次分页读取允许范围"));
         }
-        let values = self.samples(instrument_id);
-        let end = match before {
-            Some(cursor) => values.partition_point(|sample| sample.key() < cursor),
-            None => values.len(),
+        let Some(history) = self.instruments.get(instrument_id) else {
+            return Ok(Vec::new());
         };
-        let from = end.saturating_sub(maximum_samples);
-        Ok(&values[from..end])
+        let mut values = Vec::with_capacity(maximum_samples.min(history.len()));
+        'chunks: for chunk in history.newest_chunks() {
+            for sample in chunk.samples.iter().rev() {
+                if before.is_some_and(|cursor| sample.key() >= cursor) {
+                    continue;
+                }
+                values.push(*sample);
+                if values.len() >= maximum_samples {
+                    break 'chunks;
+                }
+            }
+        }
+        values.reverse();
+        Ok(values)
     }
 
     /// 返回规范哈希后的状态摘要。
@@ -426,9 +554,7 @@ impl LiveMarketPriceHistoryV1 {
     /// 返回是否尚未保留任何样本。
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.instruments
-            .values()
-            .all(|history| history.samples.is_empty())
+        self.instruments.values().all(|history| history.is_empty())
     }
 
     /// 将完整历史编码为规范 JSON。
@@ -440,12 +566,7 @@ impl LiveMarketPriceHistoryV1 {
                 .iter()
                 .map(|(instrument_id, history)| PriceHistoryInstrumentDocument {
                     instrument_id: instrument_id.clone(),
-                    samples: history
-                        .samples
-                        .iter()
-                        .copied()
-                        .map(SampleDocument::from)
-                        .collect(),
+                    samples: history.samples_iter().map(SampleDocument::from).collect(),
                 })
                 .collect(),
             state_hash: self.state_hash.clone(),
@@ -476,9 +597,7 @@ impl LiveMarketPriceHistoryV1 {
                     |(instrument_id, history)| PriceHistoryBinaryInstrumentDocument {
                         instrument_id: instrument_id.clone(),
                         samples: history
-                            .samples
-                            .iter()
-                            .copied()
+                            .samples_iter()
                             .map(SampleBinaryDocument::from)
                             .collect(),
                     },
@@ -499,8 +618,7 @@ impl LiveMarketPriceHistoryV1 {
         let mut instruments = Vec::with_capacity(self.instruments.len());
         for (instrument_id, history) in &self.instruments {
             if history
-                .samples
-                .iter()
+                .samples_iter()
                 .any(|sample| sample.session_open_raw.is_some())
             {
                 return Err(codec_error(
@@ -510,9 +628,7 @@ impl LiveMarketPriceHistoryV1 {
             instruments.push(LegacyPriceHistoryBinaryInstrumentDocument {
                 instrument_id: instrument_id.clone(),
                 samples: history
-                    .samples
-                    .iter()
-                    .copied()
+                    .samples_iter()
                     .map(LegacySampleBinaryDocument::from)
                     .collect(),
             });
@@ -572,11 +688,8 @@ impl LiveMarketPriceHistoryV1 {
             for sample in entry.samples {
                 let sample = sample.into_domain()?;
                 if history
-                    .samples
                     .last()
-                    .is_some_and(|previous: &LiveMarketPriceSampleV1| {
-                        previous.key() >= sample.key()
-                    })
+                    .is_some_and(|previous| previous.key() >= sample.key())
                 {
                     return Err(codec_error(
                         "price history samples are not strictly ordered by day and tick",
@@ -636,14 +749,14 @@ fn append_sample(
     history: &mut InstrumentPriceHistory,
     sample: LiveMarketPriceSampleV1,
 ) -> Result<bool, ApplicationError> {
-    if let Some(last) = history.samples.last() {
+    if let Some(last) = history.last().copied() {
         if last.key() > sample.key() {
             return Err(codec_error(
                 "price history sample is older than the latest committed sample",
             ));
         }
         if last.key() == sample.key() {
-            if *last == sample {
+            if last == sample {
                 return Ok(false);
             }
             if last.has_same_market_payload(sample) {
@@ -658,14 +771,24 @@ fn append_sample(
                     return Ok(false);
                 }
             }
-            history.samples.pop();
-            history.chain_hashes.pop();
+            history.pop_last();
         }
     }
     let previous_hash = history.current_chain_hash().to_owned();
     let next_hash = next_chain_hash(instrument_id, &previous_hash, sample)?;
-    history.samples.push(sample);
-    history.chain_hashes.push(next_hash);
+    if history.tail.samples.len() >= PRICE_HISTORY_CHUNK_SAMPLES {
+        let chunk = std::mem::take(&mut history.tail);
+        history.completed = Some(Arc::new(PriceHistoryChunkNode {
+            chunk,
+            previous: history.completed.take(),
+        }));
+    }
+    history.tail.samples.push(sample);
+    history.tail.chain_hashes.push(next_hash);
+    history.len = history
+        .len
+        .checked_add(1)
+        .ok_or_else(|| codec_error("price history sample count overflow"))?;
     Ok(true)
 }
 
@@ -714,7 +837,7 @@ fn with_session_range(
     history: &InstrumentPriceHistory,
     mut sample: LiveMarketPriceSampleV1,
 ) -> Result<LiveMarketPriceSampleV1, LiveRuntimeError> {
-    let Some(last) = history.samples.last().copied() else {
+    let Some(last) = history.last().copied() else {
         if sample.tick == 0 {
             let (high, low) = derive_session_range_v1(
                 instrument_id,
@@ -736,7 +859,7 @@ fn with_session_range(
         return extend_same_day_session_range(last, sample);
     }
     if sample.day_id > last.day_id && sample.tick == 0 {
-        let closes = daily_closes_v1(&history.samples);
+        let closes = history.recent_daily_closes(MAX_HISTORY_CLOSES);
         let (high, low) = derive_session_range_v1(
             instrument_id,
             generation_id,
@@ -773,24 +896,6 @@ fn extend_same_day_session_range(
     sample.session_high_raw = Some(high);
     sample.session_low_raw = Some(low);
     Ok(sample)
-}
-
-/// 把按时间升序的已提交样本压缩成每日最后一个收盘价序列。
-pub(crate) fn daily_closes_v1(samples: &[LiveMarketPriceSampleV1]) -> Vec<i64> {
-    let mut closes = Vec::new();
-    let mut current_day = None;
-    for sample in samples.iter().rev() {
-        if current_day == Some(sample.day_id()) {
-            continue;
-        }
-        current_day = Some(sample.day_id());
-        closes.push(sample.price_raw());
-        if closes.len() >= 11 {
-            break;
-        }
-    }
-    closes.reverse();
-    closes
 }
 
 fn validate_instrument_id(instrument_id: &str) -> Result<(), ApplicationError> {
@@ -1208,6 +1313,34 @@ mod tests {
                 .session_low_raw(),
             Some(20_000)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn chunked_history_preserves_order_and_recent_daily_closes(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let instrument_id = "equity:chunked";
+        let mut history = LiveMarketPriceHistoryV1::empty()?;
+        let mut expected = Vec::new();
+        for day in 1..=12u64 {
+            for tick in 0..6u64 {
+                let price = Price::from_raw(100_000 + day as i64 * 1_000 + tick as i64)?;
+                let sample = LiveMarketPriceSampleV1::new(day, tick, price, 10 + tick)?;
+                append_sample_for_test(&mut history, instrument_id, sample)?;
+                expected.push(sample);
+            }
+        }
+        assert_eq!(history.samples(instrument_id), expected);
+        assert_eq!(
+            history.recent_daily_closes(instrument_id, 11),
+            (2..=12)
+                .map(|day| 100_000 + day * 1_000 + 5)
+                .collect::<Vec<_>>()
+        );
+        refresh_hash_for_test(&mut history)?;
+        let encoded = history.encode_binary()?;
+        let decoded = LiveMarketPriceHistoryV1::decode_binary(&encoded)?;
+        assert_eq!(decoded, history);
         Ok(())
     }
 }

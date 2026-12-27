@@ -558,9 +558,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     float alpha = clamp(((tintArgb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
-    float red = ((tintArgb >>> 16) & 0xff) / 255f;
-    float green = ((tintArgb >>> 8) & 0xff) / 255f;
-    float blue = (tintArgb & 0xff) / 255f;
+    // BMFont 图集采用预乘 Alpha（透明边缘的 RGB 与 A 同步衰减）。
+    // 先乘透明度，再用 ONE / ONE_MINUS_SRC_ALPHA，避免混合时把笔画边缘重复压暗成脏描边。
+    float red = ((tintArgb >>> 16) & 0xff) / 255f * alpha;
+    float green = ((tintArgb >>> 8) & 0xff) / 255f * alpha;
+    float blue = (tintArgb & 0xff) / 255f * alpha;
     float originX = position.getX();
     float originTop = position.getY() + position.getHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
@@ -568,7 +570,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       sprite.bindTexture();
       GL11.glEnable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
-      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
       GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
       GL11.glColor4f(red, green, blue, alpha);

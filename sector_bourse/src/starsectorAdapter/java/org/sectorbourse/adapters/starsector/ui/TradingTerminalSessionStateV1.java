@@ -776,6 +776,12 @@ abstract class TradingTerminalSessionStateV1 {
   /** 公司目录候选选择；非空时公司页展示目录事实，但禁止进入交易路径。 */
   String selectedCatalogCompanyId;
 
+  /** 当前战役的最近选择是否已从 PersistentData 恢复。 */
+  boolean selectionMemoryLoaded;
+
+  /** 首次恢复时暂存公司目录选择，待默认市场完成校验后重新聚焦。 */
+  String pendingCatalogSelectionId;
+
   /** 页面本地导航状态，绝不写入经济存档。 */
   NavigationState navigation;
 

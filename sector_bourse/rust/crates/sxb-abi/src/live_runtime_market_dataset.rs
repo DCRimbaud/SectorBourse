@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sxb_application::LiveMarketStateV1;
-use sxb_corporate::{CompanyDaySnapshotV1, IndustryDisruptionLedgerSnapshotV1};
+use sxb_corporate::IndustryDisruptionLedgerSnapshotV1;
 use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_market::ParticipantMarketContextV1;
 
@@ -266,18 +266,9 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                 build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
             let existing_bytes = validate_existing_document(&observation_path, &document)?;
             let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
-            let company_day = match capture.company_day.as_deref() {
-                Some(shared) => Some(shared.snapshot().map_err(|error| {
-                    LiveFailure::diagnostic(
-                        "SXB-LIVE-COMPANY-DAY",
-                        format!("dataset company snapshot: {error}"),
-                    )
-                })?),
-                None => None,
-            };
             record_company_disruption_dataset(
                 &capture.market,
-                company_day,
+                capture.company_day.as_deref(),
                 &capture.observation,
                 &capture.common_root,
                 &capture.recorded_at,
@@ -504,18 +495,9 @@ fn execute_dataset_job(
     if observation_path.exists() {
         let existing_bytes = validate_existing_document(&observation_path, &document)?;
         let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
-        let company_day = match capture.company_day.as_deref() {
-            Some(shared) => Some(shared.snapshot().map_err(|error| {
-                LiveFailure::diagnostic(
-                    "SXB-LIVE-COMPANY-DAY",
-                    format!("dataset company snapshot: {error}"),
-                )
-            })?),
-            None => None,
-        };
         record_company_disruption_dataset(
             &capture.market,
-            company_day,
+            capture.company_day.as_deref(),
             &capture.observation,
             &capture.common_root,
             &capture.recorded_at,
@@ -549,18 +531,9 @@ fn execute_dataset_job(
         validate_existing_document(&observation_path, &document)?
     };
     let already_recorded = !created;
-    let company_day = match capture.company_day.as_deref() {
-        Some(shared) => Some(shared.snapshot().map_err(|error| {
-            LiveFailure::diagnostic(
-                "SXB-LIVE-COMPANY-DAY",
-                format!("dataset company snapshot: {error}"),
-            )
-        })?),
-        None => None,
-    };
     record_company_disruption_dataset(
         &capture.market,
-        company_day,
+        capture.company_day.as_deref(),
         &capture.observation,
         &capture.common_root,
         &capture.recorded_at,
@@ -588,15 +561,15 @@ fn execute_dataset_job(
 
 fn record_company_disruption_dataset(
     market_state: &LiveMarketStateV1,
-    company_day: Option<&CompanyDaySnapshotV1>,
+    company_day: Option<&super::SharedCompanyDayDomain>,
     observation: &Observation,
     common_root: &Path,
     recorded_at: &str,
 ) -> Result<(), LiveFailure> {
-    let Some(snapshot) = company_day else {
+    let Some(shared) = company_day else {
         return Ok(());
     };
-    if snapshot.lifecycle().states().is_empty() {
+    if shared.domain.lifecycle().state_values().next().is_none() {
         return Ok(());
     }
     let market = market_state.view();
@@ -605,7 +578,7 @@ fn record_company_disruption_dataset(
         clean_marks.insert(instrument_id.as_str(), lane.snapshot().clean_mark().raw());
     }
     let document =
-        build_company_disruption_document(observation, snapshot, &clean_marks, recorded_at)?;
+        build_company_disruption_document(observation, shared, &clean_marks, recorded_at)?;
     let dataset_root = common_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let observation_path = observation_path(&dataset_root, observation);
@@ -631,11 +604,12 @@ fn record_company_disruption_dataset(
 
 fn build_company_disruption_document(
     observation: &Observation,
-    snapshot: &CompanyDaySnapshotV1,
+    shared: &super::SharedCompanyDayDomain,
     clean_marks: &BTreeMap<&str, i64>,
     recorded_at: &str,
 ) -> Result<CompanyDisruptionDatasetDocument, LiveFailure> {
-    let baseline = snapshot.shutdown_baseline();
+    let baseline = shared.domain.shutdown_baseline();
+    let lifecycle = shared.domain.lifecycle();
     let baseline_state_hash = if baseline.is_empty() {
         None
     } else {
@@ -658,8 +632,8 @@ fn build_company_disruption_document(
             )
         })?)
     };
-    let mut records = Vec::with_capacity(snapshot.lifecycle().states().len());
-    for state in snapshot.lifecycle().states() {
+    let mut records = Vec::new();
+    for state in lifecycle.state_values() {
         let company_id = state.identity().company_id().to_owned();
         let instrument_id = super::host_view::company_instrument_id(&company_id);
         let monthly_operating_income_raw =

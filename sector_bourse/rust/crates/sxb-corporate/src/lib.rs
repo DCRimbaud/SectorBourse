@@ -1872,6 +1872,31 @@ impl CompanyLifecycleSnapshotV1 {
     }
 
     fn compute_state_hash(&self) -> Result<String, CompanyError> {
+        // V2 只把事件链与批次集合摘要写入快照头；完整事件和批次仍原样持久化，
+        // 但每日提交不再按历史长度重扫尾部明细。旧 V1 快照在解码时原地迁移。
+        let mut writer = writer("COMPANY_LIFECYCLE_SNAPSHOT_V2")?;
+        hash_text(&mut writer, &self.environment_generation.to_string())?;
+        hash_text(&mut writer, &self.states.len().to_string())?;
+        for state in &self.states {
+            hash_text(&mut writer, state.state_hash())?;
+        }
+        hash_text(&mut writer, &self.events.len().to_string())?;
+        let event_log_hash = fold_company_lifecycle_log(
+            COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
+            self.events.iter().map(CompanyLifecycleEventV1::event_hash),
+        )?;
+        hash_text(&mut writer, &event_log_hash)?;
+        hash_text(&mut writer, &self.batches.len().to_string())?;
+        let batch_log_hash = fold_company_lifecycle_batch_log(
+            self.batches
+                .iter()
+                .map(CompanyLifecycleBatchRecordV1::record_hash),
+        )?;
+        hash_text(&mut writer, &batch_log_hash)?;
+        Ok(writer.finish_hex())
+    }
+
+    fn compute_legacy_state_hash(&self) -> Result<String, CompanyError> {
         let mut writer = writer("COMPANY_LIFECYCLE_SNAPSHOT_V1")?;
         hash_text(&mut writer, &self.environment_generation.to_string())?;
         hash_text(&mut writer, &self.states.len().to_string())?;
@@ -1907,9 +1932,18 @@ pub fn decode_company_lifecycle_snapshot(
     let document: SnapshotJson = serde_json::from_str(source).map_err(|failure| {
         CompanyError::new(format!("company snapshot decoding failed: {failure}"))
     })?;
+    let stored_state_hash = document.state_hash.clone();
     let snapshot = decode_company_lifecycle_document(&document)?;
-    let canonical = encode_company_lifecycle_snapshot_with_event_order(&snapshot, false)?;
-    let legacy_sorted = encode_company_lifecycle_snapshot_with_event_order(&snapshot, true)?;
+    let canonical = encode_company_lifecycle_snapshot_with_event_order_and_hash(
+        &snapshot,
+        false,
+        &stored_state_hash,
+    )?;
+    let legacy_sorted = encode_company_lifecycle_snapshot_with_event_order_and_hash(
+        &snapshot,
+        true,
+        &stored_state_hash,
+    )?;
     if canonical != source && legacy_sorted != source {
         return Err(CompanyError::new(
             "company snapshot hash or canonical JSON mismatch",
@@ -1922,7 +1956,11 @@ pub fn decode_company_lifecycle_snapshot(
 pub fn encode_company_lifecycle_snapshot_binary(
     snapshot: &CompanyLifecycleSnapshotV1,
 ) -> Result<Vec<u8>, CompanyError> {
-    let document = SnapshotBinaryJson::from(company_lifecycle_snapshot_document(snapshot, false));
+    let document = SnapshotBinaryJson::from(company_lifecycle_snapshot_document(
+        snapshot,
+        false,
+        &snapshot.state_hash,
+    ));
     encode_binary_snapshot(
         BinarySnapshotKind::CompanyLifecycle,
         &document,
@@ -2009,7 +2047,9 @@ fn decode_company_lifecycle_document(
     }
     let snapshot =
         CompanyLifecycleSnapshotV1::new(states, events, batches, document.environment_generation)?;
-    if snapshot.state_hash != document.state_hash {
+    if snapshot.state_hash != document.state_hash
+        && snapshot.compute_legacy_state_hash()? != document.state_hash
+    {
         return Err(CompanyError::new("company snapshot hash mismatch"));
     }
     Ok(snapshot)
@@ -2019,7 +2059,19 @@ fn encode_company_lifecycle_snapshot_with_event_order(
     snapshot: &CompanyLifecycleSnapshotV1,
     sort_batch_event_ids: bool,
 ) -> Result<String, CompanyError> {
-    let document = company_lifecycle_snapshot_document(snapshot, sort_batch_event_ids);
+    encode_company_lifecycle_snapshot_with_event_order_and_hash(
+        snapshot,
+        sort_batch_event_ids,
+        &snapshot.state_hash,
+    )
+}
+
+fn encode_company_lifecycle_snapshot_with_event_order_and_hash(
+    snapshot: &CompanyLifecycleSnapshotV1,
+    sort_batch_event_ids: bool,
+    state_hash: &str,
+) -> Result<String, CompanyError> {
+    let document = company_lifecycle_snapshot_document(snapshot, sort_batch_event_ids, state_hash);
     let encoded = serde_json::to_string(&document).map_err(|failure| {
         CompanyError::new(format!("company snapshot encoding failed: {failure}"))
     })?;
@@ -2030,6 +2082,7 @@ fn encode_company_lifecycle_snapshot_with_event_order(
 fn company_lifecycle_snapshot_document(
     snapshot: &CompanyLifecycleSnapshotV1,
     sort_batch_event_ids: bool,
+    state_hash: &str,
 ) -> SnapshotJson {
     let mut document = SnapshotJson {
         schema_version: 1,
@@ -2046,7 +2099,7 @@ fn company_lifecycle_snapshot_document(
             .map(CompanyLifecycleEventJson::from)
             .collect(),
         batches: snapshot.batches.iter().map(BatchRecordJson::from).collect(),
-        state_hash: snapshot.state_hash.clone(),
+        state_hash: state_hash.to_owned(),
     };
     if sort_batch_event_ids {
         for record in &mut document.batches {
@@ -2772,6 +2825,81 @@ pub struct CompanyError {
     message: String,
 }
 
+const EMPTY_COMPANY_LIFECYCLE_LOG_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+const COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN: &str = "COMPANY_LIFECYCLE_EVENT_LOG_V2";
+const COMPANY_LIFECYCLE_BATCH_LOG_DOMAIN: &str = "COMPANY_LIFECYCLE_BATCH_LOG_V2";
+
+fn fold_company_lifecycle_log<'a>(
+    domain: &str,
+    values: impl IntoIterator<Item = &'a str>,
+) -> Result<String, CompanyError> {
+    let mut current = EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned();
+    for value in values {
+        current = extend_company_lifecycle_log(domain, &current, value)?;
+    }
+    Ok(current)
+}
+
+fn extend_company_lifecycle_log(
+    domain: &str,
+    previous: &str,
+    next: &str,
+) -> Result<String, CompanyError> {
+    let mut writer = writer(domain)?;
+    writer
+        .hash_reference("previous", previous)
+        .and_then(|()| writer.hash_reference("next", next))
+        .map_err(|failure| CompanyError::new(format!("company hash failed: {failure}")))?;
+    Ok(writer.finish_hex())
+}
+
+fn fold_company_lifecycle_batch_log<'a>(
+    values: impl IntoIterator<Item = &'a str>,
+) -> Result<String, CompanyError> {
+    let mut current = EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned();
+    for value in values {
+        current = xor_company_lifecycle_batch_log(&current, value)?;
+    }
+    Ok(current)
+}
+
+fn xor_company_lifecycle_batch_log(
+    current: &str,
+    record_hash: &str,
+) -> Result<String, CompanyError> {
+    let mut writer = writer(COMPANY_LIFECYCLE_BATCH_LOG_DOMAIN)?;
+    writer
+        .hash_reference("record", record_hash)
+        .map_err(|failure| CompanyError::new(format!("company hash failed: {failure}")))?;
+    let item = writer.finish_hex();
+    let mut output = String::with_capacity(64);
+    for (left, right) in current.bytes().zip(item.bytes()) {
+        let left = hex_nibble(left)?;
+        let right = hex_nibble(right)?;
+        output.push(hex_lower(left ^ right));
+    }
+    Ok(output)
+}
+
+fn hex_nibble(value: u8) -> Result<u8, CompanyError> {
+    match value {
+        b'0'..=b'9' => Ok(value.wrapping_sub(b'0')),
+        b'a'..=b'f' => Ok(value.wrapping_sub(b'a').wrapping_add(10)),
+        _ => Err(CompanyError::new(
+            "company log hash contains non-lowercase hex",
+        )),
+    }
+}
+
+fn hex_lower(value: u8) -> char {
+    char::from(if value < 10 {
+        b'0'.wrapping_add(value)
+    } else {
+        b'a'.wrapping_add(value.wrapping_sub(10))
+    })
+}
+
 fn writer(domain: &str) -> Result<CanonicalWriter, CompanyError> {
     CanonicalWriter::new(domain)
         .map_err(|failure| CompanyError::new(format!("company hash failed: {failure}")))
@@ -3115,7 +3243,8 @@ mod tests {
     }
 
     #[test]
-    fn lifecycle_state_and_event_match_java_hashes() -> Result<(), Box<dyn std::error::Error>> {
+    fn lifecycle_component_hashes_match_legacy_and_snapshot_hash_migrates_v2(
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let identity = CompanyIdentityV1::new(
             CompanyAggregationKindV1::FactionSectorConsortium,
             "hegemony".to_owned(),
@@ -3209,13 +3338,21 @@ mod tests {
         )?;
         assert_eq!(batch.batch_hash(), value("BatchHash")?);
         assert_eq!(batch_record.record_hash(), value("BatchRecordHash")?);
-        assert_eq!(snapshot.state_hash(), value("SnapshotHash")?);
-        assert_eq!(snapshot.recompute_state_hash()?, value("SnapshotHash")?);
-        assert_eq!(encode_company_lifecycle_snapshot(&snapshot)?, COMPANY_JSON);
+        let v2_snapshot_hash = "87c8c5920f7d506756b4a1e1081d99f2df364a69a94595285ce843e462ab0bbe";
+        let expected_v2_json = COMPANY_JSON.replace(value("SnapshotHash")?, v2_snapshot_hash);
+        assert_eq!(snapshot.state_hash(), v2_snapshot_hash);
+        assert_eq!(snapshot.recompute_state_hash()?, v2_snapshot_hash);
+        assert_eq!(
+            encode_company_lifecycle_snapshot(&snapshot)?,
+            expected_v2_json
+        );
         let decoded = decode_company_lifecycle_snapshot(COMPANY_JSON)?;
-        assert_eq!(decoded.state_hash(), value("SnapshotHash")?);
+        assert_eq!(decoded.state_hash(), v2_snapshot_hash);
         assert_eq!(decoded, snapshot);
-        assert_eq!(encode_company_lifecycle_snapshot(&decoded)?, COMPANY_JSON);
+        assert_eq!(
+            encode_company_lifecycle_snapshot(&decoded)?,
+            expected_v2_json
+        );
         Ok(())
     }
 

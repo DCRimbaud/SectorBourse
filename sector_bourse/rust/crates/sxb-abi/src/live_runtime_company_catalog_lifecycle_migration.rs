@@ -251,7 +251,7 @@ mod tests {
     const PORTABLE_EVENT_HASH: &str =
         "ff5f3dcbde375295e30b1779f348c1979c78d6225830b7a5744657239f1fc51f";
     const PORTABLE_SNAPSHOT_HASH: &str =
-        "02c9285216f4b03e636cd5ff57a24da778788018e4ae2bf91168450fda1f552b";
+        "7860af2a2082f729dc2cc72ebaa3119f47f54e94272cf98bf21b3145b31896cf";
     const LEGACY_INSTRUMENT_ID: &str =
         "eq.00ec0ff6d6cf8a13a85a14bdd0b39721c309deec66dd48cfc11d08a237057";
     const PORTABLE_INSTRUMENT_ID: &str =
