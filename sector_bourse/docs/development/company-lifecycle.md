@@ -1,0 +1,131 @@
+# 公司生命周期与财务投影
+
+本页说明公司如何从游戏经济观察进入 Rust 生命周期、如何上市/退市，以及玩家公司为何与 NPC 公司同权。玩家向摘要见 [公司与公开信息](../mechanics/companies-and-information.md)。
+
+## 1. 公司身份与目录
+
+公司身份由稳定字段推导，不由显示名决定：
+
+- `CompanyAggregationKindV1`：如 `FactionSectorConsortium`、`CatalogPortableCompany`、`IndependentMarketCompany`。
+- `factionId` / `normalizedSector`：所属势力与规范行业。
+- `CompanyId` / `ProfileId` / `Ticker` / 显示名：来自 `company_catalog.d/*.csv` 或运行时投影。
+
+目录公司通过 `CompanyCatalogV1` 提供可移植身份。没有目录身份的经济投影仍可按通用身份存在，但不会凭空变成目录挂牌公司。CSV 格式和匹配规则见 [Mod 扩展指南](modding-extension.md)。
+
+## 2. 从观察到公司状态
+
+```
+GameMarketObservation / GameIndustryObservation
+        │  (Java 主线程冻结)
+        ▼
+Rust EconomyObservationClassification
+        │  行业角色 + 归属键
+        ▼
+EconomyCompanyProjectionV1
+        │  按公司聚合来源、收入、维护、停产证据
+        ▼
+CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
+```
+
+关键字段：
+
+- 所有权：`CompanyMarketOwnership::{Npc, Player, Unknown}`。
+- 可见性：`CompanyMarketVisibility::{Visible, Hidden, Temporary, Story}`。
+- 分类/覆盖：`sector_classified`、`coverage`（单位 ppm）。
+- 经营：`economic_flow_proxy`、`asset_proxy`、`readable`、`active_economy`。
+- 来源：经营来源、其分类哈希、玩家所有权与功能性/停产状态。
+
+### 玩家公司路径
+
+1. `project_economy_company_observations` 对玩家市场保留 `ownerFactionId = Some(faction_id)`，只把 `ownership` 标为 `Player`；不再清空归属势力。
+2. `CompanyLifecycleEngineV1::observe_inner` 对新建公司允许 `Npc | Player` 且 `Visible` 的观察进入新公司分组（`Unknown` 和隐藏市场不入新组）。
+3. 聚合函数使用 `eligible_for_default_company_aggregation`：玩家与 NPC 的可见、可读、活跃市场同权计算覆盖与经营代理。
+4. 生命周期阻断项不再因 `Player` 所有权插入 `PlayerOwnedMarket`；旧快照里已持久化的该枚举值仍能读写，但下一轮完整观察会按当前规则重算阻断项。
+5. 玩家资源行业（`mining/refining/energy_processing/resources`）映射到目录类别 `resources`，默认目录条目为 `company.player.resources_default`（织流资源开发 / FRC）。
+6. 玩家拥有公司不等于玩家持有其股份；发行、交易与持仓仍是账户侧独立事实。
+
+## 3. 生命周期策略
+
+`bootstrap_npc_equity_lifecycle_policy_v1` 当前写死的策略参数（发布前冻结在快照/事件哈希中）：
+
+| 策略字段 | 当前值 | 含义 |
+|---|---:|---|
+| `companyListingMinCompleteScans` | `1` | 上市至少完整扫描次数 |
+| `companyListingMinEconomicFlowProxy` | `0` | 经营流最低门槛 |
+| `companyListingMinAssetProxy` | `0` | 资产最低门槛 |
+| `companyListingMinSectorCoverage` | `1_000_000 ppm`（100%） | 覆盖度要求 |
+| `independentMarketSplitEnabled` | `false` | 不按独立市场拆分公司 |
+| `partialHistoryMinValidScans` | `1` | 进入部分历史 |
+| `matureHistoryMinValidScans` | `2` | 进入成熟历史；在此之前 `HistoryNotMature` 阻断上市 |
+| `staleAfterGameDays` | `365` | 观测过期窗口 |
+| `tombstoneConsecutiveCompleteMissingScans` | `2` | 连续缺失并带删除证据后确认 tombstone |
+| `ownershipResolutionStableScans` | `1` | 所有权审查稳定窗口 |
+| `rebirthConsecutiveCompleteScans` | `2` |  rebirth 确认窗口 |
+| `suspensionCoverageThreshold` | `500_000 ppm`（50%） | 停牌覆盖阈值 |
+| `delistReviewCoverageThreshold` | `200_000 ppm`（20%） | 退市审查覆盖阈值 |
+| `delistReviewConsecutiveCompleteScans` | `2` | 退市审查连续扫描数 |
+
+策略哈希参与状态/事件证据；更改策略需要通过版本化迁移，而不是静默改写旧档含义。
+
+## 4. 状态机与阻断项
+
+主要生命周期：
+
+- `Active`：正常报价与交易；满足上市条件则 `listed=true`。
+- `DelistPending`：市场替换/删除证据触发终止结算准备，阻止新风险。
+- `Suspended`：覆盖度低等风险条件下停止新增风险，已有持仓按规则处理。
+- `Settled`：终止结算一次性闭合账户与账本。
+
+阻断项集合来自 `lifecycle_blockers`：
+
+- `NonPublicMarket`、`UnclassifiedIndustry`、`InsufficientCompleteWindow`；
+- `InsufficientEconomicFlow`、`InsufficientAssetProxy`、`InsufficientSectorCoverage`；
+- `QualityNotValid`、`HistoryNotMature`、`OwnershipReview`、`MarketMissing`；
+- `InstrumentSuspended`、`DelistPending`、`Settled`；
+- `PlayerOwnedMarket` 仅保留为旧快照兼容枚举，当前不再由玩家所有权生成。
+
+上市条件（`listed_after`）：阻断项为空，完整扫描、覆盖、经营流、资产四项均达到策略阈值。
+
+## 5. 时间线与示例
+
+以玩家采矿公司为例：
+
+1. 第 N 日第一次完整观察：公司状态建立，`validObservationWindows=1`、`HistoryMaturity=PartialHistory`，被 `HistoryNotMature` 阻断，`listed=false`。
+2. 第 N+1 日第二次完整观察：`validObservationWindows=2`、`HistoryMaturity=Mature`，阻断项清空后自动 `CompanyListed`，`listed=true`。
+3. 产业/市场消失：批次 `deletion_evidence_market_ids` 包含该市场，连续完整缺失到策略阈值后转为 `TombstoneConfirmed` + `DelistPending`，执行退市/终止流程。
+4. 读档或重放：状态、事件、批次 idempotency key 与策略哈希参与校验，不会重复上市/退市事件或重复结算。
+
+## 6. 财务与基本面
+
+- 行业收入与维护优先使用市场汇总值按行业分摊；缺失时按关联商品供给/需求价值回退；无法可靠分摊则保持缺失。
+- `asset_proxy` 与 `economic_flow_proxy` 来自已分类来源与覆盖证据，用于上市/退市阈值与基本面输入。
+- 估值输入包括收入、维护、资产、行业角色、股本、估值政策与停产证据；停产证据按“当前剩余停产损失 + 永久损伤 + 重启成本”进入扣减，缺失或冲突时不猜测。
+- 默认 bootstrap 参数：市值锚点约 `63 亿–200 亿` 信用点、股本 `1000 万股`、fallback 价格 `1,000` 信用点；具体由配置与冻结策略哈希决定。
+
+### 6.1 市值尺度财务投影
+
+`company_financial_projection` 以“当前价格 × 冻结总股本”得到当前市值，再生成玩家可见的财务口径：
+
+- `asset_base_minor_units = market_cap × 60%`；
+- 月度经营收入目标 `target_monthly_income = market_cap × 3.75%`；
+- 已知收入按覆盖来源数调整后得到 `basis`，收入、维护和停产暴露按 `target_monthly_income / basis` 同比例缩放；
+- 任一来源覆盖不完整、输入为零/负数、缩放失败或结果越界时返回未缩放投影（`market_cap_scaled=false`），不补造数值。
+
+### 6.2 月报自动分红
+
+`project_monthly_operating_dividend_income` 是当前月报自动分红的生产投影：
+
+- 先算公司分红池：`monthly_operating_income × 30%`；
+- 按净持仓数量 / 总股本得到玩家应得比例；
+- 以 `signed_units × clean_mark × 0.25%` 作为单月市值收益率上限，取两者较小值；
+- 多头为应收行，空头为独立应付行；同一玩家、标的、周期与来源组合由稳定业务键幂等；
+- 月报监听器只在 Rust 返回 `writeReport=true` 且 `claimMonthlyReportPeriod` 成功领取对应周期后写入原版月报，崩溃或重放不会重复入账。
+
+缺少公司经营输入或离线兼容测试显式传入旧收益率时，投影仍保留 `0.10%` 月市值收益率的 `monthly-dividend-value-yield-v1` 回退；它不是当前有完整公司经营输入时的优先口径。
+
+## 7. 关键源码与回归
+
+- [sxb-corporate/src/company_lifecycle_engine.rs](../../rust/crates/sxb-corporate/src/company_lifecycle_engine.rs)
+- [sxb-application/src/economy_company_observation_factory.rs](../../rust/crates/sxb-application/src/economy_company_observation_factory.rs)
+- [sxb-application/src/economy_company_projection.rs](../../rust/crates/sxb-application/src/economy_company_projection.rs)
+- 回归：`sxb-corporate --lib` 的 `player_owned_company_lists_and_delists_like_npc`、`missing_tombstone_and_rebirth_advance_generation_once`、`sxb-application economy_` 的玩家资源目录映射测试。
