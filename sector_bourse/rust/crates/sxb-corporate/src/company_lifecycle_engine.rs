@@ -2249,7 +2249,7 @@ impl CompanyLifecycleEngineV1 {
             true,
             policy,
         )?;
-        let ownership = if ownership_review_started {
+        let initial_ownership = if ownership_review_started {
             OwnershipReview::Review
         } else {
             before.ownership_review()
@@ -2257,16 +2257,31 @@ impl CompanyLifecycleEngineV1 {
         let ownership_evidence_complete = missing.is_empty()
             && quality != ObservationQuality::Invalid
             && quality != ObservationQuality::Stale;
-        let ownership_stable_scans = if environment_reset {
-            u32::from(ownership == OwnershipReview::Review && ownership_evidence_changed)
+        let initial_stable_scans = if environment_reset {
+            u32::from(initial_ownership == OwnershipReview::Review && ownership_evidence_changed)
         } else {
             ownership_stable_scans(
                 before,
-                ownership,
+                initial_ownership,
                 ownership_review_started,
                 &ownership_evidence_hash,
                 ownership_evidence_complete,
             )?
+        };
+        // 稳定窗口达标后自动解除审查；否则旧状态会永久保留 OWNERSHIP_REVIEW，
+        // 即使所有权证据已连续多个完整日观察保持不变，也无法重新上市。
+        let ownership_resolved_now = initial_ownership == OwnershipReview::Review
+            && !environment_reset
+            && !ownership_evidence_changed
+            && ownership_evidence_complete
+            && initial_stable_scans >= policy.ownership_resolution_stable_scans;
+        let (ownership, ownership_stable_scans) = if ownership_resolved_now {
+            (
+                OwnershipReview::Resolved,
+                policy.ownership_resolution_stable_scans,
+            )
+        } else {
+            (initial_ownership, initial_stable_scans)
         };
         let valid_windows = if environment_reset {
             0
@@ -2925,7 +2940,7 @@ fn transition_reason(
         return CompanyLifecycleReasonCodeV1::OwnershipReviewStarted;
     }
     if after.ownership_review() == OwnershipReview::Resolved
-        && before.ownership_review() == OwnershipReview::Review
+        && before.ownership_review() != OwnershipReview::Resolved
     {
         return CompanyLifecycleReasonCodeV1::OwnershipReviewResolved;
     }
@@ -3400,7 +3415,7 @@ mod tests {
     }
 
     #[test]
-    fn excludes_non_public_markets_and_keeps_ownership_review_explicit(
+    fn excludes_non_public_markets_and_resolves_ownership_after_stable_scans(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let policy = policy()?;
         let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
@@ -3507,17 +3522,207 @@ mod tests {
                 .consecutive_ownership_stable_scans(),
             2
         );
-        let resolved = engine.resolve_ownership(
-            &company_id,
-            5,
-            &"e".repeat(64),
-            "resolve-ownership",
+        let resolved = stable.events()[0].after_state();
+        assert_eq!(resolved.ownership_review(), OwnershipReview::Resolved);
+        assert!(resolved.listed());
+        assert_eq!(
+            stable.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewResolved
+        );
+        assert_eq!(resolved.identity().company_id(), company_id);
+        assert!(!resolved
+            .blockers()
+            .contains(&CompanyLifecycleBlockerV1::OwnershipReview));
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_player_review_state_relists_on_next_complete_scan(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let player_observation = market_observation(
+            "player-market",
+            "player",
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            "mining",
+            1_000_000,
+            500_000,
+            500_000,
+            "d".repeat(64),
+            false,
+        )?;
+        let mut bootstrap = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        bootstrap.observe(
+            &batch("legacy-player-seed", 120, vec![player_observation.clone()])?,
             &policy,
         );
-        assert_eq!(resolved.status(), CompanyLifecycleMutationStatusV1::Applied);
+        let seed = bootstrap
+            .all()
+            .into_iter()
+            .next()
+            .ok_or("company missing")?;
+        let legacy = CompanyLifecycleStateV1::new(
+            seed.identity().clone(),
+            MarketExistence::Present,
+            ObservationQuality::Valid,
+            HistoryMaturity::Mature,
+            OwnershipReview::Review,
+            InstrumentLifecycle::Active,
+            false,
+            seed.lifecycle_version(),
+            policy.mature_history_min_valid_scans,
+            50,
+            0,
+            50,
+            50,
+            0,
+            120,
+            seed.last_source_observation_hash().map(str::to_owned),
+            seed.market_fingerprint_set_hash().to_owned(),
+            seed.ownership_evidence_hash().to_owned(),
+            seed.coverage(),
+            seed.economic_flow_proxy(),
+            seed.asset_proxy(),
+            seed.covered_market_ids().to_vec(),
+            seed.market_observations().to_vec(),
+            Vec::new(),
+            vec![
+                CompanyLifecycleBlockerV1::PlayerOwnedMarket,
+                CompanyLifecycleBlockerV1::OwnershipReview,
+                CompanyLifecycleBlockerV1::HistoryNotMature,
+            ],
+            seed.policy_hash().to_owned(),
+        )?;
+        let snapshot = CompanyLifecycleSnapshotV1::new(vec![legacy], Vec::new(), Vec::new(), 1)?;
+        let mut engine = CompanyLifecycleEngineV1::restore(snapshot, CompanyCatalogV1::empty())?;
+        let result = engine.observe(
+            &batch("legacy-player-next", 121, vec![player_observation])?,
+            &policy,
+        );
+        assert_eq!(result.status(), CompanyLifecycleMutationStatusV1::Applied);
+        let state = result.events()[0].after_state();
+        assert_eq!(state.ownership_review(), OwnershipReview::Resolved);
+        assert!(state.listed());
+        assert!(state.blockers().is_empty());
         assert_eq!(
-            resolved.events()[0].after_state().ownership_review(),
-            OwnershipReview::Resolved
+            result.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewResolved
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_player_owner_faction_upgrade_resolves_after_two_stable_scans(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let old_observation = CompanyMarketObservationV1::new(
+            "player-market".to_owned(),
+            "instance-player-market".to_owned(),
+            "d".repeat(64),
+            None,
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            "mining".to_owned(),
+            true,
+            RatePpm::from_unit_interval(1_000_000)?,
+            500_000,
+            500_000,
+            true,
+            true,
+            1,
+            false,
+        )?;
+        let identity = CompanyIdentityV1::new(
+            CompanyAggregationKindV1::FactionSectorConsortium,
+            "player".to_owned(),
+            "mining".to_owned(),
+            None,
+            0,
+            display_key(
+                CompanyAggregationKindV1::FactionSectorConsortium,
+                "player",
+                "mining",
+                "player-market",
+            ),
+        )?;
+        let old_fingerprint =
+            company_market_fingerprint_set_hash(std::slice::from_ref(&old_observation))?;
+        let old_ownership =
+            company_ownership_evidence_hash(std::slice::from_ref(&old_observation))?;
+        let legacy = CompanyLifecycleStateV1::new(
+            identity,
+            MarketExistence::Present,
+            ObservationQuality::Valid,
+            HistoryMaturity::ColdStart,
+            OwnershipReview::None,
+            InstrumentLifecycle::Active,
+            false,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            120,
+            Some("b".repeat(64)),
+            old_fingerprint,
+            old_ownership,
+            RatePpm::from_unit_interval(1_000_000)?,
+            500_000,
+            500_000,
+            vec!["player-market".to_owned()],
+            vec![old_observation],
+            Vec::new(),
+            vec![
+                CompanyLifecycleBlockerV1::PlayerOwnedMarket,
+                CompanyLifecycleBlockerV1::InsufficientCompleteWindow,
+                CompanyLifecycleBlockerV1::HistoryNotMature,
+            ],
+            policy.policy_hash().to_owned(),
+        )?;
+        let snapshot = CompanyLifecycleSnapshotV1::new(vec![legacy], Vec::new(), Vec::new(), 1)?;
+        let mut engine = CompanyLifecycleEngineV1::restore(snapshot, CompanyCatalogV1::empty())?;
+        let updated_observation = market_observation(
+            "player-market",
+            "player",
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            "mining",
+            1_000_000,
+            500_000,
+            500_000,
+            "d".repeat(64),
+            false,
+        )?;
+        let review = engine.observe(
+            &batch(
+                "legacy-owner-faction-day-1",
+                121,
+                vec![updated_observation.clone()],
+            )?,
+            &policy,
+        );
+        let review_state = review.events()[0].after_state();
+        assert_eq!(
+            review.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewStarted
+        );
+        assert_eq!(review_state.ownership_review(), OwnershipReview::Review);
+        assert!(!review_state.listed());
+        assert_eq!(review_state.consecutive_ownership_stable_scans(), 1);
+        let resolved = engine.observe(
+            &batch("legacy-owner-faction-day-2", 122, vec![updated_observation])?,
+            &policy,
+        );
+        let resolved_state = resolved.events()[0].after_state();
+        assert_eq!(resolved_state.ownership_review(), OwnershipReview::Resolved);
+        assert!(resolved_state.listed());
+        assert!(resolved_state.blockers().is_empty());
+        assert_eq!(
+            resolved.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewResolved
         );
         Ok(())
     }

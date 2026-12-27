@@ -84,6 +84,8 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 - `InstrumentSuspended`、`DelistPending`、`Settled`；
 - `PlayerOwnedMarket` 仅保留为旧快照兼容枚举，当前不再由玩家所有权生成。
 
+所有权证据发生变化时，公司进入 `OwnershipReview` 并在完整观察窗口内暂停上市资格；当所有权证据连续稳定达到 `ownershipResolutionStableScans` 后，下一次完整观察会自动解除审查并重新计算阻断项与上市状态，不再需要外部手动解除命令。旧存档中已持久化的 `OwnershipReview` 与 `PlayerOwnedMarket` 会在后续完整观察中按当前规则重算。
+
 上市条件（`listed_after`）：阻断项为空，完整扫描、覆盖、经营流、资产四项均达到策略阈值。
 
 ## 5. 时间线与示例
@@ -128,4 +130,4 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 - [sxb-corporate/src/company_lifecycle_engine.rs](../../rust/crates/sxb-corporate/src/company_lifecycle_engine.rs)
 - [sxb-application/src/economy_company_observation_factory.rs](../../rust/crates/sxb-application/src/economy_company_observation_factory.rs)
 - [sxb-application/src/economy_company_projection.rs](../../rust/crates/sxb-application/src/economy_company_projection.rs)
-- 回归：`sxb-corporate --lib` 的 `player_owned_company_lists_and_delists_like_npc`、`missing_tombstone_and_rebirth_advance_generation_once`、`sxb-application economy_` 的玩家资源目录映射测试。
+- 回归：`sxb-corporate --lib` 的 `player_owned_company_lists_and_delists_like_npc`、`legacy_player_owner_faction_upgrade_resolves_after_two_stable_scans`、`missing_tombstone_and_rebirth_advance_generation_once`、`sxb-application economy_` 的玩家资源目录映射测试。

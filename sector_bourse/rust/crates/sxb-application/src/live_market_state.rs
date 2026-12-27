@@ -1197,6 +1197,17 @@ impl LiveMarketStateV1 {
 
     /// 在同一日内推进下一个刻度。
     pub fn advance_next_tick(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        let mut candidate = self.clone();
+        let result = candidate.advance_next_tick_deferred()?;
+        candidate.refresh_hash_without_recording()?;
+        *self = candidate;
+        Ok(result)
+    }
+
+    /// 批量推进内部使用的无完整状态哈希版本，调用方在事务边界统一刷新。
+    pub(crate) fn advance_next_tick_deferred(
+        &mut self,
+    ) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
         let next_tick =
             self.clock.local_tick().checked_add(1).ok_or_else(|| {
                 failure(LiveRuntimeErrorCode::Overflow, "market local tick overflow")
@@ -1216,16 +1227,23 @@ impl LiveMarketStateV1 {
             .map_err(|error| {
                 failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
             })?;
-        let mut candidate = self.clone();
-        candidate.price_path = Some(path_candidate);
-        candidate.clock = result.state().clone();
-        candidate.refresh_hash()?;
-        *self = candidate;
+        self.price_path = Some(path_candidate);
+        self.clock = result.state().clone();
+        self.record_current_price_history()?;
         Ok(result)
     }
 
     /// 显式闭市，不自动打开下一日。
     pub fn close_day(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        let mut candidate = self.clone();
+        let result = candidate.close_day_deferred()?;
+        candidate.refresh_hash_without_recording()?;
+        *self = candidate;
+        Ok(result)
+    }
+
+    /// 批量推进内部使用的无完整状态哈希闭市版本。
+    pub(crate) fn close_day_deferred(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
         let path = self.price_path.as_ref().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
@@ -1238,16 +1256,26 @@ impl LiveMarketStateV1 {
         let result = clock.close_day().map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
-        let mut candidate = self.clone();
-        candidate.price_path = Some(path_candidate);
-        candidate.clock = result.state().clone();
-        candidate.refresh_hash()?;
-        *self = candidate;
+        self.price_path = Some(path_candidate);
+        self.clock = result.state().clone();
+        self.record_current_price_history()?;
         Ok(result)
     }
 
     /// 使用完整原始日开事实打开下一交易日。
     pub fn open_next_day(
+        &mut self,
+        facts: MarketDayOpenFactsV1,
+    ) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        let mut candidate = self.clone();
+        let result = candidate.open_next_day_deferred(facts)?;
+        candidate.refresh_hash_without_recording()?;
+        *self = candidate;
+        Ok(result)
+    }
+
+    /// 批量推进内部使用的无完整状态哈希开市版本。
+    pub(crate) fn open_next_day_deferred(
         &mut self,
         facts: MarketDayOpenFactsV1,
     ) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
@@ -1263,21 +1291,25 @@ impl LiveMarketStateV1 {
         let next_clock = result.state().clone();
         let next_path =
             LiveMarketPricePathStateV1::start_for_open_day(&next_clock, self.price_path.as_ref())?;
-        let mut candidate = self.clone();
-        candidate.clock = next_clock;
-        candidate.price_path = Some(next_path);
-        candidate.refresh_hash()?;
-        *self = candidate;
+        self.clock = next_clock;
+        self.price_path = Some(next_path);
+        self.record_current_price_history()?;
         Ok(result)
     }
 
     /// 进入新的可执行刻度后递增全局账本刻度。
     pub fn advance_ledger_tick(&mut self) -> Result<u64, LiveRuntimeError> {
+        let value = self.advance_ledger_tick_deferred()?;
+        self.refresh_hash()?;
+        Ok(value)
+    }
+
+    /// 批量推进内部使用的账本刻度递增版本，不逐次重算完整市场哈希。
+    pub(crate) fn advance_ledger_tick_deferred(&mut self) -> Result<u64, LiveRuntimeError> {
         self.ledger_tick = self
             .ledger_tick
             .checked_add(1)
             .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "ledger tick overflow"))?;
-        self.refresh_hash()?;
         Ok(self.ledger_tick)
     }
 
@@ -1292,6 +1324,17 @@ impl LiveMarketStateV1 {
         &mut self,
         receipt: LiveMarketAdvanceReceiptV1,
     ) -> Result<(), LiveRuntimeError> {
+        if !self.insert_receipt_deferred(receipt)? {
+            return Ok(());
+        }
+        self.refresh_hash()
+    }
+
+    /// 在事务边界统一刷新哈希前插入回执，返回到本次是否新增。
+    pub(crate) fn insert_receipt_deferred(
+        &mut self,
+        receipt: LiveMarketAdvanceReceiptV1,
+    ) -> Result<bool, LiveRuntimeError> {
         receipt.validate()?;
         if let Some(existing) = self.receipts.get(receipt.request_id()) {
             if existing.request_hash() != receipt.request_hash() {
@@ -1300,11 +1343,11 @@ impl LiveMarketStateV1 {
                     "market advance requestId was reused with another payload",
                 ));
             }
-            return Ok(());
+            return Ok(false);
         }
         self.receipts
             .insert(receipt.request_id().to_owned(), receipt);
-        self.refresh_hash()
+        Ok(true)
     }
 
     fn compute_state_hash(&self, version: u32) -> Result<String, LiveRuntimeError> {

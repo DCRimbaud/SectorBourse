@@ -395,7 +395,7 @@ fn advance_live_market_session_from_source(
                     )?
                 }
             };
-            let advance = market_candidate.open_next_day(facts)?;
+            let advance = market_candidate.open_next_day_deferred(facts)?;
             if advance.status() != MarketClockAdvanceStatusV1::Advanced {
                 return Err(failure(
                     LiveRuntimeErrorCode::InvalidMarketState,
@@ -464,14 +464,14 @@ fn advance_live_market_session_from_source(
                 )?;
             }
             market_candidate.observe_official_close_current_deferred()?;
-            let advance = market_candidate.advance_next_tick()?;
+            let advance = market_candidate.advance_next_tick_deferred()?;
             if advance.status() != MarketClockAdvanceStatusV1::Advanced {
                 return Err(failure(
                     LiveRuntimeErrorCode::InvalidMarketState,
                     "next market tick did not advance the clock",
                 ));
             }
-            market_candidate.advance_ledger_tick()?;
+            market_candidate.advance_ledger_tick_deferred()?;
             runtime_candidate.observe_committed_market_quotes(market_candidate.view())?;
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
             fill_ids.sort();
@@ -494,7 +494,7 @@ fn advance_live_market_session_from_source(
                     &mut expired_order_ids,
                 )?;
             }
-            let advance = market_candidate.close_day()?;
+            let advance = market_candidate.close_day_deferred()?;
             // 最后可执行 tick 的成交影响会先把全部 lane 推到闭市游标；此时 close_day 的
             // 幂等 Replayed 与首次 Advanced 都表示闭市完成，仍须以最终时钟状态为准。
             let closed_now = matches!(
@@ -524,7 +524,7 @@ fn advance_live_market_session_from_source(
                 ));
             }
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
-            market_candidate.advance_ledger_tick()?;
+            market_candidate.advance_ledger_tick_deferred()?;
             closed_days.push(day_id);
             fill_ids.sort();
             fill_ids.dedup();
@@ -537,7 +537,6 @@ fn advance_live_market_session_from_source(
             });
         }
     }
-    market_candidate.refresh_official_close_hash()?;
     if !open_source.is_empty() {
         return Err(failure(
             LiveRuntimeErrorCode::InvalidCommand,
@@ -588,7 +587,8 @@ fn advance_live_market_session_from_source(
         to.ledger_tick,
         result_snapshot.clone(),
     )?;
-    market_candidate.insert_receipt(receipt)?;
+    market_candidate.insert_receipt_deferred(receipt)?;
+    market_candidate.refresh_official_close_hash()?;
     market_candidate.validate_for_advance()?;
     Ok(LiveMarketAdvanceOutcomeV1 {
         runtime: runtime_candidate,

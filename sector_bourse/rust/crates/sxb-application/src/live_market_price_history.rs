@@ -12,6 +12,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use sxb_canonical::{
     decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
     BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
@@ -183,7 +184,7 @@ impl LiveMarketPriceSampleV1 {
 /// 随市场所有者持久化的完整已提交价格历史。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiveMarketPriceHistoryV1 {
-    instruments: BTreeMap<String, InstrumentPriceHistory>,
+    instruments: BTreeMap<String, Arc<InstrumentPriceHistory>>,
     state_hash: String,
 }
 
@@ -236,7 +237,7 @@ impl LiveMarketPriceHistoryV1 {
             previous = Some(sample);
         }
         let mut instruments = BTreeMap::new();
-        instruments.insert(instrument_id.to_owned(), history);
+        instruments.insert(instrument_id.to_owned(), Arc::new(history));
         let mut value = Self {
             instruments,
             state_hash: String::new(),
@@ -318,7 +319,7 @@ impl LiveMarketPriceHistoryV1 {
         let generation_id = market.clock().generation_id().to_string();
         let mut changed = false;
         for (instrument_id, sample, path_backed) in next_samples {
-            let history = self.instruments.entry(instrument_id.clone()).or_default();
+            let history = Arc::make_mut(self.instruments.entry(instrument_id.clone()).or_default());
             let sample = if path_backed {
                 sample
             } else {
@@ -583,7 +584,10 @@ impl LiveMarketPriceHistoryV1 {
                 }
                 append_sample(&entry.instrument_id, &mut history, sample)?;
             }
-            if instruments.insert(entry.instrument_id, history).is_some() {
+            if instruments
+                .insert(entry.instrument_id, Arc::new(history))
+                .is_some()
+            {
                 return Err(codec_error("price history contains a duplicate instrument"));
             }
         }
@@ -1041,14 +1045,13 @@ pub(crate) fn append_sample_for_test(
     sample: LiveMarketPriceSampleV1,
 ) -> Result<(), ApplicationError> {
     validate_instrument_id(instrument_id)?;
-    append_sample(
-        instrument_id,
+    let history = Arc::make_mut(
         history
             .instruments
             .entry(instrument_id.to_owned())
             .or_default(),
-        sample,
-    )?;
+    );
+    append_sample(instrument_id, history, sample)?;
     Ok(())
 }
 
@@ -1149,14 +1152,13 @@ mod tests {
             LiveMarketPriceHistoryV1::from_ordered_samples("equity:alpha", &[ranged])?;
         let before = history.encode_canonical()?;
         let plain = LiveMarketPriceSampleV1::new(7, 0, price, 50)?;
-        let changed = append_sample(
-            "equity:alpha",
+        let instrument = Arc::make_mut(
             history
                 .instruments
                 .get_mut("equity:alpha")
                 .ok_or("history instrument missing")?,
-            plain,
-        )?;
+        );
+        let changed = append_sample("equity:alpha", instrument, plain)?;
         assert!(!changed);
         assert_eq!(history.encode_canonical()?, before);
         Ok(())
@@ -1190,7 +1192,7 @@ mod tests {
         append_sample(instrument_id, &mut instrument, down)?;
 
         let mut instruments = BTreeMap::new();
-        instruments.insert(instrument_id.to_owned(), instrument);
+        instruments.insert(instrument_id.to_owned(), Arc::new(instrument));
         let mut history = LiveMarketPriceHistoryV1 {
             instruments,
             state_hash: String::new(),
