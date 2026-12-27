@@ -49,6 +49,9 @@ public final class StarsectorIndustryDisruptionEvidenceRegistryV1 {
    * @return 按注册顺序冻结的来源结果；提供者异常或空返回记为不可用来源
    */
   public static List<SourceCandidateV1> resolve(Industry industry) {
+    if (PROVIDERS.isEmpty()) {
+      return Collections.emptyList();
+    }
     List<SourceCandidateV1> result = new ArrayList<SourceCandidateV1>(PROVIDERS.size());
     for (RegistrationV1 registration : PROVIDERS) {
       try {

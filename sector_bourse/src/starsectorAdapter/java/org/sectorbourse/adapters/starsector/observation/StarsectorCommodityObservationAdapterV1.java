@@ -40,7 +40,7 @@ public final class StarsectorCommodityObservationAdapterV1 {
    * @return 不可变商品观察
    */
   public GameCommodityObservation observe(MarketAPI market, CommodityOnMarketAPI commodity) {
-    GameCommodityObservation captured = capture(market, commodity);
+    GameCommodityObservation captured = capture(market, commodity, true);
     List<String> hashes = sourceProjection.projectCommodities(Collections.singletonList(captured));
     if (hashes.size() != 1) {
       throw new IllegalStateException("commodity source projection count differs");
@@ -49,7 +49,8 @@ public final class StarsectorCommodityObservationAdapterV1 {
   }
 
   /** 读取未投影商品观察，供经济快照与其他来源一次批量投影。 */
-  GameCommodityObservation capture(MarketAPI market, CommodityOnMarketAPI commodity) {
+  GameCommodityObservation capture(
+      MarketAPI market, CommodityOnMarketAPI commodity, boolean includeSourceProjectionFields) {
     String rawCommodityId = safe(commodity.getId(), "unknown");
     String commodityId = stableIdentity(rawCommodityId, "unknown", false);
     CommoditySpecAPI spec = commodity.getCommodity();
@@ -63,7 +64,29 @@ public final class StarsectorCommodityObservationAdapterV1 {
         spec == null || spec.getTags() == null
             ? Collections.<String>emptyList()
             : new ArrayList<String>(spec.getTags());
-    CommodityMarketDataAPI marketData = safeCommodityMarketData(commodity);
+    long stockpileUnits = 0L;
+    boolean illegal = false;
+    boolean supplyLegal = false;
+    boolean demandLegal = false;
+    OptionalLong exportMarketSharePpm = OptionalLong.empty();
+    OptionalLong marketValueSharePpm = OptionalLong.empty();
+    OptionalLong maxExportGlobal = OptionalLong.empty();
+    OptionalLong maxExportForFaction = OptionalLong.empty();
+    OptionalLong marketValueRaw = OptionalLong.empty();
+    OptionalLong marketValueOutsideFactionRaw = OptionalLong.empty();
+    if (includeSourceProjectionFields) {
+      CommodityMarketDataAPI marketData = safeCommodityMarketData(commodity);
+      stockpileUnits = roundedLong(commodity.getStockpile());
+      illegal = commodity.isIllegal();
+      supplyLegal = commodity.isSupplyLegal();
+      demandLegal = commodity.isDemandLegal();
+      exportMarketSharePpm = optionalPercentPpm(marketData, market, true);
+      marketValueSharePpm = optionalPercentPpm(marketData, market, false);
+      maxExportGlobal = optionalMaxExport(marketData, market.getFactionId(), true);
+      maxExportForFaction = optionalMaxExport(marketData, market.getFactionId(), false);
+      marketValueRaw = optionalMarketValue(marketData, market.getFactionId(), true);
+      marketValueOutsideFactionRaw = optionalMarketValue(marketData, market.getFactionId(), false);
+    }
     return new GameCommodityObservation(
         commodityId,
         commodityName,
@@ -72,7 +95,7 @@ public final class StarsectorCommodityObservationAdapterV1 {
         commodity.getAvailable(),
         commodity.getMaxSupply(),
         commodity.getMaxDemand(),
-        roundedLong(commodity.getStockpile()),
+        stockpileUnits,
         fixed4(spec == null ? 0.0f : spec.getBasePrice()),
         fixed4(market.getSupplyPrice(rawCommodityId, 1.0d, true)),
         fixed4(market.getDemandPrice(rawCommodityId, 1.0d, true)),
@@ -80,15 +103,15 @@ public final class StarsectorCommodityObservationAdapterV1 {
         commodity.getDemandValue(),
         commodity.getDeficitQuantity(),
         commodity.getExcessQuantity(),
-        commodity.isIllegal(),
-        commodity.isSupplyLegal(),
-        commodity.isDemandLegal(),
-        optionalPercentPpm(marketData, market, true),
-        optionalPercentPpm(marketData, market, false),
-        optionalMaxExport(marketData, market.getFactionId(), true),
-        optionalMaxExport(marketData, market.getFactionId(), false),
-        optionalMarketValue(marketData, market.getFactionId(), true),
-        optionalMarketValue(marketData, market.getFactionId(), false));
+        illegal,
+        supplyLegal,
+        demandLegal,
+        exportMarketSharePpm,
+        marketValueSharePpm,
+        maxExportGlobal,
+        maxExportForFaction,
+        marketValueRaw,
+        marketValueOutsideFactionRaw);
   }
 
   private static CommodityMarketDataAPI safeCommodityMarketData(CommodityOnMarketAPI commodity) {

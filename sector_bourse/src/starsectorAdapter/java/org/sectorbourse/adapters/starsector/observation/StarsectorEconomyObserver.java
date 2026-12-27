@@ -149,7 +149,7 @@ public final class StarsectorEconomyObserver {
     if (raw != null && cache.sector == sector && raw.canProject(mode)) {
       return raw.project(mode, this);
     }
-    raw = readRawCapture(sector, mode != CaptureMode.COMPANY_DAY);
+    raw = readRawCapture(sector, mode != CaptureMode.COMPANY_DAY, mode == CaptureMode.FULL);
     if (cache.active) {
       cache.sector = sector;
       cache.raw = raw;
@@ -157,7 +157,8 @@ public final class StarsectorEconomyObserver {
     return raw.project(mode, this);
   }
 
-  private RawCaptureV1 readRawCapture(SectorAPI sector, boolean includeConditions) {
+  private RawCaptureV1 readRawCapture(
+      SectorAPI sector, boolean includeConditions, boolean includeFullCommoditySourceFields) {
     EconomyAPI economy = sector.getEconomy();
     List<MarketAPI> sourceMarkets =
         economy == null
@@ -246,7 +247,8 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
-              GameCommodityObservation observation = commodityObserver.capture(market, commodity);
+              GameCommodityObservation observation =
+                  commodityObserver.capture(market, commodity, includeFullCommoditySourceFields);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
               rawSourceModIds.add(observation.sourceModId());
@@ -509,10 +511,27 @@ public final class StarsectorEconomyObserver {
       case MARKET_DAY:
         return applyConditionProjection(markets);
       case COMPANY_DAY:
+        if (!hasAnyEvidenceSources(evidenceSources)) {
+          return markets;
+        }
         return applyIndustryEvidenceProjection(markets, evidenceSources);
       default:
         throw new IllegalStateException("unsupported economy capture mode");
     }
+  }
+
+  private static boolean hasAnyEvidenceSources(
+      Map<
+              GameIndustryObservation,
+              List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+          evidenceSources) {
+    for (List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1> sources :
+        evidenceSources.values()) {
+      if (sources != null && !sources.isEmpty()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private List<GameMarketObservation> applyConditionProjection(
