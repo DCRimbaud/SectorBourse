@@ -131,7 +131,7 @@ public final class CompanyRailViewV1 extends UiContainer {
     for (int index = 0; index < MAX_FILTERS; index++) {
       final int slot = index;
       Button button =
-          createControlButton(
+          createFilterButton(
               "",
               FILTER_HEIGHT,
               UiTheme.defaults().colors().mutedText(),
@@ -685,6 +685,19 @@ public final class CompanyRailViewV1 extends UiContainer {
             .alignment(UiTextAlignment.CENTER)
             .wrap(true, 1)
             .ellipsize(false),
+        textArgb,
+        activation);
+  }
+
+  private static Button createFilterButton(
+      String label, int height, int textArgb, Button.Activation activation) {
+    return new Button(
+        UiStyle.of().height(height).padding(3),
+        label,
+        UiTextStyle.singleLine(TITLE_FONT, 14)
+            .alignment(UiTextAlignment.CENTER)
+            .wrap(true, 1)
+            .ellipsize(true),
         textArgb,
         activation);
   }

@@ -16,6 +16,7 @@ import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
@@ -405,6 +406,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     long commodityUs = 0L;
     int companyCount = 0;
     boolean dayBoundary = targetDay > observation.dayId();
+    if (dayBoundary) {
+      StarsectorEconomyObserver.beginDayTransitionCaptureScope();
+    }
     try {
       sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] dayOpenFacts =
           new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0];
@@ -506,6 +510,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     } catch (RuntimeException | LinkageError failure) {
       markFailed("Rust market advancement failed");
       throw failure;
+    } finally {
+      if (dayBoundary) {
+        StarsectorEconomyObserver.endDayTransitionCaptureScope();
+      }
     }
   }
 

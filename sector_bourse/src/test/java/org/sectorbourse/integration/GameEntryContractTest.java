@@ -2932,6 +2932,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalSessionPresenterV1.java");
     String button = methodBody(dialog, "private ButtonAPI addWorkstationButtonAt(");
     String retainedButton =
         read(
@@ -2967,6 +2971,11 @@ class GameEntryContractTest {
     assertTrue(companyList.contains("companyIndustryFilterButtonText(),"));
     assertTrue(companyList.contains("companyStatusFilterButtonText(),"));
     assertFalse(companyList.contains("shortenString(companyFactionFilterButtonText()"));
+    String industryFilterButtonText =
+        methodBody(presenter, "String companyIndustryFilterButtonText()");
+    assertTrue(
+        industryFilterButtonText.contains("return sectorDisplayName(companyIndustryFilterId);"));
+    assertFalse(industryFilterButtonText.contains("\"*\""));
     assertTrue(navigation.contains("new TradingNavigationViewV1.Item("));
     assertTrue(navigationView.contains("new Button("));
     assertTrue(navigationView.contains("WorkstationButtonRowLayoutV1.fit("));

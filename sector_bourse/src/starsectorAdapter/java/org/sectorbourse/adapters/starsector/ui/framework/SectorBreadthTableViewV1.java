@@ -14,7 +14,8 @@ import java.util.Objects;
 
 /** 顶部行业涨跌行情表。 */
 public final class SectorBreadthTableViewV1 extends UiContainer {
-  private static final int LINE_HEIGHT = 11;
+  // 默认 15px 位图字体的 FNT 行盒为 17px；行高不足会裁掉字形上下边缘。
+  private static final int LINE_HEIGHT = UiTheme.defaults().typography().tableLineHeight();
   private static final int MAX_ROWS = 3;
   private static final int ROW_GAP = 2;
   private static final int CELL_GAP = 1;
@@ -238,9 +239,10 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
     try {
       int border = context.theme().colors().border();
       float x = bounds().x();
-      float columnWidth = bounds().width() / columnCount;
+      float columnWidth =
+          (bounds().width() - CELL_GAP * Math.max(0, columnCount - 1)) / columnCount;
       for (int column = 1; column < columnCount; column++) {
-        x += columnWidth;
+        x += columnWidth + CELL_GAP;
         context.fill(
             UiRect.of(
                 Math.round(x) - CELL_GAP,
@@ -251,12 +253,15 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
             0.32f);
       }
       float y = bounds().y();
-      float rowHeight = bounds().height() / rowCount;
+      float rowHeight = (bounds().height() - ROW_GAP * Math.max(0, rowCount - 1)) / rowCount;
       for (int row = 1; row < rowCount; row++) {
-        y += rowHeight;
+        y += rowHeight + ROW_GAP;
         context.fill(
             UiRect.of(
-                bounds().x() + 3f, Math.round(y) - 1f, Math.max(1f, bounds().width() - 6f), 1f),
+                bounds().x() + 3f,
+                Math.round(y - ROW_GAP * 0.5f),
+                Math.max(1f, bounds().width() - 6f),
+                1f),
             border,
             0.24f);
       }

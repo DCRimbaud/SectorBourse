@@ -414,12 +414,14 @@ class UiComponentKitTest {
       SectorBreadthTableViewV1 view = new SectorBreadthTableViewV1(entries);
       UiRoot root = new UiRoot(view);
 
-      root.layout(UiRect.viewport(420f, 36f), context);
+      root.layout(UiRect.viewport(420f, 40f), context);
       root.paint(context);
 
       assertEquals(2, view.rowCount());
       assertEquals(4, view.columnCount());
       assertEquals(14, view.children().size());
+      int expectedLineHeight = UiTheme.defaults().typography().tableLineHeight();
+      assertTrue(expectedLineHeight >= 17);
       assertEquals(colors.positive(), ((Text) view.children().get(1)).colorArgb());
       assertEquals(colors.negative(), ((Text) view.children().get(3)).colorArgb());
       assertEquals(colors.mutedText(), ((Text) view.children().get(13)).colorArgb());
@@ -428,6 +430,8 @@ class UiComponentKitTest {
         Text value = (Text) view.children().get(index * 2 + 1);
         assertInside(view.bounds(), name.bounds());
         assertInside(view.bounds(), value.bounds());
+        assertEquals((float) expectedLineHeight, name.bounds().height(), 0.001f);
+        assertEquals((float) expectedLineHeight, value.bounds().height(), 0.001f);
         assertTrue(name.bounds().right() <= value.bounds().x());
         assertEquals(entries.get(index).name(), name.text());
         assertEquals(entries.get(index).value(), value.text());

@@ -69,6 +69,27 @@ class RuntimeDayEndProjectionContractTest {
     assertTrue(moneyMarket.contains("getPublishedTick()"));
   }
 
+  @Test
+  void dayTransitionReusesOneHostEconomyCaptureWithoutLeakingConditionsIntoCompanyDay()
+      throws Exception {
+    String authority =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "RustTradingAuthorityV1.java");
+    String observer =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorEconomyObserver.java");
+
+    assertTrue(authority.contains("StarsectorEconomyObserver.beginDayTransitionCaptureScope()"));
+    assertTrue(authority.contains("StarsectorEconomyObserver.endDayTransitionCaptureScope()"));
+    assertTrue(observer.contains("raw.canProject(mode)"));
+    assertTrue(observer.contains("market.withoutConditions()"));
+    assertTrue(observer.contains("EconomySourceModIdsV1.of(rawSourceModIds)"));
+    assertTrue(observer.contains("EconomySourceModIdsV1.of(rawSourceModIdsWithoutConditions)"));
+    assertFalse(observer.contains("EconomySourceModIdsV1.of(economicSourceModIds)"));
+  }
+
   private static String read(String relativePath) throws Exception {
     return new String(Files.readAllBytes(Paths.get(relativePath)), StandardCharsets.UTF_8);
   }

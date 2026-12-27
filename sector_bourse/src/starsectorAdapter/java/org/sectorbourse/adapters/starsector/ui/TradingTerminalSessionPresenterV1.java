@@ -1112,8 +1112,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String companyIndustryFilterButtonText() {
-    return productLabel("sxb.ui.market.filter.industry", "IND", "行业")
-        + (companyIndustryFilterId == null ? "" : "*");
+    if (companyIndustryFilterId == null) {
+      return productLabel("sxb.ui.market.filter.industry", "IND", "行业");
+    }
+    return sectorDisplayName(companyIndustryFilterId);
   }
 
   String companyStatusFilterButtonText() {

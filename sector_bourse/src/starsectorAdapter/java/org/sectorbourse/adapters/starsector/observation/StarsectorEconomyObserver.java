@@ -45,6 +45,8 @@ import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
  */
 public final class StarsectorEconomyObserver {
   private static final Logger LOG = Global.getLogger(StarsectorEconomyObserver.class);
+  private static final ThreadLocal<TransitionCaptureCacheV1> TRANSITION_CAPTURE =
+      ThreadLocal.withInitial(TransitionCaptureCacheV1::new);
   private final StarsectorEconomyClassifierAdapter classifierAdapter =
       StarsectorEconomyClassifierAdapter.INSTANCE;
   private final StarsectorMarketConditionObserver conditionObserver =
@@ -129,9 +131,33 @@ public final class StarsectorEconomyObserver {
     return capture(sector, CaptureMode.COMPANY_DAY);
   }
 
+  /** 开始一次日切观察作用域，使同一天的日开与公司日观察共享一次宿主经济读取。 */
+  public static void beginDayTransitionCaptureScope() {
+    TRANSITION_CAPTURE.get().begin();
+  }
+
+  /** 结束日切观察作用域并立即释放缓存的宿主观察值。 */
+  public static void endDayTransitionCaptureScope() {
+    TRANSITION_CAPTURE.get().clear();
+  }
+
   private CaptureV1 capture(SectorAPI sector, CaptureMode mode) {
     Objects.requireNonNull(sector, "sector");
     Objects.requireNonNull(mode, "mode");
+    TransitionCaptureCacheV1 cache = TRANSITION_CAPTURE.get();
+    RawCaptureV1 raw = cache.raw;
+    if (raw != null && cache.sector == sector && raw.canProject(mode)) {
+      return raw.project(mode, this);
+    }
+    raw = readRawCapture(sector, mode != CaptureMode.COMPANY_DAY);
+    if (cache.active) {
+      cache.sector = sector;
+      cache.raw = raw;
+    }
+    return raw.project(mode, this);
+  }
+
+  private RawCaptureV1 readRawCapture(SectorAPI sector, boolean includeConditions) {
     EconomyAPI economy = sector.getEconomy();
     List<MarketAPI> sourceMarkets =
         economy == null
@@ -140,7 +166,8 @@ public final class StarsectorEconomyObserver {
     Set<String> factionIds = new HashSet<String>();
     Set<String> industryIds = new TreeSet<String>();
     Set<String> commodityIds = new TreeSet<String>();
-    Set<String> sourceModIds = new TreeSet<String>();
+    Set<String> rawSourceModIds = new HashSet<String>();
+    Set<String> rawSourceModIdsWithoutConditions = new HashSet<String>();
     List<GameMarketObservation> visibleMarkets = new ArrayList<GameMarketObservation>();
     Map<
             GameIndustryObservation,
@@ -172,7 +199,6 @@ public final class StarsectorEconomyObserver {
 
         String factionId = safe(market.getFactionId(), "unknown");
         factionIds.add(factionId);
-        List<String> economicSourceModIds = new ArrayList<String>();
         FactionAPI faction = market.getFaction();
         String factionName =
             faction == null ? factionId : safe(faction.getDisplayName(), factionId);
@@ -189,7 +215,8 @@ public final class StarsectorEconomyObserver {
               observedIndustries.add(observation);
               industryEvidenceSources.put(observation, captured.evidenceSources());
               industryIds.add(observation.id());
-              economicSourceModIds.add(observation.sourceModId());
+              rawSourceModIds.add(observation.sourceModId());
+              rawSourceModIdsWithoutConditions.add(observation.sourceModId());
               industryInstanceCount++;
             } catch (RuntimeException | LinkageError failure) {
               failedIndustryCount++;
@@ -222,7 +249,8 @@ public final class StarsectorEconomyObserver {
               GameCommodityObservation observation = commodityObserver.capture(market, commodity);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
-              economicSourceModIds.add(observation.sourceModId());
+              rawSourceModIds.add(observation.sourceModId());
+              rawSourceModIdsWithoutConditions.add(observation.sourceModId());
             } catch (RuntimeException | LinkageError failure) {
               failedCommodityCount++;
               LOG.warn(
@@ -236,11 +264,11 @@ public final class StarsectorEconomyObserver {
             Comparator.comparing(GameCommodityObservation::displayName)
                 .thenComparing(GameCommodityObservation::id));
         List<GameMarketConditionObservation> observedConditions =
-            mode == CaptureMode.COMPANY_DAY
+            !includeConditions
                 ? Collections.<GameMarketConditionObservation>emptyList()
                 : conditionObserver.capture(market);
         for (GameMarketConditionObservation condition : observedConditions) {
-          economicSourceModIds.add(condition.sourceModId());
+          rawSourceModIds.add(condition.sourceModId());
         }
         visibleMarkets.add(
             new GameMarketObservation(
@@ -263,7 +291,6 @@ public final class StarsectorEconomyObserver {
                 observedIndustries,
                 observedCommodities,
                 observedConditions));
-        sourceModIds.addAll(EconomySourceModIdsV1.of(economicSourceModIds).values());
       } catch (RuntimeException | LinkageError failure) {
         failedMarketCount++;
         LOG.warn(
@@ -285,7 +312,6 @@ public final class StarsectorEconomyObserver {
         Comparator.comparingInt(GameMarketObservation::size)
             .reversed()
             .thenComparing(GameMarketObservation::name));
-    visibleMarkets = projectCapturedMarkets(visibleMarkets, industryEvidenceSources, mode);
     GameRuntimeIdentity identity =
         new GameRuntimeIdentity(
             safe(Global.getSettings().getGameVersion(), "unknown"),
@@ -295,7 +321,14 @@ public final class StarsectorEconomyObserver {
             safe(sector.getSeedString(), "unknown"),
             safe(sector.getDifficulty(), "unknown"),
             sector.isIronMode());
-    return new CaptureV1(
+    List<String> sourceModIds =
+        new ArrayList<String>(EconomySourceModIdsV1.of(rawSourceModIds).values());
+    List<String> sourceModIdsWithoutConditions =
+        includeConditions
+            ? new ArrayList<String>(
+                EconomySourceModIdsV1.of(rawSourceModIdsWithoutConditions).values())
+            : sourceModIds;
+    return new RawCaptureV1(
         identity,
         factionIds.size(),
         visibleMarkets.size(),
@@ -304,12 +337,15 @@ public final class StarsectorEconomyObserver {
         failedMarketCount,
         failedIndustryCount,
         failedCommodityCount,
-        new ArrayList<String>(sourceModIds),
+        sourceModIds,
+        sourceModIdsWithoutConditions,
         industryInstanceCount,
         industryIds.size(),
         commodityIds.size(),
         new ArrayList<String>(industryIds),
-        visibleMarkets);
+        visibleMarkets,
+        industryEvidenceSources,
+        includeConditions);
   }
 
   private static String formatDate(CampaignClockAPI clock) {
@@ -630,6 +666,146 @@ public final class StarsectorEconomyObserver {
   }
 
   /** 一次不可变宿主经济观察；只携带原始市场与完整性计数，不包含分类或业务决策。 */
+  private static final class TransitionCaptureCacheV1 {
+    private boolean active;
+    private SectorAPI sector;
+    private RawCaptureV1 raw;
+
+    private void begin() {
+      active = true;
+      sector = null;
+      raw = null;
+    }
+
+    private void clear() {
+      active = false;
+      sector = null;
+      raw = null;
+    }
+  }
+
+  private static final class RawCaptureV1 {
+    private final GameRuntimeIdentity identity;
+    private final int factionCount;
+    private final int visibleMarketCount;
+    private final int hiddenMarketCount;
+    private final int conditionOnlyMarketCount;
+    private final int failedMarketCount;
+    private final int failedIndustryCount;
+    private final int failedCommodityCount;
+    private final List<String> sourceModIds;
+    private final List<String> sourceModIdsWithoutConditions;
+    private final int industryInstanceCount;
+    private final int uniqueIndustryCount;
+    private final int economicCommodityCount;
+    private final List<String> industryIds;
+    private final List<GameMarketObservation> markets;
+    private final Map<
+            GameIndustryObservation,
+            List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+        industryEvidenceSources;
+    private final boolean conditionsCaptured;
+
+    private RawCaptureV1(
+        GameRuntimeIdentity identity,
+        int factionCount,
+        int visibleMarketCount,
+        int hiddenMarketCount,
+        int conditionOnlyMarketCount,
+        int failedMarketCount,
+        int failedIndustryCount,
+        int failedCommodityCount,
+        List<String> sourceModIds,
+        List<String> sourceModIdsWithoutConditions,
+        int industryInstanceCount,
+        int uniqueIndustryCount,
+        int economicCommodityCount,
+        List<String> industryIds,
+        List<GameMarketObservation> markets,
+        Map<
+                GameIndustryObservation,
+                List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+            industryEvidenceSources,
+        boolean conditionsCaptured) {
+      this.identity = Objects.requireNonNull(identity, "identity");
+      this.factionCount = factionCount;
+      this.visibleMarketCount = visibleMarketCount;
+      this.hiddenMarketCount = hiddenMarketCount;
+      this.conditionOnlyMarketCount = conditionOnlyMarketCount;
+      this.failedMarketCount = failedMarketCount;
+      this.failedIndustryCount = failedIndustryCount;
+      this.failedCommodityCount = failedCommodityCount;
+      this.sourceModIds =
+          Collections.unmodifiableList(
+              new ArrayList<String>(Objects.requireNonNull(sourceModIds, "sourceModIds")));
+      this.sourceModIdsWithoutConditions =
+          Collections.unmodifiableList(
+              new ArrayList<String>(
+                  Objects.requireNonNull(
+                      sourceModIdsWithoutConditions, "sourceModIdsWithoutConditions")));
+      this.industryInstanceCount = industryInstanceCount;
+      this.uniqueIndustryCount = uniqueIndustryCount;
+      this.economicCommodityCount = economicCommodityCount;
+      this.industryIds =
+          Collections.unmodifiableList(
+              new ArrayList<String>(Objects.requireNonNull(industryIds, "industryIds")));
+      this.markets =
+          Collections.unmodifiableList(
+              new ArrayList<GameMarketObservation>(Objects.requireNonNull(markets, "markets")));
+      this.industryEvidenceSources =
+          Objects.requireNonNull(industryEvidenceSources, "industryEvidenceSources");
+      this.conditionsCaptured = conditionsCaptured;
+    }
+
+    private boolean canProject(CaptureMode mode) {
+      return mode == CaptureMode.COMPANY_DAY || conditionsCaptured;
+    }
+
+    private CaptureV1 project(CaptureMode mode, StarsectorEconomyObserver observer) {
+      List<GameMarketObservation> sourceMarkets =
+          mode == CaptureMode.COMPANY_DAY ? withoutConditions(markets) : markets;
+      List<GameMarketObservation> projected =
+          observer.projectCapturedMarkets(sourceMarkets, industryEvidenceSources, mode);
+      List<String> projectedSourceModIds =
+          mode == CaptureMode.COMPANY_DAY ? sourceModIdsWithoutConditions : sourceModIds;
+      return new CaptureV1(
+          identity,
+          factionCount,
+          visibleMarketCount,
+          hiddenMarketCount,
+          conditionOnlyMarketCount,
+          failedMarketCount,
+          failedIndustryCount,
+          failedCommodityCount,
+          projectedSourceModIds,
+          industryInstanceCount,
+          uniqueIndustryCount,
+          economicCommodityCount,
+          industryIds,
+          projected);
+    }
+
+    private static List<GameMarketObservation> withoutConditions(
+        List<GameMarketObservation> sourceMarkets) {
+      boolean hasConditions = false;
+      for (GameMarketObservation market : sourceMarkets) {
+        if (!market.conditions().isEmpty()) {
+          hasConditions = true;
+          break;
+        }
+      }
+      if (!hasConditions) {
+        return sourceMarkets;
+      }
+      List<GameMarketObservation> result =
+          new ArrayList<GameMarketObservation>(sourceMarkets.size());
+      for (GameMarketObservation market : sourceMarkets) {
+        result.add(market.withoutConditions());
+      }
+      return Collections.unmodifiableList(result);
+    }
+  }
+
   static final class CaptureV1 {
     private final GameRuntimeIdentity identity;
     private final int factionCount;
