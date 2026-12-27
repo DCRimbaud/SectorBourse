@@ -7,7 +7,7 @@ Export all committed observation files into a deterministic labeled CSV:
 
 ```powershell
 python tools/training/export_market_dataset.py `
-  --input C:\YXXH\Starsector\saves\common\sector_bourse\datasets\market-dataset-v1 `
+  --input <Starsector 目录>\saves\common\sector_bourse\datasets\market-dataset-v1 `
   --output build\training\market-labeled.csv
 ```
 
@@ -43,7 +43,7 @@ Export the developer-mode company disruption observations:
 
 ```powershell
 python tools/training/export_company_disruption_dataset.py `
-  --input C:\YXXH\Starsector\saves\common\sector_bourse\datasets\company-disruption-observation-v1 `
+  --input <Starsector 目录>\saves\common\sector_bourse\datasets\company-disruption-observation-v1 `
   --output build\training\company-disruption.csv
 ```
 

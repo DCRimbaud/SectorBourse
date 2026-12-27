@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$StarsectorDir = 'C:\YXXH\Starsector',
+    [string]$StarsectorDir = '',
     [string]$OutputPath = '',
     [switch]$VerifyOnly,
     [switch]$AllowUnclassified
@@ -8,6 +8,13 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($StarsectorDir)) {
+    $StarsectorDir = [Environment]::GetEnvironmentVariable('STARSECTOR_DIR')
+}
+if ([string]::IsNullOrWhiteSpace($StarsectorDir)) {
+    throw 'Pass -StarsectorDir or set STARSECTOR_DIR to the Starsector installation directory.'
+}
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {

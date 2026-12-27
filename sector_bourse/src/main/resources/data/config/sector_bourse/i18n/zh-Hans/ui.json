@@ -961,7 +961,7 @@
       "maxLength": 16
     },
     "sxb.ui.ticket.auto_batch_summary": {
-      "text": "逐日执行，每日使用不超过 10% 流动性，余额自动跨日。",
+      "text": "逐日执行，每日使用不超过 10%% 流动性，余额自动跨日。",
       "maxLength": 128
     },
     "sxb.ui.ticket.cash_before_submit": {

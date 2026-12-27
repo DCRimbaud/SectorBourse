@@ -1,0 +1,115 @@
+# 系统架构与边界
+
+## 1. 总体分层
+
+Sector Bourse 采用“Rust 单权威 + Java 薄宿主适配 + 共享 UI 框架”的结构：
+
+```mermaid
+flowchart TB
+    subgraph Game[Starsector 运行时]
+        API[Campaign / Economy / UI API]
+        Dialog[交易终端对话框]
+    end
+    subgraph Adapter[Java 17 适配层]
+        Obs[经济观察器<br/>冻结不可变宿主观察]
+        Bridge[Typed JNI / FlatBuffers 传输]
+        UI[Retained UI 树与 Java2D/GL 绘制]
+        Save[Campaign 保存/读取钩子]
+    end
+    subgraph Core[Rust 权威核心]
+        App[sxb-application<br/>用例与事务协调]
+        Domain[sxb-market / corporate / orders / risk / short / ledger ...]
+        Protocol[sxb-protocol / sxb-abi<br/>生成协议与宿主操作]
+        Snapshot[sxb-snapshot-vnext / legacy-import]
+    end
+    API --> Obs --> Bridge --> App
+    Dialog --> UI
+    UI --> Bridge
+    App --> Domain
+    App --> Snapshot
+    Save --> Bridge
+    Bridge --> Protocol
+```
+
+### Rust crate 职责
+
+| Crate | 职责 |
+|---|---|
+| `sxb-types` / `sxb-math` | 价格、数量、比率、资金、定点与整数数学基础类型 |
+| `sxb-canonical` | 规范编码、稳定排序、哈希与版本化二进制快照封装 |
+| `sxb-ledger` | 复式账本、账户投影、交易不可变与幂等业务键 |
+| `sxb-orders` / `sxb-positions` | 订单状态机、成交、持仓批次、预占与恢复 |
+| `sxb-risk` / `sxb-short` | 保证金风险、强平计划、做空借券池、借券费与 BUY_IN |
+| `sxb-market` | 市场时钟、价格路径、报价、流动性、冲击与交易日推进 |
+| `sxb-corporate` | 公司目录、生命周期状态机、公司行动、估值与财务证据 |
+| `sxb-application` | 用例编排、经济观察、公司日装配、日终、参与者与风险协调 |
+| `sxb-abi` | 宿主可调用的有状态 handle 与生成 typed 操作分派 |
+| `sxb-protocol` | FlatBuffers schema 与生成绑定；协议生成/校验入口 |
+| `sxb-snapshot-vnext` | 生产单键快照 envelope、规范哈希、分块存储工具与崩溃恢复契约 |
+| `sxb-legacy-snapshot-import` / `sxb-legacy-import` | 隔离的旧数据预检、解析、映射与迁移回归；不进入隐式读档降级链 |
+| `sxb-sim` / fuzz | 千日/多代仿真、编解码器与不变量回归工具 |
+
+### Java 侧职责
+
+- `src/main/java/.../contracts`：公共合同与生成 DTO 适配，不持有业务权威。
+- `src/starsectorAdapter/java/.../observation`：从游戏 API 读取不可变观察，按顺序提交给 Rust。
+- `src/starsectorAdapter/java/.../nativebridge`：typed 调用、句柄生命周期、结果映射与失败闭环。
+- `src/starsectorAdapter/java/.../ui`：会话状态机、presenter/layout、retained 控件树与输入分发。
+- `src/starsectorAdapter/java/.../ability`：快捷栏技能，打开交易终端。
+- `src/starsectorAdapter/java/.../persistence`：Campaign 保存/读档钩子与单键快照存储。
+
+## 2. 一次日切的端到端流程
+
+1. **捕获宿主观察**：`StarsectorEconomyObserver` 在游戏主线程扫描可见市场的行业、商品、条件、收入、维护与稳定度；经济观察层只冻结原始事实，不做业务分类。
+2. **条件与分类**：Rust ABI138 的来源投影/分类入口计算条件来源哈希、行业分类与聚合同键。
+3. **公司日投影**：Rust 将观察、已有公司状态、公司目录、投影政策与停产证据装配为可提交的公司日批次。
+4. **日开/日终计划**：市场按当前游戏日关闭上一天、计算基本面与公开信号、参与者计划、流动性池，再开启下一市场日。
+5. **原子提交**：ABI117 `ADVANCE_MARKET_SESSION` 在一个 Rust handle 事务中推进市场、公司、账户、基金/分红侧域与回执；任何失败不发布候选状态。
+6. **只读投影**：UI、图表、订单票据、账户页与诊断页从同一已提交快照读取，Java 不重算业务结果。
+
+### 宿主 API 查证原则
+
+涉及游戏接口的改动必须先核对本机 `starfarer.api.jar`、实际字节码、调用链、线程与生命周期；静态无法证明的运行时现象必须落到可丢弃存档实机验证，不凭记忆猜签名或伪造降级行为。
+
+## 3. 事务与失败语义
+
+- **Preview**：只验证并返回原因，不写入预占或账本。
+- **Submit**：在同一 generation/day/tick 栅栏上检查预览依据后提交；订单、预占、成交、持仓、现金与风险同事务变化。
+- **幂等**：命令带客户端幂等键；Rust 以业务键拒绝重复应用，恢复/重放返回已有结果。
+- **领域拒绝**：如现金不足、保证金不足、停牌/退市、价格条件不满足，只拒绝该请求，不关闭 authority。
+- **致命故障**：协议/传输/句柄/恢复/事务原子性失败使 authority 进入不可用或恢复只读状态，UI 保留最后可读视图并禁止写入。
+- **无半提交**：事务先构造候选，校验通过后替换 committed owner；失败丢弃候选。
+
+## 4. 线程与生命周期
+
+- 游戏观察、UI 输入/绘制、保存/读档全部限定在 Campaign 主线程，跨线程不持有 `MarketAPI`/`SectorAPI` 等活对象。
+- JNI handle 由 Java 会话持有，明确 open/close；关闭或恢复失败后不可继续使用旧句柄。
+- 宿主观察到 Rust 的对象必须是不可变快照；Rust 返回的 DTO 不反向引用游戏对象。
+- 所有 UI 与原生调用都在主线程；后台批处理/训练导出只读写独立文件，不修改权威状态。
+
+## 5. 共享 Retained UI 与渲染一致性
+
+交易终端由共享的 retained UI 树驱动，而不是在每次输入后重建一套临时绘制逻辑：
+
+- `UiRoot` 保存当前场景的根节点、焦点、捕获指针与子树；`UiNode`/内容对象负责布局、绘制、命中和状态绑定；
+- 布局阶段根据视口和文本度量生成稳定矩形与命中区域，绘制阶段只消费同一份布局结果；预览与 Starsector 实机绘图共享布局和内容模型；
+- 界面状态变化先更新 view model 和已提交观察，再按无效化边界重绘受影响区域；不会在绘制回调里重新计算价格、保证金、分红或公司财务；
+- 输入分发使用同一套按钮/列表/滑杆/表格命中树，避免实机命中区与视觉区域分离；
+- `uiViewportEvidence` 在 `1366×768`、`1920×1080`、`2560×1440` 上布局同一生产场景并导出结构、文本与命中证据；真实 OpenGL、DPI、字体文件和输入法仍属于真实游戏验收项。
+
+## 6. 性能与长期运行约束
+
+- 视图层可以有分页/渲染上限（避免一帧绘制无限行），但业务状态、订单账本、公司历史、时间序列和保存域不设会随游玩时间必然溢出的硬上限。
+- 大块历史使用共享存储/按需编码：例如公司历史分块共享、市场回执结果快照使用 `Arc` 共享，读档与快照只按需构造完整二进制。
+- 热路径避免重复投影、重复扫描与重复哈希；运行中候选校验复用已提交回执合法性，完整校验保留给读档/恢复边界。
+- 任何性能优化都不能破坏确定性、幂等或失败恢复语义；修改性能路径必须运行对应快照/重放回归。
+
+## 7. 相关源码
+
+- [Starsector 适配器目录](../../src/starsectorAdapter/java/org/sectorbourse/adapters/starsector)
+- [共享 UI 框架](../../src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework)
+- [Rust application](../../rust/crates/sxb-application/src)
+- [Rust ABI](../../rust/crates/sxb-abi/src)
+- [快照 vNext](../../rust/crates/sxb-snapshot-vnext/src)
+- [协议 schema](../../protocol/sxb_protocol.fbs)
+- [协议生成脚本](../../protocol/generate.ps1)

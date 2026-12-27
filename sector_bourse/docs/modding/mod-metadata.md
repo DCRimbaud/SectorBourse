@@ -35,7 +35,7 @@ Starsector 的 `ModManager` 只读取每个 Mod 目录下的单个静态 `mod_in
 
 ```powershell
 .\gradlew.bat packageModReleases `
-  -PstarsectorApiJar=C:\YXXH\Starsector\starsector-core\starfarer.api.jar
+  -PstarsectorApiJar=<Starsector 目录>\starsector-core\starfarer.api.jar
 ```
 
 提供 `-PstarsectorApiJar`（或 `STARSECTOR_API_JAR`）时，普通 `build` 会自动依赖 `packageModReleases`，默认产出全部已发现语言的 Zip；不提供 API 时，离线 `build` 保持可用且不会打包语言发布包。显式调用任意 `assembleMod<Locale>` 或 `packageMod<Locale>` 但缺少 API 时，任务会在 `doFirst` 以明确错误失败，不会静默跳过并留下没有归档的 `BUILD SUCCESSFUL`。
