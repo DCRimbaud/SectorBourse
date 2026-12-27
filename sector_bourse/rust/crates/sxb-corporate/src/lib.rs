@@ -472,6 +472,17 @@ impl CompanyMarketObservationV1 {
             && self.active_economy
     }
 
+    /// 判断观察是否可用于默认公司生命周期聚合；玩家与 NPC 的可见活跃市场同权。
+    #[must_use]
+    pub fn eligible_for_default_company_aggregation(&self) -> bool {
+        matches!(
+            self.ownership,
+            CompanyMarketOwnership::Npc | CompanyMarketOwnership::Player
+        ) && self.visibility == CompanyMarketVisibility::Visible
+            && self.readable
+            && self.active_economy
+    }
+
     /// 返回市场身份。
     #[must_use]
     pub fn market_id(&self) -> &str {
@@ -3080,6 +3091,26 @@ mod tests {
             observation.eligible_for_default_npc_aggregation(),
             value("ObservationEligible")? == "true"
         );
+        assert!(observation.eligible_for_default_company_aggregation());
+        let player_observation = CompanyMarketObservationV1::new(
+            "market-player".to_owned(),
+            "sxb-market-player".to_owned(),
+            "b".repeat(64),
+            Some("player".to_owned()),
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            "mining".to_owned(),
+            true,
+            RatePpm::from_unit_interval(1_000_000)?,
+            1_000,
+            2_000,
+            true,
+            true,
+            1,
+            false,
+        )?;
+        assert!(!player_observation.eligible_for_default_npc_aggregation());
+        assert!(player_observation.eligible_for_default_company_aggregation());
         Ok(())
     }
 

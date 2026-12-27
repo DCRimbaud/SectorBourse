@@ -284,7 +284,7 @@ fn advance_live_market_session_from_source(
     company_day_observations: Vec<LiveCompanyDayObservationV1>,
     mut open_source: DayOpenInputSourceV1,
 ) -> Result<LiveMarketAdvanceOutcomeV1, LiveRuntimeError> {
-    market.validate()?;
+    market.validate_for_advance()?;
     runtime.validate_state_with_market(market.view())?;
     validate_request_hash(&request_hash)?;
     if request_id.is_empty() {
@@ -589,7 +589,7 @@ fn advance_live_market_session_from_source(
         result_snapshot.clone(),
     )?;
     market_candidate.insert_receipt(receipt)?;
-    market_candidate.validate()?;
+    market_candidate.validate_for_advance()?;
     Ok(LiveMarketAdvanceOutcomeV1 {
         runtime: runtime_candidate,
         market: market_candidate,

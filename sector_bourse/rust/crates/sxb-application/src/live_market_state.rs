@@ -7,6 +7,7 @@ use crate::{LiveRuntimeError, LiveRuntimeErrorCode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use sxb_canonical::CanonicalWriter;
 use sxb_market::{
     preview_fill_on_path, FillImpactTransitionPolicyV1, FillStagedCommitMarketStateV1,
@@ -45,7 +46,7 @@ pub struct LiveMarketAdvanceReceiptV1 {
     to_day_id: u64,
     to_local_tick: u32,
     to_ledger_tick: u64,
-    result_snapshot: Vec<u8>,
+    result_snapshot: Arc<Vec<u8>>,
     result_hash: String,
 }
 
@@ -79,7 +80,7 @@ impl LiveMarketAdvanceReceiptV1 {
             to_day_id,
             to_local_tick,
             to_ledger_tick,
-            result_snapshot,
+            result_snapshot: Arc::new(result_snapshot),
             result_hash,
         };
         value.validate()?;
@@ -117,7 +118,7 @@ impl LiveMarketAdvanceReceiptV1 {
     /// 返回已提交结果二进制快照。
     #[must_use]
     pub fn result_snapshot(&self) -> &[u8] {
-        &self.result_snapshot
+        self.result_snapshot.as_slice()
     }
 
     /// 返回结果载荷哈希。
@@ -132,7 +133,7 @@ impl LiveMarketAdvanceReceiptV1 {
             || !is_lower_hex_64(&self.result_hash)
             || self.result_snapshot.len() < 44
             || !self.result_snapshot.starts_with(b"SXBS")
-            || self.result_hash != sha256_hex(&self.result_snapshot)
+            || self.result_hash != sha256_hex(self.result_snapshot.as_slice())
             || (self.to_day_id, self.to_local_tick, self.to_ledger_tick)
                 < (
                     self.from_day_id,
@@ -936,6 +937,39 @@ impl LiveMarketStateV1 {
             .map_err(|error| failure(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
         for receipt in self.receipts.values() {
             receipt.validate()?;
+        }
+        validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
+        apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;
+        Ok(())
+    }
+
+    /// 复核运行中由已提交 owner 派生的候选状态。
+    ///
+    /// 历史回执在提交或恢复时已完成二进制载荷哈希校验；热路径只检查引用键与链关系，
+    /// 避免每个游戏日重复对所有历史回执做全量 SHA-256。读档和外部恢复仍走 `validate`。
+    pub(crate) fn validate_for_advance(&self) -> Result<(), LiveRuntimeError> {
+        let version = if self.price_path.is_some() {
+            MARKET_STATE_HASH_VERSION
+        } else {
+            LEGACY_MARKET_STATE_HASH_VERSION_V2
+        };
+        if self.compute_state_hash(version)? != self.state_hash {
+            return Err(failure(
+                LiveRuntimeErrorCode::SnapshotMismatch,
+                "live market committed hash does not re-derive",
+            ));
+        }
+        self.validate_price_path()?;
+        self.price_history
+            .validate_against_market(self.view())
+            .map_err(|error| failure(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
+        for (request_id, receipt) in &self.receipts {
+            if request_id != receipt.request_id() {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipt key differs from requestId",
+                ));
+            }
         }
         validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
         apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;

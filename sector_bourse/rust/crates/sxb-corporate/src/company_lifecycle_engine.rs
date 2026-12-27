@@ -1566,8 +1566,10 @@ impl CompanyLifecycleEngineV1 {
                     .entry(company_id.clone())
                     .or_default()
                     .push(observation.clone());
-            } else if observation.ownership() == CompanyMarketOwnership::Npc
-                && observation.visibility() == CompanyMarketVisibility::Visible
+            } else if matches!(
+                observation.ownership(),
+                CompanyMarketOwnership::Npc | CompanyMarketOwnership::Player
+            ) && observation.visibility() == CompanyMarketVisibility::Visible
             {
                 new_observations.push(observation.clone());
             }
@@ -2229,10 +2231,7 @@ impl CompanyLifecycleEngineV1 {
         };
         let has_eligible_public = merged
             .iter()
-            .any(CompanyMarketObservationV1::eligible_for_default_npc_aggregation);
-        let has_player_owned = present
-            .iter()
-            .any(|value| value.ownership() == CompanyMarketOwnership::Player);
+            .any(CompanyMarketObservationV1::eligible_for_default_company_aggregation);
         let has_non_public = present
             .iter()
             .any(|value| value.visibility() != CompanyMarketVisibility::Visible);
@@ -2350,7 +2349,6 @@ impl CompanyLifecycleEngineV1 {
             complete_present_scans,
             has_unclassified,
             has_non_public,
-            has_player_owned,
             !missing.is_empty(),
             policy,
         );
@@ -2485,7 +2483,6 @@ impl CompanyLifecycleEngineV1 {
             0,
             false,
             false,
-            false,
             true,
             policy,
         );
@@ -2561,9 +2558,6 @@ impl CompanyLifecycleEngineV1 {
             observations
                 .iter()
                 .any(|value| value.visibility() != CompanyMarketVisibility::Visible),
-            observations
-                .iter()
-                .any(|value| value.ownership() == CompanyMarketOwnership::Player),
             false,
             policy,
         );
@@ -2709,7 +2703,7 @@ fn aggregate(observations: &[CompanyMarketObservationV1]) -> Result<Aggregate, C
     let mut assets = 0u64;
     let mut coverage: Option<RatePpm> = None;
     for observation in observations {
-        if !observation.eligible_for_default_npc_aggregation() {
+        if !observation.eligible_for_default_company_aggregation() {
             continue;
         }
         flow = flow
@@ -2857,14 +2851,10 @@ fn lifecycle_blockers(
     consecutive_complete_present_scans: u32,
     has_unclassified: bool,
     has_non_public: bool,
-    has_player_owned: bool,
     has_missing_markets: bool,
     policy: &CompanyLifecyclePolicyV1,
 ) -> BTreeSet<CompanyLifecycleBlockerV1> {
     let mut blockers = BTreeSet::new();
-    if has_player_owned {
-        blockers.insert(CompanyLifecycleBlockerV1::PlayerOwnedMarket);
-    }
     if has_non_public {
         blockers.insert(CompanyLifecycleBlockerV1::NonPublicMarket);
     }
@@ -3343,6 +3333,73 @@ mod tests {
     }
 
     #[test]
+    fn player_owned_company_lists_and_delists_like_npc() -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let player_observation = market_observation(
+            "player-market",
+            "player",
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            "mining",
+            1_000_000,
+            1_000,
+            2_000,
+            "a".repeat(64),
+            false,
+        )?;
+        engine.observe(
+            &batch("player-day-1", 1, vec![player_observation.clone()])?,
+            &policy,
+        );
+        let first = engine.all().into_iter().next().ok_or("company missing")?;
+        assert_eq!(first.identity().faction_id(), "player");
+        assert_eq!(first.identity().normalized_sector(), "mining");
+        assert!(!first.listed());
+        assert!(!first
+            .blockers()
+            .contains(&CompanyLifecycleBlockerV1::PlayerOwnedMarket));
+
+        engine.observe(
+            &batch("player-day-2", 2, vec![player_observation])?,
+            &policy,
+        );
+        let listed = engine.all().into_iter().next().ok_or("company missing")?;
+        assert!(listed.listed());
+
+        let first_missing = engine.observe(&batch("player-missing-1", 3, Vec::new())?, &policy);
+        assert_eq!(
+            first_missing.events()[0].after_state().market_existence(),
+            MarketExistence::MissingCandidate
+        );
+        let deletion_batch = CompanyObservationBatchV1::new(
+            "scan-player-delete-1".to_owned(),
+            "player-delete-1".to_owned(),
+            1,
+            4,
+            CompanyScanStatus::Complete,
+            true,
+            true,
+            1,
+            "b".repeat(64),
+            Vec::new(),
+            vec!["player-market".to_owned()],
+        )?;
+        let delisted = engine.observe(&deletion_batch, &policy);
+        let state = delisted.events()[0].after_state();
+        assert_eq!(
+            state.market_existence(),
+            MarketExistence::TombstoneConfirmed
+        );
+        assert_eq!(
+            state.instrument_lifecycle(),
+            InstrumentLifecycle::DelistPending
+        );
+        assert!(!state.listed());
+        Ok(())
+    }
+
+    #[test]
     fn excludes_non_public_markets_and_keeps_ownership_review_explicit(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let policy = policy()?;
@@ -3351,18 +3408,6 @@ mod tests {
             "excluded",
             1,
             vec![
-                market_observation(
-                    "player-market",
-                    "hegemony",
-                    CompanyMarketOwnership::Player,
-                    CompanyMarketVisibility::Visible,
-                    "heavy_industry",
-                    800_000,
-                    1_000,
-                    2_000,
-                    "a".repeat(64),
-                    false,
-                )?,
                 market_observation(
                     "hidden-market",
                     "hegemony",

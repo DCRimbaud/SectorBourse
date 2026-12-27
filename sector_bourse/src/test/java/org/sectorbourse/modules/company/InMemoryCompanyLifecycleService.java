@@ -128,7 +128,8 @@ public final class InMemoryCompanyLifecycleService
         String companyId = companyByMarket.get(marketInstanceKey(observation));
         if (companyId != null) {
           addObservation(observationsByCompany, companyId, observation);
-        } else if (observation.ownership() == CompanyMarketOwnership.NPC
+        } else if ((observation.ownership() == CompanyMarketOwnership.NPC
+                || observation.ownership() == CompanyMarketOwnership.PLAYER)
             && observation.visibility() == CompanyMarketVisibility.VISIBLE) {
           newObservations.add(observation);
         }
@@ -703,15 +704,11 @@ public final class InMemoryCompanyLifecycleService
             : aggregate(merged);
     boolean hasUnclassified = false;
     boolean hasNonPublic = false;
-    boolean hasPlayerOwned = false;
     boolean hasEligiblePublic = false;
     for (CompanyMarketObservationV1 observation : merged) {
-      hasEligiblePublic |= observation.eligibleForDefaultNpcAggregation();
+      hasEligiblePublic |= eligibleForDefaultCompanyAggregation(observation);
     }
     for (CompanyMarketObservationV1 observation : present) {
-      if (observation.ownership() == CompanyMarketOwnership.PLAYER) {
-        hasPlayerOwned = true;
-      }
       if (observation.visibility() != CompanyMarketVisibility.VISIBLE) {
         hasNonPublic = true;
       }
@@ -796,7 +793,6 @@ public final class InMemoryCompanyLifecycleService
             completePresentScans,
             hasUnclassified,
             hasNonPublic,
-            hasPlayerOwned,
             !missing.isEmpty(),
             policy);
     if (!missing.isEmpty()) {
@@ -881,7 +877,6 @@ public final class InMemoryCompanyLifecycleService
             0,
             false,
             false,
-            false,
             true,
             policy);
     blockers.addAll(before.blockers());
@@ -948,7 +943,6 @@ public final class InMemoryCompanyLifecycleService
             completePresentScans,
             hasUnclassified(observations),
             hasNonPublic(observations),
-            hasPlayerOwned(observations),
             false,
             policy);
     boolean listed =
@@ -1126,13 +1120,9 @@ public final class InMemoryCompanyLifecycleService
       int consecutiveCompletePresentScans,
       boolean hasUnclassified,
       boolean hasNonPublic,
-      boolean hasPlayerOwned,
       boolean hasMissingMarkets,
       CompanyLifecyclePolicyV1 policy) {
     Set<CompanyLifecycleBlockerV1> blockers = new TreeSet<CompanyLifecycleBlockerV1>();
-    if (hasPlayerOwned) {
-      blockers.add(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET);
-    }
     if (hasNonPublic) {
       blockers.add(CompanyLifecycleBlockerV1.NON_PUBLIC_MARKET);
     }
@@ -1221,7 +1211,7 @@ public final class InMemoryCompanyLifecycleService
     long assets = 0L;
     RatePpm coverage = null;
     for (CompanyMarketObservationV1 observation : observations) {
-      if (!observation.eligibleForDefaultNpcAggregation()) {
+      if (!eligibleForDefaultCompanyAggregation(observation)) {
         continue;
       }
       flow = Math.addExact(flow, observation.economicFlowProxy());
@@ -1452,13 +1442,13 @@ public final class InMemoryCompanyLifecycleService
     return false;
   }
 
-  private static boolean hasPlayerOwned(List<CompanyMarketObservationV1> observations) {
-    for (CompanyMarketObservationV1 observation : observations) {
-      if (observation.ownership() == CompanyMarketOwnership.PLAYER) {
-        return true;
-      }
-    }
-    return false;
+  private static boolean eligibleForDefaultCompanyAggregation(
+      CompanyMarketObservationV1 observation) {
+    return (observation.ownership() == CompanyMarketOwnership.NPC
+            || observation.ownership() == CompanyMarketOwnership.PLAYER)
+        && observation.visibility() == CompanyMarketVisibility.VISIBLE
+        && observation.readable()
+        && observation.activeEconomy();
   }
 
   private static String displayKey(

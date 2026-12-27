@@ -2486,4 +2486,62 @@ mod tests {
         assert!(create_catalog_equity_instrument_link(&forged, &catalog, 12, 1).is_err());
         Ok(())
     }
+
+    #[test]
+    fn player_resources_catalog_maps_player_owned_mining_to_catalog_company(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let entry = CompanyCatalogEntryV1::new(
+            "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9"
+                .to_owned(),
+            "company.player.resources_default".to_owned(),
+            "sector_bourse".to_owned(),
+            "player".to_owned(),
+            "resources".to_owned(),
+            "织流资源开发".to_owned(),
+            "Weftstream Resources".to_owned(),
+            "FRC".to_owned(),
+            "PLAYER_FACTION_DEFAULT".to_owned(),
+            "PUBLIC".to_owned(),
+        )?;
+        let player_owned = EconomyCompanyProjectionOperationalEvidenceFactV1 {
+            player_owned: true,
+            functional: true,
+            disrupted: false,
+            building: false,
+            upgrading: false,
+        };
+        let results = [classified(
+            &"a".repeat(64),
+            &"b".repeat(64),
+            &"c".repeat(64),
+            EconomySectorRoleV1::Productive,
+            "player",
+            "mining",
+            "market_1a26:planet_1",
+            "indeo_switchable_mining",
+            EconomyIndustryKindV1::Industry,
+            player_owned,
+            Some(100),
+            Some(20),
+            Some(0),
+        )];
+        let batch = project_economy_company_batch(
+            &EconomyCompanyProjectionClassificationBatchFactV1 {
+                classification_hash: "d".repeat(64),
+                results: results.to_vec(),
+            },
+            &default_policy(),
+            &[entry],
+            12,
+            1,
+        )?;
+        let company = batch.companies.first().ok_or("player company missing")?;
+        assert_eq!(
+            "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9",
+            company.company.company_id()
+        );
+        assert_eq!("player", company.company.faction_id());
+        assert_eq!("mining", company.company.normalized_sector());
+        Ok(())
+    }
 }

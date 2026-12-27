@@ -150,11 +150,7 @@ pub fn project_economy_company_observations(
         } else {
             CompanyMarketOwnership::Npc
         };
-        let owner_faction_id = if player_owned {
-            None
-        } else {
-            Some(projection.faction_id.clone())
-        };
+        let owner_faction_id = Some(projection.faction_id.clone());
         observations.push(
             CompanyMarketObservationV1::new(
                 market_id.to_owned(),
@@ -254,11 +250,7 @@ pub fn create_fallback_company_observation_batch(
         market_id.to_owned(),
         format!("eqm-{}", &source_evidence_hash[..DISPLAY_HASH_LENGTH]),
         source_evidence_hash.to_owned(),
-        if player_owned {
-            None
-        } else {
-            Some(company.faction_id.clone())
-        },
+        Some(company.faction_id.clone()),
         if player_owned {
             CompanyMarketOwnership::Player
         } else {
@@ -527,7 +519,7 @@ mod tests {
         );
         let observations = project_economy_company_observations(&projection).expect("observations");
         assert_eq!(CompanyMarketOwnership::Player, observations[0].ownership());
-        assert_eq!(None, observations[0].owner_faction_id());
+        assert_eq!(Some("hegemony"), observations[0].owner_faction_id());
         assert!(!observations[0].active_economy());
     }
 
