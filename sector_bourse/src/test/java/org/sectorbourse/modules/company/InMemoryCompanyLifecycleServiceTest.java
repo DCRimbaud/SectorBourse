@@ -1,5 +1,5 @@
 /*
- * 职责：独立于游戏的 NPC 公司生命周期内核的确定性测试。
+ * 职责：独立于游戏的公司生命周期内核确定性测试，覆盖 NPC 与玩家公司的同权生命周期。
  * 边界：测试使用确定性内存夹具，覆盖成功、失败和边界路径，不访问正式存档或游戏进程。
  */
 package org.sectorbourse.modules.company;
@@ -79,7 +79,7 @@ class InMemoryCompanyLifecycleServiceTest {
   }
 
   @Test
-  void excludesPlayerOwnedHiddenTemporaryAndStoryMarkets() {
+  void includesPlayerOwnedVisibleMarketsAndExcludesNonPublicMarkets() {
     InMemoryCompanyLifecycleService service = service();
     CompanyLifecycleMutationResultV1 result =
         service.observe(
@@ -121,7 +121,12 @@ class InMemoryCompanyLifecycleServiceTest {
             policy("p1", 2, 2, 2, false));
 
     assertEquals(CompanyLifecycleMutationStatusV1.APPLIED, result.status());
-    assertTrue(service.all().isEmpty());
+    assertEquals(1, service.all().size());
+    CompanyLifecycleStateV1 player = service.byMarket("player-market").get(0);
+    assertEquals(Collections.singletonList("player-market"), player.coveredMarketIds());
+    assertFalse(player.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
+    assertTrue(service.byMarket("hidden-market").isEmpty());
+    assertTrue(service.byMarket("story-market").isEmpty());
   }
 
   @Test
@@ -570,7 +575,7 @@ class InMemoryCompanyLifecycleServiceTest {
         policy);
     CompanyLifecycleStateV1 player = service.byMarket("market-a").get(0);
     assertEquals(Collections.singletonList("market-a"), player.coveredMarketIds());
-    assertTrue(player.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
+    assertFalse(player.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
 
     for (CompanyMarketVisibility visibility :
         Arrays.asList(
@@ -649,7 +654,7 @@ class InMemoryCompanyLifecycleServiceTest {
 
     CompanyLifecycleStateV1 state = service.byMarket("market-a").get(0);
     assertEquals(Arrays.asList("market-a", "market-b"), state.coveredMarketIds());
-    assertTrue(state.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
+    assertFalse(state.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
     assertTrue(state.blockers().contains(CompanyLifecycleBlockerV1.NON_PUBLIC_MARKET));
   }
 
@@ -1471,7 +1476,7 @@ class InMemoryCompanyLifecycleServiceTest {
   }
 
   @Test
-  void missingTransitionPreservesNonPublicPlayerAndUnclassifiedBlockers() {
+  void missingTransitionPreservesNonPublicAndUnclassifiedBlockers() {
     InMemoryCompanyLifecycleService service = service();
     CompanyLifecyclePolicyV1 policy = policy("p1", 2, 2, 2, false);
     service.observe(
@@ -1530,7 +1535,7 @@ class InMemoryCompanyLifecycleServiceTest {
 
     CompanyLifecycleStateV1 missing = service.byMarket("market-a").get(0);
     assertTrue(missing.blockers().contains(CompanyLifecycleBlockerV1.NON_PUBLIC_MARKET));
-    assertTrue(missing.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
+    assertFalse(missing.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
     assertTrue(missing.blockers().contains(CompanyLifecycleBlockerV1.UNCLASSIFIED_INDUSTRY));
     assertTrue(missing.blockers().contains(CompanyLifecycleBlockerV1.MARKET_MISSING));
 
@@ -1546,7 +1551,7 @@ class InMemoryCompanyLifecycleServiceTest {
         policy);
     CompanyLifecycleStateV1 recovered = service.byMarket("market-a").get(0);
     assertTrue(recovered.blockers().contains(CompanyLifecycleBlockerV1.NON_PUBLIC_MARKET));
-    assertTrue(recovered.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
+    assertFalse(recovered.blockers().contains(CompanyLifecycleBlockerV1.PLAYER_OWNED_MARKET));
     assertTrue(recovered.blockers().contains(CompanyLifecycleBlockerV1.UNCLASSIFIED_INDUSTRY));
     assertTrue(recovered.missingMarketIds().isEmpty());
   }
@@ -2109,7 +2114,9 @@ class InMemoryCompanyLifecycleServiceTest {
         marketId,
         marketInstanceId,
         repeat(fingerprintCharacter),
-        ownership == CompanyMarketOwnership.NPC ? Optional.of(factionId) : Optional.<String>empty(),
+        ownership == CompanyMarketOwnership.UNKNOWN
+            ? Optional.<String>empty()
+            : Optional.of(factionId),
         ownership,
         visibility,
         sector,

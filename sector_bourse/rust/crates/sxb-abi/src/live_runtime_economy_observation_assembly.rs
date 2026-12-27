@@ -1709,7 +1709,7 @@ mod tests {
     }
 
     #[test]
-    fn assembly_returns_abi117_shape_and_omits_absent_owner_and_catalog_override() {
+    fn assembly_returns_abi117_shape_and_keeps_player_owner_without_catalog_override() {
         let catalog_entry = json!({
             "companyId": "company.v1.5e4f46ef686d8bd43e9034386067a5e29364cb5fff711320119928b39bd8bd82",
             "profileId": "company.hegemony.industry_group",
@@ -1765,7 +1765,7 @@ mod tests {
         assert!(!batch["baselineReady"].as_bool().expect("baseline"));
         let company_observation = &batch["observations"][0];
         assert_eq!(company_observation["ownership"], "PLAYER");
-        assert!(company_observation.get("ownerFactionId").is_none());
+        assert_eq!(company_observation["ownerFactionId"], "hegemony");
         assert!(observation["policy"].get("policyHash").is_none());
         assert_eq!(
             observation["shutdownEvidence"][0]["facilityId"],

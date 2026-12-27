@@ -10,7 +10,7 @@ import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservati
 import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
 import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
-/** 供 NPC 公司生命周期内核使用的单个市场的不可变规范化观测。 */
+/** 供公司生命周期内核使用的单个市场不可变规范化观测；玩家与 NPC 市场同权。 */
 public final class CompanyMarketObservationV1 {
   private final String marketId;
   private final String marketInstanceId;
