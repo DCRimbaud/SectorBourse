@@ -16,6 +16,23 @@
 
 Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，生成可交易的公司股票，并提供行情、公司研究、订单、持仓、保证金、做空和风险系统。
 
+## 界面预览
+
+<p align="center">
+  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/home.png" width="100%" alt="交易终端首页预览">
+</p>
+<p align="center"><sub>交易终端首页 · v0.9.41-preview</sub></p>
+
+<p align="center">
+  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/market-heatmap.png" width="100%" alt="行情热力图预览">
+</p>
+<p align="center"><sub>行情热力图 · v0.9.41-preview</sub></p>
+
+<p align="center">
+  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/in-game-porthole.png" width="100%" alt="游戏内实机界面预览">
+</p>
+<p align="center"><sub>游戏内实机界面 · v0.9.41-preview</sub></p>
+
 ## 主要功能
 
 - 公司股票、行业筛选、周期涨跌与公司研究
