@@ -195,3 +195,9 @@ cd sector_bourse
 - 提交前请先运行受影响模块的定向测试；涉及协议、持久化或 ABI 时再跑对应跨边界验证。
 - 文件头注释与常量定义注释使用简体中文；注释解释当前职责、数据流、边界与失败语义，不写迁移流水。
 - 欢迎通过 GitHub Issues 反馈可复现问题；提交时请附上游戏版本、启用 Mod 列表、复现步骤与 `starsector.log` 中的相关片段。
+
+## 许可
+
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。该许可允许个人、研究、教育及其他非商业用途使用、修改和分发本项目；任何商业用途必须另行取得版权持有人的明确许可。完整条款以根目录 `LICENSE` 为准。
+
+> 说明：PolyForm Noncommercial 属于源码可用（source-available）的非商业许可，不是 OSI 认可的开源许可证。
