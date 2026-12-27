@@ -4250,8 +4250,8 @@ fn history_is_contained(before: &FinancingDomainState, after: &FinancingDomainSt
     if before
         .market()
         .receipts()
-        .iter()
-        .any(|(request_id, receipt)| after.market().receipt(request_id) != Some(receipt))
+        .values()
+        .any(|receipt| after.market().receipt(receipt.request_id()) != Some(receipt))
     {
         return false;
     }

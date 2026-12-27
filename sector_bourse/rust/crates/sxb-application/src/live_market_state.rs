@@ -17,9 +17,16 @@ use sxb_market::{
 use sxb_types::{GenerationId, OrderSide, Price, Quantity, RateBps};
 
 const MARKET_STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_MARKET_COMMIT_V1";
-const MARKET_STATE_HASH_VERSION: u32 = 3;
+const MARKET_STATE_HASH_VERSION: u32 = 4;
+const LEGACY_MARKET_STATE_HASH_VERSION_V3: u32 = 3;
 const LEGACY_MARKET_STATE_HASH_VERSION_V2: u32 = 2;
 const LEGACY_MARKET_STATE_HASH_VERSION_V1: u32 = 1;
+// 回执集合使用与顺序无关的异或摘要，市场 V4 哈希只引用该摘要与数量。
+const RECEIPT_SET_HASH_DOMAIN: &str = "SECTOR_BOURSE_MARKET_ADVANCE_RECEIPT_SET_V1";
+const EMPTY_RECEIPT_SET_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+// 十六进制摘要解析与格式化共用的固定字符表。
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 fn failure(code: LiveRuntimeErrorCode, message: impl Into<String>) -> LiveRuntimeError {
     LiveRuntimeError::new(code, message)
@@ -147,6 +154,395 @@ impl LiveMarketAdvanceReceiptV1 {
             ));
         }
         Ok(())
+    }
+}
+
+// 推进回执只追加且按 request_id 查询。持久 Treap 让每日候选克隆只复制根指针，
+// 集合摘要按异或更新，不再随历史回执数量整表复制或每日重排校验。
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ReceiptTreeNode {
+    receipt: LiveMarketAdvanceReceiptV1,
+    priority: u64,
+    left: Option<Arc<ReceiptTreeNode>>,
+    right: Option<Arc<ReceiptTreeNode>>,
+}
+
+impl ReceiptTreeNode {
+    fn key(&self) -> &str {
+        self.receipt.request_id()
+    }
+
+    fn with_children(
+        &self,
+        left: Option<Arc<ReceiptTreeNode>>,
+        right: Option<Arc<ReceiptTreeNode>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            receipt: self.receipt.clone(),
+            priority: self.priority,
+            left,
+            right,
+        })
+    }
+}
+
+/// 市场推进回执的持久只读集合。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LiveMarketAdvanceReceiptStoreV1 {
+    root: Option<Arc<ReceiptTreeNode>>,
+    len: usize,
+    set_hash: String,
+    latest_end: Option<(u64, u32, u64)>,
+}
+
+impl LiveMarketAdvanceReceiptStoreV1 {
+    fn empty() -> Self {
+        Self {
+            root: None,
+            len: 0,
+            set_hash: EMPTY_RECEIPT_SET_HASH.to_owned(),
+            latest_end: None,
+        }
+    }
+
+    fn from_btreemap(
+        receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
+    ) -> Result<Self, LiveRuntimeError> {
+        let mut store = Self::empty();
+        for (request_id, receipt) in receipts {
+            if request_id != receipt.request_id() {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipt key differs from requestId",
+                ));
+            }
+            store.insert_unchecked(receipt)?;
+        }
+        store.rebuild_latest_and_validate()?;
+        Ok(store)
+    }
+
+    /// 返回已提交回执数量。
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.len
+    }
+
+    /// 返回集合是否为空。
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// 按 requestId 字典序迭代回执。
+    pub fn values(&self) -> impl Iterator<Item = &LiveMarketAdvanceReceiptV1> + '_ {
+        let mut stack = Vec::new();
+        let mut cursor = self.root.as_deref();
+        std::iter::from_fn(move || {
+            while cursor.is_some() || !stack.is_empty() {
+                while let Some(node) = cursor {
+                    stack.push(node);
+                    cursor = node.left.as_deref();
+                }
+                if let Some(node) = stack.pop() {
+                    cursor = node.right.as_deref();
+                    return Some(&node.receipt);
+                }
+            }
+            None
+        })
+    }
+
+    fn get(&self, request_id: &str) -> Option<&LiveMarketAdvanceReceiptV1> {
+        let mut cursor = self.root.as_deref();
+        while let Some(node) = cursor {
+            match request_id.cmp(node.key()) {
+                std::cmp::Ordering::Less => cursor = node.left.as_deref(),
+                std::cmp::Ordering::Greater => cursor = node.right.as_deref(),
+                std::cmp::Ordering::Equal => return Some(&node.receipt),
+            }
+        }
+        None
+    }
+
+    fn insert(&mut self, receipt: LiveMarketAdvanceReceiptV1) -> Result<(), LiveRuntimeError> {
+        receipt.validate()?;
+        let from = receipt.from_position();
+        let to = receipt.to_position();
+        if from >= to {
+            return Err(failure(
+                LiveRuntimeErrorCode::SnapshotMismatch,
+                "market advance receipt does not move forward",
+            ));
+        }
+        let monotonic = self.latest_end.is_none_or(|end| from >= end);
+        self.insert_unchecked(receipt)?;
+        if monotonic {
+            self.latest_end = Some(to);
+        } else {
+            self.rebuild_latest_and_validate()?;
+        }
+        Ok(())
+    }
+
+    fn insert_unchecked(
+        &mut self,
+        receipt: LiveMarketAdvanceReceiptV1,
+    ) -> Result<(), LiveRuntimeError> {
+        if self.get(receipt.request_id()).is_some() {
+            return Err(failure(
+                LiveRuntimeErrorCode::SnapshotMismatch,
+                "market advance receipt store received a duplicate requestId",
+            ));
+        }
+        let priority = receipt_priority(receipt.request_id())?;
+        let item_hash = receipt_set_item_hash(&receipt)?;
+        self.set_hash = xor_hex(&self.set_hash, &item_hash)?;
+        let node = Arc::new(ReceiptTreeNode {
+            receipt,
+            priority,
+            left: None,
+            right: None,
+        });
+        self.root = Some(insert_receipt_node(self.root.take(), node));
+        self.len = self
+            .len
+            .checked_add(1)
+            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "receipt count overflow"))?;
+        Ok(())
+    }
+
+    fn rebuild_latest_and_validate(&mut self) -> Result<(), LiveRuntimeError> {
+        let mut ordered = self.values().collect::<Vec<_>>();
+        ordered.sort_by_key(|receipt| {
+            let (day, tick, ledger) = receipt.from_position();
+            (ledger, day, tick, receipt.request_id())
+        });
+        let mut previous_end: Option<(u64, u32, u64)> = None;
+        for receipt in &ordered {
+            let from = receipt.from_position();
+            let to = receipt.to_position();
+            if from >= to {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipt does not move forward",
+                ));
+            }
+            if previous_end.is_some_and(|end| from < end) {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipts overlap or are out of order",
+                ));
+            }
+            previous_end = Some(to);
+        }
+        self.latest_end = previous_end;
+        Ok(())
+    }
+
+    fn validate_full(&self) -> Result<(), LiveRuntimeError> {
+        for receipt in self.values() {
+            receipt.validate()?;
+        }
+        let mut previous_end: Option<(u64, u32, u64)> = None;
+        for receipt in self.sorted_by_position() {
+            let from = receipt.from_position();
+            let to = receipt.to_position();
+            if from >= to {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipt does not move forward",
+                ));
+            }
+            if previous_end.is_some_and(|end| from < end) {
+                return Err(failure(
+                    LiveRuntimeErrorCode::SnapshotMismatch,
+                    "market advance receipts overlap or are out of order",
+                ));
+            }
+            previous_end = Some(to);
+        }
+        if previous_end != self.latest_end {
+            return Err(failure(
+                LiveRuntimeErrorCode::SnapshotMismatch,
+                "market advance receipt watermark differs from receipts",
+            ));
+        }
+        Ok(())
+    }
+
+    fn sorted_by_position(&self) -> Vec<&LiveMarketAdvanceReceiptV1> {
+        let mut ordered = self.values().collect::<Vec<_>>();
+        ordered.sort_by_key(|receipt| {
+            let (day, tick, ledger) = receipt.from_position();
+            (ledger, day, tick, receipt.request_id())
+        });
+        ordered
+    }
+
+    fn validate_latest_against_clock(
+        &self,
+        clock: &MarketSessionClockV1,
+        ledger_tick: u64,
+    ) -> Result<(), LiveRuntimeError> {
+        let Some(last_to) = self.latest_end else {
+            return Ok(());
+        };
+        let current_local = if clock.is_closed() {
+            clock.ticks_per_day()
+        } else {
+            clock.local_tick()
+        };
+        if last_to.2 > ledger_tick
+            || (last_to.2 == ledger_tick
+                && (last_to.0, last_to.1) > (clock.day_id(), current_local))
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::SnapshotMismatch,
+                "latest market advance receipt is ahead of the committed clock",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn receipt_priority(request_id: &str) -> Result<u64, LiveRuntimeError> {
+    let mut writer = CanonicalWriter::new("SECTOR_BOURSE_RECEIPT_TREAP_PRIORITY_V1")
+        .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
+    writer
+        .text("requestId")
+        .and_then(|()| writer.text(request_id))
+        .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
+    let encoded = writer.finish_hex();
+    let prefix = encoded.get(..16).ok_or_else(|| {
+        failure(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            "receipt priority hash is incomplete",
+        )
+    })?;
+    u64::from_str_radix(prefix, 16).map_err(|_| {
+        failure(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            "invalid receipt priority",
+        )
+    })
+}
+
+fn receipt_set_item_hash(receipt: &LiveMarketAdvanceReceiptV1) -> Result<String, LiveRuntimeError> {
+    let mut writer = CanonicalWriter::new(RECEIPT_SET_HASH_DOMAIN)
+        .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
+    let (from_day, from_tick, from_ledger) = receipt.from_position();
+    let (to_day, to_tick, to_ledger) = receipt.to_position();
+    let from_day = checked_i64(from_day, "fromDay")?;
+    let from_ledger = checked_i64(from_ledger, "fromLedger")?;
+    let to_day = checked_i64(to_day, "toDay")?;
+    let to_ledger = checked_i64(to_ledger, "toLedger")?;
+    writer
+        .text("requestId")
+        .and_then(|()| writer.text(receipt.request_id()))
+        .and_then(|()| writer.hash_reference("requestHash", receipt.request_hash()))
+        .and_then(|()| writer.signed_long("fromDay", from_day))
+        .and_then(|()| writer.unsigned_int("fromTick", from_tick))
+        .and_then(|()| writer.signed_long("fromLedger", from_ledger))
+        .and_then(|()| writer.signed_long("toDay", to_day))
+        .and_then(|()| writer.unsigned_int("toTick", to_tick))
+        .and_then(|()| writer.signed_long("toLedger", to_ledger))
+        .and_then(|()| writer.hash_reference("resultHash", receipt.result_hash()))
+        .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
+    Ok(writer.finish_hex())
+}
+
+fn xor_hex(left: &str, right: &str) -> Result<String, LiveRuntimeError> {
+    let mut output = String::with_capacity(64);
+    for (left, right) in left.bytes().zip(right.bytes()) {
+        let left = hex_nibble(left)?;
+        let right = hex_nibble(right)?;
+        output.push(hex_lower(left ^ right));
+    }
+    if output.len() != 64 {
+        return Err(failure(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            "receipt set hash length is invalid",
+        ));
+    }
+    Ok(output)
+}
+
+fn hex_nibble(value: u8) -> Result<u8, LiveRuntimeError> {
+    HEX_DIGITS
+        .iter()
+        .position(|digit| *digit == value)
+        .and_then(|index| u8::try_from(index).ok())
+        .ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "receipt set hash contains non-lowercase hex",
+            )
+        })
+}
+
+fn hex_lower(value: u8) -> char {
+    char::from(HEX_DIGITS[usize::from(value & 0x0f)])
+}
+
+fn insert_receipt_node(
+    root: Option<Arc<ReceiptTreeNode>>,
+    node: Arc<ReceiptTreeNode>,
+) -> Arc<ReceiptTreeNode> {
+    let Some(current) = root else {
+        return node;
+    };
+    match node.key().cmp(current.key()) {
+        std::cmp::Ordering::Equal => Arc::new(ReceiptTreeNode {
+            receipt: node.receipt.clone(),
+            priority: node.priority,
+            left: current.left.clone(),
+            right: current.right.clone(),
+        }),
+        std::cmp::Ordering::Less => {
+            let wins = node.priority < current.priority
+                || (node.priority == current.priority && node.key() < current.key());
+            if wins {
+                let (left, right) = split_receipt_node(Some(Arc::clone(&current)), node.key());
+                return Arc::new(ReceiptTreeNode {
+                    receipt: node.receipt.clone(),
+                    priority: node.priority,
+                    left,
+                    right,
+                });
+            }
+            let left = Some(insert_receipt_node(current.left.clone(), node));
+            current.with_children(left, current.right.clone())
+        }
+        std::cmp::Ordering::Greater => {
+            if node.priority < current.priority {
+                let (left, right) = split_receipt_node(Some(Arc::clone(&current)), node.key());
+                return Arc::new(ReceiptTreeNode {
+                    receipt: node.receipt.clone(),
+                    priority: node.priority,
+                    left,
+                    right,
+                });
+            }
+            let right = Some(insert_receipt_node(current.right.clone(), node));
+            current.with_children(current.left.clone(), right)
+        }
+    }
+}
+
+fn split_receipt_node(
+    root: Option<Arc<ReceiptTreeNode>>,
+    key: &str,
+) -> (Option<Arc<ReceiptTreeNode>>, Option<Arc<ReceiptTreeNode>>) {
+    let Some(node) = root else {
+        return (None, None);
+    };
+    if node.key() < key {
+        let (left, right) = split_receipt_node(node.right.clone(), key);
+        (Some(node.with_children(node.left.clone(), left)), right)
+    } else {
+        let (left, right) = split_receipt_node(node.left.clone(), key);
+        (left, Some(node.with_children(right, node.right.clone())))
     }
 }
 
@@ -566,7 +962,7 @@ pub struct LiveMarketStateV1 {
     clock: MarketSessionClockV1,
     impact_policy: FillImpactTransitionPolicyV1,
     ledger_tick: u64,
-    receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
+    receipts: LiveMarketAdvanceReceiptStoreV1,
     official_close_history: OfficialCloseHistoryV1,
     price_history: LiveMarketPriceHistoryV1,
     price_path: Option<LiveMarketPricePathStateV1>,
@@ -694,7 +1090,7 @@ impl LiveMarketStateV1 {
             clock,
             impact_policy,
             ledger_tick,
-            receipts,
+            receipts: LiveMarketAdvanceReceiptStoreV1::from_btreemap(receipts)?,
             official_close_history,
             price_history,
             price_path,
@@ -787,17 +1183,20 @@ impl LiveMarketStateV1 {
     }
 
     fn validate_domain_inputs(&self) -> Result<(), LiveRuntimeError> {
-        for (request_id, receipt) in &self.receipts {
-            if request_id != receipt.request_id() {
-                return Err(failure(
-                    LiveRuntimeErrorCode::SnapshotMismatch,
-                    "market advance receipt key differs from requestId",
-                ));
-            }
+        for receipt in self.receipts.values() {
             receipt.validate()?;
         }
-        validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
-        apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;
+        self.receipts.validate_full()?;
+        self.receipts
+            .validate_latest_against_clock(&self.clock, self.ledger_tick)?;
+        self.official_close_history
+            .validate_latest_against_market_clock(
+                self.clock.day_id(),
+                u64::from(self.clock.local_tick()),
+                self.clock.ticks_per_day(),
+                self.clock.is_closed(),
+            )
+            .map_err(official_close_failure)?;
         Ok(())
     }
 
@@ -833,7 +1232,7 @@ impl LiveMarketStateV1 {
 
     /// 返回推进回执。
     #[must_use]
-    pub const fn receipts(&self) -> &BTreeMap<String, LiveMarketAdvanceReceiptV1> {
+    pub const fn receipts(&self) -> &LiveMarketAdvanceReceiptStoreV1 {
         &self.receipts
     }
 
@@ -938,7 +1337,9 @@ impl LiveMarketStateV1 {
         for receipt in self.receipts.values() {
             receipt.validate()?;
         }
-        validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
+        self.receipts.validate_full()?;
+        self.receipts
+            .validate_latest_against_clock(&self.clock, self.ledger_tick)?;
         apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;
         Ok(())
     }
@@ -972,16 +1373,16 @@ impl LiveMarketStateV1 {
         self.price_history
             .validate_against_market(self.view())
             .map_err(|error| failure(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
-        for (request_id, receipt) in &self.receipts {
-            if request_id != receipt.request_id() {
-                return Err(failure(
-                    LiveRuntimeErrorCode::SnapshotMismatch,
-                    "market advance receipt key differs from requestId",
-                ));
-            }
-        }
-        validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
-        apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;
+        self.receipts
+            .validate_latest_against_clock(&self.clock, self.ledger_tick)?;
+        self.official_close_history
+            .validate_latest_against_market_clock(
+                self.clock.day_id(),
+                u64::from(self.clock.local_tick()),
+                self.clock.ticks_per_day(),
+                self.clock.is_closed(),
+            )
+            .map_err(official_close_failure)?;
         Ok(())
     }
 
@@ -992,12 +1393,34 @@ impl LiveMarketStateV1 {
         }
     }
 
-    pub(crate) fn compute_legacy_v1_hash(&self) -> Result<String, LiveRuntimeError> {
-        self.compute_state_hash(LEGACY_MARKET_STATE_HASH_VERSION_V1)
+    pub(crate) fn compute_legacy_v3_hash_with_official_close(
+        &self,
+        official_close_hash: &str,
+    ) -> Result<String, LiveRuntimeError> {
+        self.compute_state_hash_with_official_close(
+            LEGACY_MARKET_STATE_HASH_VERSION_V3,
+            official_close_hash,
+        )
     }
 
-    pub(crate) fn compute_legacy_v2_hash(&self) -> Result<String, LiveRuntimeError> {
-        self.compute_state_hash(LEGACY_MARKET_STATE_HASH_VERSION_V2)
+    pub(crate) fn compute_legacy_v2_hash_with_official_close(
+        &self,
+        official_close_hash: &str,
+    ) -> Result<String, LiveRuntimeError> {
+        self.compute_state_hash_with_official_close(
+            LEGACY_MARKET_STATE_HASH_VERSION_V2,
+            official_close_hash,
+        )
+    }
+
+    pub(crate) fn compute_legacy_v1_hash_with_official_close(
+        &self,
+        official_close_hash: &str,
+    ) -> Result<String, LiveRuntimeError> {
+        self.compute_state_hash_with_official_close(
+            LEGACY_MARKET_STATE_HASH_VERSION_V1,
+            official_close_hash,
+        )
     }
 
     /// 记录当前刻度的基础报价进入官方收盘历史。
@@ -1354,12 +1777,22 @@ impl LiveMarketStateV1 {
             }
             return Ok(false);
         }
-        self.receipts
-            .insert(receipt.request_id().to_owned(), receipt);
+        self.receipts.insert(receipt)?;
         Ok(true)
     }
 
     fn compute_state_hash(&self, version: u32) -> Result<String, LiveRuntimeError> {
+        self.compute_state_hash_with_official_close(
+            version,
+            self.official_close_history.state_hash(),
+        )
+    }
+
+    fn compute_state_hash_with_official_close(
+        &self,
+        version: u32,
+        official_close_hash: &str,
+    ) -> Result<String, LiveRuntimeError> {
         let mut writer = CanonicalWriter::new(MARKET_STATE_HASH_DOMAIN).map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
@@ -1376,14 +1809,14 @@ impl LiveMarketStateV1 {
             .signed_long("ledgerTick", checked_i64(self.ledger_tick, "ledgerTick")?)
             .map_err(canonical_failure)?;
         writer
-            .hash_reference("officialClose", self.official_close_history.state_hash())
+            .hash_reference("officialClose", official_close_hash)
             .map_err(canonical_failure)?;
         if version >= LEGACY_MARKET_STATE_HASH_VERSION_V2 {
             writer
                 .hash_reference("priceHistory", self.price_history.state_hash())
                 .map_err(canonical_failure)?;
         }
-        if version >= MARKET_STATE_HASH_VERSION {
+        if version >= LEGACY_MARKET_STATE_HASH_VERSION_V3 {
             if let Some(path) = self.price_path.as_ref() {
                 writer
                     .hash_reference("pricePath", path.state_hash())
@@ -1399,32 +1832,39 @@ impl LiveMarketStateV1 {
                 checked_i64(self.receipts.len() as u64, "receiptCount")?,
             )
             .map_err(canonical_failure)?;
-        for (request_id, receipt) in &self.receipts {
+        if version >= MARKET_STATE_HASH_VERSION {
+            writer
+                .hash_reference("receiptSetHash", &self.receipts.set_hash)
+                .map_err(canonical_failure)?;
+            return Ok(writer.finish_hex());
+        }
+        for receipt in self.receipts.values() {
+            let (from_day, from_tick, from_ledger) = receipt.from_position();
+            let (to_day, to_tick, to_ledger) = receipt.to_position();
             writer.text("requestId").map_err(canonical_failure)?;
-            writer.text(request_id).map_err(canonical_failure)?;
+            writer
+                .text(receipt.request_id())
+                .map_err(canonical_failure)?;
             writer
                 .hash_reference("requestHash", receipt.request_hash())
                 .map_err(canonical_failure)?;
             writer
-                .signed_long("fromDay", checked_i64(receipt.from_day_id, "fromDay")?)
+                .signed_long("fromDay", checked_i64(from_day, "fromDay")?)
                 .map_err(canonical_failure)?;
             writer
-                .unsigned_int("fromTick", receipt.from_local_tick)
+                .unsigned_int("fromTick", from_tick)
                 .map_err(canonical_failure)?;
             writer
-                .signed_long(
-                    "fromLedger",
-                    checked_i64(receipt.from_ledger_tick, "fromLedger")?,
-                )
+                .signed_long("fromLedger", checked_i64(from_ledger, "fromLedger")?)
                 .map_err(canonical_failure)?;
             writer
-                .signed_long("toDay", checked_i64(receipt.to_day_id, "toDay")?)
+                .signed_long("toDay", checked_i64(to_day, "toDay")?)
                 .map_err(canonical_failure)?;
             writer
-                .unsigned_int("toTick", receipt.to_local_tick)
+                .unsigned_int("toTick", to_tick)
                 .map_err(canonical_failure)?;
             writer
-                .signed_long("toLedger", checked_i64(receipt.to_ledger_tick, "toLedger")?)
+                .signed_long("toLedger", checked_i64(to_ledger, "toLedger")?)
                 .map_err(canonical_failure)?;
             writer
                 .hash_reference("resultHash", receipt.result_hash())
@@ -1687,73 +2127,6 @@ fn is_lower_hex_64(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn validate_receipt_chain(
-    receipts: &BTreeMap<String, LiveMarketAdvanceReceiptV1>,
-    clock: &MarketSessionClockV1,
-    ledger_tick: u64,
-) -> Result<(), LiveRuntimeError> {
-    let mut ordered = receipts.values().collect::<Vec<_>>();
-    ordered.sort_by_key(|receipt| {
-        (
-            receipt.from_ledger_tick,
-            receipt.from_day_id,
-            receipt.from_local_tick,
-            receipt.request_id.as_str(),
-        )
-    });
-    let mut previous: Option<&LiveMarketAdvanceReceiptV1> = None;
-    for receipt in &ordered {
-        let from = (
-            receipt.from_ledger_tick,
-            receipt.from_day_id,
-            receipt.from_local_tick,
-        );
-        let to = (
-            receipt.to_ledger_tick,
-            receipt.to_day_id,
-            receipt.to_local_tick,
-        );
-        if from >= to {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                "market advance receipt does not move forward",
-            ));
-        }
-        if let Some(previous) = previous {
-            let previous_to = (
-                previous.to_ledger_tick,
-                previous.to_day_id,
-                previous.to_local_tick,
-            );
-            if from < previous_to {
-                return Err(failure(
-                    LiveRuntimeErrorCode::SnapshotMismatch,
-                    "market advance receipts overlap or are out of order",
-                ));
-            }
-        }
-        previous = Some(receipt);
-    }
-    if let Some(last) = previous {
-        let current_local = if clock.is_closed() {
-            clock.ticks_per_day()
-        } else {
-            clock.local_tick()
-        };
-        let last_to = (last.to_ledger_tick, last.to_day_id, last.to_local_tick);
-        if last_to.0 > ledger_tick
-            || (last_to.0 == ledger_tick
-                && (last_to.1, last_to.2) > (clock.day_id(), current_local))
-        {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                "latest market advance receipt is ahead of the committed clock",
-            ));
-        }
-    }
-    Ok(())
-}
-
 fn apply_official_close_history_bounds(
     history: &OfficialCloseHistoryV1,
     clock: &MarketSessionClockV1,
@@ -1766,4 +2139,51 @@ fn apply_official_close_history_bounds(
             clock.is_closed(),
         )
         .map_err(official_close_failure)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn receipt(day: u64) -> LiveMarketAdvanceReceiptV1 {
+        let mut snapshot = b"SXBS".to_vec();
+        snapshot.resize(44, 0);
+        LiveMarketAdvanceReceiptV1::new(
+            format!("receipt-{day:04}"),
+            "a".repeat(64),
+            day,
+            0,
+            day,
+            day + 1,
+            0,
+            day + 1,
+            snapshot,
+        )
+        .expect("valid receipt")
+    }
+
+    #[test]
+    fn receipt_store_clone_shares_root_and_inserts_with_path_copying(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut store = LiveMarketAdvanceReceiptStoreV1::empty();
+        for day in 0_u64..300 {
+            store.insert(receipt(day))?;
+        }
+        assert_eq!(store.len(), 300);
+        assert!(store.get("receipt-0150").is_some());
+        let cloned = store.clone();
+        let root = store.root.as_ref().ok_or("receipt root is missing")?;
+        let cloned_root = cloned
+            .root
+            .as_ref()
+            .ok_or("cloned receipt root is missing")?;
+        assert!(Arc::ptr_eq(root, cloned_root));
+        store.insert(receipt(300))?;
+        assert_eq!(cloned.len(), 300);
+        assert_eq!(store.len(), 301);
+        assert_ne!(store.set_hash, cloned.set_hash);
+        assert!(store.get("receipt-0300").is_some());
+        assert!(cloned.get("receipt-0300").is_none());
+        Ok(())
+    }
 }

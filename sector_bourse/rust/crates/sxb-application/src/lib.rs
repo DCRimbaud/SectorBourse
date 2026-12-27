@@ -379,8 +379,8 @@ pub use live_market_price_path::{
     LiveInstrumentPricePathV1, LiveMarketPricePathStateV1, LivePricePathExecutionPolicyV1,
 };
 pub use live_market_state::{
-    LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveMarketViewV1,
-    LiveOrderFillPreviewV1,
+    LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptStoreV1, LiveMarketAdvanceReceiptV1,
+    LiveMarketStateV1, LiveMarketViewV1, LiveOrderFillPreviewV1,
 };
 pub use live_runtime::{
     CommodityMarketEvidenceV1, CommodityTradePreviewV1, DebtRepaymentResultV1,

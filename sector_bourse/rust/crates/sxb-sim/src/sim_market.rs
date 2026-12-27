@@ -520,7 +520,12 @@ pub(crate) fn refresh_market_quotes(
             clock,
             market.impact_policy().clone(),
             market.ledger_tick(),
-            market.receipts().clone(),
+            market
+                .receipts()
+                .values()
+                .cloned()
+                .map(|receipt| (receipt.request_id().to_owned(), receipt))
+                .collect(),
             market.official_close_history().clone(),
         )
         .map_err(|error| market_failure("refresh live market state", error))?;

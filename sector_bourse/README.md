@@ -95,6 +95,7 @@ cd ..
 - [测试与诊断](docs/development/testing-and-diagnostics.md)
 - [模组机制文档规范](docs/modding/README.md)
 - [公司目录与第三方 Mod 扩展](docs/development/modding-extension.md)
+- [公司名称与适配目录](docs/development/company-name-catalog.md)
 
 ## 开发约定
 

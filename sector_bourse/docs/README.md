@@ -36,6 +36,7 @@
 | [持久化、ABI 与恢复](development/persistence-and-abi.md) | FlatBuffers 传输、handle 栅栏、单键快照、哈希校验与失败语义 |
 | [测试与诊断](development/testing-and-diagnostics.md) | 测试分层、定向验证命令、开发日志码与可复现问题材料 |
 | [Mod 扩展指南](development/modding-extension.md) | 公司目录分片、语言元数据、匹配规则与扩展边界 |
+| [公司名称与适配目录](development/company-name-catalog.md) | 公司名称的代码入口、CSV 文件位置与已适配公司清单 |
 | [模组文档规范](modding/README.md) | 新增机制文档的写作规范、证据与公开信息边界 |
 | [Mod 元数据与双语安装包](modding/mod-metadata.md) | 中英文安装包、公司目录分片与自动构建约定 |
 

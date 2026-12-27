@@ -95,4 +95,5 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 - [公司目录条目合同](../../rust/crates/sxb-corporate/src/company_lifecycle_engine.rs)
 - [公司候选与目录投影](../../rust/crates/sxb-application/src/company_catalog_candidate_directory.rs)
 - [公司目录契约 ABI](../../rust/crates/sxb-abi/src/live_runtime_company_economy_equity_closure.rs)
+- [公司名称与适配目录](company-name-catalog.md)
 - [Mod 元数据与双语安装包](../modding/mod-metadata.md)

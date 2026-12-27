@@ -1147,7 +1147,8 @@ fn legacy_live_market_state_hash_v1(state: &LiveMarketStateV1) -> TestResult<Str
         writer.hash_reference("officialClose", state.official_close_history().state_hash()),
     )?;
     canonical_write(writer.signed_long("receiptCount", i64::try_from(state.receipts().len())?))?;
-    for (request_id, receipt) in state.receipts() {
+    for receipt in state.receipts().values() {
+        let request_id = receipt.request_id();
         let (from_day, from_tick, from_ledger) = receipt.from_position();
         let (to_day, to_tick, to_ledger) = receipt.to_position();
         canonical_write(writer.text("requestId"))?;
