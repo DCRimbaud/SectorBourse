@@ -34,6 +34,8 @@ mod _wire_generated_bindings {
                 let field_game_day = source.game_day;
                 let field_observation_wire = source.assemble_company_day_observation_observation.as_ref().ok_or_else(|| "missing required field observation".to_owned())?;
                 let field_observation = decode_sxb_economy_observation_assembly_observation_request(field_observation_wire.as_ref())?;
+                let field_classification_wire = source.classification.as_ref().ok_or_else(|| "missing required field classification".to_owned())?;
+                let field_classification = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_classification_batch_request(field_classification_wire.as_ref())?;
                 let field_company_states_wire = source.company_states.as_ref().ok_or_else(|| "missing required field company_states".to_owned())?;
                 let mut field_company_states = Vec::with_capacity(field_company_states_wire.len());
                 for field_company_states_item in field_company_states_wire {
@@ -56,7 +58,7 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
+                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::AssembleCompanyDayInitialization => {
                 let field_game_day = source.game_day;
@@ -1472,6 +1474,8 @@ mod _wire_generated_bindings {
                 let field_game_day = source.game_day;
                 let field_observation_wire = source.assemble_company_day_observation_observation.as_ref().ok_or_else(|| "missing required field observation".to_owned())?;
                 let field_observation = decode_sxb_economy_observation_assembly_observation_request(field_observation_wire.as_ref())?;
+                let field_classification_wire = source.classification.as_ref().ok_or_else(|| "missing required field classification".to_owned())?;
+                let field_classification = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_classification_batch_request(field_classification_wire.as_ref())?;
                 let field_company_states_wire = source.company_states.as_ref().ok_or_else(|| "missing required field company_states".to_owned())?;
                 let mut field_company_states = Vec::with_capacity(field_company_states_wire.len());
                 for field_company_states_item in field_company_states_wire {
@@ -1494,7 +1498,7 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
+                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::AssembleCompanyDayInitialization => {
                 let field_game_day = source.game_day;

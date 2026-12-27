@@ -142,6 +142,10 @@ mod _wire_generated_bindings {
             let value_plan = Box::new(encode_sxb_npc_equity_bootstrap_plan_plan_view(encoded_plan_value)?);
             output.plan = Some(value_plan);
         }
+        if let Some(encoded_projection_batch_value) = source.projection_batch {
+            let value_projection_batch = Box::new(crate::live_runtime_handle::economy_company_projection::encode_sxb_economy_company_projection_batch_view(encoded_projection_batch_value)?);
+            output.projection_batch = Some(value_projection_batch);
+        }
         Ok(output)
     }
 
@@ -360,6 +364,10 @@ mod _wire_generated_bindings {
         if let Some(encoded_plan_value) = source.plan {
             let value_plan = Box::new(encode_sxb_npc_equity_bootstrap_plan_plan_view(encoded_plan_value)?);
             output.plan = Some(value_plan);
+        }
+        if let Some(encoded_projection_batch_value) = source.projection_batch {
+            let value_projection_batch = Box::new(crate::live_runtime_handle::economy_company_projection::encode_sxb_economy_company_projection_batch_view(encoded_projection_batch_value)?);
+            output.projection_batch = Some(value_projection_batch);
         }
         Ok(output)
     }

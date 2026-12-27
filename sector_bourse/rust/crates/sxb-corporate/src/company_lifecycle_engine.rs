@@ -1266,6 +1266,8 @@ struct Transition {
     reason_code: CompanyLifecycleReasonCodeV1,
 }
 
+type LifecycleWatermark = (Option<u64>, Option<u64>);
+
 /// 公司生命周期唯一内存状态机。
 #[derive(Clone)]
 pub struct CompanyLifecycleEngineV1 {
@@ -1393,6 +1395,12 @@ impl CompanyLifecycleEngineV1 {
     }
 
     pub(crate) fn lifecycle_state_hash(&self) -> Result<String, CompanyError> {
+        Ok(self.lifecycle_state_hash_and_watermark()?.0)
+    }
+
+    pub(crate) fn lifecycle_state_hash_and_watermark(
+        &self,
+    ) -> Result<(String, LifecycleWatermark), CompanyError> {
         let mut writer = super::writer("COMPANY_LIFECYCLE_SNAPSHOT_V1")?;
         super::hash_text(&mut writer, &self.environment_generation.to_string())?;
         super::hash_text(&mut writer, &self.states.len().to_string())?;
@@ -1404,13 +1412,30 @@ impl CompanyLifecycleEngineV1 {
             super::hash_text(&mut writer, event.event_hash())?;
         }
         super::hash_text(&mut writer, &self.batches.len().to_string())?;
+        let mut best: Option<(u64, u64)> = None;
         for batch in self.batches.values() {
             super::hash_text(&mut writer, batch.record_hash())?;
+            let day = batch.batch.game_day();
+            let sequence = batch.batch.capture_sequence();
+            best = match best {
+                None => Some((day, sequence)),
+                Some((current_day, _)) if day > current_day => Some((day, sequence)),
+                Some((current_day, current_sequence))
+                    if day == current_day && sequence > current_sequence =>
+                {
+                    Some((day, sequence))
+                }
+                Some(current) => Some(current),
+            };
         }
-        Ok(writer.finish_hex())
+        let watermark = match best {
+            Some((day, sequence)) => (Some(day), Some(sequence)),
+            None => (None, None),
+        };
+        Ok((writer.finish_hex(), watermark))
     }
 
-    pub(crate) fn lifecycle_watermark(&self) -> (Option<u64>, Option<u64>) {
+    pub(crate) fn lifecycle_watermark(&self) -> LifecycleWatermark {
         let mut best: Option<(u64, u64)> = None;
         for record in self.batches.values() {
             let day = record.batch.game_day();

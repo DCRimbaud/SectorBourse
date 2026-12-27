@@ -94,7 +94,13 @@ public final class StarsectorEconomyObserver {
    */
   public GameEconomySnapshot observeForMarketDay(SectorAPI sector) {
     CaptureV1 capture = capture(sector, CaptureMode.MARKET_DAY);
-    return capture.withClassification(classifierAdapter.classify(capture.markets()));
+    EconomySectorClassificationBatchV1 classification =
+        classifierAdapter.classify(capture.markets());
+    TransitionCaptureCacheV1 cache = TRANSITION_CAPTURE.get();
+    if (cache.active && cache.sector == sector) {
+      cache.rememberMarketDayClassification(classification);
+    }
+    return capture.withClassification(classification);
   }
 
   /** 把已由 Rust 分类的观察和已由 ABI126 选出的可选 fallback 交由 Rust 装配首日公司日 typed 对象。 */
@@ -130,7 +136,15 @@ public final class StarsectorEconomyObserver {
 
   /** 为每日公司观察捕获市场与工业证据，不读取条件，也不做全来源哈希投影。 */
   CaptureV1 captureForCompanyDay(SectorAPI sector) {
-    return capture(sector, CaptureMode.COMPANY_DAY);
+    CaptureV1 capture = capture(sector, CaptureMode.COMPANY_DAY);
+    TransitionCaptureCacheV1 cache = TRANSITION_CAPTURE.get();
+    if (cache.active
+        && cache.sector == sector
+        && cache.classificationReusableForCompanyDay
+        && cache.classification != null) {
+      return capture.withCompanyDayClassification(cache.classification);
+    }
+    return capture.withCompanyDayClassification(classifierAdapter.classify(capture.markets()));
   }
 
   /** 开始一次日切观察作用域，使同一天的日开与公司日观察共享一次宿主经济读取。 */
@@ -723,17 +737,28 @@ public final class StarsectorEconomyObserver {
     private boolean active;
     private SectorAPI sector;
     private RawCaptureV1 raw;
+    private EconomySectorClassificationBatchV1 classification;
+    private boolean classificationReusableForCompanyDay;
 
     private void begin() {
       active = true;
       sector = null;
       raw = null;
+      classification = null;
+      classificationReusableForCompanyDay = false;
     }
 
     private void clear() {
       active = false;
       sector = null;
       raw = null;
+      classification = null;
+      classificationReusableForCompanyDay = false;
+    }
+
+    private void rememberMarketDayClassification(EconomySectorClassificationBatchV1 value) {
+      classification = Objects.requireNonNull(value, "classification");
+      classificationReusableForCompanyDay = raw != null && !raw.hasAnyIndustryEvidenceSources();
     }
   }
 
@@ -821,10 +846,8 @@ public final class StarsectorEconomyObserver {
     }
 
     private CaptureV1 project(CaptureMode mode, StarsectorEconomyObserver observer) {
-      List<GameMarketObservation> sourceMarkets =
-          mode == CaptureMode.COMPANY_DAY ? withoutConditions(markets) : markets;
       List<GameMarketObservation> projected =
-          observer.projectCapturedMarkets(sourceMarkets, industryEvidenceSources, mode);
+          observer.projectCapturedMarkets(markets, industryEvidenceSources, mode);
       List<String> projectedSourceModIds =
           mode == CaptureMode.COMPANY_DAY ? sourceModIdsWithoutConditions : sourceModIds;
       return new CaptureV1(
@@ -845,24 +868,8 @@ public final class StarsectorEconomyObserver {
           factionColorsById);
     }
 
-    private static List<GameMarketObservation> withoutConditions(
-        List<GameMarketObservation> sourceMarkets) {
-      boolean hasConditions = false;
-      for (GameMarketObservation market : sourceMarkets) {
-        if (!market.conditions().isEmpty()) {
-          hasConditions = true;
-          break;
-        }
-      }
-      if (!hasConditions) {
-        return sourceMarkets;
-      }
-      List<GameMarketObservation> result =
-          new ArrayList<GameMarketObservation>(sourceMarkets.size());
-      for (GameMarketObservation market : sourceMarkets) {
-        result.add(market.withoutConditions());
-      }
-      return Collections.unmodifiableList(result);
+    private boolean hasAnyIndustryEvidenceSources() {
+      return StarsectorEconomyObserver.hasAnyEvidenceSources(industryEvidenceSources);
     }
   }
 
@@ -882,6 +889,7 @@ public final class StarsectorEconomyObserver {
     private final List<String> industryIds;
     private final List<GameMarketObservation> markets;
     private final Map<String, Integer> factionColorsById;
+    private final EconomySectorClassificationBatchV1 classification;
 
     CaptureV1(
         GameRuntimeIdentity identity,
@@ -932,6 +940,42 @@ public final class StarsectorEconomyObserver {
         List<String> industryIds,
         List<GameMarketObservation> markets,
         Map<String, Integer> factionColorsById) {
+      this(
+          identity,
+          factionCount,
+          visibleMarketCount,
+          hiddenMarketCount,
+          conditionOnlyMarketCount,
+          failedMarketCount,
+          failedIndustryCount,
+          failedCommodityCount,
+          sourceModIds,
+          industryInstanceCount,
+          uniqueIndustryCount,
+          economicCommodityCount,
+          industryIds,
+          markets,
+          factionColorsById,
+          null);
+    }
+
+    private CaptureV1(
+        GameRuntimeIdentity identity,
+        int factionCount,
+        int visibleMarketCount,
+        int hiddenMarketCount,
+        int conditionOnlyMarketCount,
+        int failedMarketCount,
+        int failedIndustryCount,
+        int failedCommodityCount,
+        List<String> sourceModIds,
+        int industryInstanceCount,
+        int uniqueIndustryCount,
+        int economicCommodityCount,
+        List<String> industryIds,
+        List<GameMarketObservation> markets,
+        Map<String, Integer> factionColorsById,
+        EconomySectorClassificationBatchV1 classification) {
       this.identity = Objects.requireNonNull(identity, "identity");
       this.factionCount = factionCount;
       this.visibleMarketCount = visibleMarketCount;
@@ -956,6 +1000,7 @@ public final class StarsectorEconomyObserver {
           Collections.unmodifiableMap(
               new TreeMap<String, Integer>(
                   Objects.requireNonNull(factionColorsById, "factionColorsById")));
+      this.classification = classification;
     }
 
     int visibleMarketCount() {
@@ -976,6 +1021,33 @@ public final class StarsectorEconomyObserver {
 
     List<GameMarketObservation> markets() {
       return markets;
+    }
+
+    EconomySectorClassificationBatchV1 classification() {
+      if (classification == null) {
+        throw new IllegalStateException("company day capture classification is missing");
+      }
+      return classification;
+    }
+
+    CaptureV1 withCompanyDayClassification(EconomySectorClassificationBatchV1 value) {
+      return new CaptureV1(
+          identity,
+          factionCount,
+          visibleMarketCount,
+          hiddenMarketCount,
+          conditionOnlyMarketCount,
+          failedMarketCount,
+          failedIndustryCount,
+          failedCommodityCount,
+          sourceModIds,
+          industryInstanceCount,
+          uniqueIndustryCount,
+          economicCommodityCount,
+          industryIds,
+          markets,
+          factionColorsById,
+          Objects.requireNonNull(value, "classification"));
     }
 
     GameEconomySnapshot withClassification(EconomySectorClassificationBatchV1 classification) {

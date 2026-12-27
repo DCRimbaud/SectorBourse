@@ -31,7 +31,7 @@ use sxb_corporate::CompanyLifecyclePolicyV1;
 use sxb_types::Price;
 
 use super::live_runtime_handle::economy_company_projection::{
-    prepare_catalog, prepare_classification_batch_with_disruptions, prepare_policy,
+    prepare_catalog, prepare_classification_batch_with_disruptions, prepare_policy, BatchView,
     CatalogEntryRequest, ClassificationBatchRequest, InstrumentLinkView, PolicyRequest,
 };
 
@@ -102,6 +102,7 @@ struct Response {
     fallback_source: Option<FallbackSourceView>,
     bootstrap_markets: Option<Vec<SelectionView>>,
     plan: Option<PlanView>,
+    projection_batch: Option<BatchView>,
 }
 
 impl Response {
@@ -115,6 +116,7 @@ impl Response {
             fallback_source: None,
             bootstrap_markets: None,
             plan: None,
+            projection_batch: None,
         }
     }
 }
@@ -380,6 +382,8 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             .iter()
             .map(SelectionView::try_from_selection)
             .collect::<Result<Vec<_>, _>>()?;
+            let projection_batch_view = BatchView::from_batch(&projection_batch)
+                .map_err(|error| error.diagnostic_code())?;
             Ok(Response {
                 schema_version: SCHEMA_VERSION,
                 status: "PLANNED",
@@ -389,6 +393,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 fallback_source: None,
                 bootstrap_markets: Some(bootstrap_markets),
                 plan: Some(PlanView::try_from_plan(&plan)?),
+                projection_batch: Some(projection_batch_view),
             })
         }
         Request::Fallback {
@@ -446,6 +451,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 }),
                 bootstrap_markets: Some(bootstrap_markets),
                 plan: Some(PlanView::try_from_plan(&plan)?),
+                projection_batch: None,
             })
         }
         Request::ValuationPolicy {
@@ -466,6 +472,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 fallback_source: None,
                 bootstrap_markets: None,
                 plan: None,
+                projection_batch: None,
             })
         }
         Request::LifecyclePolicy {} => {
@@ -480,6 +487,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 fallback_source: None,
                 bootstrap_markets: None,
                 plan: None,
+                projection_batch: None,
             })
         }
     }
@@ -682,6 +690,17 @@ mod tests {
             response["bootstrapMarkets"][0]["selectionHash"],
             selection["selectionHash"]
         );
+        assert_eq!(
+            response["projectionBatch"]["inputClassificationHash"],
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        );
+        assert_eq!(response["projectionBatch"]["inputClassificationCount"], 1);
+        assert_eq!(
+            response["projectionBatch"]["projectionBatchHash"]
+                .as_str()
+                .map(str::len),
+            Some(64)
+        );
     }
 
     #[test]
@@ -690,6 +709,7 @@ mod tests {
             r#"{"operation":"FALLBACK","catalog":[],"markets":[{"marketId":"market-b","factionId":"persean","sourceEvidenceHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","playerOwned":false,"observedIndustryIds":["logistics"],"declaredIndustryIds":[]},{"marketId":"market-a","factionId":"hegemony","sourceEvidenceHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","playerOwned":false,"observedIndustryIds":["manufacturing"],"declaredIndustryIds":[]}],"listingGameDay":12,"fallbackPriceRaw":10000,"sharesOutstandingUnits":10000000,"lotSizeUnits":100}"#,
         ));
         assert_eq!(response["status"], "FALLBACK_PLANNED");
+        assert_eq!(response["projectionBatch"], Value::Null);
         assert_eq!(response["fallbackSource"]["marketId"], "market-a");
         assert_eq!(
             response["fallbackSource"]["sourceEvidenceHash"],

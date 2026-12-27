@@ -31,7 +31,9 @@ use crate::economy_sector_classifier::{
     EconomyClassifierErrorV1, EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1,
     EconomySectorClassificationDecisionV1, EconomySectorDefinitionV1, EconomySectorRoleV1,
 };
-use crate::industry_disruption_valuation::IndustryDisruptionClassificationV1;
+use crate::industry_disruption_valuation::{
+    IndustryDisruptionClassificationV1, IndustryDisruptionObservationV1,
+};
 use crate::npc_equity_bootstrap::bootstrap_npc_equity_lifecycle_policy_v1;
 
 const COMMODITY_OBSERVATION_DOMAIN: &str = "SXB_ECONOMY_COMMODITY_OBSERVATION_V1";
@@ -378,9 +380,40 @@ pub fn assemble_economy_company_day_observation(
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
     validate_observation_input(completeness, markets, game_day)?;
     let classification = classify_economy_market_observations(markets)?;
-    assemble_from_classification(
+    let projection_input = projection_input(&classification);
+    let disruptions = disruption_classifications_from_classification(&classification);
+    assemble_classified_company_day_observation(
         completeness,
-        &classification,
+        &projection_input,
+        &disruptions,
+        company_states,
+        catalog_entries,
+        projection_policy,
+        game_day,
+        shutdown_ledger_last_game_day,
+    )
+}
+
+/// 使用已完成的分类和停产证据装配公司日观察，避免再次分类同一批市场。
+///
+/// 分类批次与停产证据必须逐项具有相同分类哈希；分类输入由 ABI 层完成严格字段解析，
+/// 本入口仍校验完整性计数、游戏日以及公司覆盖/目录/投影闭合。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_observation_from_classification(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    company_states: &[EconomyCompanyCoverageFactV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    shutdown_ledger_last_game_day: Option<i64>,
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    validate_classification_observation(completeness, classification, disruptions, game_day)?;
+    assemble_classified_company_day_observation(
+        completeness,
+        classification,
+        disruptions,
         company_states,
         catalog_entries,
         projection_policy,
@@ -743,24 +776,7 @@ fn validate_initialization_observation(
     disruptions: &[IndustryDisruptionClassificationV1],
     game_day: i64,
 ) -> Result<(), EconomyObservationAssemblyErrorV1> {
-    if game_day < 0 {
-        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
-    }
-    if completeness.visible_market_count == 0 && !classification.results.is_empty() {
-        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
-    }
-    if classification.results.len() != disruptions.len()
-        || classification
-            .results
-            .iter()
-            .zip(disruptions)
-            .any(|(result, disruption)| {
-                result.classification_hash != disruption.classification_hash
-            })
-    {
-        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
-    }
-    Ok(())
+    validate_classification_observation(completeness, classification, disruptions, game_day)
 }
 
 fn observation_is_complete(completeness: EconomyObservationCompletenessFactV1) -> bool {
@@ -813,10 +829,72 @@ fn validate_observation_input(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn assemble_from_classification(
+fn validate_classification_observation(
     completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    game_day: i64,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    if game_day < 0 {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    if completeness.visible_market_count == 0 && !classification.results.is_empty() {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let distinct_markets = classification
+        .results
+        .iter()
+        .map(|result| result.observation.market_id.as_str())
+        .collect::<BTreeSet<_>>();
+    if u32::try_from(distinct_markets.len())
+        .is_ok_and(|count| count > completeness.visible_market_count)
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    if classification.results.len() != disruptions.len()
+        || classification
+            .results
+            .iter()
+            .zip(disruptions)
+            .any(|(result, disruption)| {
+                result.classification_hash != disruption.classification_hash
+            })
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(())
+}
+
+fn disruption_classifications_from_classification(
     classification: &EconomySectorClassificationBatchProjectionV1,
+) -> Vec<IndustryDisruptionClassificationV1> {
+    classification
+        .results
+        .iter()
+        .map(|result| {
+            let observation = &result.observation;
+            IndustryDisruptionClassificationV1 {
+                classification_hash: result.classification_hash.clone(),
+                observation: IndustryDisruptionObservationV1 {
+                    market_id: observation.market_id.clone(),
+                    industry_id: observation.industry_id.clone(),
+                    monthly_income_minor_units: observation.income_minor_units,
+                    remaining_disrupted_days_milli: observation.disrupted_days_milli,
+                    permanent_damage_minor_units: observation.permanent_damage_minor_units,
+                    restart_cost_minor_units: observation.restart_cost_minor_units,
+                    functional: observation.operational_evidence.functional,
+                    disrupted: observation.operational_evidence.disrupted,
+                },
+            }
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble_classified_company_day_observation(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
     company_states: &[EconomyCompanyCoverageFactV1],
     catalog_entries: &[CompanyCatalogEntryV1],
     projection_policy: &EconomyCompanyProjectionPolicyFactV1,
@@ -834,9 +912,8 @@ fn assemble_from_classification(
     let expected_market_ids = expected_market_ids(company_states)?;
     let baseline_ready = !expected_market_ids.is_empty();
 
-    let projection_input = projection_input(classification);
     let projection_batch = project_economy_company_batch(
-        &projection_input,
+        classification,
         projection_policy,
         active_catalog.entries(),
         game_day,
@@ -859,18 +936,18 @@ fn assemble_from_classification(
     let ledger_allows_observation =
         shutdown_ledger_last_game_day.is_none_or(|last_day| game_day >= last_day);
     let shutdown_evidence = if observation_complete && ledger_allows_observation {
-        let mut evidence = Vec::with_capacity(classification.results.len());
-        for result in &classification.results {
-            let observation = &result.observation;
+        let mut evidence = Vec::with_capacity(disruptions.len());
+        for disruption in disruptions {
+            let observation = &disruption.observation;
             evidence.push(
                 IndustryDisruptionFacilityEvidenceV1::new(
                     format!("{}:{}", observation.market_id, observation.industry_id),
-                    observation.income_minor_units,
-                    observation.disrupted_days_milli,
+                    observation.monthly_income_minor_units,
+                    observation.remaining_disrupted_days_milli,
                     observation.permanent_damage_minor_units,
                     observation.restart_cost_minor_units,
-                    observation.operational_evidence.functional,
-                    observation.operational_evidence.disrupted,
+                    observation.functional,
+                    observation.disrupted,
                 )
                 .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
             );

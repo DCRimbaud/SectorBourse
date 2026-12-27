@@ -5011,6 +5011,7 @@ table SxbNpcEquityBootstrapPlanResponseV1 {
   fallback_source: SxbNpcEquityBootstrapPlanFallbackSourceViewV1;
   bootstrap_markets: [SxbNpcEquityBootstrapPlanSelectionViewV1];
   plan: SxbNpcEquityBootstrapPlanPlanViewV1;
+  projection_batch: SxbEconomyCompanyProjectionBatchViewV1;
 }
 
 table SxbNpcEquityBootstrapPlanSelectionViewV1 {
@@ -9611,6 +9612,7 @@ table SxbOp126PlanNpcEquityBootstrapResultV1 {
   fallback_source: SxbNpcEquityBootstrapPlanFallbackSourceViewV1;
   bootstrap_markets: [SxbNpcEquityBootstrapPlanSelectionViewV1];
   plan: SxbNpcEquityBootstrapPlanPlanViewV1;
+  projection_batch: SxbEconomyCompanyProjectionBatchViewV1;
 }
 
 table SxbOp127ResolveWalletCreditLimitRequestV1 {

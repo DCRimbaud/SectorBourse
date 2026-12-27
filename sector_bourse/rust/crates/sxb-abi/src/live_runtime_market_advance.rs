@@ -1923,7 +1923,7 @@ mod tests {
         let handle_id = handle(&initialized)?;
         let mut facts = day_open_facts(handle_id, 2)?;
         facts.extend(day_open_facts(handle_id, 3)?);
-        let observation_request = json!({
+        let mut observation_request = json!({
             "operation": "ASSEMBLE_COMPANY_DAY_OBSERVATION",
             "gameDay": 1,
             "observation": {
@@ -1962,6 +1962,45 @@ mod tests {
                     "commodities": []
                 }]
             },
+            "classification": {
+                "classificationHash":
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "results": [{
+                    "classificationHash":
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "status": "CLASSIFIED",
+                    "role": "MANUFACTURING",
+                    "aggregationKey": {
+                        "kind": "FACTION_SECTOR",
+                        "factionId": "Hegemony",
+                        "normalizedFactionId": "hegemony",
+                        "aggregationIdentity": "heavy_industry",
+                        "keyHash":
+                            "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                    },
+                    "observation": {
+                        "marketId": "market-a",
+                        "factionId": "Hegemony",
+                        "normalizedFactionId": "hegemony",
+                        "industryId": "heavyindustry",
+                        "normalizedIndustryId": "heavyindustry",
+                        "sourceQuantity": null,
+                        "kind": "INDUSTRY",
+                        "playerOwned": false,
+                        "functional": true,
+                        "disrupted": false,
+                        "building": false,
+                        "upgrading": false,
+                        "incomeMinorUnits": 100,
+                        "upkeepMinorUnits": null,
+                        "disruptedDaysMilli": null,
+                        "permanentDamageMinorUnits": null,
+                        "restartCostMinorUnits": null,
+                        "observationHash":
+                            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                    }
+                }]
+            },
             "companyStates": [{
                 "aggregationKind": "INDEPENDENT_MARKET_COMPANY",
                 "independentMarketId": "market-a",
@@ -1988,6 +2027,7 @@ mod tests {
             },
             "shutdownLedgerLastGameDay": null
         });
+        observation_request["observation"]["markets"] = json!([]);
         let encoded = dispatch_live_runtime_buffer_operation(
             0,
             crate::LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,
@@ -2001,8 +2041,6 @@ mod tests {
 
         let mut second_observation_request = observation_request.clone();
         second_observation_request["gameDay"] = json!(2);
-        second_observation_request["observation"]["markets"][0]["industryIncomeMinorUnits"] =
-            json!(175);
         let second_encoded = dispatch_live_runtime_buffer_operation(
             0,
             crate::LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,

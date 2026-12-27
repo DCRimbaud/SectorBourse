@@ -147,6 +147,9 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
   默认投影政策）；ABI102/122/138 同步返回 Rust 派生的 complete、marketIds、
   sourceClassificationHashes、definitionHash、stateHash/observationHash 与 eligibility 证据，
   Java 只保留不可变 DTO、生成类型映射、协议传输与窄 host 端口。
+- ABI126 的普通计划结果同步携带 `projection_batch`，日开路径直接复用该批次而不再追加一次
+  ABI102 投影；ABI138 的公司日观察接收日开阶段已由 Rust 产出的分类批次，仅传完整性与失败
+  计数，避免重复分类和整份市场载荷二次上传。
 - ABI156 无状态聚合投影运行时、结算与账本契约的校验、顺序、金额算术和规范哈希；Java 只保留
   不可变 DTO、生成类型映射、协议传输和宿主窄端口，不保留第二套公式或验证状态机。
 - ABI157 无状态规范化宿主合并设置 JSON，由 Rust 严格解析重复键、转义、嵌套深度与数值格式，
@@ -174,7 +177,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 ## 当前验证基线
 
 - `flatc 26.12.11`；101 个 wire binding 文件、849 个可达记录、162 个操作绑定。
-- 协议指纹：`0896e13715b451fb47b1feac0b5d620374442b2d8c910b461cfd522a7fbca4d7`。
+- 协议指纹：`9ee9805e174a8e0ac5365546b967a52878a3bd0a4cbfaf9102f20d2ec0ae7081`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

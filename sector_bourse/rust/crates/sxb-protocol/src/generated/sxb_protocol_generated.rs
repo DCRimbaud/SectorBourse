@@ -179073,6 +179073,7 @@ pub mod sxb {
             pub const VT_FALLBACK_SOURCE: ::flatbuffers::VOffsetT = 14;
             pub const VT_BOOTSTRAP_MARKETS: ::flatbuffers::VOffsetT = 16;
             pub const VT_PLAN: ::flatbuffers::VOffsetT = 18;
+            pub const VT_PROJECTION_BATCH: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -179085,6 +179086,7 @@ pub mod sxb {
                 args: &'args SxbNpcEquityBootstrapPlanResponseV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbNpcEquityBootstrapPlanResponseV1<'bldr>> {
                 let mut builder = SxbNpcEquityBootstrapPlanResponseV1Builder::new(_fbb);
+                if let Some(x) = args.projection_batch { builder.add_projection_batch(x); }
                 if let Some(x) = args.plan { builder.add_plan(x); }
                 if let Some(x) = args.bootstrap_markets { builder.add_bootstrap_markets(x); }
                 if let Some(x) = args.fallback_source { builder.add_fallback_source(x); }
@@ -179119,6 +179121,9 @@ pub mod sxb {
                 let plan = self.plan().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let projection_batch = self.projection_batch().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbNpcEquityBootstrapPlanResponseV1T {
                     schema_version,
                     status,
@@ -179128,6 +179133,7 @@ pub mod sxb {
                     fallback_source,
                     bootstrap_markets,
                     plan,
+                    projection_batch,
                 }
             }
 
@@ -179194,6 +179200,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanPlanViewV1>>(SxbNpcEquityBootstrapPlanResponseV1::VT_PLAN, None)}
             }
+
+            #[inline]
+            pub fn projection_batch(&self) -> Option<SxbEconomyCompanyProjectionBatchViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionBatchViewV1>>(SxbNpcEquityBootstrapPlanResponseV1::VT_PROJECTION_BATCH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbNpcEquityBootstrapPlanResponseV1<'_> {
@@ -179210,6 +179224,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackSourceViewV1>>("fallback_source", Self::VT_FALLBACK_SOURCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanSelectionViewV1>>>>("bootstrap_markets", Self::VT_BOOTSTRAP_MARKETS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanPlanViewV1>>("plan", Self::VT_PLAN, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionBatchViewV1>>("projection_batch", Self::VT_PROJECTION_BATCH, false)?
                     .finish();
                 Ok(())
             }
@@ -179224,6 +179239,7 @@ pub mod sxb {
             pub fallback_source: Option<::flatbuffers::WIPOffset<SxbNpcEquityBootstrapPlanFallbackSourceViewV1<'a>>>,
             pub bootstrap_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanSelectionViewV1<'a>>>>>,
             pub plan: Option<::flatbuffers::WIPOffset<SxbNpcEquityBootstrapPlanPlanViewV1<'a>>>,
+            pub projection_batch: Option<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1<'a>>>,
         }
 
         impl<'a> Default for SxbNpcEquityBootstrapPlanResponseV1Args<'a> {
@@ -179238,6 +179254,7 @@ pub mod sxb {
                     fallback_source: None,
                     bootstrap_markets: None,
                     plan: None,
+                    projection_batch: None,
                 }
             }
         }
@@ -179289,6 +179306,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_projection_batch(&mut self, projection_batch: ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1>>(SxbNpcEquityBootstrapPlanResponseV1::VT_PROJECTION_BATCH, projection_batch);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbNpcEquityBootstrapPlanResponseV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbNpcEquityBootstrapPlanResponseV1Builder {
@@ -179315,6 +179337,7 @@ pub mod sxb {
                 ds.field("fallback_source", &self.fallback_source());
                 ds.field("bootstrap_markets", &self.bootstrap_markets());
                 ds.field("plan", &self.plan());
+                ds.field("projection_batch", &self.projection_batch());
                 ds.finish()
             }
         }
@@ -179330,6 +179353,7 @@ pub mod sxb {
             pub fallback_source: Option<alloc::boxed::Box<SxbNpcEquityBootstrapPlanFallbackSourceViewV1T>>,
             pub bootstrap_markets: Option<alloc::vec::Vec<SxbNpcEquityBootstrapPlanSelectionViewV1T>>,
             pub plan: Option<alloc::boxed::Box<SxbNpcEquityBootstrapPlanPlanViewV1T>>,
+            pub projection_batch: Option<alloc::boxed::Box<SxbEconomyCompanyProjectionBatchViewV1T>>,
         }
 
         impl Default for SxbNpcEquityBootstrapPlanResponseV1T {
@@ -179343,6 +179367,7 @@ pub mod sxb {
                     fallback_source: None,
                     bootstrap_markets: None,
                     plan: None,
+                    projection_batch: None,
                 }
             }
         }
@@ -179374,6 +179399,9 @@ pub mod sxb {
                 let plan = self.plan.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let projection_batch = self.projection_batch.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbNpcEquityBootstrapPlanResponseV1::create(_fbb, &SxbNpcEquityBootstrapPlanResponseV1Args{
                     schema_version,
                     status,
@@ -179383,6 +179411,7 @@ pub mod sxb {
                     fallback_source,
                     bootstrap_markets,
                     plan,
+                    projection_batch,
                 })
             }
         }
@@ -321401,6 +321430,7 @@ pub mod sxb {
             pub const VT_FALLBACK_SOURCE: ::flatbuffers::VOffsetT = 8;
             pub const VT_BOOTSTRAP_MARKETS: ::flatbuffers::VOffsetT = 10;
             pub const VT_PLAN: ::flatbuffers::VOffsetT = 12;
+            pub const VT_PROJECTION_BATCH: ::flatbuffers::VOffsetT = 14;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -321413,6 +321443,7 @@ pub mod sxb {
                 args: &'args SxbOp126PlanNpcEquityBootstrapResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp126PlanNpcEquityBootstrapResultV1<'bldr>> {
                 let mut builder = SxbOp126PlanNpcEquityBootstrapResultV1Builder::new(_fbb);
+                if let Some(x) = args.projection_batch { builder.add_projection_batch(x); }
                 if let Some(x) = args.plan { builder.add_plan(x); }
                 if let Some(x) = args.bootstrap_markets { builder.add_bootstrap_markets(x); }
                 if let Some(x) = args.fallback_source { builder.add_fallback_source(x); }
@@ -321437,12 +321468,16 @@ pub mod sxb {
                 let plan = self.plan().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let projection_batch = self.projection_batch().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbOp126PlanNpcEquityBootstrapResultV1T {
                     lifecycle_policy,
                     valuation_policy,
                     fallback_source,
                     bootstrap_markets,
                     plan,
+                    projection_batch,
                 }
             }
 
@@ -321485,6 +321520,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanPlanViewV1>>(SxbOp126PlanNpcEquityBootstrapResultV1::VT_PLAN, None)}
             }
+
+            #[inline]
+            pub fn projection_batch(&self) -> Option<SxbEconomyCompanyProjectionBatchViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionBatchViewV1>>(SxbOp126PlanNpcEquityBootstrapResultV1::VT_PROJECTION_BATCH, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp126PlanNpcEquityBootstrapResultV1<'_> {
@@ -321498,6 +321541,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackSourceViewV1>>("fallback_source", Self::VT_FALLBACK_SOURCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanSelectionViewV1>>>>("bootstrap_markets", Self::VT_BOOTSTRAP_MARKETS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanPlanViewV1>>("plan", Self::VT_PLAN, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionBatchViewV1>>("projection_batch", Self::VT_PROJECTION_BATCH, false)?
                     .finish();
                 Ok(())
             }
@@ -321509,6 +321553,7 @@ pub mod sxb {
             pub fallback_source: Option<::flatbuffers::WIPOffset<SxbNpcEquityBootstrapPlanFallbackSourceViewV1<'a>>>,
             pub bootstrap_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanSelectionViewV1<'a>>>>>,
             pub plan: Option<::flatbuffers::WIPOffset<SxbNpcEquityBootstrapPlanPlanViewV1<'a>>>,
+            pub projection_batch: Option<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1<'a>>>,
         }
 
         impl<'a> Default for SxbOp126PlanNpcEquityBootstrapResultV1Args<'a> {
@@ -321520,6 +321565,7 @@ pub mod sxb {
                     fallback_source: None,
                     bootstrap_markets: None,
                     plan: None,
+                    projection_batch: None,
                 }
             }
         }
@@ -321556,6 +321602,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_projection_batch(&mut self, projection_batch: ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionBatchViewV1>>(SxbOp126PlanNpcEquityBootstrapResultV1::VT_PROJECTION_BATCH, projection_batch);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp126PlanNpcEquityBootstrapResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp126PlanNpcEquityBootstrapResultV1Builder {
@@ -321579,6 +321630,7 @@ pub mod sxb {
                 ds.field("fallback_source", &self.fallback_source());
                 ds.field("bootstrap_markets", &self.bootstrap_markets());
                 ds.field("plan", &self.plan());
+                ds.field("projection_batch", &self.projection_batch());
                 ds.finish()
             }
         }
@@ -321591,6 +321643,7 @@ pub mod sxb {
             pub fallback_source: Option<alloc::boxed::Box<SxbNpcEquityBootstrapPlanFallbackSourceViewV1T>>,
             pub bootstrap_markets: Option<alloc::vec::Vec<SxbNpcEquityBootstrapPlanSelectionViewV1T>>,
             pub plan: Option<alloc::boxed::Box<SxbNpcEquityBootstrapPlanPlanViewV1T>>,
+            pub projection_batch: Option<alloc::boxed::Box<SxbEconomyCompanyProjectionBatchViewV1T>>,
         }
 
         impl Default for SxbOp126PlanNpcEquityBootstrapResultV1T {
@@ -321601,6 +321654,7 @@ pub mod sxb {
                     fallback_source: None,
                     bootstrap_markets: None,
                     plan: None,
+                    projection_batch: None,
                 }
             }
         }
@@ -321625,12 +321679,16 @@ pub mod sxb {
                 let plan = self.plan.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let projection_batch = self.projection_batch.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbOp126PlanNpcEquityBootstrapResultV1::create(_fbb, &SxbOp126PlanNpcEquityBootstrapResultV1Args{
                     lifecycle_policy,
                     valuation_policy,
                     fallback_source,
                     bootstrap_markets,
                     plan,
+                    projection_batch,
                 })
             }
         }

@@ -283,6 +283,7 @@ pub use economy_company_projection::{
 pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
 pub use economy_observation_assembly::{
     assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+    assemble_economy_company_day_observation_from_classification,
     canonicalize_economy_aggregation_key_v1, canonicalize_economy_classification_batch_v1,
     canonicalize_economy_commodity_observation_v1, canonicalize_economy_industry_observation_v1,
     canonicalize_economy_sector_classification_v1, canonicalize_economy_sector_definition_v1,

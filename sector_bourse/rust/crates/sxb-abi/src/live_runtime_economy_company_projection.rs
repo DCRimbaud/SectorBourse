@@ -278,7 +278,7 @@ impl PolicyView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct BatchView {
+pub(crate) struct BatchView {
     input_classification_hash: String,
     input_classification_count: i64,
     policy: PolicyView,
@@ -288,7 +288,7 @@ struct BatchView {
 }
 
 impl BatchView {
-    fn from_batch(
+    pub(crate) fn from_batch(
         batch: &sxb_application::EconomyCompanyProjectionBatchV1,
     ) -> Result<Self, EconomyCompanyProjectionErrorV1> {
         let input_classification_count = i64::from(batch.input_classification_count);

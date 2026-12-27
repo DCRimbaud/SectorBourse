@@ -31,7 +31,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("day2-buy", OrderSide.BUY, 2, 1, 400, FillPositionEffectV1.OPEN_LONG));
     assertEquals(
         Collections.singleton("day2-sell"),
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(
             positive, INSTRUMENT, Collections.<String>emptySet()));
 
     List<FillV1> reverse =
@@ -41,7 +41,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("day2-sell", OrderSide.SELL, 2, 1, 300, FillPositionEffectV1.CLOSE_LONG));
     assertEquals(
         Collections.singleton("day2-buy-back"),
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(
             reverse, INSTRUMENT, Collections.<String>emptySet()));
   }
 
@@ -52,7 +52,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("buy", OrderSide.BUY, 2, 1, 100, FillPositionEffectV1.OPEN_LONG),
             fill("sell", OrderSide.SELL, 2, 2, 100, FillPositionEffectV1.CLOSE_LONG));
     assertTrue(
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(
                 fills, INSTRUMENT, Collections.<String>emptySet())
             .isEmpty());
   }
@@ -66,7 +66,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("same-day-buy", OrderSide.BUY, 2, 1, 200, FillPositionEffectV1.OPEN_LONG),
             fill("risk-sell", OrderSide.SELL, 2, 2, 200, FillPositionEffectV1.CLOSE_LONG));
     assertTrue(
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(risk, INSTRUMENT, excluded)
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(risk, INSTRUMENT, excluded)
             .isEmpty());
 
     List<FillV1> unknown =
@@ -75,7 +75,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("day2-buy", OrderSide.BUY, 2, 1, 200, FillPositionEffectV1.OPEN_LONG),
             fill("day2-sell", OrderSide.SELL, 2, 2, 200, FillPositionEffectV1.CLOSE_LONG));
     assertTrue(
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(
                 unknown, INSTRUMENT, Collections.<String>emptySet())
             .isEmpty());
   }
@@ -90,7 +90,7 @@ class TradingTerminalSessionPresenterDoTTest {
             fill("second-sell", OrderSide.SELL, 2, 3, 50, FillPositionEffectV1.CLOSE_LONG));
     assertEquals(
         new HashSet<String>(Arrays.asList("first-sell", "second-sell")),
-        TradingTerminalSessionPresenterV1.doTCompletionFillIds(
+        TradingTerminalDoTMarkerClassifierV1.completionFillIds(
             fills, INSTRUMENT, Collections.<String>emptySet()));
   }
 

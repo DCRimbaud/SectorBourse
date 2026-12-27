@@ -14,6 +14,7 @@ import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedCallV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -42,12 +43,14 @@ final class StarsectorCompanyDayObservationProjectionV1 {
 
   SxbMarketAdvanceCompanyDayObservationDtoV1T project(
       StarsectorEconomyObserver.CaptureV1 capture,
+      EconomySectorClassificationBatchV1 classification,
       List<CompanyLifecycleStateV1> companyStates,
       CompanyCatalogV1 companyCatalog,
       EconomyCompanyProjectionPolicyV1 projectionPolicy,
       long gameDay,
       Optional<IndustryDisruptionLedgerSnapshotV1> ledger) {
     Objects.requireNonNull(capture, "capture");
+    Objects.requireNonNull(classification, "classification");
     Objects.requireNonNull(companyStates, "companyStates");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(projectionPolicy, "projectionPolicy");
@@ -61,20 +64,16 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         capture.failedMarketCount(),
         capture.failedIndustryCount(),
         capture.failedCommodityCount());
-    SxbEconomyObservationAssemblyMarketRequestV1T[] markets =
-        new SxbEconomyObservationAssemblyMarketRequestV1T[capture.markets().size()];
-    for (int index = 0; index < markets.length; index++) {
-      markets[index] =
-          StarsectorEconomyTypedWireV1.toClassificationMarket(
-              Objects.requireNonNull(capture.markets().get(index), "market"));
-    }
-    observation.setMarkets(markets);
+    // 分类批次已由 Rust 产出并携带完整来源事实，此处只传完整性计数，避免重复编码全市场载荷。
+    observation.setMarkets(new SxbEconomyObservationAssemblyMarketRequestV1T[0]);
 
     SxbOp138AssembleEconomyObservationRequestV1T request =
         new SxbOp138AssembleEconomyObservationRequestV1T();
     request.setTag(SxbEconomyObservationAssemblyRequestV1KindV1.AssembleCompanyDayObservation);
     request.setGameDay(gameDay);
     request.setAssembleCompanyDayObservationObservation(observation);
+    request.setClassification(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(classification));
     SxbEconomyObservationAssemblyCompanyStateRequestV1T[] states =
         new SxbEconomyObservationAssemblyCompanyStateRequestV1T[companyStates.size()];
     for (int index = 0; index < states.length; index++) {

@@ -344,32 +344,6 @@ public final class GameMarketObservation {
         conditions);
   }
 
-  /** 返回剥离市场条件、保留其余字段与停产证据的市场观察；用于公司日轻量投影。 */
-  GameMarketObservation withoutConditions() {
-    if (conditions.isEmpty()) {
-      return this;
-    }
-    return new GameMarketObservation(
-        marketId,
-        name,
-        factionId,
-        factionName,
-        size,
-        playerOwned,
-        stabilityMilli,
-        netIncomeMinorUnits,
-        grossIncomeMinorUnits,
-        exportIncomeMinorUnits,
-        industryIncomeMinorUnits,
-        industryUpkeepMinorUnits,
-        tags,
-        industryNames,
-        industryIds,
-        economicCommodityCount,
-        industries,
-        commodities);
-  }
-
   public String marketId() {
     return marketId;
   }

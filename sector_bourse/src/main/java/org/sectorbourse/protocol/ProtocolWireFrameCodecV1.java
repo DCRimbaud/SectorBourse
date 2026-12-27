@@ -52,7 +52,7 @@ public final class ProtocolWireFrameCodecV1 {
   private static final byte[] FILE_IDENTIFIER = {'S', 'X', 'P', 'B'};
   // 编译期冻结协议指纹，避免脚本类加载器在运行时禁止 JAR 资源访问。
   private static final String PROTOCOL_FINGERPRINT_HEX =
-      "0896e13715b451fb47b1feac0b5d620374442b2d8c910b461cfd522a7fbca4d7";
+      "9ee9805e174a8e0ac5365546b967a52878a3bd0a4cbfaf9102f20d2ec0ae7081";
   private static final byte[] PROTOCOL_FINGERPRINT = parseFingerprint(PROTOCOL_FINGERPRINT_HEX);
   private static final int REQUIRED_LENGTH_BYTES = 4;
 

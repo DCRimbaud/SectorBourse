@@ -17,6 +17,7 @@ import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 
@@ -75,11 +76,12 @@ public final class StarsectorCompanyLifecycleObserver {
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
     StarsectorEconomyObserver.CaptureV1 capture = economyObserver.captureForCompanyDay(sector);
+    EconomySectorClassificationBatchV1 classification = capture.classification();
     long captureUs = elapsedUs(captureStartedNanos);
     long projectStartedNanos = System.nanoTime();
     sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T result =
         observationProjection.project(
-            capture, states, companyCatalog, projectionPolicy, gameDay, ledger);
+            capture, classification, states, companyCatalog, projectionPolicy, gameDay, ledger);
     long projectUs = elapsedUs(projectStartedNanos);
     SectorBourseDiagnosticLog.developer(
         LOG,

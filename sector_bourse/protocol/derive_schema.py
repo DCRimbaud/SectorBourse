@@ -249,6 +249,10 @@ CONTEXTUAL_OVERRIDES = {
         "live_runtime_npc_equity_bootstrap_plan.rs",
         "PolicyRequest",
     ): "live_runtime_economy_company_projection.rs",
+    (
+        "live_runtime_npc_equity_bootstrap_plan.rs",
+        "BatchView",
+    ): "live_runtime_economy_company_projection.rs",
 }
 
 FILE_TYPE_ALIASES = {

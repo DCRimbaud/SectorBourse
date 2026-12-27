@@ -91,16 +91,22 @@ class StarsectorEconomyCompanyProjectionAdapterV1Test {
                   new SxbOp102ProjectEconomyCompanyResultV1T());
             });
     EconomySectorClassificationBatchV1 classifications =
-        new EconomySectorClassificationBatchV1(Collections.emptyList());
+        EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+            Collections.emptyList(), repeat('a'), repeat('b'));
+    EconomyCompanyProjectionPolicyV1 policy =
+        new EconomyCompanyProjectionPolicyV1(
+            "policy-v1",
+            EnumSet.of(EconomySectorRoleV1.PRODUCTIVE),
+            EnumSet.of(EconomyIndustryKindV1.INDUSTRY),
+            true,
+            false,
+            false,
+            false,
+            repeat('c'));
 
     assertThrows(
         IllegalStateException.class,
-        () ->
-            adapter.project(
-                classifications,
-                EconomyCompanyProjectionPolicyV1.defaultPolicy(),
-                CompanyCatalogV1.empty(),
-                17L));
+        () -> adapter.project(classifications, policy, CompanyCatalogV1.empty(), 17L));
 
     SxbOp102ProjectEconomyCompanyRequestV1T request = captured.get();
     assertEquals(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.Project, request.getTag());
@@ -171,5 +177,9 @@ class StarsectorEconomyCompanyProjectionAdapterV1Test {
                 adapter.selectUniqueCatalogCompanies(
                     Collections.emptyList(), CompanyCatalogV1.empty()));
     assertEquals("economy company projection response payload is not closed", failure.getMessage());
+  }
+
+  private static String repeat(char value) {
+    return new String(new char[64]).replace('\0', value);
   }
 }
