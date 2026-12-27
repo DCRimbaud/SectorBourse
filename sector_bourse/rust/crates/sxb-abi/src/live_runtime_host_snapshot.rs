@@ -202,7 +202,9 @@ pub(super) fn previous_clean_marks(
 ) -> BTreeMap<String, i64> {
     let mut result = BTreeMap::new();
     for (instrument_id, _) in market.quotes() {
-        let values = history.samples(instrument_id);
+        let values = history
+            .read_samples_before(instrument_id, None, 2)
+            .unwrap_or_default();
         if let Some(previous) = values.iter().rev().nth(1) {
             result.insert(instrument_id.to_owned(), previous.price_raw());
         }
@@ -216,14 +218,12 @@ pub(super) fn recent_clean_marks(
 ) -> BTreeMap<String, Vec<i64>> {
     let mut result = BTreeMap::new();
     for (instrument_id, _) in market.quotes() {
-        let values = history.samples(instrument_id);
-        let from = values.len().saturating_sub(MAX_RECENT_CLEAN_MARKS);
+        let values = history
+            .read_samples_before(instrument_id, None, MAX_RECENT_CLEAN_MARKS)
+            .unwrap_or_default();
         result.insert(
             instrument_id.to_owned(),
-            values[from..]
-                .iter()
-                .map(|sample| sample.price_raw())
-                .collect(),
+            values.iter().map(|sample| sample.price_raw()).collect(),
         );
     }
     result

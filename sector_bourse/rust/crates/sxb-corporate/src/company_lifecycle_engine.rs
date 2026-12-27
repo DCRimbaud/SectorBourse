@@ -1268,6 +1268,21 @@ struct Transition {
 
 type LifecycleWatermark = (Option<u64>, Option<u64>);
 
+fn merge_lifecycle_watermark(
+    current: LifecycleWatermark,
+    day: u64,
+    sequence: u64,
+) -> LifecycleWatermark {
+    match current {
+        (Some(current_day), Some(current_sequence))
+            if current_day > day || (current_day == day && current_sequence >= sequence) =>
+        {
+            current
+        }
+        _ => (Some(day), Some(sequence)),
+    }
+}
+
 /// 公司生命周期唯一内存状态机。
 #[derive(Clone)]
 pub struct CompanyLifecycleEngineV1 {
@@ -1276,6 +1291,10 @@ pub struct CompanyLifecycleEngineV1 {
     states: BTreeMap<String, CompanyLifecycleStateV1>,
     batches: BTreeMap<String, Arc<BatchRecord>>,
     events: EventStore,
+    events_log_hash: String,
+    batches_log_hash: String,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
     environment_generation: i64,
 }
 
@@ -1289,6 +1308,10 @@ impl CompanyLifecycleEngineV1 {
             states: BTreeMap::new(),
             batches: BTreeMap::new(),
             events: EventStore::new(),
+            events_log_hash: super::EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned(),
+            batches_log_hash: super::EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned(),
+            last_lifecycle_game_day: None,
+            last_capture_sequence: None,
             environment_generation: -1,
         }
     }
@@ -1321,12 +1344,35 @@ impl CompanyLifecycleEngineV1 {
         } else {
             CompanyCatalogV1::empty()
         };
+        let mut restored_watermark: LifecycleWatermark = (None, None);
+        for record in snapshot.batches() {
+            restored_watermark = merge_lifecycle_watermark(
+                restored_watermark,
+                record.batch().game_day(),
+                record.batch().capture_sequence(),
+            );
+        }
         let mut engine = Self {
             owner_id,
             catalog: effective_catalog,
             states: BTreeMap::new(),
             batches: BTreeMap::new(),
             events: EventStore::from_vec(snapshot.events().to_vec()),
+            events_log_hash: super::fold_company_lifecycle_log(
+                super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
+                snapshot
+                    .events()
+                    .iter()
+                    .map(CompanyLifecycleEventV1::event_hash),
+            )?,
+            batches_log_hash: super::fold_company_lifecycle_batch_log(
+                snapshot
+                    .batches()
+                    .iter()
+                    .map(CompanyLifecycleBatchRecordV1::record_hash),
+            )?,
+            last_lifecycle_game_day: restored_watermark.0,
+            last_capture_sequence: restored_watermark.1,
             environment_generation: snapshot.environment_generation(),
         };
         for state in snapshot.states() {
@@ -1401,37 +1447,17 @@ impl CompanyLifecycleEngineV1 {
     pub(crate) fn lifecycle_state_hash_and_watermark(
         &self,
     ) -> Result<(String, LifecycleWatermark), CompanyError> {
-        let mut writer = super::writer("COMPANY_LIFECYCLE_SNAPSHOT_V1")?;
+        let mut writer = super::writer("COMPANY_LIFECYCLE_SNAPSHOT_V2")?;
         super::hash_text(&mut writer, &self.environment_generation.to_string())?;
         super::hash_text(&mut writer, &self.states.len().to_string())?;
         for state in self.states.values() {
             super::hash_text(&mut writer, state.state_hash())?;
         }
         super::hash_text(&mut writer, &self.events.len().to_string())?;
-        for event in self.events.iter() {
-            super::hash_text(&mut writer, event.event_hash())?;
-        }
+        super::hash_text(&mut writer, &self.events_log_hash)?;
         super::hash_text(&mut writer, &self.batches.len().to_string())?;
-        let mut best: Option<(u64, u64)> = None;
-        for batch in self.batches.values() {
-            super::hash_text(&mut writer, batch.record_hash())?;
-            let day = batch.batch.game_day();
-            let sequence = batch.batch.capture_sequence();
-            best = match best {
-                None => Some((day, sequence)),
-                Some((current_day, _)) if day > current_day => Some((day, sequence)),
-                Some((current_day, current_sequence))
-                    if day == current_day && sequence > current_sequence =>
-                {
-                    Some((day, sequence))
-                }
-                Some(current) => Some(current),
-            };
-        }
-        let watermark = match best {
-            Some((day, sequence)) => (Some(day), Some(sequence)),
-            None => (None, None),
-        };
+        super::hash_text(&mut writer, &self.batches_log_hash)?;
+        let watermark = (self.last_lifecycle_game_day, self.last_capture_sequence);
         Ok((writer.finish_hex(), watermark))
     }
 
@@ -1568,15 +1594,25 @@ impl CompanyLifecycleEngineV1 {
             return Ok(CompanyLifecycleMutationResultV1::conflict());
         }
         if batch.scan_status() != CompanyScanStatus::Complete || !batch.adapter_enabled() {
-            self.batches.insert(
-                batch.idempotency_key().to_owned(),
-                Arc::new(BatchRecord::new(
-                    batch.clone(),
-                    policy.policy_hash().to_owned(),
-                    Vec::new(),
-                    &self.events,
-                )?),
+            let record = Arc::new(BatchRecord::new(
+                batch.clone(),
+                policy.policy_hash().to_owned(),
+                Vec::new(),
+                &self.events,
+            )?);
+            self.batches_log_hash = super::xor_company_lifecycle_batch_log(
+                &self.batches_log_hash,
+                record.record_hash(),
+            )?;
+            let watermark = merge_lifecycle_watermark(
+                (self.last_lifecycle_game_day, self.last_capture_sequence),
+                batch.game_day(),
+                batch.capture_sequence(),
             );
+            self.last_lifecycle_game_day = watermark.0;
+            self.last_capture_sequence = watermark.1;
+            self.batches
+                .insert(batch.idempotency_key().to_owned(), record);
             return Ok(CompanyLifecycleMutationResultV1::applied(Vec::new()));
         }
 
@@ -1709,11 +1745,9 @@ impl CompanyLifecycleEngineV1 {
 
         let mut pending_by_key: BTreeMap<&str, &CompanyLifecycleEventV1> = BTreeMap::new();
         for event in &pending {
-            if let Some(existing) = self.events.find_by_idempotency_key(event.idempotency_key()) {
-                if existing != event {
-                    return Ok(CompanyLifecycleMutationResultV1::conflict());
-                }
-            } else if let Some(existing) = pending_by_key.get(event.idempotency_key()) {
+            // 新批次的事件键由 (batchIdempotencyKey, companyId) 派生；批次键刚通过幂等检查，
+            // 因此只需检查本批内部冲突，不能为每个公司线性扫描全部历史事件。
+            if let Some(existing) = pending_by_key.get(event.idempotency_key()) {
                 if *existing != event {
                     return Ok(CompanyLifecycleMutationResultV1::conflict());
                 }
@@ -1738,9 +1772,25 @@ impl CompanyLifecycleEngineV1 {
             event_indices,
             &pending,
         )?;
+        self.batches_log_hash = super::xor_company_lifecycle_batch_log(
+            &self.batches_log_hash,
+            batch_record.record_hash(),
+        )?;
         for event in &pending {
+            self.events_log_hash = super::extend_company_lifecycle_log(
+                super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
+                &self.events_log_hash,
+                event.event_hash(),
+            )?;
             self.events.push(event.clone());
         }
+        let watermark = merge_lifecycle_watermark(
+            (self.last_lifecycle_game_day, self.last_capture_sequence),
+            batch.game_day(),
+            batch.capture_sequence(),
+        );
+        self.last_lifecycle_game_day = watermark.0;
+        self.last_capture_sequence = watermark.1;
         self.states = candidate_states;
         self.batches
             .insert(batch.idempotency_key().to_owned(), Arc::new(batch_record));
@@ -1902,6 +1952,11 @@ impl CompanyLifecycleEngineV1 {
         let mut states = self.states.clone();
         states.insert(candidate.company_id.clone(), candidate.after.clone());
         self.states = states;
+        self.events_log_hash = super::extend_company_lifecycle_log(
+            super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
+            &self.events_log_hash,
+            candidate.event.event_hash(),
+        )?;
         self.events.push(candidate.event.clone());
         candidate.published = true;
         Ok(())
@@ -2020,6 +2075,11 @@ impl CompanyLifecycleEngineV1 {
         let mut states = self.states.clone();
         states.insert(after.identity().company_id().to_owned(), after);
         self.states = states;
+        self.events_log_hash = super::extend_company_lifecycle_log(
+            super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
+            &self.events_log_hash,
+            event.event_hash(),
+        )?;
         self.events.push(event);
         Ok(())
     }
@@ -3798,6 +3858,28 @@ mod tests {
             0
         );
         assert!(!reset.events()[0].after_state().listed());
+        Ok(())
+    }
+
+    #[test]
+    fn restored_incremental_lifecycle_hash_matches_future_snapshot(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(
+            &batch_with_environment("hash-day-2", 2, 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let base = engine.capture_snapshot()?;
+        assert_eq!(engine.lifecycle_state_hash()?, base.state_hash());
+
+        let mut restored = CompanyLifecycleEngineV1::restore(base, CompanyCatalogV1::empty())?;
+        restored.observe(
+            &batch_with_environment("hash-day-10", 10, 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let after = restored.capture_snapshot()?;
+        assert_eq!(restored.lifecycle_state_hash()?, after.state_hash());
         Ok(())
     }
 

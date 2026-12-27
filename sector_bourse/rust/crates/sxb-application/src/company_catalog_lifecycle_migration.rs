@@ -648,8 +648,9 @@ mod tests {
         "ff5f3dcbde375295e30b1779f348c1979c78d6225830b7a5744657239f1fc51f";
     const PORTABLE_RECORD_HASH: &str =
         "13a34a3901e36f9976a551ddf8b509925e34b435a95bf82aeb48dc85d0e31ee6";
+    // V2 快照哈希使用事件链/批次集合摘要；迁移仍保持逐状态和逐事件哈希不变。
     const PORTABLE_SNAPSHOT_HASH: &str =
-        "02c9285216f4b03e636cd5ff57a24da778788018e4ae2bf91168450fda1f552b";
+        "7860af2a2082f729dc2cc72ebaa3119f47f54e94272cf98bf21b3145b31896cf";
     const LEGACY_INSTRUMENT_ID: &str =
         "eq.00ec0ff6d6cf8a13a85a14bdd0b39721c309deec66dd48cfc11d08a237057";
     const PORTABLE_INSTRUMENT_ID: &str =
@@ -678,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn mapped_migration_matches_java_lifecycle_hashes_and_closes_embedded_events(
+    fn mapped_migration_preserves_component_hashes_and_recomputes_v2_snapshot_hash(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let source = source()?;
         let result = migrate_company_catalog_lifecycle(&source, &mapped_plan())?;

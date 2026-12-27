@@ -14,7 +14,7 @@
     "jars/SectorBourse.jar",
     "jars/SectorBourse-starsector.jar"
   ],
-  "version": "0.9.43-preview",
+  "version": "0.9.44-preview",
   "name": "Sector Bourse",
   "description": "Sector Bourse is an economy-driven stock, company, trading, and risk system for Starsector, built from the game's own economic data.",
   "shortDescription": "Economy-driven stocks, companies, trading, and risk for Starsector.",

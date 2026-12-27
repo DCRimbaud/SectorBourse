@@ -940,7 +940,9 @@ fn selected_previous_clean_mark_and_change(
     let Some(instrument_id) = instrument_id else {
         return (None, None, None);
     };
-    let samples = history.samples(instrument_id);
+    let Ok(samples) = history.read_samples_before(instrument_id, None, 2) else {
+        return (None, None, None);
+    };
     let Some(index) = samples.len().checked_sub(2) else {
         return (None, None, None);
     };

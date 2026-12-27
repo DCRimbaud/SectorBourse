@@ -5,8 +5,8 @@
 //! 边界：只做纯值计算，不读取或修改市场状态，不接收最终报价、预算或已派生哈希。
 
 use crate::fundamental_price_anchor::daily_anchor_convergence_ppm;
-use crate::live_market_price_history::{daily_closes_v1, LiveMarketPriceHistoryV1};
-use crate::market_wave_dynamics::derive_market_wave_move_v1;
+use crate::live_market_price_history::LiveMarketPriceHistoryV1;
+use crate::market_wave_dynamics::{derive_market_wave_move_v1, MAX_HISTORY_CLOSES};
 use crate::{converge_fundamental_price, LiveRuntimeError, LiveRuntimeErrorCode};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,7 +67,7 @@ pub(crate) fn derive_market_day_open_facts_for_clock(
                 format!("raw day-open observation is missing lane {instrument_id}"),
             )
         })?;
-        let daily_closes = daily_closes_v1(price_history.samples(instrument_id));
+        let daily_closes = price_history.recent_daily_closes(instrument_id, MAX_HISTORY_CLOSES);
         let facts = derive_market_day_open_lane(
             day_id,
             &generation_id,

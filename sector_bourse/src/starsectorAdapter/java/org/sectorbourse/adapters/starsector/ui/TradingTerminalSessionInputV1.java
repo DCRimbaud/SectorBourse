@@ -763,8 +763,8 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_SELECT_CATALOG_COMPANY_PREFIX)) {
-      selectedCatalogCompanyId =
-          ((String) optionData).substring(OPTION_SELECT_CATALOG_COMPANY_PREFIX.length());
+      selectCatalogCompany(
+          ((String) optionData).substring(OPTION_SELECT_CATALOG_COMPANY_PREFIX.length()));
       ui().renderLocal();
       return;
     }
@@ -1034,7 +1034,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (key.startsWith("catalog:")) {
-      selectedCatalogCompanyId = key.substring("catalog:".length());
+      selectCatalogCompany(key.substring("catalog:".length()));
     }
   }
 

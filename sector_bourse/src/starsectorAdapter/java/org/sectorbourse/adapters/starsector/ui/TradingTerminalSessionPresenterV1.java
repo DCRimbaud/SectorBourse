@@ -3007,6 +3007,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   void ensureSelectedMarket(CommittedSnapshotV1 snapshot) {
+    restorePersistedSelection(snapshot);
+    ensureMarketSelection(snapshot);
+    applyPendingCatalogSelection();
+  }
+
+  private void ensureMarketSelection(CommittedSnapshotV1 snapshot) {
     SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
     Set<String> held = new TreeSet<String>(projection.heldInstrumentIds);
     Set<String> activeOrderInstruments = new TreeSet<String>(projection.activeOrderInstrumentIds);
@@ -3047,6 +3053,53 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         snapshot.markets().isEmpty() ? null : snapshot.markets().keySet().iterator().next());
   }
 
+  private void restorePersistedSelection(CommittedSnapshotV1 snapshot) {
+    if (selectionMemoryLoaded) {
+      return;
+    }
+    selectionMemoryLoaded = true;
+    String stored = StarsectorTradingTerminalSelectionMemoryV1.loadKey();
+    if (stored == null) {
+      return;
+    }
+    if (stored.startsWith(StarsectorTradingTerminalSelectionMemoryV1.CATALOG_PREFIX)) {
+      String companyId =
+          stored.substring(StarsectorTradingTerminalSelectionMemoryV1.CATALOG_PREFIX.length());
+      if (!companyId.isEmpty()) {
+        pendingCatalogSelectionId = companyId;
+      }
+      return;
+    }
+    if (stored.startsWith(StarsectorTradingTerminalSelectionMemoryV1.INSTRUMENT_PREFIX)) {
+      String instrumentId =
+          stored.substring(StarsectorTradingTerminalSelectionMemoryV1.INSTRUMENT_PREFIX.length());
+      if (!instrumentId.isEmpty() && snapshot.markets().containsKey(instrumentId)) {
+        selectedInstrumentId = instrumentId;
+        selectedCatalogCompanyId = null;
+      }
+    }
+  }
+
+  private void applyPendingCatalogSelection() {
+    String companyId = pendingCatalogSelectionId;
+    pendingCatalogSelectionId = null;
+    if (companyId == null) {
+      return;
+    }
+    if (companyCatalog == null || companyCatalog.findByCompanyId(companyId).isPresent()) {
+      selectCatalogCompany(companyId);
+    }
+  }
+
+  void selectCatalogCompany(String companyId) {
+    if (companyId == null || companyId.trim().isEmpty()) {
+      return;
+    }
+    selectedCatalogCompanyId = companyId;
+    StarsectorTradingTerminalSelectionMemoryV1.remember(
+        StarsectorTradingTerminalSelectionMemoryV1.catalogKey(companyId));
+  }
+
   /** 标的切换必须清理与该市场绑定的票据草稿，避免把旧价格或空头模式带到新公司。 */
   void selectInstrument(String instrumentId) {
     if (Objects.equals(selectedInstrumentId, instrumentId) && selectedCatalogCompanyId == null) {
@@ -3059,6 +3112,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             && ticketMode != TicketMode.STOP;
     selectedInstrumentId = instrumentId;
     selectedCatalogCompanyId = null;
+    if (instrumentId != null && !instrumentId.trim().isEmpty()) {
+      StarsectorTradingTerminalSelectionMemoryV1.remember(
+          StarsectorTradingTerminalSelectionMemoryV1.instrumentKey(instrumentId));
+    }
     orderPriceDraft = "";
     orderQuantityDraft = Long.toString(tradingSettings.primaryOrderQuantity());
     ticketFinancing = retainMarginLong ? TicketFinancing.MARGIN_LONG : TicketFinancing.CASH;

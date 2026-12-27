@@ -744,14 +744,8 @@ fn collect_company_infos(
     let Some(shared) = committed.company_day.as_deref() else {
         return Ok(BTreeMap::new());
     };
-    let snapshot = shared.snapshot().map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-DAY",
-            format!("session market company snapshot: {error}"),
-        )
-    })?;
     let mut result = BTreeMap::new();
-    for state in snapshot.lifecycle().states() {
+    for state in shared.domain.lifecycle().state_values() {
         let instrument_id = super::host_view::company_instrument_id(state.identity().company_id());
         if !committed.market.view().contains_instrument(&instrument_id) {
             continue;
@@ -801,11 +795,12 @@ fn period_return(
     let Ok(current_day) = i64::try_from(day_id) else {
         return unavailable_return(display_price_raw);
     };
-    let all_samples = history.samples(instrument_id);
     let limit = usize::try_from(period.history_sample_limit()).unwrap_or(usize::MAX);
-    let from = all_samples.len().saturating_sub(limit);
-    let mut samples = Vec::with_capacity(all_samples.len().saturating_sub(from));
-    for sample in &all_samples[from..] {
+    let Ok(all_samples) = history.read_samples_before(instrument_id, None, limit) else {
+        return unavailable_return(display_price_raw);
+    };
+    let mut samples = Vec::with_capacity(all_samples.len());
+    for sample in &all_samples {
         let Ok(day) = i64::try_from(sample.day_id()) else {
             return unavailable_return(display_price_raw);
         };
@@ -836,9 +831,10 @@ fn session_return(
 ) -> ReturnFact {
     let mut earliest_tick = u64::MAX;
     let mut open_price = None;
-    let all_samples = history.samples(instrument_id);
-    let from = all_samples.len().saturating_sub(5_000);
-    for sample in &all_samples[from..] {
+    let Ok(all_samples) = history.read_samples_before(instrument_id, None, 5_000) else {
+        return insufficient_return(display_price_raw);
+    };
+    for sample in &all_samples {
         if sample.day_id() == day_id && sample.tick() < earliest_tick {
             earliest_tick = sample.tick();
             open_price = Some(sample.price_raw());
@@ -856,7 +852,7 @@ fn previous_clean_mark(
     history: &sxb_application::LiveMarketPriceHistoryV1,
     instrument_id: &str,
 ) -> Option<i64> {
-    let samples = history.samples(instrument_id);
+    let samples = history.read_samples_before(instrument_id, None, 2).ok()?;
     samples
         .len()
         .checked_sub(2)
