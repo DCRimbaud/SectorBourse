@@ -5,7 +5,6 @@
 package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -28,6 +27,9 @@ import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.company.MarketExistence;
 import org.sectorbourse.contracts.company.ObservationQuality;
 import org.sectorbourse.contracts.company.OwnershipReview;
+import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
+import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
+import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.RatePpm;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
@@ -105,9 +107,11 @@ class StarsectorCompanyDayObservationProjectionV1Test {
         () ->
             projection.project(
                 capture(),
+                EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+                    Collections.emptyList(), repeat('1', 64), repeat('2', 64)),
                 Collections.singletonList(lifecycleState()),
                 CompanyCatalogV1.empty(),
-                EconomyCompanyProjectionPolicyV1.defaultPolicy(),
+                testPolicy(),
                 12L,
                 Optional.empty()));
 
@@ -116,10 +120,11 @@ class StarsectorCompanyDayObservationProjectionV1Test {
         SxbEconomyObservationAssemblyRequestV1KindV1.AssembleCompanyDayObservation,
         request.getTag());
     assertEquals(12L, request.getGameDay());
+    assertNotNull(request.getClassification());
     assertEquals(1, request.getAssembleCompanyDayObservationObservation().getVisibleMarketCount());
     assertEquals(
         0, request.getAssembleCompanyDayObservationObservation().getFailedCommodityCount());
-    assertEquals(1, request.getAssembleCompanyDayObservationObservation().getMarkets().length);
+    assertEquals(0, request.getAssembleCompanyDayObservationObservation().getMarkets().length);
     assertEquals(1, request.getCompanyStates().length);
     assertEquals(
         Arrays.asList("market-b", "market-a"),
@@ -131,18 +136,6 @@ class StarsectorCompanyDayObservationProjectionV1Test {
     assertNotNull(request.getAssembleCompanyDayObservationProjectionPolicy());
     assertTrue(request.getHasShutdownLedgerLastGameDay());
     assertTrue(request.getShutdownLedgerLastGameDayIsNull());
-
-    List<String> markets =
-        Arrays.asList(
-            request.getAssembleCompanyDayObservationObservation().getMarkets()[0].getMarketId());
-    assertEquals(Collections.singletonList("market-a"), markets);
-    assertFalse(
-        request
-                .getAssembleCompanyDayObservationObservation()
-                .getMarkets()[0]
-                .getIndustries()[0]
-                .getIncomeMinorUnits()
-            == 0L);
   }
 
   private static StarsectorEconomyObserver.CaptureV1 capture() {
@@ -245,5 +238,17 @@ class StarsectorCompanyDayObservationProjectionV1Test {
 
   private static String repeat(char value, int count) {
     return new String(new char[count]).replace('\0', value);
+  }
+
+  private static EconomyCompanyProjectionPolicyV1 testPolicy() {
+    return new EconomyCompanyProjectionPolicyV1(
+        "policy-v1",
+        EnumSet.of(EconomySectorRoleV1.PRODUCTIVE),
+        EnumSet.of(EconomyIndustryKindV1.INDUSTRY),
+        true,
+        false,
+        false,
+        false,
+        repeat('3', 64));
   }
 }

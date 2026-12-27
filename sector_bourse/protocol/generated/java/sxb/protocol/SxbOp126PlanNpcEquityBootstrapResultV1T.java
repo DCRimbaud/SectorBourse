@@ -24,6 +24,7 @@ public class SxbOp126PlanNpcEquityBootstrapResultV1T {
   private sxb.protocol.SxbNpcEquityBootstrapPlanFallbackSourceViewV1T fallbackSource;
   private sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1T[] bootstrapMarkets;
   private sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1T plan;
+  private sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T projectionBatch;
 
   public sxb.protocol.SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T getLifecyclePolicy() { return lifecyclePolicy; }
 
@@ -45,6 +46,10 @@ public class SxbOp126PlanNpcEquityBootstrapResultV1T {
 
   public void setPlan(sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1T plan) { this.plan = plan; }
 
+  public sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T getProjectionBatch() { return projectionBatch; }
+
+  public void setProjectionBatch(sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T projectionBatch) { this.projectionBatch = projectionBatch; }
+
 
   public SxbOp126PlanNpcEquityBootstrapResultV1T() {
     this.lifecyclePolicy = null;
@@ -52,5 +57,6 @@ public class SxbOp126PlanNpcEquityBootstrapResultV1T {
     this.fallbackSource = null;
     this.bootstrapMarkets = null;
     this.plan = null;
+    this.projectionBatch = null;
   }
 }

@@ -11,12 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKeyV1;
+import org.sectorbourse.contracts.economy.EconomyAggregationKindV1;
+import org.sectorbourse.contracts.economy.EconomyClassificationStatusV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryObservationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryOperationalEvidenceV1;
@@ -30,7 +33,10 @@ import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
+import sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionPolicyViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanRequestV1KindV1;
 import sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
@@ -56,8 +62,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
                   new SxbOp126PlanNpcEquityBootstrapResultV1T());
             });
     SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy = valuationPolicy();
-    EconomyCompanyProjectionPolicyV1 projectionPolicy =
-        EconomyCompanyProjectionPolicyV1.defaultPolicy();
+    EconomyCompanyProjectionPolicyV1 projectionPolicy = testPolicy();
 
     assertThrows(
         IllegalStateException.class,
@@ -95,6 +100,60 @@ class StarsectorNpcEquityBootstrapClientV1Test {
   }
 
   @Test
+  void planReturnsProjectionBatchFromSingleAbi126Response() {
+    EconomySectorClassificationBatchV1 classifications = classificationBatch();
+    EconomyCompanyProjectionPolicyV1 projectionPolicy = testPolicy();
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy = valuationPolicy();
+    SxbEconomyCompanyProjectionPolicyViewV1T policyView =
+        new SxbEconomyCompanyProjectionPolicyViewV1T();
+    policyView.setPolicyVersion(projectionPolicy.policyVersion());
+    policyView.setEligibleRoles(
+        projectionPolicy.eligibleRoles().stream().map(Enum::name).toArray(String[]::new));
+    policyView.setEligibleKinds(
+        projectionPolicy.eligibleKinds().stream().map(Enum::name).toArray(String[]::new));
+    policyView.setAllowPlayerOwned(projectionPolicy.allowPlayerOwned());
+    policyView.setAllowNonFunctional(projectionPolicy.allowNonFunctional());
+    policyView.setAllowBuilding(projectionPolicy.allowBuilding());
+    policyView.setAllowUpgrading(projectionPolicy.allowUpgrading());
+    policyView.setPolicyHash(projectionPolicy.policyHash());
+    SxbEconomyCompanyProjectionBatchViewV1T batch = new SxbEconomyCompanyProjectionBatchViewV1T();
+    batch.setInputClassificationHash(classifications.classificationHash());
+    batch.setInputClassificationCount(classifications.results().size());
+    batch.setPolicy(policyView);
+    batch.setCompanies(new sxb.protocol.SxbEconomyCompanyProjectionProjectionViewV1T[0]);
+    batch.setExclusions(new sxb.protocol.SxbEconomyCompanyProjectionExclusionViewV1T[0]);
+    batch.setProjectionBatchHash(HASH_D);
+    SxbNpcEquityBootstrapPlanPlanViewV1T planView = new SxbNpcEquityBootstrapPlanPlanViewV1T();
+    planView.setSelections(new SxbNpcEquityBootstrapPlanSelectionViewV1T[0]);
+    planView.setPlanHash(HASH_D);
+    SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
+    result.setLifecyclePolicy(lifecyclePolicy());
+    result.setValuationPolicy(valuationPolicy);
+    result.setBootstrapMarkets(new SxbNpcEquityBootstrapPlanSelectionViewV1T[0]);
+    result.setPlan(planView);
+    result.setProjectionBatch(batch);
+    StarsectorNpcEquityBootstrapClientV1 client =
+        new StarsectorNpcEquityBootstrapClientV1(
+            request ->
+                GeneratedLiveOperationBindingsV1.response(
+                    LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP, LiveStatus.PLANNED, null, result));
+
+    StarsectorNpcEquityBootstrapClientV1.PlanResultV1 decoded =
+        client.plan(
+            classifications,
+            projectionPolicy,
+            CompanyCatalogV1.empty(),
+            12L,
+            valuationPolicy,
+            Price.ofRaw(10_000L),
+            campaignConfiguration(valuationPolicy));
+
+    assertEquals(HASH_D, decoded.projectionBatch().projectionBatchHash());
+    assertEquals(1, decoded.projectionBatch().inputClassificationCount());
+    assertTrue(decoded.plan().selections().isEmpty());
+  }
+
+  @Test
   void fallbackEncodesZeroMarketsAndRejectsIncompleteResult() {
     AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T> captured =
         new AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T>();
@@ -125,7 +184,8 @@ class StarsectorNpcEquityBootstrapClientV1Test {
             0,
             Collections.emptyList(),
             Collections.emptyList(),
-            new EconomySectorClassificationBatchV1(Collections.emptyList()));
+            EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+                Collections.emptyList(), HASH_D, HASH_D));
 
     assertThrows(
         IllegalStateException.class,
@@ -229,9 +289,11 @@ class StarsectorNpcEquityBootstrapClientV1Test {
 
   private static EconomySectorClassificationBatchV1 classificationBatch() {
     EconomyIndustryObservationV1 observation =
-        new EconomyIndustryObservationV1(
+        EconomyIndustryObservationV1.fromAuthoritativeFields(
             "market-a",
             "hegemony",
+            "hegemony",
+            "heavy_industry",
             "heavy_industry",
             Optional.of("heavy_industry"),
             OptionalLong.empty(),
@@ -240,19 +302,30 @@ class StarsectorNpcEquityBootstrapClientV1Test {
             OptionalLong.of(3_600_000_000L),
             OptionalLong.of(1_200_000_000L),
             OptionalLong.of(60_000L),
-            Collections.emptyList(),
-            Collections.emptyList(),
-            Collections.emptyList(),
             OptionalLong.of(400L),
-            OptionalLong.of(500L));
+            OptionalLong.of(500L),
+            Collections.emptyList(),
+            Collections.emptyList(),
+            Collections.emptyList(),
+            HASH_D);
     EconomySectorClassificationV1 classification =
-        EconomySectorClassificationV1.classified(
+        EconomySectorClassificationV1.fromAuthoritativeFields(
             observation,
-            new EconomySectorDefinitionV1("heavy_industry", EconomySectorRoleV1.MANUFACTURING),
-            "rule-heavy_industry",
+            EconomyClassificationStatusV1.CLASSIFIED,
+            Optional.of(
+                EconomySectorDefinitionV1.fromAuthoritativeFields(
+                    "heavy_industry", EconomySectorRoleV1.MANUFACTURING, HASH_D)),
+            Optional.of("rule-heavy_industry"),
             Collections.singletonList("rule-heavy_industry"),
-            EconomyAggregationKeyV1.forFactionSector("hegemony", "heavy_industry"));
-    return new EconomySectorClassificationBatchV1(Collections.singletonList(classification));
+            EconomyAggregationKeyV1.fromCanonicalFields(
+                EconomyAggregationKindV1.FACTION_SECTOR,
+                "hegemony",
+                "hegemony",
+                "heavy_industry",
+                HASH_D),
+            HASH_D);
+    return EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+        Collections.singletonList(classification), HASH_D, HASH_D);
   }
 
   private static CampaignStartConfigurationV1 campaignConfiguration(
@@ -264,7 +337,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
         Price.ofRaw(10_000L),
         true,
         4,
-        EconomyCompanyProjectionPolicyV1.defaultPolicy(),
+        testPolicy(),
         valuationPolicy.getPolicyVersion(),
         valuationPolicy.getMinimumMarketCapCredits(),
         valuationPolicy.getMaximumMarketCapCredits(),
@@ -281,6 +354,25 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     policy.setMaximumMarketCapCredits(20_000_000_000L);
     policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
     return policy;
+  }
+
+  private static EconomyCompanyProjectionPolicyV1 testPolicy() {
+    return new EconomyCompanyProjectionPolicyV1(
+        "npc-equity-operating-company-v2",
+        EnumSet.of(
+            EconomySectorRoleV1.PRODUCTIVE,
+            EconomySectorRoleV1.PROCESSING,
+            EconomySectorRoleV1.MANUFACTURING,
+            EconomySectorRoleV1.LOGISTICS,
+            EconomySectorRoleV1.SERVICES,
+            EconomySectorRoleV1.RESEARCH,
+            EconomySectorRoleV1.FINANCE),
+        EnumSet.of(EconomyIndustryKindV1.INDUSTRY),
+        true,
+        false,
+        false,
+        false,
+        HASH_D);
   }
 
   private static SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {

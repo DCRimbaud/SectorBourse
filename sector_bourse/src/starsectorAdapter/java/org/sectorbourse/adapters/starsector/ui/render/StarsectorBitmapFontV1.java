@@ -36,6 +36,8 @@ public final class StarsectorBitmapFontV1 {
   private static final Map<String, Boolean> FAILED = new HashMap<String, Boolean>();
   private static final String DEFAULT_FONT_KEY = "default";
   private static final String FALLBACK_DEFAULT_FONT_PATH = "graphics/fonts/insignia15LTaa.fnt";
+  private static final ThreadLocal<ResolutionCacheV1> RESOLUTION_CACHE =
+      ThreadLocal.withInitial(ResolutionCacheV1::new);
 
   private final String fontPath;
   private final String texturePath;
@@ -130,6 +132,13 @@ public final class StarsectorBitmapFontV1 {
    */
   public static StarsectorBitmapFontV1 loadForText(String fontKey, String text) {
     String requested = requireFontKey(fontKey);
+    if (text == null) {
+      return resolveTextFont(requested, null);
+    }
+    return RESOLUTION_CACHE.get().resolve(requested, text);
+  }
+
+  private static StarsectorBitmapFontV1 resolveTextFont(String requested, String text) {
     StarsectorBitmapFontV1 preferred = load(requested);
     if (preferred != null && preferred.supportsText(text)) {
       return preferred;
@@ -141,6 +150,26 @@ public final class StarsectorBitmapFontV1 {
       }
     }
     return preferred;
+  }
+
+  private static final class ResolutionCacheV1 {
+    // 每个 UI 线程只保留固定槽位，减少文本重复字形覆盖判断且不随文本种类增长。
+    private static final int SIZE = 64;
+    private final String[] fontKeys = new String[SIZE];
+    private final String[] texts = new String[SIZE];
+    private final StarsectorBitmapFontV1[] fonts = new StarsectorBitmapFontV1[SIZE];
+
+    private StarsectorBitmapFontV1 resolve(String fontKey, String text) {
+      int slot = (fontKey.hashCode() * 31 + text.hashCode()) & (SIZE - 1);
+      if (fontKey.equals(fontKeys[slot]) && text.equals(texts[slot])) {
+        return fonts[slot];
+      }
+      StarsectorBitmapFontV1 resolved = resolveTextFont(fontKey, text);
+      fontKeys[slot] = fontKey;
+      texts[slot] = text;
+      fonts[slot] = resolved;
+      return resolved;
+    }
   }
 
   /** 返回当前字体是否覆盖文本中的全部非空白码点。 */

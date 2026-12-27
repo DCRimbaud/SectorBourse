@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import org.apache.log4j.Logger;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
@@ -44,7 +43,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
   private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
   private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
-  private static final Map<Integer, ArcUnit> ARC_UNITS = new ConcurrentHashMap<Integer, ArcUnit>();
+  // 每象限最多 20 段，足够覆盖高半径圆角，同时避免每帧提交过量立即模式顶点。
+  private static final int MAX_ROUNDED_ARC_STEPS = 20;
+  private static final ArcUnit[] ARC_UNITS = buildArcUnits();
   private static final int SPRITE_STATE_MASK =
       GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
   private final Deque<UiRect> clips = new ArrayDeque<UiRect>();
@@ -322,10 +323,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   }
 
   private static int roundedArcSteps(float radius) {
-    if (radius <= 8f) {
-      return 32;
-    }
-    return radius <= 16f ? 48 : 64;
+    return Math.max(
+        4, Math.min(MAX_ROUNDED_ARC_STEPS, (int) Math.ceil(Math.max(0f, radius) * 0.75f)));
   }
 
   private static void emitRoundedContour(
@@ -363,7 +362,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       float radius,
       int quadrant,
       int steps) {
-    ArcUnit unit = ARC_UNITS.computeIfAbsent(Integer.valueOf(steps), ArcUnit::new);
+    ArcUnit unit = ARC_UNITS[steps];
     for (int step = 1; step <= steps; step++) {
       float cosine = unit.cosine[step];
       float sine = unit.sine[step];
@@ -956,5 +955,13 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         sine[index] = (float) Math.sin(angle);
       }
     }
+  }
+
+  private static ArcUnit[] buildArcUnits() {
+    ArcUnit[] units = new ArcUnit[MAX_ROUNDED_ARC_STEPS + 1];
+    for (int steps = 1; steps < units.length; steps++) {
+      units[steps] = new ArcUnit(steps);
+    }
+    return units;
   }
 }

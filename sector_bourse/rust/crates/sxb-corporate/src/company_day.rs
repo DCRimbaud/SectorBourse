@@ -517,8 +517,8 @@ fn committed_snapshot_hashes_for(
     lifecycle: &CompanyLifecycleEngineV1,
     shutdown_baseline: &IndustryDisruptionLedgerSnapshotV1,
 ) -> Result<(String, String), CompanyDayError> {
-    let (last_lifecycle_game_day, last_capture_sequence) = lifecycle.lifecycle_watermark();
-    let lifecycle_state_hash = lifecycle.lifecycle_state_hash()?;
+    let (lifecycle_state_hash, (last_lifecycle_game_day, last_capture_sequence)) =
+        lifecycle.lifecycle_state_hash_and_watermark()?;
     let snapshot_hash = compute_company_day_state_hash(
         &lifecycle_state_hash,
         shutdown_baseline.state_hash(),
@@ -535,11 +535,13 @@ pub struct CompanyDayDomainV1 {
     lifecycle: CompanyLifecycleEngineV1,
     shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
     cached_hashes: Option<(String, String)>,
+    catalog_closure_validated: bool,
 }
 
 impl CompanyDayDomainV1 {
     /// 创建空公司日域。
     pub fn new(catalog: CompanyCatalogV1) -> Result<Self, CompanyDayError> {
+        validate_catalog_entries(&catalog)?;
         let lifecycle = CompanyLifecycleEngineV1::new(catalog);
         let shutdown_baseline = IndustryDisruptionLedgerSnapshotV1::empty()?;
         let cached_hashes = committed_snapshot_hashes_for(&lifecycle, &shutdown_baseline)?;
@@ -548,6 +550,7 @@ impl CompanyDayDomainV1 {
             lifecycle,
             shutdown_baseline,
             cached_hashes: Some(cached_hashes),
+            catalog_closure_validated: true,
         })
     }
 
@@ -571,6 +574,7 @@ impl CompanyDayDomainV1 {
             lifecycle,
             shutdown_baseline: snapshot.shutdown_baseline,
             cached_hashes,
+            catalog_closure_validated: true,
         })
     }
 
@@ -594,6 +598,7 @@ impl CompanyDayDomainV1 {
     /// 下一次哈希读取再重新派生。
     pub fn lifecycle_mut(&mut self) -> &mut CompanyLifecycleEngineV1 {
         self.cached_hashes = None;
+        self.catalog_closure_validated = false;
         &mut self.lifecycle
     }
 
@@ -984,16 +989,19 @@ impl CompanyDayDomainV1 {
                 None,
             ));
         }
-        if validate_catalog_entries(self.lifecycle.catalog()).is_err()
-            || validate_catalog_identity_closure(&self.lifecycle).is_err()
-        {
-            let state_hash = self.committed_snapshot_state_hash()?;
-            return Ok(CompanyDayMutationResultV1::rejected(
-                CompanyDayReasonCodeV1::CatalogIdentityMismatch,
-                &state_hash,
-                None,
-                None,
-            ));
+        if !self.catalog_closure_validated {
+            if validate_catalog_entries(self.lifecycle.catalog()).is_err()
+                || validate_catalog_identity_closure(&self.lifecycle).is_err()
+            {
+                let state_hash = self.committed_snapshot_state_hash()?;
+                return Ok(CompanyDayMutationResultV1::rejected(
+                    CompanyDayReasonCodeV1::CatalogIdentityMismatch,
+                    &state_hash,
+                    None,
+                    None,
+                ));
+            }
+            self.catalog_closure_validated = true;
         }
         if let Err(reason) = validate_market_closure(&self.lifecycle, batch) {
             let state_hash = self.committed_snapshot_state_hash()?;
@@ -1358,7 +1366,7 @@ fn validate_catalog_entries(catalog: &CompanyCatalogV1) -> Result<(), CompanyDay
 fn validate_catalog_identity_closure(
     lifecycle: &CompanyLifecycleEngineV1,
 ) -> Result<(), CompanyDayError> {
-    for state in lifecycle.all() {
+    for state in lifecycle.state_values() {
         if state.identity().aggregation_kind() != CompanyAggregationKindV1::CatalogPortableCompany {
             continue;
         }
@@ -1396,7 +1404,7 @@ fn validate_market_closure(
     batch: &CompanyObservationBatchV1,
 ) -> Result<(), CompanyDayReasonCodeV1> {
     let mut known = BTreeSet::new();
-    for state in lifecycle.all() {
+    for state in lifecycle.state_values() {
         known.extend(state.covered_market_ids().iter().cloned());
         known.extend(state.missing_market_ids().iter().cloned());
     }
@@ -1483,9 +1491,9 @@ fn is_legacy_evidence_derived_market_instance(observation: &CompanyMarketObserva
 
 fn prior_observations(
     lifecycle: &CompanyLifecycleEngineV1,
-) -> BTreeMap<(String, String), Vec<CompanyMarketObservationV1>> {
-    let mut result: BTreeMap<(String, String), Vec<CompanyMarketObservationV1>> = BTreeMap::new();
-    for state in lifecycle.all() {
+) -> BTreeMap<(String, String), Vec<&CompanyMarketObservationV1>> {
+    let mut result: BTreeMap<(String, String), Vec<&CompanyMarketObservationV1>> = BTreeMap::new();
+    for state in lifecycle.state_values() {
         for observation in state.market_observations() {
             result
                 .entry((
@@ -1493,7 +1501,7 @@ fn prior_observations(
                     observation.market_id().to_owned(),
                 ))
                 .or_default()
-                .push(observation.clone());
+                .push(observation);
         }
     }
     result

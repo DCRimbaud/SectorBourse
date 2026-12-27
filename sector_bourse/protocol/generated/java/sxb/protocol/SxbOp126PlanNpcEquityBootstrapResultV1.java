@@ -39,14 +39,18 @@ public final class SxbOp126PlanNpcEquityBootstrapResultV1 extends com.google.fla
   public sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1.Vector bootstrapMarketsVector(sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1.Vector obj) { int o = __offset(10); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1 plan() { return plan(new sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1()); }
   public sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1 plan(sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1 obj) { int o = __offset(12); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1 projectionBatch() { return projectionBatch(new sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1()); }
+  public sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1 projectionBatch(sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1 obj) { int o = __offset(14); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
 
   public static int createSxbOp126PlanNpcEquityBootstrapResultV1(FlatBufferBuilder builder,
       int lifecyclePolicyOffset,
       int valuationPolicyOffset,
       int fallbackSourceOffset,
       int bootstrapMarketsOffset,
-      int planOffset) {
-    builder.startTable(5);
+      int planOffset,
+      int projectionBatchOffset) {
+    builder.startTable(6);
+    SxbOp126PlanNpcEquityBootstrapResultV1.addProjectionBatch(builder, projectionBatchOffset);
     SxbOp126PlanNpcEquityBootstrapResultV1.addPlan(builder, planOffset);
     SxbOp126PlanNpcEquityBootstrapResultV1.addBootstrapMarkets(builder, bootstrapMarketsOffset);
     SxbOp126PlanNpcEquityBootstrapResultV1.addFallbackSource(builder, fallbackSourceOffset);
@@ -55,7 +59,7 @@ public final class SxbOp126PlanNpcEquityBootstrapResultV1 extends com.google.fla
     return SxbOp126PlanNpcEquityBootstrapResultV1.endSxbOp126PlanNpcEquityBootstrapResultV1(builder);
   }
 
-  public static void startSxbOp126PlanNpcEquityBootstrapResultV1(FlatBufferBuilder builder) { builder.startTable(5); }
+  public static void startSxbOp126PlanNpcEquityBootstrapResultV1(FlatBufferBuilder builder) { builder.startTable(6); }
   public static void addLifecyclePolicy(FlatBufferBuilder builder, int lifecyclePolicyOffset) { builder.addOffset(0, lifecyclePolicyOffset, 0); }
   public static void addValuationPolicy(FlatBufferBuilder builder, int valuationPolicyOffset) { builder.addOffset(1, valuationPolicyOffset, 0); }
   public static void addFallbackSource(FlatBufferBuilder builder, int fallbackSourceOffset) { builder.addOffset(2, fallbackSourceOffset, 0); }
@@ -63,6 +67,7 @@ public final class SxbOp126PlanNpcEquityBootstrapResultV1 extends com.google.fla
   public static int createBootstrapMarketsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startBootstrapMarketsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static void addPlan(FlatBufferBuilder builder, int planOffset) { builder.addOffset(4, planOffset, 0); }
+  public static void addProjectionBatch(FlatBufferBuilder builder, int projectionBatchOffset) { builder.addOffset(5, projectionBatchOffset, 0); }
   public static int endSxbOp126PlanNpcEquityBootstrapResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -91,6 +96,8 @@ public final class SxbOp126PlanNpcEquityBootstrapResultV1 extends com.google.fla
     _o.setBootstrapMarkets(_oBootstrapMarkets);
     if (plan() != null) _o.setPlan(plan().unpack());
     else _o.setPlan(null);
+    if (projectionBatch() != null) _o.setProjectionBatch(projectionBatch().unpack());
+    else _o.setProjectionBatch(null);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp126PlanNpcEquityBootstrapResultV1T _o) {
     if (_o == null) return 0;
@@ -105,12 +112,14 @@ public final class SxbOp126PlanNpcEquityBootstrapResultV1 extends com.google.fla
       _bootstrapMarkets = createBootstrapMarketsVector(builder, __bootstrapMarkets);
     }
     int _plan = _o.getPlan() == null ? 0 : sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1.pack(builder, _o.getPlan());
+    int _projectionBatch = _o.getProjectionBatch() == null ? 0 : sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1.pack(builder, _o.getProjectionBatch());
     return createSxbOp126PlanNpcEquityBootstrapResultV1(
       builder,
       _lifecyclePolicy,
       _valuationPolicy,
       _fallbackSource,
       _bootstrapMarkets,
-      _plan);
+      _plan,
+      _projectionBatch);
   }
 }

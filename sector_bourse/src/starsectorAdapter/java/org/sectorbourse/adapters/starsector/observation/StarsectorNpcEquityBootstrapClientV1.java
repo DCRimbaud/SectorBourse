@@ -13,6 +13,7 @@ import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationCon
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.equity.EquityInstrumentLinkV1;
 import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
@@ -89,7 +90,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     request.setMultiInstrumentEnabled(campaignStartConfiguration.multiInstrumentEnabled());
     request.setMaximumInstrumentCount(campaignStartConfiguration.maximumInstrumentCount());
     request.setLotSizeUnits(campaignStartConfiguration.boardLotSize());
-    return decodePlanResponse(invoke(request));
+    return decodePlanResponse(invoke(request), classifications, projectionPolicy);
   }
 
   /** 从公开经济市场原始观察选择确定性非基本面 fallback。 */
@@ -155,7 +156,10 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     return decodeLifecyclePolicyResponse(invoke(request));
   }
 
-  static PlanResultV1 decodePlanResponse(ResponseEnvelopeV1T response) {
+  static PlanResultV1 decodePlanResponse(
+      ResponseEnvelopeV1T response,
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy) {
     requireStatus(response, LiveStatus.PLANNED);
     SxbOp126PlanNpcEquityBootstrapResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp126(response);
@@ -163,14 +167,17 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         || result.getValuationPolicy() == null
         || result.getFallbackSource() != null
         || result.getBootstrapMarkets() == null
-        || result.getPlan() == null) {
+        || result.getPlan() == null
+        || result.getProjectionBatch() == null) {
       throw new IllegalStateException("NPC bootstrap plan response payload is not closed");
     }
     return new PlanResultV1(
         decodePlan(result.getPlan()),
         decodeSelections(result.getBootstrapMarkets()),
         decodeValuationPolicy(result.getValuationPolicy()),
-        decodeLifecyclePolicy(result.getLifecyclePolicy()));
+        decodeLifecyclePolicy(result.getLifecyclePolicy()),
+        StarsectorEconomyCompanyProjectionAdapterV1.decodeBatch(
+            result.getProjectionBatch(), classifications, projectionPolicy));
   }
 
   static FallbackResultV1 decodeFallbackResponse(ResponseEnvelopeV1T response) {
@@ -181,7 +188,8 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         || result.getValuationPolicy() != null
         || result.getFallbackSource() == null
         || result.getBootstrapMarkets() == null
-        || result.getPlan() == null) {
+        || result.getPlan() == null
+        || result.getProjectionBatch() != null) {
       throw new IllegalStateException("NPC bootstrap fallback response payload is not closed");
     }
     return new FallbackResultV1(
@@ -200,7 +208,8 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         || result.getValuationPolicy() == null
         || result.getFallbackSource() != null
         || hasVectorEntries(result.getBootstrapMarkets())
-        || result.getPlan() != null) {
+        || result.getPlan() != null
+        || result.getProjectionBatch() != null) {
       throw new IllegalStateException("NPC bootstrap valuation policy payload is not closed");
     }
     return decodeValuationPolicy(result.getValuationPolicy());
@@ -215,7 +224,8 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         || result.getValuationPolicy() != null
         || result.getFallbackSource() != null
         || hasVectorEntries(result.getBootstrapMarkets())
-        || result.getPlan() != null) {
+        || result.getPlan() != null
+        || result.getProjectionBatch() != null) {
       throw new IllegalStateException("NPC bootstrap lifecycle policy payload is not closed");
     }
     return decodeLifecyclePolicy(result.getLifecyclePolicy());
@@ -401,12 +411,14 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     private final List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets;
     private final SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy;
     private final SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy;
+    private final EconomyCompanyProjectionBatchV1 projectionBatch;
 
     PlanResultV1(
         NpcEquityBootstrapPlanV1 plan,
         List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets,
         SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
-        SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy) {
+        SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy,
+        EconomyCompanyProjectionBatchV1 projectionBatch) {
       this.plan = Objects.requireNonNull(plan, "plan");
       this.bootstrapMarkets =
           Collections.unmodifiableList(
@@ -414,6 +426,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
                   Objects.requireNonNull(bootstrapMarkets, "bootstrapMarkets")));
       this.valuationPolicy = Objects.requireNonNull(valuationPolicy, "valuationPolicy");
       this.lifecyclePolicy = Objects.requireNonNull(lifecyclePolicy, "lifecyclePolicy");
+      this.projectionBatch = Objects.requireNonNull(projectionBatch, "projectionBatch");
     }
 
     public NpcEquityBootstrapPlanV1 plan() {
@@ -430,6 +443,10 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
 
     public SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {
       return lifecyclePolicy;
+    }
+
+    public EconomyCompanyProjectionBatchV1 projectionBatch() {
+      return projectionBatch;
     }
   }
 

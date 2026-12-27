@@ -15,7 +15,8 @@ use super::live_runtime_handle::economy_company_projection::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
-    assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+    assemble_economy_company_day_initialization,
+    assemble_economy_company_day_observation_from_classification,
     canonicalize_economy_sector_definition_v1, classify_economy_market_observations,
     project_game_observation_sources_v1, EconomyCompanyBootstrapFallbackFactV1,
     EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
@@ -73,6 +74,7 @@ enum Request {
     AssembleCompanyDayObservation {
         game_day: i64,
         observation: ObservationRequest,
+        classification: ProjectionClassificationBatchRequest,
         company_states: Vec<CompanyStateRequest>,
         catalog: Vec<CatalogEntryRequest>,
         projection_policy: PolicyRequest,
@@ -978,22 +980,28 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
         Request::AssembleCompanyDayObservation {
             game_day,
             observation,
+            classification,
             company_states,
             catalog,
             projection_policy,
             shutdown_ledger_last_game_day,
         } => {
-            let markets = observation
-                .markets
-                .into_iter()
-                .map(prepare_market)
-                .collect::<Result<Vec<_>, _>>()?;
+            let raw_markets = observation.markets;
             let completeness = EconomyObservationCompletenessFactV1 {
                 visible_market_count: observation.visible_market_count,
                 failed_market_count: observation.failed_market_count,
                 failed_industry_count: observation.failed_industry_count,
                 failed_commodity_count: observation.failed_commodity_count,
             };
+            let markets = raw_markets
+                .into_iter()
+                .map(prepare_market)
+                .collect::<Result<Vec<_>, _>>()?;
+            if !markets.is_empty()
+                && u32::try_from(markets.len()).ok() != Some(completeness.visible_market_count)
+            {
+                return Err(INPUT_DIAGNOSTIC);
+            }
             let company_states = company_states
                 .into_iter()
                 .map(prepare_company_state)
@@ -1004,9 +1012,22 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 .collect::<Result<Vec<_>, _>>()?;
             let projection_policy = prepare_policy(projection_policy)?;
             let shutdown_ledger_last_game_day = required_nullable(shutdown_ledger_last_game_day)?;
-            let assembly = assemble_economy_company_day_observation(
+            let (classification, disruptions) =
+                prepare_classification_batch_with_disruptions(classification)
+                    .map_err(|error| error.diagnostic_code())?;
+            if !markets.is_empty() {
+                let observed_industry_count = markets
+                    .iter()
+                    .map(|market| market.industries.len())
+                    .sum::<usize>();
+                if observed_industry_count != classification.results.len() {
+                    return Err(INPUT_DIAGNOSTIC);
+                }
+            }
+            let assembly = assemble_economy_company_day_observation_from_classification(
                 completeness,
-                &markets,
+                &classification,
+                &disruptions,
                 &company_states,
                 &catalog,
                 &projection_policy,
@@ -1531,6 +1552,7 @@ mod tests {
                 "failedCommodityCount": 0,
                 "markets": [market_json(player_owned)]
             },
+            "classification": classification_request_for(player_owned),
             "companyStates": [],
             "catalog": catalog,
             "projectionPolicy": policy_json(),
@@ -1539,9 +1561,13 @@ mod tests {
     }
 
     fn classification_request() -> Value {
+        classification_request_for(false)
+    }
+
+    fn classification_request_for(player_owned: bool) -> Value {
         let classify_request = json!({
             "operation": "CLASSIFY_MARKETS",
-            "markets": [market_json(false)]
+            "markets": [market_json(player_owned)]
         });
         let response = parse(&evaluate_json(&classify_request.to_string()));
         let batch = response["classification"]
@@ -1888,6 +1914,16 @@ mod tests {
     }
 
     #[test]
+    fn assembly_accepts_preclassified_batch_without_reuploading_market_payloads() {
+        let mut request = assembly_request(false, Vec::new());
+        request["observation"]["markets"] = json!([]);
+        let response = parse(&evaluate_json(&request.to_string()));
+        assert_eq!(response["status"], "ASSEMBLED");
+        assert_eq!(response["diagnosticCode"], Value::Null);
+        assert!(response["companyDayObservation"].is_object());
+    }
+
+    #[test]
     fn assembly_rejects_negative_day_overflow_and_missing_nullable_field() {
         let mut negative = assembly_request(false, Vec::new());
         negative["gameDay"] = json!(-1);
@@ -1913,6 +1949,18 @@ mod tests {
         assert_eq!(overflow_response["status"], "INVALID_INPUT");
         assert_eq!(
             overflow_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-INPUT"
+        );
+        let overflow_classification = parse(&evaluate_json(
+            &json!({
+                "operation": "CLASSIFY_MARKETS",
+                "markets": [overflow["observation"]["markets"][0].clone()]
+            })
+            .to_string(),
+        ));
+        assert_eq!(overflow_classification["status"], "INVALID_INPUT");
+        assert_eq!(
+            overflow_classification["diagnosticCode"],
             "SXB-ECONOMY-ALLOCATION-OVERFLOW"
         );
 

@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.concurrent.ConcurrentHashMap;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
@@ -52,8 +51,9 @@ import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
 import org.sectorbourse.ui.WorkspaceId;
 
 abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstationLayoutV1 {
-  private static final java.util.Map<Integer, ArcUnit> ARC_UNITS =
-      new ConcurrentHashMap<Integer, ArcUnit>();
+  // 圆角分段按半径自适应并有界预计算，避免每次绘制查表或构造过量顶点。
+  private static final int MAX_ROUNDED_ARC_STEPS = 20;
+  private static final ArcUnit[] ARC_UNITS = buildArcUnits();
   private final float[] portholeRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
 
@@ -912,8 +912,9 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       float topAlpha,
       float bottomAlpha,
       boolean fill) {
-    int steps = radius <= 8f ? 32 : radius <= 16f ? 48 : 64;
-    ArcUnit unit = ARC_UNITS.computeIfAbsent(Integer.valueOf(steps), ArcUnit::new);
+    int steps =
+        Math.max(4, Math.min(MAX_ROUNDED_ARC_STEPS, (int) Math.ceil(Math.max(0f, radius) * 0.75f)));
+    ArcUnit unit = ARC_UNITS[steps];
     for (int step = 1; step <= steps; step++) {
       float cosine = unit.cosine[step];
       float sine = unit.sine[step];
@@ -1085,6 +1086,14 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         sine[index] = (float) Math.sin(angle);
       }
     }
+  }
+
+  private static ArcUnit[] buildArcUnits() {
+    ArcUnit[] units = new ArcUnit[MAX_ROUNDED_ARC_STEPS + 1];
+    for (int steps = 1; steps < units.length; steps++) {
+      units[steps] = new ArcUnit(steps);
+    }
+    return units;
   }
 
   void drawWorkstationChart(float alphaMult) {

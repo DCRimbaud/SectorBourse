@@ -233,33 +233,35 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     GameEconomySnapshot economy = economyObserver.observeForMarketDay(sector);
     long economyUs = elapsedUs(economyStartedNanos);
     CompanyCatalogV1 activeCatalog = catalogMode ? companyCatalog : CompanyCatalogV1.empty();
-    long projectionStartedNanos = System.nanoTime();
-    EconomyCompanyProjectionBatchV1 projections =
-        projectionPort.project(
-            economy.classification(), projectionPolicy, activeCatalog, targetDay);
-    long projectionUs = elapsedUs(projectionStartedNanos);
-    long planStartedNanos = System.nanoTime();
+    long projectionUs = 0L;
+    long planUs = 0L;
+    EconomyCompanyProjectionBatchV1 projections;
     Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections =
         new LinkedHashMap<String, NpcEquityBootstrapPlanV1.SelectionV1>();
     if (initialSelections != null) {
+      long projectionStartedNanos = System.nanoTime();
+      projections =
+          projectionPort.project(
+              economy.classification(), projectionPolicy, activeCatalog, targetDay);
+      projectionUs = elapsedUs(projectionStartedNanos);
       selections.putAll(initialSelections);
     } else {
-      NpcEquityBootstrapPlanV1 plan =
-          bootstrapClient
-              .plan(
-                  economy.classification(),
-                  projectionPolicy,
-                  activeCatalog,
-                  targetDay,
-                  bootstrapValuationPolicy,
-                  bootstrapFallbackPrice,
-                  campaignStartConfiguration)
-              .plan();
-      for (NpcEquityBootstrapPlanV1.SelectionV1 selection : plan.selections()) {
+      long planStartedNanos = System.nanoTime();
+      StarsectorNpcEquityBootstrapClientV1.PlanResultV1 planned =
+          bootstrapClient.plan(
+              economy.classification(),
+              projectionPolicy,
+              activeCatalog,
+              targetDay,
+              bootstrapValuationPolicy,
+              bootstrapFallbackPrice,
+              campaignStartConfiguration);
+      planUs = elapsedUs(planStartedNanos);
+      projections = planned.projectionBatch();
+      for (NpcEquityBootstrapPlanV1.SelectionV1 selection : planned.plan().selections()) {
         selections.put(selection.instrumentId(), selection);
       }
     }
-    long planUs = elapsedUs(planStartedNanos);
     long signalsStartedNanos = System.nanoTime();
     Map<String, PublicMarketSignalBatchV1> signalBatches =
         Objects.requireNonNull(

@@ -156,7 +156,19 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     SxbOp102ProjectEconomyCompanyResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp102(response);
     requireClosedChildren(result, false, true, false, false);
-    SxbEconomyCompanyProjectionBatchViewV1T batch = result.getBatch();
+    return decodeBatch(result.getBatch(), classifications, policy);
+  }
+
+  /** 解码并闭合校验公司投影批次；ABI102 与 ABI126 的复用结果共用此入口。 */
+  static EconomyCompanyProjectionBatchV1 decodeBatch(
+      SxbEconomyCompanyProjectionBatchViewV1T batch,
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 policy) {
+    Objects.requireNonNull(classifications, "classifications");
+    Objects.requireNonNull(policy, "policy");
+    if (batch == null) {
+      throw new IllegalStateException("economy projection batch is missing");
+    }
     if (!requireText(batch.getInputClassificationHash(), "inputClassificationHash")
         .equals(classifications.classificationHash())) {
       throw new IllegalStateException("economy projection input classification hash differs");

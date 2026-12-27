@@ -70,7 +70,7 @@ class RuntimeDayEndProjectionContractTest {
   }
 
   @Test
-  void dayTransitionReusesOneHostEconomyCaptureWithoutLeakingConditionsIntoCompanyDay()
+  void dayTransitionReusesOneHostEconomyCaptureAndClassificationWithoutPerMarketCopies()
       throws Exception {
     String authority =
         read(
@@ -84,7 +84,9 @@ class RuntimeDayEndProjectionContractTest {
     assertTrue(authority.contains("StarsectorEconomyObserver.beginDayTransitionCaptureScope()"));
     assertTrue(authority.contains("StarsectorEconomyObserver.endDayTransitionCaptureScope()"));
     assertTrue(observer.contains("raw.canProject(mode)"));
-    assertTrue(observer.contains("market.withoutConditions()"));
+    assertTrue(observer.contains("classificationReusableForCompanyDay"));
+    assertTrue(observer.contains("!raw.hasAnyIndustryEvidenceSources()"));
+    assertFalse(observer.contains("market.withoutConditions()"));
     assertTrue(observer.contains("EconomySourceModIdsV1.of(rawSourceModIds)"));
     assertTrue(observer.contains("EconomySourceModIdsV1.of(rawSourceModIdsWithoutConditions)"));
     assertFalse(observer.contains("EconomySourceModIdsV1.of(economicSourceModIds)"));
