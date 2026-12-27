@@ -41,7 +41,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "现金",
+      "text": "可用现金",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -53,7 +53,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.position_value": {
-      "text": "持仓价值",
+      "text": "持仓市值",
       "maxLength": 28
     },
     "sxb.ui.runtime.total_cash": {

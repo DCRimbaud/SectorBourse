@@ -137,6 +137,11 @@ pub(super) fn preview_open_short_live_typed(
             .command
             .into_command(entry.committed.market.view())
             .map_err(|failure| attach_observation(failure, &observation))?;
+        super::ensure_account_can_trade(
+            &entry.committed.runtime,
+            &observation,
+            command.account_id(),
+        )?;
         let preview = entry
             .committed
             .runtime
@@ -267,6 +272,7 @@ pub(crate) fn submit_open_short_live_typed(
             .command
             .into_command(entry.committed.market.view())
             .map_err(|failure| super::attach_observation(failure, &before))?;
+        super::ensure_account_can_trade(&entry.committed.runtime, &before, command.account_id())?;
         let mut candidate = entry.committed.runtime.clone();
         let result = candidate
             .submit_open_short(&command, entry.committed.market.view())

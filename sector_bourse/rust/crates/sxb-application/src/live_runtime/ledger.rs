@@ -202,6 +202,11 @@ impl LiveCashStockRuntimeV1 {
             .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
         let debt = liability_balance(&projection, AccountCode::Debt)?;
         let margin_loan = liability_balance(&projection, AccountCode::MarginLoan)?;
+        let interest_payable = liability_balance(&projection, AccountCode::InterestPayable)?;
+        let financing_fee_payable =
+            liability_balance(&projection, AccountCode::FinancingFeePayable)?;
+        let borrow_fee_payable = liability_balance(&projection, AccountCode::BorrowFeePayable)?;
+        let dividend_payable = liability_balance(&projection, AccountCode::DividendPayable)?;
         Ok(
             crate::wallet_short_transaction::WalletShortTransactionLedgerViewV1::new(
                 cash_free,
@@ -209,6 +214,14 @@ impl LiveCashStockRuntimeV1 {
                 margin_loan,
             ),
         )
+        .map(|view| {
+            view.with_payables(
+                interest_payable,
+                financing_fee_payable,
+                borrow_fee_payable,
+                dividend_payable,
+            )
+        })
     }
     /// 返回账户级已提交账本交易副本，供钱包短事务去重与恢复判定使用。
     pub(crate) fn wallet_short_transaction_committed_transaction(
@@ -247,25 +260,7 @@ impl LiveCashStockRuntimeV1 {
             .iter()
             .map(|value| value.kind())
             .collect::<Vec<_>>();
-        let valid_sequence = matches!(
-            kinds.as_slice(),
-            [LedgerTransactionKind::Deposit]
-                | [LedgerTransactionKind::Withdrawal]
-                | [
-                    LedgerTransactionKind::Deposit,
-                    LedgerTransactionKind::DebtRepayment
-                ]
-                | [
-                    LedgerTransactionKind::Deposit,
-                    LedgerTransactionKind::LoanRepayment
-                ]
-                | [
-                    LedgerTransactionKind::Deposit,
-                    LedgerTransactionKind::DebtRepayment,
-                    LedgerTransactionKind::LoanRepayment
-                ]
-        );
-        if !valid_sequence {
+        if !valid_wallet_short_transaction_sequence(&kinds) {
             return Err(failure(
                 LiveRuntimeErrorCode::LedgerRejected,
                 "wallet short transaction ledger kind sequence is invalid",
@@ -344,6 +339,334 @@ impl LiveCashStockRuntimeV1 {
             .checked_sub(balance.debit())
             .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))
     }
+    pub(super) fn margin_loan_balance(&self, account_id: &str) -> Result<Money, LiveRuntimeError> {
+        let balance = self
+            .accounts
+            .ledger()
+            .account_projection(account_id)
+            .balance_of(AccountCode::MarginLoan);
+        balance
+            .credit()
+            .checked_sub(balance.debit())
+            .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))
+    }
+    /// 判断账户是否仍有未清偿欠款或费用应付；欠款期间只允许还款和系统强平，不允许玩家新交易。
+    pub fn has_outstanding_debt(&self, account_id: &str) -> Result<bool, LiveRuntimeError> {
+        self.require_account(account_id)?;
+        let projection = self.accounts.ledger().account_projection(account_id);
+        for account_code in [
+            AccountCode::Debt,
+            AccountCode::InterestPayable,
+            AccountCode::FinancingFeePayable,
+            AccountCode::BorrowFeePayable,
+            AccountCode::DividendPayable,
+        ] {
+            let balance = projection.balance_of(account_code);
+            if balance.credit() > balance.debit() {
+                return Ok(true);
+            }
+        }
+        if !self.account_has_open_positions(account_id)
+            && self.margin_loan_balance(account_id)?.minor_units() > 0
+        {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    pub(super) fn account_has_open_positions(&self, account_id: &str) -> bool {
+        !self.accounts.positions().lots(account_id).is_empty()
+            || self
+                .short_position_books
+                .get(account_id)
+                .is_some_and(|book| !book.lots().is_empty())
+    }
+    /// 强平或主动卖光全部持仓后，先拿自由现金冲融资借款，再把剩余缺口转成无担保欠款。
+    ///
+    /// 只改变负债归属并使用当前账本版本生成稳定交易身份；任一账户失败不发布该账户候选，
+    /// 不会写入负现金或负负债。
+    pub(super) fn settle_insolvent_margin_loans(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
+            self.settle_insolvent_margin_loan(&account_id, market)?;
+        }
+        Ok(())
+    }
+    pub(super) fn settle_insolvent_margin_loan(
+        &mut self,
+        account_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<bool, LiveRuntimeError> {
+        self.require_account(account_id)?;
+        if self.account_has_open_positions(account_id) {
+            return Ok(false);
+        }
+        let outstanding = self.margin_loan_balance(account_id)?;
+        if outstanding.minor_units() <= 0 {
+            return Ok(false);
+        }
+        let cash_applied = Money::from_minor_units(
+            self.cash_balance(account_id)?
+                .minor_units()
+                .min(outstanding.minor_units()),
+        );
+        let debt_created = outstanding
+            .checked_sub(cash_applied)
+            .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+        let ledger_version = self
+            .accounts
+            .ledger()
+            .current_version(account_id)
+            .value()
+            .to_string();
+        let transaction_id =
+            stable_id("margin-deficiency-writeoff", &[account_id, &ledger_version]);
+        if self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, &transaction_id)
+            .is_some()
+        {
+            return Ok(true);
+        }
+        let mut postings = Vec::with_capacity(3);
+        postings.push(
+            LedgerPosting::debit_posting(AccountCode::MarginLoan, outstanding)
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+        );
+        if cash_applied.minor_units() > 0 {
+            postings.push(
+                LedgerPosting::credit_posting(AccountCode::CashFree, cash_applied)
+                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            );
+        }
+        if debt_created.minor_units() > 0 {
+            postings.push(
+                LedgerPosting::credit_posting(AccountCode::Debt, debt_created)
+                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            );
+        }
+        let transaction = LedgerTransaction::new(
+            transaction_id,
+            account_id.to_owned(),
+            stable_token(
+                "live-margin-deficiency-writeoff",
+                &[account_id, &ledger_version],
+            ),
+            market.ledger_tick(),
+            LedgerTransactionKind::Liquidation,
+            LedgerStatus::Committed,
+            Some(stable_id(
+                "margin-deficiency-writeoff-event",
+                &[account_id, &ledger_version],
+            )),
+            Some(format!(
+                "sector_bourse.margin-deficiency-writeoff/{account_id}/{ledger_version}"
+            )),
+            None,
+            None,
+            postings,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        let mut candidate = self.clone();
+        candidate
+            .accounts
+            .commit_ledger_transaction(transaction)
+            .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        candidate.validate_state_with_market(market)?;
+        *self = candidate;
+        Ok(true)
+    }
+    /// 将月报正净股息优先冲抵欠款和应付，返回实际冲抵金额。
+    ///
+    /// 这一路径只用于原版 `MonthlyReport` 自动分红域；交易以 `(账户, 周期)` 幂等，
+    /// 未付清的部分保持原科目，不产生负现金，也不把股息误记成可再次提取的现金。
+    pub fn apply_monthly_dividend_to_outstanding_debt(
+        &mut self,
+        account_id: &str,
+        period: u64,
+        available: Money,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Money, LiveRuntimeError> {
+        self.require_account(account_id)?;
+        if available.minor_units() <= 0 {
+            return self.monthly_dividend_debt_offset(account_id, period);
+        }
+        let period_text = period.to_string();
+        let transaction_id = stable_id("monthly-dividend-debt-offset", &[account_id, &period_text]);
+        if let Some(existing) = self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, &transaction_id)
+            .cloned()
+        {
+            return Self::validate_monthly_dividend_offset_transaction(
+                &existing,
+                account_id,
+                &period_text,
+            );
+        }
+        let projection = self.accounts.ledger().account_projection(account_id);
+        let mut remaining = available;
+        let mut offset = Money::zero();
+        let mut postings = Vec::new();
+        for account_code in [
+            AccountCode::Debt,
+            AccountCode::InterestPayable,
+            AccountCode::FinancingFeePayable,
+            AccountCode::BorrowFeePayable,
+            AccountCode::DividendPayable,
+        ] {
+            if remaining.minor_units() <= 0 {
+                break;
+            }
+            let outstanding = liability_balance(&projection, account_code)?;
+            if outstanding.minor_units() <= 0 {
+                continue;
+            }
+            let paid =
+                Money::from_minor_units(remaining.minor_units().min(outstanding.minor_units()));
+            postings.push(
+                LedgerPosting::debit_posting(account_code, paid)
+                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            );
+            remaining = remaining
+                .checked_sub(paid)
+                .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+            offset = offset
+                .checked_add(paid)
+                .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+        }
+        if offset.minor_units() <= 0 {
+            return Ok(Money::zero());
+        }
+        postings.push(
+            LedgerPosting::credit_posting(AccountCode::DividendIncome, offset)
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+        );
+        let transaction = LedgerTransaction::new(
+            transaction_id,
+            account_id.to_owned(),
+            stable_token(
+                "live-monthly-dividend-debt-offset",
+                &[account_id, &period_text],
+            ),
+            market.ledger_tick(),
+            LedgerTransactionKind::DividendPayment,
+            LedgerStatus::Committed,
+            Some(stable_id(
+                "monthly-dividend-debt-offset-event",
+                &[account_id, &period_text],
+            )),
+            Some(format!(
+                "sector_bourse.monthly-dividend-debt-offset/{account_id}/{period_text}"
+            )),
+            None,
+            None,
+            postings,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        let mut candidate = self.clone();
+        let result = candidate.commit_dividend_transaction(transaction, market)?;
+        if result != CommitResult::Committed {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "monthly dividend debt offset did not commit cleanly",
+            ));
+        }
+        *self = candidate;
+        Ok(offset)
+    }
+    /// 返回指定账户和月报周期已经用于冲抵欠款的股息金额；无记录时返回零。
+    pub fn monthly_dividend_debt_offset(
+        &self,
+        account_id: &str,
+        period: u64,
+    ) -> Result<Money, LiveRuntimeError> {
+        self.require_account(account_id)?;
+        let period_text = period.to_string();
+        let transaction_id = stable_id("monthly-dividend-debt-offset", &[account_id, &period_text]);
+        let Some(existing) = self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, &transaction_id)
+        else {
+            return Ok(Money::zero());
+        };
+        Self::validate_monthly_dividend_offset_transaction(existing, account_id, &period_text)
+    }
+    fn validate_monthly_dividend_offset_transaction(
+        transaction: &LedgerTransaction,
+        account_id: &str,
+        period_text: &str,
+    ) -> Result<Money, LiveRuntimeError> {
+        if transaction.kind() != LedgerTransactionKind::DividendPayment
+            || transaction.idempotency_key()
+                != stable_token(
+                    "live-monthly-dividend-debt-offset",
+                    &[account_id, period_text],
+                )
+            || transaction.source_business_key()
+                != Some(
+                    format!(
+                        "sector_bourse.monthly-dividend-debt-offset/{account_id}/{period_text}"
+                    )
+                    .as_str(),
+                )
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "monthly dividend debt offset transaction differs from its stable identity",
+            ));
+        }
+        let mut debits = Money::zero();
+        let mut credits = Money::zero();
+        for posting in transaction.postings() {
+            let code = posting.account_code();
+            match code {
+                AccountCode::Debt
+                | AccountCode::InterestPayable
+                | AccountCode::FinancingFeePayable
+                | AccountCode::BorrowFeePayable
+                | AccountCode::DividendPayable => {
+                    if posting.credit_amount().minor_units() != 0 {
+                        return Err(failure(
+                            LiveRuntimeErrorCode::RecoveryRequired,
+                            "monthly dividend debt offset has an invalid liability credit",
+                        ));
+                    }
+                    debits = debits
+                        .checked_add(posting.debit_amount())
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+                }
+                AccountCode::DividendIncome => {
+                    if posting.debit_amount().minor_units() != 0 {
+                        return Err(failure(
+                            LiveRuntimeErrorCode::RecoveryRequired,
+                            "monthly dividend debt offset has an invalid income debit",
+                        ));
+                    }
+                    credits = credits
+                        .checked_add(posting.credit_amount())
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+                }
+                _ => {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::RecoveryRequired,
+                        "monthly dividend debt offset contains an unsupported account",
+                    ));
+                }
+            }
+        }
+        if debits != credits || debits.minor_units() <= 0 {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "monthly dividend debt offset does not balance",
+            ));
+        }
+        Ok(debits)
+    }
     pub(super) fn build_debt_repayment_transaction(
         account_id: &str,
         amount: Money,
@@ -391,9 +714,11 @@ impl LiveCashStockRuntimeV1 {
             return Ok(());
         }
         let principal = self.debt_balance(account_id)?;
+        let daily_rate = RateBps::from_bps(DEBT_DAILY_INTEREST_BPS)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?;
         let interest_minor = mul_div_ceiling(
             principal.minor_units(),
-            DEBT_DAILY_INTEREST_BPS,
+            daily_rate.minor_units(),
             RATE_BPS_RATIO_DENOMINATOR,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
@@ -428,6 +753,104 @@ impl LiveCashStockRuntimeV1 {
             .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
         Ok(())
     }
+    /// 日终按融资借款本金计提单利，并优先用可用现金支付；未付部分保留在应付科目，不滚入本金。
+    pub(super) fn accrue_and_settle_financing_fee(
+        &mut self,
+        account_id: &str,
+        game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let transaction_id = stable_id("financing-fee", &[account_id, &game_day.to_string()]);
+        if self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, &transaction_id)
+            .is_some()
+        {
+            return Ok(());
+        }
+        let projection = self.accounts.ledger().account_projection(account_id);
+        let payable_balance = projection.balance_of(AccountCode::FinancingFeePayable);
+        let existing_payable = payable_balance
+            .credit()
+            .checked_sub(payable_balance.debit())
+            .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+        let principal = self.margin_loan_balance(account_id)?;
+        let daily_rate = RateBps::from_bps(MARGIN_FINANCING_DAILY_INTEREST_BPS)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?;
+        let fee_minor = mul_div_ceiling(
+            principal.minor_units(),
+            daily_rate.minor_units(),
+            RATE_BPS_RATIO_DENOMINATOR,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+        let fee = Money::from_minor_units(fee_minor);
+        let total_payable = existing_payable
+            .checked_add(fee)
+            .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+        if total_payable.minor_units() <= 0 {
+            return Ok(());
+        }
+        let cash_paid = Money::from_minor_units(
+            self.cash_balance(account_id)?
+                .minor_units()
+                .min(total_payable.minor_units()),
+        );
+        let mut postings = Vec::with_capacity(3);
+        if fee.minor_units() > 0 {
+            postings.push(
+                LedgerPosting::debit_posting(AccountCode::FinancingFeeExpense, fee)
+                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            );
+        }
+        match fee_minor.cmp(&cash_paid.minor_units()) {
+            std::cmp::Ordering::Greater => postings.push(
+                LedgerPosting::credit_posting(
+                    AccountCode::FinancingFeePayable,
+                    fee.checked_sub(cash_paid)
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            ),
+            std::cmp::Ordering::Less => postings.push(
+                LedgerPosting::debit_posting(
+                    AccountCode::FinancingFeePayable,
+                    cash_paid
+                        .checked_sub(fee)
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?,
+                )
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            ),
+            std::cmp::Ordering::Equal => {}
+        }
+        if cash_paid.minor_units() > 0 {
+            postings.push(
+                LedgerPosting::credit_posting(AccountCode::CashFree, cash_paid)
+                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+            );
+        }
+        let day = game_day.to_string();
+        let transaction = LedgerTransaction::new(
+            transaction_id,
+            account_id.to_owned(),
+            stable_token("live-financing-fee", &[account_id, &day]),
+            market.ledger_tick(),
+            LedgerTransactionKind::FinancingFeeAccrual,
+            LedgerStatus::Committed,
+            Some(stable_id("financing-fee-event", &[account_id, &day])),
+            Some(format!(
+                "sector_bourse.financing-fee/{account_id}/{game_day}"
+            )),
+            None,
+            None,
+            postings,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        self.accounts
+            .commit_ledger_transaction(transaction)
+            .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        Ok(())
+    }
     pub(super) fn settle_interest_payable(
         &mut self,
         account_id: &str,
@@ -452,33 +875,23 @@ impl LiveCashStockRuntimeV1 {
         if payable.minor_units() <= 0 {
             return Ok(());
         }
-        let split = self.certified_obligation_payment_split(account_id, payable, market)?;
-        let cash_paid = split.cash_paid;
-        let loan_drawn = split.loan_drawn;
-        let debt_rolled = split.debt_rolled;
-        let mut postings = Vec::with_capacity(4);
+        let cash_paid = Money::from_minor_units(
+            self.cash_balance(account_id)?
+                .minor_units()
+                .min(payable.minor_units()),
+        );
+        if cash_paid.minor_units() <= 0 {
+            return Ok(());
+        }
+        let mut postings = Vec::with_capacity(2);
         postings.push(
-            LedgerPosting::debit_posting(AccountCode::InterestPayable, payable)
+            LedgerPosting::debit_posting(AccountCode::InterestPayable, cash_paid)
                 .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
         );
-        if cash_paid.minor_units() > 0 {
-            postings.push(
-                LedgerPosting::credit_posting(AccountCode::CashFree, cash_paid)
-                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
-            );
-        }
-        if loan_drawn.minor_units() > 0 {
-            postings.push(
-                LedgerPosting::credit_posting(AccountCode::MarginLoan, loan_drawn)
-                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
-            );
-        }
-        if debt_rolled.minor_units() > 0 {
-            postings.push(
-                LedgerPosting::credit_posting(AccountCode::Debt, debt_rolled)
-                    .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
-            );
-        }
+        postings.push(
+            LedgerPosting::credit_posting(AccountCode::CashFree, cash_paid)
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
+        );
         let day = game_day.to_string();
         let transaction = LedgerTransaction::new(
             transaction_id,
@@ -701,6 +1114,57 @@ pub(super) fn liability_balance(
 pub(super) fn validate_wallet_short_transaction_shape(
     transaction: &LedgerTransaction,
 ) -> Result<(), LiveRuntimeError> {
+    if transaction.kind() == LedgerTransactionKind::ObligationPayment {
+        let mut debits = Money::zero();
+        let mut credits = Money::zero();
+        for posting in transaction.postings() {
+            let code = posting.account_code();
+            match code {
+                AccountCode::InterestPayable
+                | AccountCode::FinancingFeePayable
+                | AccountCode::BorrowFeePayable
+                | AccountCode::DividendPayable => {
+                    if posting.debit_amount().minor_units() <= 0
+                        || posting.credit_amount().minor_units() != 0
+                    {
+                        return Err(failure(
+                            LiveRuntimeErrorCode::LedgerRejected,
+                            "wallet obligation payment contains an invalid debit posting",
+                        ));
+                    }
+                    debits = debits
+                        .checked_add(posting.debit_amount())
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+                }
+                AccountCode::CashFree => {
+                    if posting.credit_amount().minor_units() <= 0
+                        || posting.debit_amount().minor_units() != 0
+                    {
+                        return Err(failure(
+                            LiveRuntimeErrorCode::LedgerRejected,
+                            "wallet obligation payment contains an invalid cash credit",
+                        ));
+                    }
+                    credits = credits
+                        .checked_add(posting.credit_amount())
+                        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
+                }
+                _ => {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::LedgerRejected,
+                        "wallet obligation payment contains an unsupported account",
+                    ));
+                }
+            }
+        }
+        if debits != credits || debits.minor_units() <= 0 {
+            return Err(failure(
+                LiveRuntimeErrorCode::LedgerRejected,
+                "wallet obligation payment postings do not balance",
+            ));
+        }
+        return Ok(());
+    }
     let (expected_debit, expected_credit) = match transaction.kind() {
         LedgerTransactionKind::Deposit => (AccountCode::CashFree, AccountCode::ExternalFleet),
         LedgerTransactionKind::Withdrawal => (AccountCode::ExternalFleet, AccountCode::CashFree),
@@ -767,6 +1231,29 @@ pub(super) fn validate_wallet_short_transaction_shape(
     }
     Ok(())
 }
+
+fn valid_wallet_short_transaction_sequence(kinds: &[LedgerTransactionKind]) -> bool {
+    match kinds {
+        [LedgerTransactionKind::Withdrawal] => true,
+        [LedgerTransactionKind::Deposit, rest @ ..] => {
+            let mut stage = 0_u8;
+            for kind in rest {
+                let rank = match kind {
+                    LedgerTransactionKind::DebtRepayment => 1,
+                    LedgerTransactionKind::ObligationPayment => 2,
+                    LedgerTransactionKind::LoanRepayment => 3,
+                    _ => return false,
+                };
+                if rank <= stage {
+                    return false;
+                }
+                stage = rank;
+            }
+            true
+        }
+        _ => false,
+    }
+}
 pub(super) fn total_position_units(
     lots: &[PositionLotV1],
     instrument_id: &str,
@@ -802,4 +1289,377 @@ pub(super) fn quantity_remaining(
             format!("{label} exceeds i64"),
         )
     })
+}
+
+#[cfg(test)]
+mod financing_fee_tests {
+    use super::*;
+    use sxb_orders::{OrderFillPolicy, OrderSide, OrderType, TimeInForce};
+
+    fn open_margin_long(
+        runtime: &mut LiveCashStockRuntimeV1,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let command = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+            "acct-alpha".to_owned(),
+            "equity:aaa".to_owned(),
+            OrderType::Market,
+            OrderSide::Buy,
+            Quantity::from_units(100)?,
+            None,
+            None,
+            None,
+            TimeInForce::Gtc,
+            runtime.generation_id(),
+            "financing-fee-open".to_owned(),
+            market.ledger_tick(),
+            0,
+            None,
+            MarginLeverageV1::defaults(),
+            OrderFillPolicy::RemainingActive,
+        )?;
+        assert_eq!(
+            runtime.submit_margin_long(&command, market)?.status(),
+            OrderCommandStatus::Accepted
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn financing_fee_is_simple_interest_on_margin_loan_and_never_capitalizes(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut result = crate::live_market_session_tests::bootstrap(1)?;
+        open_margin_long(&mut result.runtime, result.market_state.view())?;
+        result
+            .runtime
+            .execute_market_tick(&mut result.market_state)?;
+        let loan = result.runtime.margin_loan_balance("acct-alpha")?;
+        assert!(loan.minor_units() > 0);
+        let daily_rate = RateBps::from_bps(MARGIN_FINANCING_DAILY_INTEREST_BPS)?;
+        let expected_daily_fee = mul_div_ceiling(
+            loan.minor_units(),
+            daily_rate.minor_units(),
+            RATE_BPS_RATIO_DENOMINATOR,
+        )?;
+        assert!(expected_daily_fee > 0);
+
+        let cash_before = result.runtime.cash_balance("acct-alpha")?;
+        result.runtime.execute_day_end(result.market_state.view())?;
+        assert_eq!(
+            result.runtime.cash_balance("acct-alpha")?.minor_units(),
+            cash_before.minor_units() - expected_daily_fee
+        );
+        let projection = result.runtime.ledger().account_projection("acct-alpha");
+        assert_eq!(
+            projection
+                .balance_of(AccountCode::FinancingFeeExpense)
+                .debit()
+                .minor_units(),
+            expected_daily_fee
+        );
+        assert_eq!(
+            projection
+                .balance_of(AccountCode::FinancingFeePayable)
+                .credit()
+                .minor_units(),
+            0
+        );
+
+        let cash = result.runtime.cash_balance("acct-alpha")?;
+        let withdrawal = LedgerTransaction::new(
+            "financing-fee-drain".to_owned(),
+            "acct-alpha".to_owned(),
+            "financing-fee-drain-key".to_owned(),
+            result.market_state.ledger_tick(),
+            LedgerTransactionKind::Withdrawal,
+            LedgerStatus::Committed,
+            None,
+            None,
+            None,
+            None,
+            vec![
+                LedgerPosting::debit_posting(AccountCode::ExternalFleet, cash)?,
+                LedgerPosting::credit_posting(AccountCode::CashFree, cash)?,
+            ],
+        )?;
+        result
+            .runtime
+            .commit_ledger_transaction(withdrawal, result.market_state.view())?;
+        result.runtime.accrue_and_settle_financing_fee(
+            "acct-alpha",
+            2,
+            result.market_state.view(),
+        )?;
+        result.runtime.accrue_and_settle_financing_fee(
+            "acct-alpha",
+            3,
+            result.market_state.view(),
+        )?;
+        let projection = result.runtime.ledger().account_projection("acct-alpha");
+        let payable = projection
+            .balance_of(AccountCode::FinancingFeePayable)
+            .credit()
+            .minor_units();
+        assert_eq!(payable, expected_daily_fee * 2);
+        assert_eq!(
+            projection
+                .balance_of(AccountCode::Debt)
+                .credit()
+                .minor_units(),
+            0
+        );
+        assert_eq!(
+            result
+                .runtime
+                .margin_loan_balance("acct-alpha")?
+                .minor_units(),
+            loan.minor_units()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn unpaid_debt_interest_stays_payable_and_never_compounds(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut result = crate::live_market_session_tests::bootstrap(1)?;
+        let starting_cash = result.runtime.cash_balance("acct-alpha")?;
+        let withdrawal = LedgerTransaction::new(
+            "debt-test-drain".to_owned(),
+            "acct-alpha".to_owned(),
+            "debt-test-drain-key".to_owned(),
+            result.market_state.ledger_tick(),
+            LedgerTransactionKind::Withdrawal,
+            LedgerStatus::Committed,
+            None,
+            None,
+            None,
+            None,
+            vec![
+                LedgerPosting::debit_posting(AccountCode::ExternalFleet, starting_cash)?,
+                LedgerPosting::credit_posting(AccountCode::CashFree, starting_cash)?,
+            ],
+        )?;
+        result
+            .runtime
+            .commit_ledger_transaction(withdrawal, result.market_state.view())?;
+        let principal = Money::from_minor_units(10_000_000);
+        let borrowing = LedgerTransaction::new(
+            "debt-test-seed".to_owned(),
+            "acct-alpha".to_owned(),
+            "debt-test-seed-key".to_owned(),
+            result.market_state.ledger_tick(),
+            LedgerTransactionKind::TradeSettlement,
+            LedgerStatus::Committed,
+            None,
+            None,
+            None,
+            None,
+            vec![
+                LedgerPosting::debit_posting(AccountCode::ExternalFleet, principal)?,
+                LedgerPosting::credit_posting(AccountCode::Debt, principal)?,
+            ],
+        )?;
+        result
+            .runtime
+            .accounts
+            .commit_ledger_transaction(borrowing)?;
+        assert!(result.runtime.has_outstanding_debt("acct-alpha")?);
+        let daily_rate = RateBps::from_bps(DEBT_DAILY_INTEREST_BPS)?;
+        let expected_daily_interest = mul_div_ceiling(
+            principal.minor_units(),
+            daily_rate.minor_units(),
+            RATE_BPS_RATIO_DENOMINATOR,
+        )?;
+        result
+            .runtime
+            .accrue_debt_interest("acct-alpha", 1, result.market_state.view())?;
+        result
+            .runtime
+            .settle_interest_payable("acct-alpha", 1, result.market_state.view())?;
+        result
+            .runtime
+            .accrue_debt_interest("acct-alpha", 2, result.market_state.view())?;
+        result
+            .runtime
+            .settle_interest_payable("acct-alpha", 2, result.market_state.view())?;
+        assert_eq!(
+            result.runtime.debt_balance("acct-alpha")?.minor_units(),
+            principal.minor_units()
+        );
+        let projection = result.runtime.ledger().account_projection("acct-alpha");
+        assert_eq!(
+            projection
+                .balance_of(AccountCode::InterestPayable)
+                .credit()
+                .minor_units(),
+            expected_daily_interest * 2
+        );
+        Ok(())
+    }
+
+    fn seed_credit_accounts(
+        runtime: &mut LiveCashStockRuntimeV1,
+        tick: u64,
+        postings: Vec<LedgerPosting>,
+        suffix: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let transaction = LedgerTransaction::new(
+            format!("seed-credit-{suffix}"),
+            "acct-alpha".to_owned(),
+            format!("seed-credit-key-{suffix}"),
+            tick,
+            LedgerTransactionKind::TradeSettlement,
+            LedgerStatus::Committed,
+            None,
+            None,
+            None,
+            None,
+            postings,
+        )?;
+        runtime.accounts.commit_ledger_transaction(transaction)?;
+        Ok(())
+    }
+
+    #[test]
+    fn insolvent_margin_loan_uses_cash_then_converts_remainder_to_debt(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut result = crate::live_market_session_tests::bootstrap_with_cash(1, 30_000_000)?;
+        let tick = result.market_state.ledger_tick();
+        seed_credit_accounts(
+            &mut result.runtime,
+            tick,
+            vec![
+                LedgerPosting::debit_posting(
+                    AccountCode::ExternalFleet,
+                    Money::from_minor_units(50_000_000),
+                )?,
+                LedgerPosting::credit_posting(
+                    AccountCode::MarginLoan,
+                    Money::from_minor_units(50_000_000),
+                )?,
+            ],
+            "margin-loan",
+        )?;
+        assert_eq!(
+            result.runtime.cash_balance("acct-alpha")?.minor_units(),
+            30_000_000
+        );
+        assert_eq!(
+            result
+                .runtime
+                .margin_loan_balance("acct-alpha")?
+                .minor_units(),
+            50_000_000
+        );
+
+        result.runtime.execute_day_end(result.market_state.view())?;
+        assert_eq!(result.runtime.cash_balance("acct-alpha")?.minor_units(), 0);
+        assert_eq!(
+            result
+                .runtime
+                .margin_loan_balance("acct-alpha")?
+                .minor_units(),
+            0
+        );
+        assert_eq!(
+            result.runtime.debt_balance("acct-alpha")?.minor_units(),
+            20_005_000
+        );
+        assert!(result.runtime.has_outstanding_debt("acct-alpha")?);
+        assert_eq!(
+            result
+                .runtime
+                .recent_ledger_transactions("acct-alpha", 16)?
+                .into_iter()
+                .filter(|transaction| transaction.kind() == LedgerTransactionKind::Liquidation)
+                .count(),
+            1
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn monthly_dividend_offset_pays_debt_and_payables_once_per_period(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut result = crate::live_market_session_tests::bootstrap_with_cash(1, 1_000_000)?;
+        let tick = result.market_state.ledger_tick();
+        seed_credit_accounts(
+            &mut result.runtime,
+            tick,
+            vec![
+                LedgerPosting::debit_posting(
+                    AccountCode::ExternalFleet,
+                    Money::from_minor_units(45_000_000),
+                )?,
+                LedgerPosting::credit_posting(
+                    AccountCode::Debt,
+                    Money::from_minor_units(30_000_000),
+                )?,
+                LedgerPosting::credit_posting(
+                    AccountCode::InterestPayable,
+                    Money::from_minor_units(10_000_000),
+                )?,
+                LedgerPosting::credit_posting(
+                    AccountCode::FinancingFeePayable,
+                    Money::from_minor_units(5_000_000),
+                )?,
+            ],
+            "dividend-obligations",
+        )?;
+
+        let first = result.runtime.apply_monthly_dividend_to_outstanding_debt(
+            "acct-alpha",
+            7,
+            Money::from_minor_units(40_000_000),
+            result.market_state.view(),
+        )?;
+        assert_eq!(first.minor_units(), 40_000_000);
+        let projection = result.runtime.ledger().account_projection("acct-alpha");
+        let debt_balance = projection.balance_of(AccountCode::Debt);
+        assert_eq!(
+            debt_balance.credit().checked_sub(debt_balance.debit())?,
+            Money::zero()
+        );
+        let interest_balance = projection.balance_of(AccountCode::InterestPayable);
+        assert_eq!(
+            interest_balance
+                .credit()
+                .checked_sub(interest_balance.debit())?,
+            Money::zero()
+        );
+        let financing_balance = projection.balance_of(AccountCode::FinancingFeePayable);
+        assert_eq!(
+            financing_balance
+                .credit()
+                .checked_sub(financing_balance.debit())?
+                .minor_units(),
+            5_000_000
+        );
+
+        let replay = result.runtime.apply_monthly_dividend_to_outstanding_debt(
+            "acct-alpha",
+            7,
+            Money::from_minor_units(40_000_000),
+            result.market_state.view(),
+        )?;
+        assert_eq!(replay, first);
+        assert_eq!(
+            result
+                .runtime
+                .monthly_dividend_debt_offset("acct-alpha", 7)?
+                .minor_units(),
+            40_000_000
+        );
+        assert!(result.runtime.has_outstanding_debt("acct-alpha")?);
+
+        let cleared = result.runtime.apply_monthly_dividend_to_outstanding_debt(
+            "acct-alpha",
+            8,
+            Money::from_minor_units(5_000_000),
+            result.market_state.view(),
+        )?;
+        assert_eq!(cleared.minor_units(), 5_000_000);
+        assert!(!result.runtime.has_outstanding_debt("acct-alpha")?);
+        Ok(())
+    }
 }

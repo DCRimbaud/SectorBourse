@@ -14,6 +14,7 @@
 use super::*;
 
 pub(crate) const MAX_IDENTIFIER_BYTES: usize = 256;
+pub(crate) const MARGIN_FINANCING_DAILY_INTEREST_BPS: i64 = 1;
 pub(crate) const DEBT_DAILY_INTEREST_BPS: i64 = 5;
 pub(crate) const COMMODITY_FULL_CASH_CONTRACT_POLICY_ID: &str = "commodity-contract-cash-1x-v1";
 pub(crate) const COMMODITY_FULL_CASH_MARGIN_POLICY_ID: &str = "commodity-margin-cash-1x-v1";

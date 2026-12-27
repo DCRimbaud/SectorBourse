@@ -167,13 +167,16 @@ impl LiveCashStockRuntimeV1 {
                 format!("stock borrow policy is invalid: {error}"),
             )
         })?;
+        let legacy_default_rate = RateBps::from_minor_units(500_000)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?;
         let mut instruments = BTreeSet::new();
         for (pool_id, pool) in &self.stock_borrow_pools {
             if pool_id != pool.pool_id()
                 || !instruments.insert(pool.instrument_id().to_owned())
                 || !is_equity_instrument(pool.instrument_id())
                 || market.quote(pool.instrument_id()).is_none()
-                || pool.daily_fee_rate() != policy.daily_fee_rate()
+                || (pool.daily_fee_rate() != policy.daily_fee_rate()
+                    && pool.daily_fee_rate() != legacy_default_rate)
             {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,

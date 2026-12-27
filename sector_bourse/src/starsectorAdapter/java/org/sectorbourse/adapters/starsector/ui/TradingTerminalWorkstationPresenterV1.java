@@ -925,17 +925,42 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         context != null && context.hasFrozenMinorUnits
             ? session().money(context.frozenMinorUnits)
             : "-";
-    return session().label("sxb.ui.account.net_assets", "NET ASSETS")
-        + " "
-        + netAssetsText
-        + "   "
-        + session().label("sxb.ui.runtime.cash_balance", "Cash balance")
-        + " "
-        + session().money(account.cashFree().minorUnits())
-        + "   "
-        + session().label("sxb.ui.runtime.frozen", "Frozen")
-        + " "
-        + frozenText;
+    StringBuilder line =
+        new StringBuilder(session().label("sxb.ui.account.net_assets", "NET ASSETS"))
+            .append(' ')
+            .append(netAssetsText)
+            .append("   ")
+            .append(session().label("sxb.ui.runtime.cash_free", "Available cash"))
+            .append(' ')
+            .append(session().money(account.cashFree().minorUnits()))
+            .append("   ")
+            .append(session().label("sxb.ui.runtime.position_value", "Position value"))
+            .append(' ')
+            .append(session().money(current.positionValueMinorUnits()));
+    if (current.riskResult().isPresent() && current.riskResult().get().snapshot().isPresent()) {
+      StockRiskSnapshotV1 risk = current.riskResult().get().snapshot().get();
+      line.append("   ")
+          .append(session().label("sxb.ui.risk.loan", "Margin loan"))
+          .append(' ')
+          .append(session().money(risk.loan().minorUnits()));
+      if (risk.debt().isPositive() || risk.payable().isPositive()) {
+        line.append("   ")
+            .append(session().label("sxb.ui.risk.debt", "Unsecured debt"))
+            .append(' ')
+            .append(session().money(risk.debt().minorUnits()))
+            .append("   ")
+            .append(session().label("sxb.ui.risk.payable", "Payable"))
+            .append(' ')
+            .append(session().money(risk.payable().minorUnits()));
+      }
+    }
+    if (context != null && context.hasFrozenMinorUnits && context.frozenMinorUnits != 0L) {
+      line.append("   ")
+          .append(session().label("sxb.ui.runtime.frozen", "Frozen"))
+          .append(' ')
+          .append(frozenText);
+    }
+    return line.toString();
   }
 
   /** 构造命令栏内嵌导航；工作区切换才重建，时钟和账户刷新只替换文本。 */

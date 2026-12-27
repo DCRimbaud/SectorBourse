@@ -1302,6 +1302,8 @@ fn validate_stock_borrow_pools(
         .map_err(|error| format!("借券池策略无效：{error}"))?;
     let legacy_wrong_default =
         RateBps::from_minor_units(50).map_err(|error| format!("旧借券费率哨兵无效：{error}"))?;
+    let legacy_standard_default = RateBps::from_minor_units(500_000)
+        .map_err(|error| format!("旧借券默认费率无效：{error}"))?;
     let mut pools = BTreeMap::new();
     let mut instruments = BTreeSet::new();
     let mut previous_pool_id: Option<String> = None;
@@ -1329,7 +1331,9 @@ fn validate_stock_borrow_pools(
             && legacy_wrong_default != policy.daily_fee_rate()
         {
             legacy_fee_migrated = true;
-        } else if pool.daily_fee_rate() != policy.daily_fee_rate() {
+        } else if pool.daily_fee_rate() != policy.daily_fee_rate()
+            && pool.daily_fee_rate() != legacy_standard_default
+        {
             return Err("旧借券池日费率与历史策略不一致。".to_owned());
         }
         for contract in pool.contracts() {

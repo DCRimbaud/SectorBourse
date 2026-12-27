@@ -3,6 +3,7 @@
 //! 该模块不持久化中间 intent；每次准备只在 live handle 内存中保留一条有界事务。Rust 负责
 //! 金额、优先级、操作/尝试身份、幂等 token、校验和账本候选。未知结果只进入 fail-closed
 //! 恢复态；宿主已应用而 Rust 最终拒绝时最多发出一次显式反向补偿，补偿后仍保留恢复锁。
+//! 普通存入和显式还款在入账后优先冲抵无担保欠款与已确认应付，再决定保留现金或偿还融资借款。
 
 use super::live_runtime::{LiveCashStockRuntimeV1, LiveRuntimeError, LiveRuntimeErrorCode};
 use super::wallet_effect_spine::{
@@ -301,6 +302,10 @@ pub(crate) struct WalletShortTransactionLedgerViewV1 {
     cash_free: Money,
     debt: Money,
     margin_loan: Money,
+    interest_payable: Money,
+    financing_fee_payable: Money,
+    borrow_fee_payable: Money,
+    dividend_payable: Money,
 }
 
 impl WalletShortTransactionLedgerViewV1 {
@@ -309,7 +314,68 @@ impl WalletShortTransactionLedgerViewV1 {
             cash_free,
             debt,
             margin_loan,
+            interest_payable: Money::zero(),
+            financing_fee_payable: Money::zero(),
+            borrow_fee_payable: Money::zero(),
+            dividend_payable: Money::zero(),
         }
+    }
+    pub(crate) const fn with_payables(
+        mut self,
+        interest_payable: Money,
+        financing_fee_payable: Money,
+        borrow_fee_payable: Money,
+        dividend_payable: Money,
+    ) -> Self {
+        self.interest_payable = interest_payable;
+        self.financing_fee_payable = financing_fee_payable;
+        self.borrow_fee_payable = borrow_fee_payable;
+        self.dividend_payable = dividend_payable;
+        self
+    }
+    fn total_payables(&self) -> Result<Money, WalletShortTransactionErrorV1> {
+        self.interest_payable
+            .checked_add(self.financing_fee_payable)
+            .and_then(|value| value.checked_add(self.borrow_fee_payable))
+            .and_then(|value| value.checked_add(self.dividend_payable))
+            .map_err(|_| {
+                WalletShortTransactionErrorV1::new(
+                    "SXB-WALLET-OVERFLOW",
+                    "wallet payable total overflow",
+                )
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct WalletObligationPaymentV1 {
+    interest_payable: Money,
+    financing_fee_payable: Money,
+    borrow_fee_payable: Money,
+    dividend_payable: Money,
+}
+
+impl WalletObligationPaymentV1 {
+    const fn zero() -> Self {
+        Self {
+            interest_payable: Money::zero(),
+            financing_fee_payable: Money::zero(),
+            borrow_fee_payable: Money::zero(),
+            dividend_payable: Money::zero(),
+        }
+    }
+
+    fn total(&self) -> Result<Money, WalletShortTransactionErrorV1> {
+        self.interest_payable
+            .checked_add(self.financing_fee_payable)
+            .and_then(|value| value.checked_add(self.borrow_fee_payable))
+            .and_then(|value| value.checked_add(self.dividend_payable))
+            .map_err(|_| {
+                WalletShortTransactionErrorV1::new(
+                    "SXB-WALLET-OVERFLOW",
+                    "wallet obligation payment total overflow",
+                )
+            })
     }
 }
 
@@ -859,9 +925,11 @@ impl WalletShortTransactionCommitErrorV1 {
 struct WalletTransactionIdentifiersV1 {
     anchor_transaction_id: String,
     debt_transaction_id: String,
+    obligation_transaction_id: String,
     loan_transaction_id: String,
     anchor_idempotency_key: String,
     debt_idempotency_key: String,
+    obligation_idempotency_key: String,
     loan_idempotency_key: String,
 }
 
@@ -880,9 +948,11 @@ impl WalletTransactionIdentifiersV1 {
         Ok(Self {
             anchor_transaction_id: format!("sxb-wx-{identity_digest}"),
             debt_transaction_id: format!("sxb-wx-d-{identity_digest}"),
+            obligation_transaction_id: format!("sxb-wx-p-{identity_digest}"),
             loan_transaction_id: format!("sxb-wx-l-{identity_digest}"),
             anchor_idempotency_key: format!("sxb-wx-k-{request_fingerprint}"),
             debt_idempotency_key: format!("sxb-wx-dk-{request_fingerprint}"),
+            obligation_idempotency_key: format!("sxb-wx-pk-{request_fingerprint}"),
             loan_idempotency_key: format!("sxb-wx-lk-{request_fingerprint}"),
         })
     }
@@ -901,6 +971,7 @@ enum WalletTransferDecisionV1 {
         expected_wallet_balance_after: Money,
         mandatory_obligation: Money,
         debt_repaid: Money,
+        obligations_paid: WalletObligationPaymentV1,
         margin_loan_repaid: Money,
     },
 }
@@ -1108,13 +1179,13 @@ impl WalletShortTransactionOwnerV1 {
             Err(error) => return Err(error),
         }
 
+        let total_payables = balances.total_payables()?;
+        let has_repayment_liabilities = balances.debt.minor_units() > 0
+            || balances.margin_loan.minor_units() > 0
+            || total_payables.minor_units() > 0;
         let mandatory_obligation = match request.mode() {
             WalletShortTransactionModeV1::Deposit => Money::zero(),
-            WalletShortTransactionModeV1::Repayment
-                if balances.debt.minor_units() == 0 && balances.margin_loan.minor_units() == 0 =>
-            {
-                Money::zero()
-            }
+            WalletShortTransactionModeV1::Repayment if !has_repayment_liabilities => Money::zero(),
             WalletShortTransactionModeV1::Withdrawal | WalletShortTransactionModeV1::Repayment => {
                 match mandatory_obligation(runtime, market, &request, balances) {
                     Ok(value) => value,
@@ -1138,38 +1209,46 @@ impl WalletShortTransactionOwnerV1 {
             balances,
             mandatory_obligation,
         )?;
-        let (planned_transfer, wallet_delta, expected_after, debt_repaid, loan_repaid) =
-            match decision {
-                WalletTransferDecisionV1::NoEffect {
-                    outcome,
-                    diagnostic,
-                    mandatory_obligation,
-                } => {
-                    return Ok(WalletShortTransactionPreparationV1::Result(
-                        no_effect_result_with_mandatory(
-                            &request,
-                            balances,
-                            outcome,
-                            Some(diagnostic),
-                            mandatory_obligation,
-                        ),
-                    ));
-                }
-                WalletTransferDecisionV1::Action {
-                    planned_transfer,
-                    wallet_delta,
-                    expected_wallet_balance_after,
-                    debt_repaid,
-                    margin_loan_repaid,
-                    ..
-                } => (
-                    planned_transfer,
-                    wallet_delta,
-                    expected_wallet_balance_after,
-                    debt_repaid,
-                    margin_loan_repaid,
-                ),
-            };
+        let (
+            planned_transfer,
+            wallet_delta,
+            expected_after,
+            debt_repaid,
+            obligations_paid,
+            loan_repaid,
+        ) = match decision {
+            WalletTransferDecisionV1::NoEffect {
+                outcome,
+                diagnostic,
+                mandatory_obligation,
+            } => {
+                return Ok(WalletShortTransactionPreparationV1::Result(
+                    no_effect_result_with_mandatory(
+                        &request,
+                        balances,
+                        outcome,
+                        Some(diagnostic),
+                        mandatory_obligation,
+                    ),
+                ));
+            }
+            WalletTransferDecisionV1::Action {
+                planned_transfer,
+                wallet_delta,
+                expected_wallet_balance_after,
+                debt_repaid,
+                obligations_paid,
+                margin_loan_repaid,
+                ..
+            } => (
+                planned_transfer,
+                wallet_delta,
+                expected_wallet_balance_after,
+                debt_repaid,
+                obligations_paid,
+                margin_loan_repaid,
+            ),
+        };
 
         if self.next_attempt_number > u64::from(u32::MAX) {
             return Err(WalletShortTransactionErrorV1::new(
@@ -1215,6 +1294,7 @@ impl WalletShortTransactionOwnerV1 {
             frozen_effect.attempt_id(),
             planned_transfer,
             debt_repaid,
+            obligations_paid,
             loan_repaid,
         )?;
         let data = WalletShortTransactionDataV1 {
@@ -1601,12 +1681,16 @@ fn decide_transfer(
             }
             let delta = negate_money(planned)?;
             let after = checked_add(observed_wallet, delta)?;
+            let debt_paid = minimum(planned, balances.debt);
+            let after_debt = checked_sub(planned, debt_paid)?;
+            let (obligations_paid, _) = allocate_obligation_payments(after_debt, balances)?;
             Ok(WalletTransferDecisionV1::Action {
                 planned_transfer: planned,
                 wallet_delta: delta,
                 expected_wallet_balance_after: after,
                 mandatory_obligation: Money::zero(),
-                debt_repaid: Money::zero(),
+                debt_repaid: debt_paid,
+                obligations_paid,
                 margin_loan_repaid: Money::zero(),
             })
         }
@@ -1631,11 +1715,15 @@ fn decide_transfer(
                 expected_wallet_balance_after: after,
                 mandatory_obligation,
                 debt_repaid: Money::zero(),
+                obligations_paid: WalletObligationPaymentV1::zero(),
                 margin_loan_repaid: Money::zero(),
             })
         }
         WalletShortTransactionModeV1::Repayment => {
-            if balances.debt.minor_units() == 0 && balances.margin_loan.minor_units() == 0 {
+            if balances.debt.minor_units() == 0
+                && balances.margin_loan.minor_units() == 0
+                && balances.total_payables()?.minor_units() == 0
+            {
                 return Ok(WalletTransferDecisionV1::NoEffect {
                     outcome: WalletShortTransactionOutcomeV1::NothingToRepay,
                     diagnostic: "wallet-no-liabilities",
@@ -1677,13 +1765,13 @@ fn decide_transfer(
             };
             let capacity = minimum(planned, voluntary_cash);
             let debt_paid = minimum(capacity, balances.debt);
-            let remaining = checked_sub(capacity, debt_paid)?;
-            let loan_paid = if debt_paid == balances.debt {
-                minimum(remaining, balances.margin_loan)
-            } else {
-                Money::zero()
-            };
-            if checked_add(debt_paid, loan_paid)? > capacity {
+            let after_debt = checked_sub(capacity, debt_paid)?;
+            let (obligations_paid, after_obligations) =
+                allocate_obligation_payments(after_debt, balances)?;
+            let loan_paid = minimum(after_obligations, balances.margin_loan);
+            let obligation_total = obligations_paid.total()?;
+            let allocated = checked_add(checked_add(debt_paid, obligation_total)?, loan_paid)?;
+            if allocated > capacity {
                 return Err(WalletShortTransactionErrorV1::new(
                     "SXB-WALLET-OVERFLOW",
                     "repayment allocation exceeds its capacity",
@@ -1697,10 +1785,35 @@ fn decide_transfer(
                 expected_wallet_balance_after: after,
                 mandatory_obligation,
                 debt_repaid: debt_paid,
+                obligations_paid,
                 margin_loan_repaid: loan_paid,
             })
         }
     }
+}
+
+fn allocate_obligation_payments(
+    capacity: Money,
+    balances: WalletShortTransactionLedgerViewV1,
+) -> Result<(WalletObligationPaymentV1, Money), WalletShortTransactionErrorV1> {
+    let mut remaining = capacity;
+    let interest_payable = minimum(remaining, balances.interest_payable);
+    remaining = checked_sub(remaining, interest_payable)?;
+    let financing_fee_payable = minimum(remaining, balances.financing_fee_payable);
+    remaining = checked_sub(remaining, financing_fee_payable)?;
+    let borrow_fee_payable = minimum(remaining, balances.borrow_fee_payable);
+    remaining = checked_sub(remaining, borrow_fee_payable)?;
+    let dividend_payable = minimum(remaining, balances.dividend_payable);
+    remaining = checked_sub(remaining, dividend_payable)?;
+    Ok((
+        WalletObligationPaymentV1 {
+            interest_payable,
+            financing_fee_payable,
+            borrow_fee_payable,
+            dividend_payable,
+        },
+        remaining,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1712,23 +1825,50 @@ fn build_transactions(
     attempt_id: &str,
     planned_transfer: Money,
     debt_repaid: Money,
+    obligations_paid: WalletObligationPaymentV1,
     loan_repaid: Money,
 ) -> Result<Vec<LedgerTransaction>, WalletShortTransactionErrorV1> {
-    let mut transactions = Vec::with_capacity(3);
+    let mut transactions = Vec::with_capacity(4);
     match request.mode() {
-        WalletShortTransactionModeV1::Deposit => transactions.push(build_transaction(
-            &identifiers.anchor_transaction_id,
-            &identifiers.anchor_idempotency_key,
-            request,
-            tick,
-            LedgerTransactionKind::Deposit,
-            AccountCode::CashFree,
-            AccountCode::ExternalFleet,
-            planned_transfer,
-            request_fingerprint,
-            attempt_id,
-            "deposit",
-        )?),
+        WalletShortTransactionModeV1::Deposit => {
+            transactions.push(build_transaction(
+                &identifiers.anchor_transaction_id,
+                &identifiers.anchor_idempotency_key,
+                request,
+                tick,
+                LedgerTransactionKind::Deposit,
+                AccountCode::CashFree,
+                AccountCode::ExternalFleet,
+                planned_transfer,
+                request_fingerprint,
+                attempt_id,
+                "deposit",
+            )?);
+            if debt_repaid.minor_units() > 0 {
+                transactions.push(build_transaction(
+                    &identifiers.debt_transaction_id,
+                    &identifiers.debt_idempotency_key,
+                    request,
+                    tick,
+                    LedgerTransactionKind::DebtRepayment,
+                    AccountCode::Debt,
+                    AccountCode::CashFree,
+                    debt_repaid,
+                    request_fingerprint,
+                    attempt_id,
+                    "debt-repayment",
+                )?);
+            }
+            if obligations_paid.total()?.minor_units() > 0 {
+                transactions.push(build_obligation_payment_transaction(
+                    identifiers,
+                    request,
+                    tick,
+                    request_fingerprint,
+                    obligations_paid,
+                )?);
+            }
+        }
         WalletShortTransactionModeV1::Withdrawal => transactions.push(build_transaction(
             &identifiers.anchor_transaction_id,
             &identifiers.anchor_idempotency_key,
@@ -1771,6 +1911,15 @@ fn build_transactions(
                     "debt-repayment",
                 )?);
             }
+            if obligations_paid.total()?.minor_units() > 0 {
+                transactions.push(build_obligation_payment_transaction(
+                    identifiers,
+                    request,
+                    tick,
+                    request_fingerprint,
+                    obligations_paid,
+                )?);
+            }
             if loan_repaid.minor_units() > 0 {
                 transactions.push(build_transaction(
                     &identifiers.loan_transaction_id,
@@ -1789,6 +1938,73 @@ fn build_transactions(
         }
     }
     Ok(transactions)
+}
+
+fn build_obligation_payment_transaction(
+    identifiers: &WalletTransactionIdentifiersV1,
+    request: &WalletShortTransactionRequestV1,
+    tick: u64,
+    request_fingerprint: &str,
+    obligations_paid: WalletObligationPaymentV1,
+) -> Result<LedgerTransaction, WalletShortTransactionErrorV1> {
+    let mut postings = Vec::with_capacity(5);
+    for (account_code, amount) in [
+        (
+            AccountCode::InterestPayable,
+            obligations_paid.interest_payable,
+        ),
+        (
+            AccountCode::FinancingFeePayable,
+            obligations_paid.financing_fee_payable,
+        ),
+        (
+            AccountCode::BorrowFeePayable,
+            obligations_paid.borrow_fee_payable,
+        ),
+        (
+            AccountCode::DividendPayable,
+            obligations_paid.dividend_payable,
+        ),
+    ] {
+        if amount.minor_units() > 0 {
+            postings
+                .push(LedgerPosting::debit_posting(account_code, amount).map_err(ledger_error)?);
+        }
+    }
+    let total = obligations_paid.total()?;
+    if postings.is_empty() || total.minor_units() <= 0 {
+        return Err(WalletShortTransactionErrorV1::new(
+            "SXB-WALLET-LEDGER",
+            "obligation payment requires at least one positive posting",
+        ));
+    }
+    postings
+        .push(LedgerPosting::credit_posting(AccountCode::CashFree, total).map_err(ledger_error)?);
+    let event_digest = stable_digest(
+        EVENT_ID_DOMAIN,
+        &[
+            (
+                "transactionId",
+                identifiers.obligation_transaction_id.as_str(),
+            ),
+            ("role", "obligation-payment"),
+            ("requestFingerprint", request_fingerprint),
+        ],
+    )?;
+    LedgerTransaction::new(
+        identifiers.obligation_transaction_id.clone(),
+        request.account_id.clone(),
+        identifiers.obligation_idempotency_key.clone(),
+        tick,
+        LedgerTransactionKind::ObligationPayment,
+        LedgerStatus::Committed,
+        Some(format!("sxb-wx-e-{event_digest}")),
+        Some(request_fingerprint.to_owned()),
+        None,
+        None,
+        postings,
+    )
+    .map_err(ledger_error)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2079,11 +2295,22 @@ fn lookup_committed(
             &identifiers.anchor_transaction_id,
         )
         .map_err(runtime_error)?;
-    let debt = if request.mode() == WalletShortTransactionModeV1::Repayment {
+    let tracks_auxiliary = request.mode() != WalletShortTransactionModeV1::Withdrawal;
+    let debt = if tracks_auxiliary {
         runtime
             .wallet_short_transaction_committed_transaction(
                 request.account_id(),
                 &identifiers.debt_transaction_id,
+            )
+            .map_err(runtime_error)?
+    } else {
+        None
+    };
+    let obligation = if tracks_auxiliary {
+        runtime
+            .wallet_short_transaction_committed_transaction(
+                request.account_id(),
+                &identifiers.obligation_transaction_id,
             )
             .map_err(runtime_error)?
     } else {
@@ -2099,7 +2326,7 @@ fn lookup_committed(
     } else {
         None
     };
-    if anchor.is_none() && (debt.is_some() || loan.is_some()) {
+    if anchor.is_none() && (debt.is_some() || obligation.is_some() || loan.is_some()) {
         return Err(WalletShortTransactionErrorV1::new(
             "SXB-WALLET-LEDGER-CORRUPT",
             "wallet auxiliary transactions exist without their commitment anchor",
@@ -2113,6 +2340,20 @@ fn lookup_committed(
         WalletShortTransactionModeV1::Withdrawal => LedgerTransactionKind::Withdrawal,
         WalletShortTransactionModeV1::Repayment => LedgerTransactionKind::Deposit,
     };
+    if request.mode() == WalletShortTransactionModeV1::Withdrawal
+        && (debt.is_some() || obligation.is_some() || loan.is_some())
+    {
+        return Err(WalletShortTransactionErrorV1::new(
+            "SXB-WALLET-LEDGER-CORRUPT",
+            "withdrawal cannot carry liability repayment transactions",
+        ));
+    }
+    if request.mode() == WalletShortTransactionModeV1::Deposit && loan.is_some() {
+        return Err(WalletShortTransactionErrorV1::new(
+            "SXB-WALLET-LEDGER-CORRUPT",
+            "ordinary deposit cannot repay margin loan",
+        ));
+    }
     if anchor.kind() != expected_kind
         || anchor.idempotency_key() != identifiers.anchor_idempotency_key
         || anchor.source_business_key().is_none()
@@ -2158,6 +2399,15 @@ fn lookup_committed(
     } else {
         Money::zero()
     };
+    if let Some(transaction) = obligation {
+        validate_auxiliary_transaction(
+            &transaction,
+            LedgerTransactionKind::ObligationPayment,
+            &identifiers.obligation_idempotency_key,
+            anchor.source_business_key(),
+        )?;
+        validate_obligation_payment_shape(&transaction)?;
+    }
     Ok(Some(CommittedReplayV1 {
         anchor_transaction: anchor,
         effect: expected_effect,
@@ -2464,6 +2714,65 @@ fn checked_add(left: Money, right: Money) -> Result<Money, WalletShortTransactio
     })
 }
 
+fn validate_obligation_payment_shape(
+    transaction: &LedgerTransaction,
+) -> Result<Money, WalletShortTransactionErrorV1> {
+    let mut debits = Money::zero();
+    let mut credits = Money::zero();
+    for posting in transaction.postings() {
+        match posting.account_code() {
+            AccountCode::InterestPayable
+            | AccountCode::FinancingFeePayable
+            | AccountCode::BorrowFeePayable
+            | AccountCode::DividendPayable => {
+                if posting.debit_amount().minor_units() <= 0
+                    || posting.credit_amount().minor_units() != 0
+                {
+                    return Err(WalletShortTransactionErrorV1::new(
+                        "SXB-WALLET-LEDGER-CORRUPT",
+                        "obligation payment contains an invalid debit posting",
+                    ));
+                }
+                debits = debits.checked_add(posting.debit_amount()).map_err(|_| {
+                    WalletShortTransactionErrorV1::new(
+                        "SXB-WALLET-OVERFLOW",
+                        "obligation payment debit overflow",
+                    )
+                })?;
+            }
+            AccountCode::CashFree => {
+                if posting.credit_amount().minor_units() <= 0
+                    || posting.debit_amount().minor_units() != 0
+                {
+                    return Err(WalletShortTransactionErrorV1::new(
+                        "SXB-WALLET-LEDGER-CORRUPT",
+                        "obligation payment contains an invalid cash credit",
+                    ));
+                }
+                credits = credits.checked_add(posting.credit_amount()).map_err(|_| {
+                    WalletShortTransactionErrorV1::new(
+                        "SXB-WALLET-OVERFLOW",
+                        "obligation payment credit overflow",
+                    )
+                })?;
+            }
+            _ => {
+                return Err(WalletShortTransactionErrorV1::new(
+                    "SXB-WALLET-LEDGER-CORRUPT",
+                    "obligation payment contains an unsupported account",
+                ));
+            }
+        }
+    }
+    if debits != credits || debits.minor_units() <= 0 {
+        return Err(WalletShortTransactionErrorV1::new(
+            "SXB-WALLET-LEDGER-CORRUPT",
+            "obligation payment postings do not balance",
+        ));
+    }
+    Ok(debits)
+}
+
 fn checked_add_allow_error(left: Money, right: Money) -> Option<Money> {
     left.checked_add(right).ok()
 }
@@ -2704,6 +3013,7 @@ mod tests {
             "wallet-attempt-v1-test",
             Money::from_minor_units(100_000),
             Money::from_minor_units(30_000),
+            WalletObligationPaymentV1::zero(),
             Money::from_minor_units(40_000),
         )?;
         assert_eq!(transactions.len(), 3);
@@ -2777,6 +3087,90 @@ mod tests {
         );
         assert_eq!(debt_repaid, Money::from_minor_units(60_000));
         assert_eq!(margin_loan_repaid, Money::zero());
+        Ok(())
+    }
+
+    #[test]
+    fn deposit_automatically_pays_debt_and_payables_before_keeping_cash(
+    ) -> Result<(), WalletShortTransactionErrorV1> {
+        let balances = WalletShortTransactionLedgerViewV1::new(
+            Money::from_minor_units(10_000),
+            Money::from_minor_units(30_000),
+            Money::from_minor_units(40_000),
+        )
+        .with_payables(
+            Money::from_minor_units(10_000),
+            Money::from_minor_units(5_000),
+            Money::from_minor_units(2_000),
+            Money::from_minor_units(1_000),
+        );
+        let WalletTransferDecisionV1::Action {
+            planned_transfer,
+            debt_repaid,
+            obligations_paid,
+            margin_loan_repaid,
+            ..
+        } = decide_transfer(
+            WalletShortTransactionModeV1::Deposit,
+            Money::from_minor_units(40_000),
+            Money::from_minor_units(100_000),
+            balances,
+            Money::zero(),
+        )?
+        else {
+            return Err(WalletShortTransactionErrorV1::new(
+                "TEST",
+                "deposit should produce an action",
+            ));
+        };
+        assert_eq!(planned_transfer, Money::from_minor_units(40_000));
+        assert_eq!(debt_repaid, Money::from_minor_units(30_000));
+        assert_eq!(
+            obligations_paid.interest_payable,
+            Money::from_minor_units(10_000)
+        );
+        assert_eq!(obligations_paid.total()?, Money::from_minor_units(10_000));
+        assert_eq!(margin_loan_repaid, Money::zero());
+        Ok(())
+    }
+
+    #[test]
+    fn deposit_builds_obligation_payment_after_debt_repayment(
+    ) -> Result<(), WalletShortTransactionErrorV1> {
+        let request = WalletShortTransactionRequestV1::new(
+            "wallet-deposit-offset-order".to_owned(),
+            "acct-order".to_owned(),
+            WalletShortTransactionModeV1::Deposit,
+            Money::from_minor_units(20_000),
+            Money::from_minor_units(100_000),
+        )?;
+        let identifiers = WalletTransactionIdentifiersV1::for_request(&request)?;
+        let obligations = WalletObligationPaymentV1 {
+            interest_payable: Money::from_minor_units(5_000),
+            financing_fee_payable: Money::from_minor_units(2_000),
+            borrow_fee_payable: Money::from_minor_units(1_000),
+            dividend_payable: Money::zero(),
+        };
+        let transactions = build_transactions(
+            &request,
+            &identifiers,
+            11,
+            "wallet-deposit-offset-fingerprint",
+            "wallet-deposit-offset-attempt",
+            Money::from_minor_units(20_000),
+            Money::from_minor_units(12_000),
+            obligations,
+            Money::zero(),
+        )?;
+        assert_eq!(transactions.len(), 3);
+        assert_eq!(transactions[0].kind(), LedgerTransactionKind::Deposit);
+        assert_eq!(transactions[1].kind(), LedgerTransactionKind::DebtRepayment);
+        assert_eq!(
+            transactions[2].kind(),
+            LedgerTransactionKind::ObligationPayment
+        );
+        assert_eq!(transactions[2].postings().len(), 4);
+        validate_obligation_payment_shape(&transactions[2])?;
         Ok(())
     }
 }

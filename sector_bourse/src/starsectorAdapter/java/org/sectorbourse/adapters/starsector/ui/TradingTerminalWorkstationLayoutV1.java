@@ -1691,7 +1691,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         0f);
     addFittedPara(
         ui,
-        session().label("sxb.ui.runtime.cash_balance", "Cash balance")
+        session().label("sxb.ui.runtime.cash_free", "Available cash")
             + " "
             + session().money(account.cashFree().minorUnits())
             + "   "
@@ -1720,6 +1720,28 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             + session().riskStateText(snapshot),
         WORKSTATION_TEXT,
         2f);
+    if (snapshot.riskResult().isPresent() && snapshot.riskResult().get().snapshot().isPresent()) {
+      StockRiskSnapshotV1 risk = snapshot.riskResult().get().snapshot().get();
+      addFittedPara(
+          ui,
+          session().label("sxb.ui.risk.loan", "Margin loan")
+              + " "
+              + session().money(risk.loan().minorUnits())
+              + "   "
+              + session().label("sxb.ui.risk.debt", "Unsecured debt")
+              + " "
+              + session().money(risk.debt().minorUnits())
+              + "   "
+              + session().label("sxb.ui.risk.payable", "Payable")
+              + " "
+              + session().money(risk.payable().minorUnits())
+              + "   "
+              + session().label("sxb.ui.runtime.available_margin", "Available margin")
+              + " "
+              + session().money(risk.availableMargin().minorUnits()),
+          WORKSTATION_TEXT,
+          2f);
+    }
   }
 
   void renderCompanyHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {

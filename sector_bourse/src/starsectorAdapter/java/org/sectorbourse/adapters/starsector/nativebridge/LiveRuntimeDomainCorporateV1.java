@@ -1362,9 +1362,10 @@ final class LiveRuntimeDomainCorporateV1 {
     LiveRuntimeDomainAdapterV1.requireCatalogMutationObservation(
         before, next, changed, expectedSequence);
     owner.observation = next;
-    boolean expectsChange =
-        outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED && !lines.isEmpty();
-    if (changed != expectsChange) {
+    if ((changed && outcome != MonthlyReportDividendClaimV1.OutcomeV1.APPLIED)
+        || (!changed
+            && outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED
+            && !lines.isEmpty())) {
       throw envelopeFailure("monthly report mutation status disagrees with outcome");
     }
     optionalTypedDay(result.getHasServiceDay(), result.getServiceDay(), "serviceDay");
