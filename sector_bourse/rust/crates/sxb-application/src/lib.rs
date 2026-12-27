@@ -407,7 +407,8 @@ pub use market_return_presentation::{
     project_market_return_presentation, MarketReturnPresentationV1, MarketReturnStatusV1,
 };
 pub use market_session_codec::{
-    decode_live_market_state, decode_live_market_state_binary, decode_market_impact_policy,
+    decode_live_market_state, decode_live_market_state_binary,
+    decode_live_market_state_binary_with_state_hash_candidates, decode_market_impact_policy,
     decode_market_impact_policy_binary, decode_market_session_clock,
     decode_market_session_clock_binary, encode_live_market_state, encode_live_market_state_binary,
     encode_market_impact_policy, encode_market_impact_policy_binary, encode_market_session_clock,

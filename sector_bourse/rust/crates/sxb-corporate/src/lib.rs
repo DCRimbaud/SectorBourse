@@ -31,7 +31,8 @@ mod shutdown_baseline;
 mod state_parts;
 
 pub use company_day::{
-    decode_company_day_snapshot, decode_company_day_snapshot_binary, encode_company_day_snapshot,
+    decode_company_day_snapshot, decode_company_day_snapshot_binary,
+    decode_company_day_snapshot_binary_with_state_hash_candidates, encode_company_day_snapshot,
     encode_company_day_snapshot_binary, CompanyDayCandidateV1, CompanyDayDomainV1, CompanyDayError,
     CompanyDayErrorCodeV1, CompanyDayMutationResultV1, CompanyDayMutationStatusV1,
     CompanyDayObservationV1, CompanyDayReasonCodeV1, CompanyDaySnapshotV1,
@@ -1916,6 +1917,11 @@ impl CompanyLifecycleSnapshotV1 {
 }
 
 const MAX_CANONICAL_BYTES: usize = 96 * 1024 * 1024;
+/// 公司生命周期快照当前写出的规范编码版本。
+///
+/// 版本 1 同时承载过旧 V1 哈希与 0.9.44 的 V2 哈希；版本 2 起明确只对应 V2 哈希。
+const COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION: u32 = 2;
+const LEGACY_COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION: u32 = 1;
 
 /// 编码一个精确规范公司生命周期快照。
 pub fn encode_company_lifecycle_snapshot(
@@ -1928,28 +1934,38 @@ pub fn encode_company_lifecycle_snapshot(
 pub fn decode_company_lifecycle_snapshot(
     source: &str,
 ) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
+    decode_company_lifecycle_snapshot_with_state_hash_candidates(source).map(|value| value.0)
+}
+
+pub(crate) fn decode_company_lifecycle_snapshot_with_state_hash_candidates(
+    source: &str,
+) -> Result<(CompanyLifecycleSnapshotV1, Vec<String>, bool), CompanyError> {
     check_canonical_size(source)?;
     let document: SnapshotJson = serde_json::from_str(source).map_err(|failure| {
         CompanyError::new(format!("company snapshot decoding failed: {failure}"))
     })?;
     let stored_state_hash = document.state_hash.clone();
-    let snapshot = decode_company_lifecycle_document(&document)?;
+    let canonical_encoding_version = document.canonical_encoding_version;
+    let (snapshot, hash_candidates, requires_canonical_rewrite) =
+        decode_company_lifecycle_document_with_state_hash_candidates(&document)?;
     let canonical = encode_company_lifecycle_snapshot_with_event_order_and_hash(
         &snapshot,
         false,
         &stored_state_hash,
+        canonical_encoding_version,
     )?;
     let legacy_sorted = encode_company_lifecycle_snapshot_with_event_order_and_hash(
         &snapshot,
         true,
         &stored_state_hash,
+        canonical_encoding_version,
     )?;
     if canonical != source && legacy_sorted != source {
         return Err(CompanyError::new(
             "company snapshot hash or canonical JSON mismatch",
         ));
     }
-    Ok(snapshot)
+    Ok((snapshot, hash_candidates, requires_canonical_rewrite))
 }
 
 /// 把公司生命周期快照编码为版本化二进制快照。
@@ -1960,6 +1976,7 @@ pub fn encode_company_lifecycle_snapshot_binary(
         snapshot,
         false,
         &snapshot.state_hash,
+        COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION,
     ));
     encode_binary_snapshot(
         BinarySnapshotKind::CompanyLifecycle,
@@ -1977,6 +1994,17 @@ pub fn encode_company_lifecycle_snapshot_binary(
 pub fn decode_company_lifecycle_snapshot_binary(
     source: &[u8],
 ) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
+    decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(source).map(|value| value.0)
+}
+
+/// 解码版本化二进制公司生命周期快照，并返回哈希候选与规范重写标记。
+///
+/// 返回值依次为迁移后的快照、已验证的当前/历史哈希候选、源文档是否需要按新编码重写。
+/// 候选列表首项始终是当前 V2 哈希；旧格式校验通过时追加其原始 V1 哈希，供上层 committed
+/// 快照按旧组合规则复核。旧格式在内存中完成迁移，但绝不把未经重算的存档字符串当候选。
+pub fn decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(
+    source: &[u8],
+) -> Result<(CompanyLifecycleSnapshotV1, Vec<String>, bool), CompanyError> {
     let document: SnapshotBinaryJson = decode_binary_snapshot(
         BinarySnapshotKind::CompanyLifecycle,
         source,
@@ -1988,13 +2016,17 @@ pub fn decode_company_lifecycle_snapshot_binary(
         ))
     })?;
     let document = document.into_json();
-    decode_company_lifecycle_document(&document)
+    decode_company_lifecycle_document_with_state_hash_candidates(&document)
 }
 
-fn decode_company_lifecycle_document(
+fn decode_company_lifecycle_document_with_state_hash_candidates(
     document: &SnapshotJson,
-) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
-    if document.schema_version != 1 || document.canonical_encoding_version != 1 {
+) -> Result<(CompanyLifecycleSnapshotV1, Vec<String>, bool), CompanyError> {
+    if document.schema_version != 1
+        || (document.canonical_encoding_version
+            != LEGACY_COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION
+            && document.canonical_encoding_version != COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION)
+    {
         return Err(CompanyError::new(
             "company snapshot schema version mismatch",
         ));
@@ -2047,12 +2079,27 @@ fn decode_company_lifecycle_document(
     }
     let snapshot =
         CompanyLifecycleSnapshotV1::new(states, events, batches, document.environment_generation)?;
-    if snapshot.state_hash != document.state_hash
-        && snapshot.compute_legacy_state_hash()? != document.state_hash
-    {
-        return Err(CompanyError::new("company snapshot hash mismatch"));
+    let requires_canonical_rewrite =
+        document.canonical_encoding_version != COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION;
+    if document.state_hash == snapshot.state_hash {
+        let current_state_hash = snapshot.state_hash.clone();
+        return Ok((
+            snapshot,
+            vec![current_state_hash],
+            requires_canonical_rewrite,
+        ));
     }
-    Ok(snapshot)
+    if document.canonical_encoding_version == LEGACY_COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION
+        && snapshot.compute_legacy_state_hash()? == document.state_hash
+    {
+        let current_state_hash = snapshot.state_hash.clone();
+        return Ok((
+            snapshot,
+            vec![current_state_hash, document.state_hash.clone()],
+            true,
+        ));
+    }
+    Err(CompanyError::new("company snapshot hash mismatch"))
 }
 
 fn encode_company_lifecycle_snapshot_with_event_order(
@@ -2063,6 +2110,7 @@ fn encode_company_lifecycle_snapshot_with_event_order(
         snapshot,
         sort_batch_event_ids,
         &snapshot.state_hash,
+        COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION,
     )
 }
 
@@ -2070,8 +2118,14 @@ fn encode_company_lifecycle_snapshot_with_event_order_and_hash(
     snapshot: &CompanyLifecycleSnapshotV1,
     sort_batch_event_ids: bool,
     state_hash: &str,
+    canonical_encoding_version: u32,
 ) -> Result<String, CompanyError> {
-    let document = company_lifecycle_snapshot_document(snapshot, sort_batch_event_ids, state_hash);
+    let document = company_lifecycle_snapshot_document(
+        snapshot,
+        sort_batch_event_ids,
+        state_hash,
+        canonical_encoding_version,
+    );
     let encoded = serde_json::to_string(&document).map_err(|failure| {
         CompanyError::new(format!("company snapshot encoding failed: {failure}"))
     })?;
@@ -2083,10 +2137,11 @@ fn company_lifecycle_snapshot_document(
     snapshot: &CompanyLifecycleSnapshotV1,
     sort_batch_event_ids: bool,
     state_hash: &str,
+    canonical_encoding_version: u32,
 ) -> SnapshotJson {
     let mut document = SnapshotJson {
         schema_version: 1,
-        canonical_encoding_version: 1,
+        canonical_encoding_version,
         environment_generation: snapshot.environment_generation,
         states: snapshot
             .states
@@ -3339,16 +3394,30 @@ mod tests {
         assert_eq!(batch.batch_hash(), value("BatchHash")?);
         assert_eq!(batch_record.record_hash(), value("BatchRecordHash")?);
         let v2_snapshot_hash = "87c8c5920f7d506756b4a1e1081d99f2df364a69a94595285ce843e462ab0bbe";
-        let expected_v2_json = COMPANY_JSON.replace(value("SnapshotHash")?, v2_snapshot_hash);
+        let expected_v2_json = COMPANY_JSON
+            .replace(
+                "\"canonical_encoding_version\":1",
+                "\"canonical_encoding_version\":2",
+            )
+            .replace(value("SnapshotHash")?, v2_snapshot_hash);
         assert_eq!(snapshot.state_hash(), v2_snapshot_hash);
         assert_eq!(snapshot.recompute_state_hash()?, v2_snapshot_hash);
         assert_eq!(
             encode_company_lifecycle_snapshot(&snapshot)?,
             expected_v2_json
         );
-        let decoded = decode_company_lifecycle_snapshot(COMPANY_JSON)?;
+        let (decoded, hash_candidates, requires_canonical_rewrite) =
+            decode_company_lifecycle_snapshot_with_state_hash_candidates(COMPANY_JSON)?;
         assert_eq!(decoded.state_hash(), v2_snapshot_hash);
         assert_eq!(decoded, snapshot);
+        assert_eq!(
+            hash_candidates,
+            vec![
+                v2_snapshot_hash.to_owned(),
+                value("SnapshotHash")?.to_owned()
+            ]
+        );
+        assert!(requires_canonical_rewrite);
         assert_eq!(
             encode_company_lifecycle_snapshot(&decoded)?,
             expected_v2_json

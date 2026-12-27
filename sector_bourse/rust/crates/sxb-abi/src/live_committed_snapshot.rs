@@ -621,14 +621,21 @@ fn decode_committed_snapshot_decoded(
             .as_deref(),
         public_events_snapshot: document.public_events_snapshot.as_deref(),
     };
-    let committed = restore_committed_state_binary_parts(&parts)?;
+    let restored = restore_committed_state_binary_parts(&parts)?;
+    let legacy_committed_state_hash = restored.legacy_committed_state_hash.clone();
+    let requires_canonical_rewrite = restored.requires_canonical_rewrite;
+    let committed = restored.committed;
     let actual_observation =
         super::committed_observation(&committed, document.observation.sequence)?;
+    let observation_hash_matches = actual_observation.state_hash
+        == document.observation.committed_state_hash
+        || legacy_committed_state_hash.as_deref()
+            == Some(document.observation.committed_state_hash.as_str());
     if actual_observation.generation != document.observation.generation
         || actual_observation.day_id != document.observation.day_id
         || actual_observation.tick != u64::from(document.observation.local_tick)
         || actual_observation.ledger_tick != document.observation.ledger_tick
-        || actual_observation.state_hash != document.observation.committed_state_hash
+        || !observation_hash_matches
     {
         return Err(canonical_failure(
             "committed snapshot observation",
@@ -641,12 +648,27 @@ fn decode_committed_snapshot_decoded(
             "sequence exceeds signed long range",
         ));
     }
-    let rebuilt = encode_committed_binary_document(&committed, &actual_observation)?;
-    if rebuilt.as_slice() != decoded.state() {
-        return Err(canonical_failure(
-            "committed snapshot state document",
-            "re-encoded committed state differs from the decoded state",
-        ));
+    if requires_canonical_rewrite {
+        let rebuilt = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| canonical_failure("committed snapshot state document", error))?;
+        if rebuilt.as_slice() != decoded.state() {
+            return Err(canonical_failure(
+                "committed snapshot state document",
+                "legacy committed state document is not canonical",
+            ));
+        }
+    } else {
+        let rebuilt = encode_committed_binary_document(&committed, &actual_observation)?;
+        if rebuilt.as_slice() != decoded.state() {
+            return Err(canonical_failure(
+                "committed snapshot state document",
+                "re-encoded committed state differs from the decoded state",
+            ));
+        }
     }
     Ok(DecodedCommittedSnapshot {
         committed,
@@ -827,6 +849,7 @@ mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::Value;
+    use sxb_corporate::{CompanyCatalogV1, CompanyDaySnapshotV1};
     use sxb_products::{
         encode_product_catalog_binary, CommodityKeyV1, CommodityListingPolicyV1,
         CommodityObservationV1, CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
@@ -837,6 +860,17 @@ mod tests {
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
+    }
+
+    fn live_failure(failure: LiveFailure) -> Box<dyn std::error::Error> {
+        Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!(
+                "{}: {}",
+                failure.code,
+                failure.diagnostic.unwrap_or_default()
+            ),
+        ))
     }
 
     fn dispatch(
@@ -962,6 +996,279 @@ mod tests {
             LIVE_COMMITTED_SNAPSHOT_BUILD_ID,
             &bytes,
         )?)
+    }
+
+    #[derive(Serialize)]
+    struct LegacyEmptyLifecycleBinaryDocument {
+        schema_version: u32,
+        canonical_encoding_version: u32,
+        environment_generation: i64,
+        states: Vec<()>,
+        events: Vec<()>,
+        batches: Vec<()>,
+        state_hash: String,
+    }
+
+    #[derive(Serialize)]
+    struct LegacyCompanyDayBinaryDocument {
+        schema_version: u32,
+        canonical_encoding_version: u32,
+        lifecycle_snapshot: Vec<u8>,
+        shutdown_baseline: Vec<u8>,
+        last_lifecycle_game_day: Option<u64>,
+        last_capture_sequence: Option<u64>,
+        state_hash: String,
+    }
+
+    fn encode_legacy_empty_company_day(
+    ) -> Result<(Vec<u8>, String, String), Box<dyn std::error::Error>> {
+        use sxb_canonical::CanonicalWriter;
+
+        let snapshot = CompanyDaySnapshotV1::empty()?;
+        let mut lifecycle_writer = CanonicalWriter::new("COMPANY_LIFECYCLE_SNAPSHOT_V1")?;
+        for value in [
+            snapshot.lifecycle().environment_generation().to_string(),
+            "0".to_owned(),
+            "0".to_owned(),
+            "0".to_owned(),
+        ] {
+            lifecycle_writer.text(&value)?;
+        }
+        let legacy_lifecycle_hash = lifecycle_writer.finish_hex();
+        let legacy_lifecycle = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &LegacyEmptyLifecycleBinaryDocument {
+                schema_version: 1,
+                canonical_encoding_version: 1,
+                environment_generation: snapshot.lifecycle().environment_generation(),
+                states: Vec::new(),
+                events: Vec::new(),
+                batches: Vec::new(),
+                state_hash: legacy_lifecycle_hash.clone(),
+            },
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let mut day_writer = CanonicalWriter::new("SXB_COMPANY_DAY_SNAPSHOT_V1")?;
+        for value in [
+            "1",
+            "1",
+            legacy_lifecycle_hash.as_str(),
+            snapshot.shutdown_baseline().state_hash(),
+            "none",
+            "none",
+        ] {
+            day_writer.text(value)?;
+        }
+        let legacy_day_hash = day_writer.finish_hex();
+        let bytes = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &LegacyCompanyDayBinaryDocument {
+                schema_version: 1,
+                canonical_encoding_version: 1,
+                lifecycle_snapshot: legacy_lifecycle,
+                shutdown_baseline: sxb_corporate::encode_industry_disruption_ledger_binary(
+                    snapshot.shutdown_baseline(),
+                )?,
+                last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+                last_capture_sequence: snapshot.last_capture_sequence(),
+                state_hash: legacy_day_hash.clone(),
+            },
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        Ok((bytes, legacy_lifecycle_hash, legacy_day_hash))
+    }
+
+    fn encode_old_encoding_current_hash_empty_company_day(
+    ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        let snapshot = CompanyDaySnapshotV1::empty()?;
+        let lifecycle = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &LegacyEmptyLifecycleBinaryDocument {
+                schema_version: 1,
+                canonical_encoding_version: 1,
+                environment_generation: snapshot.lifecycle().environment_generation(),
+                states: Vec::new(),
+                events: Vec::new(),
+                batches: Vec::new(),
+                state_hash: snapshot.lifecycle().state_hash().to_owned(),
+            },
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        Ok(encode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &LegacyCompanyDayBinaryDocument {
+                schema_version: 1,
+                canonical_encoding_version: 1,
+                lifecycle_snapshot: lifecycle,
+                shutdown_baseline: sxb_corporate::encode_industry_disruption_ledger_binary(
+                    snapshot.shutdown_baseline(),
+                )?,
+                last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+                last_capture_sequence: snapshot.last_capture_sequence(),
+                state_hash: snapshot.state_hash().to_owned(),
+            },
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?)
+    }
+
+    #[test]
+    fn legacy_company_day_snapshot_restores_after_hash_verification_and_rejects_tamper(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let handle = initialized_handle()?;
+        let (_, text) = export(handle)?;
+        let decoded = decode_single_key_snapshot_text(&text)?;
+        let mut document: CommittedSnapshotBinaryDocument = decode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            decoded.state(),
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let (legacy_company_day, legacy_lifecycle_hash, legacy_day_hash) =
+            encode_legacy_empty_company_day()?;
+        let (_, lifecycle_candidates, day_candidates, requires_canonical_rewrite) =
+            sxb_corporate::decode_company_day_snapshot_binary_with_state_hash_candidates(
+                &legacy_company_day,
+            )?;
+        assert!(requires_canonical_rewrite);
+        assert_eq!(
+            lifecycle_candidates,
+            vec![
+                CompanyDaySnapshotV1::empty()?
+                    .lifecycle()
+                    .state_hash()
+                    .to_owned(),
+                legacy_lifecycle_hash
+            ]
+        );
+        assert_eq!(
+            day_candidates,
+            vec![
+                CompanyDaySnapshotV1::empty()?.state_hash().to_owned(),
+                legacy_day_hash
+            ]
+        );
+        let original_parts = CommittedStateBinaryRestoreParts {
+            runtime_snapshot: &document.runtime_snapshot,
+            market_state_snapshot: &document.market_state_snapshot,
+            primary_instrument_id: document.primary_instrument_id.as_deref(),
+            bootstrap_hash: document.bootstrap_hash.as_deref(),
+            committed_state_hash: Some(document.observation.committed_state_hash.as_str()),
+            product_catalog_snapshot: document.product_catalog_snapshot.as_deref(),
+            product_quote_snapshot: document.product_quote_snapshot.as_deref(),
+            fund_runtime_snapshot: document.fund_runtime_snapshot.as_deref(),
+            dividend_runtime_snapshot: document.dividend_runtime_snapshot.as_deref(),
+            company_day_snapshot: None,
+            company_catalog_snapshot: None,
+            termination_events_snapshot: document.termination_events_snapshot.as_deref(),
+            termination_store_snapshot: document.termination_store_snapshot.as_deref(),
+            campaign_start_configuration_snapshot: document
+                .campaign_start_configuration_snapshot
+                .as_deref(),
+            public_events_snapshot: document.public_events_snapshot.as_deref(),
+        };
+        let mut committed = restore_committed_state_binary_parts(&original_parts)
+            .map_err(live_failure)?
+            .committed;
+        let catalog_bytes = encode_company_catalog_binary(&CompanyCatalogV1::empty())?;
+        let catalog = sxb_corporate::decode_company_catalog_binary(&catalog_bytes)?;
+        let domain = sxb_corporate::CompanyDayDomainV1::restore(
+            sxb_corporate::decode_company_day_snapshot_binary(&legacy_company_day)?,
+            catalog,
+        )?;
+        committed.company_day =
+            Some(super::super::share_company_day_domain(domain).map_err(live_failure)?);
+        document.company_day_snapshot = Some(legacy_company_day);
+        document.company_catalog_snapshot = Some(catalog_bytes);
+        let runtime_state_hash = committed
+            .runtime
+            .capture_snapshot()?
+            .state_hash()
+            .to_owned();
+        let current_state_hash = committed
+            .state_hash_for_runtime_hash(runtime_state_hash.as_str())
+            .map_err(live_failure)?;
+        let (market_state, market_candidates) =
+            sxb_application::decode_live_market_state_binary_with_state_hash_candidates(
+                &document.market_state_snapshot,
+            )?;
+        assert_eq!(
+            market_candidates,
+            vec![market_state.state_hash().to_owned()]
+        );
+        let candidate_hashes = committed
+            .state_hash_candidates_for_runtime_hash(
+                runtime_state_hash.as_str(),
+                &market_candidates,
+                Some(&lifecycle_candidates),
+            )
+            .map_err(live_failure)?;
+        let legacy_committed_state_hash = candidate_hashes
+            .into_iter()
+            .find(|candidate| candidate != &current_state_hash)
+            .ok_or("legacy committed state hash candidate is missing")?;
+
+        document.observation.committed_state_hash = legacy_committed_state_hash;
+        let legacy_state_document = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let legacy_envelope = encode_single_key_snapshot_string(
+            LIVE_COMMITTED_SNAPSHOT_BUILD_ID,
+            &legacy_state_document,
+        )?;
+        let restored = decode_committed_snapshot(&legacy_envelope).map_err(live_failure)?;
+        assert_eq!(restored.observation.state_hash, current_state_hash);
+        assert_eq!(
+            restored
+                .committed
+                .company_day
+                .as_deref()
+                .ok_or("restored company day is missing")?
+                .domain
+                .capture_snapshot()?,
+            CompanyDaySnapshotV1::empty()?
+        );
+
+        let current_hash_company_day = encode_old_encoding_current_hash_empty_company_day()?;
+        let (_, current_lifecycle_candidates, _, requires_rewrite) =
+            sxb_corporate::decode_company_day_snapshot_binary_with_state_hash_candidates(
+                &current_hash_company_day,
+            )?;
+        assert_eq!(
+            current_lifecycle_candidates,
+            vec![CompanyDaySnapshotV1::empty()?
+                .lifecycle()
+                .state_hash()
+                .to_owned()]
+        );
+        assert!(requires_rewrite);
+        document.observation.committed_state_hash = current_state_hash.clone();
+        document.company_day_snapshot = Some(current_hash_company_day);
+        let rewritten_state = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let rewritten_envelope =
+            encode_single_key_snapshot_string(LIVE_COMMITTED_SNAPSHOT_BUILD_ID, &rewritten_state)?;
+        let rewritten = decode_committed_snapshot(&rewritten_envelope).map_err(live_failure)?;
+        assert_eq!(rewritten.observation.state_hash, current_state_hash);
+
+        let mut tampered = document;
+        tampered.observation.committed_state_hash = "0".repeat(64);
+        let tampered_state = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            &tampered,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let tampered_envelope =
+            encode_single_key_snapshot_string(LIVE_COMMITTED_SNAPSHOT_BUILD_ID, &tampered_state)?;
+        assert!(decode_committed_snapshot(&tampered_envelope).is_err());
+        assert_eq!(
+            dispatch(handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?["status"],
+            "CLOSED"
+        );
+        Ok(())
     }
 
     #[test]
