@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -220,6 +221,47 @@ class CompanyRailViewTest {
                 ignored -> CompanyRailViewTest.noOp(),
                 CompanyRailViewTest::noOp));
     assertThrows(IllegalArgumentException.class, () -> new CompanyRailViewV1(0, 200, content));
+  }
+
+  @Test
+  void industryFilterButtonShowsSelectedNameInPlace() {
+    AtomicInteger events = new AtomicInteger();
+    CompanyRailContentV1 initial =
+        CompanyRailContentV1.builder()
+            .title("公司列表")
+            .search(search(events))
+            .filters(
+                Arrays.asList(
+                    action("faction", "势力", events),
+                    action("industry", "行业", events),
+                    action("status", "状态", events)))
+            .rows(Collections.<CompanyRailContentV1.RowV1>emptyList())
+            .emptyMessage("没有公司")
+            .build();
+    CompanyRailViewV1 view = new CompanyRailViewV1(300, 600, initial);
+    assertEquals("行业", view.filterButton(1).label());
+
+    CompanyRailContentV1 selected =
+        CompanyRailContentV1.builder()
+            .title("公司列表")
+            .search(search(events))
+            .filters(
+                Arrays.asList(
+                    action("faction", "势力", events),
+                    new CompanyRailContentV1.ActionV1(
+                        "industry",
+                        "采矿",
+                        true,
+                        true,
+                        CompanyRailContentV1.ToneV1.ACCENT,
+                        events::incrementAndGet),
+                    action("status", "状态", events)))
+            .rows(Collections.<CompanyRailContentV1.RowV1>emptyList())
+            .emptyMessage("没有公司")
+            .build();
+    assertTrue(view.updateContent(selected));
+    assertEquals("采矿", view.filterButton(1).label());
+    assertEquals("行业", initial.filters().get(1).label());
   }
 
   private static CompanyRailContentV1 sampleContent(
