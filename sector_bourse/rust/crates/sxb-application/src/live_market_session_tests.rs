@@ -369,7 +369,11 @@ fn market_codec_preserves_history_longer_than_one_read_page(
         base.clock().clone(),
         base.impact_policy().clone(),
         base.ledger_tick(),
-        base.receipts().clone(),
+        base.receipts()
+            .values()
+            .cloned()
+            .map(|receipt| (receipt.request_id().to_owned(), receipt))
+            .collect(),
         base.official_close_history().clone(),
         history,
     )?;
@@ -405,7 +409,12 @@ fn market_rebuild_preserving_price_history_matches_normal_tick_advance(
         advanced.clock().clone(),
         advanced.impact_policy().clone(),
         advanced.ledger_tick(),
-        advanced.receipts().clone(),
+        advanced
+            .receipts()
+            .values()
+            .cloned()
+            .map(|receipt| (receipt.request_id().to_owned(), receipt))
+            .collect(),
         advanced.official_close_history().clone(),
     )?;
     assert_eq!(rebuilt, advanced);

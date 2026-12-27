@@ -6,7 +6,7 @@
 package org.sectorbourse.adapters.starsector.ui;
 
 import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.SectorAPI;
+import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.log4j.Logger;

@@ -24,6 +24,7 @@
 | 快照、版本、幂等、哈希校验、FlatBuffers 协议与诊断 | [持久化、ABI 与诊断](persistence-and-abi.md) |
 | 测试分层、如何复现问题、如何提交回归 | [测试与诊断](testing-and-diagnostics.md) |
 | 公司目录、本地化、语言包与第三方 Mod 扩展 | [Mod 扩展指南](modding-extension.md) |
+| 公司名称代码、CSV 路径与已适配公司清单 | [公司名称与适配目录](company-name-catalog.md) |
 
 ## 核心不变量
 

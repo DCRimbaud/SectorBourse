@@ -88,6 +88,7 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
 ## 文档
 
 - [机制与技术文档](sector_bourse/docs/README.md)
+- [公司名称与适配目录](sector_bourse/docs/development/company-name-catalog.md)
 - [常见问题 FAQ](sector_bourse/docs/mechanics/faq.md)
 - [开发者文档](sector_bourse/docs/development/README.md)
 - [工程构建与目录说明](sector_bourse/README.md)

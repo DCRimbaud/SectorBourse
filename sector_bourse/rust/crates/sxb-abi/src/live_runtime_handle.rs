@@ -1908,7 +1908,11 @@ pub(crate) fn seed_long_price_history_for_test(handle_id: u64) -> Result<(), Str
             base.clock().clone(),
             base.impact_policy().clone(),
             base.ledger_tick(),
-            base.receipts().clone(),
+            base.receipts()
+                .values()
+                .cloned()
+                .map(|receipt| (receipt.request_id().to_owned(), receipt))
+                .collect(),
             base.official_close_history().clone(),
             history,
         )

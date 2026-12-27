@@ -31,7 +31,7 @@ const DAYS: u64 = 1_000;
 const BATCH_DAYS: u64 = 5;
 const PRICE_SEED: u64 = 0x5eed_2026_1222;
 const EXPECTED_FINAL_STATE_HASH: &str =
-    "da3f397bdd40a588ed28451dbc305f033cc329df5dd5c7cd705bcb755fef1911";
+    "efb0bfffed190f837923b48b4ec670d57d6fab9b908af727f62f294af7fcb92e";
 
 static ALLOCATED_BYTES: AtomicU64 = AtomicU64::new(0);
 static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);

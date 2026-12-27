@@ -1095,8 +1095,15 @@ impl EventChunk {
 }
 
 #[derive(Clone)]
+struct EventChunkNode {
+    chunk: EventChunk,
+    previous: Option<Arc<EventChunkNode>>,
+}
+
+#[derive(Clone)]
 struct EventStore {
-    chunks: Vec<Arc<EventChunk>>,
+    completed: Option<Arc<EventChunkNode>>,
+    tail: EventChunk,
     len: usize,
 }
 
@@ -1105,7 +1112,8 @@ impl EventStore {
 
     fn new() -> Self {
         Self {
-            chunks: Vec::new(),
+            completed: None,
+            tail: EventChunk::new(),
             len: 0,
         }
     }
@@ -1123,37 +1131,65 @@ impl EventStore {
     }
 
     fn iter(&self) -> impl Iterator<Item = &CompanyLifecycleEventV1> {
-        self.chunks.iter().flat_map(|chunk| chunk.events.iter())
+        let mut chunks = Vec::new();
+        let mut cursor = self.completed.as_deref();
+        while let Some(node) = cursor {
+            chunks.push(&node.chunk);
+            cursor = node.previous.as_deref();
+        }
+        chunks.reverse();
+        if !self.tail.events.is_empty() {
+            chunks.push(&self.tail);
+        }
+        chunks.into_iter().flat_map(|chunk| chunk.events.iter())
     }
 
     fn get(&self, index: usize) -> Option<&CompanyLifecycleEventV1> {
-        let chunk_index = index / Self::CHUNK_EVENTS;
-        let offset = index % Self::CHUNK_EVENTS;
-        self.chunks
-            .get(chunk_index)
-            .and_then(|chunk| chunk.events.get(offset))
+        if index >= self.len {
+            return None;
+        }
+        let tail_start = self.len.checked_sub(self.tail.events.len())?;
+        if index >= tail_start {
+            return self.tail.events.get(index.checked_sub(tail_start)?);
+        }
+        let mut chunk_end = tail_start;
+        let mut cursor = self.completed.as_deref();
+        while let Some(node) = cursor {
+            let chunk_start = chunk_end.checked_sub(node.chunk.events.len())?;
+            if index >= chunk_start {
+                return node.chunk.events.get(index.checked_sub(chunk_start)?);
+            }
+            chunk_end = chunk_start;
+            cursor = node.previous.as_deref();
+        }
+        None
     }
 
     fn push(&mut self, event: CompanyLifecycleEventV1) {
-        let needs_chunk = self
-            .chunks
-            .last()
-            .is_none_or(|chunk| chunk.events.len() >= Self::CHUNK_EVENTS);
-        if needs_chunk {
-            let mut chunk = EventChunk::new();
-            chunk.push(event, self.len);
-            self.chunks.push(Arc::new(chunk));
-        } else if let Some(chunk) = self.chunks.last_mut() {
-            Arc::make_mut(chunk).push(event, self.len);
+        if self.tail.events.len() >= Self::CHUNK_EVENTS {
+            let chunk = std::mem::replace(&mut self.tail, EventChunk::new());
+            self.completed = Some(Arc::new(EventChunkNode {
+                chunk,
+                previous: self.completed.take(),
+            }));
         }
+        self.tail.push(event, self.len);
         self.len = self.len.saturating_add(1);
     }
 
     fn find_by_idempotency_key(&self, key: &str) -> Option<&CompanyLifecycleEventV1> {
-        for chunk in self.chunks.iter().rev() {
-            if let Some(index) = chunk.by_key.get(key) {
-                return self.get(*index);
+        if let Some(index) = self.tail.by_key.get(key) {
+            let tail_start = self.len.saturating_sub(self.tail.events.len());
+            return self.tail.events.get(index.checked_sub(tail_start)?);
+        }
+        let mut cursor = self.completed.as_deref();
+        while let Some(node) = cursor {
+            if let Some(index) = node.chunk.by_key.get(key) {
+                return self
+                    .get(*index)
+                    .or_else(|| node.chunk.events.get(*index % Self::CHUNK_EVENTS));
             }
+            cursor = node.previous.as_deref();
         }
         None
     }
@@ -1164,6 +1200,173 @@ impl EventStore {
 
     fn to_vec(&self) -> Vec<CompanyLifecycleEventV1> {
         self.iter().cloned().collect()
+    }
+}
+
+// 批次只追加且按幂等键查询。持久 Treap 让每日候选克隆只复制根指针，插入通过路径复制完成，
+// 不再随已积累批次数量整表复制 BTreeMap。
+#[derive(Clone)]
+struct BatchTreeNode {
+    record: Arc<BatchRecord>,
+    priority: u64,
+    left: Option<Arc<BatchTreeNode>>,
+    right: Option<Arc<BatchTreeNode>>,
+}
+
+impl BatchTreeNode {
+    fn key(&self) -> &str {
+        self.record.batch.idempotency_key()
+    }
+
+    fn with_children(
+        &self,
+        left: Option<Arc<BatchTreeNode>>,
+        right: Option<Arc<BatchTreeNode>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            record: Arc::clone(&self.record),
+            priority: self.priority,
+            left,
+            right,
+        })
+    }
+}
+
+#[derive(Clone, Default)]
+struct BatchStore {
+    root: Option<Arc<BatchTreeNode>>,
+    len: usize,
+}
+
+impl BatchStore {
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn get(&self, key: &str) -> Option<&Arc<BatchRecord>> {
+        let mut cursor = self.root.as_deref();
+        while let Some(node) = cursor {
+            match key.cmp(node.key()) {
+                std::cmp::Ordering::Less => cursor = node.left.as_deref(),
+                std::cmp::Ordering::Greater => cursor = node.right.as_deref(),
+                std::cmp::Ordering::Equal => return Some(&node.record),
+            }
+        }
+        None
+    }
+
+    fn insert(&mut self, record: Arc<BatchRecord>) -> Result<(), CompanyError> {
+        let key = record.batch.idempotency_key().to_owned();
+        let priority = batch_priority(&key)?;
+        let existed = self.get(&key).is_some();
+        let node = Arc::new(BatchTreeNode {
+            record,
+            priority,
+            left: None,
+            right: None,
+        });
+        self.root = Some(insert_batch_node(self.root.take(), node));
+        if !existed {
+            self.len = self
+                .len
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("company lifecycle batch count overflow"))?;
+        }
+        Ok(())
+    }
+
+    fn records(&self) -> Vec<&BatchRecord> {
+        let mut result = Vec::with_capacity(self.len);
+        let mut stack = Vec::new();
+        let mut cursor = self.root.as_deref();
+        while cursor.is_some() || !stack.is_empty() {
+            while let Some(node) = cursor {
+                stack.push(node);
+                cursor = node.left.as_deref();
+            }
+            if let Some(node) = stack.pop() {
+                result.push(node.record.as_ref());
+                cursor = node.right.as_deref();
+            }
+        }
+        result
+    }
+}
+
+fn batch_priority(key: &str) -> Result<u64, CompanyError> {
+    let mut writer = super::writer("COMPANY_LIFECYCLE_BATCH_TREAP_PRIORITY_V1")?;
+    super::hash_text(&mut writer, key)?;
+    let encoded = writer.finish_hex();
+    let prefix = encoded
+        .get(..16)
+        .ok_or_else(|| CompanyError::new("company batch priority hash is incomplete"))?;
+    u64::from_str_radix(prefix, 16)
+        .map_err(|_| CompanyError::new("company batch priority hash is invalid"))
+}
+
+fn insert_batch_node(
+    root: Option<Arc<BatchTreeNode>>,
+    node: Arc<BatchTreeNode>,
+) -> Arc<BatchTreeNode> {
+    let Some(current) = root else {
+        return node;
+    };
+    match node.key().cmp(current.key()) {
+        std::cmp::Ordering::Equal => Arc::new(BatchTreeNode {
+            record: Arc::clone(&node.record),
+            priority: node.priority,
+            left: current.left.clone(),
+            right: current.right.clone(),
+        }),
+        std::cmp::Ordering::Less => {
+            let wins = node.priority < current.priority
+                || (node.priority == current.priority && node.key() < current.key());
+            if wins {
+                let (left, right) = split_batch_node(Some(Arc::clone(&current)), node.key());
+                return Arc::new(BatchTreeNode {
+                    record: Arc::clone(&node.record),
+                    priority: node.priority,
+                    left,
+                    right,
+                });
+            }
+            let left = Some(insert_batch_node(current.left.clone(), node));
+            current.with_children(left, current.right.clone())
+        }
+        std::cmp::Ordering::Greater => {
+            let wins = node.priority < current.priority;
+            if wins {
+                let (left, right) = split_batch_node(Some(Arc::clone(&current)), node.key());
+                return Arc::new(BatchTreeNode {
+                    record: Arc::clone(&node.record),
+                    priority: node.priority,
+                    left,
+                    right,
+                });
+            }
+            let right = Some(insert_batch_node(current.right.clone(), node));
+            current.with_children(current.left.clone(), right)
+        }
+    }
+}
+
+fn split_batch_node(
+    root: Option<Arc<BatchTreeNode>>,
+    key: &str,
+) -> (Option<Arc<BatchTreeNode>>, Option<Arc<BatchTreeNode>>) {
+    let Some(node) = root else {
+        return (None, None);
+    };
+    if node.key() < key {
+        let (left, right) = split_batch_node(node.right.clone(), key);
+        (Some(node.with_children(node.left.clone(), left)), right)
+    } else {
+        let (left, right) = split_batch_node(node.left.clone(), key);
+        (left, Some(node.with_children(right, node.right.clone())))
     }
 }
 
@@ -1289,7 +1492,7 @@ pub struct CompanyLifecycleEngineV1 {
     owner_id: u64,
     catalog: CompanyCatalogV1,
     states: BTreeMap<String, CompanyLifecycleStateV1>,
-    batches: BTreeMap<String, Arc<BatchRecord>>,
+    batches: BatchStore,
     events: EventStore,
     events_log_hash: String,
     batches_log_hash: String,
@@ -1306,7 +1509,7 @@ impl CompanyLifecycleEngineV1 {
             owner_id: NEXT_ENGINE_ID.fetch_add(1, Ordering::Relaxed),
             catalog,
             states: BTreeMap::new(),
-            batches: BTreeMap::new(),
+            batches: BatchStore::default(),
             events: EventStore::new(),
             events_log_hash: super::EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned(),
             batches_log_hash: super::EMPTY_COMPANY_LIFECYCLE_LOG_HASH.to_owned(),
@@ -1356,7 +1559,7 @@ impl CompanyLifecycleEngineV1 {
             owner_id,
             catalog: effective_catalog,
             states: BTreeMap::new(),
-            batches: BTreeMap::new(),
+            batches: BatchStore::default(),
             events: EventStore::from_vec(snapshot.events().to_vec()),
             events_log_hash: super::fold_company_lifecycle_log(
                 super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
@@ -1412,10 +1615,7 @@ impl CompanyLifecycleEngineV1 {
                     "restored batch record hash does not re-derive",
                 ));
             }
-            engine.batches.insert(
-                record.batch().idempotency_key().to_owned(),
-                Arc::new(batch_record),
-            );
+            engine.batches.insert(Arc::new(batch_record))?;
         }
         if engine.capture_snapshot()? != snapshot {
             return Err(CompanyError::new(
@@ -1429,7 +1629,8 @@ impl CompanyLifecycleEngineV1 {
     pub fn capture_snapshot(&self) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
         let batches = self
             .batches
-            .values()
+            .records()
+            .into_iter()
             .map(|record| record.as_contract(&self.events))
             .collect::<Result<Vec<_>, _>>()?;
         CompanyLifecycleSnapshotV1::new(
@@ -1462,25 +1663,7 @@ impl CompanyLifecycleEngineV1 {
     }
 
     pub(crate) fn lifecycle_watermark(&self) -> LifecycleWatermark {
-        let mut best: Option<(u64, u64)> = None;
-        for record in self.batches.values() {
-            let day = record.batch.game_day();
-            let sequence = record.batch.capture_sequence();
-            best = match best {
-                None => Some((day, sequence)),
-                Some((current_day, _)) if day > current_day => Some((day, sequence)),
-                Some((current_day, current_sequence))
-                    if day == current_day && sequence > current_sequence =>
-                {
-                    Some((day, sequence))
-                }
-                Some(current) => Some(current),
-            };
-        }
-        match best {
-            Some((day, sequence)) => (Some(day), Some(sequence)),
-            None => (None, None),
-        }
+        (self.last_lifecycle_game_day, self.last_capture_sequence)
     }
 
     pub(crate) fn batch_record(
@@ -1611,8 +1794,7 @@ impl CompanyLifecycleEngineV1 {
             );
             self.last_lifecycle_game_day = watermark.0;
             self.last_capture_sequence = watermark.1;
-            self.batches
-                .insert(batch.idempotency_key().to_owned(), record);
+            self.batches.insert(record)?;
             return Ok(CompanyLifecycleMutationResultV1::applied(Vec::new()));
         }
 
@@ -1792,8 +1974,7 @@ impl CompanyLifecycleEngineV1 {
         self.last_lifecycle_game_day = watermark.0;
         self.last_capture_sequence = watermark.1;
         self.states = candidate_states;
-        self.batches
-            .insert(batch.idempotency_key().to_owned(), Arc::new(batch_record));
+        self.batches.insert(Arc::new(batch_record))?;
         self.environment_generation = environment_generation;
         Ok(CompanyLifecycleMutationResultV1::applied(pending))
     }
@@ -3880,6 +4061,69 @@ mod tests {
         );
         let after = restored.capture_snapshot()?;
         assert_eq!(restored.lifecycle_state_hash()?, after.state_hash());
+        Ok(())
+    }
+
+    #[test]
+    fn lifecycle_clone_shares_append_only_batch_root_and_event_history(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(
+            &batch_with_environment("share-day-1", 1, 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let sample = engine
+            .events
+            .get(0)
+            .cloned()
+            .ok_or("first lifecycle event is missing")?;
+        let mut events = EventStore::new();
+        for _ in 0..300 {
+            events.push(sample.clone());
+        }
+        let cloned_events = events.clone();
+        let completed = events
+            .completed
+            .as_ref()
+            .ok_or("event store did not complete a chunk")?;
+        let cloned_completed = cloned_events
+            .completed
+            .as_ref()
+            .ok_or("cloned event store lost its completed chunk")?;
+        assert!(Arc::ptr_eq(completed, cloned_completed));
+        assert!(events.tail.events.len() <= EventStore::CHUNK_EVENTS);
+        assert_eq!(cloned_events.get(0), events.get(0));
+        assert_eq!(cloned_events.get(299), events.get(299));
+
+        for day in 2_u64..70_u64 {
+            let batch = batch_with_environment(
+                &format!("share-day-{day}"),
+                day,
+                1,
+                vec![observation("market-a")?],
+            )?;
+            engine.observe(&batch, &policy);
+        }
+        let cloned = engine.clone();
+        let root = engine
+            .batches
+            .root
+            .as_ref()
+            .ok_or("batch root is missing")?;
+        let cloned_root = cloned
+            .batches
+            .root
+            .as_ref()
+            .ok_or("cloned batch root is missing")?;
+        assert!(Arc::ptr_eq(root, cloned_root));
+        let mut advanced = cloned;
+        advanced.observe(
+            &batch_with_environment("share-day-70", 70, 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        assert_eq!(engine.batches.len(), 69);
+        assert_eq!(advanced.batches.len(), 70);
         Ok(())
     }
 
