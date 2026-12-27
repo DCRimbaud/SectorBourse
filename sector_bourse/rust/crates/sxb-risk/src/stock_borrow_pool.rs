@@ -153,7 +153,7 @@ impl StockBorrowPoolPolicyV1 {
         })
     }
 
-    /// 返回默认策略：开盘量的 10% 作为借券供应，日费率 50 bps。
+    /// 返回默认策略：开盘量的 10% 作为借券供应，日费率 5 bps。
     pub fn current_default() -> Result<Self, StockBorrowPoolError> {
         Self::new(
             RatePpm::from_unit_interval(100_000).map_err(|_| {
@@ -162,7 +162,7 @@ impl StockBorrowPoolPolicyV1 {
                     "defaultSupplyRatio",
                 )
             })?,
-            RateBps::from_minor_units(500_000).map_err(|_| {
+            RateBps::from_bps(5).map_err(|_| {
                 StockBorrowPoolError::new(StockBorrowPoolErrorCode::InvalidInput, "defaultDailyFee")
             })?,
         )
@@ -430,7 +430,7 @@ impl StockBorrowPoolV1 {
     /// 返回仅替换后续借券合同日费率的副本。
     ///
     /// 该操作保留池内预留、合同及合同已冻结的费率；调用方只应在旧错误默认费率快照迁移时使用。
-    /// 活动运行时仍必须由上层校验池费率等于当前策略费率。
+    /// 旧档恢复阶段保留原费率以维持状态哈希，随后首次市场动作再由上层迁移到当前默认费率。
     pub fn with_daily_fee_rate(
         mut self,
         daily_fee_rate: RateBps,

@@ -15,6 +15,36 @@
 use super::*;
 
 impl LiveCashStockRuntimeV1 {
+    /// 在第一个新市场动作中把旧默认借券池费率迁移到当前默认，不触碰既有合同冻结费率。
+    ///
+    /// 恢复阶段保留旧池原值以维持旧快照哈希；只有随后产生新的已提交状态时才更新池费率。
+    pub(super) fn normalize_legacy_borrow_pool_rates(&mut self) -> Result<(), LiveRuntimeError> {
+        let policy = StockBorrowPoolPolicyV1::current_default().map_err(|error| {
+            child(
+                LiveRuntimeErrorCode::InvalidConfig,
+                format!("stock borrow policy is invalid: {error}"),
+            )
+        })?;
+        let legacy_default = RateBps::from_minor_units(500_000)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?;
+        if policy.daily_fee_rate() == legacy_default {
+            return Ok(());
+        }
+        for pool in self.stock_borrow_pools.values_mut() {
+            if pool.daily_fee_rate() == legacy_default {
+                *pool = pool
+                    .clone()
+                    .with_daily_fee_rate(policy.daily_fee_rate())
+                    .map_err(|error| {
+                        child(
+                            LiveRuntimeErrorCode::InvalidConfig,
+                            format!("legacy stock borrow pool fee migration failed: {error}"),
+                        )
+                    })?;
+            }
+        }
+        Ok(())
+    }
     /// 结算一个账户的影子保证金容量预占；失败不修改 registry。
     pub fn settle_margin_capacity(
         &mut self,
@@ -2308,4 +2338,34 @@ pub(super) struct CircuitBreakerAccessV1 {
     pub(super) allow_market_open: bool,
     pub(super) allow_limit_open: bool,
     pub(super) allow_risk_reduction: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_50bps_borrow_pools_restore_unchanged_and_migrate_on_first_market_tick(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut result = crate::live_market_session_tests::bootstrap(1)?;
+        let legacy = RateBps::from_minor_units(500_000)?;
+        let mut snapshot = result.runtime.capture_snapshot()?;
+        for pool in snapshot.stock_borrow_pools.values_mut() {
+            *pool = pool.clone().with_daily_fee_rate(legacy)?;
+        }
+        snapshot.state_hash = crate::live_runtime_codec::compute_state_hash(&snapshot)?;
+        let mut restored = LiveCashStockRuntimeV1::restore(snapshot, result.market_state.view())?;
+        assert!(restored
+            .stock_borrow_pools
+            .values()
+            .all(|pool| pool.daily_fee_rate() == legacy));
+
+        restored.execute_market_tick(&mut result.market_state)?;
+        let current = StockBorrowPoolPolicyV1::current_default()?.daily_fee_rate();
+        assert!(restored
+            .stock_borrow_pools
+            .values()
+            .all(|pool| pool.daily_fee_rate() == current));
+        Ok(())
+    }
 }

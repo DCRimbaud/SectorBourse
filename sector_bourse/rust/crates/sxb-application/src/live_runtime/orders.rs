@@ -860,6 +860,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         market: &mut crate::LiveMarketStateV1,
     ) -> Result<(Vec<String>, Vec<String>), LiveRuntimeError> {
+        self.normalize_legacy_borrow_pool_rates()?;
         self.reconcile_liquidation_lifecycle(market.view())?;
         let mut expired_order_ids = self.process_advanced_scheduler_tick(market.view())?;
         let fill_ids = sorted_evidence_ids(self.execute_eligible_orders(market)?);
@@ -875,6 +876,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<Vec<String>, LiveRuntimeError> {
+        self.normalize_legacy_borrow_pool_rates()?;
         let mut expired = self.expire_day_orders(market)?;
         self.settle_borrow_day_end(market)?;
         self.settle_insolvent_margin_loans(market)?;

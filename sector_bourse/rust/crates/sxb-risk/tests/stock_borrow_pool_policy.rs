@@ -7,7 +7,7 @@ use sxb_types::Quantity;
 fn default_policy_builds_a_bounded_empty_pool() -> Result<(), Box<dyn std::error::Error>> {
     let policy = StockBorrowPoolPolicyV1::current_default()?;
     assert_eq!(100_000, policy.supply_ratio().ppm());
-    assert_eq!(500_000, policy.daily_fee_rate().minor_units());
+    assert_eq!(50_000, policy.daily_fee_rate().minor_units());
 
     let pool = policy.pool_for(
         "pool-a".to_owned(),
