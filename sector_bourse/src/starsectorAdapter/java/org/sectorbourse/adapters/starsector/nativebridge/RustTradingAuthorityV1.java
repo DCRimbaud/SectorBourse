@@ -481,25 +481,25 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         SectorBourseDiagnosticLog.developer(
             LOG,
             "SXB-DEV-DAY-SLOW",
-            "ctx=advance dayBoundary="
+            "advance dayBoundary="
                 + dayBoundary
-                + " targetDay="
+                + " day="
                 + targetDay
-                + " targetTick="
+                + " tick="
                 + targetTick
                 + " totalUs="
                 + totalUs
-                + " dayOpenUs="
+                + " openUs="
                 + dayOpenUs
-                + " companyUs="
+                + " compUs="
                 + companyUs
-                + " companyCount="
+                + " compN="
                 + companyCount
                 + " commitUs="
                 + commitUs
                 + " fundUs="
                 + fundUs
-                + " commodityUs="
+                + " commUs="
                 + commodityUs);
       }
       return result;
@@ -784,7 +784,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public Optional<LiveRuntimeDomainAdapterV1.ProductCatalogViewV1> productCatalog() {
     requireTradingOpen();
     requireOwnerThread();
-    requireCurrentFence();
+    requireCurrentGeneration();
     return cashSession.productCatalog();
   }
 
@@ -824,7 +824,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public Optional<LiveRuntimeDomainAdapterV1.ProductQuoteSnapshotViewV1> productQuoteSnapshot() {
     requireTradingOpen();
     requireOwnerThread();
-    requireCurrentFence();
+    requireCurrentGeneration();
     return cashSession.productQuoteSnapshot();
   }
 
@@ -1260,6 +1260,15 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     requireOpen();
     requireOwnerThread();
     tradingSession.readSnapshot(accountId);
+    if (!generationId.equals(cashSession.observation().generationId())) {
+      throw new IllegalStateException(
+          "live market owner generation differs from committed host generation");
+    }
+  }
+
+  private void requireCurrentGeneration() {
+    requireOpen();
+    requireOwnerThread();
     if (!generationId.equals(cashSession.observation().generationId())) {
       throw new IllegalStateException(
           "live market owner generation differs from committed host generation");

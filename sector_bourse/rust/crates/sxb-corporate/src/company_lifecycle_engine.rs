@@ -1454,6 +1454,22 @@ impl CompanyLifecycleEngineV1 {
         self.states.values().cloned().collect()
     }
 
+    /// 返回当前公司状态的只读迭代器，不复制完整历史。
+    pub fn state_values(&self) -> impl Iterator<Item = &CompanyLifecycleStateV1> {
+        self.states.values()
+    }
+
+    /// 返回全部生命周期事件的只读迭代器，不复制历史载荷。
+    pub fn event_values(&self) -> impl Iterator<Item = &CompanyLifecycleEventV1> {
+        self.events.iter()
+    }
+
+    /// 判断当前是否没有任何公司状态、事件或观察批次。
+    #[must_use]
+    pub fn has_no_history(&self) -> bool {
+        self.states.is_empty() && self.events.len() == 0 && self.batches.is_empty()
+    }
+
     /// 返回某势力状态。
     #[must_use]
     pub fn by_faction(&self, faction_id: &str) -> Vec<CompanyLifecycleStateV1> {

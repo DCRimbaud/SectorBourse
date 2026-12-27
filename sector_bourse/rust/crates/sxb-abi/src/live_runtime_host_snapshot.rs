@@ -20,10 +20,10 @@ use sxb_application::{
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
-    CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1, CompanyMarketObservationV1,
-    CompanyMarketOwnership, CompanyMarketVisibility, HistoryMaturity,
-    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1, InstrumentLifecycle,
-    MarketExistence, ObservationQuality, OwnershipReview,
+    CompanyLifecycleStateV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+    CompanyMarketVisibility, HistoryMaturity, IndustryDisruptionFacilityEvidenceV1,
+    IndustryDisruptionLedgerSnapshotV1, InstrumentLifecycle, MarketExistence, ObservationQuality,
+    OwnershipReview,
 };
 use sxb_market::{
     FillStagedCommitMarketStateV1, ImpactState, InstrumentAvailability, InstrumentStatus,
@@ -352,27 +352,21 @@ pub(crate) fn op_159_read_company_observation_context_live_typed(
         })?;
         validate_observation_state_hash(entry, &observation)?;
         validate_market_fence(market, &observation)?;
-        let domains = host_view::company_domain_views(entry, market, &observation)?;
+        let domains = host_view::company_domain_statuses(entry, market, &observation);
         validate_side_domain_closure(committed, &domains, &observation)?;
         let (states, industry_disruption) = match committed.company_day.as_deref() {
             Some(shared) => {
-                let snapshot = shared.snapshot().map_err(|error| {
-                    LiveFailure::diagnostic(
-                        "SXB-LIVE-COMPANY-DAY",
-                        format!("company observation context snapshot: {error}"),
-                    )
-                })?;
-                let states = snapshot
-                    .lifecycle()
-                    .states()
-                    .iter()
+                let lifecycle = shared.domain.lifecycle();
+                let states = lifecycle
+                    .state_values()
                     .map(CompanyLifecycleStateWireV1::from)
                     .collect();
-                let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
+                let shutdown_baseline = shared.domain.shutdown_baseline();
+                let industry_disruption = if shutdown_baseline.is_empty() {
                     None
                 } else {
                     Some(HostIndustryDisruptionLedgerView::from_domain(
-                        snapshot.shutdown_baseline(),
+                        shutdown_baseline,
                     ))
                 };
                 (states, industry_disruption)
@@ -465,18 +459,12 @@ pub(crate) fn op_161_read_company_news_archive_live_typed(
         })?;
         validate_observation_state_hash(entry, &observation)?;
         validate_market_fence(market, &observation)?;
-        let domains = host_view::company_domain_views(entry, market, &observation)?;
+        let domains = host_view::company_domain_statuses(entry, market, &observation);
         validate_side_domain_closure(committed, &domains, &observation)?;
         let archive = match committed.company_day.as_deref() {
             Some(shared) => {
-                let snapshot = shared.snapshot().map_err(|error| {
-                    LiveFailure::diagnostic(
-                        "SXB-LIVE-COMPANY-DAY",
-                        format!("company news snapshot: {error}"),
-                    )
-                })?;
                 let (news_entries, news_state_hash) =
-                    company_news_entries(snapshot.lifecycle(), &observation)?;
+                    company_news_entries(shared.domain.lifecycle().event_values(), &observation)?;
                 CompanyNewsArchiveView {
                     bound: true,
                     news_entries,
@@ -654,7 +642,7 @@ fn build_snapshot_result(
         ));
     }
 
-    let domains = host_view::company_domain_views(entry, market, observation)?;
+    let domains = host_view::company_domain_statuses(entry, market, observation);
     validate_side_domain_closure(committed, &domains, observation)?;
     let companies = company_projection(committed, &domains, observation)?;
     let lifecycle_markets = domains.lifecycle_markets;
@@ -819,21 +807,21 @@ fn validate_market_fence(
 
 fn validate_side_domain_closure(
     committed: &super::LiveCommittedStateV1,
-    domains: &host_view::CompanyDomainViews,
+    domains: &host_view::CompanyDomainStatuses,
     observation: &Observation,
 ) -> Result<(), LiveFailure> {
     let bound = committed.company_day.is_some();
-    let company_bound = domains.company_lifecycle.status != "UNBOUND";
+    let company_bound = domains.company_lifecycle != "UNBOUND";
     if company_bound != bound
-        || domains.company_day.status != domains.company_lifecycle.status
-        || domains.industry_disruption.status != domains.company_lifecycle.status
+        || domains.company_day != domains.company_lifecycle
+        || domains.industry_disruption != domains.company_lifecycle
     {
         return Err(snapshot_failure(
             observation,
             "company side domains are not bound or unbound together",
         ));
     }
-    if bound && !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
+    if bound && !matches!(domains.company_lifecycle, "AVAILABLE" | "EMPTY") {
         return Err(snapshot_failure(
             observation,
             "company side domains are stale or unavailable",
@@ -937,7 +925,7 @@ fn account_summary(
 
 fn company_projection(
     committed: &super::LiveCommittedStateV1,
-    domains: &host_view::CompanyDomainViews,
+    domains: &host_view::CompanyDomainStatuses,
     observation: &Observation,
 ) -> Result<HostCompaniesView, LiveFailure> {
     let Some(shared) = committed.company_day.as_deref() else {
@@ -949,22 +937,15 @@ fn company_projection(
             news_state_hash: String::new(),
         });
     };
-    if !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
+    if !matches!(domains.company_lifecycle, "AVAILABLE" | "EMPTY") {
         return Err(snapshot_failure(
             observation,
             "company lifecycle domain is not readable",
         ));
     }
-    let snapshot = shared.snapshot().map_err(|error| {
-        snapshot_failure(
-            observation,
-            format!("company day snapshot is unavailable: {error}"),
-        )
-    })?;
-    let lifecycle = snapshot.lifecycle();
+    let lifecycle = shared.domain.lifecycle();
     let states = lifecycle
-        .states()
-        .iter()
+        .state_values()
         .map(|state| {
             HostCompanyLifecycleStateView::from_domain(
                 super::host_view::company_instrument_id(state.identity().company_id()),
@@ -972,11 +953,12 @@ fn company_projection(
             )
         })
         .collect::<Vec<_>>();
-    let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
+    let shutdown_baseline = shared.domain.shutdown_baseline();
+    let industry_disruption = if shutdown_baseline.is_empty() {
         None
     } else {
         Some(HostIndustryDisruptionLedgerView::from_domain(
-            snapshot.shutdown_baseline(),
+            shutdown_baseline,
         ))
     };
     Ok(HostCompaniesView {
@@ -988,13 +970,11 @@ fn company_projection(
     })
 }
 
-fn company_news_entries(
-    lifecycle: &CompanyLifecycleSnapshotV1,
+fn company_news_entries<'a>(
+    events: impl Iterator<Item = &'a sxb_corporate::CompanyLifecycleEventV1>,
     observation: &Observation,
 ) -> Result<(Vec<HostCompanyNewsEntryView>, String), LiveFailure> {
-    let entries = lifecycle
-        .events()
-        .iter()
+    let entries = events
         .map(|event| {
             let game_day = i64::try_from(event.game_day()).map_err(|_| {
                 snapshot_failure(
