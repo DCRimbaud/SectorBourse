@@ -466,31 +466,6 @@ impl LiveMarketPricePathStateV1 {
         Ok(())
     }
 
-    /// 把全部标的推进到下一个外部 tick 所对应的路径步。
-    pub(crate) fn advance_to_external_tick(
-        &mut self,
-        ticks_per_day: u32,
-        next_local_tick: u32,
-    ) -> Result<(), LiveRuntimeError> {
-        for entry in self.instruments.values_mut() {
-            let target = target_step_for_external_tick(
-                entry.plan.parameters().price_steps_per_day(),
-                ticks_per_day,
-                next_local_tick,
-            )?;
-            if entry.state.step_index() > target {
-                return Err(failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    "price path cannot move backwards",
-                ));
-            }
-            while entry.state.step_index() < target {
-                advance_step(&entry.plan, &mut entry.state).map_err(path_failure)?;
-            }
-        }
-        self.refresh_hash()
-    }
-
     /// 仅推进一个内部执行步，保留每个标的一致步号。
     ///
     /// 返回 `false` 表示已到达最后可交易日步 `priceStepsPerDay - 1`，随后只允许由

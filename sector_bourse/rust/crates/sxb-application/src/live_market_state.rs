@@ -1183,6 +1183,7 @@ impl LiveMarketStateV1 {
                 "rebuilt market clock must preserve generation, ticksPerDay, and lane identities",
             ));
         }
+        let mut intraday_history = self.intraday_history.clone();
         let price_path = match self.price_path.as_ref() {
             None => {
                 return Err(failure(
@@ -1196,15 +1197,45 @@ impl LiveMarketStateV1 {
             {
                 let mut candidate = path.clone();
                 if clock.is_closed() {
+                    while candidate.advance_one_execution_step()? {
+                        record_intraday_path_step(
+                            &mut intraday_history,
+                            clock.day_id(),
+                            &candidate,
+                        )?;
+                    }
                     candidate.finish_current_day()?;
+                    record_intraday_path_step(&mut intraday_history, clock.day_id(), &candidate)?;
                 } else {
-                    candidate
-                        .advance_to_external_tick(clock.ticks_per_day(), clock.local_tick())?;
+                    let target = candidate
+                        .external_tick_target(clock.ticks_per_day(), clock.local_tick())?;
+                    let current = candidate.common_step_index()?;
+                    if current > target {
+                        return Err(failure(
+                            LiveRuntimeErrorCode::InvalidMarketState,
+                            "price path cannot move backwards",
+                        ));
+                    }
+                    while candidate.common_step_index()? < target {
+                        if !candidate.advance_one_execution_step()? {
+                            return Err(failure(
+                                LiveRuntimeErrorCode::InvalidMarketState,
+                                "price path ended before the rebuild target step",
+                            ));
+                        }
+                        record_intraday_path_step(
+                            &mut intraday_history,
+                            clock.day_id(),
+                            &candidate,
+                        )?;
+                    }
                 }
                 candidate
             }
             Some(path) if clock.local_tick() == 0 && !clock.is_closed() => {
-                LiveMarketPricePathStateV1::start_for_open_day(&clock, Some(path))?
+                let candidate = LiveMarketPricePathStateV1::start_for_open_day(&clock, Some(path))?;
+                record_intraday_path_step(&mut intraday_history, clock.day_id(), &candidate)?;
+                candidate
             }
             Some(_) => {
                 return Err(failure(
@@ -1221,7 +1252,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             self.price_history.clone(),
-            self.intraday_history.clone(),
+            intraday_history,
             Some(price_path),
             false,
             true,
@@ -1348,17 +1379,7 @@ impl LiveMarketStateV1 {
         let Some(price_path) = self.price_path.as_ref() else {
             return Ok(());
         };
-        let step = price_path.common_step_index()?;
-        for (instrument_id, entry) in price_path.instruments() {
-            self.intraday_history
-                .record_price(instrument_id, day_id, step, entry.state().last())
-                .map_err(|error| {
-                    failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
-                })?;
-        }
-        self.intraday_history
-            .refresh_hash()
-            .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))
+        record_intraday_path_step(&mut self.intraday_history, day_id, price_path)
     }
 
     /// 复核已提交状态哈希。
@@ -1827,6 +1848,15 @@ impl LiveMarketStateV1 {
 
     /// 批量推进内部使用的无完整状态哈希闭市版本。
     pub(crate) fn close_day_deferred(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        let last_executable_tick = self.clock.ticks_per_day().checked_sub(1).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "market clock has no executable tick",
+            )
+        })?;
+        while self.clock.local_tick() < last_executable_tick {
+            self.advance_next_tick_deferred()?;
+        }
         while self.advance_price_path_execution_step()? {}
         let path = self.price_path.as_ref().ok_or_else(|| {
             failure(
@@ -2031,6 +2061,24 @@ impl LiveMarketStateV1 {
         }
         Ok(writer.finish_hex())
     }
+}
+
+fn record_intraday_path_step(
+    history: &mut LiveMarketIntradayHistoryV1,
+    day_id: u64,
+    price_path: &LiveMarketPricePathStateV1,
+) -> Result<(), LiveRuntimeError> {
+    let step = price_path.common_step_index()?;
+    for (instrument_id, entry) in price_path.instruments() {
+        history
+            .record_price(instrument_id, day_id, step, entry.state().last())
+            .map_err(|error| {
+                failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+            })?;
+    }
+    history
+        .refresh_hash()
+        .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))
 }
 
 fn path_lane_quotes(

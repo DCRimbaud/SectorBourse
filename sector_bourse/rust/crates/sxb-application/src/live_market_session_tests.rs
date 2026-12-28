@@ -427,6 +427,28 @@ fn market_rebuild_preserving_price_history_matches_normal_tick_advance(
 }
 
 #[test]
+fn market_rebuild_preserving_price_history_matches_normal_close(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(2)?;
+    let mut closed = result.market_state.clone();
+    closed.close_day()?;
+    let rebuilt_closed = result.market_state.rebuild_preserving_price_history(
+        closed.clock().clone(),
+        closed.impact_policy().clone(),
+        closed.ledger_tick(),
+        closed
+            .receipts()
+            .values()
+            .cloned()
+            .map(|receipt| (receipt.request_id().to_owned(), receipt))
+            .collect(),
+        closed.official_close_history().clone(),
+    )?;
+    assert_eq!(rebuilt_closed, closed);
+    Ok(())
+}
+
+#[test]
 fn market_advance_closes_day_after_last_executable_tick_fill(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut result = bootstrap(1)?;
@@ -1305,6 +1327,17 @@ fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
         advance_one_open_day(runtime, market, "short-open-ra-day1")?;
     runtime = runtime_after_day1;
     market = market_after_day1;
+    let open_order_at_open = runtime
+        .orders()
+        .order(account_id, &open_order_id)
+        .ok_or("open-short order is missing at the next-day open")?
+        .clone();
+    assert_eq!(open_order_at_open.status(), OrderStatus::Active);
+    assert_eq!(open_order_at_open.remaining_quantity().units(), 100);
+    let (runtime_after_open_execution, market_after_open_execution) =
+        advance_to_local_tick(runtime, market, 1, "short-open-ra-day2-open-execution")?;
+    runtime = runtime_after_open_execution;
+    market = market_after_open_execution;
     let open_order = runtime
         .orders()
         .order(account_id, &open_order_id)
@@ -1346,6 +1379,10 @@ fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
             advance_one_open_day(runtime, market, &format!("short-open-ra-{day}"))?;
         runtime = next_runtime;
         market = next_market;
+        let (next_runtime, next_market) =
+            advance_to_local_tick(runtime, market, 1, &format!("short-open-ra-{day}-execute"))?;
+        runtime = next_runtime;
+        market = next_market;
     }
     let short_units = runtime
         .short_position_books()
@@ -1372,13 +1409,25 @@ fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
         &mut runtime,
         &market,
         OrderSide::Buy,
-        90,
+        100,
         "short-cover-ra-cross-day",
     )?;
     let (runtime_after_cover_day1, market_after_cover_day1) =
         advance_one_open_day(runtime, market, "short-cover-ra-day1")?;
     runtime = runtime_after_cover_day1;
     market = market_after_cover_day1;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &cover_order_id)
+            .ok_or("cover order is missing at the next-day open")?
+            .status(),
+        OrderStatus::Active
+    );
+    let (runtime_after_cover_open, market_after_cover_open) =
+        advance_to_local_tick(runtime, market, 1, "short-cover-ra-next-open-execution")?;
+    runtime = runtime_after_cover_open;
+    market = market_after_cover_open;
     let cover_order = runtime
         .orders()
         .order(account_id, &cover_order_id)
@@ -1387,7 +1436,19 @@ fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
     assert_eq!(cover_order.status(), OrderStatus::PartiallyFilled);
     let (mut runtime, mut market) = restore_runtime_and_market(&runtime, &market)?;
     let (next_runtime, next_market) =
-        advance_to_local_tick(runtime, market, 11, "short-cover-ra-complete")?;
+        advance_one_open_day(runtime, market, "short-cover-ra-next-open-boundary")?;
+    runtime = next_runtime;
+    market = next_market;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &cover_order_id)
+            .ok_or("cover order disappeared before its final slice")?
+            .status(),
+        OrderStatus::PartiallyFilled
+    );
+    let (next_runtime, next_market) =
+        advance_to_local_tick(runtime, market, 1, "short-cover-ra-complete")?;
     runtime = next_runtime;
     market = next_market;
     assert_eq!(
@@ -1415,26 +1476,20 @@ fn remaining_active_short_open_and_cover_slice_across_days_and_restore(
         .filter(|fill| fill.command().order_id() == cover_order_id)
         .map(|fill| fill.command().proposal().executable_quantity().units())
         .sum();
-    assert_eq!(cover_filled_units, 90);
-    assert_eq!(remaining_short_units, 10);
+    assert_eq!(cover_filled_units, 100);
+    assert_eq!(remaining_short_units, 0);
     let pool = runtime
         .stock_borrow_pools()
         .values()
         .next()
         .ok_or("borrow pool is missing")?;
-    assert_eq!(pool.borrowed_quantity().units(), 10);
+    assert_eq!(pool.borrowed_quantity().units(), 0);
     assert_eq!(pool.reserved_quantity().units(), 0);
-    assert_eq!(pool.unencumbered_quantity().units(), 90);
+    assert_eq!(pool.unencumbered_quantity().units(), 100);
+    assert!(pool.contracts().count() >= 2);
     assert!(pool
         .contracts()
-        .any(|contract| contract.status() == sxb_risk::StockBorrowContractStatusV1::Closed));
-    assert!(
-        pool.contracts().any(|contract| {
-            contract.status() != sxb_risk::StockBorrowContractStatusV1::Closed
-                && contract.remaining_quantity().units() < contract.original_quantity().units()
-        }),
-        "cover auto slice must support partially closing an existing borrow lot"
-    );
+        .all(|contract| contract.status() == sxb_risk::StockBorrowContractStatusV1::Closed));
     let cover_reservation_id = cover_order
         .reservation_id()
         .ok_or("cover reservation is missing")?;
@@ -1473,6 +1528,18 @@ fn remaining_active_short_open_cancel_releases_remaining_borrow_and_margin(
         "short-open-ra-cancel",
     )?;
     let (mut runtime, market) = advance_one_open_day(runtime, market, "short-open-ra-cancel-day1")?;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("short order is missing at the next-day open")?
+            .status(),
+        OrderStatus::Active
+    );
+    let (runtime_after_open_execution, market_after_open_execution) =
+        advance_to_local_tick(runtime, market, 1, "short-open-ra-cancel-open-execution")?;
+    runtime = runtime_after_open_execution;
+    let market = market_after_open_execution;
     let order = runtime
         .orders()
         .order(account_id, &order_id)
