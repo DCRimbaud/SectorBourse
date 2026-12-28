@@ -347,7 +347,11 @@ mod tests {
     const ROOT_WITH_RECOVERY_JSON: &str =
         include_str!("../../../fixtures/statestore/root-envelope-v1.json");
     const LEGACY_ASSEMBLY_FIXTURE: &str =
+        include_str!("../../../fixtures/abi/generation-assembly-shadow-legacy-request-v1.json");
+    const SHARED_ASSEMBLY_FIXTURE: &str =
         include_str!("../../../fixtures/abi/generation-assembly-shadow-request-v1.json");
+    const SHARED_ASSEMBLY_EXPECTED: &str =
+        include_str!("../../../fixtures/abi/generation-assembly-shadow-expected-v1.properties");
 
     fn canonical(source: &str) -> &str {
         source.trim_end_matches(['\r', '\n'])
@@ -459,6 +463,43 @@ mod tests {
         let result: Value =
             serde_json::from_str(&shadow_generation_assembly(LEGACY_ASSEMBLY_FIXTURE))?;
         assert_eq!(result["status"], "INVALID_INPUT", "{result}");
+        Ok(())
+    }
+
+    #[test]
+    fn shared_native_probe_fixture_matches_current_assembly_expected_values(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let result =
+            serde_json::from_str::<Value>(&shadow_generation_assembly(SHARED_ASSEMBLY_FIXTURE))?;
+        let expected = SHARED_ASSEMBLY_EXPECTED
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .collect::<BTreeMap<_, _>>();
+        assert_eq!(result["status"], "ASSEMBLED", "{result}");
+        for key in [
+            "status",
+            "generation_id",
+            "save_attempt_id",
+            "manifest_sha256",
+            "root_commit_id",
+            "write_count",
+        ] {
+            assert_eq!(
+                result[key]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| { result[key].as_u64().map(|value| value.to_string()) }),
+                expected.get(key).map(|value| (*value).to_owned()),
+                "shared assembly fixture field mismatch: {key}"
+            );
+        }
+        let keys = result["write_keys"]
+            .as_array()
+            .ok_or("assembly write_keys are missing")?;
+        assert_eq!(
+            keys.last().and_then(Value::as_str),
+            expected.get("last_write_key").copied()
+        );
         Ok(())
     }
 
