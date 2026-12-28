@@ -497,10 +497,11 @@ fn market_lane_state_bundle_validates_lane_set_and_applies_next_day_without_part
         Err(MarketLaneErrorCodeV1::DayNotComplete)
     );
 
-    let mut missing = closed.clone();
-    missing.remove(INSTRUMENT_B);
+    let mut missing_current_from_bundle = next_day_lanes(101, GENERATION)?;
+    missing_current_from_bundle.remove(INSTRUMENT_B);
+    let incomplete_bundle = MarketDayOpenBundleV1::new(101, missing_current_from_bundle)?;
     assert_eq!(
-        apply_next_day_open_v1(&missing, &bundle).map_err(|error| error.code()),
+        apply_next_day_open_v1(&closed, &incomplete_bundle).map_err(|error| error.code()),
         Err(MarketLaneErrorCodeV1::LaneSetMismatch)
     );
 

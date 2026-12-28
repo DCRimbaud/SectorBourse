@@ -305,6 +305,66 @@ fn advances_multi_lane_ticks_evolves_quotes_and_replays_target(
 }
 
 #[test]
+fn next_day_open_admits_a_new_instrument_lane_without_rewriting_existing_lanes(
+) -> Result<(), Box<dyn std::error::Error>> {
+    const INSTRUMENT_C: &str = "equity:ccc";
+
+    let closed = clock(100)?
+        .advance(&MarketClockAdvanceRequestV1::new(
+            MarketClockTargetV1::new(100, TICKS_PER_DAY)?,
+            MarketClockPolicyV1::strict(),
+        ))?
+        .into_state();
+    assert!(closed.is_closed());
+
+    let mut lanes = day_open_facts(101, 110_000, 120_000)?.lanes().clone();
+    lanes.insert(
+        INSTRUMENT_C.to_owned(),
+        MarketDayOpenLaneFactsV1::new(lane_fact_input(INSTRUMENT_C, 130_000, 100)?)?,
+    );
+    let opened = closed
+        .open_next_day(MarketDayOpenFactsV1::new(
+            101,
+            GENERATION.to_owned(),
+            TICKS_PER_DAY,
+            lanes,
+        )?)?
+        .into_state();
+
+    assert_eq!(opened.day_id(), 101);
+    assert_eq!(opened.local_tick(), 0);
+    assert_eq!(opened.lanes().markets().len(), 3);
+    let new_lane = opened
+        .lanes()
+        .current_market_state(INSTRUMENT_C)
+        .ok_or("new lane missing")?;
+    assert_eq!(new_lane.snapshot().day_id(), 101);
+    assert_eq!(new_lane.snapshot().tick(), 0);
+    assert_eq!(new_lane.snapshot().clean_mark(), Price::from_raw(130_000)?);
+    assert_eq!(
+        new_lane.snapshot().lot_size_units(),
+        closed
+            .lanes()
+            .current_market_state(INSTRUMENT_A)
+            .ok_or("instrument A missing")?
+            .snapshot()
+            .lot_size_units()
+    );
+
+    let next_tick = opened.advance(&MarketClockAdvanceRequestV1::new(
+        MarketClockTargetV1::new(101, 1)?,
+        MarketClockPolicyV1::strict(),
+    ))?;
+    assert_eq!(next_tick.state().lanes().markets().len(), 3);
+    assert!(next_tick
+        .state()
+        .lanes()
+        .markets()
+        .contains_key(INSTRUMENT_C));
+    Ok(())
+}
+
+#[test]
 fn applies_player_fill_impact_then_evolves_next_tick_and_opens_from_facts(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let initial = clock(100)?;

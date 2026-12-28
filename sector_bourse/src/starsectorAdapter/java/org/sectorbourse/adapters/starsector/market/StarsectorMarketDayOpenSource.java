@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
@@ -176,6 +178,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
     long startedNanos = System.nanoTime();
     DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
+    instrumentIds = mergeDayOpenInstrumentIds(instrumentIds, inputs.selections.keySet());
     long collectUs = elapsedUs(startedNanos);
     long participantsStartedNanos = System.nanoTime();
     List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
@@ -219,6 +222,13 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     observation.setDayId(targetDay);
     observation.setLanes(lanes.toArray(new SxbMarketAdvanceRawDayOpenLaneDtoV1T[0]));
     return new RawDayOpenPlanV1(targetDay, observation, Collections.unmodifiableMap(contexts));
+  }
+
+  static List<String> mergeDayOpenInstrumentIds(
+      List<String> currentInstrumentIds, Set<String> plannedInstrumentIds) {
+    Set<String> merged = new TreeSet<String>(currentInstrumentIds);
+    merged.addAll(plannedInstrumentIds);
+    return new ArrayList<String>(merged);
   }
 
   private DayInputs collectDayInputs(

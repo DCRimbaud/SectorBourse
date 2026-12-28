@@ -1389,7 +1389,9 @@ fn equity_link_hash(
     Ok(writer.finish_hex())
 }
 
-fn equity_instrument_id(company_id: &str) -> Result<String, EconomyCompanyProjectionErrorV1> {
+pub(crate) fn equity_instrument_id(
+    company_id: &str,
+) -> Result<String, EconomyCompanyProjectionErrorV1> {
     require_visible_ascii(company_id, "companyId", 192)?;
     let prefix: String = company_id.chars().take(61).collect();
     Ok(format!("eq.{prefix}"))

@@ -69,7 +69,7 @@ public final class GamePublicEventObservation {
     this.eventType = requireText(eventType, "eventType").toLowerCase(Locale.ROOT);
     this.eventId = requireText(eventId, "eventId");
     this.stage = normalizeOptionalToken(stage);
-    this.marketId = normalizeOptionalStableId(marketId, "marketId");
+    this.marketId = normalizeOptionalMarketId(marketId);
     this.factionId = normalizeOptionalStableId(factionId, "factionId");
     this.relatedCommodityIds = normalizedIds(relatedCommodityIds, "relatedCommodityIds");
     this.priceUpdates = immutablePriceUpdates(priceUpdates);
@@ -212,6 +212,11 @@ public final class GamePublicEventObservation {
       throw new IllegalArgumentException(field + " must be a stable lower-case identifier");
     }
     return normalized;
+  }
+
+  private static String normalizeOptionalMarketId(String value) {
+    String normalized = StarsectorStableIdentityV1.marketId(value);
+    return normalized == null ? "" : normalized;
   }
 
   private static List<String> normalizedIds(Collection<String> values, String field) {

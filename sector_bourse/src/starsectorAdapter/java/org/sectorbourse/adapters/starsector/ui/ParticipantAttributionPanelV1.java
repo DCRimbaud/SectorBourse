@@ -18,6 +18,7 @@ import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.observation.GameCommodityObservation;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
+import org.sectorbourse.adapters.starsector.observation.StarsectorStableIdentityV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.participant.ParticipantTickObservationV1;
@@ -234,7 +235,7 @@ final class ParticipantAttributionPanelV1 {
       return "";
     }
     for (GameMarketObservation market : economySnapshot.get().markets()) {
-      if (market.marketId().equals(marketId)) {
+      if (marketIdentityMatches(market.marketId(), marketId)) {
         return market.name();
       }
     }
@@ -246,7 +247,7 @@ final class ParticipantAttributionPanelV1 {
       return "";
     }
     for (GameMarketObservation market : economySnapshot.get().markets()) {
-      if (!market.marketId().equals(marketId)) {
+      if (!marketIdentityMatches(market.marketId(), marketId)) {
         continue;
       }
       for (GameCommodityObservation commodity : market.commodities()) {
@@ -262,6 +263,15 @@ final class ParticipantAttributionPanelV1 {
       }
     }
     return "";
+  }
+
+  /** 比较原始游戏市场 ID 与公开信号稳定键，避免非 ASCII 市场名因编码不同而丢失。 */
+  static boolean marketIdentityMatches(String observedMarketId, String canonicalMarketId) {
+    if (observedMarketId == null || canonicalMarketId == null) {
+      return false;
+    }
+    String observedCanonical = StarsectorStableIdentityV1.marketId(observedMarketId);
+    return observedCanonical != null && observedCanonical.equals(canonicalMarketId);
   }
 
   private String signalKindText(PublicMarketSignalKindV1 kind) {

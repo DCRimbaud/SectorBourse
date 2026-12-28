@@ -536,8 +536,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     Map<String, MarketDayOpenCarryV1> carry = tradingSession.marketDayOpenCarry();
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
         ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
-    if (planned.dayId() != targetDay
-        || !carry.keySet().containsAll(planned.participantContexts().keySet())) {
+    // 原始观察可以多携带尚未上市的公司候选上下文，由 Rust 生命周期权威决定是否纳入市场，
+    // 这里只核对目标日；现有 lane 是否闭合仍由 Rust 日开验证 fail-closed 检查。
+    if (planned.dayId() != targetDay) {
       throw new IllegalStateException(
           "raw day-open observation does not match the committed lane set");
     }

@@ -1809,11 +1809,11 @@ fn validate_day_open_facts(
     if facts.day_id() != expected_day
         || facts.generation_id() != clock.generation_id()
         || facts.ticks_per_day() != clock.ticks_per_day()
-        || facts.lanes().len() != lanes.len()
+        || facts.lanes().len() < lanes.len()
     {
         return Err(failure(
             MarketClockErrorCodeV1::InvalidDayOpenFacts,
-            "day-open facts do not match generation, day, tick count, or lane count",
+            "day-open facts do not cover generation, day, tick count, or current lanes",
         ));
     }
     if facts.recompute_hash()? != facts.facts_hash() {
@@ -2080,6 +2080,36 @@ fn build_day_open_bundle(
             facts,
             instrument_id,
             MarketDayOpenLaneContextV1::PriorCommitted(before),
+        )?;
+        opened.insert(instrument_id.clone(), state);
+    }
+    // 新上市标的没有前日 lane，沿用同一市场已有 lane 的静态交易单位与冲击约束，
+    // 但所有当日报价、流动性和参与者输入仍必须来自新的完整日开事实。
+    let static_source = previous_lanes.values().next().ok_or_else(|| {
+        failure(
+            MarketClockErrorCodeV1::InvalidState,
+            "market clock requires at least one committed lane before admitting a new instrument",
+        )
+    })?;
+    let generation_id = facts.generation_id().to_string();
+    for (instrument_id, _) in facts
+        .lanes()
+        .iter()
+        .filter(|(instrument_id, _)| !previous_lanes.contains_key(*instrument_id))
+    {
+        let state = build_market_day_open_lane_v1(
+            facts,
+            instrument_id,
+            MarketDayOpenLaneContextV1::NoPriorCommittedLane {
+                generation_id: &generation_id,
+                lot_size_units: static_source.snapshot().lot_size_units(),
+                temporary_impact_cap_bps: static_source.snapshot().temporary_impact_cap_bps(),
+                permanent_impact_cap_bps: static_source.impact_state().permanent_impact_cap_bps(),
+                inventory_pressure_cap_bps: static_source
+                    .impact_state()
+                    .inventory_pressure_cap_bps(),
+                math_algorithm_version: static_source.impact_state().math_algorithm_version(),
+            },
         )?;
         opened.insert(instrument_id.clone(), state);
     }

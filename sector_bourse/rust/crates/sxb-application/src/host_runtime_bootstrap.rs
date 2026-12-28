@@ -4072,6 +4072,7 @@ mod tests {
             day1.market_state.clock(),
             day1.market_state.price_history(),
             raw_observation.clone(),
+            &std::collections::BTreeSet::new(),
         )?;
         let frozen_contexts = BTreeMap::from([(
             "equity:zzz".to_owned(),
