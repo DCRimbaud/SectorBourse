@@ -26,34 +26,34 @@
       "maxLength": 80
     },
     "sxb.error.locale.missing_key": {
-      "text": "Translation key {messageKey} is unavailable.",
+      "text": "Missing translation key: {messageKey}.",
       "params": {
         "messageKey": "string"
       },
       "maxLength": 120
     },
     "sxb.error.ui.read_failed": {
-      "text": "The committed view could not be read. No assets were changed. Refresh or export diagnostics.",
+      "text": "Couldn't read the current view. No assets were changed. Refresh or export diagnostics.",
       "maxLength": 160
     },
     "sxb.error.ui.stale_snapshot": {
-      "text": "The displayed snapshot is stale. Risk-increasing orders are disabled; cancel and diagnostics remain available.",
+      "text": "Displayed data is stale. New risk is disabled; cancelling and diagnostics still work.",
       "maxLength": 180
     },
     "sxb.error.ui.locale_fallback": {
-      "text": "The requested language is unavailable. English is shown for text without a translation.",
+      "text": "Requested language unavailable. Untranslated text is shown in English.",
       "maxLength": 140
     },
     "sxb.error.ui.recovery_required": {
-      "text": "The terminal is in recovery mode. Existing committed values remain visible and writes are locked.",
+      "text": "Terminal is in recovery mode. Current values remain visible and writes are locked.",
       "maxLength": 160
     },
     "sxb.error.ui.inconsistent_snapshot": {
-      "text": "The committed snapshot is inconsistent. No assets were changed. Refresh or export diagnostics.",
+      "text": "Current data is inconsistent. No assets were changed. Refresh or export diagnostics.",
       "maxLength": 160
     },
     "sxb.error.ui.inconsistent_snapshot_detail": {
-      "text": "One or more display components use a different snapshot hash or game day.",
+      "text": "Some panels are showing different data versions or game days.",
       "maxLength": 140
     }
   }

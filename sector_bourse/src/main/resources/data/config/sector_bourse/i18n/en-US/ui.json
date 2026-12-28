@@ -13,7 +13,7 @@
       "maxLength": 80
     },
     "sxb.ui.runtime.unavailable": {
-      "text": "The trading service is temporarily unavailable in this campaign.",
+      "text": "Trading is temporarily unavailable.",
       "maxLength": 80
     },
     "sxb.ui.runtime.stale": {
@@ -57,7 +57,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.position_value": {
-      "text": "Position market value",
+      "text": "Position value",
       "maxLength": 28
     },
     "sxb.ui.runtime.total_cash": {
@@ -65,7 +65,7 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.available_to_withdraw": {
-      "text": "Available to withdraw",
+      "text": "Withdrawable",
       "maxLength": 32
     },
     "sxb.ui.runtime.risk": {
@@ -101,19 +101,19 @@
       "maxLength": 48
     },
     "sxb.ui.dividend.empty.no_quotes": {
-      "text": "No current quotes are available for dividend instruments.",
+      "text": "No current quotes for dividend stocks.",
       "maxLength": 80
     },
     "sxb.ui.dividend.empty.no_claims": {
-      "text": "No record-day claims for this account.",
+      "text": "No record-date claims for this account.",
       "maxLength": 64
     },
     "sxb.ui.dividend.empty.not_pay_day": {
-      "text": "The dividend payment day has not arrived.",
+      "text": "Dividend payment day hasn't arrived yet.",
       "maxLength": 64
     },
     "sxb.ui.dividend.empty.no_payable_items": {
-      "text": "No receivable or payable payment item is ready.",
+      "text": "No receivable or payable items are ready.",
       "maxLength": 72
     },
     "sxb.ui.dividend.announcements": {
@@ -181,7 +181,7 @@
       "maxLength": 16
     },
     "sxb.ui.dividend.review.payment": {
-      "text": "Confirm this dividend payment? The ledger is authoritative.",
+      "text": "Confirm this dividend payment? The ledger is final.",
       "maxLength": 96
     },
     "sxb.ui.dividend.status.announced": {
@@ -205,11 +205,11 @@
       "maxLength": 16
     },
     "sxb.ui.dividend.reason.payment_failed": {
-      "text": "The ledger reported a failed payment.",
+      "text": "Ledger reported a failed payment.",
       "maxLength": 64
     },
     "sxb.ui.dividend.reason.partial_remaining": {
-      "text": "Only part of the claim was paid; the remainder can be retried.",
+      "text": "Part of the claim was paid. You can retry the rest.",
       "maxLength": 80
     },
     "sxb.ui.dividend.reason.not_pay_day": {
@@ -217,7 +217,7 @@
       "maxLength": 48
     },
     "sxb.ui.dividend.reason.no_quote": {
-      "text": "The dividend instrument has no current quote.",
+      "text": "No current quote for this dividend stock.",
       "maxLength": 64
     },
     "sxb.ui.dividend.payment_committed": {
@@ -225,7 +225,7 @@
       "maxLength": 48
     },
     "sxb.ui.dividend.payment_replayed": {
-      "text": "Dividend already recorded; no duplicate.",
+      "text": "Dividend recorded; no duplicate.",
       "maxLength": 48
     },
     "sxb.ui.dividend.read_only": {
@@ -321,7 +321,7 @@
       "maxLength": 64
     },
     "sxb.ui.risk.unavailable_reason.overflow": {
-      "text": "The risk amount is outside the supported range",
+      "text": "Risk amount is outside the supported range",
       "maxLength": 64
     },
     "sxb.ui.risk.breaker.title": {
@@ -329,7 +329,7 @@
       "maxLength": 32
     },
     "sxb.ui.risk.breaker.empty": {
-      "text": "There are no circuit-breaker records.",
+      "text": "No circuit-breaker records.",
       "maxLength": 80
     },
     "sxb.ui.risk.breaker.reference": {
@@ -433,15 +433,15 @@
       "maxLength": 32
     },
     "sxb.ui.risk.borrow_unavailable": {
-      "text": "Borrow data could not be read.",
+      "text": "Couldn't load borrow data.",
       "maxLength": 64
     },
     "sxb.ui.risk.select_instrument": {
-      "text": "Select an instrument to inspect its borrow market.",
+      "text": "Select a stock to view its borrow market.",
       "maxLength": 80
     },
     "sxb.ui.risk.borrow_empty": {
-      "text": "No borrow pool for the selected instrument.",
+      "text": "No borrow pool for this stock.",
       "maxLength": 72
     },
     "sxb.ui.risk.recalled": {
@@ -549,7 +549,7 @@
       "maxLength": 16
     },
     "sxb.ui.runtime.error": {
-      "text": "The trading service status is temporarily unreadable.",
+      "text": "Can't read trading service status right now.",
       "maxLength": 64
     },
     "sxb.ui.orders.section": {
@@ -609,7 +609,7 @@
       "maxLength": 24
     },
     "sxb.ui.order.review_required": {
-      "text": "Review order before confirmation.",
+      "text": "Review the order, then confirm.",
       "maxLength": 64
     },
     "sxb.ui.order.confirm_pending": {
@@ -629,11 +629,11 @@
       "maxLength": 32
     },
     "sxb.ui.order.preview_active": {
-      "text": "Confirm or cancel the current order preview first.",
+      "text": "Confirm or cancel the current preview first.",
       "maxLength": 72
     },
     "sxb.ui.order.preview_stale": {
-      "text": "Market data changed. Preview the order again.",
+      "text": "Market data changed. Preview again.",
       "maxLength": 88
     },
     "sxb.ui.order.preview_cancelled": {
@@ -673,7 +673,7 @@
       "maxLength": 16
     },
     "sxb.ui.position.auto_batch_progress": {
-      "text": "Smart execution",
+      "text": "Auto batch",
       "maxLength": 16
     },
     "sxb.ui.position.auto_batch_remaining": {
@@ -757,7 +757,7 @@
       "maxLength": 40
     },
     "sxb.ui.exit_plan.subtitle": {
-      "text": "The exit order is submitted only after the trigger condition is reached.",
+      "text": "Submits the exit order only after the trigger. Nothing sells early.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.trigger": {
@@ -773,7 +773,7 @@
       "maxLength": 16
     },
     "sxb.ui.exit_plan.basis.price": {
-      "text": "Absolute price",
+      "text": "Fixed price",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.return_percent": {
@@ -785,15 +785,15 @@
       "maxLength": 16
     },
     "sxb.ui.exit_plan.percent_prompt": {
-      "text": "Enter a positive margin return percentage; effective leverage is applied to the price trigger.",
+      "text": "Enter a positive margin return percentage. Leverage sets the price trigger.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.percent_help": {
-      "text": "Trigger at %s margin return with effective leverage %sx; estimated price trigger is %s.",
+      "text": "Triggers at %s margin return (%sx effective leverage). Estimated trigger price: %s.",
       "maxLength": 144
     },
     "sxb.ui.exit_plan.sl_below_liquidation": {
-      "text": "The stop trigger must remain above the estimated liquidation price; leverage would otherwise cross liquidation first.",
+      "text": "Stop trigger must stay above the estimated liquidation price, or liquidation triggers first.",
       "maxLength": 144
     },
     "sxb.ui.exit_plan.distance": {
@@ -817,35 +817,35 @@
       "maxLength": 20
     },
     "sxb.ui.exit_plan.take_profit_help": {
-      "text": "When the mark reaches the trigger, submit a protected sell for the selected ratio.",
+      "text": "Submits a protected sell for the chosen portion when the mark reaches the trigger.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.stop_loss_help": {
-      "text": "When the mark falls to the trigger, submit a protected sell for the selected ratio.",
+      "text": "Submits a protected sell for the chosen portion when the mark drops to the trigger.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.trailing_help": {
-      "text": "After activation, follow favorable prices and exit after a %s%% pullback.",
+      "text": "Once active, follows the price and exits after a %s%% pullback.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.oco_unavailable": {
-      "text": "Take-profit + stop-loss together (unavailable)",
+      "text": "TP + SL together (unavailable)",
       "maxLength": 72
     },
     "sxb.ui.exit_plan.oco_reason": {
-      "text": "Setting take-profit and stop-loss together requires one shared reservation for the same position. This version does not support that yet; set the two protections separately.",
+      "text": "TP + SL together needs one shared position hold. Not supported yet. Set them separately.",
       "maxLength": 220
     },
     "sxb.ui.exit_plan.apply": {
-      "text": "Create automatic exit plan",
+      "text": "Create exit plan",
       "maxLength": 40
     },
     "sxb.ui.exit_plan.price_prompt": {
-      "text": "Type a positive trigger price, then press Enter.",
+      "text": "Enter a positive trigger price, up to 4 decimals.",
       "maxLength": 72
     },
     "sxb.ui.exit_plan.unavailable": {
-      "text": "No position or market data is available.",
+      "text": "No position or market data.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.invalid_price": {
@@ -853,11 +853,11 @@
       "maxLength": 64
     },
     "sxb.ui.exit_plan.tp_order": {
-      "text": "Take-profit trigger must be above the current mark.",
+      "text": "Take-profit trigger must stay above the mark.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.sl_order": {
-      "text": "Stop-loss trigger must be below the current mark.",
+      "text": "Stop-loss trigger must stay below the mark.",
       "maxLength": 96
     },
     "sxb.ui.exit_plan.no_quantity": {
@@ -865,7 +865,7 @@
       "maxLength": 64
     },
     "sxb.ui.position.exit_plan_requires_long": {
-      "text": "This exit-plan entry currently requires an existing sellable long position.",
+      "text": "Exit plans need an existing sellable long position.",
       "maxLength": 112
     },
     "sxb.ui.position.close": {
@@ -889,11 +889,11 @@
       "maxLength": 12
     },
     "sxb.ui.position.no_close_quantity": {
-      "text": "No position is available to close.",
+      "text": "No position to close.",
       "maxLength": 64
     },
     "sxb.ui.position.stop_requires_long": {
-      "text": "A basic stop order is currently available only for a long position.",
+      "text": "Basic stop orders only support long positions.",
       "maxLength": 96
     },
     "sxb.ui.ticket.financing": {
@@ -945,7 +945,7 @@
       "maxLength": 24
     },
     "sxb.ui.ticket.short_disabled": {
-      "text": "Short selling is disabled in the mod settings.",
+      "text": "Short selling is off in mod settings.",
       "maxLength": 72
     },
     "sxb.ui.ticket.cover_short": {
@@ -969,7 +969,7 @@
       "maxLength": 16
     },
     "sxb.ui.ticket.auto_batch_summary": {
-      "text": "Executed daily using up to 10%% of liquidity; the remainder carries over.",
+      "text": "Fills daily using up to 10%% of liquidity; any remainder carries over.",
       "maxLength": 160
     },
     "sxb.ui.ticket.cash_before_submit": {
@@ -977,7 +977,7 @@
       "maxLength": 96
     },
     "sxb.ui.ticket.quantity_adjusted_to_max": {
-      "text": "Quantity was capped to the maximum affordable %d shares.",
+      "text": "Capped at %d shares, the most this order can afford.",
       "maxLength": 112
     },
     "sxb.ui.ticket.insufficient_cash_short": {
@@ -993,15 +993,15 @@
       "maxLength": 24
     },
     "sxb.ui.ticket.auto_batch_active": {
-      "text": "%d auto orders · %s shares remaining · %s reserved; cancel before adding another",
+      "text": "Auto orders: %d · %s shares left · %s reserved. Cancel before adding another.",
       "maxLength": 160
     },
     "sxb.ui.ticket.auto_batch_duplicate": {
-      "text": "This stock already has %d auto orders. Cancel them first; repeated clicks must not reserve cash again.",
+      "text": "You already have %d auto orders for this stock. Cancel them before adding another.",
       "maxLength": 192
     },
     "sxb.ui.ticket.auto_batch_none": {
-      "text": "No auto order exists for this stock.",
+      "text": "No auto orders for this stock.",
       "maxLength": 64
     },
     "sxb.ui.ticket.auto_batch_cancelled": {
@@ -1033,7 +1033,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.no_market": {
-      "text": "No tradable market is available.",
+      "text": "No tradable market right now.",
       "maxLength": 64
     },
     "sxb.ui.order.initial_margin": {
@@ -1121,7 +1121,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.sector_empty": {
-      "text": "No companies match the current sector filter.",
+      "text": "No companies match this sector.",
       "maxLength": 96
     },
     "sxb.ui.market.view.list": {
@@ -1137,7 +1137,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.selection_hint": {
-      "text": "Select a company to view its details.",
+      "text": "Select a company to view details.",
       "maxLength": 160
     },
     "sxb.ui.market.column.company": {
@@ -1173,7 +1173,7 @@
       "maxLength": 24
     },
     "sxb.ui.market.no_leader": {
-      "text": "No representative company available",
+      "text": "No representative company yet",
       "maxLength": 48
     },
     "sxb.ui.market.leader_gain": {
@@ -1273,7 +1273,7 @@
       "maxLength": 8
     },
     "sxb.ui.market.filter.empty": {
-      "text": "No companies match the selected faction and industry filters.",
+      "text": "No companies match these faction and industry filters.",
       "maxLength": 96
     },
     "sxb.ui.market.filter.clear": {
@@ -1281,7 +1281,7 @@
       "maxLength": 16
     },
     "sxb.ui.company.search.placeholder": {
-      "text": "Search company, industry, or faction",
+      "text": "Search company, sector, or faction",
       "maxLength": 48
     },
     "sxb.ui.company.search.apply": {
@@ -1289,23 +1289,23 @@
       "maxLength": 16
     },
     "sxb.ui.company.filter.empty": {
-      "text": "No companies match the current search and filters.",
+      "text": "No companies match your search and filters.",
       "maxLength": 96
     },
     "sxb.ui.order.filter_blocked": {
-      "text": "Equity orders cannot be submitted under the current asset filter.",
+      "text": "Stock orders can't be submitted with this asset filter.",
       "maxLength": 96
     },
     "sxb.ui.order.runtime_unavailable": {
-      "text": "The trading service is temporarily unavailable.",
+      "text": "Trading is temporarily unavailable.",
       "maxLength": 64
     },
     "sxb.ui.order.clock_not_aligned": {
-      "text": "The market time is still catching up. Please try again in a moment.",
+      "text": "Market time is still catching up. Try again in a moment.",
       "maxLength": 96
     },
     "sxb.ui.order.short_preview_rejected": {
-      "text": "Short selling is unavailable now. Check borrow availability, margin, and price limits.",
+      "text": "Short selling isn't available. Check borrow, margin, and price limits.",
       "maxLength": 120
     },
     "sxb.ui.order.short_reason.account_indebted": {
@@ -1317,7 +1317,7 @@
       "maxLength": 64
     },
     "sxb.ui.order.short_reason.insufficient_borrow": {
-      "text": "Not enough shares available to borrow.",
+      "text": "Not enough shares to borrow.",
       "maxLength": 64
     },
     "sxb.ui.order.preview_rejected": {
@@ -1325,7 +1325,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.not_found": {
-      "text": "Order was not found.",
+      "text": "Order not found.",
       "maxLength": 48
     },
     "sxb.ui.order.result": {
@@ -1369,7 +1369,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.no_sellable_position": {
-      "text": "No sellable position is available.",
+      "text": "No sellable position.",
       "maxLength": 48
     },
     "sxb.ui.order.sell_all_market": {
@@ -1409,7 +1409,7 @@
       "maxLength": 64
     },
     "sxb.ui.test.action_failed": {
-      "text": "Test action could not be executed.",
+      "text": "Test action couldn't run.",
       "maxLength": 64
     },
     "sxb.ui.test.full_acceptance_failed": {
@@ -1445,7 +1445,7 @@
       "maxLength": 64
     },
     "sxb.ui.wallet.recovery_unavailable": {
-      "text": "Recovery details unavailable",
+      "text": "No recovery details",
       "maxLength": 32
     },
     "sxb.ui.input.quantity_title": {
@@ -1461,7 +1461,7 @@
       "maxLength": 72
     },
     "sxb.ui.input.price_prompt": {
-      "text": "Enter a price with up to four decimal places.",
+      "text": "Enter a price with up to 4 decimals.",
       "maxLength": 88
     },
     "sxb.ui.input.credits_title": {
@@ -1473,7 +1473,7 @@
       "maxLength": 72
     },
     "sxb.ui.input.invalid": {
-      "text": "The value is invalid. Check the amount, quantity, and decimal places.",
+      "text": "Invalid value. Check the amount, quantity, and decimals.",
       "maxLength": 120
     },
     "sxb.ui.input.keyboard_hint": {
@@ -1481,11 +1481,11 @@
       "maxLength": 72
     },
     "sxb.ui.wallet.runtime_unavailable": {
-      "text": "Wallet recovery session is unavailable.",
+      "text": "Wallet recovery isn't available.",
       "maxLength": 64
     },
     "sxb.ui.wallet.clock_unavailable": {
-      "text": "The current market point is not ready; no wallet command was submitted.",
+      "text": "Market time isn't ready. No wallet action was sent.",
       "maxLength": 140
     },
     "sxb.ui.wallet.result": {
@@ -1509,7 +1509,7 @@
       "maxLength": 20
     },
     "sxb.ui.readonly.unavailable": {
-      "text": "The game economy could not be read. No data was changed.",
+      "text": "Couldn't read the game economy. No data was changed.",
       "maxLength": 100
     },
     "sxb.ui.readonly.label.game": {
@@ -1613,11 +1613,11 @@
       "maxLength": 24
     },
     "sxb.ui.readonly.note.modded_retained": {
-      "text": "Modded and unknown identifiers are retained for compatibility.",
+      "text": "Unknown or modded IDs are kept for compatibility.",
       "maxLength": 100
     },
     "sxb.ui.readonly.note.no_markets": {
-      "text": "No visible economic markets are available.",
+      "text": "No economic markets to show.",
       "maxLength": 80
     },
     "sxb.ui.readonly.value.yes": {
@@ -1657,7 +1657,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.economy_unavailable": {
-      "text": "Operating data is unavailable.",
+      "text": "Operating data unavailable.",
       "maxLength": 64
     },
     "sxb.ui.company.classified_industries": {
@@ -1713,19 +1713,19 @@
       "maxLength": 24
     },
     "sxb.ui.company.position_unavailable": {
-      "text": "No position is available.",
+      "text": "No position to show.",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_blocked_orders": {
-      "text": "Cash settlement is blocked by active orders.",
+      "text": "Cancel active orders before cash settlement.",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_ready": {
-      "text": "Position is ready for the cash-termination workflow.",
+      "text": "Ready for cash termination.",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_no_position": {
-      "text": "No player position remains for termination settlement.",
+      "text": "No remaining position to settle.",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_settled": {
@@ -1733,11 +1733,11 @@
       "maxLength": 48
     },
     "sxb.ui.company.settle_termination": {
-      "text": "Settle delisted position at certified price",
+      "text": "Settle delisted position at reference price",
       "maxLength": 64
     },
     "sxb.ui.company.settlement_not_ready": {
-      "text": "Termination settlement prerequisites are no longer satisfied.",
+      "text": "Termination conditions are no longer met.",
       "maxLength": 80
     },
     "sxb.ui.company.settlement_result": {
@@ -1861,15 +1861,15 @@
       "maxLength": 48
     },
     "sxb.ui.chart.flat_history": {
-      "text": "The price range is narrow; the candle stays neutral.",
+      "text": "Price range is narrow, so the candle is neutral.",
       "maxLength": 96
     },
     "sxb.ui.chart.unavailable": {
-      "text": "Chart data is unavailable.",
+      "text": "Chart data unavailable.",
       "maxLength": 48
     },
     "sxb.ui.chart.first_mark": {
-      "text": "The first day is recorded; candles expand from the next trading day.",
+      "text": "Day 1 is recorded. Candles start on the next trading day.",
       "maxLength": 88
     },
     "sxb.ui.chart.range": {
@@ -1917,7 +1917,7 @@
       "maxLength": 120
     },
     "sxb.ui.state.error": {
-      "text": "Market data is unavailable.",
+      "text": "Market data unavailable.",
       "maxLength": 64
     },
     "sxb.ui.state.inconsistent_snapshot": {
@@ -1925,31 +1925,31 @@
       "maxLength": 80
     },
     "sxb.ui.state.empty.overview": {
-      "text": "No watched instruments are available",
+      "text": "No watched instruments",
       "maxLength": 64
     },
     "sxb.ui.state.empty.markets": {
-      "text": "No instruments match the current market view",
+      "text": "No instruments match this view",
       "maxLength": 72
     },
     "sxb.ui.state.empty.instrument": {
-      "text": "Select an instrument to view its quote.",
+      "text": "Select a stock to view its quote.",
       "maxLength": 80
     },
     "sxb.ui.state.empty.orders": {
-      "text": "No orders or fills are available",
+      "text": "No orders or fills",
       "maxLength": 64
     },
     "sxb.ui.state.empty.account": {
-      "text": "No positions are available for this account",
+      "text": "No positions in this account",
       "maxLength": 72
     },
     "sxb.ui.state.empty.company_research": {
-      "text": "No company or research events are available",
+      "text": "No company or research events",
       "maxLength": 72
     },
     "sxb.ui.state.empty.diagnostics": {
-      "text": "No diagnostic events are available",
+      "text": "No diagnostic events",
       "maxLength": 64
     },
     "sxb.ui.command.preview": {
@@ -2021,7 +2021,7 @@
       "maxLength": 64
     },
     "sxb.ui.command.disabled.read_only": {
-      "text": "The terminal is read-only",
+      "text": "Read-only terminal",
       "maxLength": 48
     },
     "sxb.ui.command.disabled.loading": {
@@ -2153,7 +2153,7 @@
       "maxLength": 24
     },
     "sxb.ui.diagnostic.actions_help": {
-      "text": "State details stay in the main pane; this rail provides migration review, export, and acceptance actions.",
+      "text": "Main pane shows details; sidebar covers migration review, export, and acceptance.",
       "maxLength": 160
     },
     "sxb.ui.company_migration.title": {
@@ -2161,7 +2161,7 @@
       "maxLength": 64
     },
     "sxb.ui.company_migration.subtitle": {
-      "text": "Review this panel before confirming. Confirmation writes one new save generation; cash, positions, orders, and history keep the same mapping.",
+      "text": "Confirming saves a new version. Cash, positions, orders, and history keep the same company links.",
       "maxLength": 256
     },
     "sxb.ui.company_migration.count_to_migrate": {
@@ -2169,11 +2169,11 @@
       "maxLength": 48
     },
     "sxb.ui.company_migration.count_already": {
-      "text": "Already portable",
+      "text": "Already compatible",
       "maxLength": 48
     },
     "sxb.ui.company_migration.count_independent": {
-      "text": "Independent markets unchanged",
+      "text": "Other markets unchanged",
       "maxLength": 64
     },
     "sxb.ui.company_migration.count_missing": {
@@ -2189,7 +2189,7 @@
       "maxLength": 24
     },
     "sxb.ui.company_migration.confirm": {
-      "text": "Confirm migration",
+      "text": "Confirm",
       "maxLength": 48
     },
     "sxb.ui.company_migration.refresh": {
@@ -2213,7 +2213,7 @@
       "maxLength": 64
     },
     "sxb.ui.company_migration.ready_detail": {
-      "text": "Legacy company identities can map to portable catalog identities. Trading and saving stay unavailable until confirmation.",
+      "text": "Old company IDs can be matched to current catalog IDs. Trading and saving stay locked until you confirm.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.missing_heading": {
@@ -2221,15 +2221,15 @@
       "maxLength": 80
     },
     "sxb.ui.company_migration.missing_detail": {
-      "text": "No migration was performed. Enable the required Mods or restore the catalog, then check again.",
+      "text": "Nothing was migrated. Enable the required mods or restore the catalog, then check again.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.sealed_heading": {
-      "text": "Sealed history blocks migration",
+      "text": "Locked history blocks migration",
       "maxLength": 80
     },
     "sxb.ui.company_migration.sealed_detail": {
-      "text": "This save already contains legacy identities inside sealed MARKET v5; rewriting without reconstructible archive evidence is not allowed.",
+      "text": "This save has old company IDs in a locked market record. Rewriting needs recoverable history data.",
       "maxLength": 260
     },
     "sxb.ui.company_migration.unsupported_heading": {
@@ -2237,7 +2237,7 @@
       "maxLength": 80
     },
     "sxb.ui.company_migration.unsupported_detail": {
-      "text": "The source version is outside the migration range. Nothing was written.",
+      "text": "This source version can't be migrated. Nothing was written.",
       "maxLength": 160
     },
     "sxb.ui.company_migration.unavailable_heading": {
@@ -2245,7 +2245,7 @@
       "maxLength": 80
     },
     "sxb.ui.company_migration.unavailable_detail": {
-      "text": "The migration preview could not be read; the save was not changed. Check diagnostics and try again.",
+      "text": "Couldn't load the migration preview. The save wasn't changed. Check diagnostics and try again.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.none_heading": {
@@ -2253,7 +2253,7 @@
       "maxLength": 80
     },
     "sxb.ui.company_migration.none_detail": {
-      "text": "This save has no legacy company identities waiting for confirmation.",
+      "text": "No old company IDs need confirmation in this save.",
       "maxLength": 160
     },
     "sxb.ui.company_migration.success_heading": {
@@ -2261,7 +2261,7 @@
       "maxLength": 64
     },
     "sxb.ui.company_migration.success_detail": {
-      "text": "The new save generation is confirmed; cash, positions, orders, and history were preserved by the same mapping.",
+      "text": "New save version confirmed. Cash, positions, orders, and history kept the same matches.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.runtime_pending_heading": {
@@ -2269,7 +2269,7 @@
       "maxLength": 96
     },
     "sxb.ui.company_migration.runtime_pending_detail": {
-      "text": "The new save generation is confirmed. Reopen the terminal or reload the save before trading.",
+      "text": "New save version confirmed. Reopen the terminal or reload the save before trading.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.migrated_companies": {
@@ -2277,7 +2277,7 @@
       "maxLength": 48
     },
     "sxb.ui.company_migration.migrated_instruments": {
-      "text": "Instruments re-keyed",
+      "text": "Instruments remapped",
       "maxLength": 48
     },
     "sxb.ui.company_migration.failure_heading": {
@@ -2285,39 +2285,39 @@
       "maxLength": 64
     },
     "sxb.ui.company_migration.failure_not_pending": {
-      "text": "No migration is pending; no new save generation was written.",
+      "text": "No migration is waiting for confirmation. Nothing was written.",
       "maxLength": 180
     },
     "sxb.ui.company_migration.failure_plan_changed": {
-      "text": "The save or catalog changed after preview. Nothing was written; check again before confirming.",
+      "text": "Save or catalog changed after preview. Nothing was written. Check again before confirming.",
       "maxLength": 220
     },
     "sxb.ui.company_migration.failure_runtime_active": {
-      "text": "A trading session is still active, so confirmation cannot overwrite it. Save and reload before checking again.",
+      "text": "A trading session is still active. Save and reload before confirming.",
       "maxLength": 240
     },
     "sxb.ui.company_migration.failure_save_not_confirmed": {
-      "text": "The save contract was not confirmed; migration was not published and the previous generation remains unchanged. Check again or reload.",
+      "text": "Save wasn't confirmed. Migration wasn't applied and the old version is unchanged. Check again or reload.",
       "maxLength": 260
     },
     "sxb.ui.company_migration.failure_apply": {
-      "text": "Migration write failed without publishing a partial generation; the previous generation remains unchanged. Check diagnostics and retry.",
+      "text": "Migration write failed. No partial version was saved; the old version is unchanged. Check diagnostics and retry.",
       "maxLength": 260
     },
     "sxb.ui.company_migration.failure_unavailable": {
-      "text": "Migration cannot be read or confirmed right now; the save was not changed. Reopen the terminal and try again.",
+      "text": "Can't load or confirm the migration now. The save wasn't changed. Reopen the terminal and try again.",
       "maxLength": 240
     },
     "sxb.ui.company_migration.action_confirm": {
-      "text": "Review & confirm",
+      "text": "Review and confirm",
       "maxLength": 48
     },
     "sxb.ui.company_migration.action_blocked": {
-      "text": "Review block",
+      "text": "View migration blocker",
       "maxLength": 48
     },
     "sxb.ui.company_migration.action_retry": {
-      "text": "Retry review",
+      "text": "Retry migration check",
       "maxLength": 48
     },
     "sxb.ui.company_migration.action_review": {
@@ -2565,27 +2565,27 @@
       "maxLength": 24
     },
     "sxb.ui.ticket.tif.day_help": {
-      "text": "Expires at the end of the current market day.",
+      "text": "Expires at the end of the market day.",
       "maxLength": 72
     },
     "sxb.ui.ticket.tif.gtc_help": {
-      "text": "Remains working until filled or cancelled.",
+      "text": "Stays open until filled or cancelled.",
       "maxLength": 72
     },
     "sxb.ui.ticket.no_position": {
-      "text": "There is no sellable position for this instrument.",
+      "text": "No sellable position for this stock.",
       "maxLength": 72
     },
     "sxb.ui.ticket.no_short_position": {
-      "text": "There is no short position available to cover.",
+      "text": "No short position to cover.",
       "maxLength": 72
     },
     "sxb.ui.action.failed": {
-      "text": "The interface action failed; no order was submitted.",
+      "text": "Action failed. No order was submitted.",
       "maxLength": 80
     },
     "sxb.ui.action.unhandled": {
-      "text": "This control is not connected in the current build.",
+      "text": "Not available in this build.",
       "maxLength": 80
     },
     "sxb.ui.chart.line": {
@@ -2597,15 +2597,15 @@
       "maxLength": 12
     },
     "sxb.ui.chart.sampled_ohlc": {
-      "text": "Daily prices build the daily candles.",
+      "text": "Candles are built from daily prices.",
       "maxLength": 72
     },
     "sxb.ui.input.invalid_quantity": {
-      "text": "Enter a positive whole-number quantity within the supported range.",
+      "text": "Enter a positive whole number within range.",
       "maxLength": 96
     },
     "sxb.ui.input.invalid_price": {
-      "text": "Enter a positive price with at most four decimal places.",
+      "text": "Enter a positive price with up to 4 decimals.",
       "maxLength": 80
     },
     "sxb.diagnostic.title.main": {
@@ -2629,15 +2629,15 @@
       "maxLength": 40
     },
     "sxb.diagnostic.export.ready": {
-      "text": "Diagnostics summary is ready to export",
+      "text": "Diagnostics ready to export",
       "maxLength": 64
     },
     "sxb.diagnostic.export.success": {
-      "text": "Diagnostics were written to the common diagnostics folder",
+      "text": "Diagnostics saved to the common diagnostics folder",
       "maxLength": 96
     },
     "sxb.diagnostic.export.failed": {
-      "text": "Diagnostics export failed; see the game log",
+      "text": "Diagnostics export failed. See the game log.",
       "maxLength": 64
     },
     "sxb.diagnostic.field.snapshot_hash": {
@@ -2945,7 +2945,7 @@
       "maxLength": 16
     },
     "sxb.ui.chart.axis": {
-      "text": "Market point",
+      "text": "Tick",
       "maxLength": 12
     },
     "sxb.ui.chart.day": {
@@ -3049,7 +3049,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.entity_suffix": {
-      "text": "Industrial Group",
+      "text": "Group",
       "maxLength": 16
     },
     "sxb.ui.company.faction": {
@@ -3073,15 +3073,15 @@
       "maxLength": 32
     },
     "sxb.ui.company.supply_unavailable": {
-      "text": "Market data is unavailable.",
+      "text": "Market data unavailable.",
       "maxLength": 96
     },
     "sxb.ui.company.supply_none": {
-      "text": "No legal supplied goods were identified.",
+      "text": "No valid supplied goods found.",
       "maxLength": 96
     },
     "sxb.ui.company.supply_catalog_unavailable": {
-      "text": "No matching operating market exists in this save.",
+      "text": "No matching market is operating in this save.",
       "maxLength": 160
     },
     "sxb.ui.company.structure": {
@@ -3113,7 +3113,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.not_listed_short": {
-      "text": "No listed instrument in this save",
+      "text": "Not listed in this save",
       "maxLength": 40
     },
     "sxb.ui.company.catalog_not_listed": {
@@ -3137,15 +3137,15 @@
       "maxLength": 20
     },
     "sxb.ui.company.catalog_unavailable": {
-      "text": "This company is not listed yet.",
+      "text": "This company isn't listed yet.",
       "maxLength": 220
     },
     "sxb.ui.company.catalog_trade_unavailable": {
-      "text": "Trading is unavailable because this catalog candidate has no listed instrument in the current save.",
+      "text": "Not tradable: this unlisted company has no stock in this save.",
       "maxLength": 140
     },
     "sxb.ui.company.catalog_news_empty": {
-      "text": "No verifiable public event exists for this unlisted catalog candidate.",
+      "text": "No verified public events for this unlisted company yet.",
       "maxLength": 120
     },
     "sxb.ui.company.catalog_status.public": {
@@ -3285,15 +3285,15 @@
       "maxLength": 16
     },
     "sxb.ui.company.section_unavailable": {
-      "text": "No data is available.",
+      "text": "No data.",
       "maxLength": 80
     },
     "sxb.ui.company.ownership_unavailable": {
-      "text": "Float shares and holder records are unavailable in this save.",
+      "text": "Share count and holders aren't available in this save.",
       "maxLength": 160
     },
     "sxb.ui.company.asset_proxy": {
-      "text": "Company assets (est.)",
+      "text": "Assets (est.)",
       "maxLength": 24
     },
     "sxb.ui.company.market_cap": {
@@ -3341,19 +3341,19 @@
       "maxLength": 24
     },
     "sxb.ui.company.holding_ratio_coverage": {
-      "text": "Current holding / frozen total shares",
+      "text": "Holding / frozen shares",
       "maxLength": 48
     },
     "sxb.ui.company.estimated_monthly_dividend": {
-      "text": "Est. monthly dividend",
+      "text": "Est. monthly payout",
       "maxLength": 24
     },
     "sxb.ui.company.estimated_monthly_dividend_estimate": {
-      "text": "Estimate · settled from month-end holdings",
+      "text": "Estimate · paid on month-end holdings",
       "maxLength": 48
     },
     "sxb.ui.company.estimated_monthly_dividend_unavailable": {
-      "text": "Estimated monthly dividend unavailable",
+      "text": "Monthly dividend estimate unavailable",
       "maxLength": 48
     },
     "sxb.ui.company.month": {
@@ -3361,11 +3361,11 @@
       "maxLength": 8
     },
     "sxb.ui.company.ownership_model_note": {
-      "text": "Estimated monthly dividends use company income, capped at 0.25%% of market value.",
+      "text": "Monthly dividend estimates use company income, capped at 0.25%% of position value.",
       "maxLength": 220
     },
     "sxb.ui.company.financials_title": {
-      "text": "Financials / market-cap model estimate",
+      "text": "Financials / market-cap estimate",
       "maxLength": 64
     },
     "sxb.ui.company.financial_metric": {
@@ -3445,11 +3445,11 @@
       "maxLength": 16
     },
     "sxb.ui.company.financials_note": {
-      "text": "Model estimates linked to current market cap: assets 60%%, monthly income 3.75%%, preserving raw income/upkeep ratios; not audited statements.",
+      "text": "Based on current market cap: assets 60%%, monthly income 3.75%% (raw income/upkeep ratios kept). Not audited financials.",
       "maxLength": 180
     },
     "sxb.ui.company.operations_note": {
-      "text": "Company-scale model estimates linked to current market cap; not audited company accounts.",
+      "text": "Company-scale estimate based on current market cap; not audited financials.",
       "maxLength": 160
     },
     "sxb.ui.company.equity_evidence": {
@@ -3473,7 +3473,7 @@
       "maxLength": 32
     },
     "sxb.ui.company.list_empty": {
-      "text": "No listed companies are available.",
+      "text": "No listed companies.",
       "maxLength": 64
     },
     "sxb.ui.company.last_observation": {
@@ -3489,7 +3489,7 @@
       "maxLength": 16
     },
     "sxb.ui.company.market_footprint_empty": {
-      "text": "No public market footprint is available.",
+      "text": "No public market presence.",
       "maxLength": 64
     },
     "sxb.ui.company.market_name_unavailable": {
@@ -3505,7 +3505,7 @@
       "maxLength": 64
     },
     "sxb.ui.company.news_unavailable": {
-      "text": "No displayable public news is available.",
+      "text": "No public news to show.",
       "maxLength": 64
     },
     "sxb.ui.company.news_active": {
@@ -3525,7 +3525,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.news_pressure_note": {
-      "text": "Public-event pressure is weighted across sources and excludes valuation pull.",
+      "text": "Event pressure is source-weighted and excludes valuation pull.",
       "maxLength": 160
     },
     "sxb.ui.company.news_direction": {
@@ -3553,15 +3553,15 @@
       "maxLength": 24
     },
     "sxb.ui.company.signal_balance_valuation_unavailable": {
-      "text": "Valuation unavailable",
+      "text": "No valuation data",
       "maxLength": 24
     },
     "sxb.ui.company.signal_balance_note": {
-      "text": "Events use weighted pressure and valuation uses a 5 percent daily fundamental pull; operating result is already in the reference price.",
+      "text": "Events use weighted pressure; valuation pulls 5 percent daily toward fundamentals. Operating results are already priced in.",
       "maxLength": 180
     },
     "sxb.ui.company.current_drivers_title": {
-      "text": "CURRENT OPERATING & VALUATION SIGNALS",
+      "text": "OPERATING & VALUATION SIGNALS",
       "maxLength": 48
     },
     "sxb.ui.company.operating_flash": {
@@ -3581,11 +3581,11 @@
       "maxLength": 16
     },
     "sxb.ui.company.operating_incomplete": {
-      "text": "Income or upkeep coverage is incomplete; operating direction is unavailable.",
+      "text": "Income or upkeep data is incomplete; operating trend unavailable.",
       "maxLength": 96
     },
     "sxb.ui.company.signal_summary_empty": {
-      "text": "No operating or valuation signal is available.",
+      "text": "No operating or valuation signal yet.",
       "maxLength": 64
     },
     "sxb.ui.company.news_market": {
@@ -3713,7 +3713,7 @@
       "maxLength": 24
     },
     "sxb.ui.orders.history_summary": {
-      "text": "Order history is read-only and sorted stably.",
+      "text": "Read-only, in the order they were placed.",
       "maxLength": 64
     },
     "sxb.ui.orders.control": {
@@ -3721,7 +3721,7 @@
       "maxLength": 24
     },
     "sxb.ui.orders.history_read_only": {
-      "text": "Terminal orders cannot be cancelled and reserve no cash",
+      "text": "Finished orders can't be cancelled and reserve no cash",
       "maxLength": 80
     },
     "sxb.ui.orders.active": {
@@ -3753,11 +3753,11 @@
       "maxLength": 24
     },
     "sxb.ui.orders.filter_empty": {
-      "text": "No working orders match this status filter.",
+      "text": "No working orders match this filter.",
       "maxLength": 64
     },
     "sxb.ui.orders.history_empty": {
-      "text": "No terminal orders are available.",
+      "text": "No past orders.",
       "maxLength": 64
     },
     "sxb.ui.orders.select_action": {
@@ -3765,11 +3765,11 @@
       "maxLength": 16
     },
     "sxb.ui.orders.select_prompt": {
-      "text": "Select a working order to inspect its details.",
+      "text": "Select a working order to view details.",
       "maxLength": 72
     },
     "sxb.ui.orders.select_history_prompt": {
-      "text": "Select a historical order to inspect its details.",
+      "text": "Select an order from history to view details.",
       "maxLength": 72
     },
     "sxb.ui.orders.reason": {
@@ -3781,11 +3781,11 @@
       "maxLength": 32
     },
     "sxb.ui.order.reason.invalid": {
-      "text": "Order details are invalid; enter them again",
+      "text": "Invalid order details. Re-enter them.",
       "maxLength": 48
     },
     "sxb.ui.order.reason.conflict": {
-      "text": "Order state changed or is no longer available",
+      "text": "Order changed or is no longer available.",
       "maxLength": 64
     },
     "sxb.ui.order.reason.active_limit": {
@@ -3793,7 +3793,7 @@
       "maxLength": 48
     },
     "sxb.ui.order.reason.not_tradable": {
-      "text": "Instrument is not tradable",
+      "text": "Not tradable right now",
       "maxLength": 48
     },
     "sxb.ui.order.reason.insufficient_cash": {
@@ -3805,7 +3805,7 @@
       "maxLength": 48
     },
     "sxb.ui.order.reason.account_indebted": {
-      "text": "Debt blocks new positions; reduce or repay",
+      "text": "Clear debt to open new positions",
       "maxLength": 48
     },
     "sxb.ui.order.reason.insufficient_position": {
@@ -3813,11 +3813,11 @@
       "maxLength": 48
     },
     "sxb.ui.order.reason.rejected": {
-      "text": "Order was rejected before submission; nothing filled",
+      "text": "Rejected before submission; nothing filled.",
       "maxLength": 64
     },
     "sxb.ui.order.reason.liquidity_stall": {
-      "text": "Insufficient executable liquidity",
+      "text": "Not enough executable liquidity",
       "maxLength": 48
     },
     "sxb.ui.order.reason.cancelled": {
@@ -3825,15 +3825,15 @@
       "maxLength": 48
     },
     "sxb.ui.order.reason.expired": {
-      "text": "Expired at the end of the trading day",
+      "text": "Expired at the end of the trading day.",
       "maxLength": 64
     },
     "sxb.ui.order.reason.suspended": {
-      "text": "Instrument was suspended",
+      "text": "Suspended",
       "maxLength": 48
     },
     "sxb.ui.order.reason.delisted": {
-      "text": "Instrument was delisted",
+      "text": "Delisted",
       "maxLength": 48
     },
     "sxb.ui.order.reason.completed": {
@@ -3841,11 +3841,11 @@
       "maxLength": 32
     },
     "sxb.ui.order.reason.replayed": {
-      "text": "Fill already recorded; nothing ran twice",
+      "text": "Fill recorded; no duplicate.",
       "maxLength": 48
     },
     "sxb.ui.order.reason.recovery": {
-      "text": "Confirm the state; save and reload",
+      "text": "Confirm account state; save and reload.",
       "maxLength": 48
     },
     "sxb.ui.order.reason.take_profit_triggered": {
@@ -3881,7 +3881,7 @@
       "maxLength": 48
     },
     "sxb.ui.order.reason.sequence_conflict": {
-      "text": "Order timing changed; refresh before retrying",
+      "text": "Order timing changed. Refresh and try again.",
       "maxLength": 64
     },
     "sxb.ui.orders.selected": {
@@ -3949,7 +3949,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.command.replayed": {
-      "text": "Already confirmed; not executed again",
+      "text": "Confirmed; not applied twice.",
       "maxLength": 48
     },
     "sxb.ui.order.command.updated": {
@@ -3965,7 +3965,7 @@
       "maxLength": 32
     },
     "sxb.ui.order.command.recovery": {
-      "text": "Confirmation required; save and reload",
+      "text": "Confirm state; save and reload.",
       "maxLength": 96
     },
     "sxb.ui.order.command.rejected": {
@@ -3993,51 +3993,51 @@
       "maxLength": 48
     },
     "sxb.ui.settlement.status.conflict": {
-      "text": "Repeated request conflicted; nothing ran",
+      "text": "Conflicting duplicate request. Nothing ran.",
       "maxLength": 64
     },
     "sxb.ui.settlement.status.recovery": {
-      "text": "Confirmation required; save and reload",
+      "text": "Confirmation required. Save and reload.",
       "maxLength": 96
     },
     "sxb.ui.settlement.reason.data_changed": {
-      "text": "Market or account data changed; reopen the company page and try again",
+      "text": "Market or account data changed. Reopen the company page and try again.",
       "maxLength": 120
     },
     "sxb.ui.settlement.reason.company_unavailable": {
-      "text": "Company termination is unavailable right now",
+      "text": "Company termination isn't available right now",
       "maxLength": 80
     },
     "sxb.ui.settlement.reason.quote_changed": {
-      "text": "The market quote changed; prepare settlement again",
+      "text": "Quote changed. Prepare the settlement again.",
       "maxLength": 96
     },
     "sxb.ui.settlement.reason.active_orders": {
-      "text": "Cancel every working order for this company first",
+      "text": "Cancel all working orders for this company first",
       "maxLength": 96
     },
     "sxb.ui.settlement.reason.no_position": {
-      "text": "There is no position to settle",
+      "text": "No position to settle",
       "maxLength": 80
     },
     "sxb.ui.settlement.reason.no_cash": {
-      "text": "Available cash is not enough to settle this position",
+      "text": "Not enough available cash to settle this position",
       "maxLength": 96
     },
     "sxb.ui.settlement.reason.amount_out_of_range": {
-      "text": "The amount is outside the supported range; nothing ran",
+      "text": "Amount is outside the supported range. Nothing ran.",
       "maxLength": 96
     },
     "sxb.ui.settlement.reason.request_conflict": {
-      "text": "Repeated request conflicted; nothing ran",
+      "text": "Conflicting repeat request. Nothing ran.",
       "maxLength": 80
     },
     "sxb.ui.settlement.reason.ledger_rejected": {
-      "text": "The account entry rejected this settlement",
+      "text": "The ledger rejected this settlement",
       "maxLength": 80
     },
     "sxb.ui.settlement.reason.recovery": {
-      "text": "Confirmation required; save and reload",
+      "text": "Confirmation required. Save and reload.",
       "maxLength": 96
     },
     "sxb.ui.persistence.save_event.not_observed": {
@@ -4077,7 +4077,7 @@
       "maxLength": 20
     },
     "sxb.ui.status.termination_pending": {
-      "text": "Termination pending",
+      "text": "Termination due",
       "maxLength": 20
     },
     "sxb.ui.status.legacy_contract": {
@@ -4085,7 +4085,7 @@
       "maxLength": 24
     },
     "sxb.ui.ticket.insufficient_cash": {
-      "text": "Insufficient free cash at the current price.",
+      "text": "Not enough free cash at this price.",
       "maxLength": 64
     },
     "sxb.ui.workspace.label": {
@@ -4137,11 +4137,11 @@
       "maxLength": 24
     },
     "sxb.ui.attribution.model_tick_unavailable": {
-      "text": "MODEL TICK unavailable for the current committed context",
+      "text": "Model tick unavailable for the current data",
       "maxLength": 72
     },
     "sxb.ui.attribution.empty": {
-      "text": "No committed participant attribution is available for this instrument.",
+      "text": "No participant attribution for this instrument yet.",
       "maxLength": 96
     },
     "sxb.ui.attribution.diagnostics.title": {
@@ -4149,7 +4149,7 @@
       "maxLength": 40
     },
     "sxb.ui.attribution.diagnostics.legacy": {
-      "text": "No participant context is stored for this market; legacy fallback is active.",
+      "text": "No participant data for this market. Using the legacy fallback.",
       "maxLength": 128
     },
     "sxb.ui.attribution.diagnostics.context": {
@@ -4169,11 +4169,11 @@
       "maxLength": 12
     },
     "sxb.ui.attribution.diagnostics.no_sources": {
-      "text": "No active public source is present in the committed context.",
+      "text": "No active public sources in the current data.",
       "maxLength": 96
     },
     "sxb.ui.attribution.diagnostics.truncated": {
-      "text": "Additional active sources are omitted from this bounded diagnostic view.",
+      "text": "More active sources are hidden in this limited diagnostics view.",
       "maxLength": 112
     },
     "sxb.ui.attribution.retail": {
@@ -4229,7 +4229,7 @@
       "maxLength": 12
     },
     "sxb.ui.attribution.no_driver": {
-      "text": "No active public economic or event driver.",
+      "text": "No active economic or event driver.",
       "maxLength": 96
     },
     "sxb.ui.attribution.driver": {
@@ -4337,11 +4337,11 @@
       "maxLength": 72
     },
     "sxb.ui.input.whole_quantity": {
-      "text": "Quantity must be a positive whole number of shares.",
+      "text": "Quantity must be a positive whole number.",
       "maxLength": 64
     },
     "sxb.ui.ticket.no_lot_position": {
-      "text": "The position is smaller than one board lot.",
+      "text": "Position is less than one lot.",
       "maxLength": 56
     },
     "sxb.ui.command.clear": {
@@ -4425,7 +4425,7 @@
       "maxLength": 16
     },
     "sxb.ui.wallet.mode.repay": {
-      "text": "Repay liabilities",
+      "text": "Repay debt",
       "maxLength": 20
     },
     "sxb.ui.wallet.state.prepared": {
@@ -4433,23 +4433,23 @@
       "maxLength": 20
     },
     "sxb.ui.wallet.state.withdrawal_debited": {
-      "text": "Exchange debit committed",
+      "text": "Exchange debit posted",
       "maxLength": 28
     },
     "sxb.ui.wallet.state.wallet_applied": {
-      "text": "Wallet movement applied",
+      "text": "Wallet update applied",
       "maxLength": 28
     },
     "sxb.ui.wallet.state.deposit_committed": {
-      "text": "Deposit committed",
+      "text": "Deposit posted",
       "maxLength": 24
     },
     "sxb.ui.wallet.state.withdrawal_committed": {
-      "text": "Withdrawal committed",
+      "text": "Withdrawal posted",
       "maxLength": 24
     },
     "sxb.ui.wallet.state.repayment_committed": {
-      "text": "Repayment committed",
+      "text": "Repayment posted",
       "maxLength": 24
     },
     "sxb.ui.wallet.state.completed": {
@@ -4457,15 +4457,15 @@
       "maxLength": 20
     },
     "sxb.ui.wallet.state.partial": {
-      "text": "Partially applied",
+      "text": "Partly applied",
       "maxLength": 20
     },
     "sxb.ui.wallet.state.failed_safe": {
-      "text": "Failed without movement",
+      "text": "Failed; no funds moved",
       "maxLength": 28
     },
     "sxb.ui.wallet.state.recovery_required": {
-      "text": "Recovery required",
+      "text": "Recovery needed",
       "maxLength": 20
     },
     "sxb.ui.wallet.outcome.completed": {
@@ -4473,7 +4473,7 @@
       "maxLength": 40
     },
     "sxb.ui.wallet.outcome.partially_applied": {
-      "text": "Applied for the available amount",
+      "text": "Applied up to available funds",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.nothing_to_repay": {
@@ -4481,67 +4481,67 @@
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.priority_deferred": {
-      "text": "Deferred while required payments are handled",
+      "text": "Held until required payments are covered",
       "maxLength": 80
     },
     "sxb.ui.wallet.outcome.insufficient_withdrawable_cash": {
-      "text": "Insufficient withdrawable cash",
+      "text": "Not enough withdrawable cash",
       "maxLength": 56
     },
     "sxb.ui.wallet.outcome.failed_no_side_effect": {
-      "text": "Operation failed; no funds moved",
+      "text": "Failed. No funds moved.",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.not_started": {
-      "text": "Operation did not start; no funds moved",
+      "text": "Not started. No funds moved.",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.pending_confirmation": {
-      "text": "Wallet result needs confirmation; save and reload",
+      "text": "Wallet result needs confirmation. Save and reload.",
       "maxLength": 120
     },
     "sxb.ui.wallet.outcome.observation_failed": {
-      "text": "Wallet state could not be confirmed; no funds moved",
+      "text": "Couldn't confirm wallet state. No funds moved.",
       "maxLength": 80
     },
     "sxb.ui.wallet.outcome.record_incomplete": {
-      "text": "Wallet record is incomplete; save and reload",
+      "text": "Wallet record is incomplete. Save and reload.",
       "maxLength": 120
     },
     "sxb.ui.wallet.outcome.ledger_retry": {
-      "text": "Account entry is pending and can be retried safely",
+      "text": "Account entry is pending. Retry is safe.",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.recovery_required": {
-      "text": "Confirmation is required; save and reload",
+      "text": "Confirmation required. Save and reload.",
       "maxLength": 120
     },
     "sxb.ui.wallet.outcome.ledger_rejected": {
-      "text": "The account entry was rejected",
+      "text": "Ledger rejected this entry",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.operation_pending": {
-      "text": "Another wallet operation is still pending",
+      "text": "Another wallet action is still pending.",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.account_mismatch": {
-      "text": "Account information did not match; nothing ran",
+      "text": "Account details didn't match. Nothing ran.",
       "maxLength": 64
     },
     "sxb.ui.wallet.outcome.request_conflict": {
-      "text": "Repeated request contents conflicted; nothing ran",
+      "text": "Conflicting duplicate request. Nothing ran.",
       "maxLength": 80
     },
     "sxb.ui.wallet.feedback_hint": {
-      "text": "If the status does not update, save and fully reload the campaign.",
+      "text": "If the status doesn't update, save and reload the campaign.",
       "maxLength": 96
     },
     "sxb.ui.wallet.recovery_reload_hint": {
-      "text": "Save and fully reload the campaign before trying again.",
+      "text": "Save and reload the campaign, then try again.",
       "maxLength": 64
     },
     "sxb.ui.wallet.recovery.compensated": {
-      "text": "Compensation confirmed; save and reload",
+      "text": "Compensated; save and reload.",
       "maxLength": 40
     },
     "sxb.ui.wallet.recovery.not_applied": {
@@ -4549,27 +4549,27 @@
       "maxLength": 24
     },
     "sxb.ui.wallet.recovery.finalize_without_wallet": {
-      "text": "Wallet records match; safe to finish",
+      "text": "Records match. Finish now.",
       "maxLength": 36
     },
     "sxb.ui.wallet.recovery.blocked": {
-      "text": "Wallet records differ; actions locked",
+      "text": "Records conflict. Actions locked.",
       "maxLength": 44
     },
     "sxb.ui.wallet.recovery.ledger_continuation": {
-      "text": "Ledger continuation pending",
+      "text": "Ledger update pending",
       "maxLength": 28
     },
     "sxb.ui.wallet.recovery.wallet_continuation": {
-      "text": "Wallet continuation pending",
+      "text": "Wallet update pending",
       "maxLength": 28
     },
     "sxb.ui.wallet.recovery.finalized": {
-      "text": "Already finalized",
+      "text": "Finalized",
       "maxLength": 20
     },
     "sxb.ui.wallet.operations_blocked": {
-      "text": "Wallet operations are safety-locked. Save and fully reload the campaign before retrying.",
+      "text": "Wallet actions are locked. Save and reload the campaign before retrying.",
       "maxLength": 120
     },
     "sxb.ui.wallet.diagnostic": {
@@ -4605,15 +4605,15 @@
       "maxLength": 16
     },
     "sxb.ui.asset.empty.watchlist": {
-      "text": "The watchlist is empty.",
+      "text": "Your watchlist is empty.",
       "maxLength": 32
     },
     "sxb.ui.commodity.order_blocked": {
-      "text": "Equity orders cannot be submitted while the commodity view is active.",
+      "text": "Stock orders can't be submitted while viewing commodities.",
       "maxLength": 96
     },
     "sxb.ui.asset.empty.futures": {
-      "text": "Futures markets will be enabled in a later stage.",
+      "text": "Futures aren't available yet.",
       "maxLength": 56
     },
     "sxb.ui.asset.empty.positions": {
@@ -4629,15 +4629,15 @@
       "maxLength": 20
     },
     "sxb.ui.commodity.book_unavailable": {
-      "text": "No commodity position is available.",
+      "text": "No commodity positions to show.",
       "maxLength": 96
     },
     "sxb.ui.commodity.preview_stale": {
-      "text": "Market data changed. Preview the action again.",
+      "text": "Market data changed. Preview again.",
       "maxLength": 96
     },
     "sxb.ui.commodity.watchlist_unavailable": {
-      "text": "Commodities are not part of the stock watchlist.",
+      "text": "Commodities aren't in the stock watchlist.",
       "maxLength": 80
     },
     "sxb.ui.commodity.chart_real_quote": {
@@ -4737,39 +4737,39 @@
       "maxLength": 112
     },
     "sxb.ui.commodity.select_required": {
-      "text": "Select a commodity before opening a position.",
+      "text": "Select a commodity first.",
       "maxLength": 80
     },
     "sxb.ui.commodity.invalid_quantity": {
-      "text": "Enter a positive whole-number commodity quantity.",
+      "text": "Enter a positive whole number.",
       "maxLength": 80
     },
     "sxb.ui.commodity.preview_open_ready": {
-      "text": "Review the LONG open preview, then confirm.",
+      "text": "Review the long open preview, then confirm.",
       "maxLength": 80
     },
     "sxb.ui.commodity.preview_close_ready": {
-      "text": "Review the commodity long close preview, then confirm.",
+      "text": "Review the long FIFO close preview, then confirm.",
       "maxLength": 88
     },
     "sxb.ui.commodity.preview_unavailable": {
-      "text": "The commodity preview is unavailable. No order was submitted.",
+      "text": "Commodity preview unavailable. No order was submitted.",
       "maxLength": 96
     },
     "sxb.ui.commodity.preview_failed": {
-      "text": "The commodity preview failed closed.",
+      "text": "Commodity preview failed.",
       "maxLength": 72
     },
     "sxb.ui.commodity.no_position": {
-      "text": "No committed LONG commodity position is available to close.",
+      "text": "No long commodity position to close.",
       "maxLength": 96
     },
     "sxb.ui.commodity.invalid_close_quantity": {
-      "text": "The close quantity must be positive and no larger than the position.",
+      "text": "Close quantity must be positive and no more than the position.",
       "maxLength": 96
     },
     "sxb.ui.commodity.confirm_without_preview": {
-      "text": "Review a commodity action before confirming.",
+      "text": "Preview the commodity action before confirming.",
       "maxLength": 72
     },
     "sxb.ui.commodity.confirmed": {
@@ -4777,11 +4777,11 @@
       "maxLength": 72
     },
     "sxb.ui.commodity.confirm_failed": {
-      "text": "The commodity action was rejected or the authority failed closed.",
+      "text": "Commodity action was rejected or trading is unavailable.",
       "maxLength": 96
     },
     "sxb.ui.commodity.chart_collecting": {
-      "text": "Waiting for real daily bars. No interpolation or random curve is used.",
+      "text": "Waiting for real daily bars. No interpolation or synthetic curve.",
       "maxLength": 160
     },
     "sxb.ui.commodity.chart_zero_bars": {
@@ -4797,7 +4797,7 @@
       "maxLength": 32
     },
     "sxb.ui.commodity.collecting": {
-      "text": "Collecting real commodity quotes. No synthetic rows are shown.",
+      "text": "Collecting real commodity quotes. No synthetic data.",
       "maxLength": 128
     },
     "sxb.ui.commodity.column.ask": {
@@ -4821,7 +4821,7 @@
       "maxLength": 16
     },
     "sxb.ui.commodity.compact_hint": {
-      "text": "Use the market list to switch commodities.",
+      "text": "Switch commodities from the market list.",
       "maxLength": 96
     },
     "sxb.ui.commodity.daily_bars": {
@@ -4829,7 +4829,7 @@
       "maxLength": 24
     },
     "sxb.ui.commodity.empty": {
-      "text": "No commodity quotes are available.",
+      "text": "No commodity quotes.",
       "maxLength": 96
     },
     "sxb.ui.commodity.list.title": {
@@ -4849,7 +4849,7 @@
       "maxLength": 16
     },
     "sxb.ui.commodity.no_volume": {
-      "text": "No volume is shown because commodity volume is not available from this quote stream.",
+      "text": "Commodity volume isn't available from this quote feed, so it's hidden.",
       "maxLength": 160
     },
     "sxb.ui.commodity.no_volume_short": {
@@ -4857,11 +4857,11 @@
       "maxLength": 24
     },
     "sxb.ui.commodity.provider_unavailable": {
-      "text": "Commodity quote provider is unavailable.",
+      "text": "Commodity quote source is unavailable.",
       "maxLength": 96
     },
     "sxb.ui.commodity.read_unavailable": {
-      "text": "The selected commodity quote is not available in the latest refresh.",
+      "text": "Selected commodity quote isn't in the latest refresh.",
       "maxLength": 128
     },
     "sxb.ui.commodity.real_daily_bars": {
@@ -4877,7 +4877,7 @@
       "maxLength": 64
     },
     "sxb.ui.commodity.selection_missing": {
-      "text": "The selected commodity has no current quote.",
+      "text": "No current quote for the selected commodity.",
       "maxLength": 128
     },
     "sxb.ui.commodity.snapshot_title": {
@@ -4893,7 +4893,7 @@
       "maxLength": 32
     },
     "sxb.ui.commodity.unavailable": {
-      "text": "Commodity quotes are unavailable. Use Refresh to retry.",
+      "text": "Commodity quotes unavailable. Refresh to retry.",
       "maxLength": 128
     },
     "sxb.ui.company.id": {
