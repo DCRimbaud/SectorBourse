@@ -53,98 +53,100 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 当前仓库共有 37 个公司目录 CSV 文件、245 条唯一公司记录：原版 30 条、本模组玩家默认公司 5 条、第三方 Mod 内置适配 210 条。当前全部记录的 `ChineseName` 与 `EnglishName` 均非空，且 `CompanyId` 与 `Ticker` 均无重复。
 
-### 3.1 原版公司：`company_catalog.csv`
+### 3.1 Starsector / 远行星号原版公司：`company_catalog.csv`
 
-文件：[`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv)（`SourceModId=vanilla`）
+所属 Mod：Starsector / 远行星号原版；文件：[`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv)（`SourceModId=vanilla`）
 
-| 势力 `FactionId` | 类别 `CategoryId` | 中文名 | EnglishName | Ticker |
-|---|---|---|---|---|
-| hegemony | civil | 哈尔登民生集团 | Halden Provisions Group | HPG |
-| hegemony | resources | 科尔文材料集团 | Corvin Materials Group | CMG |
-| hegemony | industry | 奥雷利安工业集团 | Aurelian Industrial Group | AIG |
-| hegemony | medical_research | 霸主卡西安军医 | Hegemony Cassian Medical | AAA |
-| hegemony | frontier | 霸主前沿产业集团 | Hegemony Frontier Industries | AAB |
-| tritachyon | civil | 三相基因集团 | TriArc Genomics Group | TRI |
-| tritachyon | resources | 速子矢量集团 | Tachyon Vector Group | TVS |
-| tritachyon | industry | 远洋系统集团 | Pelagic Systems Group | PDY |
-| tritachyon | medical_research | 速子三相生医 | TriArc Biomedical | AAC |
-| tritachyon | frontier | 速子科技前沿产业集团 | Tri-Tachyon Frontier Industries | AAD |
-| persean_league | civil | 德墨忒尔农业集团 | Demeter Agricultural Group | DMT |
-| persean_league | resources | 子午线金属集团 | Meridian Metals Group | MMD |
-| persean_league | industry | 萨耳珀东工业集团 | Sarpedon Industrial Group | SAR |
-| persean_league | medical_research | 英仙萨耳珀东生医 | Sarpedon Biomedical | AAE |
-| persean_league | frontier | 英仙子午线新业 | Meridian Ventures | AAF |
-| sindrian_diktat | civil | 德拉孔舰队系统 | Drakon Fleet Systems | DFS |
-| sindrian_diktat | resources | 辛达安达拉达动力 | Andrada Fuel & Power | AFP |
-| sindrian_diktat | industry | 辛达德拉孔国防 | Drakon Defense Systems | AAG |
-| sindrian_diktat | medical_research | 普拉克斯民生供应集团 | Praxis Civil Supply Group | PCS |
-| sindrian_diktat | frontier | 辛达普拉克斯新业 | Praxis Ventures | AAH |
-| luddic_church | civil | 天佑丰收信托 | Providence Harvest Trust | PRV |
-| luddic_church | resources | 圣化金属合作社 | Sanctified Metals Cooperative | SMT |
-| luddic_church | industry | 卢德圣化军备 | Sanctified Arms Cooperative | AAI |
-| luddic_church | medical_research | 卢德慈誓医疗 | Luddic Merciful Medical | AAJ |
-| luddic_church | frontier | 卢德朝圣新业 | Pilgrim Ventures Trust | AAK |
-| independent | civil | 自由农户合作社 | Freeholder Agricultural Cooperative | FAC |
-| independent | resources | 边疆材料集团 | Solidax Materials Group | FMT |
-| independent | industry | 轨道工厂制造公司 | Orbital Factory Manufacturing | OFM |
-| independent | medical_research | 自由医师合作社 | Free Clinician Cooperative | AAL |
-| independent | frontier | 独立者前沿产业集团 | Independent Frontier Industries | AAM |
+| 势力中文名 | 势力 `FactionId` | 类别 `CategoryId` | 中文名 | EnglishName | Ticker |
+|---|---|---|---|---|---|
+| 霸主 | hegemony | civil | 哈尔登民生集团 | Halden Provisions Group | HPG |
+| 霸主 | hegemony | resources | 科尔文材料集团 | Corvin Materials Group | CMG |
+| 霸主 | hegemony | industry | 奥雷利安工业集团 | Aurelian Industrial Group | AIG |
+| 霸主 | hegemony | medical_research | 霸主卡西安军医 | Hegemony Cassian Medical | AAA |
+| 霸主 | hegemony | frontier | 霸主前沿产业集团 | Hegemony Frontier Industries | AAB |
+| 速子科技 | tritachyon | civil | 三相基因集团 | TriArc Genomics Group | TRI |
+| 速子科技 | tritachyon | resources | 速子矢量集团 | Tachyon Vector Group | TVS |
+| 速子科技 | tritachyon | industry | 远洋系统集团 | Pelagic Systems Group | PDY |
+| 速子科技 | tritachyon | medical_research | 速子三相生医 | TriArc Biomedical | AAC |
+| 速子科技 | tritachyon | frontier | 速子科技前沿产业集团 | Tri-Tachyon Frontier Industries | AAD |
+| 英仙座联盟 | persean_league | civil | 德墨忒尔农业集团 | Demeter Agricultural Group | DMT |
+| 英仙座联盟 | persean_league | resources | 子午线金属集团 | Meridian Metals Group | MMD |
+| 英仙座联盟 | persean_league | industry | 萨耳珀东工业集团 | Sarpedon Industrial Group | SAR |
+| 英仙座联盟 | persean_league | medical_research | 英仙萨耳珀东生医 | Sarpedon Biomedical | AAE |
+| 英仙座联盟 | persean_league | frontier | 英仙子午线新业 | Meridian Ventures | AAF |
+| 辛达强权 | sindrian_diktat | civil | 德拉孔舰队系统 | Drakon Fleet Systems | DFS |
+| 辛达强权 | sindrian_diktat | resources | 辛达安达拉达动力 | Andrada Fuel & Power | AFP |
+| 辛达强权 | sindrian_diktat | industry | 辛达德拉孔国防 | Drakon Defense Systems | AAG |
+| 辛达强权 | sindrian_diktat | medical_research | 普拉克斯民生供应集团 | Praxis Civil Supply Group | PCS |
+| 辛达强权 | sindrian_diktat | frontier | 辛达普拉克斯新业 | Praxis Ventures | AAH |
+| 卢德教会 | luddic_church | civil | 天佑丰收信托 | Providence Harvest Trust | PRV |
+| 卢德教会 | luddic_church | resources | 圣化金属合作社 | Sanctified Metals Cooperative | SMT |
+| 卢德教会 | luddic_church | industry | 卢德圣化军备 | Sanctified Arms Cooperative | AAI |
+| 卢德教会 | luddic_church | medical_research | 卢德慈誓医疗 | Luddic Merciful Medical | AAJ |
+| 卢德教会 | luddic_church | frontier | 卢德朝圣新业 | Pilgrim Ventures Trust | AAK |
+| 非势力团体 | independent | civil | 自由农户合作社 | Freeholder Agricultural Cooperative | FAC |
+| 非势力团体 | independent | resources | 边疆材料集团 | Solidax Materials Group | FMT |
+| 非势力团体 | independent | industry | 轨道工厂制造公司 | Orbital Factory Manufacturing | OFM |
+| 非势力团体 | independent | medical_research | 自由医师合作社 | Free Clinician Cooperative | AAL |
+| 非势力团体 | independent | frontier | 独立者前沿产业集团 | Independent Frontier Industries | AAM |
 
 ### 3.2 玩家势力默认公司：`sector_bourse.csv`
 
 文件：[`sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv)（`SourceModId=sector_bourse`）
 
-| 类别 `CategoryId` | 设置覆盖键 | 中文默认名 | English 默认名 | Ticker |
-|---|---|---|---|---|
-| civil | `companyNames.playerCivil` | 澄明民生供给 | Clarion Provisions | PLR |
-| resources | `companyNames.playerResources` | 织流资源开发 | Weftstream Resources | FRC |
-| industry | `companyNames.playerIndustry` | 构境精密重工 | Worldframe Heavy Industries | FCI |
-| medical_research | `companyNames.playerMedicalResearch` | 知微生命科学 | Acumen Life Sciences | PLM |
-| frontier | `companyNames.playerFrontier` | 映界深空探索 | Parallax Deep Exploration | PLF |
+所属 Mod：星区交易所（Sector Bourse）；所属势力：玩家（player）。
+
+| Mod 中文名 | 势力中文名（FactionId） | 类别 `CategoryId` | 设置覆盖键 | 中文默认名 | English 默认名 | Ticker |
+|---|---|---|---|---|---|---|
+| 星区交易所（Sector Bourse） | 玩家（player） | civil | `companyNames.playerCivil` | 澄明民生供给 | Clarion Provisions | PLR |
+| 星区交易所（Sector Bourse） | 玩家（player） | resources | `companyNames.playerResources` | 织流资源开发 | Weftstream Resources | FRC |
+| 星区交易所（Sector Bourse） | 玩家（player） | industry | `companyNames.playerIndustry` | 构境精密重工 | Worldframe Heavy Industries | FCI |
+| 星区交易所（Sector Bourse） | 玩家（player） | medical_research | `companyNames.playerMedicalResearch` | 知微生命科学 | Acumen Life Sciences | PLM |
+| 星区交易所（Sector Bourse） | 玩家（player） | frontier | `companyNames.playerFrontier` | 映界深空探索 | Parallax Deep Exploration | PLF |
 
 这五家公司同时支持 `company.displayNameOverridesZh` / `displayNameOverridesEn` 按稳定 `CompanyId` 做最后显示覆盖；`settings.json` 中默认覆盖文本为空。
 
 ### 3.3 第三方 Mod 内置名称适配：`company_catalog.d/*.csv`
 
-以下 35 个分片是随本模组发布的内置回退名称适配，共 210 家公司。表内格式为“中文名 / EnglishName [Ticker]”。每行同时对应上方的同名 CSV 文件。
+以下 35 个分片是随本模组发布的内置回退名称适配，共 210 家公司。表内公司目录按势力分组，每组标明数量；公司格式为“中文名 / EnglishName [Ticker]”，每条公司名与 Ticker 分行显示。每行同时对应上方的同名 CSV 文件。
 
-| CSV 文件 | `SourceModId` | 数量 | 已适配公司名称（中文 / EnglishName [Ticker]） |
-|---|---|---:|---|
-| [ArcLightBureau.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/ArcLightBureau.csv) | `ArcLightBureau` | 5 | 弧庭民生合作社 / Arcourt Provisions [ADP]；弧光系统集团 / Arc Light Systems [ALS]；弧束工业集团 / Arcbeam Industries [ABI]；弧光生医系统 / Arclight Biomedical [ADQ]；弧光新业设计 / Arc Light Ventures [ADR] |
-| [Avali_Mod_Core.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Avali_Mod_Core.csv) | `Avali_Mod_Core` | 5 | 羽巢民生合作社 / Feathernest Provisions Cooperative [FNC]；绒潮资源合作社 / Downstream Resources Cooperative [WCL]；天翼系统集团 / Aetherwing Systems Group [AWS]；暖羽研究合作社 / Warmplume Research Cooperative [AAU]；远巢探索工业 / Farnest Explorations [AAV] |
-| [blackrock_driveyards.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/blackrock_driveyards.csv) | `blackrock_driveyards` | 5 | 苔庭民生集团 / Mossgard Provisions Group [MLC]；玄岩材料集团 / Quarryline Materials Group [QLM]；黑曜锻造集团 / Obsidian Forge Group [OFG]；玄石医疗系统 / Sable Medical Systems [SMS]；曜隙新业系统 / Obsidian Gap Ventures [AAW] |
-| [BlueSeaFisher.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/BlueSeaFisher.csv) | `BlueSeaFisher` | 5 | 蓝流渔业合作社 / Blue Current Fisheries [BCF]；潮脉资源集团 / Tideline Resources Group [TEG]；礁铸重工集团 / Reefcast Heavy Industries [HHI]；深蓝生物系统 / Deepblue Biosystems [AAX]；海图新业公司 / Seachart Ventures [AAY] |
-| [Dia_TheBlueGlacier.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Dia_TheBlueGlacier.csv) | `Dia_TheBlueGlacier` | 5 | 霜线民生集团 / Frostline Provisions [PGI]；霜库集团 / Rimevault Group [RVG]；蓝冰重工系统 / Blue Glacier Heavy Systems [ADS]；霜芯生医集团 / Frostcore Biomedical [ADT]；蓝冰新业联合体 / Blue Glacier Ventures [ADU] |
-| [diableavionics.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/diableavionics.csv) | `diableavionics` | 5 | 烬穗民生集团 / Emberspire Provisions Group [EFI]；绯脉资源集团 / Crimsonvein Resources [SSG]；赤翼航电集团 / Crimson Wing Avionics [CWA]；赤羽生医系统 / Crimsonplume Biomedical [ABB]；赤翼新业系统 / Crimsonwing Ventures [ABC] |
-| [EmergentThreats_IX_Revival.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/EmergentThreats_IX_Revival.csv) | `EmergentThreats_IX_Revival` | 10 | 孤波民生联合体 / Soliton Provisions Consortium [SPC]；深锚资源系统 / Deepanchor Resources [NAI]；视差防务集团 / Parallax Defense Group [PXD]；低温战医系统 / Cryofield Medical Systems [ABR]；战群新业系统 / Battlegroup Ventures [ABS]；盟约民生集团 / Pact Provisions Group [PPG]；三序系统集团 / Triune Systems [TRS]；三序轨道工坊 / Trinity Orbital Works [TOW]；三愿生医系统 / Trivow Biomedical [ABT]；三序新业联合体 / Triune Ventures [ABU] |
-| [Eridani_Combine.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Eridani_Combine.csv) | `Eridani_Combine` | 5 | 新曙民生集团 / Newdawn Provisions Group [NDP]；岩脉联合材料 / Vein Combine Materials [HCG]；穹轨工业联合体 / Orbitweave Industries [ABD]；新原生物合作社 / Newfield Bioscience [ABE]；联合新业公司 / Combine Ventures [ABF] |
-| [FarsightDrive.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/FarsightDrive.csv) | `FarsightDrive` | 5 | 视界生活系统 / Horizon Living Systems [ABG]；深矢量资源集团 / Deepvector Resources [DVI]；远视系统集团 / Farsight Systems Group [FSY]；盲区生医集团 / Blindspot Biomedical [LVG]；远视新业系统 / Farsight Ventures [ABH] |
-| [fob.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/fob.csv) | `fob` | 5 | 丰藏民生信托 / Hoardwell Provisions Trust [QFI]；寂海采掘信托 / Stillsea Extraction Trust [ABJ]；深档基金会 / Deep Archive Foundation [DAF]；静库研究信托 / Quietvault Research Trust [ABK]；深档新业信托 / Deep Archive Ventures [ABL] |
-| [FSF_MilitaryCorporation.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/FSF_MilitaryCorporation.csv) | `FSF_MilitaryCorporation` | 5 | 安序民生集团 / Orderline Provisions Group [PWG]；固材资源集团 / Frontier Materials Group [FTM]；战线安全集团 / Frontline Security Group [FSG]；实战医疗系统 / Fieldwise Medical Systems [AAS]；快线新业集团 / Fastline Ventures [AAT] |
-| [Goat_Aviation_Bureau.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Goat_Aviation_Bureau.csv) | `Goat_Aviation_Bureau` | 5 | 航角生活合作社 / Hornline Living Cooperative [ABM]；锚脊资源集团 / Anchorridge Resources [ABN]；冠坞工业集团 / Crownyard Industries [CYI]；高港医疗集团 / Highport Medical Group [HPM]；航务新业集团 / Bureau Ventures [ABO] |
-| [HaloDynamicsShipIndustry.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HaloDynamicsShipIndustry.csv) | `HaloDynamicsShipIndustry` | 5 | 暗幕消费集团 / Vanta Consumer Group [VCG]；蜃景系统集团 / Mirage Systems Group [MSG]；光环动力工业集团 / Halo Dynamics Industrial Group [HDI]；光环暗幕生医 / Vanta Biomedical Systems [AAQ]；光环蜃景新业 / Mirage Ventures Group [AAR] |
-| [Hdbyunm.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Hdbyunm.csv) | `Hdbyunm` | 5 | 围控生资合作社 / Containment Provisions Cooperative [NCP]；纳米熔炉联合体 / Nanoforge Collective [NFC]；红线围控系统 / Redline Containment Systems [RDL]；隔离生医系统 / Quarantine Biomedical [ADV]；侵染新业围控 / Threat Containment Ventures [ADW] |
-| [HMI_brighton.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI_brighton.csv) | `HMI_brighton` | 5 | 归途商贸合作社 / Refuge Exchange Cooperative [REC]；灯塔工业集团 / Beacon Industrial Group [BIG]；安港防务系统 / Haven Gate Defense Systems [HGD]；庇护医疗合作社 / Haven Medical Cooperative [AAZ]；新岸开发公司 / Newshore Development [ABA] |
-| [HMI.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI.csv) | `HMI` | 5 | 拓荒丰收信托 / Frontier Harvest Trust [FHT]；鸦行材料集团 / Ravenstride Materials Group [RVN]；拓险重工集团 / Prospector Heavy Industries [PHI]；红脉医疗系统 / Redvein Medical Systems [ABP]；风险新业集团 / Hazard Ventures [ABQ] |
-| [Jadeite_design.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Jadeite_design.csv) | `Jadeite_design` | 5 | 石庭民生合作社 / Stonecourt Provisions [ABV]；硅庭材料集团 / Silicate Materials Group [SMG]；翡翠精密集团 / Jadeite Precision Group [JPG]；晶格生医系统 / Lattice Biomedical [ABW]；翡翠新业设计 / Jadeite Ventures [ABX] |
-| [JKF.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/JKF.csv) | `JKF` | 10 | 极客民生合作社 / Federation Provisions Cooperative [FPC]；晶源矿业集团 / Crystal Origin Mining Group [COM]；极客锻造集团 / Geek Forge Group [GFG]；能晶生医合作社 / Crystalcare Cooperative [ABY]；极客新业系统 / Geek Ventures [ABZ]；逆潮水产合作社 / Ripcurrent Aquaculture Cooperative [RAC]；终序动力集团 / Final Order Dynamics [FOD]；阶序材料集团 / Orderbound Materials [OBM]；逆序生医系统 / Counterorder Biomedical [ACA]；终序新业系统 / Final Order Ventures [ACB] |
-| [kk.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/kk.csv) | `kk` | 5 | 流光工坊集团 / Lumen Atelier Group [LAG]；晶格材料集团 / Lattice Materials Group [LMG]；天工集团 / Celestial Forge Group [CFG]；天工螺旋生医 / Helix Biomedical Systems [AAO]；天工棱镜新业 / Prism Ventures Consortium [AAP] |
-| [knights_of_ludd.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/knights_of_ludd.csv) | `knights_of_ludd` | 5 | 誓穗农粮信托 / Oathgrain Trust [OGT]；圣誓采掘信托 / Oathstone Extraction Trust [ACC]；誓盾防务集团 / Oathshield Defense Group [OSD]；慈誓医疗使命 / Merciful Oath Medical Mission [ACD]；骑士团新业信托 / Order Ventures Trust [ACE] |
-| [LLI.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/LLI.csv) | `LLI` | 5 | 楼兰民生供应集团 / Loulan Civil Supply Group [LCS]；楼兰材料集团 / Loulan Materials Group [LMA]；铁誓防务集团 / Ironvow Defense Group [IVD]；楼兰保全医疗 / Loulan Safeguard Medical [ACF]；楼兰新业公司 / Loulan Ventures [ACG] |
-| [looted_sector_cn.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/looted_sector_cn.csv) | `looted_sector_cn` | 25 | 赤爪生活合作社 / Redclaw Living Cooperative [RCI]；赤牙采掘联合体 / Redfang Extraction Union [ACH]；血斧承包集团 / Bloodaxe Contracting Group [BAC]；血契医疗公社 / Bloodpact Medical Commune [ACI]；血斧新业商社 / Bloodaxe Ventures [ACJ]；夜掠商社 / Nightreave Trading House [NRS]；月铸工坊 / Moonmint Works [MMW]；银牙工业集团 / Silverfang Industries [ACK]；月市医疗商社 / Moonmarket Medical [ACL]；恶月新业商社 / Bad Moon Ventures [ACM]；蓝运打捞集团 / Blueluck Salvage [BLS]；颅颚锻造集团 / Skullmaw Forge [SKF]；拾荒回收集团 / Scrapwake Recovery Group [SWE]；蓝骨医疗作坊 / Bluebone Medical Works [ACN]；死颅新业打捞 / Deathskull Ventures [ACO]；红轮生活工坊 / Redwheel Living Works [RSW]；灰牙材料集团 / Ashfang Materials Group [AFM]；轰轮工业集团 / Blastwheel Industries [ACP]；疾驰医疗队 / Rapidcare Medical [ACQ]；邪日新业竞速 / Evil Sun Ventures [ACR]；战日民生集团 / Warsun Provisions Group [WSP]；颚线材料集团 / Jawline Materials Group [JLM]；铁颚工业联合体 / Ironjaw Industrial Union [IJU]；战骨医疗系统 / Warbone Medical [ACS]；高夫新业工业 / Goff Ventures [ACT] |
-| `Mayasuran Navy.csv` | `Mayasuran Navy` | 5 | 玛雅苏兰国民供应 / Mayasuran National Supply [MNC]；玛雅苏兰资源开发 / Mayasuran Resource Development [MNR]；玛雅苏兰海军船坞 / Mayasuran Naval Yard [MNI]；玛雅苏兰海军医院 / Mayasuran Naval Hospital [MNM]；玛雅苏兰远洋开拓 / Mayasuran Oceanic Frontier [MNF] |
-| [mik.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/mik.csv) | `mik` | 5 | 橘园民生合作社 / Orangegrove Provisions Cooperative [OGP]；秘甘材料集团 / Mikan Materials Group [MKM]；智园工业集团 / Mikan Industrial Group [CGT]；知源生医集团 / Cognition Biomedical [ACU]；秘甘新业研究 / Mikan Ventures [ACV] |
-| [misaier.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/misaier.csv) | `misaier` | 5 | 迷赛尔民用工坊 / Civilian Works Cooperative [CWC]；幻配材料集团 / Assembly Materials Group [AMG]；幻理系统集团 / Mirage Logic Group [MLG]；幻合生医集团 / Mirage Biomedical [ACZ]；迷赛尔新业系统 / Misaier Ventures [ADA] |
-| [MPS.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/MPS.csv) | `MPS` | 5 | 航光消费合作社 / Waylight Consumer Cooperative [WLC]；蓝金工业服务集团 / Bluegold Industrial Services [BIS]；航途工业系统 / Wayline Industrial Systems [ACW]；航线医疗合作社 / Routeline Medical [ACX]；航途新业集团 / Wayline Ventures [ACY] |
-| [ORK.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/ORK.csv) | `ORK` | 5 | 岩灶民生合作社 / Rockhearth Provisions [ADB]；岩垒工业联合体 / Rokworks Union [RKW]；岩脊工业集团 / Rokridge Industries [RKI]；岩脉医疗队 / Rockline Medical [ADC]；布塔赫新业联合体 / Bultach Ventures [ADD] |
-| [Polaris_Prime.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Polaris_Prime.csv) | `Polaris_Prime` | 5 | 静线民生集团 / Hushline Provisions Group [HLP]；极星材料集团 / Guiding Star Materials Group [GSM]；寒矢系统集团 / Cryovector Systems [CVS]；寒区生医中心 / Coldfield Biomedical [ADE]；北极新业系统 / Polaris Ventures [ADF] |
-| [Red_stripe.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Red_stripe.csv) | `Red_stripe` | 5 | 真知消费集团 / Verity Consumer Group [VER]；誓约能源集团 / Vow Energy Group [VEG]；圣约工业集团 / Testament Industrial Group [TIG]；红条圣约军医 / Testament Medical Systems [RSM]；红条信条新业 / Creed Ventures Group [RSF] |
-| [SCY.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/SCY.csv) | `SCY` | 5 | 根庭民生合作社 / Rootcourt Provisions [ADG]；根线材料集团 / Rootline Materials Group [RLM]；根界轨道工坊 / Worldroot Orbital Works [WRC]；根界生医系统 / Worldroot Biomedical [ADH]；根界新业研究 / Worldroot Ventures [ADI] |
-| [SGB.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/SGB.csv) | `SGB` | 5 | 戍链供应合作社 / Chainward Supply Cooperative [ADJ]；链轨工业集团 / Chainrail Works [CRW]；链卫安保集团 / Chainward Security Group [CWG]；链医勤务系统 / Chainmed Service Systems [ADK]；链戍新业集团 / Shackles Ventures [ADL] |
-| [shadow_ships.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/shadow_ships.csv) | `shadow_ships` | 5 | 影市消费合作社 / Mirage Market Cooperative [MMC]；暗井材料集团 / Darkwell Materials Group [DMG]；影锻集团 / Umbra Forge Group [UMB]；帷护系统集团 / Veilcare Systems [VCS]；影锻新业系统 / Umbra Ventures [ADM] |
-| [Silence_K1eer4y.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Silence_K1eer4y.csv) | `Silence_K1eer4y` | 5 | 诺维斯民生集团 / Novus Provision Group [NPG]；钯金材料集团 / Palladium Materials Group [PMG]；维拉工业集团 / Veyra Industrial Group [VEI]；以太系统集团 / Aetheric Systems Group [ASG]；人类帝国诺维斯 / Novus Ventures Group [AAN] |
-| [Sylphon_RnD.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Sylphon_RnD.csv) | `Sylphon_RnD` | 5 | 风铃消费集团 / Windbell Consumer Group [WCG]；流风材料集团 / Sylph Materials Group [SGM]；风轨工业集团 / Sylph Rail Industries [SYR]；风栖生医系统 / Sylph Biomedical [ADN]；希尔芬新业研究 / Sylphon Ventures [ADO] |
-| [XhanEmpire.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/XhanEmpire.csv) | `XhanEmpire` | 10 | 丰收盟约信托 / Harvest Accord Trust [HAT]；协和材料集团 / Concord Materials Group [CNM]；协和防务系统 / Concordia Defense Systems [CDY]；帕梅德高端医疗 / Pamed Elite Medical [ADX]；共同体新业信托 / Pamed Ventures Trust [ADY]；教义民生集团 / Doctrine Provisions Group [DPV]；锡罕动力集团 / Xhan Power Group [XPG]；主权锻造集团 / Sovereign Forge Group [SFG]；国教医疗系统 / Xhan State Medical [ADZ]；主权新业集团 / Xhan Ventures [AEA] |
+| CSV 文件 | Mod 中文名 | `SourceModId` | 势力中文名（FactionId） | 数量 | 已适配公司名称（中文 / EnglishName [Ticker]） |
+|---|---|---|---|---:|---|
+| [ArcLightBureau.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/ArcLightBureau.csv) | 弧光设计局 | `ArcLightBureau` | 弧光设计局（TDB，5） | 5 | 弧庭民生合作社 / Arcourt Provisions [ADP]<br>弧光系统集团 / Arc Light Systems [ALS]<br>弧束工业集团 / Arcbeam Industries [ABI]<br>弧光生医系统 / Arclight Biomedical [ADQ]<br>弧光新业设计 / Arc Light Ventures [ADR] |
+| [Avali_Mod_Core.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Avali_Mod_Core.csv) | AEF-阿瓦隆远征队 | `Avali_Mod_Core` | Avali 探索舰队（avali_explorer，5） | 5 | 羽巢民生合作社 / Feathernest Provisions Cooperative [FNC]<br>绒潮资源合作社 / Downstream Resources Cooperative [WCL]<br>天翼系统集团 / Aetherwing Systems Group [AWS]<br>暖羽研究合作社 / Warmplume Research Cooperative [AAU]<br>远巢探索工业 / Farnest Explorations [AAV] |
+| [blackrock_driveyards.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/blackrock_driveyards.csv) | 黑石船坞 | `blackrock_driveyards` | 黑石（blackrock_driveyards，5） | 5 | 苔庭民生集团 / Mossgard Provisions Group [MLC]<br>玄岩材料集团 / Quarryline Materials Group [QLM]<br>黑曜锻造集团 / Obsidian Forge Group [OFG]<br>玄石医疗系统 / Sable Medical Systems [SMS]<br>曜隙新业系统 / Obsidian Gap Ventures [AAW] |
+| [BlueSeaFisher.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/BlueSeaFisher.csv) | 蓝海渔业 | `BlueSeaFisher` | 蓝海渔业（BlueSeaFisher，5） | 5 | 蓝流渔业合作社 / Blue Current Fisheries [BCF]<br>潮脉资源集团 / Tideline Resources Group [TEG]<br>礁铸重工集团 / Reefcast Heavy Industries [HHI]<br>深蓝生物系统 / Deepblue Biosystems [AAX]<br>海图新业公司 / Seachart Ventures [AAY] |
+| [Dia_TheBlueGlacier.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Dia_TheBlueGlacier.csv) | 蓝冰河势力扩展 | `Dia_TheBlueGlacier` | 蓝冰河联合体（TheBlueGlacier，5） | 5 | 霜线民生集团 / Frostline Provisions [PGI]<br>霜库集团 / Rimevault Group [RVG]<br>蓝冰重工系统 / Blue Glacier Heavy Systems [ADS]<br>霜芯生医集团 / Frostcore Biomedical [ADT]<br>蓝冰新业联合体 / Blue Glacier Ventures [ADU] |
+| [diableavionics.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/diableavionics.csv) | 恶魔航电 | `diableavionics` | 恶魔航电（diableavionics，5） | 5 | 烬穗民生集团 / Emberspire Provisions Group [EFI]<br>绯脉资源集团 / Crimsonvein Resources [SSG]<br>赤翼航电集团 / Crimson Wing Avionics [CWA]<br>赤羽生医系统 / Crimsonplume Biomedical [ABB]<br>赤翼新业系统 / Crimsonwing Ventures [ABC] |
+| [EmergentThreats_IX_Revival.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/EmergentThreats_IX_Revival.csv) | 威胁渐显：第九战斗群复兴 | `EmergentThreats_IX_Revival` | 第九战斗群（ix_battlegroup，5）<br>三一世界（ix_trinity，5） | 10 | **第九战斗群（5）**<br>孤波民生联合体 / Soliton Provisions Consortium [SPC]<br>深锚资源系统 / Deepanchor Resources [NAI]<br>视差防务集团 / Parallax Defense Group [PXD]<br>低温战医系统 / Cryofield Medical Systems [ABR]<br>战群新业系统 / Battlegroup Ventures [ABS]<br><br>**三一世界（5）**<br>盟约民生集团 / Pact Provisions Group [PPG]<br>三序系统集团 / Triune Systems [TRS]<br>三序轨道工坊 / Trinity Orbital Works [TOW]<br>三愿生医系统 / Trivow Biomedical [ABT]<br>三序新业联合体 / Triune Ventures [ABU] |
+| [Eridani_Combine.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Eridani_Combine.csv) | 天苑四-行星联合实业 | `Eridani_Combine` | 天苑四-行星联合实业（EridaniCombine，5） | 5 | 新曙民生集团 / Newdawn Provisions Group [NDP]<br>岩脉联合材料 / Vein Combine Materials [HCG]<br>穹轨工业联合体 / Orbitweave Industries [ABD]<br>新原生物合作社 / Newfield Bioscience [ABE]<br>联合新业公司 / Combine Ventures [ABF] |
+| [FarsightDrive.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/FarsightDrive.csv) | 远视驱动 | `FarsightDrive` | 远视驱动（Farsight_Drive，5） | 5 | 视界生活系统 / Horizon Living Systems [ABG]<br>深矢量资源集团 / Deepvector Resources [DVI]<br>远视系统集团 / Farsight Systems Group [FSY]<br>盲区生医集团 / Blindspot Biomedical [LVG]<br>远视新业系统 / Farsight Ventures [ABH] |
+| [fob.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/fob.csv) | 博尔肯基金会 | `fob` | 博尔肯基金会（fob，5） | 5 | 丰藏民生信托 / Hoardwell Provisions Trust [QFI]<br>寂海采掘信托 / Stillsea Extraction Trust [ABJ]<br>深档基金会 / Deep Archive Foundation [DAF]<br>静库研究信托 / Quietvault Research Trust [ABK]<br>深档新业信托 / Deep Archive Ventures [ABL] |
+| [FSF_MilitaryCorporation.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/FSF_MilitaryCorporation.csv) | FSF军事公司 | `FSF_MilitaryCorporation` | FSF军事公司（aEP_FSF，5） | 5 | 安序民生集团 / Orderline Provisions Group [PWG]<br>固材资源集团 / Frontier Materials Group [FTM]<br>战线安全集团 / Frontline Security Group [FSG]<br>实战医疗系统 / Fieldwise Medical Systems [AAS]<br>快线新业集团 / Fastline Ventures [AAT] |
+| [Goat_Aviation_Bureau.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Goat_Aviation_Bureau.csv) | 羊头航务局 | `Goat_Aviation_Bureau` | 羊头航务局（Goat_Aviation_Bureau，5） | 5 | 航角生活合作社 / Hornline Living Cooperative [ABM]<br>锚脊资源集团 / Anchorridge Resources [ABN]<br>冠坞工业集团 / Crownyard Industries [CYI]<br>高港医疗集团 / Highport Medical Group [HPM]<br>航务新业集团 / Bureau Ventures [ABO] |
+| [HaloDynamicsShipIndustry.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HaloDynamicsShipIndustry.csv) | 光环动力舰船工业 | `HaloDynamicsShipIndustry` | 光环动力舰船工业（HSI，5） | 5 | 暗幕消费集团 / Vanta Consumer Group [VCG]<br>蜃景系统集团 / Mirage Systems Group [MSG]<br>光环动力工业集团 / Halo Dynamics Industrial Group [HDI]<br>光环暗幕生医 / Vanta Biomedical Systems [AAQ]<br>光环蜃景新业 / Mirage Ventures Group [AAR] |
+| [Hdbyunm.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Hdbyunm.csv) | 威胁侵染 | `Hdbyunm` | 侵染威胁（threat_qr，5） | 5 | 围控生资合作社 / Containment Provisions Cooperative [NCP]<br>纳米熔炉联合体 / Nanoforge Collective [NFC]<br>红线围控系统 / Redline Containment Systems [RDL]<br>隔离生医系统 / Quarantine Biomedical [ADV]<br>侵染新业围控 / Threat Containment Ventures [ADW] |
+| [HMI_brighton.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI_brighton.csv) | 布莱顿联邦 | `HMI_brighton` | 布莱顿（brighton，5） | 5 | 归途商贸合作社 / Refuge Exchange Cooperative [REC]<br>灯塔工业集团 / Beacon Industrial Group [BIG]<br>安港防务系统 / Haven Gate Defense Systems [HGD]<br>庇护医疗合作社 / Haven Medical Cooperative [AAZ]<br>新岸开发公司 / Newshore Development [ABA] |
+| [HMI.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI.csv) | 风险矿业公司 | `HMI` | 风险矿业（HMI，5） | 5 | 拓荒丰收信托 / Frontier Harvest Trust [FHT]<br>鸦行材料集团 / Ravenstride Materials Group [RVN]<br>拓险重工集团 / Prospector Heavy Industries [PHI]<br>红脉医疗系统 / Redvein Medical Systems [ABP]<br>风险新业集团 / Hazard Ventures [ABQ] |
+| [Jadeite_design.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Jadeite_design.csv) | 翡翠工程局 | `Jadeite_design` | 翡翠工程局（Jadeite_design，5） | 5 | 石庭民生合作社 / Stonecourt Provisions [ABV]<br>硅庭材料集团 / Silicate Materials Group [SMG]<br>翡翠精密集团 / Jadeite Precision Group [JPG]<br>晶格生医系统 / Lattice Biomedical [ABW]<br>翡翠新业设计 / Jadeite Ventures [ABX] |
+| [JKF.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/JKF.csv) | 极客联盟（J GEEK Federation） | `JKF` | 极客联盟（jkf，5）<br>极之道（jkf_PJ，5） | 10 | **极客联盟（5）**<br>极客民生合作社 / Federation Provisions Cooperative [FPC]<br>晶源矿业集团 / Crystal Origin Mining Group [COM]<br>极客锻造集团 / Geek Forge Group [GFG]<br>能晶生医合作社 / Crystalcare Cooperative [ABY]<br>极客新业系统 / Geek Ventures [ABZ]<br><br>**极之道（5）**<br>逆潮水产合作社 / Ripcurrent Aquaculture Cooperative [RAC]<br>终序动力集团 / Final Order Dynamics [FOD]<br>阶序材料集团 / Orderbound Materials [OBM]<br>逆序生医系统 / Counterorder Biomedical [ACA]<br>终序新业系统 / Final Order Ventures [ACB] |
+| [kk.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/kk.csv) | 天工联合船舶设计局 | `kk` | 天工联合船舶设计局（CFU，5） | 5 | 流光工坊集团 / Lumen Atelier Group [LAG]<br>晶格材料集团 / Lattice Materials Group [LMG]<br>天工集团 / Celestial Forge Group [CFG]<br>天工螺旋生医 / Helix Biomedical Systems [AAO]<br>天工棱镜新业 / Prism Ventures Consortium [AAP] |
+| [knights_of_ludd.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/knights_of_ludd.csv) | 卢德骑士团 | `knights_of_ludd` | 卢德骑士团（knights_of_selkie，5） | 5 | 誓穗农粮信托 / Oathgrain Trust [OGT]<br>圣誓采掘信托 / Oathstone Extraction Trust [ACC]<br>誓盾防务集团 / Oathshield Defense Group [OSD]<br>慈誓医疗使命 / Merciful Oath Medical Mission [ACD]<br>骑士团新业信托 / Order Ventures Trust [ACE] |
+| [LLI.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/LLI.csv) | 楼兰军工综合体 | `LLI` | 楼兰军工综合体（LLI，5） | 5 | 楼兰民生供应集团 / Loulan Civil Supply Group [LCS]<br>楼兰材料集团 / Loulan Materials Group [LMA]<br>铁誓防务集团 / Ironvow Defense Group [IVD]<br>楼兰保全医疗 / Loulan Safeguard Medical [ACF]<br>楼兰新业公司 / Loulan Ventures [ACG] |
+| [looted_sector_cn.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/looted_sector_cn.csv) | 绿皮星域 中文版 | `looted_sector_cn` | 血斧（ls_ba，5）<br>恶月（ls_bm，5）<br>死颅（ls_ds，5）<br>邪日（ls_es，5）<br>高夫（ls_go，5） | 25 | **血斧（5）**<br>赤爪生活合作社 / Redclaw Living Cooperative [RCI]<br>赤牙采掘联合体 / Redfang Extraction Union [ACH]<br>血斧承包集团 / Bloodaxe Contracting Group [BAC]<br>血契医疗公社 / Bloodpact Medical Commune [ACI]<br>血斧新业商社 / Bloodaxe Ventures [ACJ]<br><br>**恶月（5）**<br>夜掠商社 / Nightreave Trading House [NRS]<br>月铸工坊 / Moonmint Works [MMW]<br>银牙工业集团 / Silverfang Industries [ACK]<br>月市医疗商社 / Moonmarket Medical [ACL]<br>恶月新业商社 / Bad Moon Ventures [ACM]<br><br>**死颅（5）**<br>蓝运打捞集团 / Blueluck Salvage [BLS]<br>颅颚锻造集团 / Skullmaw Forge [SKF]<br>拾荒回收集团 / Scrapwake Recovery Group [SWE]<br>蓝骨医疗作坊 / Bluebone Medical Works [ACN]<br>死颅新业打捞 / Deathskull Ventures [ACO]<br><br>**邪日（5）**<br>红轮生活工坊 / Redwheel Living Works [RSW]<br>灰牙材料集团 / Ashfang Materials Group [AFM]<br>轰轮工业集团 / Blastwheel Industries [ACP]<br>疾驰医疗队 / Rapidcare Medical [ACQ]<br>邪日新业竞速 / Evil Sun Ventures [ACR]<br><br>**高夫（5）**<br>战日民生集团 / Warsun Provisions Group [WSP]<br>颚线材料集团 / Jawline Materials Group [JLM]<br>铁颚工业联合体 / Ironjaw Industrial Union [IJU]<br>战骨医疗系统 / Warbone Medical [ACS]<br>高夫新业工业 / Goff Ventures [ACT] |
+| [Mayasuran Navy.csv](<../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Mayasuran Navy.csv>) | 玛雅苏兰海军 | `Mayasuran Navy` | 玛雅苏兰（mayasura，5） | 5 | 玛雅苏兰国民供应 / Mayasuran National Supply [MNC]<br>玛雅苏兰资源开发 / Mayasuran Resource Development [MNR]<br>玛雅苏兰海军船坞 / Mayasuran Naval Yard [MNI]<br>玛雅苏兰海军医院 / Mayasuran Naval Hospital [MNM]<br>玛雅苏兰远洋开拓 / Mayasuran Oceanic Frontier [MNF] |
+| [mik.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/mik.csv) | 秘甘智库 | `mik` | 秘甘智库（mik，5） | 5 | 橘园民生合作社 / Orangegrove Provisions Cooperative [OGP]<br>秘甘材料集团 / Mikan Materials Group [MKM]<br>智园工业集团 / Mikan Industrial Group [CGT]<br>知源生医集团 / Cognition Biomedical [ACU]<br>秘甘新业研究 / Mikan Ventures [ACV] |
+| [misaier.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/misaier.csv) | 迷赛尔科技 | `misaier` | 迷赛尔科技（misaier，5） | 5 | 迷赛尔民用工坊 / Civilian Works Cooperative [CWC]<br>幻配材料集团 / Assembly Materials Group [AMG]<br>幻理系统集团 / Mirage Logic Group [MLG]<br>幻合生医集团 / Mirage Biomedical [ACZ]<br>迷赛尔新业系统 / Misaier Ventures [ADA] |
+| [MPS.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/MPS.csv) | 天船三星海物流 | `MPS` | 天船三星海物流（MirfakParcelService，5） | 5 | 航光消费合作社 / Waylight Consumer Cooperative [WLC]<br>蓝金工业服务集团 / Bluegold Industrial Services [BIS]<br>航途工业系统 / Wayline Industrial Systems [ACW]<br>航线医疗合作社 / Routeline Medical [ACX]<br>航途新业集团 / Wayline Ventures [ACY] |
+| [ORK.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/ORK.csv) | 布塔赫联盟 | `ORK` | 布塔赫联盟（orks，5） | 5 | 岩灶民生合作社 / Rockhearth Provisions [ADB]<br>岩垒工业联合体 / Rokworks Union [RKW]<br>岩脊工业集团 / Rokridge Industries [RKI]<br>岩脉医疗队 / Rockline Medical [ADC]<br>布塔赫新业联合体 / Bultach Ventures [ADD] |
+| [Polaris_Prime.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Polaris_Prime.csv) | 北极星之首（Polaris Prime） | `Polaris_Prime` | 北极星（plsp，5） | 5 | 静线民生集团 / Hushline Provisions Group [HLP]<br>极星材料集团 / Guiding Star Materials Group [GSM]<br>寒矢系统集团 / Cryovector Systems [CVS]<br>寒区生医中心 / Coldfield Biomedical [ADE]<br>北极新业系统 / Polaris Ventures [ADF] |
+| [Red_stripe.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Red_stripe.csv) | 红条骑士团 | `Red_stripe` | 红条骑士团（red_stripe，5） | 5 | 真知消费集团 / Verity Consumer Group [VER]<br>誓约能源集团 / Vow Energy Group [VEG]<br>圣约工业集团 / Testament Industrial Group [TIG]<br>红条圣约军医 / Testament Medical Systems [RSM]<br>红条信条新业 / Creed Ventures Group [RSF] |
+| [SCY.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/SCY.csv) | 世界之树科研殖民地 | `SCY` | 世界之树科研殖民地（SCY，5） | 5 | 根庭民生合作社 / Rootcourt Provisions [ADG]<br>根线材料集团 / Rootline Materials Group [RLM]<br>根界轨道工坊 / Worldroot Orbital Works [WRC]<br>根界生医系统 / Worldroot Biomedical [ADH]<br>根界新业研究 / Worldroot Ventures [ADI] |
+| [SGB.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/SGB.csv) | 链戍集团军 | `SGB` | 链戍集团军（SGB，5） | 5 | 戍链供应合作社 / Chainward Supply Cooperative [ADJ]<br>链轨工业集团 / Chainrail Works [CRW]<br>链卫安保集团 / Chainward Security Group [CWG]<br>链医勤务系统 / Chainmed Service Systems [ADK]<br>链戍新业集团 / Shackles Ventures [ADL] |
+| [shadow_ships.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/shadow_ships.csv) | 暗影重建局（WISP版） | `shadow_ships` | 暗影船坞（shadow_industry，5） | 5 | 影市消费合作社 / Mirage Market Cooperative [MMC]<br>暗井材料集团 / Darkwell Materials Group [DMG]<br>影锻集团 / Umbra Forge Group [UMB]<br>帷护系统集团 / Veilcare Systems [VCS]<br>影锻新业系统 / Umbra Ventures [ADM] |
+| [Silence_K1eer4y.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Silence_K1eer4y.csv) | 人类联合帝国 | `Silence_K1eer4y` | 人类联合帝国（Imperium_of_Man，5） | 5 | 诺维斯民生集团 / Novus Provision Group [NPG]<br>钯金材料集团 / Palladium Materials Group [PMG]<br>维拉工业集团 / Veyra Industrial Group [VEI]<br>以太系统集团 / Aetheric Systems Group [ASG]<br>人类帝国诺维斯 / Novus Ventures Group [AAN] |
+| [Sylphon_RnD.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Sylphon_RnD.csv) | 希尔芬研究所 | `Sylphon_RnD` | 希尔芬研究所（sylphon，5） | 5 | 风铃消费集团 / Windbell Consumer Group [WCG]<br>流风材料集团 / Sylph Materials Group [SGM]<br>风轨工业集团 / Sylph Rail Industries [SYR]<br>风栖生医系统 / Sylph Biomedical [ADN]<br>希尔芬新业研究 / Sylphon Ventures [ADO] |
+| [XhanEmpire.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/XhanEmpire.csv) | 锡罕帝国 | `XhanEmpire` | 帕梅德共同体（unitedpamed，5）<br>锡罕帝国（xhanempire，5） | 10 | **帕梅德共同体（5）**<br>丰收盟约信托 / Harvest Accord Trust [HAT]<br>协和材料集团 / Concord Materials Group [CNM]<br>协和防务系统 / Concordia Defense Systems [CDY]<br>帕梅德高端医疗 / Pamed Elite Medical [ADX]<br>共同体新业信托 / Pamed Ventures Trust [ADY]<br><br>**锡罕帝国（5）**<br>教义民生集团 / Doctrine Provisions Group [DPV]<br>锡罕动力集团 / Xhan Power Group [XPG]<br>主权锻造集团 / Sovereign Forge Group [SFG]<br>国教医疗系统 / Xhan State Medical [ADZ]<br>主权新业集团 / Xhan Ventures [AEA] |
 
 ## 4. 修改或新增名称适配
 
