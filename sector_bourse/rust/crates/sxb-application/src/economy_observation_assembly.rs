@@ -9,14 +9,16 @@ use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
-    CompanyObservationBatchV1, IndustryDisruptionFacilityEvidenceV1,
+    CompanyObservationBatchV1, CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1,
 };
 
 use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
 use crate::economy_company_observation_factory::{
-    create_economy_company_observation_batch, create_fallback_company_observation_batch,
-    EconomyCompanyObservationProjectionFactV1, EconomyCompanyObservationSourceFactV1,
-    EconomyCompanyObservationSourceKindV1, FallbackCompanyObservationIdentityFactV1,
+    create_economy_company_observation_batch,
+    create_economy_company_observation_batch_with_evidence,
+    create_fallback_company_observation_batch, EconomyCompanyObservationProjectionFactV1,
+    EconomyCompanyObservationSourceFactV1, EconomyCompanyObservationSourceKindV1,
+    FallbackCompanyObservationIdentityFactV1,
 };
 use crate::economy_company_projection::{
     project_economy_company_batch, EconomyCompanyProjectionAggregationKeyFactV1,
@@ -921,18 +923,36 @@ fn assemble_classified_company_day_observation(
     )
     .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
     let projection_facts = observation_projection_facts(&projection_batch);
-    let batch = create_economy_company_observation_batch(
+    let observation_complete = observation_is_complete(completeness);
+    let scan_status = if observation_complete {
+        CompanyScanStatus::Complete
+    } else {
+        CompanyScanStatus::Partial
+    };
+    // 删除证据必须来自完整原始市场集合：公司投影会排除目录外势力、非运营或升级中的市场，
+    // 这些市场仍然存在，不能因为本公司暂时没有观察就误判为全网消失。
+    let live_market_ids: BTreeSet<&str> = classification
+        .results
+        .iter()
+        .map(|result| result.observation.market_id.as_str())
+        .collect();
+    let deletion_evidence_market_ids: Vec<String> = expected_market_ids
+        .iter()
+        .filter(|market_id| !live_market_ids.contains(market_id.as_str()))
+        .cloned()
+        .collect();
+    let batch = create_economy_company_observation_batch_with_evidence(
         &projection_facts,
         &projection_batch.projection_batch_hash,
         game_day,
         DAILY_OBSERVATION_CAPTURE_SEQUENCE,
         baseline_ready,
-        &expected_market_ids,
+        scan_status,
+        deletion_evidence_market_ids,
     )
     .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?;
     let lifecycle_policy = bootstrap_npc_equity_lifecycle_policy_v1()
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
-    let observation_complete = observation_is_complete(completeness);
     let ledger_allows_observation =
         shutdown_ledger_last_game_day.is_none_or(|last_day| game_day >= last_day);
     let shutdown_evidence = if observation_complete && ledger_allows_observation {
@@ -1869,7 +1889,7 @@ mod tests {
     use sxb_corporate::{
         CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyDayDomainV1,
         CompanyDayMutationStatusV1, CompanyMarketObservationV1, CompanyMarketOwnership,
-        CompanyObservationBatchV1, ShutdownBaselineObservationV1,
+        CompanyObservationBatchV1, CompanyScanStatus, ShutdownBaselineObservationV1,
     };
     use sxb_market::MarketClockTargetV1;
 
@@ -2474,6 +2494,63 @@ mod tests {
             CompanyMarketOwnership::Npc,
             assembly.batch.observations()[0].ownership()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn catalog_excluded_live_market_does_not_become_deletion_evidence(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut captured = market("market-b");
+        captured.faction_id = "red_stripe_vower".to_owned();
+        captured.industry_income_minor_units = Some(100);
+        let states = vec![EconomyCompanyCoverageFactV1 {
+            aggregation_kind: CompanyAggregationKindV1::CatalogPortableCompany,
+            independent_market_id: None,
+            covered_market_ids: vec!["market-b".to_owned()],
+            missing_market_ids: Vec::new(),
+        }];
+
+        let assembly = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&captured),
+            &states,
+            &[catalog_entry()],
+            &default_policy(),
+            12,
+            None,
+        )?;
+
+        assert_eq!(CompanyScanStatus::Complete, assembly.batch.scan_status());
+        assert!(assembly.batch.observations().is_empty());
+        assert!(assembly.batch.deletion_evidence_market_ids().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn incomplete_daily_observation_is_marked_partial() -> Result<(), Box<dyn std::error::Error>> {
+        let mut observed = market("market-a");
+        observed.industry_income_minor_units = Some(100);
+        let states = vec![EconomyCompanyCoverageFactV1 {
+            aggregation_kind: CompanyAggregationKindV1::FactionSectorConsortium,
+            independent_market_id: None,
+            covered_market_ids: vec!["market-a".to_owned()],
+            missing_market_ids: Vec::new(),
+        }];
+        let mut incomplete = complete_observation(1);
+        incomplete.failed_market_count = 1;
+
+        let assembly = assemble_economy_company_day_observation(
+            incomplete,
+            &[observed],
+            &states,
+            &[catalog_entry()],
+            &default_policy(),
+            12,
+            None,
+        )?;
+
+        assert_eq!(CompanyScanStatus::Partial, assembly.batch.scan_status());
+        assert!(assembly.batch.deletion_evidence_market_ids().is_empty());
         Ok(())
     }
 

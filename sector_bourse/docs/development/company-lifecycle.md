@@ -35,6 +35,8 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 - 经营：`economic_flow_proxy`、`asset_proxy`、`readable`、`active_economy`。
 - 来源：经营来源、其分类哈希、玩家所有权与功能性/停产状态。
 
+完整扫描的删除证据来自原始可见市场集合，而不是公司投影后的观察集合。历史覆盖市场若不再属于本公司但仍全局存在（被其它势力/公司接手，或暂时不满足投影资格），会从本公司覆盖中移除；只有带删除证据的市场才进入缺失候选，并在连续完整缺失达到墓碑窗口后从覆盖中剔除，剩余市场再重新聚合。不完整采集以部分扫描批次记录，不推进任何公司生命周期状态。
+
 ### 玩家公司路径
 
 1. `project_economy_company_observations` 对玩家市场保留 `ownerFactionId = Some(faction_id)`，只把 `ownership` 标为 `Player`；不再清空归属势力。
@@ -101,7 +103,7 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 
 1. 第 N 日第一次完整观察：公司状态建立，`validObservationWindows=1`、`HistoryMaturity=PartialHistory`，被 `HistoryNotMature` 阻断，`listed=false`。
 2. 第 N+1 日第二次完整观察：`validObservationWindows=2`、`HistoryMaturity=Mature`，阻断项清空后自动 `CompanyListed`，`listed=true`。
-3. 产业/市场消失：批次 `deletion_evidence_market_ids` 包含该市场，连续完整缺失到策略阈值后转为 `TombstoneConfirmed` + `DelistPending`；开日冻结该标的，终止流程结算完成后转为 `Settled`。
+3. 产业/市场消失：批次 `deletion_evidence_market_ids` 包含该市场，连续完整缺失到策略阈值后转为 `TombstoneConfirmed` + `DelistPending`；组合公司若仅丢失一个市场，则只从覆盖中剔除该市场并按剩余覆盖率重算状态；只有整家公司退市后才冻结标的并按终止流程结算为 `Settled`。
 4. 市场重新出现：连续两个完整健康观察后以 `generation + 1` 重新上市，复用原标的 ID 并解除交易冻结。
 5. 读档或重放：状态、事件、批次 idempotency key 与策略哈希参与校验，不会重复上市/退市事件或重复结算。
 

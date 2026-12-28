@@ -1231,7 +1231,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       }
       switch (state.instrumentLifecycle()) {
         case ACTIVE:
-          return CompanyRailContentV1.ToneV1.SUCCESS;
+          // 与状态文本保持一致：仅真正挂牌的活跃公司使用成功色，观察期/缺失阻断使用静默色。
+          return state.listed()
+              ? CompanyRailContentV1.ToneV1.SUCCESS
+              : CompanyRailContentV1.ToneV1.MUTED;
         case SUSPENDED:
           return CompanyRailContentV1.ToneV1.WARNING;
         case DELIST_PENDING:

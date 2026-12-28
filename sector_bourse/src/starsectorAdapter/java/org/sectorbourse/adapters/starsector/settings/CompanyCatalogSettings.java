@@ -233,6 +233,7 @@ public final class CompanyCatalogSettings {
     }
     String canonicalSourceModId = null;
     List<CompanyCatalogEntryV1> entries = new ArrayList<CompanyCatalogEntryV1>(rows.length());
+    // 同一 Mod 分片可登记多个势力（包括其动态分裂势力），但每行 SourceModId 必须一致且等于分片归属 Mod。
     for (int index = 0; index < rows.length(); index++) {
       JSONObject row = rows.getJSONObject(index);
       if (row == null || row.length() != 10) {

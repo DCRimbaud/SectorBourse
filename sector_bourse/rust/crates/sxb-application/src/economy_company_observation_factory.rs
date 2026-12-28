@@ -189,10 +189,7 @@ pub fn create_economy_company_observation_batch(
     if game_day < 0 || capture_sequence < 0 {
         return Err(EconomyCompanyObservationErrorV1::InvalidInput);
     }
-    let mut observations = Vec::new();
-    for projection in projections {
-        observations.extend(project_economy_company_observations(projection)?);
-    }
+    let observations = project_company_observations(projections)?;
     let current_market_ids: BTreeSet<&str> = observations
         .iter()
         .map(CompanyMarketObservationV1::market_id)
@@ -202,6 +199,68 @@ pub fn create_economy_company_observation_batch(
         .filter(|market_id| !current_market_ids.contains(market_id.as_str()))
         .cloned()
         .collect();
+    build_company_observation_batch(
+        observations,
+        projection_batch_hash,
+        game_day,
+        capture_sequence,
+        baseline_ready,
+        CompanyScanStatus::Complete,
+        deletion_evidence_market_ids,
+    )
+}
+
+/// 使用调用方给出的全局市场消失证据构建批次，并保留扫描完整度。
+///
+/// 投影观察只包含目录内合格公司的来源，不能用来判断某个市场是否已经从星区消失；
+/// 调用方必须根据完整原始市场集合计算删除证据。非完整扫描必须以 `Partial` 写入批次，
+/// 由生命周期引擎记录但不应用任何状态变化。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn create_economy_company_observation_batch_with_evidence(
+    projections: &[EconomyCompanyObservationProjectionFactV1],
+    projection_batch_hash: &str,
+    game_day: i64,
+    capture_sequence: i64,
+    baseline_ready: bool,
+    scan_status: CompanyScanStatus,
+    deletion_evidence_market_ids: Vec<String>,
+) -> Result<CompanyObservationBatchV1, EconomyCompanyObservationErrorV1> {
+    require_sha256(projection_batch_hash)?;
+    if game_day < 0 || capture_sequence < 0 {
+        return Err(EconomyCompanyObservationErrorV1::InvalidInput);
+    }
+    let observations = project_company_observations(projections)?;
+    build_company_observation_batch(
+        observations,
+        projection_batch_hash,
+        game_day,
+        capture_sequence,
+        baseline_ready,
+        scan_status,
+        deletion_evidence_market_ids,
+    )
+}
+
+fn project_company_observations(
+    projections: &[EconomyCompanyObservationProjectionFactV1],
+) -> Result<Vec<CompanyMarketObservationV1>, EconomyCompanyObservationErrorV1> {
+    let mut observations = Vec::new();
+    for projection in projections {
+        observations.extend(project_economy_company_observations(projection)?);
+    }
+    Ok(observations)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_company_observation_batch(
+    observations: Vec<CompanyMarketObservationV1>,
+    projection_batch_hash: &str,
+    game_day: i64,
+    capture_sequence: i64,
+    baseline_ready: bool,
+    scan_status: CompanyScanStatus,
+    deletion_evidence_market_ids: Vec<String>,
+) -> Result<CompanyObservationBatchV1, EconomyCompanyObservationErrorV1> {
     let short_hash = &projection_batch_hash[..DISPLAY_HASH_LENGTH];
     CompanyObservationBatchV1::new(
         format!("company-scan-{game_day}-{short_hash}"),
@@ -209,7 +268,7 @@ pub fn create_economy_company_observation_batch(
         u64::try_from(capture_sequence)
             .map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?,
         u64::try_from(game_day).map_err(|_| EconomyCompanyObservationErrorV1::InvalidInput)?,
-        CompanyScanStatus::Complete,
+        scan_status,
         true,
         baseline_ready,
         ENVIRONMENT_GENERATION,
