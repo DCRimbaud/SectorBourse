@@ -12,6 +12,13 @@
   <img alt="Language 中文 / English" src="https://img.shields.io/badge/language-简体中文%20%2F%20English-0f766e?style=flat-square">
 </p>
 
+> [!WARNING]
+> ## 测试阶段 / TESTING PHASE
+>
+> 本项目当前处于测试阶段，功能与兼容性仍可能发生变化。
+>
+> This project is currently in the testing phase; features and compatibility may still change.
+
 ---
 
 Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，生成可交易的公司股票，并提供行情、公司研究、订单、持仓、保证金、做空和风险系统。
