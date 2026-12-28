@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.720da5b5b6211a57d8ad9e094cd5a430272e93c9fe91d658d7f923bdbff6ab0f","company.apex_design.workercraft_living","apex_design","apex_design","civil","工盟生活合作社","Workercraft Living Cooperative","WKC","MANUAL","PUBLIC"
+"company.v1.0d4d6af8ef85e9078893d5c7eaf914f7f4bf803e51a81ec0ef0d2ca457a1316c","company.apex_design.forgeridge_materials","apex_design","apex_design","resources","锻脊材料社","Forgeridge Materials Cooperative","FMS","MANUAL","PUBLIC"
+"company.v1.343e77403e41c966d5cbfe7fba1609194ef81e47ccb7acb132bbfa9ef4359192","company.apex_design.summit_shipwrights","apex_design","apex_design","industry","群峰船工联合社","Summit Shipwrights Union","SSU","MANUAL","PUBLIC"
+"company.v1.dc55272b32cb44a10057b936377e6b643f96acc1e0db64d276d3c4e6b20770f8","company.apex_design.workshop_medical","apex_design","apex_design","medical_research","工坊战医协作组","Workshop Medical Collective","WMC","CURATED_DEFAULT","DORMANT"
+"company.v1.e45548f3a81b10939e8126b56669f4d7871137ad2249aa1ec2bc48b2e23fee85","company.apex_design.commonpeak_ventures","apex_design","apex_design","frontier","共峰新业联合体","Commonpeak Ventures","CPV","CURATED_DEFAULT","DORMANT"

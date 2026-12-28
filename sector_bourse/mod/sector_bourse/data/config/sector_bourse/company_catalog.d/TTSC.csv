@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.05ce3fe7eff362849e502ad3d92f3ec93936c7e3848ce6188ac6b58fc506bad1","company.ttsc.cipherline_provisions","TTSC","TTSC","civil","密线民生合作社","Cipherline Provisions Cooperative","CLP","MANUAL","PUBLIC"
+"company.v1.33bc35653079e444324a920d46a6ac5dcc0115032005328165fb9d9343b8fdf3","company.ttsc.underflow_procurement","TTSC","TTSC","resources","暗流采办联合社","Underflow Procurement Union","UPU","MANUAL","PUBLIC"
+"company.v1.ede43b76c865016d0da7a3eb490afd342f162ffb96f028c1e907cd14243f2ef1","company.ttsc.specialworks_slipways","TTSC","TTSC","industry","特勤船坞","Specialworks Slipways","SWS","MANUAL","PUBLIC"
+"company.v1.3c8bbec565723554c81ddcccc2fefbeac30304e5f44a3ad5f4350d6c05152e84","company.ttsc.silentwatch_biomedical","TTSC","TTSC","medical_research","缄默生医所","Silentwatch Biomedical Institute","SBI","CURATED_DEFAULT","DORMANT"
+"company.v1.fbf04398ae328391427a5d127f65310dde02ab889901080d8434a87c7b5beca5","company.ttsc.traceless_ventures","TTSC","TTSC","frontier","无痕新业公司","Traceless Ventures","TRV","CURATED_DEFAULT","DORMANT"

@@ -47,7 +47,7 @@ class CompanyCatalogResourceContractTest {
     assertFiveCategoriesPerFaction(vanilla);
 
     List<Path> fragmentFiles = catalogFiles();
-    assertEquals(36, fragmentFiles.size());
+    assertEquals(54, fragmentFiles.size());
     Map<String, List<CompanyCatalogEntryV1>> bySource =
         new LinkedHashMap<String, List<CompanyCatalogEntryV1>>();
     bySource.put("vanilla", vanilla);
@@ -62,14 +62,14 @@ class CompanyCatalogResourceContractTest {
       assertFalse(bySource.containsKey(token), "duplicate source catalog: " + token);
       bySource.put(token, entries);
     }
-    assertEquals(37, bySource.size());
+    assertEquals(55, bySource.size());
 
     List<CompanyCatalogEntryV1> entries = new ArrayList<CompanyCatalogEntryV1>();
     for (List<CompanyCatalogEntryV1> sourceEntries : bySource.values()) {
       entries.addAll(sourceEntries);
     }
-    assertEquals(250, entries.size());
-    assertEquals(50, factions(entries).size());
+    assertEquals(340, entries.size());
+    assertEquals(68, factions(entries).size());
     assertEquals(5, entries.size() / factions(entries).size());
     assertFiveCategoriesPerFaction(entries);
 

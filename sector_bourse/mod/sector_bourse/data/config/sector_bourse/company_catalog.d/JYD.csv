@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.3e625e07980cf89efbc632d9effe2eec10b870e3583fbc5642c0aed578ae3f21","company.jyd.dogstar_miners","JYD","JYD","civil","狗星矿工合作社","Dogstar Miners' Cooperative","DSC","MANUAL","PUBLIC"
+"company.v1.f8089376995df0e4014b74a6e5b284f321c3a82e2ee1b110bc70a390701ef15e","company.jyd.junkfield_mining_mutual","JYD","JYD","resources","碎星采掘互助会","Junkfield Mining Mutual","JMM","MANUAL","PUBLIC"
+"company.v1.42d890320cb3eddf41fc5ffb7c77645a62818ad49b6e7da475626e2198780e1b","company.jyd.scrapdog_shipyard","JYD","JYD","industry","废铁犬船坞","Scrapdog Shipyard","SDS","MANUAL","PUBLIC"
+"company.v1.375f2d223c62dd32ad54bbeb5f8d60bac0627bca1ab18e183d6edbfbe9f5dd57","company.jyd.mineward_medical","JYD","JYD","medical_research","矿伤医务站","Mineward Medical Post","MMP","CURATED_DEFAULT","DORMANT"
+"company.v1.17220be3e2d1ae3fec860fbd9647b5eff0d01e6963be655a3aafae30335e0424","company.jyd.asteroid_prospectors","JYD","JYD","frontier","小行星拓荒队","Asteroid Prospectors","ASP","CURATED_DEFAULT","DORMANT"

@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.71fa6822e872a2615fdb6e9d5ce62622b83a01fb9de9c9be36bf81254398b977","company.adversary.lonekeep_provisions","adversary","adversary","civil","孤垒民生合作社","Lonekeep Provisions Cooperative","LKC","MANUAL","PUBLIC"
+"company.v1.61f598e8c0d1ebf652565a35d058c1bb6ed45ea5d1958042112ef1a0f9772059","company.adversary.frostwall_extraction","adversary","adversary","resources","霜垣采掘公司","Frostwall Extraction Company","FWE","MANUAL","PUBLIC"
+"company.v1.c21c722b1b5ec8ea60759fc0246367fb9b923c653f1453a57e5737d23c621f20","company.adversary.counterward_defense","adversary","adversary","industry","逆锋防务工坊","Counterward Defense Works","CDW","MANUAL","PUBLIC"
+"company.v1.c23fc6f123b873e6725d51bbe9cc39714ed1e99353a2de54395690cbb1bbd34c","company.adversary.quietzone_medical","adversary","adversary","medical_research","静区野战医院","Quietzone Field Hospital","QFH","CURATED_DEFAULT","DORMANT"
+"company.v1.0df3a534f49cddd9ae2b577f294c41e642e28e5eddb1e7fdcde6db8104ba54aa","company.adversary.aftermath_frontier","adversary","adversary","frontier","遗境开拓公司","Aftermath Frontiers","AMF","CURATED_DEFAULT","DORMANT"

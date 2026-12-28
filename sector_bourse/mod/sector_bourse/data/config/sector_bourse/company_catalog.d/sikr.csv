@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.abd7249ec66612fff7a3ba972ce1e6fc41ff22ecab99cf5d8161bca9ced72265","company.sikr.twinwave_provisions","sikr","sikr_saniris","civil","双澜民生公社","Twinwave Provisions Commune","TPC","MANUAL","PUBLIC"
+"company.v1.c7fafd224fe4672e2364e14e24d28b46c9f2fba5f4550a6293eb210f536fe7c0","company.sikr.abyssal_extraction","sikr","sikr_saniris","resources","海渊采掘社","Abyssal Extraction Cooperative","AEC","MANUAL","PUBLIC"
+"company.v1.c0d928c9e992eb431492bdce329fbb724b88c9eac4cbc1982a95fd90f2ff9b40","company.sikr.tidecity_shipyards","sikr","sikr_saniris","industry","潮城船坞","Tidecity Shipyards","TCS","MANUAL","PUBLIC"
+"company.v1.d6d00e399b2b65bf7dfd06052552f8f934cec0a08473ac1fa85027f30d5f6023","company.sikr.tideheart_biomedical","sikr","sikr_saniris","medical_research","澜心生医研究所","Tideheart Biomedical Institute","TBI","CURATED_DEFAULT","DORMANT"
+"company.v1.8a5994ecb88371bf6fb59d1d16276766014b38da092a5159daf4445144504b0d","company.sikr.deepblue_colonization","sikr","sikr_saniris","frontier","深蓝拓殖署","Deepblue Colonization Bureau","DCB","CURATED_DEFAULT","DORMANT"

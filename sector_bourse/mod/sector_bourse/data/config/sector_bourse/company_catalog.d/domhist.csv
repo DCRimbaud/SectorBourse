@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.a0099868c8076c943deee65e50f52e9731e558ab8d8828831bcbb94320c07071","company.domhist.historyward_provisions","domhist","domhist","civil","藏史民生社","Historyward Provisions Society","HPS","MANUAL","PUBLIC"
+"company.v1.7b287fb3caa0ab0cb7289413b4b8e3641fc7aaffcd502ebf2d3fda5ee36ab97c","company.domhist.oldvault_materials","domhist","domhist","resources","旧库材料会","Oldvault Materials Conservancy","OMC","MANUAL","PUBLIC"
+"company.v1.e29de4433b95fb12c73caf0d2e51e9eed25b76d71dcd6481ed77ece962f53ad4","company.domhist.annals_restoration","domhist","domhist","industry","纪年修复工坊","Annals Restoration Works","ARW","MANUAL","PUBLIC"
+"company.v1.f06dda47fd2cfc6d0e6d3bcfc7a25a2ebb0c4b7d93213cf7ddd85a6a280cbbd1","company.domhist.mnemonic_biomedical","domhist","domhist","medical_research","忆庭生医所","Mnemonic Biomedical Institute","MBI","CURATED_DEFAULT","DORMANT"
+"company.v1.7b7c7bfc882237eb11be1c15e355f8a32ee7bcbac312cd723678bca894e8aeaf","company.domhist.legacypage_exploration","domhist","domhist","frontier","遗篇探索基金","Legacypage Exploration Fund","LEF","CURATED_DEFAULT","DORMANT"
