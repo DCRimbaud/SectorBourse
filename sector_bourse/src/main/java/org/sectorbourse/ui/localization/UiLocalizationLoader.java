@@ -1,8 +1,9 @@
 /*
- * 职责：从 classpath 或宿主读取器严格加载 UI 本地化包。
- * 输入/输出：UTF-8 JSON 片段输出不可变本地化目录；canonical/翻译缺失或格式错误时失败。
+ * 职责：按语言清单从 classpath 或宿主读取器严格加载 UI 本地化包。
+ * 输入/输出：catalog.json 与各语言 UTF-8 JSON 片段输出不可变本地化目录。
+ * 关键不变量：清单是运行期语言集合的唯一入口，canonical 必须在清单中；清单与目录不一致时失败关闭。
  * 边界：不访问业务状态、游戏对象或持久化代际；locale 资源不参与业务哈希。
- * 失败语义：重复键、非法占位符/富文本和缺失 canonical 文本必须显式失败，不静默补键。
+ * 失败语义：缺少清单、语言重复、非法 locale、缺失资源、重复键或缺失 canonical 文本均显式失败。
  */
 package org.sectorbourse.ui.localization;
 
@@ -16,13 +17,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** 从 classpath 或宿主资源读取器严格加载 canonical 与翻译 UI 消息片段。 */
 public final class UiLocalizationLoader {
   private static final String ROOT = "data/config/sector_bourse/i18n/";
+  private static final String CATALOG_PATH = ROOT + "catalog.json";
+  private static final String CATALOG_SCHEMA = "sector_bourse.i18n.catalog.v1";
   private static final String FRAGMENT_SCHEMA = "sector_bourse.i18n.v1";
   private static final String MANIFEST_SCHEMA = "sector_bourse.i18n.manifest.v1";
   private static final int DEFAULT_MAX_LENGTH = 512;
@@ -65,9 +70,48 @@ public final class UiLocalizationLoader {
   public static UiLocalizationCatalog load(ResourceReader resourceReader) {
     Objects.requireNonNull(resourceReader, "resourceReader");
     UiLocalizationCatalog.Builder builder = UiLocalizationCatalog.builder();
-    loadLocale(resourceReader, UiLocale.CANONICAL, builder);
-    loadLocale(resourceReader, UiLocale.SIMPLIFIED_CHINESE, builder);
+    // 清单集中决定加载哪些语言；新增语言包不改加载器分支，也不把 locale 写入业务状态。
+    for (String locale : loadCatalogLocales(resourceReader)) {
+      loadLocale(resourceReader, locale, builder);
+    }
     return builder.build();
+  }
+
+  private static List<String> loadCatalogLocales(ResourceReader resourceReader) {
+    Map<String, Object> catalog = parseObject(resourceReader, CATALOG_PATH);
+    if (!CATALOG_SCHEMA.equals(catalog.get("schema"))) {
+      throw new UiLocalizationException("unsupported localization catalog schema");
+    }
+    if (!UiLocale.CANONICAL.equals(catalog.get("fallbackLocale"))) {
+      throw new UiLocalizationException("localization catalog fallback locale must be canonical");
+    }
+    Object rawLocales = catalog.get("locales");
+    if (!(rawLocales instanceof List)) {
+      throw new UiLocalizationException("localization catalog locales must be an array");
+    }
+    List<?> localeValues = (List<?>) rawLocales;
+    if (localeValues.isEmpty()) {
+      throw new UiLocalizationException("localization catalog locales must not be empty");
+    }
+    Set<String> locales = new LinkedHashSet<String>();
+    for (Object rawLocale : localeValues) {
+      if (!(rawLocale instanceof String)) {
+        throw new UiLocalizationException("localization catalog locale must be a string");
+      }
+      String locale = (String) rawLocale;
+      String normalized = UiLocale.normalizeOrNull(locale);
+      if (normalized == null || !normalized.equals(locale)) {
+        throw new UiLocalizationException(
+            "localization catalog locale must use canonical tag: " + locale);
+      }
+      if (!locales.add(locale)) {
+        throw new UiLocalizationException("duplicate localization catalog locale: " + locale);
+      }
+    }
+    if (!locales.contains(UiLocale.CANONICAL)) {
+      throw new UiLocalizationException("localization catalog must include canonical locale");
+    }
+    return new ArrayList<String>(locales);
   }
 
   private static void loadLocale(

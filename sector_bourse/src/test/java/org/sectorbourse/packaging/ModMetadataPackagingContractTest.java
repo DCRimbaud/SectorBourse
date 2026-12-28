@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证中英文 Mod 元数据来源、版本注入、扩展字段保留与受保护身份键隔离。
+ * 测试职责：验证多语言 Mod 元数据来源、语言清单对齐、版本注入、扩展字段保留与受保护身份键隔离。
  * 边界：只读取源码元数据和 Gradle 生成物，不加载游戏、不修改安装目录或发布归档。
  */
 package org.sectorbourse.packaging;
@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -34,6 +35,8 @@ class ModMetadataPackagingContractTest {
       PROJECT_ROOT.resolve("mod/metadata/locales/zh-Hans.json");
   private static final Path SOURCE_MOD_INFO =
       PROJECT_ROOT.resolve("mod/sector_bourse/mod_info.json");
+  private static final Path LOCALIZATION_CATALOG =
+      PROJECT_ROOT.resolve("src/main/resources/data/config/sector_bourse/i18n/catalog.json");
   private static final Path GENERATED_EN_US =
       PROJECT_ROOT.resolve("build/generated/mod-metadata/en-US/mod_info.json");
   private static final Path GENERATED_ZH_HANS =
@@ -117,6 +120,38 @@ class ModMetadataPackagingContractTest {
     assertFalse(zhText.contains("${"));
     assertFalse(enText.contains("{{"));
     assertFalse(zhText.contains("{{"));
+  }
+
+  @Test
+  void runtimeCatalogAndMetadataLocalesAreTheSameReleaseSet() throws IOException {
+    Map<String, Object> catalog = parseObject(LOCALIZATION_CATALOG);
+    assertEquals("sector_bourse.i18n.catalog.v1", catalog.get("schema"));
+    assertEquals("en-US", catalog.get("fallbackLocale"));
+    assertTrue(catalog.get("locales") instanceof List);
+    Set<String> runtimeLocales = new LinkedHashSet<String>();
+    for (Object rawLocale : (List<?>) catalog.get("locales")) {
+      assertTrue(rawLocale instanceof String, "runtime locale must be a string");
+      assertTrue(runtimeLocales.add((String) rawLocale), "duplicate runtime locale");
+    }
+    assertTrue(runtimeLocales.contains("en-US"));
+    assertTrue(runtimeLocales.contains("zh-Hans"));
+
+    Set<String> metadataLocales = new LinkedHashSet<String>();
+    try (DirectoryStream<Path> stream =
+        Files.newDirectoryStream(PROJECT_ROOT.resolve("mod/metadata/locales"), "*.json")) {
+      for (Path path : stream) {
+        String fileName = path.getFileName().toString();
+        metadataLocales.add(fileName.substring(0, fileName.length() - 5));
+      }
+    }
+    assertEquals(runtimeLocales, metadataLocales);
+
+    for (String locale : runtimeLocales) {
+      assertTrue(
+          Files.isRegularFile(
+              PROJECT_ROOT.resolve("build/generated/mod-metadata/" + locale + "/mod_info.json")),
+          "missing generated metadata for " + locale);
+    }
   }
 
   private static void assertAllLocaleFieldsPreserved(

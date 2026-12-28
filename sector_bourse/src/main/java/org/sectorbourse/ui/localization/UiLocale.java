@@ -117,9 +117,13 @@ public final class UiLocale {
     return normalizedTag.substring(0, separator);
   }
 
-  /** 判断规范化标签是否属于第一等资源区域。 */
+  /**
+   * 判断标签是否符合本地化目录接受的区域文法。
+   *
+   * <p>具体语言是否随包加载由 {@code catalog.json} 决定；这里只做语法验收，不能把“格式合法”当成“已有翻译”。
+   */
   public static boolean isSupported(String normalizedTag) {
     Objects.requireNonNull(normalizedTag, "normalizedTag");
-    return CANONICAL.equals(normalizedTag) || SIMPLIFIED_CHINESE.equals(normalizedTag);
+    return normalizeOrNull(normalizedTag) != null;
   }
 }

@@ -214,6 +214,7 @@ class JsonDuplicateKeyScanner {
 }
 
 class LocalizationValidator {
+  private static final String CATALOG_SCHEMA = 'sector_bourse.i18n.catalog.v1'
   private static final String FRAGMENT_SCHEMA = 'sector_bourse.i18n.v1'
   private static final String MANIFEST_SCHEMA = 'sector_bourse.i18n.manifest.v1'
   private static final String CANONICAL_LOCALE = 'en-US'
@@ -253,6 +254,9 @@ class LocalizationValidator {
   private final List<String> errors = []
   private final Map<String, Map<String, Map<String, Object>>> localeMessages = [:]
   private final Map<String, Map<String, Object>> localeManifests = [:]
+  private final List<String> catalogLocales = []
+  private final Map<String, Integer> canonicalCoverageByLocale = [:]
+  private final Map<String, Integer> requiredCoreCoverageByLocale = [:]
   private final List<String> requiredKeys = []
   private Set<String> requiredKeySet = []
   private int requiredKeyCount
@@ -268,9 +272,10 @@ class LocalizationValidator {
 
   Map<String, Object> validate() {
     validateRequiredKeys()
+    validateCatalog()
     validateRoot()
-    if (new File(root, CANONICAL_LOCALE).isDirectory()) {
-      REQUIRED_LOCALES.each { String locale ->
+    if (!catalogLocales.isEmpty() && new File(root, CANONICAL_LOCALE).isDirectory()) {
+      catalogLocales.each { String locale ->
         validateLocale(locale)
       }
       validateCanonicalAndCoverage()
@@ -286,13 +291,107 @@ class LocalizationValidator {
       )
     }
     return [
-      localeCount: REQUIRED_LOCALES.size(),
+      localeCount: catalogLocales.size(),
       fragmentCount: REQUIRED_FRAGMENTS.size(),
       requiredKeyCount: requiredKeyCount,
-      translatedRequiredCoreCount: translatedRequiredCoreCount,
+      translatedRequiredCoreCount: requiredCoreCoverageByLocale.getOrDefault('zh-Hans', 0),
+      localeCoverage: formatLocaleCoverage(),
       canonicalKeyCount: canonicalKeyCount,
       requiredKeySha256: requiredKeySha256
     ]
+  }
+
+  private void validateCatalog() {
+    File catalogFile = new File(root, 'catalog.json')
+    if (!catalogFile.isFile()) {
+      errors.add('Missing localization catalog: catalog.json')
+      return
+    }
+    Map<String, Object> catalog = parseJson(catalogFile, 'catalog.json')
+    if (catalog == null) {
+      return
+    }
+    Set<String> expectedFields =
+      ['schema', 'fallbackLocale', 'locales'] as Set<String>
+    if (catalog.keySet() != expectedFields) {
+      errors.add("Localization catalog fields must be exactly ${expectedFields.sort()}")
+    }
+    if (catalog.get('schema') != CATALOG_SCHEMA) {
+      errors.add("Localization catalog has unsupported schema ${catalog.get('schema')}")
+    }
+    if (catalog.get('fallbackLocale') != CANONICAL_LOCALE) {
+      errors.add("Localization catalog fallbackLocale must be ${CANONICAL_LOCALE}")
+    }
+    Object localesValue = catalog.get('locales')
+    if (!(localesValue instanceof List)) {
+      errors.add('Localization catalog locales must be an array')
+      return
+    }
+    List<?> rawLocales = (List<?>) localesValue
+    if (rawLocales.isEmpty()) {
+      errors.add('Localization catalog locales must not be empty')
+    }
+    Set<String> seen = new LinkedHashSet<String>()
+    rawLocales.eachWithIndex { Object rawLocale, int index ->
+      if (!(rawLocale instanceof String)) {
+        errors.add("Localization catalog locale at index ${index} must be a string")
+        return
+      }
+      String locale = (String) rawLocale
+      String canonical = canonicalLocaleOrNull(locale)
+      if (canonical == null || canonical != locale) {
+        errors.add("Localization catalog locale must use canonical tag: ${locale}")
+        return
+      }
+      if (!seen.add(locale)) {
+        errors.add("Localization catalog contains duplicate locale: ${locale}")
+        return
+      }
+      catalogLocales.add(locale)
+    }
+    REQUIRED_LOCALES.each { String locale ->
+      if (!seen.contains(locale)) {
+        errors.add("Localization catalog is missing required locale: ${locale}")
+      }
+    }
+  }
+
+  private static String canonicalLocaleOrNull(String value) {
+    if (value == null || value.trim() != value || value.isEmpty()) {
+      return null
+    }
+    String[] parts = value.split('-', -1)
+    String language = parts[0].toLowerCase(Locale.ROOT)
+    if (!(language ==~ /[a-z]{2,8}/)) {
+      return null
+    }
+    if (language == 'en' && parts.length == 1) {
+      return CANONICAL_LOCALE
+    }
+    if (language == 'zh') {
+      if (parts.length == 1) {
+        return 'zh-Hans'
+      }
+      if (parts.length == 2 &&
+        ('cn'.equalsIgnoreCase(parts[1]) || 'hans'.equalsIgnoreCase(parts[1]))) {
+        return 'zh-Hans'
+      }
+    }
+    StringBuilder normalized = new StringBuilder(language)
+    for (int index = 1; index < parts.length; index++) {
+      String part = parts[index]
+      if (!(part ==~ /[A-Za-z0-9]{1,8}/)) {
+        return null
+      }
+      normalized.append('-')
+      if (part.length() == 4 && (part ==~ /[A-Za-z]+/)) {
+        normalized.append(part.substring(0, 1).toUpperCase(Locale.ROOT))
+        normalized.append(part.substring(1).toLowerCase(Locale.ROOT))
+      } else {
+        normalized.append(part.toUpperCase(Locale.ROOT))
+      }
+    }
+    return normalized.toString()
   }
 
   private void validateRequiredKeys() {
@@ -376,13 +475,15 @@ class LocalizationValidator {
     root.listFiles()?.each { File entry ->
       if (entry.isDirectory()) {
         actualLocales.add(entry.name)
-      } else {
+      } else if (entry.name != 'catalog.json') {
         errors.add("Illegal file at localization root: ${entry.name}")
       }
     }
-    if (actualLocales != REQUIRED_LOCALES.toSet()) {
+    Set<String> expectedLocales = catalogLocales.toSet()
+    if (actualLocales != expectedLocales) {
       errors.add(
-        "Locale directories must be exactly ${REQUIRED_LOCALES}, found ${actualLocales.sort()}"
+        "Locale directories must match catalog ${expectedLocales.sort()}, " +
+          "found ${actualLocales.sort()}"
       )
     }
   }
@@ -699,7 +800,11 @@ class LocalizationValidator {
       }
     }
 
-    REQUIRED_LOCALES.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
+    canonicalCoverageByLocale.put(
+      CANONICAL_LOCALE,
+      canonical.keySet().size()
+    )
+    catalogLocales.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
       Map<String, Map<String, Object>> translated = localeMessages.getOrDefault(locale, [:])
       // Runtime fallback is key-by-key to en-US. A translation cannot introduce a key that has no
       // canonical English definition, and every current core key must be translated.
@@ -712,6 +817,11 @@ class LocalizationValidator {
         errors.add("Locale ${locale} is missing required core keys: ${missingRequiredKeys.sort()}")
       }
       translatedRequiredCoreCount = translated.keySet().intersect(requiredKeySet).size()
+      requiredCoreCoverageByLocale.put(locale, translatedRequiredCoreCount)
+      canonicalCoverageByLocale.put(
+        locale,
+        translated.keySet().intersect(canonical.keySet()).size()
+      )
       canonical.each { String key, Map<String, Object> canonicalMessage ->
         Map<String, Object> translatedMessage = translated.get(key)
         if (translatedMessage != null) {
@@ -738,7 +848,7 @@ class LocalizationValidator {
     }
 
     Map<String, Object> canonicalManifest = localeManifests.get(CANONICAL_LOCALE)
-    REQUIRED_LOCALES.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
+    catalogLocales.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
       Map<String, Object> translatedManifest = localeManifests.get(locale)
       if (canonicalManifest != null && translatedManifest != null) {
         // Revision equality prevents stale translations from passing through a newer fallback table.
@@ -799,14 +909,22 @@ class LocalizationValidator {
     return [
       'Sector Bourse localization validation',
       "result=${errors.isEmpty() ? 'PASS' : 'FAIL'}",
-      "locales=${REQUIRED_LOCALES.join(',')}",
+      "locales=${catalogLocales.join(',')}",
       "fragments=${REQUIRED_FRAGMENTS.join(',')}",
       "requiredCoreKeys=${requiredKeyCount}",
       "requiredCoreKeySetSha256=${requiredKeySha256}",
-      "zhHansRequiredCoreCoverage=${translatedRequiredCoreCount}/${requiredKeyCount}",
+      "zhHansRequiredCoreCoverage=" +
+        "${requiredCoreCoverageByLocale.getOrDefault('zh-Hans', 0)}/${requiredKeyCount}",
       "canonicalKeys=${canonicalKeyCount}",
+      "localeCanonicalCoverage=${formatLocaleCoverage()}",
       "errors=${errors.size()}"
     ]
+  }
+
+  private String formatLocaleCoverage() {
+    return catalogLocales.collect { String locale ->
+      "${locale}:${canonicalCoverageByLocale.getOrDefault(locale, 0)}/${canonicalKeyCount}"
+    }.join(',')
   }
 
   private void writeReport(List<String> summary) {
@@ -848,7 +966,7 @@ tasks.register('validateLocalization') {
       "Localization validation PASS: locales=${summary.localeCount}, " +
         "fragments=${summary.fragmentCount}, requiredCoreKeys=${summary.requiredKeyCount}, " +
         "zhHansRequiredCoverage=${summary.translatedRequiredCoreCount}/" +
-        "${summary.requiredKeyCount}"
+        "${summary.requiredKeyCount}, coverage=${summary.localeCoverage}"
     )
   }
 }
@@ -893,5 +1011,66 @@ tasks.register('verifyRequiredCoreKeyNegatives') {
       }
     }
     logger.lifecycle('Required-core-key negative fixtures PASS: empty, duplicate, invalid, shrink')
+  }
+}
+
+tasks.register('verifyLocalizationCatalogNegatives') {
+  group = 'verification'
+  description = 'Proves the localization catalog rejects missing canonical, duplicate, malformed, and unindexed locales.'
+  inputs.dir(i18nRoot)
+  inputs.file(requiredCoreKeys)
+
+  doLast {
+    File fixtureBase = layout.buildDirectory.dir('tmp/localization-catalog-negatives').get().asFile
+    Map<String, String> cases = [
+      missingCanonical:
+        '{"schema":"sector_bourse.i18n.catalog.v1","fallbackLocale":"en-US",' +
+          '"locales":["zh-Hans"]}\n',
+      duplicate:
+        '{"schema":"sector_bourse.i18n.catalog.v1","fallbackLocale":"en-US",' +
+          '"locales":["en-US","en-US","zh-Hans"]}\n',
+      nonCanonicalTag:
+        '{"schema":"sector_bourse.i18n.catalog.v1","fallbackLocale":"en-US",' +
+          '"locales":["en-US","zh-Hans","fr-fr"]}\n',
+      unindexedDirectory:
+        '{"schema":"sector_bourse.i18n.catalog.v1","fallbackLocale":"en-US",' +
+          '"locales":["en-US","zh-Hans"]}\n'
+    ]
+    Map<String, String> expectedMessages = [
+      missingCanonical: 'missing required locale',
+      duplicate: 'duplicate locale',
+      nonCanonicalTag: 'must use canonical tag',
+      unindexedDirectory: 'Locale directories must match catalog'
+    ]
+    cases.each { String name, String catalogText ->
+      File fixtureRoot = new File(fixtureBase, name)
+      if (fixtureRoot.exists()) {
+        project.delete(fixtureRoot)
+      }
+      project.copy {
+        from(i18nRoot.asFile)
+        into(fixtureRoot)
+      }
+      new File(fixtureRoot, 'catalog.json').setText(catalogText, 'UTF-8')
+      if (name == 'unindexedDirectory') {
+        new File(fixtureRoot, 'fr-FR').mkdirs()
+      }
+      File report = new File(fixtureBase, "${name}-report.txt")
+      boolean rejected = false
+      try {
+        new LocalizationValidator(fixtureRoot, requiredCoreKeys.asFile, report).validate()
+      } catch (GradleException exception) {
+        rejected = exception.message.contains(expectedMessages.get(name))
+      }
+      if (!rejected) {
+        throw new GradleException(
+          "Localization catalog negative case was not rejected as expected: ${name}"
+        )
+      }
+    }
+    logger.lifecycle(
+      'Localization catalog negative fixtures PASS: ' +
+        'missing canonical, duplicate, non-canonical tag, unindexed directory'
+    )
   }
 }

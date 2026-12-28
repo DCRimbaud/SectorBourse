@@ -1,0 +1,8 @@
+{
+  "schema": "sector_bourse.i18n.catalog.v1",
+  "fallbackLocale": "en-US",
+  "locales": [
+    "en-US",
+    "zh-Hans"
+  ]
+}

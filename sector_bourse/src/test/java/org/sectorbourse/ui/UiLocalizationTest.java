@@ -1,7 +1,7 @@
 /*
- * 职责：保护 canonical 英文、简体中文、未知 locale 和逐键回退的资源解析行为。
- * 关键不变量：英文缺键不可被中文补位掩盖；回退深度与实际区域一致；locale 不改变业务数据。
- * 失败诊断：优先检查资源 schema、重复 key、占位符和回退链实现。
+ * 职责：保护语言清单发现、canonical 英文、简体中文、任意新增 locale 与逐键回退。
+ * 关键不变量：运行期语言集合只由 catalog.json 决定；英文缺键不可被翻译补位；locale 不改变业务数据。
+ * 失败诊断：优先检查 catalog schema、locale 规范化、资源 schema、重复 key 和回退链实现。
  */
 package org.sectorbourse.ui;
 
@@ -42,6 +42,10 @@ class UiLocalizationTest {
     final String root = "data/config/sector_bourse/i18n/";
     Map<String, String> resources = new HashMap<String, String>();
     resources.put(
+        root + "catalog.json",
+        "{\"schema\":\"sector_bourse.i18n.catalog.v1\",\"fallbackLocale\":\"en-US\","
+            + "\"locales\":[\"en-US\",\"zh-Hans\",\"fr-FR\"]}");
+    resources.put(
         root + "en-US/manifest.json",
         "{\"schema\":\"sector_bourse.i18n.manifest.v1\",\"locale\":\"en-US\","
             + "\"fallbackLocale\":\"en-US\",\"fragments\":[\"common.json\"]}");
@@ -59,6 +63,15 @@ class UiLocalizationTest {
         "{\"schema\":\"sector_bourse.i18n.v1\",\"locale\":\"zh-Hans\","
             + "\"fallbackLocale\":\"en-US\",\"messages\":{"
             + "\"sxb.test.message.injected\":{\"text\":\"中文\"}}}");
+    resources.put(
+        root + "fr-FR/manifest.json",
+        "{\"schema\":\"sector_bourse.i18n.manifest.v1\",\"locale\":\"fr-FR\","
+            + "\"fallbackLocale\":\"en-US\",\"fragments\":[\"common.json\"]}");
+    resources.put(
+        root + "fr-FR/common.json",
+        "{\"schema\":\"sector_bourse.i18n.v1\",\"locale\":\"fr-FR\","
+            + "\"fallbackLocale\":\"en-US\",\"messages\":{"
+            + "\"sxb.test.message.injected\":{\"text\":\"Francais\"}}}");
 
     UiLocalizationCatalog catalog = UiLocalizationLoader.load(resources::get);
 
@@ -66,6 +79,63 @@ class UiLocalizationTest {
         "English", catalog.resolve(UiLocale.CANONICAL, "sxb.test.message.injected").text());
     assertEquals(
         "中文", catalog.resolve(UiLocale.SIMPLIFIED_CHINESE, "sxb.test.message.injected").text());
+    UiResolvedText french = catalog.resolve("fr-FR", "sxb.test.message.injected");
+    assertEquals("fr-FR", french.resolvedLocale());
+    assertEquals(0, french.fallbackDepth());
+    assertEquals("Francais", french.text());
+    assertTrue(catalog.supportedLocales().contains("fr-FR"));
+  }
+
+  @Test
+  void catalogRejectsMissingCanonicalDuplicateAndNonCanonicalLocales() {
+    final String root = "data/config/sector_bourse/i18n/";
+    Map<String, String> missingCanonical = new HashMap<String, String>();
+    missingCanonical.put(
+        root + "catalog.json",
+        "{\"schema\":\"sector_bourse.i18n.catalog.v1\",\"fallbackLocale\":\"en-US\","
+            + "\"locales\":[\"zh-Hans\"]}");
+    UiLocalizationException canonicalFailure =
+        assertThrows(
+            UiLocalizationException.class, () -> UiLocalizationLoader.load(missingCanonical::get));
+    assertTrue(canonicalFailure.getMessage().contains("canonical"));
+
+    Map<String, String> duplicate = new HashMap<String, String>();
+    duplicate.put(
+        root + "catalog.json",
+        "{\"schema\":\"sector_bourse.i18n.catalog.v1\",\"fallbackLocale\":\"en-US\","
+            + "\"locales\":[\"en-US\",\"en-US\"]}");
+    assertThrows(UiLocalizationException.class, () -> UiLocalizationLoader.load(duplicate::get));
+
+    Map<String, String> nonCanonical = new HashMap<String, String>();
+    nonCanonical.put(
+        root + "catalog.json",
+        "{\"schema\":\"sector_bourse.i18n.catalog.v1\",\"fallbackLocale\":\"en-US\","
+            + "\"locales\":[\"en-US\",\"fr-fr\"]}");
+    assertThrows(UiLocalizationException.class, () -> UiLocalizationLoader.load(nonCanonical::get));
+  }
+
+  @Test
+  void catalogListedLocaleWithoutResourcesFailsClosed() {
+    final String root = "data/config/sector_bourse/i18n/";
+    Map<String, String> resources = new HashMap<String, String>();
+    resources.put(
+        root + "catalog.json",
+        "{\"schema\":\"sector_bourse.i18n.catalog.v1\",\"fallbackLocale\":\"en-US\","
+            + "\"locales\":[\"en-US\",\"fr-FR\"]}");
+    resources.put(
+        root + "en-US/manifest.json",
+        "{\"schema\":\"sector_bourse.i18n.manifest.v1\",\"locale\":\"en-US\","
+            + "\"fallbackLocale\":\"en-US\",\"fragments\":[\"common.json\"]}");
+    resources.put(
+        root + "en-US/common.json",
+        "{\"schema\":\"sector_bourse.i18n.v1\",\"locale\":\"en-US\","
+            + "\"fallbackLocale\":\"en-US\",\"messages\":{"
+            + "\"sxb.test.message.injected\":{\"text\":\"English\"}}}");
+
+    UiLocalizationException failure =
+        assertThrows(
+            UiLocalizationException.class, () -> UiLocalizationLoader.load(resources::get));
+    assertTrue(failure.getMessage().contains("fr-FR/manifest.json"));
   }
 
   @Test

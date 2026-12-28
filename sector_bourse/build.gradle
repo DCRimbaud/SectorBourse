@@ -54,6 +54,10 @@ def starsectorRuntimeApiFiles = starsectorApiJarProperty.map { path ->
 def metadataBaseFile = layout.projectDirectory.file('mod/metadata/base.json')
 def metadataLocalesDirectory = layout.projectDirectory.dir('mod/metadata/locales')
 def generatedModMetadataDirectory = layout.buildDirectory.dir('generated/mod-metadata')
+def localizationCatalogFile =
+  layout.projectDirectory.file(
+    'src/main/resources/data/config/sector_bourse/i18n/catalog.json'
+  )
 def requiredBaseMetadataKeys = [
   'schemaVersion',
   'id',
@@ -529,6 +533,47 @@ tasks.register('generateModMetadata') {
       if (!localeNames.contains(requiredLocale)) {
         throw new GradleException("mod metadata is missing required locale: ${requiredLocale}")
       }
+    }
+    // 同一批语言必须同时存在于运行期清单与元数据目录，避免生成游戏内无法加载的“空壳语言包”。
+    if (!localizationCatalogFile.asFile.isFile()) {
+      throw new GradleException('runtime localization catalog is missing: catalog.json')
+    }
+    Object catalogRaw =
+      new groovy.json.JsonSlurper().parse(localizationCatalogFile.asFile, 'UTF-8')
+    if (!(catalogRaw instanceof Map)) {
+      throw new GradleException('runtime localization catalog must contain a JSON object')
+    }
+    Map catalog = (Map) catalogRaw
+    if (catalog.get('schema') != 'sector_bourse.i18n.catalog.v1' ||
+        catalog.get('fallbackLocale') != 'en-US') {
+      throw new GradleException('runtime localization catalog schema or fallback is invalid')
+    }
+    Object rawRuntimeLocales = catalog.get('locales')
+    if (!(rawRuntimeLocales instanceof List) || ((List) rawRuntimeLocales).isEmpty()) {
+      throw new GradleException('runtime localization catalog locales must be a non-empty array')
+    }
+    Set<String> runtimeLocaleNames = new LinkedHashSet<String>()
+    ((List) rawRuntimeLocales).each { Object rawLocale ->
+      if (!(rawLocale instanceof String) ||
+          !(rawLocale ==~ /[a-z]{2,8}(?:-[A-Za-z0-9]{1,8})*/)) {
+        throw new GradleException(
+          "runtime localization catalog contains invalid locale: ${rawLocale}"
+        )
+      }
+      if (!runtimeLocaleNames.add((String) rawLocale)) {
+        throw new GradleException(
+          "runtime localization catalog contains duplicate locale: ${rawLocale}"
+        )
+      }
+    }
+    if (!runtimeLocaleNames.contains('en-US')) {
+      throw new GradleException('runtime localization catalog must include en-US')
+    }
+    if (localeNames != runtimeLocaleNames) {
+      throw new GradleException(
+        "mod metadata locales ${localeNames.toList().sort()} must match runtime localization " +
+          "catalog ${runtimeLocaleNames.toList().sort()}"
+      )
     }
     File outputRoot = generatedModMetadataDirectory.get().asFile
     outputRoot.mkdirs()
@@ -1152,6 +1197,7 @@ tasks.named('check') {
   dependsOn tasks.named('animalsnifferMain')
   dependsOn tasks.named('validateLocalization')
   dependsOn tasks.named('verifyRequiredCoreKeyNegatives')
+  dependsOn tasks.named('verifyLocalizationCatalogNegatives')
   dependsOn tasks.named('verifyClassMajor')
   dependsOn tasks.named('verifyReleaseJar')
   dependsOn tasks.named('verifySaveProbeBoundary')

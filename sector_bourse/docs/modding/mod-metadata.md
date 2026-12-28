@@ -44,11 +44,12 @@ Starsector 的 `ModManager` 只读取每个 Mod 目录下的单个静态 `mod_in
 
 ## 新增语言或字段
 
-新增语言时：
+新增完整语言时，运行期 UI 与安装包必须成组接入，详细步骤见 [语言包接入指南](localization.md)：
 
-1. 在 `mod/metadata/locales/` 新建 `<locale>.json`，至少提供单语 `name` 和 `description`。
-2. 运行 `generateModMetadata`，生成器会自动发现该 locale 并输出 `build/generated/mod-metadata/<locale>/mod_info.json`。
-3. Gradle 会根据 locale 文件名自动注册对应的 `assembleMod<LocaleSuffix>` 与 `packageMod<LocaleSuffix>` 任务，并自动纳入 `packageModReleases` 聚合任务，例如 `fr-CA.json` 对应 `assembleModFrCa` 和 `packageModFrCa`。
+1. 在 `src/main/resources/data/config/sector_bourse/i18n/` 增加同名语言目录，并把规范 locale 写入 `catalog.json`。
+2. 在 `mod/metadata/locales/` 新建 `<locale>.json`，至少提供单语 `name` 和 `description`。
+3. 运行 `validateLocalization generateModMetadata`；校验器会确认语言清单、运行期目录和元数据目录使用同一组 locale。
+4. Gradle 会根据 locale 文件名自动注册对应的 `assembleMod<LocaleSuffix>` 与 `packageMod<LocaleSuffix>` 任务，并自动纳入 `packageModReleases` 聚合任务，例如 `fr-CA.json` 对应 `assembleModFrCa` 和 `packageModFrCa`。
 
 新增扩展字段时，直接写入对应 locale JSON 即可。生成器会把它原样复制到该语言生成物；只有需要所有语言共享的新非语言字段才加入 `base.json`，加入后它会自动成为受保护键并复制到每个语言的安装包。不要在 locale 中重复 `id`、`version`、`gameVersion`、`modPlugin`、`jars`、`dependencies` 或其他基础模板字段。
 

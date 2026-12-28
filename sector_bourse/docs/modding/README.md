@@ -47,6 +47,7 @@
 - [持久化、ABI 与恢复](../development/persistence-and-abi.md)
 - [测试与诊断](../development/testing-and-diagnostics.md)
 - [公司目录与第三方 Mod 扩展](../development/modding-extension.md)
+- [语言包接入指南](localization.md)
 - [Mod 元数据与双语安装包](mod-metadata.md)
 
 返回具体机制页面：

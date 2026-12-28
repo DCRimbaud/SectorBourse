@@ -44,6 +44,34 @@ def guardedBoundaryClassPrefixes = [
   'org/sectorbourse/compat/legacy/',
   'org/sectorbourse/uireadmodel/'
 ]
+def localizationCatalogFile =
+  layout.projectDirectory.file(
+    'src/main/resources/data/config/sector_bourse/i18n/catalog.json'
+  )
+def readLocalizationCatalogLocales = {
+  File catalogFile = localizationCatalogFile.asFile
+  if (!catalogFile.isFile()) {
+    throw new GradleException("Localization catalog is missing: ${catalogFile}")
+  }
+  Object parsed = new JsonSlurper().parse(catalogFile, 'UTF-8')
+  if (!(parsed instanceof Map) ||
+      parsed.schema != 'sector_bourse.i18n.catalog.v1' ||
+      parsed.fallbackLocale != 'en-US' ||
+      !(parsed.locales instanceof List) ||
+      parsed.locales.isEmpty()) {
+    throw new GradleException('Localization catalog is malformed')
+  }
+  Set<String> locales = new LinkedHashSet<String>()
+  parsed.locales.each { Object rawLocale ->
+    if (!(rawLocale instanceof String) || !locales.add((String) rawLocale)) {
+      throw new GradleException('Localization catalog contains invalid or duplicate locale')
+    }
+  }
+  if (!locales.contains('en-US')) {
+    throw new GradleException('Localization catalog must include en-US')
+  }
+  return locales
+}
 
 // Parse the class-file header directly. This checks the emitted artifact instead of trusting compiler
 // source/target settings, and the same check runs against both class directories and the final JAR.
@@ -227,8 +255,12 @@ tasks.register('verifyReleaseJar') {
     if (productionClassCount == 0) {
       failures.add('Release JAR contains no production classes')
     }
-    if (localeManifests != (['en-US', 'zh-Hans'] as Set<String>)) {
-      failures.add("Release JAR locale manifests are incomplete: ${localeManifests.sort()}")
+    Set<String> expectedLocales = readLocalizationCatalogLocales.call()
+    if (localeManifests != expectedLocales) {
+      failures.add(
+        "Release JAR locale manifests must match catalog ${expectedLocales.sort()}, " +
+          "found ${localeManifests.sort()}"
+      )
     }
 
     releaseJarReport.get().asFile.parentFile.mkdirs()

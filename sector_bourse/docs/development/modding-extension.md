@@ -72,13 +72,14 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ### 4.2 Mod 元数据与语言包
 
+- `src/main/resources/data/config/sector_bourse/i18n/catalog.json` 是运行期语言清单唯一入口；
 - `mod/metadata/base.json` 只放语言无关字段；
 - `mod/metadata/locales/<locale>.json` 放单语的 `name`、`description` 及可选扩展字段；
 - 语言文件不能覆盖 `id`、`version`、`gameVersion`、`modPlugin`、`jars`、`dependencies` 等受保护键；
-- `generateModMetadata` 生成各语言 `mod_info.json`，`packageModReleases` 生成同 Mod ID 的互斥语言 Zip；
+- 运行期目录、元数据源和 `catalog.json` 必须使用同一组 locale；`generateModMetadata` 生成各语言 `mod_info.json`，`packageModReleases` 生成同 Mod ID 的互斥语言 Zip；
 - 两个语言包安装到同一个 `mods/sector_bourse/` 路径，只能安装其中一个；切换语言替换该目录即可，存档与 Mod 启用身份不变。
 
-运行期 UI 文本位于 `mod/sector_bourse/data/config/sector_bourse/i18n/<locale>/` 与对应核心资源；新增键需同时提供中英文，并在 `validateLocalization` 通过后再提交。
+运行期 UI 文本位于 `src/main/resources/data/config/sector_bourse/i18n/<locale>/` 并随 Mod 发布为 `mod/sector_bourse/data/config/sector_bourse/i18n/<locale>/`；新增键需同时提供中英文，并在 `validateLocalization` 通过后再提交。完整接入流程见 [语言包接入指南](../modding/localization.md)。
 
 ## 5. 添加公司目录的推荐流程
 
