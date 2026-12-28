@@ -19,19 +19,24 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
 ## 界面预览
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/home.png" width="100%" alt="交易终端首页实机截图">
+  <img src="sector_bourse/docs/assets/previews/v0.9.51-preview/home.png" width="100%" alt="交易终端首页实机截图">
 </p>
-<p align="center"><sub>交易终端首页实机截图 · v0.9.41-preview</sub></p>
+<p align="center"><sub>交易终端首页实机截图 · v0.9.51-preview</sub></p>
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/market-heatmap.png" width="100%" alt="行情热力图实机截图">
+  <img src="sector_bourse/docs/assets/previews/v0.9.51-preview/market-heatmap.png" width="100%" alt="行情热力图实机截图">
 </p>
-<p align="center"><sub>行情热力图实机截图 · v0.9.41-preview</sub></p>
+<p align="center"><sub>行情热力图实机截图 · v0.9.51-preview</sub></p>
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.9.41-preview/in-game-porthole.png" width="100%" alt="订单与大舷窗实机截图">
+  <img src="sector_bourse/docs/assets/previews/v0.9.51-preview/company-financials.png" width="100%" alt="公司财务页实机截图">
 </p>
-<p align="center"><sub>订单与大舷窗实机截图 · v0.9.41-preview</sub></p>
+<p align="center"><sub>公司财务页实机截图 · v0.9.51-preview</sub></p>
+
+<p align="center">
+  <img src="sector_bourse/docs/assets/previews/v0.9.51-preview/in-game-porthole.png" width="100%" alt="订单与大舷窗实机截图">
+</p>
+<p align="center"><sub>订单与大舷窗实机截图 · v0.9.51-preview</sub></p>
 
 ## 主要功能
 
