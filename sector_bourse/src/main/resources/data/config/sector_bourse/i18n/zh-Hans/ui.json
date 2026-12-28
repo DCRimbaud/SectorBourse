@@ -1308,6 +1308,18 @@
       "text": "当前无法开空，请检查可借数量、保证金和价格限制。",
       "maxLength": 120
     },
+    "sxb.ui.order.short_reason.account_indebted": {
+      "text": "清偿欠款后才能新开空头。",
+      "maxLength": 64
+    },
+    "sxb.ui.order.short_reason.no_borrow_pool": {
+      "text": "该股票暂无可借池。",
+      "maxLength": 64
+    },
+    "sxb.ui.order.short_reason.insufficient_borrow": {
+      "text": "可借数量不足。",
+      "maxLength": 64
+    },
     "sxb.ui.order.preview_rejected": {
       "text": "订单被拒绝",
       "maxLength": 32

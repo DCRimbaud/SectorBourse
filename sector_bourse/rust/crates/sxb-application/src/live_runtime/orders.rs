@@ -154,7 +154,11 @@ impl LiveCashStockRuntimeV1 {
             ),
             StockRiskResultV1::Unavailable(reason) => (None, Some(reason.as_str()), false),
         };
-        let reason_code = if pool.is_none() {
+        // 欠款门禁同样属于可解释的预览结果；不能在 ABI 入口抛异常，否则玩家只能看到通用不可用。
+        let account_indebted = self.has_outstanding_debt(command.account_id())?;
+        let reason_code = if account_indebted {
+            Some("ACCOUNT_INDEBTED")
+        } else if pool.is_none() {
             Some("NO_BORROW_POOL")
         } else if available_borrow_units < command.requested_quantity().units() {
             Some("INSUFFICIENT_BORROW")
@@ -2422,7 +2426,13 @@ impl LiveCashStockRuntimeV1 {
                     .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
             }
         }
-        self.accounts
+        let cash_before_sell = if order.side() == OrderSide::Sell {
+            Some(self.cash_balance(order.account_id())?)
+        } else {
+            None
+        };
+        let mut accounts_candidate = self.accounts.clone();
+        accounts_candidate
             .apply_fill(
                 &command,
                 Some(tick_command),
@@ -2436,6 +2446,26 @@ impl LiveCashStockRuntimeV1 {
                     format!("cross-owner fill failed: {error}"),
                 )
             })?;
+        if let Some(cash_before) = cash_before_sell {
+            // 卖出成交先完成融资借款偿还；剩余进入 CashFree 的部分只用于本笔新增现金，
+            // 自动清偿欠款和应付，不把成交前已有现金一并扫走。
+            let cash_after = Self::accounts_cash_balance(&accounts_candidate, order.account_id())?;
+            let generated_cash = if cash_after > cash_before {
+                cash_after
+                    .checked_sub(cash_before)
+                    .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?
+            } else {
+                Money::zero()
+            };
+            Self::settle_trade_proceeds_against_outstanding_debt(
+                &mut accounts_candidate,
+                order.account_id(),
+                generated_cash,
+                &fill_id,
+                market.ledger_tick(),
+            )?;
+        }
+        self.accounts = accounts_candidate;
         self.margin_capacity = margin_candidate;
         market.apply_fill_impact(&impact_projection)?;
         Ok(Some(fill_id))
@@ -3188,6 +3218,7 @@ impl LiveCashStockRuntimeV1 {
             global_sequence,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+        let cash_before = self.cash_balance(order.account_id())?;
         let mut accounts_candidate = self.accounts.clone();
         accounts_candidate
             .apply_fill(
@@ -3203,6 +3234,23 @@ impl LiveCashStockRuntimeV1 {
                     format!("short-cover cross-owner fill failed: {error}"),
                 )
             })?;
+        // 回补释放担保、实现盈亏并扣除费用后，只把本笔实际增加的 CashFree
+        // 用于自动清偿；亏损回补或需要融资时不凭空触发还款。
+        let cash_after = Self::accounts_cash_balance(&accounts_candidate, order.account_id())?;
+        let generated_cash = if cash_after > cash_before {
+            cash_after
+                .checked_sub(cash_before)
+                .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?
+        } else {
+            Money::zero()
+        };
+        Self::settle_trade_proceeds_against_outstanding_debt(
+            &mut accounts_candidate,
+            order.account_id(),
+            generated_cash,
+            &fill_id,
+            market.ledger_tick(),
+        )?;
         self.accounts = accounts_candidate;
         self.stock_borrow_pools = borrow_candidate;
         self.short_position_books

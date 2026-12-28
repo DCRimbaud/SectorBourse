@@ -1308,6 +1308,18 @@
       "text": "Short selling is unavailable now. Check borrow availability, margin, and price limits.",
       "maxLength": 120
     },
+    "sxb.ui.order.short_reason.account_indebted": {
+      "text": "Clear debt before opening a short.",
+      "maxLength": 64
+    },
+    "sxb.ui.order.short_reason.no_borrow_pool": {
+      "text": "No borrow pool for this stock.",
+      "maxLength": 64
+    },
+    "sxb.ui.order.short_reason.insufficient_borrow": {
+      "text": "Not enough shares available to borrow.",
+      "maxLength": 64
+    },
     "sxb.ui.order.preview_rejected": {
       "text": "Order rejected",
       "maxLength": 32

@@ -137,12 +137,7 @@ pub(super) fn preview_open_short_live_typed(
             .command
             .into_command(entry.committed.market.view())
             .map_err(|failure| attach_observation(failure, &observation))?;
-        super::ensure_account_can_trade(
-            &entry.committed.runtime,
-            &observation,
-            command.account_id(),
-            true,
-        )?;
+        // 预览必须保持只读并返回可解释的 canOpen/reasonCode；欠款门禁在提交路径继续强制生效。
         let preview = entry
             .committed
             .runtime

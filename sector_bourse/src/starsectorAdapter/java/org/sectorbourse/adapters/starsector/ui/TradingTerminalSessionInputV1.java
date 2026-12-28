@@ -1952,11 +1952,9 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         return;
       }
       if (!shortPreview.get().canOpen()) {
-        setFeedback(
-            label(
-                "sxb.ui.order.short_preview_rejected",
-                "Short selling is unavailable now. Check borrow availability, margin, and price limits."),
-            true);
+        logUiSummary(
+            "orderPreview=rejected reason=" + shortPreview.get().reasonCode().orElse("UNKNOWN"));
+        setFeedback(shortPreviewRejectedText(shortPreview.get()), true);
         ui().render();
         return;
       }
@@ -2015,6 +2013,28 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
             + " financing="
             + financing.name());
     submitAcceptedCommand(command, suffix, financing);
+  }
+
+  /** 把空头预览的稳定阻断码映射成玩家可执行的具体提示，避免统一落到通用不可用。 */
+  private String shortPreviewRejectedText(StockShortPreviewV1 preview) {
+    String reason = preview.reasonCode().orElse("");
+    switch (reason) {
+      case "ACCOUNT_INDEBTED":
+        return label(
+            "sxb.ui.order.short_reason.account_indebted", "Clear debt before opening a short.");
+      case "NO_BORROW_POOL":
+        return label("sxb.ui.order.short_reason.no_borrow_pool", "No borrow pool for this stock.");
+      case "INSUFFICIENT_BORROW":
+        return label(
+            "sxb.ui.order.short_reason.insufficient_borrow",
+            "Not enough shares available to borrow.");
+      case "INSUFFICIENT_CASH":
+        return orderReasonText(OrderReasonCode.INSUFFICIENT_CASH);
+      default:
+        return label(
+            "sxb.ui.order.short_preview_rejected",
+            "Short selling is unavailable now. Check borrow availability, margin, and price limits.");
+    }
   }
 
   /** preview 已通过后立即提交同一命令；基础票据不再要求二次确认。 */
