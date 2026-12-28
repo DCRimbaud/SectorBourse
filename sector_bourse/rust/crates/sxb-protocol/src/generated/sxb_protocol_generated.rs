@@ -58169,6 +58169,7 @@ pub mod sxb {
             pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 14;
             pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -58183,6 +58184,7 @@ pub mod sxb {
                 let mut builder = SxbCompanyDayFencedCompanyDayRequestV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
@@ -58211,6 +58213,9 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbCompanyDayFencedCompanyDayRequestV1T {
                     expected_generation,
                     expected_sequence,
@@ -58220,6 +58225,7 @@ pub mod sxb {
                     has_game_day,
                     game_day,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 }
             }
 
@@ -58286,6 +58292,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_SHUTDOWN_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn mobile_operating_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyDayFencedCompanyDayRequestV1<'_> {
@@ -58302,6 +58316,7 @@ pub mod sxb {
                     .visit_field::<bool>("has_game_day", Self::VT_HAS_GAME_DAY, false)?
                     .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -58316,6 +58331,7 @@ pub mod sxb {
             pub has_game_day: bool,
             pub game_day: u64,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
+            pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbCompanyDayFencedCompanyDayRequestV1Args<'a> {
@@ -58330,6 +58346,7 @@ pub mod sxb {
                     has_game_day: false,
                     game_day: 0,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -58381,6 +58398,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_operating_observations(&mut self, mobile_operating_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, mobile_operating_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyDayFencedCompanyDayRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyDayFencedCompanyDayRequestV1Builder {
@@ -58407,6 +58429,7 @@ pub mod sxb {
                 ds.field("has_game_day", &self.has_game_day());
                 ds.field("game_day", &self.game_day());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
+                ds.field("mobile_operating_observations", &self.mobile_operating_observations());
                 ds.finish()
             }
         }
@@ -58422,6 +58445,7 @@ pub mod sxb {
             pub has_game_day: bool,
             pub game_day: u64,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
+            pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
         }
 
         impl Default for SxbCompanyDayFencedCompanyDayRequestV1T {
@@ -58435,6 +58459,7 @@ pub mod sxb {
                     has_game_day: false,
                     game_day: 0,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -58462,6 +58487,9 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbCompanyDayFencedCompanyDayRequestV1::create(_fbb, &SxbCompanyDayFencedCompanyDayRequestV1Args{
                     expected_generation,
                     expected_sequence,
@@ -58471,6 +58499,7 @@ pub mod sxb {
                     has_game_day,
                     game_day,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 })
             }
         }
@@ -60892,6 +60921,283 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbCompanyDayMobileOperatingObservationRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyDayMobileOperatingObservationRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyDayMobileOperatingObservationRequestV1<'a> {
+            type Inner = SxbCompanyDayMobileOperatingObservationRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyDayMobileOperatingObservationRequestV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_SOURCE_MARKET_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_NORMALIZED_SECTOR: ::flatbuffers::VOffsetT = 8;
+            pub const VT_SOURCE_FINGERPRINT_HASH: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 12;
+            pub const VT_ASSET_PROXY: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyDayMobileOperatingObservationRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyDayMobileOperatingObservationRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'bldr>> {
+                let mut builder = SxbCompanyDayMobileOperatingObservationRequestV1Builder::new(_fbb);
+                builder.add_asset_proxy(args.asset_proxy);
+                builder.add_economic_flow_proxy(args.economic_flow_proxy);
+                if let Some(x) = args.source_fingerprint_hash { builder.add_source_fingerprint_hash(x); }
+                if let Some(x) = args.normalized_sector { builder.add_normalized_sector(x); }
+                if let Some(x) = args.source_market_id { builder.add_source_market_id(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyDayMobileOperatingObservationRequestV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_market_id = self.source_market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let normalized_sector = self.normalized_sector().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_fingerprint_hash = self.source_fingerprint_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let economic_flow_proxy = self.economic_flow_proxy();
+                let asset_proxy = self.asset_proxy();
+                SxbCompanyDayMobileOperatingObservationRequestV1T {
+                    company_id,
+                    source_market_id,
+                    normalized_sector,
+                    source_fingerprint_hash,
+                    economic_flow_proxy,
+                    asset_proxy,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn source_market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_SOURCE_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn normalized_sector(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_NORMALIZED_SECTOR, None)}
+            }
+
+            #[inline]
+            pub fn source_fingerprint_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_SOURCE_FINGERPRINT_HASH, None)}
+            }
+
+            #[inline]
+            pub fn economic_flow_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_ECONOMIC_FLOW_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn asset_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_ASSET_PROXY, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyDayMobileOperatingObservationRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_market_id", Self::VT_SOURCE_MARKET_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("normalized_sector", Self::VT_NORMALIZED_SECTOR, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_fingerprint_hash", Self::VT_SOURCE_FINGERPRINT_HASH, false)?
+                    .visit_field::<u64>("economic_flow_proxy", Self::VT_ECONOMIC_FLOW_PROXY, false)?
+                    .visit_field::<u64>("asset_proxy", Self::VT_ASSET_PROXY, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyDayMobileOperatingObservationRequestV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub normalized_sector: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_fingerprint_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub economic_flow_proxy: u64,
+            pub asset_proxy: u64,
+        }
+
+        impl<'a> Default for SxbCompanyDayMobileOperatingObservationRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyDayMobileOperatingObservationRequestV1Args {
+                    company_id: None,
+                    source_market_id: None,
+                    normalized_sector: None,
+                    source_fingerprint_hash: None,
+                    economic_flow_proxy: 0,
+                    asset_proxy: 0,
+                }
+            }
+        }
+
+        pub struct SxbCompanyDayMobileOperatingObservationRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyDayMobileOperatingObservationRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_source_market_id(&mut self, source_market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_SOURCE_MARKET_ID, source_market_id);
+            }
+
+            #[inline]
+            pub fn add_normalized_sector(&mut self, normalized_sector: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_NORMALIZED_SECTOR, normalized_sector);
+            }
+
+            #[inline]
+            pub fn add_source_fingerprint_hash(&mut self, source_fingerprint_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_SOURCE_FINGERPRINT_HASH, source_fingerprint_hash);
+            }
+
+            #[inline]
+            pub fn add_economic_flow_proxy(&mut self, economic_flow_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_ECONOMIC_FLOW_PROXY, economic_flow_proxy, 0);
+            }
+
+            #[inline]
+            pub fn add_asset_proxy(&mut self, asset_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyDayMobileOperatingObservationRequestV1::VT_ASSET_PROXY, asset_proxy, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyDayMobileOperatingObservationRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyDayMobileOperatingObservationRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyDayMobileOperatingObservationRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyDayMobileOperatingObservationRequestV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("source_market_id", &self.source_market_id());
+                ds.field("normalized_sector", &self.normalized_sector());
+                ds.field("source_fingerprint_hash", &self.source_fingerprint_hash());
+                ds.field("economic_flow_proxy", &self.economic_flow_proxy());
+                ds.field("asset_proxy", &self.asset_proxy());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyDayMobileOperatingObservationRequestV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub source_market_id: Option<alloc::string::String>,
+            pub normalized_sector: Option<alloc::string::String>,
+            pub source_fingerprint_hash: Option<alloc::string::String>,
+            pub economic_flow_proxy: u64,
+            pub asset_proxy: u64,
+        }
+
+        impl Default for SxbCompanyDayMobileOperatingObservationRequestV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    source_market_id: None,
+                    normalized_sector: None,
+                    source_fingerprint_hash: None,
+                    economic_flow_proxy: 0,
+                    asset_proxy: 0,
+                }
+            }
+        }
+
+        impl SxbCompanyDayMobileOperatingObservationRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_market_id = self.source_market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let normalized_sector = self.normalized_sector.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let source_fingerprint_hash = self.source_fingerprint_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let economic_flow_proxy = self.economic_flow_proxy;
+                let asset_proxy = self.asset_proxy;
+                SxbCompanyDayMobileOperatingObservationRequestV1::create(_fbb, &SxbCompanyDayMobileOperatingObservationRequestV1Args{
+                    company_id,
+                    source_market_id,
+                    normalized_sector,
+                    source_fingerprint_hash,
+                    economic_flow_proxy,
+                    asset_proxy,
+                })
+            }
+        }
+
         pub enum SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -63192,12 +63498,14 @@ pub mod sxb {
             pub const VT_COVERAGE_PPM: ::flatbuffers::VOffsetT = 40;
             pub const VT_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 42;
             pub const VT_ASSET_PROXY: ::flatbuffers::VOffsetT = 44;
-            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 46;
-            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 48;
-            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
-            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 52;
-            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 54;
-            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 56;
+            pub const VT_MOBILE_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 46;
+            pub const VT_MOBILE_ASSET_PROXY: ::flatbuffers::VOffsetT = 48;
+            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 56;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 58;
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 60;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -63210,6 +63518,8 @@ pub mod sxb {
                 args: &'args SxbCompanyLifecycleWireCompanyLifecycleStateWireV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbCompanyLifecycleWireCompanyLifecycleStateWireV1<'bldr>> {
                 let mut builder = SxbCompanyLifecycleWireCompanyLifecycleStateWireV1Builder::new(_fbb);
+                builder.add_mobile_asset_proxy(args.mobile_asset_proxy);
+                builder.add_mobile_economic_flow_proxy(args.mobile_economic_flow_proxy);
                 builder.add_asset_proxy(args.asset_proxy);
                 builder.add_economic_flow_proxy(args.economic_flow_proxy);
                 builder.add_coverage_ppm(args.coverage_ppm);
@@ -63270,6 +63580,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm();
                 let economic_flow_proxy = self.economic_flow_proxy();
                 let asset_proxy = self.asset_proxy();
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy();
+                let mobile_asset_proxy = self.mobile_asset_proxy();
                 let covered_market_ids = self.covered_market_ids().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
@@ -63310,6 +63622,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,
@@ -63488,6 +63802,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_economic_flow_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyLifecycleWireCompanyLifecycleStateWireV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn mobile_asset_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyLifecycleWireCompanyLifecycleStateWireV1::VT_MOBILE_ASSET_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
             pub fn covered_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -63563,6 +63893,8 @@ pub mod sxb {
                     .visit_field::<i64>("coverage_ppm", Self::VT_COVERAGE_PPM, false)?
                     .visit_field::<u64>("economic_flow_proxy", Self::VT_ECONOMIC_FLOW_PROXY, false)?
                     .visit_field::<u64>("asset_proxy", Self::VT_ASSET_PROXY, false)?
+                    .visit_field::<u64>("mobile_economic_flow_proxy", Self::VT_MOBILE_ECONOMIC_FLOW_PROXY, false)?
+                    .visit_field::<u64>("mobile_asset_proxy", Self::VT_MOBILE_ASSET_PROXY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("covered_market_ids", Self::VT_COVERED_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyMarketObservationWireV1>>>>("market_observations", Self::VT_MARKET_OBSERVATIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("missing_market_ids", Self::VT_MISSING_MARKET_IDS, false)?
@@ -63596,6 +63928,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: u64,
             pub asset_proxy: u64,
+            pub mobile_economic_flow_proxy: u64,
+            pub mobile_asset_proxy: u64,
             pub covered_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub market_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleWireCompanyMarketObservationWireV1<'a>>>>>,
             pub missing_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
@@ -63629,6 +63963,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -63751,6 +64087,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_economic_flow_proxy(&mut self, mobile_economic_flow_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyLifecycleWireCompanyLifecycleStateWireV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, mobile_economic_flow_proxy, 0);
+            }
+
+            #[inline]
+            pub fn add_mobile_asset_proxy(&mut self, mobile_asset_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyLifecycleWireCompanyLifecycleStateWireV1::VT_MOBILE_ASSET_PROXY, mobile_asset_proxy, 0);
+            }
+
+            #[inline]
             pub fn add_covered_market_ids(&mut self, covered_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyLifecycleWireCompanyLifecycleStateWireV1::VT_COVERED_MARKET_IDS, covered_market_ids);
             }
@@ -63820,6 +64166,8 @@ pub mod sxb {
                 ds.field("coverage_ppm", &self.coverage_ppm());
                 ds.field("economic_flow_proxy", &self.economic_flow_proxy());
                 ds.field("asset_proxy", &self.asset_proxy());
+                ds.field("mobile_economic_flow_proxy", &self.mobile_economic_flow_proxy());
+                ds.field("mobile_asset_proxy", &self.mobile_asset_proxy());
                 ds.field("covered_market_ids", &self.covered_market_ids());
                 ds.field("market_observations", &self.market_observations());
                 ds.field("missing_market_ids", &self.missing_market_ids());
@@ -63854,6 +64202,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: u64,
             pub asset_proxy: u64,
+            pub mobile_economic_flow_proxy: u64,
+            pub mobile_asset_proxy: u64,
             pub covered_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub market_observations: Option<alloc::vec::Vec<SxbCompanyLifecycleWireCompanyMarketObservationWireV1T>>,
             pub missing_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
@@ -63886,6 +64236,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -63930,6 +64282,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm;
                 let economic_flow_proxy = self.economic_flow_proxy;
                 let asset_proxy = self.asset_proxy;
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy;
+                let mobile_asset_proxy = self.mobile_asset_proxy;
                 let covered_market_ids = self.covered_market_ids.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
@@ -63970,6 +64324,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,
@@ -94632,6 +94988,171 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a> {
+            type Inner = SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXTRA_INCOME_MINOR_UNITS: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'bldr>> {
+                let mut builder = SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Builder::new(_fbb);
+                builder.add_extra_income_minor_units(args.extra_income_minor_units);
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let extra_income_minor_units = self.extra_income_minor_units();
+                SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T {
+                    company_id,
+                    extra_income_minor_units,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn extra_income_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1::VT_EXTRA_INCOME_MINOR_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<i64>("extra_income_minor_units", Self::VT_EXTRA_INCOME_MINOR_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub extra_income_minor_units: i64,
+        }
+
+        impl<'a> Default for SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Args {
+                    company_id: None,
+                    extra_income_minor_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_extra_income_minor_units(&mut self, extra_income_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1::VT_EXTRA_INCOME_MINOR_UNITS, extra_income_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("extra_income_minor_units", &self.extra_income_minor_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub extra_income_minor_units: i64,
+        }
+
+        impl Default for SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    extra_income_minor_units: 0,
+                }
+            }
+        }
+
+        impl SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let extra_income_minor_units = self.extra_income_minor_units;
+                SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1::create(_fbb, &SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1Args{
+                    company_id,
+                    extra_income_minor_units,
+                })
+            }
+        }
+
         pub enum SxbEconomyCompanyProjectionProjectionRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -94655,8 +95176,10 @@ pub mod sxb {
             pub const VT_CATALOG: ::flatbuffers::VOffsetT = 10;
             pub const VT_LISTING_GAME_DAY: ::flatbuffers::VOffsetT = 12;
             pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 14;
-            pub const VT_COMPANY: ::flatbuffers::VOffsetT = 16;
-            pub const VT_PROJECTIONS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MOBILE_INCOME_ADJUSTMENTS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PROJECTIONS: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -94673,6 +95196,8 @@ pub mod sxb {
                 builder.add_listing_game_day(args.listing_game_day);
                 if let Some(x) = args.projections { builder.add_projections(x); }
                 if let Some(x) = args.company { builder.add_company(x); }
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
+                if let Some(x) = args.mobile_income_adjustments { builder.add_mobile_income_adjustments(x); }
                 if let Some(x) = args.catalog { builder.add_catalog(x); }
                 if let Some(x) = args.classifications { builder.add_classifications(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -94693,6 +95218,12 @@ pub mod sxb {
                 });
                 let listing_game_day = self.listing_game_day();
                 let lot_size_units = self.lot_size_units();
+                let mobile_income_adjustments = self.mobile_income_adjustments().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 let company = self.company().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
@@ -94706,6 +95237,8 @@ pub mod sxb {
                     catalog,
                     listing_game_day,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     company,
                     projections,
                 }
@@ -94760,6 +95293,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_income_adjustments(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>(SxbEconomyCompanyProjectionProjectionRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, None)}
+            }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbEconomyCompanyProjectionProjectionRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
+
+            #[inline]
             pub fn company(&self) -> Option<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -94788,6 +95337,8 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCatalogEntryRequestV1>>>>("catalog", Self::VT_CATALOG, false)?
                     .visit_field::<i64>("listing_game_day", Self::VT_LISTING_GAME_DAY, false)?
                     .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>("mobile_income_adjustments", Self::VT_MOBILE_INCOME_ADJUSTMENTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1>>("company", Self::VT_COMPANY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionSelectionRequestV1>>>>("projections", Self::VT_PROJECTIONS, false)?
                     .finish();
@@ -94802,6 +95353,8 @@ pub mod sxb {
             pub catalog: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCatalogEntryRequestV1<'a>>>>>,
             pub listing_game_day: i64,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub company: Option<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'a>>>,
             pub projections: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionSelectionRequestV1<'a>>>>>,
         }
@@ -94816,6 +95369,8 @@ pub mod sxb {
                     catalog: None,
                     listing_game_day: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     company: None,
                     projections: None,
                 }
@@ -94859,6 +95414,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_income_adjustments(&mut self, mobile_income_adjustments: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyCompanyProjectionProjectionRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, mobile_income_adjustments);
+            }
+
+            #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyCompanyProjectionProjectionRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn add_company(&mut self, company: ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'b >>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1>>(SxbEconomyCompanyProjectionProjectionRequestV1::VT_COMPANY, company);
             }
@@ -94893,6 +95458,8 @@ pub mod sxb {
                 ds.field("catalog", &self.catalog());
                 ds.field("listing_game_day", &self.listing_game_day());
                 ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("mobile_income_adjustments", &self.mobile_income_adjustments());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.field("company", &self.company());
                 ds.field("projections", &self.projections());
                 ds.finish()
@@ -94908,6 +95475,8 @@ pub mod sxb {
             pub catalog: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionCatalogEntryRequestV1T>>,
             pub listing_game_day: i64,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub company: Option<alloc::boxed::Box<SxbEconomyCompanyProjectionCompanyIdentityRequestV1T>>,
             pub projections: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionSelectionRequestV1T>>,
         }
@@ -94921,6 +95490,8 @@ pub mod sxb {
                     catalog: None,
                     listing_game_day: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     company: None,
                     projections: None,
                 }
@@ -94944,6 +95515,12 @@ pub mod sxb {
                 });
                 let listing_game_day = self.listing_game_day;
                 let lot_size_units = self.lot_size_units;
+                let mobile_income_adjustments = self.mobile_income_adjustments.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 let company = self.company.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
@@ -94957,6 +95534,8 @@ pub mod sxb {
                     catalog,
                     listing_game_day,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     company,
                     projections,
                 })
@@ -99136,6 +99715,7 @@ pub mod sxb {
             pub const VT_BATCH: ::flatbuffers::VOffsetT = 8;
             pub const VT_POLICY: ::flatbuffers::VOffsetT = 10;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 14;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -99149,6 +99729,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyCompanyDayObservationViewV1<'bldr>> {
                 let mut builder = SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
@@ -99170,12 +99751,16 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
                     game_day,
                     catalog_snapshot,
                     batch,
                     policy,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 }
             }
 
@@ -99218,6 +99803,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyShutdownEvidenceViewV1>>>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_SHUTDOWN_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn mobile_operating_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbEconomyObservationAssemblyCompanyDayObservationViewV1<'_> {
@@ -99231,6 +99824,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyCompanyObservationBatchViewV1>>("batch", Self::VT_BATCH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1>>("policy", Self::VT_POLICY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyShutdownEvidenceViewV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -99242,6 +99836,7 @@ pub mod sxb {
             pub batch: Option<::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyCompanyObservationBatchViewV1<'a>>>,
             pub policy: Option<::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1<'a>>>,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyShutdownEvidenceViewV1<'a>>>>>,
+            pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbEconomyObservationAssemblyCompanyDayObservationViewV1Args<'a> {
@@ -99253,6 +99848,7 @@ pub mod sxb {
                     batch: None,
                     policy: None,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -99289,6 +99885,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_operating_observations(&mut self, mobile_operating_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_MOBILE_OPERATING_OBSERVATIONS, mobile_operating_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder {
@@ -99312,6 +99913,7 @@ pub mod sxb {
                 ds.field("batch", &self.batch());
                 ds.field("policy", &self.policy());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
+                ds.field("mobile_operating_observations", &self.mobile_operating_observations());
                 ds.finish()
             }
         }
@@ -99324,6 +99926,7 @@ pub mod sxb {
             pub batch: Option<alloc::boxed::Box<SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T>>,
             pub policy: Option<alloc::boxed::Box<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1T>>,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyShutdownEvidenceViewV1T>>,
+            pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
         }
 
         impl Default for SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
@@ -99334,6 +99937,7 @@ pub mod sxb {
                     batch: None,
                     policy: None,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -99356,12 +99960,16 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1::create(_fbb, &SxbEconomyObservationAssemblyCompanyDayObservationViewV1Args{
                     game_day,
                     catalog_snapshot,
                     batch,
                     policy,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 })
             }
         }
@@ -108569,6 +109177,7 @@ pub mod sxb {
             pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 44;
             pub const VT_EVENTS: ::flatbuffers::VOffsetT = 46;
             pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -108583,6 +109192,7 @@ pub mod sxb {
                 let mut builder = SxbEconomyObservationAssemblyRequestV1Builder::new(_fbb);
                 builder.add_shutdown_ledger_last_game_day(args.shutdown_ledger_last_game_day);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
                 if let Some(x) = args.project_observation_sources_markets { builder.add_project_observation_sources_markets(x); }
                 if let Some(x) = args.events { builder.add_events(x); }
                 if let Some(x) = args.price_updates { builder.add_price_updates(x); }
@@ -108663,6 +109273,9 @@ pub mod sxb {
                 let project_observation_sources_markets = self.project_observation_sources_markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 SxbEconomyObservationAssemblyRequestV1T {
                     kind,
                     classify_markets_markets,
@@ -108687,6 +109300,7 @@ pub mod sxb {
                     price_updates,
                     events,
                     project_observation_sources_markets,
+                    mobile_market_ids,
                 }
             }
 
@@ -108873,6 +109487,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>(SxbEconomyObservationAssemblyRequestV1::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, None)}
             }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbEconomyObservationAssemblyRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbEconomyObservationAssemblyRequestV1<'_> {
@@ -108904,6 +109526,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>("events", Self::VT_EVENTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>("project_observation_sources_markets", Self::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .finish();
                 Ok(())
             }
@@ -108933,6 +109556,7 @@ pub mod sxb {
             pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>>>,
             pub events: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>>>,
             pub project_observation_sources_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
         }
 
         impl<'a> Default for SxbEconomyObservationAssemblyRequestV1Args<'a> {
@@ -108962,6 +109586,7 @@ pub mod sxb {
                     price_updates: None,
                     events: None,
                     project_observation_sources_markets: None,
+                    mobile_market_ids: None,
                 }
             }
         }
@@ -109088,6 +109713,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbEconomyObservationAssemblyRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbEconomyObservationAssemblyRequestV1Builder {
@@ -109129,6 +109759,7 @@ pub mod sxb {
                 ds.field("price_updates", &self.price_updates());
                 ds.field("events", &self.events());
                 ds.field("project_observation_sources_markets", &self.project_observation_sources_markets());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.finish()
             }
         }
@@ -109159,6 +109790,7 @@ pub mod sxb {
             pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>>,
             pub events: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationEventRequestV1T>>,
             pub project_observation_sources_markets: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationMarketRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
         }
 
         impl Default for SxbEconomyObservationAssemblyRequestV1T {
@@ -109187,6 +109819,7 @@ pub mod sxb {
                     price_updates: None,
                     events: None,
                     project_observation_sources_markets: None,
+                    mobile_market_ids: None,
                 }
             }
         }
@@ -109251,6 +109884,9 @@ pub mod sxb {
                 let project_observation_sources_markets = self.project_observation_sources_markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 SxbEconomyObservationAssemblyRequestV1::create(_fbb, &SxbEconomyObservationAssemblyRequestV1Args{
                     kind,
                     classify_markets_markets,
@@ -109275,6 +109911,7 @@ pub mod sxb {
                     price_updates,
                     events,
                     project_observation_sources_markets,
+                    mobile_market_ids,
                 })
             }
         }
@@ -143312,12 +143949,14 @@ pub mod sxb {
             pub const VT_COVERAGE_PPM: ::flatbuffers::VOffsetT = 42;
             pub const VT_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 44;
             pub const VT_ASSET_PROXY: ::flatbuffers::VOffsetT = 46;
-            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 48;
-            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 50;
-            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 52;
-            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 54;
-            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 56;
-            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 58;
+            pub const VT_MOBILE_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 48;
+            pub const VT_MOBILE_ASSET_PROXY: ::flatbuffers::VOffsetT = 50;
+            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 56;
+            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 58;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 60;
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 62;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -143330,6 +143969,8 @@ pub mod sxb {
                 args: &'args SxbHostSnapshotHostCompanyLifecycleStateViewV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbHostSnapshotHostCompanyLifecycleStateViewV1<'bldr>> {
                 let mut builder = SxbHostSnapshotHostCompanyLifecycleStateViewV1Builder::new(_fbb);
+                builder.add_mobile_asset_proxy(args.mobile_asset_proxy);
+                builder.add_mobile_economic_flow_proxy(args.mobile_economic_flow_proxy);
                 builder.add_asset_proxy(args.asset_proxy);
                 builder.add_economic_flow_proxy(args.economic_flow_proxy);
                 builder.add_coverage_ppm(args.coverage_ppm);
@@ -143394,6 +144035,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm();
                 let economic_flow_proxy = self.economic_flow_proxy();
                 let asset_proxy = self.asset_proxy();
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy();
+                let mobile_asset_proxy = self.mobile_asset_proxy();
                 let covered_market_ids = self.covered_market_ids().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
@@ -143435,6 +144078,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,
@@ -143621,6 +144266,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_economic_flow_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbHostSnapshotHostCompanyLifecycleStateViewV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn mobile_asset_proxy(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbHostSnapshotHostCompanyLifecycleStateViewV1::VT_MOBILE_ASSET_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
             pub fn covered_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -143697,6 +144358,8 @@ pub mod sxb {
                     .visit_field::<i64>("coverage_ppm", Self::VT_COVERAGE_PPM, false)?
                     .visit_field::<u64>("economic_flow_proxy", Self::VT_ECONOMIC_FLOW_PROXY, false)?
                     .visit_field::<u64>("asset_proxy", Self::VT_ASSET_PROXY, false)?
+                    .visit_field::<u64>("mobile_economic_flow_proxy", Self::VT_MOBILE_ECONOMIC_FLOW_PROXY, false)?
+                    .visit_field::<u64>("mobile_asset_proxy", Self::VT_MOBILE_ASSET_PROXY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("covered_market_ids", Self::VT_COVERED_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyMarketObservationViewV1>>>>("market_observations", Self::VT_MARKET_OBSERVATIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("missing_market_ids", Self::VT_MISSING_MARKET_IDS, false)?
@@ -143731,6 +144394,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: u64,
             pub asset_proxy: u64,
+            pub mobile_economic_flow_proxy: u64,
+            pub mobile_asset_proxy: u64,
             pub covered_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub market_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbHostSnapshotHostCompanyMarketObservationViewV1<'a>>>>>,
             pub missing_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
@@ -143765,6 +144430,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -143892,6 +144559,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_economic_flow_proxy(&mut self, mobile_economic_flow_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbHostSnapshotHostCompanyLifecycleStateViewV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, mobile_economic_flow_proxy, 0);
+            }
+
+            #[inline]
+            pub fn add_mobile_asset_proxy(&mut self, mobile_asset_proxy: u64) {
+                self.fbb_.push_slot::<u64>(SxbHostSnapshotHostCompanyLifecycleStateViewV1::VT_MOBILE_ASSET_PROXY, mobile_asset_proxy, 0);
+            }
+
+            #[inline]
             pub fn add_covered_market_ids(&mut self, covered_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbHostSnapshotHostCompanyLifecycleStateViewV1::VT_COVERED_MARKET_IDS, covered_market_ids);
             }
@@ -143962,6 +144639,8 @@ pub mod sxb {
                 ds.field("coverage_ppm", &self.coverage_ppm());
                 ds.field("economic_flow_proxy", &self.economic_flow_proxy());
                 ds.field("asset_proxy", &self.asset_proxy());
+                ds.field("mobile_economic_flow_proxy", &self.mobile_economic_flow_proxy());
+                ds.field("mobile_asset_proxy", &self.mobile_asset_proxy());
                 ds.field("covered_market_ids", &self.covered_market_ids());
                 ds.field("market_observations", &self.market_observations());
                 ds.field("missing_market_ids", &self.missing_market_ids());
@@ -143997,6 +144676,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: u64,
             pub asset_proxy: u64,
+            pub mobile_economic_flow_proxy: u64,
+            pub mobile_asset_proxy: u64,
             pub covered_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub market_observations: Option<alloc::vec::Vec<SxbHostSnapshotHostCompanyMarketObservationViewV1T>>,
             pub missing_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
@@ -144030,6 +144711,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -144077,6 +144760,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm;
                 let economic_flow_proxy = self.economic_flow_proxy;
                 let asset_proxy = self.asset_proxy;
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy;
+                let mobile_asset_proxy = self.mobile_asset_proxy;
                 let covered_market_ids = self.covered_market_ids.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
@@ -144118,6 +144803,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,
@@ -165423,6 +166110,7 @@ pub mod sxb {
             pub const VT_BATCH: ::flatbuffers::VOffsetT = 8;
             pub const VT_POLICY: ::flatbuffers::VOffsetT = 10;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 12;
+            pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 14;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -165436,6 +166124,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbMarketAdvanceCompanyDayObservationDtoV1<'bldr>> {
                 let mut builder = SxbMarketAdvanceCompanyDayObservationDtoV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
@@ -165457,12 +166146,16 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbMarketAdvanceCompanyDayObservationDtoV1T {
                     game_day,
                     catalog_snapshot,
                     batch,
                     policy,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 }
             }
 
@@ -165505,6 +166198,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_SHUTDOWN_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn mobile_operating_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbMarketAdvanceCompanyDayObservationDtoV1<'_> {
@@ -165518,6 +166219,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1>>("batch", Self::VT_BATCH, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1>>("policy", Self::VT_POLICY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -165529,6 +166231,7 @@ pub mod sxb {
             pub batch: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyObservationBatchRequestV1<'a>>>,
             pub policy: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1<'a>>>,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
+            pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbMarketAdvanceCompanyDayObservationDtoV1Args<'a> {
@@ -165540,6 +166243,7 @@ pub mod sxb {
                     batch: None,
                     policy: None,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -165576,6 +166280,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_operating_observations(&mut self, mobile_operating_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_MOBILE_OPERATING_OBSERVATIONS, mobile_operating_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketAdvanceCompanyDayObservationDtoV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbMarketAdvanceCompanyDayObservationDtoV1Builder {
@@ -165599,6 +166308,7 @@ pub mod sxb {
                 ds.field("batch", &self.batch());
                 ds.field("policy", &self.policy());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
+                ds.field("mobile_operating_observations", &self.mobile_operating_observations());
                 ds.finish()
             }
         }
@@ -165611,6 +166321,7 @@ pub mod sxb {
             pub batch: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyObservationBatchRequestV1T>>,
             pub policy: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1T>>,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
+            pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
         }
 
         impl Default for SxbMarketAdvanceCompanyDayObservationDtoV1T {
@@ -165621,6 +166332,7 @@ pub mod sxb {
                     batch: None,
                     policy: None,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -165643,12 +166355,16 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbMarketAdvanceCompanyDayObservationDtoV1::create(_fbb, &SxbMarketAdvanceCompanyDayObservationDtoV1Args{
                     game_day,
                     catalog_snapshot,
                     batch,
                     policy,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 })
             }
         }
@@ -178716,7 +179432,9 @@ pub mod sxb {
             pub const VT_MULTI_INSTRUMENT_ENABLED: ::flatbuffers::VOffsetT = 22;
             pub const VT_MAXIMUM_INSTRUMENT_COUNT: ::flatbuffers::VOffsetT = 24;
             pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 26;
-            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MOBILE_INCOME_ADJUSTMENTS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 32;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -178736,6 +179454,8 @@ pub mod sxb {
                 builder.add_minimum_market_cap_credits(args.minimum_market_cap_credits);
                 builder.add_listing_game_day(args.listing_game_day);
                 if let Some(x) = args.markets { builder.add_markets(x); }
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
+                if let Some(x) = args.mobile_income_adjustments { builder.add_mobile_income_adjustments(x); }
                 builder.add_maximum_instrument_count(args.maximum_instrument_count);
                 if let Some(x) = args.catalog { builder.add_catalog(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -178764,6 +179484,12 @@ pub mod sxb {
                 let multi_instrument_enabled = self.multi_instrument_enabled();
                 let maximum_instrument_count = self.maximum_instrument_count();
                 let lot_size_units = self.lot_size_units();
+                let mobile_income_adjustments = self.mobile_income_adjustments().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 let markets = self.markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
@@ -178780,6 +179506,8 @@ pub mod sxb {
                     multi_instrument_enabled,
                     maximum_instrument_count,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     markets,
                 }
             }
@@ -178881,6 +179609,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_income_adjustments(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>(SxbNpcEquityBootstrapPlanRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, None)}
+            }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbNpcEquityBootstrapPlanRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
+
+            #[inline]
             pub fn markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'a>>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -178907,6 +179651,8 @@ pub mod sxb {
                     .visit_field::<bool>("multi_instrument_enabled", Self::VT_MULTI_INSTRUMENT_ENABLED, false)?
                     .visit_field::<u32>("maximum_instrument_count", Self::VT_MAXIMUM_INSTRUMENT_COUNT, false)?
                     .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>("mobile_income_adjustments", Self::VT_MOBILE_INCOME_ADJUSTMENTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1>>>>("markets", Self::VT_MARKETS, false)?
                     .finish();
                 Ok(())
@@ -178926,6 +179672,8 @@ pub mod sxb {
             pub multi_instrument_enabled: bool,
             pub maximum_instrument_count: u32,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'a>>>>>,
         }
 
@@ -178945,6 +179693,8 @@ pub mod sxb {
                     multi_instrument_enabled: false,
                     maximum_instrument_count: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     markets: None,
                 }
             }
@@ -179017,6 +179767,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_income_adjustments(&mut self, mobile_income_adjustments: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbNpcEquityBootstrapPlanRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, mobile_income_adjustments);
+            }
+
+            #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbNpcEquityBootstrapPlanRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn add_markets(&mut self, markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'b >>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbNpcEquityBootstrapPlanRequestV1::VT_MARKETS, markets);
             }
@@ -179052,6 +179812,8 @@ pub mod sxb {
                 ds.field("multi_instrument_enabled", &self.multi_instrument_enabled());
                 ds.field("maximum_instrument_count", &self.maximum_instrument_count());
                 ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("mobile_income_adjustments", &self.mobile_income_adjustments());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.field("markets", &self.markets());
                 ds.finish()
             }
@@ -179072,6 +179834,8 @@ pub mod sxb {
             pub multi_instrument_enabled: bool,
             pub maximum_instrument_count: u32,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub markets: Option<alloc::vec::Vec<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T>>,
         }
 
@@ -179090,6 +179854,8 @@ pub mod sxb {
                     multi_instrument_enabled: false,
                     maximum_instrument_count: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     markets: None,
                 }
             }
@@ -179118,6 +179884,12 @@ pub mod sxb {
                 let multi_instrument_enabled = self.multi_instrument_enabled;
                 let maximum_instrument_count = self.maximum_instrument_count;
                 let lot_size_units = self.lot_size_units;
+                let mobile_income_adjustments = self.mobile_income_adjustments.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 let markets = self.markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
@@ -179134,6 +179906,8 @@ pub mod sxb {
                     multi_instrument_enabled,
                     maximum_instrument_count,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     markets,
                 })
             }
@@ -305656,8 +306430,10 @@ pub mod sxb {
             pub const VT_CATALOG: ::flatbuffers::VOffsetT = 10;
             pub const VT_LISTING_GAME_DAY: ::flatbuffers::VOffsetT = 12;
             pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 14;
-            pub const VT_COMPANY: ::flatbuffers::VOffsetT = 16;
-            pub const VT_PROJECTIONS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MOBILE_INCOME_ADJUSTMENTS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMPANY: ::flatbuffers::VOffsetT = 20;
+            pub const VT_PROJECTIONS: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -305674,6 +306450,8 @@ pub mod sxb {
                 builder.add_listing_game_day(args.listing_game_day);
                 if let Some(x) = args.projections { builder.add_projections(x); }
                 if let Some(x) = args.company { builder.add_company(x); }
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
+                if let Some(x) = args.mobile_income_adjustments { builder.add_mobile_income_adjustments(x); }
                 if let Some(x) = args.catalog { builder.add_catalog(x); }
                 if let Some(x) = args.classifications { builder.add_classifications(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -305694,6 +306472,12 @@ pub mod sxb {
                 });
                 let listing_game_day = self.listing_game_day();
                 let lot_size_units = self.lot_size_units();
+                let mobile_income_adjustments = self.mobile_income_adjustments().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 let company = self.company().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
@@ -305707,6 +306491,8 @@ pub mod sxb {
                     catalog,
                     listing_game_day,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     company,
                     projections,
                 }
@@ -305761,6 +306547,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_income_adjustments(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>(SxbOp102ProjectEconomyCompanyRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, None)}
+            }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp102ProjectEconomyCompanyRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
+
+            #[inline]
             pub fn company(&self) -> Option<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'a>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -305789,6 +306591,8 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCatalogEntryRequestV1>>>>("catalog", Self::VT_CATALOG, false)?
                     .visit_field::<i64>("listing_game_day", Self::VT_LISTING_GAME_DAY, false)?
                     .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>("mobile_income_adjustments", Self::VT_MOBILE_INCOME_ADJUSTMENTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1>>("company", Self::VT_COMPANY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionSelectionRequestV1>>>>("projections", Self::VT_PROJECTIONS, false)?
                     .finish();
@@ -305803,6 +306607,8 @@ pub mod sxb {
             pub catalog: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionCatalogEntryRequestV1<'a>>>>>,
             pub listing_game_day: i64,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub company: Option<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'a>>>,
             pub projections: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionSelectionRequestV1<'a>>>>>,
         }
@@ -305817,6 +306623,8 @@ pub mod sxb {
                     catalog: None,
                     listing_game_day: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     company: None,
                     projections: None,
                 }
@@ -305860,6 +306668,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_income_adjustments(&mut self, mobile_income_adjustments: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp102ProjectEconomyCompanyRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, mobile_income_adjustments);
+            }
+
+            #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp102ProjectEconomyCompanyRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn add_company(&mut self, company: ::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1<'b >>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbEconomyCompanyProjectionCompanyIdentityRequestV1>>(SxbOp102ProjectEconomyCompanyRequestV1::VT_COMPANY, company);
             }
@@ -305894,6 +306712,8 @@ pub mod sxb {
                 ds.field("catalog", &self.catalog());
                 ds.field("listing_game_day", &self.listing_game_day());
                 ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("mobile_income_adjustments", &self.mobile_income_adjustments());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.field("company", &self.company());
                 ds.field("projections", &self.projections());
                 ds.finish()
@@ -305909,6 +306729,8 @@ pub mod sxb {
             pub catalog: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionCatalogEntryRequestV1T>>,
             pub listing_game_day: i64,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub company: Option<alloc::boxed::Box<SxbEconomyCompanyProjectionCompanyIdentityRequestV1T>>,
             pub projections: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionSelectionRequestV1T>>,
         }
@@ -305922,6 +306744,8 @@ pub mod sxb {
                     catalog: None,
                     listing_game_day: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     company: None,
                     projections: None,
                 }
@@ -305945,6 +306769,12 @@ pub mod sxb {
                 });
                 let listing_game_day = self.listing_game_day;
                 let lot_size_units = self.lot_size_units;
+                let mobile_income_adjustments = self.mobile_income_adjustments.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 let company = self.company.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
@@ -305958,6 +306788,8 @@ pub mod sxb {
                     catalog,
                     listing_game_day,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     company,
                     projections,
                 })
@@ -313594,6 +314426,7 @@ pub mod sxb {
             pub const VT_HAS_GAME_DAY: ::flatbuffers::VOffsetT = 14;
             pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 18;
+            pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -313608,6 +314441,7 @@ pub mod sxb {
                 let mut builder = SxbOp116ObserveCompanyDayRequestV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
                 if let Some(x) = args.batch { builder.add_batch(x); }
@@ -313636,6 +314470,9 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbOp116ObserveCompanyDayRequestV1T {
                     expected_generation,
                     expected_sequence,
@@ -313645,6 +314482,7 @@ pub mod sxb {
                     has_game_day,
                     game_day,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 }
             }
 
@@ -313711,6 +314549,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>(SxbOp116ObserveCompanyDayRequestV1::VT_SHUTDOWN_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn mobile_operating_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbOp116ObserveCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp116ObserveCompanyDayRequestV1<'_> {
@@ -313727,6 +314573,7 @@ pub mod sxb {
                     .visit_field::<bool>("has_game_day", Self::VT_HAS_GAME_DAY, false)?
                     .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -313741,6 +314588,7 @@ pub mod sxb {
             pub has_game_day: bool,
             pub game_day: u64,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
+            pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbOp116ObserveCompanyDayRequestV1Args<'a> {
@@ -313755,6 +314603,7 @@ pub mod sxb {
                     has_game_day: false,
                     game_day: 0,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -313806,6 +314655,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_operating_observations(&mut self, mobile_operating_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp116ObserveCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, mobile_operating_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp116ObserveCompanyDayRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp116ObserveCompanyDayRequestV1Builder {
@@ -313832,6 +314686,7 @@ pub mod sxb {
                 ds.field("has_game_day", &self.has_game_day());
                 ds.field("game_day", &self.game_day());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
+                ds.field("mobile_operating_observations", &self.mobile_operating_observations());
                 ds.finish()
             }
         }
@@ -313847,6 +314702,7 @@ pub mod sxb {
             pub has_game_day: bool,
             pub game_day: u64,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
+            pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
         }
 
         impl Default for SxbOp116ObserveCompanyDayRequestV1T {
@@ -313860,6 +314716,7 @@ pub mod sxb {
                     has_game_day: false,
                     game_day: 0,
                     shutdown_evidence: None,
+                    mobile_operating_observations: None,
                 }
             }
         }
@@ -313887,6 +314744,9 @@ pub mod sxb {
                 let shutdown_evidence = self.shutdown_evidence.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp116ObserveCompanyDayRequestV1::create(_fbb, &SxbOp116ObserveCompanyDayRequestV1Args{
                     expected_generation,
                     expected_sequence,
@@ -313896,6 +314756,7 @@ pub mod sxb {
                     has_game_day,
                     game_day,
                     shutdown_evidence,
+                    mobile_operating_observations,
                 })
             }
         }
@@ -321101,7 +321962,9 @@ pub mod sxb {
             pub const VT_MULTI_INSTRUMENT_ENABLED: ::flatbuffers::VOffsetT = 22;
             pub const VT_MAXIMUM_INSTRUMENT_COUNT: ::flatbuffers::VOffsetT = 24;
             pub const VT_LOT_SIZE_UNITS: ::flatbuffers::VOffsetT = 26;
-            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MOBILE_INCOME_ADJUSTMENTS: ::flatbuffers::VOffsetT = 28;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 30;
+            pub const VT_MARKETS: ::flatbuffers::VOffsetT = 32;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -321121,6 +321984,8 @@ pub mod sxb {
                 builder.add_minimum_market_cap_credits(args.minimum_market_cap_credits);
                 builder.add_listing_game_day(args.listing_game_day);
                 if let Some(x) = args.markets { builder.add_markets(x); }
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
+                if let Some(x) = args.mobile_income_adjustments { builder.add_mobile_income_adjustments(x); }
                 builder.add_maximum_instrument_count(args.maximum_instrument_count);
                 if let Some(x) = args.catalog { builder.add_catalog(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -321149,6 +322014,12 @@ pub mod sxb {
                 let multi_instrument_enabled = self.multi_instrument_enabled();
                 let maximum_instrument_count = self.maximum_instrument_count();
                 let lot_size_units = self.lot_size_units();
+                let mobile_income_adjustments = self.mobile_income_adjustments().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 let markets = self.markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
@@ -321165,6 +322036,8 @@ pub mod sxb {
                     multi_instrument_enabled,
                     maximum_instrument_count,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     markets,
                 }
             }
@@ -321266,6 +322139,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_income_adjustments(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>(SxbOp126PlanNpcEquityBootstrapRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, None)}
+            }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp126PlanNpcEquityBootstrapRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
+
+            #[inline]
             pub fn markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'a>>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -321292,6 +322181,8 @@ pub mod sxb {
                     .visit_field::<bool>("multi_instrument_enabled", Self::VT_MULTI_INSTRUMENT_ENABLED, false)?
                     .visit_field::<u32>("maximum_instrument_count", Self::VT_MAXIMUM_INSTRUMENT_COUNT, false)?
                     .visit_field::<i64>("lot_size_units", Self::VT_LOT_SIZE_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1>>>>("mobile_income_adjustments", Self::VT_MOBILE_INCOME_ADJUSTMENTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1>>>>("markets", Self::VT_MARKETS, false)?
                     .finish();
                 Ok(())
@@ -321311,6 +322202,8 @@ pub mod sxb {
             pub multi_instrument_enabled: bool,
             pub maximum_instrument_count: u32,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'a>>>>>,
         }
 
@@ -321330,6 +322223,8 @@ pub mod sxb {
                     multi_instrument_enabled: false,
                     maximum_instrument_count: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     markets: None,
                 }
             }
@@ -321402,6 +322297,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_income_adjustments(&mut self, mobile_income_adjustments: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp126PlanNpcEquityBootstrapRequestV1::VT_MOBILE_INCOME_ADJUSTMENTS, mobile_income_adjustments);
+            }
+
+            #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp126PlanNpcEquityBootstrapRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn add_markets(&mut self, markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1<'b >>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp126PlanNpcEquityBootstrapRequestV1::VT_MARKETS, markets);
             }
@@ -321437,6 +322342,8 @@ pub mod sxb {
                 ds.field("multi_instrument_enabled", &self.multi_instrument_enabled());
                 ds.field("maximum_instrument_count", &self.maximum_instrument_count());
                 ds.field("lot_size_units", &self.lot_size_units());
+                ds.field("mobile_income_adjustments", &self.mobile_income_adjustments());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.field("markets", &self.markets());
                 ds.finish()
             }
@@ -321457,6 +322364,8 @@ pub mod sxb {
             pub multi_instrument_enabled: bool,
             pub maximum_instrument_count: u32,
             pub lot_size_units: i64,
+            pub mobile_income_adjustments: Option<alloc::vec::Vec<SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub markets: Option<alloc::vec::Vec<SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T>>,
         }
 
@@ -321475,6 +322384,8 @@ pub mod sxb {
                     multi_instrument_enabled: false,
                     maximum_instrument_count: 0,
                     lot_size_units: 0,
+                    mobile_income_adjustments: None,
+                    mobile_market_ids: None,
                     markets: None,
                 }
             }
@@ -321503,6 +322414,12 @@ pub mod sxb {
                 let multi_instrument_enabled = self.multi_instrument_enabled;
                 let maximum_instrument_count = self.maximum_instrument_count;
                 let lot_size_units = self.lot_size_units;
+                let mobile_income_adjustments = self.mobile_income_adjustments.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 let markets = self.markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
@@ -321519,6 +322436,8 @@ pub mod sxb {
                     multi_instrument_enabled,
                     maximum_instrument_count,
                     lot_size_units,
+                    mobile_income_adjustments,
+                    mobile_market_ids,
                     markets,
                 })
             }
@@ -328559,6 +329478,7 @@ pub mod sxb {
             pub const VT_PRICE_UPDATES: ::flatbuffers::VOffsetT = 44;
             pub const VT_EVENTS: ::flatbuffers::VOffsetT = 46;
             pub const VT_PROJECT_OBSERVATION_SOURCES_MARKETS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_MOBILE_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -328573,6 +329493,7 @@ pub mod sxb {
                 let mut builder = SxbOp138AssembleEconomyObservationRequestV1Builder::new(_fbb);
                 builder.add_shutdown_ledger_last_game_day(args.shutdown_ledger_last_game_day);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.mobile_market_ids { builder.add_mobile_market_ids(x); }
                 if let Some(x) = args.project_observation_sources_markets { builder.add_project_observation_sources_markets(x); }
                 if let Some(x) = args.events { builder.add_events(x); }
                 if let Some(x) = args.price_updates { builder.add_price_updates(x); }
@@ -328653,6 +329574,9 @@ pub mod sxb {
                 let project_observation_sources_markets = self.project_observation_sources_markets().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let mobile_market_ids = self.mobile_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 SxbOp138AssembleEconomyObservationRequestV1T {
                     tag,
                     classify_markets_markets,
@@ -328677,6 +329601,7 @@ pub mod sxb {
                     price_updates,
                     events,
                     project_observation_sources_markets,
+                    mobile_market_ids,
                 }
             }
 
@@ -328863,6 +329788,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>(SxbOp138AssembleEconomyObservationRequestV1::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, None)}
             }
+
+            #[inline]
+            pub fn mobile_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp138AssembleEconomyObservationRequestV1::VT_MOBILE_MARKET_IDS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp138AssembleEconomyObservationRequestV1<'_> {
@@ -328894,6 +329827,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1>>>>("price_updates", Self::VT_PRICE_UPDATES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1>>>>("events", Self::VT_EVENTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1>>>>("project_observation_sources_markets", Self::VT_PROJECT_OBSERVATION_SOURCES_MARKETS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("mobile_market_ids", Self::VT_MOBILE_MARKET_IDS, false)?
                     .finish();
                 Ok(())
             }
@@ -328923,6 +329857,7 @@ pub mod sxb {
             pub price_updates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1<'a>>>>>,
             pub events: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationEventRequestV1<'a>>>>>,
             pub project_observation_sources_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyObservationMarketRequestV1<'a>>>>>,
+            pub mobile_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
         }
 
         impl<'a> Default for SxbOp138AssembleEconomyObservationRequestV1Args<'a> {
@@ -328952,6 +329887,7 @@ pub mod sxb {
                     price_updates: None,
                     events: None,
                     project_observation_sources_markets: None,
+                    mobile_market_ids: None,
                 }
             }
         }
@@ -329078,6 +330014,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_market_ids(&mut self, mobile_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp138AssembleEconomyObservationRequestV1::VT_MOBILE_MARKET_IDS, mobile_market_ids);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp138AssembleEconomyObservationRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp138AssembleEconomyObservationRequestV1Builder {
@@ -329119,6 +330060,7 @@ pub mod sxb {
                 ds.field("price_updates", &self.price_updates());
                 ds.field("events", &self.events());
                 ds.field("project_observation_sources_markets", &self.project_observation_sources_markets());
+                ds.field("mobile_market_ids", &self.mobile_market_ids());
                 ds.finish()
             }
         }
@@ -329149,6 +330091,7 @@ pub mod sxb {
             pub price_updates: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>>,
             pub events: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationEventRequestV1T>>,
             pub project_observation_sources_markets: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyObservationMarketRequestV1T>>,
+            pub mobile_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
         }
 
         impl Default for SxbOp138AssembleEconomyObservationRequestV1T {
@@ -329177,6 +330120,7 @@ pub mod sxb {
                     price_updates: None,
                     events: None,
                     project_observation_sources_markets: None,
+                    mobile_market_ids: None,
                 }
             }
         }
@@ -329241,6 +330185,9 @@ pub mod sxb {
                 let project_observation_sources_markets = self.project_observation_sources_markets.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let mobile_market_ids = self.mobile_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp138AssembleEconomyObservationRequestV1::create(_fbb, &SxbOp138AssembleEconomyObservationRequestV1Args{
                     tag,
                     classify_markets_markets,
@@ -329265,6 +330212,7 @@ pub mod sxb {
                     price_updates,
                     events,
                     project_observation_sources_markets,
+                    mobile_market_ids,
                 })
             }
         }
@@ -374140,12 +375088,14 @@ pub mod sxb {
             pub const VT_COVERAGE_PPM: ::flatbuffers::VOffsetT = 40;
             pub const VT_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 42;
             pub const VT_ASSET_PROXY: ::flatbuffers::VOffsetT = 44;
-            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 46;
-            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 48;
-            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
-            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 52;
-            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 54;
-            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 56;
+            pub const VT_MOBILE_ECONOMIC_FLOW_PROXY: ::flatbuffers::VOffsetT = 46;
+            pub const VT_MOBILE_ASSET_PROXY: ::flatbuffers::VOffsetT = 48;
+            pub const VT_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_MARKET_OBSERVATIONS: ::flatbuffers::VOffsetT = 52;
+            pub const VT_MISSING_MARKET_IDS: ::flatbuffers::VOffsetT = 54;
+            pub const VT_BLOCKERS: ::flatbuffers::VOffsetT = 56;
+            pub const VT_POLICY_HASH: ::flatbuffers::VOffsetT = 58;
+            pub const VT_STATE_HASH: ::flatbuffers::VOffsetT = 60;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -374158,6 +375108,8 @@ pub mod sxb {
                 args: &'args SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1<'bldr>> {
                 let mut builder = SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1Builder::new(_fbb);
+                builder.add_mobile_asset_proxy(args.mobile_asset_proxy);
+                builder.add_mobile_economic_flow_proxy(args.mobile_economic_flow_proxy);
                 builder.add_asset_proxy(args.asset_proxy);
                 builder.add_economic_flow_proxy(args.economic_flow_proxy);
                 builder.add_coverage_ppm(args.coverage_ppm);
@@ -374228,6 +375180,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm();
                 let economic_flow_proxy = self.economic_flow_proxy();
                 let asset_proxy = self.asset_proxy();
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy();
+                let mobile_asset_proxy = self.mobile_asset_proxy();
                 let covered_market_ids = self.covered_market_ids().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
@@ -374268,6 +375222,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,
@@ -374446,6 +375402,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn mobile_economic_flow_proxy(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn mobile_asset_proxy(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1::VT_MOBILE_ASSET_PROXY, Some(0)).unwrap()}
+            }
+
+            #[inline]
             pub fn covered_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
                 // Safety:
                 // Created from valid Table for this object
@@ -374521,6 +375493,8 @@ pub mod sxb {
                     .visit_field::<i64>("coverage_ppm", Self::VT_COVERAGE_PPM, false)?
                     .visit_field::<i64>("economic_flow_proxy", Self::VT_ECONOMIC_FLOW_PROXY, false)?
                     .visit_field::<i64>("asset_proxy", Self::VT_ASSET_PROXY, false)?
+                    .visit_field::<i64>("mobile_economic_flow_proxy", Self::VT_MOBILE_ECONOMIC_FLOW_PROXY, false)?
+                    .visit_field::<i64>("mobile_asset_proxy", Self::VT_MOBILE_ASSET_PROXY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("covered_market_ids", Self::VT_COVERED_MARKET_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1>>>>("market_observations", Self::VT_MARKET_OBSERVATIONS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("missing_market_ids", Self::VT_MISSING_MARKET_IDS, false)?
@@ -374554,6 +375528,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: i64,
             pub asset_proxy: i64,
+            pub mobile_economic_flow_proxy: i64,
+            pub mobile_asset_proxy: i64,
             pub covered_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub market_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1<'a>>>>>,
             pub missing_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
@@ -374587,6 +375563,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -374709,6 +375687,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_mobile_economic_flow_proxy(&mut self, mobile_economic_flow_proxy: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1::VT_MOBILE_ECONOMIC_FLOW_PROXY, mobile_economic_flow_proxy, 0);
+            }
+
+            #[inline]
+            pub fn add_mobile_asset_proxy(&mut self, mobile_asset_proxy: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1::VT_MOBILE_ASSET_PROXY, mobile_asset_proxy, 0);
+            }
+
+            #[inline]
             pub fn add_covered_market_ids(&mut self, covered_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1::VT_COVERED_MARKET_IDS, covered_market_ids);
             }
@@ -374778,6 +375766,8 @@ pub mod sxb {
                 ds.field("coverage_ppm", &self.coverage_ppm());
                 ds.field("economic_flow_proxy", &self.economic_flow_proxy());
                 ds.field("asset_proxy", &self.asset_proxy());
+                ds.field("mobile_economic_flow_proxy", &self.mobile_economic_flow_proxy());
+                ds.field("mobile_asset_proxy", &self.mobile_asset_proxy());
                 ds.field("covered_market_ids", &self.covered_market_ids());
                 ds.field("market_observations", &self.market_observations());
                 ds.field("missing_market_ids", &self.missing_market_ids());
@@ -374812,6 +375802,8 @@ pub mod sxb {
             pub coverage_ppm: i64,
             pub economic_flow_proxy: i64,
             pub asset_proxy: i64,
+            pub mobile_economic_flow_proxy: i64,
+            pub mobile_asset_proxy: i64,
             pub covered_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub market_observations: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T>>,
             pub missing_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
@@ -374844,6 +375836,8 @@ pub mod sxb {
                     coverage_ppm: 0,
                     economic_flow_proxy: 0,
                     asset_proxy: 0,
+                    mobile_economic_flow_proxy: 0,
+                    mobile_asset_proxy: 0,
                     covered_market_ids: None,
                     market_observations: None,
                     missing_market_ids: None,
@@ -374898,6 +375892,8 @@ pub mod sxb {
                 let coverage_ppm = self.coverage_ppm;
                 let economic_flow_proxy = self.economic_flow_proxy;
                 let asset_proxy = self.asset_proxy;
+                let mobile_economic_flow_proxy = self.mobile_economic_flow_proxy;
+                let mobile_asset_proxy = self.mobile_asset_proxy;
                 let covered_market_ids = self.covered_market_ids.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
@@ -374938,6 +375934,8 @@ pub mod sxb {
                     coverage_ppm,
                     economic_flow_proxy,
                     asset_proxy,
+                    mobile_economic_flow_proxy,
+                    mobile_asset_proxy,
                     covered_market_ids,
                     market_observations,
                     missing_market_ids,

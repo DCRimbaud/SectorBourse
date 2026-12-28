@@ -525,6 +525,10 @@ mod _wire_generated_bindings {
         output.economic_flow_proxy = value_economic_flow_proxy;
         let value_asset_proxy = source.asset_proxy;
         output.asset_proxy = value_asset_proxy;
+        let value_mobile_economic_flow_proxy = source.mobile_economic_flow_proxy;
+        output.mobile_economic_flow_proxy = value_mobile_economic_flow_proxy;
+        let value_mobile_asset_proxy = source.mobile_asset_proxy;
+        output.mobile_asset_proxy = value_mobile_asset_proxy;
         let mut value_covered_market_ids_wire = Vec::with_capacity(source.covered_market_ids.len());
         for value_covered_market_ids_item in source.covered_market_ids {
             let value_covered_market_ids_value = value_covered_market_ids_item.to_owned();

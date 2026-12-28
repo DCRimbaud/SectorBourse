@@ -12,12 +12,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.MarketDayOpenCarryV1;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
@@ -38,6 +39,13 @@ import org.sectorbourse.contracts.settlement.TerminationSettlementStatusV1;
  * 构造和校验。
  */
 public final class RustTradingAuthorityV1 implements AutoCloseable {
+  /** 使用同一已提交公司日上下文生成默认 DTO 的单日观察回调。 */
+  @FunctionalInterface
+  public interface CompanyDayObservationSourceV1 {
+    sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepare(
+        long gameDay, CompanyDailyObservationContextV1 context);
+  }
+
   private static final Logger LOG = Logger.getLogger(RustTradingAuthorityV1.class);
 
   /** Rust 配置与宿主输入使用的稳定账户身份。 */
@@ -341,7 +349,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       long requestedDay,
       int requestedTick,
       int maximumSteps,
-      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
+      CompanyDayObservationSourceV1 companyDaySource) {
     requireTradingOpen();
     requireOwnerThread();
     if (maximumSteps < 1 || maximumSteps > 32) {
@@ -380,9 +388,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 使用轻量日观察回调追赶 campaign day。 */
   public boolean advanceToCampaignDay(
-      long campaignDay,
-      int maximumSteps,
-      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
+      long campaignDay, int maximumSteps, CompanyDayObservationSourceV1 companyDaySource) {
     requireTradingOpen();
     requireOwnerThread();
     long currentDay = cashSession.observation().dayId();
@@ -397,7 +403,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       long targetDay,
       int targetTick,
       int ticksPerDay,
-      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
+      CompanyDayObservationSourceV1 companyDaySource) {
     long startedNanos = System.nanoTime();
     long dayOpenUs = 0L;
     long companyUs = 0L;
@@ -410,12 +416,22 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       StarsectorEconomyObserver.beginDayTransitionCaptureScope();
     }
     try {
+      CompanyDailyObservationContextV1 companyDayContext = null;
       sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] dayOpenFacts =
           new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0];
       if (dayBoundary) {
+        if (companyDaySource == null) {
+          throw new IllegalStateException("company day observation source is not bound");
+        }
+        long companyStartedNanos = System.nanoTime();
+        companyDayContext = cashSession.companyLifecycleAuthority().readDailyObservationContext();
+        companyUs += elapsedUs(companyStartedNanos);
+        Map<String, Long> mobileIncomeAdjustments =
+            StarsectorEconomyCompanyProjectionAdapterV1.committedMobileIncomeAdjustments(
+                companyDayContext.states());
         long dayOpenStartedNanos = System.nanoTime();
         StarsectorMarketDayOpenSource.RawDayOpenPlanV1 raw =
-            planRawDayOpenObservation(observation.dayId(), targetDay);
+            planRawDayOpenObservation(observation.dayId(), targetDay, mobileIncomeAdjustments);
         dayOpenUs = elapsedUs(dayOpenStartedNanos);
         dayOpenFacts =
             new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] {
@@ -425,16 +441,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       List<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyObservations =
           new ArrayList<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>();
       if (dayBoundary) {
-        if (companyDaySource == null) {
-          throw new IllegalStateException("company day observation source is not bound");
-        }
         for (long closedDay = observation.dayId();
             closedDay < targetDay;
             closedDay = Math.addExact(closedDay, 1L)) {
           long companyStartedNanos = System.nanoTime();
           companyObservations.add(
               Objects.requireNonNull(
-                  companyDaySource.apply(closedDay), "company day observation " + closedDay));
+                  companyDaySource.prepare(closedDay, companyDayContext),
+                  "company day observation " + closedDay));
           companyUs += elapsedUs(companyStartedNanos);
           companyCount++;
         }
@@ -522,7 +536,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   private StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planRawDayOpenObservation(
-      long currentDay, long targetDay) {
+      long currentDay, long targetDay, Map<String, Long> mobileIncomeAdjustments) {
     if (dayOpenSource == null) {
       throw new IllegalStateException("market day-open source is not bound");
     }
@@ -535,7 +549,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
     Map<String, MarketDayOpenCarryV1> carry = tradingSession.marketDayOpenCarry();
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
-        ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
+        ((StarsectorMarketDayOpenSource) dayOpenSource)
+            .observeRawNextDay(currentDay, carry, mobileIncomeAdjustments);
     // 原始观察可以多携带尚未上市的公司候选上下文，由 Rust 生命周期权威决定是否纳入市场，
     // 这里只核对目标日；现有 lane 是否闭合仍由 Rust 日开验证 fail-closed 检查。
     if (planned.dayId() != targetDay) {

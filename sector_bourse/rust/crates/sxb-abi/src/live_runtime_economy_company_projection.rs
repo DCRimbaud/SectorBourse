@@ -7,8 +7,9 @@
 use serde::{Deserialize, Serialize};
 use sxb_application::{
     canonicalize_economy_company_projection_policy, create_catalog_equity_instrument_link,
-    project_economy_company_batch, select_unique_catalog_company_indices,
-    EconomyCompanyCatalogSelectionFactV1, EconomyCompanyExclusionV1,
+    exclude_mobile_market_classifications, project_economy_company_batch_with_mobile_adjustments,
+    select_unique_catalog_company_indices, EconomyCompanyCatalogSelectionFactV1,
+    EconomyCompanyExclusionV1, EconomyCompanyMobileIncomeAdjustmentFactV1,
     EconomyCompanyProjectionAggregationKeyFactV1,
     EconomyCompanyProjectionClassificationBatchFactV1,
     EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
@@ -45,6 +46,10 @@ enum ProjectionRequest {
         catalog: Vec<CatalogEntryRequest>,
         listing_game_day: i64,
         lot_size_units: i64,
+        #[serde(default)]
+        mobile_income_adjustments: Vec<MobileIncomeAdjustmentRequest>,
+        #[serde(default)]
+        mobile_market_ids: Vec<String>,
     },
     Link {
         company: CompanyIdentityRequest,
@@ -56,6 +61,25 @@ enum ProjectionRequest {
         projections: Vec<SelectionRequest>,
         catalog: Vec<CatalogEntryRequest>,
     },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct MobileIncomeAdjustmentRequest {
+    pub(crate) company_id: String,
+    pub(crate) extra_income_minor_units: i64,
+}
+
+fn prepare_mobile_income_adjustments(
+    requests: Vec<MobileIncomeAdjustmentRequest>,
+) -> Vec<EconomyCompanyMobileIncomeAdjustmentFactV1> {
+    requests
+        .into_iter()
+        .map(|request| EconomyCompanyMobileIncomeAdjustmentFactV1 {
+            company_id: request.company_id,
+            extra_income_minor_units: request.extra_income_minor_units,
+        })
+        .collect()
 }
 
 #[derive(Debug, Deserialize)]
@@ -638,16 +662,25 @@ fn evaluate(
             catalog,
             listing_game_day,
             lot_size_units,
+            mobile_income_adjustments,
+            mobile_market_ids,
         } => {
-            let classifications = prepare_classification_batch(classifications)?;
+            let classifications = exclude_mobile_market_classifications(
+                &prepare_classification_batch(classifications)?,
+                &mobile_market_ids,
+            )
+            .map_err(|_| EconomyCompanyProjectionErrorV1::InvalidInput)?;
             let policy = prepare_policy(policy)?;
             let catalog = prepare_catalog(catalog)?;
-            let batch = project_economy_company_batch(
+            let mobile_income_adjustments =
+                prepare_mobile_income_adjustments(mobile_income_adjustments);
+            let batch = project_economy_company_batch_with_mobile_adjustments(
                 &classifications,
                 &policy,
                 &catalog,
                 listing_game_day,
                 lot_size_units,
+                &mobile_income_adjustments,
             )?;
             Ok(ProjectionResponse::projected(BatchView::from_batch(
                 &batch,
@@ -1019,6 +1052,52 @@ mod tests {
         assert_eq!(
             response["batch"]["exclusions"][0]["exclusionHash"],
             "7a40ab3e49a07e328125e6feafed0b556d5b78104b7dc0245e4cd1f5fe6a0160"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_market_filter_and_income_adjustment_share_one_projection_boundary(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let filtered = aggregate_request().replace(
+            "\"operation\":\"PROJECT\",",
+            "\"operation\":\"PROJECT\",\"mobileMarketIds\":[\"market-a\"],",
+        );
+        let response: Value = serde_json::from_str(&evaluate_json(&filtered))?;
+        assert_eq!(response["status"], "PROJECTED");
+        assert_eq!(response["batch"]["inputClassificationCount"], 3);
+        let companies = response["batch"]["companies"]
+            .as_array()
+            .ok_or("projection companies are missing")?;
+        assert_eq!(1, companies.len());
+        assert!(companies[0]["marketIds"]
+            .as_array()
+            .ok_or("projection marketIds are missing")?
+            .iter()
+            .all(|value| value != "market-a"));
+        let fixed_income = companies[0]["income"]["knownSumMinorUnits"]
+            .as_i64()
+            .ok_or("projection income is missing")?;
+
+        let company_id = value("Aggregate.CompanyId")?;
+        let requested = i64::MAX / 4;
+        let adjusted = filtered.replace(
+            "\"listingGameDay\"",
+            &format!(
+                "\"mobileIncomeAdjustments\":[{{\"companyId\":\"{company_id}\",\"extraIncomeMinorUnits\":{requested}}}],\"listingGameDay\""
+            ),
+        );
+        let response: Value = serde_json::from_str(&evaluate_json(&adjusted))?;
+        assert_eq!(response["status"], "PROJECTED");
+        assert_eq!(
+            response["batch"]["companies"][0]["income"]["knownSumMinorUnits"],
+            fixed_income
+                + fixed_income / 1_000_000 * 350_000
+                + fixed_income % 1_000_000 * 350_000 / 1_000_000
+        );
+        assert_eq!(
+            response["batch"]["companies"][0]["income"]["sourceCount"],
+            1
         );
         Ok(())
     }

@@ -236,6 +236,8 @@ struct CompanyDayObservationDto {
     policy: CompanyLifecyclePolicyRequest,
     #[serde(default)]
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
+    #[serde(default)]
+    mobile_operating_observations: Vec<super::company_day::MobileOperatingObservationRequest>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1058,12 +1060,18 @@ fn decode_company_observation(
         ),
         None => ShutdownBaselineObservationV1::NotObserved,
     };
+    let mobile_operating_observations = value
+        .mobile_operating_observations
+        .iter()
+        .map(|item| item.to_domain(before))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(LiveCompanyDayObservationV1 {
         game_day: value.game_day,
         batch,
         policy,
         shutdown_baseline,
         catalog,
+        mobile_operating_observations,
     })
 }
 

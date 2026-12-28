@@ -28,6 +28,7 @@ mod dividend;
 mod dividend_runtime;
 mod dividend_runtime_codec;
 mod ipo;
+mod mobile_operating;
 mod shutdown_baseline;
 mod state_parts;
 
@@ -79,6 +80,10 @@ pub use ipo::{
     IpoReleaseAcknowledgementResultV1, IpoReleaseRequestResultV1, IpoRoadshowResultV1,
     IpoRoadshowV1, IpoSubmissionResultV1, IpoTrancheKindV1, IpoTrancheStatusV1,
     IpoTransitionStatusV1, IpoUnlockBlockerV1, IpoUnlockEvidenceV1, PlayerIpoApplicationV1,
+};
+pub use mobile_operating::{
+    mobile_income_cap_for_fixed, MobileOperatingLedgerV1, MobileOperatingObservationV1,
+    MOBILE_OPERATING_POLICY_VERSION_V1,
 };
 pub use shutdown_baseline::{
     decode_industry_disruption_ledger, decode_industry_disruption_ledger_binary,
@@ -1151,6 +1156,44 @@ impl CompanyLifecycleStateV1 {
     #[must_use]
     pub const fn asset_proxy(&self) -> u64 {
         self.asset_proxy
+    }
+
+    /// 返回固定市场来源聚合出的经济流量代理。
+    ///
+    /// 生命周期状态里的 `economic_flow_proxy` 是供估值、股息和数据采集消费的总额；
+    /// 本方法只汇总固定市场观察，供移动经营上限和只读诊断使用，不参与上市资格计算。
+    #[must_use]
+    pub fn fixed_economic_flow_proxy(&self) -> u64 {
+        self.market_observations
+            .iter()
+            .filter(|observation| observation.eligible_for_default_company_aggregation())
+            .fold(0_u64, |sum, observation| {
+                sum.saturating_add(observation.economic_flow_proxy())
+            })
+    }
+
+    /// 返回固定市场来源聚合出的资产代理。
+    #[must_use]
+    pub fn fixed_asset_proxy(&self) -> u64 {
+        self.market_observations
+            .iter()
+            .filter(|observation| observation.eligible_for_default_company_aggregation())
+            .fold(0_u64, |sum, observation| {
+                sum.saturating_add(observation.asset_proxy())
+            })
+    }
+
+    /// 返回总额中由平滑移动经营贡献的经济流量部分。
+    #[must_use]
+    pub fn mobile_economic_flow_proxy(&self) -> u64 {
+        self.economic_flow_proxy
+            .saturating_sub(self.fixed_economic_flow_proxy())
+    }
+
+    /// 返回总额中由平滑移动经营贡献的资产部分。
+    #[must_use]
+    pub fn mobile_asset_proxy(&self) -> u64 {
+        self.asset_proxy.saturating_sub(self.fixed_asset_proxy())
     }
 
     /// 返回最近完整扫描缺失的已覆盖市场。

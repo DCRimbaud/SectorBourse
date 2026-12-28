@@ -24,6 +24,7 @@ public class SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
   private sxb.protocol.SxbEconomyObservationAssemblyCompanyObservationBatchViewV1T batch;
   private sxb.protocol.SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1T policy;
   private sxb.protocol.SxbEconomyObservationAssemblyShutdownEvidenceViewV1T[] shutdownEvidence;
+  private sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations;
 
   public long getGameDay() { return gameDay; }
 
@@ -45,6 +46,10 @@ public class SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
 
   public void setShutdownEvidence(sxb.protocol.SxbEconomyObservationAssemblyShutdownEvidenceViewV1T[] shutdownEvidence) { this.shutdownEvidence = shutdownEvidence; }
 
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] getMobileOperatingObservations() { return mobileOperatingObservations; }
+
+  public void setMobileOperatingObservations(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations) { this.mobileOperatingObservations = mobileOperatingObservations; }
+
 
   public SxbEconomyObservationAssemblyCompanyDayObservationViewV1T() {
     this.gameDay = 0L;
@@ -52,5 +57,6 @@ public class SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
     this.batch = null;
     this.policy = null;
     this.shutdownEvidence = null;
+    this.mobileOperatingObservations = null;
   }
 }

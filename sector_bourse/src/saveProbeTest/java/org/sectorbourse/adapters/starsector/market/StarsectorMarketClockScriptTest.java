@@ -42,7 +42,7 @@ class StarsectorMarketClockScriptTest {
               return Optional.empty();
             },
             1,
-            (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
+            (closedDay, context) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
             () -> {},
             () -> false);
 
@@ -57,7 +57,7 @@ class StarsectorMarketClockScriptTest {
         new StarsectorMarketClockScript(
             Optional::empty,
             1,
-            (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T());
+            (closedDay, context) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T());
 
     // 进入战斗或暂停时 Campaign 不会调度 runWhilePaused=false 的脚本，市场时钟随宿主人为冻结。
     assertFalse(script.runWhilePaused());

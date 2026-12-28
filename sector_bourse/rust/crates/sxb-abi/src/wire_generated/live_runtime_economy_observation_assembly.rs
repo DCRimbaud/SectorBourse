@@ -58,7 +58,13 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::AssembleCompanyDayInitialization => {
                 let field_game_day = source.game_day;
@@ -83,7 +89,13 @@ mod _wire_generated_bindings {
                         Some(field_bootstrap_fallback_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback })
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::ProjectObservationSources => {
                 let field_industries_wire = source.industries.as_ref().ok_or_else(|| "missing required field industries".to_owned())?;
@@ -1294,6 +1306,13 @@ mod _wire_generated_bindings {
             let value_shutdown_evidence = value_shutdown_evidence_wire;
             output.shutdown_evidence = Some(value_shutdown_evidence);
         }
+        let mut value_mobile_operating_observations_wire = Vec::with_capacity(source.mobile_operating_observations.len());
+        for value_mobile_operating_observations_item in source.mobile_operating_observations {
+            let value_mobile_operating_observations_value = crate::live_runtime_handle::company_day::encode_sxb_company_day_mobile_operating_observation_request(value_mobile_operating_observations_item)?;
+            value_mobile_operating_observations_wire.push(value_mobile_operating_observations_value);
+        }
+        let value_mobile_operating_observations = value_mobile_operating_observations_wire;
+        output.mobile_operating_observations = Some(value_mobile_operating_observations);
         Ok(output)
     }
 
@@ -1498,7 +1517,13 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day })
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::AssembleCompanyDayInitialization => {
                 let field_game_day = source.game_day;
@@ -1523,7 +1548,13 @@ mod _wire_generated_bindings {
                         Some(field_bootstrap_fallback_inner)
                     }))
                 } else { None };
-                Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback })
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyObservationAssemblyRequestV1KindV1::ProjectObservationSources => {
                 let field_industries_wire = source.industries.as_ref().ok_or_else(|| "missing required field industries".to_owned())?;

@@ -10,15 +10,16 @@ use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
     CompanyObservationBatchV1, CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1,
+    MobileOperatingObservationV1,
 };
 
 use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
 use crate::economy_company_observation_factory::{
     create_economy_company_observation_batch,
     create_economy_company_observation_batch_with_evidence,
-    create_fallback_company_observation_batch, EconomyCompanyObservationProjectionFactV1,
-    EconomyCompanyObservationSourceFactV1, EconomyCompanyObservationSourceKindV1,
-    FallbackCompanyObservationIdentityFactV1,
+    create_fallback_company_observation_batch, project_economy_company_observations,
+    EconomyCompanyObservationProjectionFactV1, EconomyCompanyObservationSourceFactV1,
+    EconomyCompanyObservationSourceKindV1, FallbackCompanyObservationIdentityFactV1,
 };
 use crate::economy_company_projection::{
     project_economy_company_batch, EconomyCompanyProjectionAggregationKeyFactV1,
@@ -311,6 +312,8 @@ pub struct EconomyCompanyDayObservationAssemblyV1 {
     pub lifecycle_policy: CompanyLifecyclePolicyV1,
     /// 完整停产证据；缺失表示本次未观察停产基线。
     pub shutdown_evidence: Option<Vec<IndustryDisruptionFacilityEvidenceV1>>,
+    /// 本次由活跃移动市场投影出的原始经营贡献，不属于固定市场批次。
+    pub mobile_operating_observations: Vec<MobileOperatingObservationV1>,
 }
 
 /// 首日启动时可由 Rust 直接生成的公司日初始化 fallback 来源。
@@ -380,19 +383,47 @@ pub fn assemble_economy_company_day_observation(
     game_day: i64,
     shutdown_ledger_last_game_day: Option<i64>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
-    validate_observation_input(completeness, markets, game_day)?;
-    let classification = classify_economy_market_observations(markets)?;
-    let projection_input = projection_input(&classification);
-    let disruptions = disruption_classifications_from_classification(&classification);
-    assemble_classified_company_day_observation(
+    assemble_economy_company_day_observation_with_mobile_markets(
         completeness,
-        &projection_input,
-        &disruptions,
+        markets,
         company_states,
         catalog_entries,
         projection_policy,
         game_day,
         shutdown_ledger_last_game_day,
+        &[],
+    )
+}
+
+/// 从原始市场观察装配公司日事实，并把指定移动市场的经营贡献隔离出固定市场批次。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_observation_with_mobile_markets(
+    completeness: EconomyObservationCompletenessFactV1,
+    markets: &[EconomyHostMarketObservationV1],
+    company_states: &[EconomyCompanyCoverageFactV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    shutdown_ledger_last_game_day: Option<i64>,
+    mobile_market_ids: &[String],
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    validate_observation_input(completeness, markets, game_day)?;
+    let classification = classify_economy_market_observations(markets)?;
+    let projection_input = projection_input(&classification);
+    let disruptions = disruption_classifications_from_classification(&classification);
+    let mobile_market_ids = normalize_mobile_market_ids(mobile_market_ids)?;
+    let (fixed_classification, fixed_disruptions, mobile_classification) =
+        split_mobile_classification(&projection_input, &disruptions, &mobile_market_ids)?;
+    assemble_classified_company_day_observation(
+        completeness,
+        &fixed_classification,
+        &fixed_disruptions,
+        company_states,
+        catalog_entries,
+        projection_policy,
+        game_day,
+        shutdown_ledger_last_game_day,
+        mobile_classification.as_ref(),
     )
 }
 
@@ -411,8 +442,7 @@ pub fn assemble_economy_company_day_observation_from_classification(
     game_day: i64,
     shutdown_ledger_last_game_day: Option<i64>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
-    validate_classification_observation(completeness, classification, disruptions, game_day)?;
-    assemble_classified_company_day_observation(
+    assemble_economy_company_day_observation_from_classification_with_mobile_markets(
         completeness,
         classification,
         disruptions,
@@ -421,6 +451,37 @@ pub fn assemble_economy_company_day_observation_from_classification(
         projection_policy,
         game_day,
         shutdown_ledger_last_game_day,
+        &[],
+    )
+}
+
+/// 使用已完成分类装配公司日观察，并把指定移动市场从固定覆盖和停产证据中隔离。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_observation_from_classification_with_mobile_markets(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    company_states: &[EconomyCompanyCoverageFactV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    shutdown_ledger_last_game_day: Option<i64>,
+    mobile_market_ids: &[String],
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    validate_classification_observation(completeness, classification, disruptions, game_day)?;
+    let mobile_market_ids = normalize_mobile_market_ids(mobile_market_ids)?;
+    let (fixed_classification, fixed_disruptions, mobile_classification) =
+        split_mobile_classification(classification, disruptions, &mobile_market_ids)?;
+    assemble_classified_company_day_observation(
+        completeness,
+        &fixed_classification,
+        &fixed_disruptions,
+        company_states,
+        catalog_entries,
+        projection_policy,
+        game_day,
+        shutdown_ledger_last_game_day,
+        mobile_classification.as_ref(),
     )
 }
 
@@ -438,11 +499,41 @@ pub fn assemble_economy_company_day_initialization(
     game_day: i64,
     fallback: Option<&EconomyCompanyBootstrapFallbackFactV1>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    assemble_economy_company_day_initialization_with_mobile_markets(
+        completeness,
+        classification,
+        disruptions,
+        catalog_entries,
+        projection_policy,
+        game_day,
+        fallback,
+        &[],
+    )
+}
+
+/// 从分类事实装配首日公司日初始化，并把指定移动市场完全排除在固定覆盖与停产证据之外。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_initialization_with_mobile_markets(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    fallback: Option<&EconomyCompanyBootstrapFallbackFactV1>,
+    mobile_market_ids: &[String],
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
     validate_initialization_observation(completeness, classification, disruptions, game_day)?;
+    let mobile_market_ids = normalize_mobile_market_ids(mobile_market_ids)?;
+    if fallback.is_some_and(|value| mobile_market_ids.contains(&value.market_id)) {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let (fixed_classification, fixed_disruptions, _) =
+        split_mobile_classification(classification, disruptions, &mobile_market_ids)?;
     let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
     let projection_batch = project_economy_company_batch(
-        classification,
+        &fixed_classification,
         projection_policy,
         catalog_entries,
         game_day,
@@ -473,8 +564,8 @@ pub fn assemble_economy_company_day_initialization(
     let lifecycle_policy = bootstrap_npc_equity_lifecycle_policy_v1()
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
     let shutdown_evidence = if observation_is_complete(completeness) {
-        let mut evidence = Vec::with_capacity(disruptions.len());
-        for disruption in disruptions {
+        let mut evidence = Vec::with_capacity(fixed_disruptions.len());
+        for disruption in &fixed_disruptions {
             let observation = &disruption.observation;
             evidence.push(
                 IndustryDisruptionFacilityEvidenceV1::new(
@@ -499,7 +590,31 @@ pub fn assemble_economy_company_day_initialization(
         batch,
         lifecycle_policy,
         shutdown_evidence,
+        mobile_operating_observations: Vec::new(),
     })
+}
+
+/// 从完整分类中排除指定移动市场并重算固定分类批次规范哈希。
+///
+/// 该入口供固定公司投影的 ABI 适配层使用；移动市场只能经独立经营观察通道进入系统。
+pub fn exclude_mobile_market_classifications(
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    mobile_market_ids: &[String],
+) -> Result<EconomyCompanyProjectionClassificationBatchFactV1, EconomyObservationAssemblyErrorV1> {
+    let mobile_market_ids = normalize_mobile_market_ids(mobile_market_ids)?;
+    if mobile_market_ids.is_empty() {
+        return Ok(classification.clone());
+    }
+    let fixed_results = classification
+        .results
+        .iter()
+        .filter(|result| !mobile_market_ids.contains(&result.observation.market_id))
+        .cloned()
+        .collect::<Vec<_>>();
+    if fixed_results.len() == classification.results.len() {
+        return Ok(classification.clone());
+    }
+    classification_batch_from_results(fixed_results)
 }
 
 /// 规范化单条商品观察并派生规范哈希。
@@ -902,6 +1017,7 @@ fn assemble_classified_company_day_observation(
     projection_policy: &EconomyCompanyProjectionPolicyFactV1,
     game_day: i64,
     shutdown_ledger_last_game_day: Option<i64>,
+    mobile_classification: Option<&EconomyCompanyProjectionClassificationBatchFactV1>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
     let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
@@ -923,6 +1039,16 @@ fn assemble_classified_company_day_observation(
     )
     .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
     let projection_facts = observation_projection_facts(&projection_batch);
+    let mobile_operating_observations = match mobile_classification {
+        Some(mobile) => project_mobile_operating_observations(
+            mobile,
+            &projection_batch,
+            &active_catalog,
+            projection_policy,
+            game_day,
+        )?,
+        None => Vec::new(),
+    };
     let observation_complete = observation_is_complete(completeness);
     let scan_status = if observation_complete {
         CompanyScanStatus::Complete
@@ -982,7 +1108,197 @@ fn assemble_classified_company_day_observation(
         batch,
         lifecycle_policy,
         shutdown_evidence,
+        mobile_operating_observations,
     })
+}
+
+/// 规范化并去重移动市场标识；空值、重复项或非法标识使整批输入失败。
+pub fn normalize_mobile_market_ids(
+    values: &[String],
+) -> Result<BTreeSet<String>, EconomyObservationAssemblyErrorV1> {
+    let mut normalized = BTreeSet::new();
+    for value in values {
+        let value = require_identifier(value)?;
+        if !normalized.insert(value) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+    }
+    Ok(normalized)
+}
+
+fn split_mobile_classification(
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    mobile_market_ids: &BTreeSet<String>,
+) -> Result<
+    (
+        EconomyCompanyProjectionClassificationBatchFactV1,
+        Vec<IndustryDisruptionClassificationV1>,
+        Option<EconomyCompanyProjectionClassificationBatchFactV1>,
+    ),
+    EconomyObservationAssemblyErrorV1,
+> {
+    if mobile_market_ids.is_empty() {
+        return Ok((classification.clone(), disruptions.to_vec(), None));
+    }
+    let mut fixed_results = Vec::new();
+    let mut mobile_results = Vec::new();
+    for result in &classification.results {
+        if mobile_market_ids.contains(&result.observation.market_id) {
+            mobile_results.push(result.clone());
+        } else {
+            fixed_results.push(result.clone());
+        }
+    }
+    if mobile_results.is_empty() {
+        return Ok((classification.clone(), disruptions.to_vec(), None));
+    }
+    let mobile_hashes = mobile_results
+        .iter()
+        .map(|result| result.classification_hash.as_str())
+        .collect::<BTreeSet<_>>();
+    let fixed_disruptions = disruptions
+        .iter()
+        .filter(|item| !mobile_hashes.contains(item.classification_hash.as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+    Ok((
+        classification_batch_from_results(fixed_results)?,
+        fixed_disruptions,
+        Some(classification_batch_from_results(mobile_results)?),
+    ))
+}
+
+fn classification_batch_from_results(
+    mut results: Vec<EconomyCompanyProjectionClassificationFactV1>,
+) -> Result<EconomyCompanyProjectionClassificationBatchFactV1, EconomyObservationAssemblyErrorV1> {
+    results.sort_by(|left, right| {
+        compare_java_text(&left.observation.market_id, &right.observation.market_id)
+            .then_with(|| {
+                compare_java_text(&left.observation.faction_id, &right.observation.faction_id)
+            })
+            .then_with(|| {
+                compare_java_text(
+                    &left.observation.industry_id,
+                    &right.observation.industry_id,
+                )
+            })
+            .then_with(|| {
+                compare_optional_i64(
+                    left.observation.source_quantity,
+                    right.observation.source_quantity,
+                )
+            })
+            .then_with(|| {
+                compare_java_text(
+                    &left.observation.observation_hash,
+                    &right.observation.observation_hash,
+                )
+            })
+    });
+    let mut observation_writer = canonical_writer(OBSERVATION_SET_DOMAIN)?;
+    write_text(&mut observation_writer, &results.len().to_string())?;
+    for result in &results {
+        write_text(
+            &mut observation_writer,
+            &result.observation.observation_hash,
+        )?;
+    }
+    let observation_set_hash = observation_writer.finish_hex();
+    let mut classification_writer = canonical_writer(CLASSIFICATION_BATCH_DOMAIN)?;
+    write_text(&mut classification_writer, &observation_set_hash)?;
+    write_text(&mut classification_writer, &results.len().to_string())?;
+    for result in &results {
+        write_text(&mut classification_writer, &result.classification_hash)?;
+    }
+    let classification_hash = classification_writer.finish_hex();
+    Ok(EconomyCompanyProjectionClassificationBatchFactV1 {
+        classification_hash,
+        results,
+    })
+}
+
+fn project_mobile_operating_observations(
+    mobile_classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    fixed_batch: &EconomyCompanyProjectionBatchV1,
+    active_catalog: &CompanyCatalogV1,
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+) -> Result<Vec<MobileOperatingObservationV1>, EconomyObservationAssemblyErrorV1> {
+    if mobile_classification.results.is_empty() || fixed_batch.companies.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut mobile_policy = projection_policy.clone();
+    mobile_policy.policy_version = format!("{}-mobile-v1", mobile_policy.policy_version);
+    mobile_policy.eligible_kinds = vec![
+        EconomyIndustryKindV1::Industry,
+        EconomyIndustryKindV1::Structure,
+    ];
+    let mobile_batch = project_economy_company_batch(
+        mobile_classification,
+        &mobile_policy,
+        active_catalog.entries(),
+        game_day,
+        1,
+    )
+    .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
+    let fixed_company_ids = fixed_batch
+        .companies
+        .iter()
+        .map(|projection| projection.company.company_id())
+        .collect::<BTreeSet<_>>();
+    let mut observations = Vec::new();
+    for projection in &mobile_batch.companies {
+        let company_id = projection.company.company_id();
+        if !fixed_company_ids.contains(company_id) {
+            continue;
+        }
+        let fact = EconomyCompanyObservationProjectionFactV1 {
+            company_id: company_id.to_owned(),
+            faction_id: projection.company.faction_id().to_owned(),
+            normalized_sector: projection.company.normalized_sector().to_owned(),
+            income_known_sum_minor_units: projection.income.known_sum_minor_units,
+            sources: projection
+                .sources
+                .iter()
+                .map(|source| EconomyCompanyObservationSourceFactV1 {
+                    market_id: source.market_id.clone(),
+                    classification_hash: source.classification_hash.clone(),
+                    kind: source_kind(source.kind),
+                    player_owned: source.operational_evidence.player_owned,
+                    functional: source.operational_evidence.functional,
+                    disrupted: source.operational_evidence.disrupted,
+                })
+                .collect(),
+        };
+        let materialized = project_economy_company_observations(&fact)
+            .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?;
+        for observation in materialized {
+            observations.push(
+                MobileOperatingObservationV1::new(
+                    company_id.to_owned(),
+                    observation.market_id().to_owned(),
+                    projection.company.normalized_sector().to_owned(),
+                    observation.market_fingerprint_hash().to_owned(),
+                    observation.economic_flow_proxy(),
+                    observation.asset_proxy(),
+                )
+                .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+            );
+        }
+    }
+    observations.sort_by(|left, right| {
+        left.company_id()
+            .cmp(right.company_id())
+            .then_with(|| left.source_market_id().cmp(right.source_market_id()))
+    });
+    if observations.windows(2).any(|pair| {
+        pair[0].company_id() == pair[1].company_id()
+            && pair[0].source_market_id() == pair[1].source_market_id()
+    }) {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(observations)
 }
 
 struct PreparedObservationSet {
@@ -1859,7 +2175,10 @@ fn boolean_text(value: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+        assemble_economy_company_day_initialization,
+        assemble_economy_company_day_initialization_with_mobile_markets,
+        assemble_economy_company_day_observation,
+        assemble_economy_company_day_observation_with_mobile_markets,
         canonical_industry_observation_hash, classify_economy_market_observations,
         finish_classification, projection_input, EconomyCompanyBootstrapFallbackFactV1,
         EconomyCompanyCoverageFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
@@ -2895,6 +3214,7 @@ mod tests {
                         policy: initialization.lifecycle_policy.clone(),
                         shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
                         catalog: Some(initialization.catalog.clone()),
+                        mobile_operating_observations: Vec::new(),
                     },
                     LiveCompanyDayObservationV1 {
                         game_day: 2,
@@ -2902,6 +3222,7 @@ mod tests {
                         policy: daily.lifecycle_policy.clone(),
                         shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
                         catalog: Some(daily.catalog.clone()),
+                        mobile_operating_observations: Vec::new(),
                     },
                 ],
             },
@@ -2997,6 +3318,104 @@ mod tests {
         )?;
         assert_eq!(CompanyDayMutationStatusV1::Applied, observed.status());
         assert!(observed.reason_code().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_market_structure_contributes_separately_and_stays_out_of_fixed_evidence(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut fixed = market("fixed-market");
+        fixed.industry_income_minor_units = Some(10_000);
+        fixed.industries[0].income_minor_units = Some(10_000);
+        let mut mobile = market("mobile-market");
+        mobile.player_owned = true;
+        mobile.industry_income_minor_units = Some(50_000);
+        mobile.industries = vec![industry("heavyindustry", "structure")];
+        mobile.industries[0].income_minor_units = Some(50_000);
+
+        let assembly = assemble_economy_company_day_observation_with_mobile_markets(
+            complete_observation(2),
+            &[fixed, mobile],
+            &[],
+            &[],
+            &default_policy(),
+            5,
+            None,
+            &["mobile-market".to_owned()],
+        )?;
+
+        let fixed_observations = assembly.batch.observations();
+        assert_eq!(1, fixed_observations.len());
+        assert_eq!("fixed-market", fixed_observations[0].market_id());
+        assert_eq!(1, assembly.mobile_operating_observations.len());
+        assert_eq!(
+            "mobile-market",
+            assembly.mobile_operating_observations[0].source_market_id()
+        );
+        let evidence = assembly
+            .shutdown_evidence
+            .as_ref()
+            .ok_or("complete observation requires shutdown evidence")?;
+        assert_eq!(1, evidence.len());
+        assert_eq!("fixed-market:heavyindustry", evidence[0].facility_id());
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_market_cannot_create_company_during_initialization_or_daily_projection(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut mobile_only = market("mobile-only");
+        mobile_only.player_owned = true;
+        mobile_only.industry_income_minor_units = Some(50_000);
+        mobile_only.industries[0].income_minor_units = Some(50_000);
+        let classified = classify_economy_market_observations(std::slice::from_ref(&mobile_only))?;
+        let projection_input = projection_input(&classified);
+        let disruptions = classified
+            .results
+            .iter()
+            .map(|result| IndustryDisruptionClassificationV1 {
+                classification_hash: result.classification_hash.clone(),
+                observation: IndustryDisruptionObservationV1 {
+                    market_id: result.observation.market_id.clone(),
+                    industry_id: result.observation.industry_id.clone(),
+                    monthly_income_minor_units: result.observation.income_minor_units,
+                    remaining_disrupted_days_milli: result.observation.disrupted_days_milli,
+                    permanent_damage_minor_units: result.observation.permanent_damage_minor_units,
+                    restart_cost_minor_units: result.observation.restart_cost_minor_units,
+                    functional: result.observation.operational_evidence.functional,
+                    disrupted: result.observation.operational_evidence.disrupted,
+                },
+            })
+            .collect::<Vec<_>>();
+
+        let initialization = assemble_economy_company_day_initialization_with_mobile_markets(
+            complete_observation(1),
+            &projection_input,
+            &disruptions,
+            &[],
+            &default_policy(),
+            5,
+            None,
+            &["mobile-only".to_owned()],
+        )?;
+        assert!(initialization.batch.observations().is_empty());
+        assert!(initialization
+            .shutdown_evidence
+            .as_ref()
+            .is_some_and(Vec::is_empty));
+
+        let daily = assemble_economy_company_day_observation_with_mobile_markets(
+            complete_observation(1),
+            std::slice::from_ref(&mobile_only),
+            &[],
+            &[],
+            &default_policy(),
+            5,
+            None,
+            &["mobile-only".to_owned()],
+        )?;
+        assert!(daily.batch.observations().is_empty());
+        assert!(daily.mobile_operating_observations.is_empty());
         Ok(())
     }
 }

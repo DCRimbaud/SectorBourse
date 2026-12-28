@@ -47,6 +47,11 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
   public int shutdownEvidenceLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1.Vector shutdownEvidenceVector() { return shutdownEvidenceVector(new sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1.Vector()); }
   public sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1.Vector shutdownEvidenceVector(sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1.Vector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1 mobileOperatingObservations(int j) { return mobileOperatingObservations(new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1(), j); }
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1 mobileOperatingObservations(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1 obj, int j) { int o = __offset(20); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int mobileOperatingObservationsLength() { int o = __offset(20); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector mobileOperatingObservationsVector() { return mobileOperatingObservationsVector(new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector()); }
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector mobileOperatingObservationsVector(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder,
       int expectedGenerationOffset,
@@ -56,10 +61,12 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       int policyOffset,
       boolean hasGameDay,
       long gameDay,
-      int shutdownEvidenceOffset) {
-    builder.startTable(8);
+      int shutdownEvidenceOffset,
+      int mobileOperatingObservationsOffset) {
+    builder.startTable(9);
     SxbOp116ObserveCompanyDayRequestV1.addGameDay(builder, gameDay);
     SxbOp116ObserveCompanyDayRequestV1.addExpectedSequence(builder, expectedSequence);
+    SxbOp116ObserveCompanyDayRequestV1.addMobileOperatingObservations(builder, mobileOperatingObservationsOffset);
     SxbOp116ObserveCompanyDayRequestV1.addShutdownEvidence(builder, shutdownEvidenceOffset);
     SxbOp116ObserveCompanyDayRequestV1.addPolicy(builder, policyOffset);
     SxbOp116ObserveCompanyDayRequestV1.addBatch(builder, batchOffset);
@@ -69,7 +76,7 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
     return SxbOp116ObserveCompanyDayRequestV1.endSxbOp116ObserveCompanyDayRequestV1(builder);
   }
 
-  public static void startSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) { builder.startTable(8); }
+  public static void startSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) { builder.startTable(9); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(0, expectedGenerationOffset, 0); }
   public static void addExpectedSequence(FlatBufferBuilder builder, long expectedSequence) { builder.addLong(1, expectedSequence, 0L); }
   public static void addCatalogSnapshot(FlatBufferBuilder builder, int catalogSnapshotOffset) { builder.addOffset(2, catalogSnapshotOffset, 0); }
@@ -83,6 +90,9 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
   public static void addShutdownEvidence(FlatBufferBuilder builder, int shutdownEvidenceOffset) { builder.addOffset(7, shutdownEvidenceOffset, 0); }
   public static int createShutdownEvidenceVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startShutdownEvidenceVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addMobileOperatingObservations(FlatBufferBuilder builder, int mobileOperatingObservationsOffset) { builder.addOffset(8, mobileOperatingObservationsOffset, 0); }
+  public static int createMobileOperatingObservationsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startMobileOperatingObservationsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -118,6 +128,9 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
     sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T[] _oShutdownEvidence = new sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T[shutdownEvidenceLength()];
     for (int _j = 0; _j < shutdownEvidenceLength(); ++_j) {_oShutdownEvidence[_j] = (shutdownEvidence(_j) != null ? shutdownEvidence(_j).unpack() : null);}
     _o.setShutdownEvidence(_oShutdownEvidence);
+    sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] _oMobileOperatingObservations = new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[mobileOperatingObservationsLength()];
+    for (int _j = 0; _j < mobileOperatingObservationsLength(); ++_j) {_oMobileOperatingObservations[_j] = (mobileOperatingObservations(_j) != null ? mobileOperatingObservations(_j).unpack() : null);}
+    _o.setMobileOperatingObservations(_oMobileOperatingObservations);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp116ObserveCompanyDayRequestV1T _o) {
     if (_o == null) return 0;
@@ -138,6 +151,13 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       for (sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T _e : _o.getShutdownEvidence()) { __shutdownEvidence[_j_loop2] = sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1.pack(builder, _e); _j_loop2++;}
       _shutdownEvidence = createShutdownEvidenceVector(builder, __shutdownEvidence);
     }
+    int _mobileOperatingObservations = 0;
+    if (_o.getMobileOperatingObservations() != null) {
+      int[] __mobileOperatingObservations = new int[_o.getMobileOperatingObservations().length];
+      int _j_loop3 = 0;
+      for (sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T _e : _o.getMobileOperatingObservations()) { __mobileOperatingObservations[_j_loop3] = sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.pack(builder, _e); _j_loop3++;}
+      _mobileOperatingObservations = createMobileOperatingObservationsVector(builder, __mobileOperatingObservations);
+    }
     return createSxbOp116ObserveCompanyDayRequestV1(
       builder,
       _expectedGeneration,
@@ -147,6 +167,7 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       _policy,
       _o.getHasGameDay(),
       _o.getGameDay(),
-      _shutdownEvidence);
+      _shutdownEvidence,
+      _mobileOperatingObservations);
   }
 }

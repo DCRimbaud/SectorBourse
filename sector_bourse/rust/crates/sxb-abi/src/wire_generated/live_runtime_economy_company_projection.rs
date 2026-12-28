@@ -39,7 +39,19 @@ mod _wire_generated_bindings {
                 }
                 let field_listing_game_day = source.listing_game_day;
                 let field_lot_size_units = source.lot_size_units;
-                Ok(ProjectionRequest::Project { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, lot_size_units: field_lot_size_units })
+                let field_mobile_income_adjustments_wire = source.mobile_income_adjustments.as_ref().ok_or_else(|| "missing required field mobile_income_adjustments".to_owned())?;
+                let mut field_mobile_income_adjustments = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
+                for field_mobile_income_adjustments_item in field_mobile_income_adjustments_wire {
+                    let field_mobile_income_adjustments_value = decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_item)?;
+                    field_mobile_income_adjustments.push(field_mobile_income_adjustments_value);
+                }
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(ProjectionRequest::Project { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, lot_size_units: field_lot_size_units, mobile_income_adjustments: field_mobile_income_adjustments, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyCompanyProjectionProjectionRequestV1KindV1::Link => {
                 let field_company_wire = source.company.as_ref().ok_or_else(|| "missing required field company".to_owned())?;
@@ -71,6 +83,18 @@ mod _wire_generated_bindings {
             }
             _ => Err("unsupported ProjectionRequest tag".to_owned()),
         }
+    }
+
+    pub(crate) fn decode_sxb_economy_company_projection_mobile_income_adjustment_request(
+        source: &wire::SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T,
+    ) -> Result<MobileIncomeAdjustmentRequest, String> {
+        let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
+        let field_company_id = field_company_id_wire.clone();
+        let field_extra_income_minor_units = source.extra_income_minor_units;
+        Ok(MobileIncomeAdjustmentRequest {
+            company_id: field_company_id,
+            extra_income_minor_units: field_extra_income_minor_units,
+        })
     }
 
     pub(crate) fn decode_sxb_economy_company_projection_policy_request(
@@ -696,7 +720,19 @@ mod _wire_generated_bindings {
                 }
                 let field_listing_game_day = source.listing_game_day;
                 let field_lot_size_units = source.lot_size_units;
-                Ok(ProjectionRequest::Project { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, lot_size_units: field_lot_size_units })
+                let field_mobile_income_adjustments_wire = source.mobile_income_adjustments.as_ref().ok_or_else(|| "missing required field mobile_income_adjustments".to_owned())?;
+                let mut field_mobile_income_adjustments = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
+                for field_mobile_income_adjustments_item in field_mobile_income_adjustments_wire {
+                    let field_mobile_income_adjustments_value = decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_item)?;
+                    field_mobile_income_adjustments.push(field_mobile_income_adjustments_value);
+                }
+                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
+                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
+                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
+                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                }
+                Ok(ProjectionRequest::Project { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, lot_size_units: field_lot_size_units, mobile_income_adjustments: field_mobile_income_adjustments, mobile_market_ids: field_mobile_market_ids })
             }
             wire::SxbEconomyCompanyProjectionProjectionRequestV1KindV1::Link => {
                 let field_company_wire = source.company.as_ref().ok_or_else(|| "missing required field company".to_owned())?;

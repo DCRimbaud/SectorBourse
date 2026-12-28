@@ -64,29 +64,31 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
   public long coveragePpm() { int o = __offset(40); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long economicFlowProxy() { int o = __offset(42); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long assetProxy() { int o = __offset(44); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public String coveredMarketIds(int j) { int o = __offset(46); return o != 0 ? __string(__vector(o) + j * 4) : null; }
-  public int coveredMarketIdsLength() { int o = __offset(46); return o != 0 ? __vector_len(o) : 0; }
+  public long mobileEconomicFlowProxy() { int o = __offset(46); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long mobileAssetProxy() { int o = __offset(48); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String coveredMarketIds(int j) { int o = __offset(50); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int coveredMarketIdsLength() { int o = __offset(50); return o != 0 ? __vector_len(o) : 0; }
   public StringVector coveredMarketIdsVector() { return coveredMarketIdsVector(new StringVector()); }
-  public StringVector coveredMarketIdsVector(StringVector obj) { int o = __offset(46); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public StringVector coveredMarketIdsVector(StringVector obj) { int o = __offset(50); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1 marketObservations(int j) { return marketObservations(new sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1(), j); }
-  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1 marketObservations(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1 obj, int j) { int o = __offset(48); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
-  public int marketObservationsLength() { int o = __offset(48); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1 marketObservations(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1 obj, int j) { int o = __offset(52); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int marketObservationsLength() { int o = __offset(52); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector marketObservationsVector() { return marketObservationsVector(new sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector()); }
-  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector marketObservationsVector(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector obj) { int o = __offset(48); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public String missingMarketIds(int j) { int o = __offset(50); return o != 0 ? __string(__vector(o) + j * 4) : null; }
-  public int missingMarketIdsLength() { int o = __offset(50); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector marketObservationsVector(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1.Vector obj) { int o = __offset(52); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String missingMarketIds(int j) { int o = __offset(54); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int missingMarketIdsLength() { int o = __offset(54); return o != 0 ? __vector_len(o) : 0; }
   public StringVector missingMarketIdsVector() { return missingMarketIdsVector(new StringVector()); }
-  public StringVector missingMarketIdsVector(StringVector obj) { int o = __offset(50); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public String blockers(int j) { int o = __offset(52); return o != 0 ? __string(__vector(o) + j * 4) : null; }
-  public int blockersLength() { int o = __offset(52); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector missingMarketIdsVector(StringVector obj) { int o = __offset(54); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String blockers(int j) { int o = __offset(56); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int blockersLength() { int o = __offset(56); return o != 0 ? __vector_len(o) : 0; }
   public StringVector blockersVector() { return blockersVector(new StringVector()); }
-  public StringVector blockersVector(StringVector obj) { int o = __offset(52); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public String policyHash() { int o = __offset(54); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer policyHashAsByteBuffer() { return __vector_as_bytebuffer(54, 1); }
-  public ByteBuffer policyHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 54, 1); }
-  public String stateHash() { int o = __offset(56); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer stateHashAsByteBuffer() { return __vector_as_bytebuffer(56, 1); }
-  public ByteBuffer stateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 56, 1); }
+  public StringVector blockersVector(StringVector obj) { int o = __offset(56); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String policyHash() { int o = __offset(58); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer policyHashAsByteBuffer() { return __vector_as_bytebuffer(58, 1); }
+  public ByteBuffer policyHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 58, 1); }
+  public String stateHash() { int o = __offset(60); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer stateHashAsByteBuffer() { return __vector_as_bytebuffer(60, 1); }
+  public ByteBuffer stateHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 60, 1); }
 
   public static int createSxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1(FlatBufferBuilder builder,
       int identityOffset,
@@ -110,13 +112,17 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
       long coveragePpm,
       long economicFlowProxy,
       long assetProxy,
+      long mobileEconomicFlowProxy,
+      long mobileAssetProxy,
       int coveredMarketIdsOffset,
       int marketObservationsOffset,
       int missingMarketIdsOffset,
       int blockersOffset,
       int policyHashOffset,
       int stateHashOffset) {
-    builder.startTable(27);
+    builder.startTable(29);
+    SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.addMobileAssetProxy(builder, mobileAssetProxy);
+    SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.addMobileEconomicFlowProxy(builder, mobileEconomicFlowProxy);
     SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.addAssetProxy(builder, assetProxy);
     SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.addEconomicFlowProxy(builder, economicFlowProxy);
     SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.addCoveragePpm(builder, coveragePpm);
@@ -147,7 +153,7 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
     return SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1.endSxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1(builder);
   }
 
-  public static void startSxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1(FlatBufferBuilder builder) { builder.startTable(27); }
+  public static void startSxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1(FlatBufferBuilder builder) { builder.startTable(29); }
   public static void addIdentity(FlatBufferBuilder builder, int identityOffset) { builder.addOffset(0, identityOffset, 0); }
   public static void addMarketExistence(FlatBufferBuilder builder, int marketExistenceOffset) { builder.addOffset(1, marketExistenceOffset, 0); }
   public static void addObservationQuality(FlatBufferBuilder builder, int observationQualityOffset) { builder.addOffset(2, observationQualityOffset, 0); }
@@ -169,20 +175,22 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
   public static void addCoveragePpm(FlatBufferBuilder builder, long coveragePpm) { builder.addLong(18, coveragePpm, 0L); }
   public static void addEconomicFlowProxy(FlatBufferBuilder builder, long economicFlowProxy) { builder.addLong(19, economicFlowProxy, 0L); }
   public static void addAssetProxy(FlatBufferBuilder builder, long assetProxy) { builder.addLong(20, assetProxy, 0L); }
-  public static void addCoveredMarketIds(FlatBufferBuilder builder, int coveredMarketIdsOffset) { builder.addOffset(21, coveredMarketIdsOffset, 0); }
+  public static void addMobileEconomicFlowProxy(FlatBufferBuilder builder, long mobileEconomicFlowProxy) { builder.addLong(21, mobileEconomicFlowProxy, 0L); }
+  public static void addMobileAssetProxy(FlatBufferBuilder builder, long mobileAssetProxy) { builder.addLong(22, mobileAssetProxy, 0L); }
+  public static void addCoveredMarketIds(FlatBufferBuilder builder, int coveredMarketIdsOffset) { builder.addOffset(23, coveredMarketIdsOffset, 0); }
   public static int createCoveredMarketIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startCoveredMarketIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addMarketObservations(FlatBufferBuilder builder, int marketObservationsOffset) { builder.addOffset(22, marketObservationsOffset, 0); }
+  public static void addMarketObservations(FlatBufferBuilder builder, int marketObservationsOffset) { builder.addOffset(24, marketObservationsOffset, 0); }
   public static int createMarketObservationsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startMarketObservationsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addMissingMarketIds(FlatBufferBuilder builder, int missingMarketIdsOffset) { builder.addOffset(23, missingMarketIdsOffset, 0); }
+  public static void addMissingMarketIds(FlatBufferBuilder builder, int missingMarketIdsOffset) { builder.addOffset(25, missingMarketIdsOffset, 0); }
   public static int createMissingMarketIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startMissingMarketIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addBlockers(FlatBufferBuilder builder, int blockersOffset) { builder.addOffset(24, blockersOffset, 0); }
+  public static void addBlockers(FlatBufferBuilder builder, int blockersOffset) { builder.addOffset(26, blockersOffset, 0); }
   public static int createBlockersVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startBlockersVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addPolicyHash(FlatBufferBuilder builder, int policyHashOffset) { builder.addOffset(25, policyHashOffset, 0); }
-  public static void addStateHash(FlatBufferBuilder builder, int stateHashOffset) { builder.addOffset(26, stateHashOffset, 0); }
+  public static void addPolicyHash(FlatBufferBuilder builder, int policyHashOffset) { builder.addOffset(27, policyHashOffset, 0); }
+  public static void addStateHash(FlatBufferBuilder builder, int stateHashOffset) { builder.addOffset(28, stateHashOffset, 0); }
   public static int endSxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -242,6 +250,10 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
     _o.setEconomicFlowProxy(_oEconomicFlowProxy);
     long _oAssetProxy = assetProxy();
     _o.setAssetProxy(_oAssetProxy);
+    long _oMobileEconomicFlowProxy = mobileEconomicFlowProxy();
+    _o.setMobileEconomicFlowProxy(_oMobileEconomicFlowProxy);
+    long _oMobileAssetProxy = mobileAssetProxy();
+    _o.setMobileAssetProxy(_oMobileAssetProxy);
     String[] _oCoveredMarketIds = new String[coveredMarketIdsLength()];
     for (int _j = 0; _j < coveredMarketIdsLength(); ++_j) {_oCoveredMarketIds[_j] = coveredMarketIds(_j);}
     _o.setCoveredMarketIds(_oCoveredMarketIds);
@@ -323,6 +335,8 @@ public final class SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1
       _o.getCoveragePpm(),
       _o.getEconomicFlowProxy(),
       _o.getAssetProxy(),
+      _o.getMobileEconomicFlowProxy(),
+      _o.getMobileAssetProxy(),
       _coveredMarketIds,
       _marketObservations,
       _missingMarketIds,

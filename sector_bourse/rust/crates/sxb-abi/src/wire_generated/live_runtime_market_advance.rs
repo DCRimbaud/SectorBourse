@@ -455,12 +455,19 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
+        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
+        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
+            let field_mobile_operating_observations_value = crate::live_runtime_handle::company_day::decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
+            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        }
         Ok(CompanyDayObservationDto {
             game_day: field_game_day,
             catalog_snapshot: field_catalog_snapshot,
             batch: field_batch,
             policy: field_policy,
             shutdown_evidence: field_shutdown_evidence,
+            mobile_operating_observations: field_mobile_operating_observations,
         })
     }
 
@@ -487,6 +494,13 @@ mod _wire_generated_bindings {
             let value_shutdown_evidence = value_shutdown_evidence_wire;
             output.shutdown_evidence = Some(value_shutdown_evidence);
         }
+        let mut value_mobile_operating_observations_wire = Vec::with_capacity(source.mobile_operating_observations.len());
+        for value_mobile_operating_observations_item in source.mobile_operating_observations {
+            let value_mobile_operating_observations_value = crate::live_runtime_handle::company_day::encode_sxb_company_day_mobile_operating_observation_request(value_mobile_operating_observations_item)?;
+            value_mobile_operating_observations_wire.push(value_mobile_operating_observations_value);
+        }
+        let value_mobile_operating_observations = value_mobile_operating_observations_wire;
+        output.mobile_operating_observations = Some(value_mobile_operating_observations);
         Ok(output)
     }
 

@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
-    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1,
-    CompanyIdentityV1,
+    mobile_income_cap_for_fixed, CompanyAggregationKindV1, CompanyCatalogEntryV1,
+    CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1,
 };
 use sxb_market::{
     InstrumentKind, InstrumentSpec, InstrumentStatus, SettlementMode,
@@ -406,6 +406,18 @@ pub struct EconomyCompanyCatalogSelectionFactV1 {
     pub projection_hash: String,
 }
 
+/// 已提交移动经营账本向固定公司投影提供的额外月度经营收入。
+///
+/// 该值只用于已经由固定市场投影出的公司；没有匹配固定投影的条目会被忽略，不能借此
+/// 创建新公司、增加上市来源或扩大市场覆盖。单位与投影收入一致，为 minor units。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyCompanyMobileIncomeAdjustmentFactV1 {
+    /// 目标公司身份。
+    pub company_id: String,
+    /// 非负的平滑移动经营收入增量。
+    pub extra_income_minor_units: i64,
+}
+
 /// 归一政策集合并计算规范政策哈希。
 pub fn canonicalize_economy_company_projection_policy(
     fact: &EconomyCompanyProjectionPolicyFactV1,
@@ -586,6 +598,28 @@ pub fn project_economy_company_batch(
     listing_game_day: i64,
     lot_size_units: i64,
 ) -> Result<EconomyCompanyProjectionBatchV1, EconomyCompanyProjectionErrorV1> {
+    project_economy_company_batch_with_mobile_adjustments(
+        input,
+        policy_input,
+        catalog,
+        listing_game_day,
+        lot_size_units,
+        &[],
+    )
+}
+
+/// 在固定市场投影闭合后叠加已验证的移动经营收入。
+///
+/// 调整值只改已有公司的收入汇总、指标哈希和投影哈希；不生成公司、不改变排除证据、
+/// 资格分类或固定市场来源列表。未匹配的调整被忽略。
+pub fn project_economy_company_batch_with_mobile_adjustments(
+    input: &EconomyCompanyProjectionClassificationBatchFactV1,
+    policy_input: &EconomyCompanyProjectionPolicyFactV1,
+    catalog: &[CompanyCatalogEntryV1],
+    listing_game_day: i64,
+    lot_size_units: i64,
+    mobile_adjustments: &[EconomyCompanyMobileIncomeAdjustmentFactV1],
+) -> Result<EconomyCompanyProjectionBatchV1, EconomyCompanyProjectionErrorV1> {
     if listing_game_day < 0 || lot_size_units <= 0 {
         return Err(EconomyCompanyProjectionErrorV1::InvalidInput);
     }
@@ -683,6 +717,7 @@ pub fn project_economy_company_batch(
         projections = catalog_companies;
         exclusions = catalog_exclusions;
     }
+    apply_mobile_income_adjustments(&mut projections, mobile_adjustments)?;
     projections.sort_by(|left, right| {
         compare_java_text(left.company.company_id(), right.company.company_id())
             .then_with(|| left.company.generation().cmp(&right.company.generation()))
@@ -712,6 +747,69 @@ pub fn project_economy_company_batch(
         exclusions,
         projection_batch_hash,
     })
+}
+
+fn apply_mobile_income_adjustments(
+    projections: &mut [EconomyCompanyProjectionV1],
+    adjustments: &[EconomyCompanyMobileIncomeAdjustmentFactV1],
+) -> Result<(), EconomyCompanyProjectionErrorV1> {
+    if adjustments.is_empty() {
+        return Ok(());
+    }
+    let mut by_company = BTreeMap::new();
+    for adjustment in adjustments {
+        require_canonical_text(&adjustment.company_id, "companyId", 192)?;
+        if adjustment.extra_income_minor_units < 0
+            || by_company
+                .insert(
+                    adjustment.company_id.as_str(),
+                    adjustment.extra_income_minor_units,
+                )
+                .is_some()
+        {
+            return Err(EconomyCompanyProjectionErrorV1::InvalidInput);
+        }
+    }
+    for projection in projections {
+        let Some(extra) = by_company.get(projection.company.company_id()).copied() else {
+            continue;
+        };
+        if extra == 0 {
+            continue;
+        }
+        // 固定经营面可能在当日先发生变化；在投影入口再次按当前固定额收紧，保证移动来源
+        // 始终非支配且不会因旧日平滑值暂时超过新上限而阻断整日开盘。
+        let applied_extra = extra.min(mobile_income_cap_for_fixed(
+            projection.income.known_sum_minor_units,
+        ));
+        let known_sum_minor_units = projection
+            .income
+            .known_sum_minor_units
+            .checked_add(applied_extra)
+            .ok_or(EconomyCompanyProjectionErrorV1::Overflow)?;
+        let aggregate_hash = metric_aggregate_hash(
+            known_sum_minor_units,
+            projection.income.source_count,
+            projection.income.present_source_count,
+        )?;
+        projection.income = EconomyMetricAggregateV1 {
+            known_sum_minor_units,
+            source_count: projection.income.source_count,
+            present_source_count: projection.income.present_source_count,
+            aggregate_hash,
+        };
+        projection.projection_hash = compute_projection_hash(
+            &projection.company,
+            &projection.instrument,
+            &projection.aggregation_key,
+            projection.role,
+            &projection.income,
+            &projection.upkeep,
+            &projection.disruption,
+            &projection.sources,
+        )?;
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -1582,8 +1680,9 @@ fn valid_stable_sector_syntax(value: &str) -> bool {
 mod tests {
     use super::{
         canonicalize_economy_company_projection_policy, create_catalog_equity_instrument_link,
-        project_economy_company_batch, select_unique_catalog_company_indices,
-        EconomyCompanyCatalogSelectionFactV1, EconomyCompanyExclusionV1,
+        project_economy_company_batch, project_economy_company_batch_with_mobile_adjustments,
+        select_unique_catalog_company_indices, EconomyCompanyCatalogSelectionFactV1,
+        EconomyCompanyExclusionV1, EconomyCompanyMobileIncomeAdjustmentFactV1,
         EconomyCompanyProjectionAggregationKeyFactV1,
         EconomyCompanyProjectionClassificationBatchFactV1,
         EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
@@ -1594,7 +1693,7 @@ mod tests {
     use crate::economy_sector_classifier::{
         EconomyAggregationKindV1, EconomyClassificationStatusV1, EconomySectorRoleV1,
     };
-    use sxb_corporate::{CompanyCatalogEntryV1, CompanyIdentityV1};
+    use sxb_corporate::{mobile_income_cap_for_fixed, CompanyCatalogEntryV1, CompanyIdentityV1};
 
     const FIXTURE: &str =
         include_str!("../../../fixtures/equity/economy-company-projection-v1.properties");
@@ -1936,6 +2035,62 @@ mod tests {
             1,
         )?;
         assert_eq!(batch.projection_batch_hash, reversed.projection_batch_hash);
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_income_adjustment_is_capped_and_changes_only_existing_projection(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let input = EconomyCompanyProjectionClassificationBatchFactV1 {
+            classification_hash: value("Aggregate.InputHash")?.to_owned(),
+            results: aggregate_results(),
+        };
+        let base = project_economy_company_batch(&input, &default_policy(), &[], 12, 1)?;
+        let company = base
+            .companies
+            .first()
+            .ok_or("aggregate company is missing")?;
+        let company_id = company.company.company_id().to_owned();
+        let fixed_income = company.income.known_sum_minor_units;
+        let requested = fixed_income.saturating_mul(4);
+        let adjusted = project_economy_company_batch_with_mobile_adjustments(
+            &input,
+            &default_policy(),
+            &[],
+            12,
+            1,
+            &[
+                EconomyCompanyMobileIncomeAdjustmentFactV1 {
+                    company_id: company_id.clone(),
+                    extra_income_minor_units: requested,
+                },
+                EconomyCompanyMobileIncomeAdjustmentFactV1 {
+                    company_id: "unmatched-company".to_owned(),
+                    extra_income_minor_units: i64::MAX,
+                },
+            ],
+        )?;
+        let adjusted_company = adjusted
+            .companies
+            .iter()
+            .find(|projection| projection.company.company_id() == company_id)
+            .ok_or("adjusted aggregate company is missing")?;
+        assert_eq!(
+            fixed_income + mobile_income_cap_for_fixed(fixed_income),
+            adjusted_company.income.known_sum_minor_units
+        );
+        assert_eq!(
+            company.income.source_count,
+            adjusted_company.income.source_count
+        );
+        assert_eq!(
+            company.income.present_source_count,
+            adjusted_company.income.present_source_count
+        );
+        assert_ne!(company.projection_hash, adjusted_company.projection_hash);
+        assert_ne!(base.projection_batch_hash, adjusted.projection_batch_hash);
+        assert_eq!(base.companies.len(), adjusted.companies.len());
+        assert_eq!(base.exclusions, adjusted.exclusions);
         Ok(())
     }
 

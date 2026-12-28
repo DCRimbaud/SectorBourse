@@ -31,6 +31,8 @@ public class SxbOp126PlanNpcEquityBootstrapRequestV1T {
   private boolean multiInstrumentEnabled;
   private long maximumInstrumentCount;
   private long lotSizeUnits;
+  private sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] mobileIncomeAdjustments;
+  private String[] mobileMarketIds;
   private sxb.protocol.SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T[] markets;
 
   public int getTag() { return tag; }
@@ -81,6 +83,14 @@ public class SxbOp126PlanNpcEquityBootstrapRequestV1T {
 
   public void setLotSizeUnits(long lotSizeUnits) { this.lotSizeUnits = lotSizeUnits; }
 
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] getMobileIncomeAdjustments() { return mobileIncomeAdjustments; }
+
+  public void setMobileIncomeAdjustments(sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] mobileIncomeAdjustments) { this.mobileIncomeAdjustments = mobileIncomeAdjustments; }
+
+  public String[] getMobileMarketIds() { return mobileMarketIds; }
+
+  public void setMobileMarketIds(String[] mobileMarketIds) { this.mobileMarketIds = mobileMarketIds; }
+
   public sxb.protocol.SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T[] getMarkets() { return markets; }
 
   public void setMarkets(sxb.protocol.SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T[] markets) { this.markets = markets; }
@@ -99,6 +109,8 @@ public class SxbOp126PlanNpcEquityBootstrapRequestV1T {
     this.multiInstrumentEnabled = false;
     this.maximumInstrumentCount = 0L;
     this.lotSizeUnits = 0L;
+    this.mobileIncomeAdjustments = null;
+    this.mobileMarketIds = null;
     this.markets = null;
   }
 }

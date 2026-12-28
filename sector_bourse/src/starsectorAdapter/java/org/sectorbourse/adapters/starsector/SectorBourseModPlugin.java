@@ -743,7 +743,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               gameDay,
               targetTick,
               StarsectorMarketRuntimeSettings.loadMaximumCatchUpTicksPerFrame(),
-              closedDay -> observer.prepareObservation(authority, closedDay));
+              observer::prepareObservation);
       if (advanced) {
         afterRustMarketAdvance();
       }

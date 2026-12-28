@@ -517,8 +517,13 @@ class GameEntryContractTest {
     assertFalse(companyObserver.contains("observeCompanyLifecycle("));
     assertFalse(companyObserver.contains("prepareObservationJson(CoreSessionRuntime"));
     assertTrue(companyObserver.contains("prepareObservation("));
-    assertTrue(companyObserver.contains("RustTradingAuthorityV1 authority, long gameDay"));
-    assertTrue(companyObserver.contains("readDailyObservationContext()"));
+    assertTrue(companyObserver.contains("long gameDay, CompanyDailyObservationContextV1 context"));
+    assertFalse(companyObserver.contains("readDailyObservationContext()"));
+    String tradingAuthority =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "RustTradingAuthorityV1.java");
+    assertTrue(tradingAuthority.contains("readDailyObservationContext()"));
     assertFalse(companyObserver.contains("tradingSession().industryDisruptionLedger()"));
     assertTrue(plugin.contains("Optional<TradingRuntimeSessionV1> tradingRuntimeSession()"));
     assertTrue(plugin.contains("RustHostRuntimePersistenceV1"));
@@ -3674,7 +3679,7 @@ class GameEntryContractTest {
     assertTrue(bootstrap.contains("assembleCompanyDayInitialization("));
     assertTrue(bootstrap.contains("companyDayInitialization"));
     assertTrue(
-        bootstrap.contains("CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load()"));
+        bootstrap.contains("CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load()"));
     assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
     assertFalse(bootstrap.contains("StarsectorCompanyObservationFactoryV1"));
     assertFalse(bootstrap.contains("EconomyCompanyProjectionService"));
@@ -3751,7 +3756,7 @@ class GameEntryContractTest {
                 + "StarsectorMarketClockScript.java");
     assertTrue(plugin.contains("ensureMarketClockScript()"));
     assertTrue(plugin.contains("StarsectorMarketClockScript.class"));
-    assertTrue(plugin.contains("observer.prepareObservation(authority, closedDay)"));
+    assertTrue(plugin.contains("observer::prepareObservation"));
     assertTrue(
         Files.notExists(
             PROJECT_ROOT.resolve(

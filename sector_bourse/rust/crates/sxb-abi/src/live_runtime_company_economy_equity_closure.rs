@@ -296,6 +296,10 @@ struct ContractCompanyLifecycleState {
     coverage_ppm: i64,
     economic_flow_proxy: i64,
     asset_proxy: i64,
+    #[serde(default)]
+    mobile_economic_flow_proxy: i64,
+    #[serde(default)]
+    mobile_asset_proxy: i64,
     covered_market_ids: Vec<String>,
     market_observations: Vec<ContractCompanyMarketObservation>,
     missing_market_ids: Vec<String>,
@@ -1872,6 +1876,10 @@ fn company_lifecycle_state_value(
         economic_flow_proxy: i64::try_from(value.economic_flow_proxy())
             .map_err(|_| DIAGNOSTIC_INPUT)?,
         asset_proxy: i64::try_from(value.asset_proxy()).map_err(|_| DIAGNOSTIC_INPUT)?,
+        mobile_economic_flow_proxy: i64::try_from(value.mobile_economic_flow_proxy())
+            .map_err(|_| DIAGNOSTIC_INPUT)?,
+        mobile_asset_proxy: i64::try_from(value.mobile_asset_proxy())
+            .map_err(|_| DIAGNOSTIC_INPUT)?,
         covered_market_ids: value.covered_market_ids().to_vec(),
         market_observations: value
             .market_observations()
@@ -2223,6 +2231,8 @@ mod tests {
             coverage_ppm: 750_000,
             economic_flow_proxy: 1_000,
             asset_proxy: 2_000,
+            mobile_economic_flow_proxy: 0,
+            mobile_asset_proxy: 0,
             covered_market_ids: vec!["market-a".to_owned()],
             market_observations: vec![market_observation()],
             missing_market_ids: Vec::new(),

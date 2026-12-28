@@ -225,6 +225,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     session().companyFinancialProjectionClassificationHash = null;
     session().companyFinancialProjectionDay = Long.MIN_VALUE;
     session().companyFinancialProjectionCatalogMode = false;
+    session().companyFinancialProjectionMobileIncomeAdjustments = Collections.emptyMap();
+    session().companyFinancialProjectionMobileMarketIds = Collections.emptySet();
     session().companyFinancialProjectionByInstrument = Collections.emptyMap();
     session().companyDisruptionProjectionByInstrument = Collections.emptyMap();
     session().clearCompanyValuationCache();
