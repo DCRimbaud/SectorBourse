@@ -6,9 +6,9 @@ use sxb_corporate::CompanyLifecyclePolicyV1;
 use sxb_corporate::{
     decode_company_day_snapshot, decode_industry_disruption_ledger, encode_company_day_snapshot,
     encode_company_lifecycle_snapshot, encode_industry_disruption_ledger, CompanyCatalogEntryV1,
-    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
-    CompanyDaySnapshotV1, CompanyMarketObservationV1, CompanyMarketOwnership,
-    CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
+    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayErrorCodeV1, CompanyDayMutationStatusV1,
+    CompanyDayReasonCodeV1, CompanyDaySnapshotV1, CompanyMarketObservationV1,
+    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
     IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
     ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
 };
@@ -240,10 +240,33 @@ fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mu
         Some(CompanyDayReasonCodeV1::DuplicateMarketObservation)
     );
 
+    let same_day_refresh = batch(
+        "company-batch-day-2-refresh",
+        "company-scan-day-2-refresh",
+        1,
+        2,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let refresh = domain.observe_day(
+        &same_day_refresh,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::Complete(vec![evidence(
+            "market-a:industry-a",
+            Some(40_000),
+            Some(60_000),
+            false,
+        )?]),
+    )?;
+    assert_eq!(refresh.status(), CompanyDayMutationStatusV1::Applied);
+    let committed = domain.capture_snapshot()?;
+
     let same_day = batch(
         "company-batch-day-2-second",
         "company-scan-day-2-second",
-        1,
+        2,
         2,
         true,
         vec![observation("market-a", "instance-a")?],
@@ -255,7 +278,7 @@ fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mu
         2,
         ShutdownBaselineObservationV1::Complete(vec![evidence(
             "market-a:industry-a",
-            Some(40_000),
+            Some(50_000),
             Some(60_000),
             false,
         )?]),
@@ -366,26 +389,11 @@ fn company_day_enforces_capture_order_baseline_ahead_and_catalog_identity() -> T
         "active".to_owned(),
     )?;
     let invalid_catalog = CompanyCatalogV1::of(vec![invalid_catalog_entry])?;
-    let mut invalid_domain = CompanyDayDomainV1::new(invalid_catalog)?;
-    let valid_batch = batch(
-        "company-batch-catalog",
-        "company-scan-catalog",
-        0,
-        1,
-        false,
-        vec![observation("market-a", "instance-a")?],
-        Vec::new(),
-    )?;
-    let catalog_result = invalid_domain.observe_day(
-        &valid_batch,
-        &policy,
-        1,
-        ShutdownBaselineObservationV1::NotObserved,
-    )?;
-    assert_eq!(
-        catalog_result.reason_code(),
-        Some(CompanyDayReasonCodeV1::CatalogIdentityMismatch)
-    );
+    let error = CompanyDayDomainV1::new(invalid_catalog)
+        .err()
+        .ok_or("invalid catalog was accepted")?;
+    assert_eq!(error.code(), CompanyDayErrorCodeV1::SnapshotCorrupt);
+    assert!(error.message().contains("does not recompute"));
     Ok(())
 }
 

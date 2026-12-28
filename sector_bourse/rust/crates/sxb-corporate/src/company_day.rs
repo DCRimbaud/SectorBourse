@@ -421,9 +421,6 @@ impl CompanyDaySnapshotV1 {
         lifecycle: CompanyLifecycleSnapshotV1,
         shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
     ) -> Result<Self, CompanyDayError> {
-        if lifecycle.recompute_state_hash()? != lifecycle.state_hash() {
-            return Err(corrupted("company lifecycle snapshot hash mismatch"));
-        }
         let (last_lifecycle_game_day, last_capture_sequence) = lifecycle_watermark(&lifecycle);
         let mut snapshot = Self {
             lifecycle,

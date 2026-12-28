@@ -37,10 +37,7 @@ use sxb_canonical::{
     decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
     BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
 };
-use sxb_corporate::{
-    encode_company_catalog_binary, encode_company_day_snapshot_binary,
-    encode_dividend_runtime_snapshot_binary,
-};
+use sxb_corporate::{encode_company_catalog_binary, encode_dividend_runtime_snapshot_binary};
 use sxb_funds::encode_fund_runtime_snapshot_binary;
 use sxb_products::{encode_commodity_quotes_binary, encode_product_catalog_binary};
 use sxb_settlement::{
@@ -438,26 +435,19 @@ fn encode_committed_binary_document(
                 format!("snapshot dividend runtime: {error}"),
             )
         })?;
+    // 直接复用 committed side domain 的二进制缓存，避免保存时再次捕获并编码整份公司历史。
     let company_day_snapshot = committed
         .company_day
         .as_deref()
-        .map(|value| {
-            value.domain.capture_snapshot().map_err(|error| {
-                LiveFailure::diagnostic(
-                    "SXB-LIVE-COMPANY-DAY",
-                    format!("snapshot company day: {error}"),
-                )
-            })
-        })
-        .transpose()?
-        .map(|snapshot| encode_company_day_snapshot_binary(&snapshot))
+        .map(super::SharedCompanyDayDomain::encoded_day_bytes)
         .transpose()
         .map_err(|error| {
             LiveFailure::diagnostic(
                 "SXB-LIVE-COMPANY-DAY",
                 format!("snapshot company day encoding: {error}"),
             )
-        })?;
+        })?
+        .map(<[u8]>::to_vec);
     let company_catalog_snapshot = committed
         .company_day
         .as_deref()

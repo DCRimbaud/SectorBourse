@@ -8,14 +8,15 @@
 //! 本 crate 不检查实时游戏市场、不执行结算、不写 StateStore；物理保存和游戏进程恢复仍由外层
 //! 适配器负责。
 //!
-//! 最近修改：2026-12-21
+//! 最近修改：2026-12-28
 
 #![deny(missing_docs)]
 
 use serde::de::Error as DeError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::{Display, Formatter};
+use std::fmt::{Display, Formatter, Write as _};
+use std::sync::Arc;
 use sxb_canonical::{
     decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
 };
@@ -1241,16 +1242,16 @@ impl CompanyLifecycleStateV1 {
 /// 不可变仅追加公司生命周期事件。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompanyLifecycleEventV1 {
-    event_id: String,
-    idempotency_key: String,
-    company_id: String,
-    before_state: Option<CompanyLifecycleStateV1>,
-    after_state: CompanyLifecycleStateV1,
+    event_id: Arc<str>,
+    idempotency_key: Arc<str>,
+    company_id: Arc<str>,
+    before_state: Option<Arc<CompanyLifecycleStateV1>>,
+    after_state: Arc<CompanyLifecycleStateV1>,
     game_day: u64,
-    source_observation_hash: String,
+    source_observation_hash: Arc<str>,
     reason_code: CompanyLifecycleReasonCodeV1,
-    policy_hash: String,
-    event_hash: String,
+    policy_hash: Arc<str>,
+    event_hash: Arc<str>,
 }
 
 impl CompanyLifecycleEventV1 {
@@ -1267,26 +1268,55 @@ impl CompanyLifecycleEventV1 {
         reason_code: CompanyLifecycleReasonCodeV1,
         policy_hash: String,
     ) -> Result<Self, CompanyError> {
-        let event_id = require_identifier(event_id, "eventId", 160)?;
-        let idempotency_key = require_identifier(idempotency_key, "idempotencyKey", 160)?;
-        let company_id = require_identifier(company_id, "companyId", 128)?;
-        if company_id != after_state.identity.company_id
+        Self::new_shared(
+            event_id,
+            idempotency_key,
+            company_id,
+            before_state.map(Arc::new),
+            Arc::new(after_state),
+            game_day,
+            source_observation_hash,
+            reason_code,
+            policy_hash,
+        )
+    }
+
+    /// 使用已共享的状态引用构造事件；仅由本 crate 的 owner 与可信解码器调用。
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new_shared(
+        event_id: String,
+        idempotency_key: String,
+        company_id: String,
+        before_state: Option<Arc<CompanyLifecycleStateV1>>,
+        after_state: Arc<CompanyLifecycleStateV1>,
+        game_day: u64,
+        source_observation_hash: String,
+        reason_code: CompanyLifecycleReasonCodeV1,
+        policy_hash: String,
+    ) -> Result<Self, CompanyError> {
+        let event_id = Arc::<str>::from(require_identifier(event_id, "eventId", 160)?);
+        let idempotency_key =
+            Arc::<str>::from(require_identifier(idempotency_key, "idempotencyKey", 160)?);
+        let company_id = Arc::<str>::from(require_identifier(company_id, "companyId", 128)?);
+        if company_id.as_ref() != after_state.identity().company_id()
             || before_state
                 .as_ref()
-                .is_some_and(|state| state.identity.company_id != company_id)
+                .is_some_and(|state| state.identity().company_id() != company_id.as_ref())
         {
             return Err(CompanyError::new(
                 "lifecycle event state company identity does not close",
             ));
         }
-        let policy_hash = require_hash(policy_hash, "policyHash")?;
-        if policy_hash != after_state.policy_hash {
+        let policy_hash = Arc::<str>::from(require_hash(policy_hash, "policyHash")?);
+        if policy_hash.as_ref() != after_state.policy_hash() {
             return Err(CompanyError::new(
                 "lifecycle event policy hash does not close",
             ));
         }
-        let source_observation_hash =
-            require_hash(source_observation_hash, "sourceObservationHash")?;
+        let source_observation_hash = Arc::<str>::from(require_hash(
+            source_observation_hash,
+            "sourceObservationHash",
+        )?);
         require_java_long(game_day, "gameDay")?;
         let mut event = Self {
             event_id,
@@ -1298,40 +1328,40 @@ impl CompanyLifecycleEventV1 {
             source_observation_hash,
             reason_code,
             policy_hash,
-            event_hash: String::new(),
+            event_hash: Arc::from(""),
         };
-        event.event_hash = event.compute_event_hash()?;
+        event.event_hash = Arc::from(event.compute_event_hash()?);
         Ok(event)
     }
 
     /// 返回事件身份。
     #[must_use]
     pub fn event_id(&self) -> &str {
-        &self.event_id
+        self.event_id.as_ref()
     }
 
     /// 返回事件幂等键。
     #[must_use]
     pub fn idempotency_key(&self) -> &str {
-        &self.idempotency_key
+        self.idempotency_key.as_ref()
     }
 
     /// 返回 affected 公司身份。
     #[must_use]
     pub fn company_id(&self) -> &str {
-        &self.company_id
+        self.company_id.as_ref()
     }
 
     /// 返回可选先前状态。
     #[must_use]
     pub fn before_state(&self) -> Option<&CompanyLifecycleStateV1> {
-        self.before_state.as_ref()
+        self.before_state.as_deref()
     }
 
     /// 返回已提交变更后状态。
     #[must_use]
-    pub const fn after_state(&self) -> &CompanyLifecycleStateV1 {
-        &self.after_state
+    pub fn after_state(&self) -> &CompanyLifecycleStateV1 {
+        self.after_state.as_ref()
     }
 
     /// 返回事件游戏日。
@@ -1343,7 +1373,7 @@ impl CompanyLifecycleEventV1 {
     /// 返回来源观察哈希。
     #[must_use]
     pub fn source_observation_hash(&self) -> &str {
-        &self.source_observation_hash
+        self.source_observation_hash.as_ref()
     }
 
     /// 返回生命周期原因。
@@ -1355,13 +1385,47 @@ impl CompanyLifecycleEventV1 {
     /// 返回策略哈希。
     #[must_use]
     pub fn policy_hash(&self) -> &str {
-        &self.policy_hash
+        self.policy_hash.as_ref()
     }
 
     /// 返回规范事件哈希。
     #[must_use]
     pub fn event_hash(&self) -> &str {
-        &self.event_hash
+        self.event_hash.as_ref()
+    }
+
+    /// 把事件内的历史状态登记到统一共享表，避免同一状态被重复持有。
+    pub(crate) fn collect_shared_states(
+        &self,
+        states: &mut BTreeMap<String, Arc<CompanyLifecycleStateV1>>,
+    ) {
+        if let Some(before) = self.before_state.as_ref() {
+            states
+                .entry(before.state_hash.clone())
+                .or_insert_with(|| Arc::clone(before));
+        }
+        states
+            .entry(self.after_state.state_hash.clone())
+            .or_insert_with(|| Arc::clone(&self.after_state));
+    }
+
+    /// 把事件状态指针重绑到统一共享表中的同一实例。
+    pub(crate) fn rebind_shared_states(
+        &mut self,
+        states: &BTreeMap<String, Arc<CompanyLifecycleStateV1>>,
+    ) -> Result<(), CompanyError> {
+        if let Some(state) = self.before_state.as_ref() {
+            self.before_state =
+                Some(Arc::clone(states.get(&state.state_hash).ok_or_else(
+                    || CompanyError::new("event before state share is missing"),
+                )?));
+        }
+        self.after_state = Arc::clone(
+            states
+                .get(&self.after_state.state_hash)
+                .ok_or_else(|| CompanyError::new("event after state share is missing"))?,
+        );
+        Ok(())
     }
 
     /// 重新计算规范事件哈希。
@@ -1716,6 +1780,22 @@ impl CompanyLifecycleBatchRecordV1 {
         Ok(record)
     }
 
+    pub(crate) fn from_prevalidated_parts(
+        batch: CompanyObservationBatchV1,
+        policy_hash: String,
+        events: Vec<CompanyLifecycleEventV1>,
+        record_hash: String,
+    ) -> Self {
+        let batch_hash = batch.batch_hash().to_owned();
+        Self {
+            batch,
+            batch_hash,
+            policy_hash,
+            events,
+            record_hash,
+        }
+    }
+
     /// 返回观察批次。
     #[must_use]
     pub const fn batch(&self) -> &CompanyObservationBatchV1 {
@@ -1797,9 +1877,7 @@ impl CompanyLifecycleSnapshotV1 {
         }
         let mut event_ids = BTreeSet::new();
         for event in &events {
-            if !event_ids.insert(event.event_id.as_str())
-                || !company_ids.contains(event.company_id.as_str())
-            {
+            if !event_ids.insert(event.event_id()) || !company_ids.contains(event.company_id()) {
                 return Err(CompanyError::new(
                     "snapshot lifecycle event closure is invalid",
                 ));
@@ -1813,7 +1891,7 @@ impl CompanyLifecycleSnapshotV1 {
                 ));
             }
             for event in &batch.events {
-                if !event_ids.contains(event.event_id.as_str()) {
+                if !event_ids.contains(event.event_id()) {
                     return Err(CompanyError::new(
                         "batch event is missing from snapshot events",
                     ));
@@ -1830,6 +1908,23 @@ impl CompanyLifecycleSnapshotV1 {
         };
         snapshot.state_hash = snapshot.compute_state_hash()?;
         Ok(snapshot)
+    }
+
+    /// 从 owner 已逐项验证的部件构造快照，复用增量维护的摘要而不再全量重扫历史。
+    pub(crate) const fn from_prevalidated_parts(
+        states: Vec<CompanyLifecycleStateV1>,
+        events: Vec<CompanyLifecycleEventV1>,
+        batches: Vec<CompanyLifecycleBatchRecordV1>,
+        environment_generation: i64,
+        state_hash: String,
+    ) -> Self {
+        Self {
+            states,
+            events,
+            batches,
+            environment_generation,
+            state_hash,
+        }
     }
 
     /// 创建空 快照。
@@ -1972,12 +2067,7 @@ pub(crate) fn decode_company_lifecycle_snapshot_with_state_hash_candidates(
 pub fn encode_company_lifecycle_snapshot_binary(
     snapshot: &CompanyLifecycleSnapshotV1,
 ) -> Result<Vec<u8>, CompanyError> {
-    let document = SnapshotBinaryJson::from(company_lifecycle_snapshot_document(
-        snapshot,
-        false,
-        &snapshot.state_hash,
-        COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION,
-    ));
+    let document = compact_snapshot_binary_document(snapshot)?;
     encode_binary_snapshot(
         BinarySnapshotKind::CompanyLifecycle,
         &document,
@@ -1988,6 +2078,244 @@ pub fn encode_company_lifecycle_snapshot_binary(
             "company lifecycle binary encoding failed: {failure}"
         ))
     })
+}
+
+/// 将生命周期历史编码为共享池 DTO；仅改变存储布局，不改变任何规范哈希。
+struct CompactSnapshotEncoder<'a> {
+    states: Vec<&'a CompanyLifecycleStateV1>,
+    state_indices: BTreeMap<String, u32>,
+    observations: Vec<CompanyMarketObservationJson>,
+    observation_indices: BTreeMap<String, u32>,
+}
+
+impl<'a> CompactSnapshotEncoder<'a> {
+    fn new() -> Self {
+        Self {
+            states: Vec::new(),
+            state_indices: BTreeMap::new(),
+            observations: Vec::new(),
+            observation_indices: BTreeMap::new(),
+        }
+    }
+
+    fn intern_observation(
+        &mut self,
+        observation: &CompanyMarketObservationV1,
+    ) -> Result<u32, CompanyError> {
+        let key = market_observation_pool_key(observation)?;
+        if let Some(index) = self.observation_indices.get(&key) {
+            return Ok(*index);
+        }
+        let index = u32::try_from(self.observations.len())
+            .map_err(|_| CompanyError::new("company observation pool exceeds u32"))?;
+        self.observations
+            .push(CompanyMarketObservationJson::from(observation));
+        self.observation_indices.insert(key, index);
+        Ok(index)
+    }
+
+    fn intern_state(&mut self, state: &'a CompanyLifecycleStateV1) -> Result<u32, CompanyError> {
+        if let Some(index) = self.state_indices.get(&state.state_hash) {
+            let existing = self
+                .states
+                .get(
+                    usize::try_from(*index)
+                        .map_err(|_| CompanyError::new("company state pool index exceeds usize"))?,
+                )
+                .ok_or_else(|| CompanyError::new("company state pool index is missing"))?;
+            if *existing != state {
+                return Err(CompanyError::new(
+                    "company state pool hash collision or mismatch",
+                ));
+            }
+            return Ok(*index);
+        }
+        let index = u32::try_from(self.states.len())
+            .map_err(|_| CompanyError::new("company state pool exceeds u32"))?;
+        self.states.push(state);
+        self.state_indices.insert(state.state_hash.clone(), index);
+        Ok(index)
+    }
+
+    fn compact_state(
+        &mut self,
+        state: &'a CompanyLifecycleStateV1,
+    ) -> Result<CompactStateBinaryJson, CompanyError> {
+        let mut market_observation_indices = Vec::with_capacity(state.market_observations.len());
+        for observation in &state.market_observations {
+            market_observation_indices.push(self.intern_observation(observation)?);
+        }
+        Ok(CompactStateBinaryJson {
+            identity: CompanyIdentityJson::from(&state.identity).into(),
+            market_existence: state.market_existence,
+            observation_quality: state.observation_quality,
+            history_maturity: state.history_maturity,
+            ownership_review: state.ownership_review,
+            instrument_lifecycle: state.instrument_lifecycle,
+            listed: state.listed,
+            lifecycle_version: state.lifecycle_version,
+            valid_observation_windows: state.valid_observation_windows,
+            consecutive_complete_present_scans: state.consecutive_complete_present_scans,
+            consecutive_complete_missing_scans: state.consecutive_complete_missing_scans,
+            consecutive_rebirth_scans: state.consecutive_rebirth_scans,
+            consecutive_ownership_stable_scans: state.consecutive_ownership_stable_scans,
+            consecutive_below_delist_scans: state.consecutive_below_delist_scans,
+            last_valid_observation_game_day: state.last_valid_observation_game_day,
+            last_source_observation_hash: state.last_source_observation_hash.clone(),
+            market_fingerprint_set_hash: state.market_fingerprint_set_hash.clone(),
+            ownership_evidence_hash: state.ownership_evidence_hash.clone(),
+            coverage: state.coverage,
+            economic_flow_proxy: state.economic_flow_proxy,
+            asset_proxy: state.asset_proxy,
+            covered_market_ids: state.covered_market_ids.clone(),
+            market_observation_indices,
+            missing_market_ids: state.missing_market_ids.clone(),
+            blockers: state.blockers.clone(),
+            policy_hash: state.policy_hash.clone(),
+            state_hash: state.state_hash.clone(),
+        })
+    }
+
+    fn compact_event(
+        &mut self,
+        event: &'a CompanyLifecycleEventV1,
+    ) -> Result<CompactEventBinaryJson, CompanyError> {
+        let before_state_index = event
+            .before_state()
+            .map(|state| self.intern_state(state))
+            .transpose()?;
+        let after_state_index = self.intern_state(event.after_state())?;
+        Ok(CompactEventBinaryJson {
+            event_id: event.event_id().to_owned(),
+            idempotency_key: event.idempotency_key().to_owned(),
+            company_id: event.company_id().to_owned(),
+            before_state_index,
+            after_state_index,
+            game_day: event.game_day,
+            source_observation_hash: event.source_observation_hash().to_owned(),
+            reason_code: event.reason_code,
+            policy_hash: event.policy_hash().to_owned(),
+            event_hash: event.event_hash().to_owned(),
+        })
+    }
+
+    fn compact_batch(
+        &mut self,
+        record: &CompanyLifecycleBatchRecordV1,
+    ) -> Result<CompactBatchRecordJson, CompanyError> {
+        let batch = &record.batch;
+        let mut observation_indices =
+            Vec::with_capacity(batch.source_observations_for_persistence().len());
+        for observation in batch.source_observations_for_persistence() {
+            observation_indices.push(self.intern_observation(observation)?);
+        }
+        Ok(CompactBatchRecordJson {
+            batch: CompactObservationBatchJson {
+                scan_id: batch.scan_id.clone(),
+                idempotency_key: batch.idempotency_key.clone(),
+                capture_sequence: batch.capture_sequence,
+                game_day: batch.game_day,
+                scan_status: batch.scan_status,
+                adapter_enabled: batch.adapter_enabled,
+                baseline_ready: batch.baseline_ready,
+                environment_generation: batch.environment_generation,
+                source_observation_hash: batch.source_observation_hash.clone(),
+                observation_indices,
+                deletion_evidence_market_ids: batch.deletion_evidence_market_ids.clone(),
+            },
+            policy_hash: record.policy_hash.clone(),
+            event_ids: record
+                .events
+                .iter()
+                .map(|event| event.event_id().to_owned())
+                .collect(),
+            batch_hash: record.batch_hash.clone(),
+            record_hash: record.record_hash.clone(),
+        })
+    }
+}
+
+fn compact_snapshot_binary_document(
+    snapshot: &CompanyLifecycleSnapshotV1,
+) -> Result<CompactSnapshotBinaryJson, CompanyError> {
+    let mut encoder = CompactSnapshotEncoder::new();
+    let mut current_state_indices = Vec::with_capacity(snapshot.states.len());
+    for state in &snapshot.states {
+        current_state_indices.push(encoder.intern_state(state)?);
+    }
+    let mut events = Vec::with_capacity(snapshot.events.len());
+    for event in &snapshot.events {
+        events.push(encoder.compact_event(event)?);
+    }
+    let mut batches = Vec::with_capacity(snapshot.batches.len());
+    for batch in &snapshot.batches {
+        batches.push(encoder.compact_batch(batch)?);
+    }
+    let states = std::mem::take(&mut encoder.states);
+    let mut state_pool = Vec::with_capacity(states.len());
+    for state in states {
+        state_pool.push(encoder.compact_state(state)?);
+    }
+    Ok(CompactSnapshotBinaryJson {
+        storage_encoding_version: COMPANY_LIFECYCLE_STORAGE_ENCODING_VERSION_V2,
+        schema_version: 1,
+        canonical_encoding_version: COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION,
+        environment_generation: snapshot.environment_generation,
+        state_pool,
+        current_state_indices,
+        observation_pool: encoder.observations,
+        events,
+        batches,
+        state_hash: snapshot.state_hash.clone(),
+    })
+}
+
+/// 生成观察池稳定键；标识符禁止控制字符，因此单元分隔符不会产生字段歧义。
+fn market_observation_pool_key(
+    observation: &CompanyMarketObservationV1,
+) -> Result<String, CompanyError> {
+    let mut key = String::with_capacity(256);
+    push_pool_key_part(&mut key, &observation.market_id);
+    push_pool_key_part(&mut key, &observation.market_instance_id);
+    push_pool_key_part(&mut key, &observation.market_fingerprint_hash);
+    match &observation.owner_faction_id {
+        Some(value) => {
+            key.push('1');
+            push_pool_key_part(&mut key, value);
+        }
+        None => key.push('0'),
+    }
+    key.push('|');
+    push_pool_key_part(&mut key, observation.ownership.persisted_name());
+    push_pool_key_part(&mut key, observation.visibility.persisted_name());
+    push_pool_key_part(&mut key, &observation.normalized_sector);
+    key.push(if observation.sector_classified {
+        '1'
+    } else {
+        '0'
+    });
+    write!(
+        &mut key,
+        "|{}|{}|{}|",
+        observation.coverage.ppm(),
+        observation.economic_flow_proxy,
+        observation.asset_proxy
+    )
+    .map_err(|_| CompanyError::new("company observation pool key encoding failed"))?;
+    key.push(if observation.readable { '1' } else { '0' });
+    key.push(if observation.active_economy { '1' } else { '0' });
+    write!(
+        &mut key,
+        "|{}|{}",
+        observation.market_generation,
+        u8::from(observation.replacement_evidence)
+    )
+    .map_err(|_| CompanyError::new("company observation pool key encoding failed"))?;
+    Ok(key)
+}
+
+fn push_pool_key_part(key: &mut String, value: &str) {
+    let _ = write!(key, "{}:{}|", value.len(), value);
 }
 
 /// 严格解码版本化二进制公司生命周期快照。
@@ -2005,6 +2333,15 @@ pub fn decode_company_lifecycle_snapshot_binary(
 pub fn decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(
     source: &[u8],
 ) -> Result<(CompanyLifecycleSnapshotV1, Vec<String>, bool), CompanyError> {
+    if let Ok(document) = decode_binary_snapshot::<CompactSnapshotBinaryJson>(
+        BinarySnapshotKind::CompanyLifecycle,
+        source,
+        MAX_CANONICAL_BYTES,
+    ) {
+        if document.storage_encoding_version == COMPANY_LIFECYCLE_STORAGE_ENCODING_VERSION_V2 {
+            return decode_compact_company_lifecycle_binary(document, source);
+        }
+    }
     let document: SnapshotBinaryJson = decode_binary_snapshot(
         BinarySnapshotKind::CompanyLifecycle,
         source,
@@ -2016,7 +2353,220 @@ pub fn decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(
         ))
     })?;
     let document = document.into_json();
-    decode_company_lifecycle_document_with_state_hash_candidates(&document)
+    let (snapshot, candidates, _) =
+        decode_company_lifecycle_document_with_state_hash_candidates(&document)?;
+    Ok((snapshot, candidates, true))
+}
+
+fn decode_compact_company_lifecycle_binary(
+    document: CompactSnapshotBinaryJson,
+    source: &[u8],
+) -> Result<(CompanyLifecycleSnapshotV1, Vec<String>, bool), CompanyError> {
+    if document.storage_encoding_version != COMPANY_LIFECYCLE_STORAGE_ENCODING_VERSION_V2
+        || document.schema_version != 1
+        || document.canonical_encoding_version != COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION
+    {
+        return Err(CompanyError::new(
+            "company lifecycle compact storage version mismatch",
+        ));
+    }
+    let observations = document
+        .observation_pool
+        .iter()
+        .map(rebuild_observation)
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut observation_keys = BTreeSet::new();
+    for observation in &observations {
+        if !observation_keys.insert(market_observation_pool_key(observation)?) {
+            return Err(CompanyError::new(
+                "company lifecycle observation pool contains duplicates",
+            ));
+        }
+    }
+    let mut state_pool = Vec::with_capacity(document.state_pool.len());
+    let mut state_hashes = BTreeSet::new();
+    for raw in &document.state_pool {
+        let state = rebuild_compact_state(raw, &observations)?;
+        if !state_hashes.insert(state.state_hash.clone()) {
+            return Err(CompanyError::new(
+                "company lifecycle state pool contains duplicates",
+            ));
+        }
+        state_pool.push(Arc::new(state));
+    }
+    let mut current_states = Vec::with_capacity(document.current_state_indices.len());
+    let mut current_indices = BTreeSet::new();
+    for index in document.current_state_indices {
+        if !current_indices.insert(index) {
+            return Err(CompanyError::new(
+                "company lifecycle snapshot repeats a current state index",
+            ));
+        }
+        current_states.push(
+            pooled_value(&state_pool, index, "current company state")?
+                .as_ref()
+                .clone(),
+        );
+    }
+    let mut events = Vec::with_capacity(document.events.len());
+    let mut event_ids = BTreeSet::new();
+    for raw in document.events {
+        let before_state = raw
+            .before_state_index
+            .map(|index| {
+                pooled_value(&state_pool, index, "company event before state").map(Arc::clone)
+            })
+            .transpose()?;
+        let after_state = Arc::clone(pooled_value(
+            &state_pool,
+            raw.after_state_index,
+            "company event after state",
+        )?);
+        let event = CompanyLifecycleEventV1::new_shared(
+            raw.event_id.clone(),
+            raw.idempotency_key,
+            raw.company_id,
+            before_state,
+            after_state,
+            raw.game_day,
+            raw.source_observation_hash,
+            raw.reason_code,
+            raw.policy_hash,
+        )?;
+        if event.event_hash() != raw.event_hash {
+            return Err(CompanyError::new("company event hash mismatch"));
+        }
+        if !event_ids.insert(event.event_id.clone()) {
+            return Err(CompanyError::new(
+                "company lifecycle compact snapshot contains duplicate events",
+            ));
+        }
+        events.push(event);
+    }
+    let events_by_id = events
+        .iter()
+        .map(|event| (event.event_id().to_owned(), event.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let mut batches = Vec::with_capacity(document.batches.len());
+    for raw in document.batches {
+        let mut observation_values = Vec::with_capacity(raw.batch.observation_indices.len());
+        for index in raw.batch.observation_indices {
+            observation_values.push(
+                pooled_value(
+                    &document.observation_pool,
+                    index,
+                    "company batch observation",
+                )?
+                .clone(),
+            );
+        }
+        let observation_batch = CompanyObservationBatchJson {
+            scan_id: raw.batch.scan_id,
+            idempotency_key: raw.batch.idempotency_key,
+            capture_sequence: raw.batch.capture_sequence,
+            game_day: raw.batch.game_day,
+            scan_status: raw.batch.scan_status,
+            adapter_enabled: raw.batch.adapter_enabled,
+            baseline_ready: raw.batch.baseline_ready,
+            environment_generation: raw.batch.environment_generation,
+            source_observation_hash: raw.batch.source_observation_hash,
+            observations: observation_values,
+            deletion_evidence_market_ids: raw.batch.deletion_evidence_market_ids,
+        };
+        let mut batch = rebuild_batch(&observation_batch, false)?;
+        if batch.batch_hash() != raw.batch_hash {
+            batch = rebuild_batch(&observation_batch, true)?;
+        }
+        if batch.batch_hash() != raw.batch_hash {
+            return Err(CompanyError::new("company batch hash mismatch"));
+        }
+        let record_events = resolve_events(&raw.event_ids, &events_by_id)?;
+        let mut record = CompanyLifecycleBatchRecordV1::new(
+            batch.clone(),
+            raw.policy_hash.clone(),
+            record_events,
+        )?;
+        if record.record_hash() != raw.record_hash {
+            record = CompanyLifecycleBatchRecordV1::new(
+                batch,
+                raw.policy_hash,
+                resolve_events_in_commit_order(&raw.event_ids, &events)?,
+            )?;
+        }
+        if record.record_hash() != raw.record_hash {
+            return Err(CompanyError::new("company batch record hash mismatch"));
+        }
+        batches.push(record);
+    }
+    let snapshot = CompanyLifecycleSnapshotV1::new(
+        current_states,
+        events,
+        batches,
+        document.environment_generation,
+    )?;
+    if snapshot.state_hash != document.state_hash {
+        return Err(CompanyError::new("company snapshot hash mismatch"));
+    }
+    if encode_company_lifecycle_snapshot_binary(&snapshot)? != source {
+        return Err(CompanyError::new(
+            "company lifecycle compact binary is not canonical",
+        ));
+    }
+    let state_hash = snapshot.state_hash.clone();
+    Ok((snapshot, vec![state_hash], false))
+}
+
+/// 从观察池引用重建单个生命周期状态，并复核状态摘要。
+fn rebuild_compact_state(
+    raw: &CompactStateBinaryJson,
+    observations: &[CompanyMarketObservationV1],
+) -> Result<CompanyLifecycleStateV1, CompanyError> {
+    let mut market_observations = Vec::with_capacity(raw.market_observation_indices.len());
+    for index in &raw.market_observation_indices {
+        market_observations
+            .push(pooled_value(observations, *index, "company state observation")?.clone());
+    }
+    let identity_json: CompanyIdentityJson = raw.identity.clone().into();
+    let state = CompanyLifecycleStateV1::new(
+        rebuild_identity(&identity_json)?,
+        raw.market_existence,
+        raw.observation_quality,
+        raw.history_maturity,
+        raw.ownership_review,
+        raw.instrument_lifecycle,
+        raw.listed,
+        raw.lifecycle_version,
+        raw.valid_observation_windows,
+        raw.consecutive_complete_present_scans,
+        raw.consecutive_complete_missing_scans,
+        raw.consecutive_rebirth_scans,
+        raw.consecutive_ownership_stable_scans,
+        raw.consecutive_below_delist_scans,
+        raw.last_valid_observation_game_day,
+        raw.last_source_observation_hash.clone(),
+        raw.market_fingerprint_set_hash.clone(),
+        raw.ownership_evidence_hash.clone(),
+        raw.coverage,
+        raw.economic_flow_proxy,
+        raw.asset_proxy,
+        raw.covered_market_ids.clone(),
+        market_observations,
+        raw.missing_market_ids.clone(),
+        raw.blockers.clone(),
+        raw.policy_hash.clone(),
+    )?;
+    if state.state_hash != raw.state_hash {
+        return Err(CompanyError::new("company state hash mismatch"));
+    }
+    Ok(state)
+}
+
+/// 读取池中 u32 索引；越界立即失败，不截断或回退。
+fn pooled_value<'a, T>(pool: &'a [T], index: u32, label: &str) -> Result<&'a T, CompanyError> {
+    let index = usize::try_from(index)
+        .map_err(|_| CompanyError::new(format!("{label} index exceeds usize")))?;
+    pool.get(index)
+        .ok_or_else(|| CompanyError::new(format!("{label} index is out of range")))
 }
 
 fn decode_company_lifecycle_document_with_state_hash_candidates(
@@ -2042,7 +2592,7 @@ fn decode_company_lifecycle_document_with_state_hash_candidates(
     let mut events_by_id = BTreeMap::new();
     for event in &events {
         if events_by_id
-            .insert(event.event_id.clone(), event.clone())
+            .insert(event.event_id().to_owned(), event.clone())
             .is_some()
         {
             return Err(CompanyError::new(
@@ -2278,7 +2828,7 @@ fn rebuild_event(raw: &CompanyLifecycleEventJson) -> Result<CompanyLifecycleEven
         raw.reason_code,
         raw.policy_hash.clone(),
     )?;
-    if event.event_hash != raw.event_hash {
+    if event.event_hash() != raw.event_hash {
         return Err(CompanyError::new("company event hash mismatch"));
     }
     Ok(event)
@@ -2342,7 +2892,7 @@ fn resolve_events_in_commit_order(
     }
     let mut result = Vec::with_capacity(event_ids.len());
     for event in events {
-        if expected.remove(event.event_id.as_str()) {
+        if expected.remove(event.event_id()) {
             result.push(event.clone());
         }
     }
@@ -2559,19 +3109,16 @@ struct CompanyLifecycleEventJson {
 impl From<&CompanyLifecycleEventV1> for CompanyLifecycleEventJson {
     fn from(value: &CompanyLifecycleEventV1) -> Self {
         Self {
-            event_id: value.event_id.clone(),
-            idempotency_key: value.idempotency_key.clone(),
-            company_id: value.company_id.clone(),
-            before_state: value
-                .before_state
-                .as_ref()
-                .map(CompanyLifecycleStateJson::from),
-            after_state: CompanyLifecycleStateJson::from(&value.after_state),
+            event_id: value.event_id().to_owned(),
+            idempotency_key: value.idempotency_key().to_owned(),
+            company_id: value.company_id().to_owned(),
+            before_state: value.before_state().map(CompanyLifecycleStateJson::from),
+            after_state: CompanyLifecycleStateJson::from(value.after_state()),
             game_day: value.game_day,
-            source_observation_hash: value.source_observation_hash.clone(),
+            source_observation_hash: value.source_observation_hash().to_owned(),
             reason_code: value.reason_code,
-            policy_hash: value.policy_hash.clone(),
-            event_hash: value.event_hash.clone(),
+            policy_hash: value.policy_hash().to_owned(),
+            event_hash: value.event_hash().to_owned(),
         }
     }
 }
@@ -2634,7 +3181,7 @@ impl From<&CompanyLifecycleBatchRecordV1> for BatchRecordJson {
             event_ids: value
                 .events
                 .iter()
-                .map(|event| event.event_id.clone())
+                .map(|event| event.event_id().to_owned())
                 .collect(),
             batch_hash: value.batch_hash.clone(),
             record_hash: value.record_hash.clone(),
@@ -2651,6 +3198,102 @@ struct SnapshotBinaryJson {
     events: Vec<CompanyLifecycleEventBinaryJson>,
     batches: Vec<BatchRecordJson>,
     state_hash: String,
+}
+
+/// 公司生命周期二进制快照的共享池存储编码版本。
+const COMPANY_LIFECYCLE_STORAGE_ENCODING_VERSION_V2: u32 = 2;
+
+/// 以状态池和观察池去重后的公司生命周期二进制快照。
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct CompactSnapshotBinaryJson {
+    storage_encoding_version: u32,
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    environment_generation: i64,
+    state_pool: Vec<CompactStateBinaryJson>,
+    current_state_indices: Vec<u32>,
+    observation_pool: Vec<CompanyMarketObservationJson>,
+    events: Vec<CompactEventBinaryJson>,
+    batches: Vec<CompactBatchRecordJson>,
+    state_hash: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct CompactStateBinaryJson {
+    identity: CompanyIdentityBinaryJson,
+    market_existence: MarketExistence,
+    observation_quality: ObservationQuality,
+    history_maturity: HistoryMaturity,
+    ownership_review: OwnershipReview,
+    instrument_lifecycle: InstrumentLifecycle,
+    listed: bool,
+    lifecycle_version: u64,
+    valid_observation_windows: u32,
+    consecutive_complete_present_scans: u32,
+    consecutive_complete_missing_scans: u32,
+    consecutive_rebirth_scans: u32,
+    consecutive_ownership_stable_scans: u32,
+    consecutive_below_delist_scans: u32,
+    last_valid_observation_game_day: i64,
+    last_source_observation_hash: Option<String>,
+    market_fingerprint_set_hash: String,
+    ownership_evidence_hash: String,
+    #[serde(
+        serialize_with = "serialize_rate_ppm",
+        deserialize_with = "deserialize_rate_ppm"
+    )]
+    coverage: RatePpm,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+    covered_market_ids: Vec<String>,
+    market_observation_indices: Vec<u32>,
+    missing_market_ids: Vec<String>,
+    blockers: Vec<CompanyLifecycleBlockerV1>,
+    policy_hash: String,
+    state_hash: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct CompactEventBinaryJson {
+    event_id: String,
+    idempotency_key: String,
+    company_id: String,
+    before_state_index: Option<u32>,
+    after_state_index: u32,
+    game_day: u64,
+    source_observation_hash: String,
+    reason_code: CompanyLifecycleReasonCodeV1,
+    policy_hash: String,
+    event_hash: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct CompactBatchRecordJson {
+    batch: CompactObservationBatchJson,
+    policy_hash: String,
+    event_ids: Vec<String>,
+    batch_hash: String,
+    record_hash: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct CompactObservationBatchJson {
+    scan_id: String,
+    idempotency_key: String,
+    capture_sequence: u64,
+    game_day: u64,
+    scan_status: CompanyScanStatus,
+    adapter_enabled: bool,
+    baseline_ready: bool,
+    environment_generation: u64,
+    source_observation_hash: String,
+    observation_indices: Vec<u32>,
+    deletion_evidence_market_ids: Vec<String>,
 }
 
 impl From<SnapshotJson> for SnapshotBinaryJson {
@@ -3515,6 +4158,142 @@ mod tests {
         let decoded = decode_company_lifecycle_snapshot(&encoded)?;
         assert_eq!(decoded, snapshot);
         assert_eq!(encode_company_lifecycle_snapshot(&decoded)?, encoded);
+        Ok(())
+    }
+
+    #[test]
+    fn compact_binary_snapshot_deduplicates_history_and_rejects_pool_tamper(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let identity = CompanyIdentityV1::new(
+            CompanyAggregationKindV1::FactionSectorConsortium,
+            "hegemony".to_owned(),
+            "core".to_owned(),
+            None,
+            0,
+            "company.hegemony.core".to_owned(),
+        )?;
+        let observation = observation("market-a", "sxb-market-a")?;
+        let policy_hash = "d".repeat(64);
+        let mut previous: Option<CompanyLifecycleStateV1> = None;
+        let mut events = Vec::new();
+        for index in 0..64_u64 {
+            let state = CompanyLifecycleStateV1::new(
+                identity.clone(),
+                MarketExistence::Present,
+                ObservationQuality::Valid,
+                HistoryMaturity::PartialHistory,
+                OwnershipReview::None,
+                InstrumentLifecycle::Active,
+                false,
+                index + 1,
+                index as u32 + 1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                7 + i64::try_from(index)?,
+                Some(format!("{:064x}", index + 1)),
+                format!("{:064x}", 100 + index),
+                format!("{:064x}", 200 + index),
+                RatePpm::from_unit_interval(750_000)?,
+                1_000 + index,
+                2_000 + index,
+                vec!["market-a".to_owned()],
+                vec![observation.clone()],
+                Vec::new(),
+                Vec::new(),
+                policy_hash.clone(),
+            )?;
+            events.push(CompanyLifecycleEventV1::new(
+                format!("company-event-{index:03}"),
+                format!("company-event-key-{index:03}"),
+                identity.company_id().to_owned(),
+                previous.clone(),
+                state.clone(),
+                7,
+                format!("{:064x}", 1_000 + index),
+                CompanyLifecycleReasonCodeV1::ObservationUpdated,
+                policy_hash.clone(),
+            )?);
+            previous = Some(state);
+        }
+        let latest = previous.ok_or("history is empty")?;
+        let batch = CompanyObservationBatchV1::new(
+            "scan-compact".to_owned(),
+            "company-batch-compact".to_owned(),
+            1,
+            7,
+            CompanyScanStatus::Complete,
+            true,
+            false,
+            1,
+            "e".repeat(64),
+            vec![observation],
+            Vec::new(),
+        )?;
+        let record = CompanyLifecycleBatchRecordV1::new(batch, policy_hash, events.clone())?;
+        let snapshot = CompanyLifecycleSnapshotV1::new(vec![latest], events, vec![record], 1)?;
+        let compact = encode_company_lifecycle_snapshot_binary(&snapshot)?;
+        let legacy_document = SnapshotBinaryJson::from(company_lifecycle_snapshot_document(
+            &snapshot,
+            false,
+            snapshot.state_hash(),
+            COMPANY_LIFECYCLE_CANONICAL_ENCODING_VERSION,
+        ));
+        let legacy = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &legacy_document,
+            MAX_CANONICAL_BYTES,
+        )?;
+        assert!(
+            compact.len() * 10 < legacy.len() * 6,
+            "compact={} legacy={}",
+            compact.len(),
+            legacy.len()
+        );
+        let (decoded, candidates, rewrite) =
+            decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(&compact)?;
+        assert_eq!(decoded, snapshot);
+        assert_eq!(candidates, vec![snapshot.state_hash().to_owned()]);
+        assert!(!rewrite);
+        let (legacy_decoded, _, rewrite) =
+            decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(&legacy)?;
+        assert_eq!(legacy_decoded, snapshot);
+        assert!(rewrite);
+        let cloned_event = snapshot.events()[0].clone();
+        assert!(Arc::ptr_eq(
+            &snapshot.events()[0].after_state,
+            &cloned_event.after_state
+        ));
+
+        let mut bad_index: CompactSnapshotBinaryJson = decode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &compact,
+            MAX_CANONICAL_BYTES,
+        )?;
+        bad_index.events[16].after_state_index = u32::MAX;
+        let corrupted = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &bad_index,
+            MAX_CANONICAL_BYTES,
+        )?;
+        assert!(decode_company_lifecycle_snapshot_binary(&corrupted).is_err());
+
+        let mut duplicate_pool: CompactSnapshotBinaryJson = decode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &compact,
+            MAX_CANONICAL_BYTES,
+        )?;
+        duplicate_pool
+            .observation_pool
+            .push(duplicate_pool.observation_pool[0].clone());
+        let corrupted = encode_binary_snapshot(
+            BinarySnapshotKind::CompanyLifecycle,
+            &duplicate_pool,
+            MAX_CANONICAL_BYTES,
+        )?;
+        assert!(decode_company_lifecycle_snapshot_binary(&corrupted).is_err());
         Ok(())
     }
 

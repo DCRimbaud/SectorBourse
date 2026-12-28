@@ -6,7 +6,7 @@
 //! 边界：严格区分 `AVAILABLE/EMPTY/STALE/UNAVAILABLE/UNBOUND`；未绑定 side domain 不以空成功
 //! 代替。读取不推进 sequence，不访问 Java runtime、游戏 API 或文件。
 //!
-//! 最近修改：2026-12-21
+//! 最近修改：2026-12-28
 
 use super::account_snapshot::{AccountSnapshotResult as AccountViewResult, LifecycleMarketRequest};
 use super::attach_observation;
@@ -484,6 +484,7 @@ pub(super) fn company_domain_statuses(
             lifecycle_markets: Vec::new(),
         };
     };
+    // 视图状态直接读取增量引擎与基线，避免为只读状态字段克隆全部历史事件。
     let lifecycle = shared.domain.lifecycle();
     let shutdown_baseline = shared.domain.shutdown_baseline();
     let required_company_day = if market.clock().is_closed() {
@@ -557,39 +558,45 @@ pub(super) fn company_domain_views(
             lifecycle_markets: Vec::new(),
         });
     };
-    let day_snapshot = shared.snapshot().map_err(|error| {
-        LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-DAY",
-            format!("company day snapshot: {error}"),
-        )
-    })?;
-    let lifecycle = day_snapshot.lifecycle();
-    let shutdown_baseline = day_snapshot.shutdown_baseline();
-    let lifecycle_item_count = lifecycle.states().len();
+    let lifecycle = shared.domain.lifecycle();
+    let shutdown_baseline = shared.domain.shutdown_baseline();
+    let lifecycle_item_count = lifecycle.state_values().count();
+    let lifecycle_state_hash = shared
+        .domain
+        .committed_lifecycle_state_hash()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-COMPANY-LIFECYCLE",
+                format!("company lifecycle state hash: {error}"),
+            )
+        })?;
+    let company_day_state_hash =
+        shared
+            .domain
+            .committed_snapshot_state_hash()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("company day state hash: {error}"),
+                )
+            })?;
     // 公司日只在市场日关闭时结算；开放中的新一日允许最近有效观察停留在上一关闭日。
     let required_company_day = if market.clock().is_closed() {
         observation.day_id
     } else {
         observation.day_id.saturating_sub(1)
     };
-    let lifecycle_status = if lifecycle.states().is_empty()
-        && lifecycle.events().is_empty()
-        && lifecycle.batches().is_empty()
-    {
+    let lifecycle_status = if lifecycle.has_no_history() {
         "EMPTY"
-    } else if company_lifecycle_is_stale(lifecycle, required_company_day) {
+    } else if company_lifecycle_engine_is_stale(lifecycle, required_company_day) {
         "STALE"
     } else {
         "AVAILABLE"
     };
     let lifecycle_reason = (lifecycle_status == "STALE").then_some("SIDE_DOMAIN_OBSERVATION_STALE");
-    let company_day_status = if lifecycle_item_count == 0
-        && lifecycle.events().is_empty()
-        && lifecycle.batches().is_empty()
-        && shutdown_baseline.is_empty()
-    {
+    let company_day_status = if lifecycle.has_no_history() && shutdown_baseline.is_empty() {
         "EMPTY"
-    } else if company_lifecycle_is_stale(lifecycle, required_company_day)
+    } else if company_lifecycle_engine_is_stale(lifecycle, required_company_day)
         || shutdown_baseline_is_stale(shutdown_baseline, required_company_day)
     {
         "STALE"
@@ -607,7 +614,7 @@ pub(super) fn company_domain_views(
     };
     let baseline_reason = (baseline_status == "STALE").then_some("SIDE_DOMAIN_OBSERVATION_STALE");
     let mut lifecycle_markets = Vec::new();
-    for state in lifecycle.states() {
+    for state in lifecycle.state_values() {
         let instrument_id = company_instrument_id(state.identity().company_id());
         if !market.contains_instrument(&instrument_id) {
             continue;
@@ -629,13 +636,13 @@ pub(super) fn company_domain_views(
     let company_lifecycle = match shared.encoded_lifecycle_bytes() {
         Ok(encoded) => SideDomainView::bound(
             lifecycle_status,
-            lifecycle.state_hash().to_owned(),
+            lifecycle_state_hash.clone(),
             encoded.to_vec(),
             lifecycle_item_count,
             lifecycle_reason,
         ),
         Err(_) => SideDomainView::unavailable(
-            Some(lifecycle.state_hash().to_owned()),
+            Some(lifecycle_state_hash),
             "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
             Some(lifecycle_item_count),
         ),
@@ -643,13 +650,13 @@ pub(super) fn company_domain_views(
     let company_day = match shared.encoded_day_bytes() {
         Ok(encoded) => SideDomainView::bound(
             company_day_status,
-            day_snapshot.state_hash().to_owned(),
+            company_day_state_hash.clone(),
             encoded.to_vec(),
             lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len()),
             company_day_reason,
         ),
         Err(_) => SideDomainView::unavailable(
-            Some(day_snapshot.state_hash().to_owned()),
+            Some(company_day_state_hash),
             "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
             Some(lifecycle_item_count.saturating_add(shutdown_baseline.facilities().len())),
         ),
@@ -684,25 +691,6 @@ fn shutdown_baseline_is_stale(
         return true;
     };
     !snapshot.is_empty() && snapshot.last_game_day() < required_day
-}
-
-fn company_lifecycle_is_stale(
-    snapshot: &sxb_corporate::CompanyLifecycleSnapshotV1,
-    required_day: u64,
-) -> bool {
-    let Ok(required_day) = i64::try_from(required_day) else {
-        return true;
-    };
-    let mut saw_observation = false;
-    let mut latest = i64::MIN;
-    for state in snapshot.states() {
-        let last = state.last_valid_observation_game_day();
-        if last >= 0 {
-            saw_observation = true;
-            latest = latest.max(last);
-        }
-    }
-    saw_observation && latest < required_day
 }
 
 fn company_lifecycle_engine_is_stale(

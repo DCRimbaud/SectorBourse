@@ -6,7 +6,7 @@
 //! 边界：所有写入先通过 generation/sequence 栅栏和候选校验；拒绝、冲突或失败不得推进
 //! sequence，也不得发布半更新状态。
 //!
-//! 最近修改：2026-12-21。
+//! 最近修改：2026-12-28。
 
 use super::company_lifecycle::{
     company_failure, CompanyLifecyclePolicyRequest, CompanyObservationBatchRequest,
@@ -23,11 +23,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use serde_json::Value;
 use sxb_corporate::{
-    decode_company_catalog_binary, encode_company_day_snapshot_binary,
-    encode_company_lifecycle_snapshot_binary, encode_industry_disruption_ledger_binary,
-    CompanyDayDomainV1, CompanyDayError, CompanyDayMutationResultV1, CompanyDayMutationStatusV1,
-    CompanyDayReasonCodeV1, CompanyLifecycleMutationStatusV1, CompanyLifecycleReasonCodeV1,
-    IndustryDisruptionFacilityEvidenceV1, ShutdownBaselineObservationV1,
+    decode_company_catalog_binary, CompanyDayDomainV1, CompanyDayError, CompanyDayMutationResultV1,
+    CompanyDayMutationStatusV1, CompanyDayReasonCodeV1, CompanyLifecycleMutationStatusV1,
+    CompanyLifecycleReasonCodeV1, IndustryDisruptionFacilityEvidenceV1,
+    ShutdownBaselineObservationV1,
 };
 
 #[derive(Deserialize)]
@@ -139,9 +138,9 @@ pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
             let mutation = domain
                 .observe_day(&batch, &policy, game_day, shutdown_baseline)
                 .map_err(|error| company_day_failure(error, &before))?;
-            let result = mutation_result_json(&domain, &mutation, &before)?;
+            let shared = share_company_day_domain(domain)?;
+            let result = mutation_result_json(&shared, &mutation, &before)?;
             if mutation.status() == CompanyDayMutationStatusV1::Applied {
-                let shared = share_company_day_domain(domain)?;
                 let mut committed = entry.committed.clone();
                 committed.company_day = Some(shared);
                 commit_committed_candidate(
@@ -209,9 +208,9 @@ fn observe_company_day_live_typed(
         let mutation = domain
             .observe_day(&batch, &policy, game_day, shutdown_baseline)
             .map_err(|error| company_day_failure(error, &before))?;
-        let result = mutation_result_model(&domain, &mutation, &before)?;
+        let shared = share_company_day_domain(domain)?;
+        let result = mutation_result_model(&shared, &mutation, &before)?;
         if mutation.status() == CompanyDayMutationStatusV1::Applied {
-            let shared = share_company_day_domain(domain)?;
             let mut committed = entry.committed.clone();
             committed.company_day = Some(shared);
             commit_committed_candidate_typed(entry, committed, before, "COMPANY_DAY_RESULT", result)
@@ -254,7 +253,7 @@ fn candidate_domain(
 
 #[cfg(test)]
 fn mutation_result_json(
-    domain: &CompanyDayDomainV1,
+    domain: &super::SharedCompanyDayDomain,
     mutation: &CompanyDayMutationResultV1,
     before: &super::Observation,
 ) -> Result<Value, LiveFailure> {
@@ -269,20 +268,31 @@ fn mutation_result_json(
 }
 
 fn mutation_result_model(
-    domain: &CompanyDayDomainV1,
+    shared: &super::SharedCompanyDayDomain,
     mutation: &CompanyDayMutationResultV1,
     before: &super::Observation,
 ) -> Result<CompanyDayResult, LiveFailure> {
-    let snapshot = domain
-        .capture_snapshot()
+    // 结果字段直接读取共享域已缓存的编码与增量哈希，不再为 ABI116 物化完整快照。
+    let domain = &shared.domain;
+    let encoded_error = |error: &str| {
+        LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone())
+            .diagnostic_with(error.to_owned())
+    };
+    let snapshot_json = shared.encoded_day_bytes().map_err(encoded_error)?.to_vec();
+    let lifecycle_snapshot_json = shared
+        .encoded_lifecycle_bytes()
+        .map_err(encoded_error)?
+        .to_vec();
+    let shutdown_baseline_json = shared
+        .encoded_industry_disruption_bytes()
+        .map_err(encoded_error)?
+        .to_vec();
+    let snapshot_state_hash = domain
+        .committed_snapshot_state_hash()
         .map_err(|error| company_day_failure(error, before))?;
-    let snapshot_json = encode_company_day_snapshot_binary(&snapshot)
+    let lifecycle_state_hash = domain
+        .committed_lifecycle_state_hash()
         .map_err(|error| company_day_failure(error, before))?;
-    let lifecycle_snapshot_json = encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())
-        .map_err(|error| company_failure(error, before))?;
-    let shutdown_baseline_json =
-        encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())
-            .map_err(|error| company_day_failure(error, before))?;
     let event_keys = mutation
         .events()
         .iter()
@@ -305,13 +315,13 @@ fn mutation_result_model(
         shutdown_baseline: mutation.shutdown_baseline().persisted_name().to_owned(),
         event_keys,
         snapshot: snapshot_json,
-        snapshot_state_hash: snapshot.state_hash().to_owned(),
+        snapshot_state_hash,
         lifecycle_snapshot: lifecycle_snapshot_json,
-        lifecycle_state_hash: snapshot.lifecycle().state_hash().to_owned(),
+        lifecycle_state_hash,
         shutdown_baseline_snapshot: shutdown_baseline_json,
-        shutdown_baseline_state_hash: snapshot.shutdown_baseline().state_hash().to_owned(),
-        shutdown_last_game_day: snapshot.shutdown_baseline().last_game_day(),
-        shutdown_facility_count: u64::try_from(snapshot.shutdown_baseline().facilities().len())
+        shutdown_baseline_state_hash: domain.shutdown_baseline().state_hash().to_owned(),
+        shutdown_last_game_day: domain.shutdown_baseline().last_game_day(),
+        shutdown_facility_count: u64::try_from(domain.shutdown_baseline().facilities().len())
             .map_err(|_| {
                 LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
                     .diagnostic_with("shutdown facility count exceeds u64")

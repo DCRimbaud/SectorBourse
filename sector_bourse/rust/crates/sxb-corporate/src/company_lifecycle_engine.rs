@@ -4,7 +4,7 @@
 //! 复核、停牌/退市/结算与暂存发布。所有状态均先用候选副本计算，再整体替换当前 owner；
 //! 失败不留下半状态。
 //!
-//! 最近修改：2026-12-21。
+//! 最近修改：2026-12-28。
 
 use super::{
     category_for_sector, hash_text, require_identifier, require_java_int, require_java_long,
@@ -1436,7 +1436,12 @@ impl BatchRecord {
         events: &EventStore,
     ) -> Result<CompanyLifecycleBatchRecordV1, CompanyError> {
         let resolved = self.resolved_events(events)?;
-        CompanyLifecycleBatchRecordV1::new(self.batch.clone(), self.policy_hash.clone(), resolved)
+        Ok(CompanyLifecycleBatchRecordV1::from_prevalidated_parts(
+            self.batch.clone(),
+            self.policy_hash.clone(),
+            resolved,
+            self.record_hash.clone(),
+        ))
     }
 
     fn compute_record_hash(&self, events: &EventStore) -> Result<String, CompanyError> {
@@ -1491,7 +1496,7 @@ fn merge_lifecycle_watermark(
 pub struct CompanyLifecycleEngineV1 {
     owner_id: u64,
     catalog: CompanyCatalogV1,
-    states: BTreeMap<String, CompanyLifecycleStateV1>,
+    states: BTreeMap<String, Arc<CompanyLifecycleStateV1>>,
     batches: BatchStore,
     events: EventStore,
     events_log_hash: String,
@@ -1555,12 +1560,25 @@ impl CompanyLifecycleEngineV1 {
                 record.batch().capture_sequence(),
             );
         }
+        let mut shared_states = BTreeMap::new();
+        for event in snapshot.events() {
+            event.collect_shared_states(&mut shared_states);
+        }
+        for state in snapshot.states() {
+            shared_states
+                .entry(state.state_hash.clone())
+                .or_insert_with(|| Arc::new(state.clone()));
+        }
+        let mut events = snapshot.events().to_vec();
+        for event in &mut events {
+            event.rebind_shared_states(&shared_states)?;
+        }
         let mut engine = Self {
             owner_id,
             catalog: effective_catalog,
             states: BTreeMap::new(),
             batches: BatchStore::default(),
-            events: EventStore::from_vec(snapshot.events().to_vec()),
+            events: EventStore::from_vec(events),
             events_log_hash: super::fold_company_lifecycle_log(
                 super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
                 snapshot
@@ -1579,9 +1597,14 @@ impl CompanyLifecycleEngineV1 {
             environment_generation: snapshot.environment_generation(),
         };
         for state in snapshot.states() {
+            let state_arc = Arc::clone(
+                shared_states
+                    .get(&state.state_hash)
+                    .ok_or_else(|| CompanyError::new("restored company state disappeared"))?,
+            );
             engine
                 .states
-                .insert(state.identity().company_id().to_owned(), state.clone());
+                .insert(state.identity().company_id().to_owned(), state_arc);
         }
         let event_indices_by_id = engine
             .events
@@ -1633,12 +1656,17 @@ impl CompanyLifecycleEngineV1 {
             .into_iter()
             .map(|record| record.as_contract(&self.events))
             .collect::<Result<Vec<_>, _>>()?;
-        CompanyLifecycleSnapshotV1::new(
-            self.states.values().cloned().collect(),
+        let state_hash = self.lifecycle_state_hash()?;
+        Ok(CompanyLifecycleSnapshotV1::from_prevalidated_parts(
+            self.states
+                .values()
+                .map(|state| state.as_ref().clone())
+                .collect(),
             self.events.to_vec(),
             batches,
             self.environment_generation,
-        )
+            state_hash,
+        ))
     }
 
     pub(crate) fn lifecycle_state_hash(&self) -> Result<String, CompanyError> {
@@ -1679,18 +1707,21 @@ impl CompanyLifecycleEngineV1 {
     /// 按公司编号查询。
     #[must_use]
     pub fn find(&self, company_id: &str) -> Option<&CompanyLifecycleStateV1> {
-        self.states.get(company_id)
+        self.states.get(company_id).map(Arc::as_ref)
     }
 
     /// 返回全部状态。
     #[must_use]
     pub fn all(&self) -> Vec<CompanyLifecycleStateV1> {
-        self.states.values().cloned().collect()
+        self.states
+            .values()
+            .map(|state| state.as_ref().clone())
+            .collect()
     }
 
     /// 返回当前公司状态的只读迭代器，不复制完整历史。
     pub fn state_values(&self) -> impl Iterator<Item = &CompanyLifecycleStateV1> {
-        self.states.values()
+        self.states.values().map(Arc::as_ref)
     }
 
     /// 返回全部生命周期事件的只读迭代器，不复制历史载荷。
@@ -1710,7 +1741,7 @@ impl CompanyLifecycleEngineV1 {
         self.states
             .values()
             .filter(|state| state.identity().faction_id() == faction_id)
-            .cloned()
+            .map(|state| state.as_ref().clone())
             .collect()
     }
 
@@ -1720,7 +1751,7 @@ impl CompanyLifecycleEngineV1 {
         self.states
             .values()
             .filter(|state| state.identity().normalized_sector() == normalized_sector)
-            .cloned()
+            .map(|state| state.as_ref().clone())
             .collect()
     }
 
@@ -1735,7 +1766,7 @@ impl CompanyLifecycleEngineV1 {
                     .iter()
                     .any(|value| value == market_id)
             })
-            .cloned()
+            .map(|state| state.as_ref().clone())
             .collect()
     }
 
@@ -1798,7 +1829,8 @@ impl CompanyLifecycleEngineV1 {
             return Ok(CompanyLifecycleMutationResultV1::applied(Vec::new()));
         }
 
-        let mut candidate_states = self.states.clone();
+        let mut candidate_states: BTreeMap<String, Arc<CompanyLifecycleStateV1>> =
+            self.states.clone();
         let company_by_market = index_company_by_market(&candidate_states);
         let mut observations_by_company: BTreeMap<String, Vec<CompanyMarketObservationV1>> =
             BTreeMap::new();
@@ -1864,29 +1896,30 @@ impl CompanyLifecycleEngineV1 {
             let observed = observations_by_company.get(company_id);
             let transition = if observed.is_some_and(|values| !values.is_empty()) {
                 self.update_present(
-                    before,
+                    before.as_ref(),
                     observed.map_or(&[][..], Vec::as_slice),
                     batch,
                     policy,
                     environment_changed,
                 )?
             } else if environment_changed {
-                Some(self.reset_environment(before, policy)?)
+                Some(self.reset_environment(before.as_ref(), policy)?)
             } else if batch.baseline_ready() {
-                self.update_missing(before, batch, policy)?
+                self.update_missing(before.as_ref(), batch, policy)?
             } else {
                 None
             };
             if let Some(transition) = transition {
-                if transition.after != *before {
+                if transition.after != **before {
+                    let after = Arc::new(transition.after);
                     let event = lifecycle_event(
                         batch,
                         policy,
-                        Some(before.clone()),
-                        transition.after.clone(),
+                        Some(Arc::clone(before)),
+                        Arc::clone(&after),
                         transition.reason_code,
                     )?;
-                    candidate_states.insert(company_id.to_owned(), transition.after);
+                    candidate_states.insert(company_id.to_owned(), after);
                     pending.push(event);
                 }
             }
@@ -1920,7 +1953,8 @@ impl CompanyLifecycleEngineV1 {
             } else {
                 CompanyLifecycleReasonCodeV1::CompanyRegistered
             };
-            let event = lifecycle_event(batch, policy, None, created.clone(), reason_code)?;
+            let created = Arc::new(created);
+            let event = lifecycle_event(batch, policy, None, Arc::clone(&created), reason_code)?;
             candidate_states.insert(created.identity().company_id().to_owned(), created);
             pending.push(event);
         }
@@ -2131,7 +2165,10 @@ impl CompanyLifecycleEngineV1 {
             ));
         }
         let mut states = self.states.clone();
-        states.insert(candidate.company_id.clone(), candidate.after.clone());
+        states.insert(
+            candidate.company_id.clone(),
+            Arc::new(candidate.after.clone()),
+        );
         self.states = states;
         self.events_log_hash = super::extend_company_lifecycle_log(
             super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
@@ -2156,7 +2193,10 @@ impl CompanyLifecycleEngineV1 {
         if !candidate.published {
             return Ok(());
         }
-        if self.states.get(&candidate.company_id) != Some(&candidate.after)
+        if self
+            .states
+            .get(&candidate.company_id)
+            .is_none_or(|state| state.as_ref() != &candidate.after)
             || !self.events.contains(&candidate.event)
         {
             return Err(CompanyError::new(
@@ -2245,6 +2285,7 @@ impl CompanyLifecycleEngineV1 {
     fn require_state(&self, company_id: &str) -> Result<&CompanyLifecycleStateV1, CompanyError> {
         self.states
             .get(company_id)
+            .map(Arc::as_ref)
             .ok_or_else(|| CompanyError::new("unknown company identity"))
     }
 
@@ -2254,7 +2295,7 @@ impl CompanyLifecycleEngineV1 {
         event: CompanyLifecycleEventV1,
     ) -> Result<(), CompanyError> {
         let mut states = self.states.clone();
-        states.insert(after.identity().company_id().to_owned(), after);
+        states.insert(after.identity().company_id().to_owned(), Arc::new(after));
         self.states = states;
         self.events_log_hash = super::extend_company_lifecycle_log(
             super::COMPANY_LIFECYCLE_EVENT_LOG_DOMAIN,
@@ -2307,7 +2348,7 @@ impl CompanyLifecycleEngineV1 {
 
     fn find_identity_match<'a>(
         &self,
-        states: &'a BTreeMap<String, CompanyLifecycleStateV1>,
+        states: &'a BTreeMap<String, Arc<CompanyLifecycleStateV1>>,
         kind: CompanyAggregationKindV1,
         observation: &CompanyMarketObservationV1,
         independent_market_id: Option<&str>,
@@ -2894,7 +2935,7 @@ impl CompanyLifecycleEngineV1 {
 }
 
 fn index_company_by_market(
-    states: &BTreeMap<String, CompanyLifecycleStateV1>,
+    states: &BTreeMap<String, Arc<CompanyLifecycleStateV1>>,
 ) -> BTreeMap<String, String> {
     let mut result = BTreeMap::new();
     for state in states.values() {
@@ -3238,8 +3279,8 @@ fn transition_reason(
 fn lifecycle_event(
     batch: &CompanyObservationBatchV1,
     policy: &CompanyLifecyclePolicyV1,
-    before: Option<CompanyLifecycleStateV1>,
-    after: CompanyLifecycleStateV1,
+    before: Option<Arc<CompanyLifecycleStateV1>>,
+    after: Arc<CompanyLifecycleStateV1>,
     reason_code: CompanyLifecycleReasonCodeV1,
 ) -> Result<CompanyLifecycleEventV1, CompanyError> {
     let company_id = after.identity().company_id().to_owned();
@@ -3247,7 +3288,7 @@ fn lifecycle_event(
         company_lifecycle_event_id(batch.idempotency_key().to_owned(), company_id.clone())?;
     let event_key =
         company_lifecycle_event_key(batch.idempotency_key().to_owned(), company_id.clone())?;
-    CompanyLifecycleEventV1::new(
+    CompanyLifecycleEventV1::new_shared(
         event_id,
         event_key,
         company_id,
@@ -4106,6 +4147,18 @@ mod tests {
             engine.observe(&batch, &policy);
         }
         let cloned = engine.clone();
+        let last_event = engine.events.get(68).ok_or("last event is missing")?;
+        let current_state = engine
+            .states
+            .values()
+            .next()
+            .ok_or("current state is missing")?;
+        assert!(Arc::ptr_eq(&last_event.after_state, current_state));
+        let cloned_event = cloned.events.get(68).ok_or("cloned event is missing")?;
+        assert!(Arc::ptr_eq(
+            &last_event.after_state,
+            &cloned_event.after_state
+        ));
         let root = engine
             .batches
             .root

@@ -89,9 +89,21 @@ fn hundred_company_owner_parts_are_canonical_fast_and_reference_closed(
         document.settlement_entries,
         store.settlement_entries().len()
     );
+    let legacy_metadata: serde_json::Value = serde_json::from_str(&document.companies_json)?;
+    let legacy_hash = legacy_metadata["state_hash"]
+        .as_str()
+        .ok_or("legacy snapshot hash is missing")?;
+    let migrated_expected = document
+        .companies_json
+        .replacen(
+            "\"canonical_encoding_version\":1",
+            "\"canonical_encoding_version\":2",
+            1,
+        )
+        .replacen(legacy_hash, companies.state_hash(), 1);
     assert_eq!(
         encode_company_lifecycle_snapshot(&companies)?,
-        document.companies_json
+        migrated_expected
     );
     assert_eq!(
         encode_termination_event_snapshot(&events)?,
