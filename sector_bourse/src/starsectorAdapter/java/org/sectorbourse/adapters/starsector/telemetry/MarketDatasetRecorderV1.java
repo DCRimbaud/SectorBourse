@@ -183,13 +183,17 @@ public final class MarketDatasetRecorderV1 {
       return false;
     }
     try {
-      Optional<String> commonRoot = commonRootSource.resolve();
-      if (!commonRoot.isPresent() || commonRoot.get().trim().isEmpty()) {
-        throw new IllegalStateException("common dataset root is unavailable");
+      String commonRoot = "";
+      if (requiresRecording) {
+        Optional<String> resolvedRoot = commonRootSource.resolve();
+        if (!resolvedRoot.isPresent() || resolvedRoot.get().trim().isEmpty()) {
+          throw new IllegalStateException("common dataset root is unavailable");
+        }
+        commonRoot = resolvedRoot.get();
       }
       SxbOp158RecordMarketDatasetRequestV1T request = new SxbOp158RecordMarketDatasetRequestV1T();
       request.setSchemaVersion(SCHEMA_VERSION);
-      request.setCommonRoot(commonRoot.get());
+      request.setCommonRoot(commonRoot);
       request.setExpectedGeneration(generationId);
       request.setExpectedSequence(sequence);
       request.setExpectedDayId(dayId);

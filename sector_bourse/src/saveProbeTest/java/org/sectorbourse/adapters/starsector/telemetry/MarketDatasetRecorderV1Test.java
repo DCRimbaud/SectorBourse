@@ -268,6 +268,30 @@ class MarketDatasetRecorderV1Test {
   }
 
   @Test
+  void disabledDiscardDoesNotRequireResolvableCommonRoot() {
+    ScriptedTransport transport = new ScriptedTransport();
+    transport.response = response(LiveStatus.PROJECTED, result("DISCARDED", false, 0L, false));
+    CountingPathSource pathSource = new CountingPathSource(null);
+    CountingReporter reporter = new CountingReporter();
+    MarketDatasetRecorderV1 recorder = new MarketDatasetRecorderV1(transport, pathSource, reporter);
+
+    assertTrue(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            false,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_DISCARD));
+    assertEquals("", transport.lastRequest.getCommonRoot());
+    assertEquals(0, pathSource.calls);
+    assertEquals(0, reporter.warnings);
+  }
+
+  @Test
   void commonRootResolutionMirrorsVerifiedSavesProperty() {
     String root = StarsectorCommonMarketDatasetDirectoryV1.commonRootForSavesPath("../saves");
     Path path = Paths.get(root);

@@ -274,7 +274,12 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                 "market dataset recording requires developerMode",
             ));
         }
-        let common_root = validate_common_root(&request.common_root)?;
+        // DISCARD 只清理内存队列，不依赖 common 路径是否仍可解析；ENQUEUE/FLUSH 才校验落盘根。
+        let common_root = if action == DatasetRecordingAction::Discard {
+            PathBuf::new()
+        } else {
+            validate_common_root(&request.common_root)?
+        };
         let dataset_root = dataset_root(&common_root);
         let manifest_path = dataset_root.join(MANIFEST_FILE);
         let observation_path = observation_path(&dataset_root, &observation);
@@ -1962,6 +1967,7 @@ mod tests {
         assert_eq!(pending_dataset_write_count(handle_id), 1);
         let mut discard = internal_request(&root, &observation);
         discard.developer_mode = false;
+        discard.common_root = "relative/common".to_owned();
         discard.dataset_action = ACTION_DISCARD.to_owned();
         let discarded = op_158_record_market_dataset_live_typed(handle_id, discard)
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
