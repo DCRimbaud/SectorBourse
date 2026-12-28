@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.f6a341a52a73a7f3b74188eec345e0001e98448a336dc86ee1ceee96e55fe5a7","company.imperium.imperial_hearth","Imperium","interstellarimperium","civil","御灶民政公社","Imperial Hearth Provisions Commune","IHC","MANUAL","PUBLIC"
+"company.v1.74c0cb01cfb94d91a277a8dcb311356023c483b0197b6e39fce2bfe3b99bf1e4","company.imperium.porphyry_extraction","Imperium","interstellarimperium","resources","紫岩采掘署","Porphyry Extraction Directorate","PED","MANUAL","PUBLIC"
+"company.v1.b562d9cc68f90e7ac009d402a3497eb88be51fcd710db72081877953bc6e5bc8","company.imperium.consular_shipyards","Imperium","interstellarimperium","industry","执政官船坞","Consular Shipyards","CSY","MANUAL","PUBLIC"
+"company.v1.92b924095d4f74fa5b51aa541680d210d570a4594acb5a2ece038af86b331019","company.imperium.praetorian_medical","Imperium","interstellarimperium","medical_research","禁卫野战医团","Praetorian Field Medical Corps","PMC","CURATED_DEFAULT","DORMANT"
+"company.v1.baaf091e36bbde6640a669a5c9b01037a1957976cf3d5679e41f88673957ef31","company.imperium.imperial_writ","Imperium","interstellarimperium","frontier","帝权拓殖公司","Imperial Writ Ventures","IWV","CURATED_DEFAULT","DORMANT"

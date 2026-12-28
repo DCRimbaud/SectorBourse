@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.cfb92b7fb9d568eb62ded675fb59841f85eec24648ca8273d103255ddf7b796a","company.stardustventures.cometrail_provisions","stardustventures","stardust_ventures","civil","彗路民生合作社","Cometrail Provisions Cooperative","CPC","MANUAL","PUBLIC"
+"company.v1.638b0a661264075bcd6758eade7ad0033437cbce76a10b02059b07b2680cd27c","company.stardustventures.starduster_recovery","stardustventures","stardust_ventures","resources","星屑回收社","Starduster Recovery Cooperative","SRC","MANUAL","PUBLIC"
+"company.v1.b52b3e48b761029ee946d2b1c1e655f31aa9e984e6b661daa00db1ba74ef53c9","company.stardustventures.longvoyage_shipyards","stardustventures","stardust_ventures","industry","远航船坞","Longvoyage Shipyards","LVS","MANUAL","PUBLIC"
+"company.v1.3fb56e2406abf0c3a50fb0d0649b03386bb4ee342b49bc31b2ef705ca6fbedf3","company.stardustventures.deepcruise_bioscience","stardustventures","stardust_ventures","medical_research","深航生医研究所","Deepcruise Bioscience Institute","DBI","CURATED_DEFAULT","DORMANT"
+"company.v1.2b003eca34cd4fa2472dde2fcf490db83d5074c4acc4f5772fc79b91e5710d62","company.stardustventures.stormeye_ventures","stardustventures","stardust_ventures","frontier","风眼开拓公司","Stormeye Ventures","SEV","CURATED_DEFAULT","DORMANT"

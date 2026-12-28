@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.d9f4bb784618900cb8ff3c3784206475b39fbfbc15c4cc85dd54fb8fad161fd2","company.cft.freehaven_hearth","CFT","CFT","civil","自由灶港商社","Freehaven Hearth Traders","FHH","MANUAL","ELIGIBLE_UNLISTED"
+"company.v1.30a394e94d1acefe2d1c54debe2e2d73a73e4bef9192a3821e39def4e126c44c","company.cft.driftanchor_salvage","CFT","CFT","resources","漂锚打捞行","Driftanchor Salvage House","DAH","MANUAL","PUBLIC"
+"company.v1.29c95886b16c068a838926fcfe15f803f3a65c4069e18325ae46156eb9b7c600","company.cft.smokebay_rigging","CFT","CFT","industry","烟湾船具工坊","Smokebay Rigging Works","SRW","MANUAL","PUBLIC"
+"company.v1.37e86e3d4b3994bea3adf009a204385252a0fb84da18684e35fa6cb4d488359d","company.cft.farside_infirmary","CFT","CFT","medical_research","远舷医务所","Farside Infirmary","FSI","CURATED_DEFAULT","DORMANT"
+"company.v1.a98d79d5295db3db5b74556619dd8cee902e61333d54d7ce5366bc6998040ba6","company.cft.flagless_trading","CFT","CFT","frontier","无旗贸易行","Flagless Trading House","FTH","CURATED_DEFAULT","DORMANT"

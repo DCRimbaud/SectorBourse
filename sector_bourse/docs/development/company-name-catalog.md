@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 1 | 原版公司基础目录 | [`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv) | `SourceModId=vanilla`，当前 30 家公司 |
 | 2 | 本模组玩家公司默认目录 | [`company_catalog.d/sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv) | `SourceModId=sector_bourse`，当前 5 家玩家势力默认公司 |
-| 3 | 第三方 Mod 内置回退分片 | [`company_catalog.d/`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d) | 当前 35 个文件、215 条公司记录；仅在对应 Mod 启用且没有外部同名分片时使用 |
+| 3 | 第三方 Mod 内置回退分片 | [`company_catalog.d/`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d) | 当前 53 个文件、305 条公司记录；仅在对应 Mod 启用且没有外部同名分片时使用 |
 | 4 | 第三方 Mod 外部覆盖分片 | Mod 根目录的 `data/config/sector_bourse/company_catalog.d/<ModId>.csv` | 外部文件优先于本模组随包内置回退 |
 | 5 | 玩家五类默认公司名 | `settings.json` 的 `companyNames.player*` | 映射到 `sector_bourse.csv` 的五个稳定 `CompanyId`；空字符串表示沿用 CSV 默认值 |
 | 6 | 玩家自定义显示名覆盖 | `settings.json` 的 `company.displayNameOverridesZh` / `displayNameOverridesEn` | 按稳定 `CompanyId` 覆盖显示文本，只影响显示，不改变公司身份 |
@@ -51,7 +51,7 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ## 3. 已适配公司清单
 
-当前仓库共有 37 个公司目录 CSV 文件、250 条唯一公司记录：原版 30 条、本模组玩家默认公司 5 条、第三方 Mod 内置适配 215 条。当前全部记录的 `ChineseName` 与 `EnglishName` 均非空，且 `CompanyId` 与 `Ticker` 均无重复。
+当前仓库共有 55 个公司目录 CSV 文件、340 条唯一公司记录：原版 30 条、本模组玩家默认公司 5 条、第三方 Mod 内置适配 305 条。当前全部记录的 `ChineseName` 与 `EnglishName` 均非空，且 `CompanyId` 与 `Ticker` 均无重复。
 
 ### 3.1 Starsector / 远行星号原版公司：`company_catalog.csv`
 
@@ -108,7 +108,7 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ### 3.3 第三方 Mod 内置名称适配：`company_catalog.d/*.csv`
 
-以下 35 个分片是随本模组发布的内置回退名称适配，共 215 家公司。表内公司目录按势力分组，每组标明数量；公司格式为“中文名 / EnglishName [Ticker]”，每条公司名与 Ticker 分行显示。每行同时对应上方的同名 CSV 文件。
+以下 53 个分片是随本模组发布的内置回退名称适配，共 305 家公司。表内公司目录按势力分组，每组标明数量；公司格式为“中文名 / EnglishName [Ticker]”，每条公司名与 Ticker 分行显示。每行同时对应上方的同名 CSV 文件。
 
 | CSV 文件 | Mod 中文名 | `SourceModId` | 势力中文名（FactionId） | 数量 | 已适配公司名称（中文 / EnglishName [Ticker]） |
 |---|---|---|---|---:|---|
@@ -147,6 +147,24 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | [Silence_K1eer4y.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Silence_K1eer4y.csv) | 人类联合帝国 | `Silence_K1eer4y` | 人类联合帝国（Imperium_of_Man，5） | 5 | 诺维斯民生集团 / Novus Provision Group [NPG]<br>钯金材料集团 / Palladium Materials Group [PMG]<br>维拉工业集团 / Veyra Industrial Group [VEI]<br>以太系统集团 / Aetheric Systems Group [ASG]<br>人类帝国诺维斯 / Novus Ventures Group [AAN] |
 | [Sylphon_RnD.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Sylphon_RnD.csv) | 希尔芬研究所 | `Sylphon_RnD` | 希尔芬研究所（sylphon，5） | 5 | 风铃消费集团 / Windbell Consumer Group [WCG]<br>流风材料集团 / Sylph Materials Group [SGM]<br>风轨工业集团 / Sylph Rail Industries [SYR]<br>风栖生医系统 / Sylph Biomedical [ADN]<br>希尔芬新业研究 / Sylphon Ventures [ADO] |
 | [XhanEmpire.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/XhanEmpire.csv) | 锡罕帝国 | `XhanEmpire` | 帕梅德共同体（unitedpamed，5）<br>锡罕帝国（xhanempire，5） | 10 | **帕梅德共同体（5）**<br>丰收盟约信托 / Harvest Accord Trust [HAT]<br>协和材料集团 / Concord Materials Group [CNM]<br>协和防务系统 / Concordia Defense Systems [CDY]<br>帕梅德高端医疗 / Pamed Elite Medical [ADX]<br>共同体新业信托 / Pamed Ventures Trust [ADY]<br><br>**锡罕帝国（5）**<br>教义民生集团 / Doctrine Provisions Group [DPV]<br>锡罕动力集团 / Xhan Power Group [XPG]<br>主权锻造集团 / Sovereign Forge Group [SFG]<br>国教医疗系统 / Xhan State Medical [ADZ]<br>主权新业集团 / Xhan Ventures [AEA] |
+| [adversary.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/adversary.csv) | 乐园残响（Adversary） | `adversary` | 乐园残响（adversary，5） | 5 | 孤垒民生合作社 / Lonekeep Provisions Cooperative [LKC]<br>霜垣采掘公司 / Frostwall Extraction Company [FWE]<br>逆锋防务工坊 / Counterward Defense Works [CDW]<br>静区野战医院 / Quietzone Field Hospital [QFH]<br>遗境开拓公司 / Aftermath Frontiers [AMF] |
+| [apex_design.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/apex_design.csv) | Apex设计集团 | `apex_design` | Apex设计集团（apex_design，5） | 5 | 工盟生活合作社 / Workercraft Living Cooperative [WKC]<br>锻脊材料社 / Forgeridge Materials Cooperative [FMS]<br>群峰船工联合社 / Summit Shipwrights Union [SSU]<br>工坊战医协作组 / Workshop Medical Collective [WMC]<br>共峰新业联合体 / Commonpeak Ventures [CPV] |
+| [CFT.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/CFT.csv) | 卡特贸易公司 | `CFT` | 卡特贸易公司（CFT，5） | 5 | 自由灶港商社 / Freehaven Hearth Traders [FHH]<br>漂锚打捞行 / Driftanchor Salvage House [DAH]<br>烟湾船具工坊 / Smokebay Rigging Works [SRW]<br>远舷医务所 / Farside Infirmary [FSI]<br>无旗贸易行 / Flagless Trading House [FTH] |
+| [CjyToyBox.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/CjyToyBox.csv) | 星际小卖部 | `CjyToyBox` | 幸存者（ctb_trader，5） | 5 | 复萌民生公社 / Rebloom Provisions Commune [RPC]<br>灰烬回收社 / Cinderhaul Salvage Cooperative [CSC]<br>续生制造工坊 / Continuance Fabrication Works [CFW]<br>复生生物研究所 / Reviva Bioscience Institute [RBI]<br>余烬拓殖公司 / Emberrest Colonization Company [ECC] |
+| [domainReformed.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/domainReformed.csv) | 新人之领 | `domainReformed` | 重建主义者（DR，5） | 5 | 旧庭民生社 / Oldcourt Provisioning Society [OPS]<br>复域材料所 / Reclaimant Materials Bureau [RCM]<br>重序船工联合体 / Reorder Shipwrights Combine [RSC]<br>旧纪野战医团 / Domainfield Medical Corps [DMC]<br>新序拓殖公司 / Neworder Frontier Company [NRF] |
+| [domhist.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/domhist.csv) | 人之领历史协会 | `domhist` | 人之领历史协会（domhist，5） | 5 | 藏史民生社 / Historyward Provisions Society [HPS]<br>旧库材料会 / Oldvault Materials Conservancy [OMC]<br>纪年修复工坊 / Annals Restoration Works [ARW]<br>忆庭生医所 / Mnemonic Biomedical Institute [MBI]<br>遗篇探索基金 / Legacypage Exploration Fund [LEF] |
+| [Imperium.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Imperium.csv) | 星际帝国 | `Imperium` | 星际帝国（interstellarimperium，5） | 5 | 御灶民政公社 / Imperial Hearth Provisions Commune [IHC]<br>紫岩采掘署 / Porphyry Extraction Directorate [PED]<br>执政官船坞 / Consular Shipyards [CSY]<br>禁卫野战医团 / Praetorian Field Medical Corps [PMC]<br>帝权拓殖公司 / Imperial Writ Ventures [IWV] |
+| [JYD.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/JYD.csv) | 鬣犬矿业 | `JYD` | 鬣犬矿业（JYD，5） | 5 | 狗星矿工合作社 / Dogstar Miners' Cooperative [DSC]<br>碎星采掘互助会 / Junkfield Mining Mutual [JMM]<br>废铁犬船坞 / Scrapdog Shipyard [SDS]<br>矿伤医务站 / Mineward Medical Post [MMP]<br>小行星拓荒队 / Asteroid Prospectors [ASP] |
+| [kadur_remnant.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/kadur_remnant.csv) | 卡杜尔残党 | `kadur_remnant` | 卡杜尔残党（kadur_remnant，5） | 5 | 遗民灶社 / Remnant Hearth Cooperative [RHC]<br>圣灰采掘会 / Sacredash Extraction Order [SEO]<br>殉道船台 / Martyrdom Slipways [MDS]<br>苦痕医团 / Scarward Medical Corps [SMC]<br>归乡朝圣社 / Homeward Pilgrim League [HPL] |
+| [kyeltziv.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/kyeltziv.csv) | 凯尔捷夫技术官僚 | `kyeltziv` | 凯尔捷夫技术官僚（kyeltziv，5） | 5 | 机巢生活社 / Dronehive Living Cooperative [DLC]<br>稀相采掘所 / Exoticphase Extraction Bureau [EEB]<br>同调无人机工坊 / Synchrodrone Works [SDW]<br>控域生医中心 / Controlfield Bioscience Center [CBC]<br>新技拓殖局 / Neotech Frontier Directorate [NFD] |
+| [mayorate.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/mayorate.csv) | 市长领 | `mayorate` | 市长领（mayorate，5） | 5 | 自治领民生署 / Mayordom Provisions Directorate [MPD]<br>拓井采掘社 / Wellward Extraction Cooperative [WEC]<br>市政机造工坊 / Civic Machine Works [CMW]<br>机政医疗署 / Civic Health Directorate [CHD]<br>外域代行社 / Outland Mandate Agency [OMA] |
+| [Nightcross.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Nightcross.csv) | 夜十字军械 | `Nightcross` | 夜十字军械（nightcross，5） | 5 | 夜垣民生合作社 / Nightwall Provisions Cooperative [NWP]<br>铸夜材料行 / Forgenight Materials House [FMH]<br>渡鸦军械工坊 / Ravenmark Ordnance Works [ROW]<br>夜巡野战医团 / Nightwatch Field Medical Corps [NFM]<br>星痕新业公司 / Starscar Ventures [SCV] |
+| [nomads.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/nomads.csv) | 游牧民族 | `nomads` | 游牧民族（nomads，5） | 5 | 迁徙灶社 / Caravan Hearth Society [CHS]<br>浮牧采集社 / Driftherd Gathering Cooperative [DGC]<br>船舱工匠会 / Hullwake Artisans' Guild [HAG]<br>旅途医务舱 / Wayfarer Medical Bay [WMB]<br>无岸探索公司 / Shoreless Exploration Company [SEC] |
+| [roider.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/roider.csv) | 星岩工会 | `roider` | 星岩工会（roider，5） | 5 | 岩笛民生合作社 / Rockpiper Provisions Cooperative [RKP]<br>碎岩采掘公社 / Orebreaker Mining Commune [OBR]<br>科罗文拆船工坊 / Korovin Breakers Works [KBW]<br>矿工医护合作社 / Minerwell Medical Cooperative [MWC]<br>深岩拓殖社 / Deepstone Frontier Cooperative [DFC] |
+| [sikr.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sikr.csv) | 圣艾瑞斯联邦 | `sikr` | 圣艾瑞斯联邦（sikr_saniris，5） | 5 | 双澜民生公社 / Twinwave Provisions Commune [TPC]<br>海渊采掘社 / Abyssal Extraction Cooperative [AEC]<br>潮城船坞 / Tidecity Shipyards [TCS]<br>澜心生医研究所 / Tideheart Biomedical Institute [TBI]<br>深蓝拓殖署 / Deepblue Colonization Bureau [DCB] |
+| [stardustventures.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/stardustventures.csv) | 星尘风险投资公司（星尘冒险船包） | `stardustventures` | 星尘风险投资公司（stardust_ventures，5） | 5 | 彗路民生合作社 / Cometrail Provisions Cooperative [CPC]<br>星屑回收社 / Starduster Recovery Cooperative [SRC]<br>远航船坞 / Longvoyage Shipyards [LVS]<br>深航生医研究所 / Deepcruise Bioscience Institute [DBI]<br>风眼开拓公司 / Stormeye Ventures [SEV] |
+| [TouchOfVanilla_vri.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/TouchOfVanilla_vri.csv) | 沃兰缇亚归复局 | `TouchOfVanilla_vri` | 沃兰缇亚归复局（vri，5） | 5 | 复疆民生公社 / Revoldia Provisions Commune [RVP]<br>返土采掘联合体 / Reclaimsoil Extraction Combine [RSE]<br>再铸船工社 / Recast Shipwrights Cooperative [VRS]<br>回春生医研究所 / Renewal Bioscience Institute [RBS]<br>旧疆开拓署 / Oldreach Frontier Authority [OFA] |
+| [TTSC.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/TTSC.csv) | 速子特勤局 | `TTSC` | 速子特勤局（TTSC，5） | 5 | 密线民生合作社 / Cipherline Provisions Cooperative [CLP]<br>暗流采办联合社 / Underflow Procurement Union [UPU]<br>特勤船坞 / Specialworks Slipways [SWS]<br>缄默生医所 / Silentwatch Biomedical Institute [SBI]<br>无痕新业公司 / Traceless Ventures [TRV] |
 
 ## 4. 修改或新增名称适配
 

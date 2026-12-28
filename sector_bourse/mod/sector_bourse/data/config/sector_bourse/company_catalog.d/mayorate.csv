@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.e6f598f5545cabd79c9a3b99a31990b8924979de8bee30309ede7b01579fcae8","company.mayorate.mayordom_provisions","mayorate","mayorate","civil","自治领民生署","Mayordom Provisions Directorate","MPD","MANUAL","PUBLIC"
+"company.v1.bdccf2f131b874b8467884ea0aef68b2cee58f547dc81fbd498aa84064e2126f","company.mayorate.wellward_extraction","mayorate","mayorate","resources","拓井采掘社","Wellward Extraction Cooperative","WEC","MANUAL","PUBLIC"
+"company.v1.2340b743a1f9376a36073487e2a246f0568adea634099c184b6f66b21de925d7","company.mayorate.civic_machine_works","mayorate","mayorate","industry","市政机造工坊","Civic Machine Works","CMW","MANUAL","PUBLIC"
+"company.v1.ae63108cc8a8c07da094ae0e6d3c73f7efb28a08c56d1dc22f267ed03ca950c8","company.mayorate.civic_health","mayorate","mayorate","medical_research","机政医疗署","Civic Health Directorate","CHD","CURATED_DEFAULT","DORMANT"
+"company.v1.d87be09cee3cf4cd457177f4268480e2cc569a54bb83d76b36b186673e197e7d","company.mayorate.outland_mandate","mayorate","mayorate","frontier","外域代行社","Outland Mandate Agency","OMA","CURATED_DEFAULT","DORMANT"

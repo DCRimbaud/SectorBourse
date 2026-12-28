@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.11c0ccf0e13046cf8be6e6d4d26d50efec15fb6db790df1d145a7b5d74d22cd3","company.kyeltziv.dronehive_living","kyeltziv","kyeltziv","civil","机巢生活社","Dronehive Living Cooperative","DLC","MANUAL","PUBLIC"
+"company.v1.dfaef78aed95770ca285e1bb49626b4c525ddef1e97a6ba93eb5e34d1558e4f1","company.kyeltziv.exoticphase_extraction","kyeltziv","kyeltziv","resources","稀相采掘所","Exoticphase Extraction Bureau","EEB","MANUAL","PUBLIC"
+"company.v1.11638d6bc64e2dfef40d786e876389de4b95a8e86fa97ecf22b6cc1887160c16","company.kyeltziv.synchrodrone_works","kyeltziv","kyeltziv","industry","同调无人机工坊","Synchrodrone Works","SDW","MANUAL","PUBLIC"
+"company.v1.08a79ad689475d56310e2a2d42491023f90db0d6e5dc7b2f9eb015f44f7730b3","company.kyeltziv.controlfield_bioscience","kyeltziv","kyeltziv","medical_research","控域生医中心","Controlfield Bioscience Center","CBC","CURATED_DEFAULT","DORMANT"
+"company.v1.d16c437e64caa320ad6c8894b8ddda487879c4ee331940a2ed4603946ad55e66","company.kyeltziv.neotech_frontier","kyeltziv","kyeltziv","frontier","新技拓殖局","Neotech Frontier Directorate","NFD","CURATED_DEFAULT","DORMANT"

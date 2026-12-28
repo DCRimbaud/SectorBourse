@@ -1,0 +1,6 @@
+"CompanyId","ProfileId","SourceModId","FactionId","CategoryId","ChineseName","EnglishName","Ticker","CatalogSource","RuntimeState"
+"company.v1.ad8ee6db1d0b5a21ea89827d18b2b3224e6735820703ad7d69d7b39a540e1421","company.kadur_remnant.remnant_hearth","kadur_remnant","kadur_remnant","civil","遗民灶社","Remnant Hearth Cooperative","RHC","MANUAL","PUBLIC"
+"company.v1.086e38fc5a4aeb9b1444f71cacbcd6bc03defca289bab03bd98c3d6fe263291a","company.kadur_remnant.sacredash_extraction","kadur_remnant","kadur_remnant","resources","圣灰采掘会","Sacredash Extraction Order","SEO","MANUAL","PUBLIC"
+"company.v1.08875ca9d07ad0c5c3b92e26ace0fdf83a82e0e3cc04b36b91bbe858375f9cd7","company.kadur_remnant.martyrdom_slipways","kadur_remnant","kadur_remnant","industry","殉道船台","Martyrdom Slipways","MDS","MANUAL","PUBLIC"
+"company.v1.3540dd7ebfc09749855818c193d6da59787b9f2dab240d198b69bb62bbbf0b2f","company.kadur_remnant.scarward_medical","kadur_remnant","kadur_remnant","medical_research","苦痕医团","Scarward Medical Corps","SMC","CURATED_DEFAULT","DORMANT"
+"company.v1.9479d77f6269178e951bf3c18d4ec20b4b8f99a85a7b40694f53b1bbf2bee29f","company.kadur_remnant.homeward_pilgrim","kadur_remnant","kadur_remnant","frontier","归乡朝圣社","Homeward Pilgrim League","HPL","CURATED_DEFAULT","DORMANT"
