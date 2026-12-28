@@ -68,8 +68,8 @@ class CompanyCatalogResourceContractTest {
     for (List<CompanyCatalogEntryV1> sourceEntries : bySource.values()) {
       entries.addAll(sourceEntries);
     }
-    assertEquals(245, entries.size());
-    assertEquals(49, factions(entries).size());
+    assertEquals(250, entries.size());
+    assertEquals(50, factions(entries).size());
     assertEquals(5, entries.size() / factions(entries).size());
     assertFiveCategoriesPerFaction(entries);
 
@@ -121,6 +121,11 @@ class CompanyCatalogResourceContractTest {
     assertEquals(
         "Acumen Life Sciences",
         find(entries, "company.player.medical_research_default").englishName());
+    CompanyCatalogEntryV1 vower =
+        find(entries, "company.red_stripe_vower.vowbound_industrial_group");
+    assertEquals("Red_stripe", vower.sourceModId());
+    assertEquals("red_stripe_vower", vower.factionId());
+    assertEquals("誓言者工业集团", vower.chineseName());
   }
 
   private static List<Path> catalogFiles() throws IOException {

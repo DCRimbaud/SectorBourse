@@ -1078,7 +1078,14 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (key.startsWith("instrument:")) {
       CompanyLifecycleStateV1 state =
           companyForInstrumentPresentation(key.substring("instrument:".length()));
-      return state == null ? "" : companyLifecycleShortText(state.instrumentLifecycle());
+      if (state == null) {
+        return "";
+      }
+      // ACTIVE 只表示生命周期未停牌/退市，是否真正挂牌必须同时检查 listed 标志。
+      if (state.instrumentLifecycle() == InstrumentLifecycle.ACTIVE && !state.listed()) {
+        return productLabel("sxb.ui.company.catalog_not_listed", "未上市", "未上市");
+      }
+      return companyLifecycleShortText(state.instrumentLifecycle());
     }
     String companyId = key.substring("catalog:".length());
     return companyCatalog
@@ -3038,12 +3045,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     Set<String> catalogBacked = new TreeSet<String>(projection.catalogBackedInstrumentIds);
     Set<String> economicCoverage = new TreeSet<String>(projection.economicCoverageInstrumentIds);
     if (selectedInstrumentId != null && snapshot.markets().containsKey(selectedInstrumentId)) {
-      if (held.contains(selectedInstrumentId)
-          || activeOrderInstruments.contains(selectedInstrumentId)
-          || (economicCoverage.contains(selectedInstrumentId)
-              && catalogBacked.contains(selectedInstrumentId))) {
-        return;
-      }
+      // 显式选择或读档恢复的标的必须保留，即使当前停牌或缺少经济覆盖；
+      // 否则公司页会立刻被自动选择逻辑跳回其它可交易公司，用户无法查看风险状态。
+      return;
     }
     for (String instrumentId : snapshot.markets().keySet()) {
       if (catalogBacked.contains(instrumentId) && economicCoverage.contains(instrumentId)) {

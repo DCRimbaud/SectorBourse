@@ -33,4 +33,35 @@ class TradingTerminalWorkstationLayoutV1Test {
     assertFalse(headerSource.contains("Math.min"));
     assertTrue(headerSource.contains("+ value.markets().size()"));
   }
+
+  @Test
+  void suspendedCompanySelectionAndUnlistedActiveStatusRemainVisible() throws Exception {
+    String presenter = readUi("TradingTerminalSessionPresenterV1.java");
+    String workstation = readUi("TradingTerminalWorkstationPresenterV1.java");
+
+    int selectionStart = presenter.indexOf("void ensureMarketSelection(");
+    int selectionEnd = presenter.indexOf("\n  }", selectionStart);
+    assertTrue(selectionStart >= 0 && selectionEnd > selectionStart);
+    String selection = presenter.substring(selectionStart, selectionEnd);
+    assertTrue(selection.contains("snapshot.markets().containsKey(selectedInstrumentId)"));
+    assertFalse(selection.contains("economicCoverage.contains(selectedInstrumentId)"));
+
+    assertTrue(
+        presenter.contains(
+            "state.instrumentLifecycle() == InstrumentLifecycle.ACTIVE && !state.listed()"));
+    int toneStart = workstation.indexOf("CompanyRailContentV1.ToneV1 companySelectionStatusTone(");
+    int toneEnd = workstation.indexOf("\n  }", toneStart);
+    assertTrue(toneStart >= 0 && toneEnd > toneStart);
+    String tone = workstation.substring(toneStart, toneEnd);
+    assertTrue(tone.contains("state.listed()"));
+    assertTrue(tone.contains("CompanyRailContentV1.ToneV1.MUTED"));
+  }
+
+  private static String readUi(String fileName) throws Exception {
+    return new String(
+        Files.readAllBytes(
+            Paths.get(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/" + fileName)),
+        StandardCharsets.UTF_8);
+  }
 }

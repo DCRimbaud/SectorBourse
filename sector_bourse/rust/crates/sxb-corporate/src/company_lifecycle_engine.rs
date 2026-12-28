@@ -2473,7 +2473,64 @@ impl CompanyLifecycleEngineV1 {
             return self.reactivate_settled(before, observed, batch, policy);
         }
         let present = ordered_observations(observed);
+        let present_ids: BTreeSet<String> = present
+            .iter()
+            .map(|value| value.market_id().to_owned())
+            .collect();
+        let replacement_evidence = present
+            .iter()
+            .any(CompanyMarketObservationV1::replacement_evidence);
+        let identity_mismatch =
+            is_rebirth_like(before.market_existence()) && has_identity_mismatch(before, &present);
+        let replaced = !environment_reset
+            && (replacement_evidence
+                || identity_mismatch
+                || before.market_existence() == MarketExistence::Replaced);
+
         let mut merged_by_id = observations_by_id(before.market_observations());
+        let mut consecutive_complete_missing_scans = 0u32;
+        if !replaced {
+            // 删除证据只表示市场已从整个星区消失；历史市场若不再属于本公司、但没有删除证据，
+            // 说明市场仍存在（被其他势力/公司接手、行业转移或暂时不满足投影资格），
+            // 必须从本公司覆盖集合移除，不能永久留在缺失集合里阻塞上市。
+            let deletion_evidence: BTreeSet<&str> = batch
+                .deletion_evidence_market_ids()
+                .iter()
+                .map(String::as_str)
+                .collect();
+            merged_by_id.retain(|market_id, _| {
+                present_ids.contains(market_id) || deletion_evidence.contains(market_id.as_str())
+            });
+            let pending_missing: BTreeSet<String> = merged_by_id
+                .keys()
+                .filter(|market_id| !present_ids.contains(*market_id))
+                .cloned()
+                .collect();
+            if !pending_missing.is_empty() {
+                let previous_missing: BTreeSet<String> =
+                    before.missing_market_ids().iter().cloned().collect();
+                let missing_streak = if environment_reset || pending_missing != previous_missing {
+                    1
+                } else {
+                    checked_add_window(
+                        before.consecutive_complete_missing_scans(),
+                        1,
+                        "consecutiveCompleteMissingScans",
+                    )?
+                };
+                if !environment_reset
+                    && missing_streak >= policy.tombstone_consecutive_complete_missing_scans
+                {
+                    // 单个市场持续消失并带有删除证据后，只移除该市场；
+                    // 剩余市场重新聚合，再由覆盖率阈值决定停牌或退市。
+                    for market_id in &pending_missing {
+                        merged_by_id.remove(market_id);
+                    }
+                } else if !environment_reset {
+                    consecutive_complete_missing_scans = missing_streak;
+                }
+            }
+        }
         for observation in &present {
             merged_by_id.insert(observation.market_id().to_owned(), observation.clone());
         }
@@ -2485,21 +2542,7 @@ impl CompanyLifecycleEngineV1 {
                 .as_slice(),
         );
         let covered: BTreeSet<String> = merged_by_id.keys().cloned().collect();
-        let present_ids: BTreeSet<String> = present
-            .iter()
-            .map(|value| value.market_id().to_owned())
-            .collect();
         let missing: BTreeSet<String> = covered.difference(&present_ids).cloned().collect();
-
-        let replacement_evidence = present
-            .iter()
-            .any(CompanyMarketObservationV1::replacement_evidence);
-        let identity_mismatch =
-            is_rebirth_like(before.market_existence()) && has_identity_mismatch(before, &present);
-        let replaced = !environment_reset
-            && (replacement_evidence
-                || identity_mismatch
-                || before.market_existence() == MarketExistence::Replaced);
         let exact_rebirth = !environment_reset
             && is_rebirth_like(before.market_existence())
             && missing.is_empty()
@@ -2709,7 +2752,7 @@ impl CompanyLifecycleEngineV1 {
                 .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
             valid_windows,
             complete_present_scans,
-            0,
+            consecutive_complete_missing_scans,
             if environment_reset {
                 0
             } else if existence == MarketExistence::RebirthCandidate {
@@ -2857,9 +2900,81 @@ impl CompanyLifecycleEngineV1 {
         policy: &CompanyLifecyclePolicyV1,
     ) -> Result<Option<Transition>, CompanyError> {
         if before.instrument_lifecycle() == InstrumentLifecycle::Settled
-            || before.market_existence() == MarketExistence::TombstoneConfirmed
+            || matches!(
+                before.market_existence(),
+                MarketExistence::TombstoneConfirmed | MarketExistence::Replaced
+            )
         {
             return Ok(None);
+        }
+        let observed_market_ids: BTreeSet<&str> = batch
+            .observations()
+            .iter()
+            .map(CompanyMarketObservationV1::market_id)
+            .collect();
+        let full_transfer = batch.scan_status() == CompanyScanStatus::Complete
+            && !before.covered_market_ids().is_empty()
+            && before
+                .covered_market_ids()
+                .iter()
+                .all(|market_id| observed_market_ids.contains(market_id.as_str()));
+        if full_transfer {
+            // 本公司已经没有任何市场观察，而旧覆盖市场仍全部出现在其它公司的观察中：
+            // 这不是市场消失，而是全部覆盖被接手，应进入替换退市流程而不是永久停牌。
+            let aggregate = Aggregate {
+                coverage: before.coverage(),
+                economic_flow_proxy: before.economic_flow_proxy(),
+                asset_proxy: before.asset_proxy(),
+            };
+            let mut blockers = lifecycle_blockers(
+                MarketExistence::Replaced,
+                ObservationQuality::Stale,
+                before.history_maturity(),
+                before.ownership_review(),
+                InstrumentLifecycle::DelistPending,
+                &aggregate,
+                0,
+                false,
+                false,
+                true,
+                policy,
+            );
+            blockers.extend(before.blockers().iter().copied());
+            let after = CompanyLifecycleStateV1::new(
+                before.identity().clone(),
+                MarketExistence::Replaced,
+                ObservationQuality::Stale,
+                before.history_maturity(),
+                before.ownership_review(),
+                InstrumentLifecycle::DelistPending,
+                false,
+                before
+                    .lifecycle_version()
+                    .checked_add(1)
+                    .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+                before.valid_observation_windows(),
+                0,
+                0,
+                0,
+                0,
+                before.consecutive_below_delist_scans(),
+                before.last_valid_observation_game_day(),
+                before.last_source_observation_hash().map(str::to_owned),
+                before.market_fingerprint_set_hash().to_owned(),
+                before.ownership_evidence_hash().to_owned(),
+                before.coverage(),
+                before.economic_flow_proxy(),
+                before.asset_proxy(),
+                before.covered_market_ids().to_vec(),
+                before.market_observations().to_vec(),
+                before.missing_market_ids().to_vec(),
+                blockers.into_iter().collect(),
+                policy.policy_hash().to_owned(),
+            )?;
+            return Ok(Some(Transition {
+                after,
+                reason_code: CompanyLifecycleReasonCodeV1::MarketReplaced,
+            }));
         }
         let missing = checked_add_window(
             before.consecutive_complete_missing_scans(),
@@ -3619,18 +3734,43 @@ mod tests {
         day: u64,
         observations: Vec<CompanyMarketObservationV1>,
     ) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+        batch_with_deletion(id, day, observations, Vec::new())
+    }
+
+    fn batch_with_deletion(
+        id: &str,
+        day: u64,
+        observations: Vec<CompanyMarketObservationV1>,
+        deletion_evidence_market_ids: Vec<String>,
+    ) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+        batch_with_status(
+            id,
+            day,
+            CompanyScanStatus::Complete,
+            observations,
+            deletion_evidence_market_ids,
+        )
+    }
+
+    fn batch_with_status(
+        id: &str,
+        day: u64,
+        scan_status: CompanyScanStatus,
+        observations: Vec<CompanyMarketObservationV1>,
+        deletion_evidence_market_ids: Vec<String>,
+    ) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
         Ok(CompanyObservationBatchV1::new(
             format!("scan-{id}"),
             id.to_owned(),
             1,
             day,
-            CompanyScanStatus::Complete,
+            scan_status,
             true,
             true,
             1,
             "b".repeat(64),
             observations,
-            Vec::new(),
+            deletion_evidence_market_ids,
         )?)
     }
 
@@ -3663,6 +3803,225 @@ mod tests {
         let snapshot = engine.capture_snapshot()?;
         let restored = CompanyLifecycleEngineV1::restore(snapshot.clone(), catalog)?;
         assert_eq!(restored.capture_snapshot()?, snapshot);
+        Ok(())
+    }
+
+    #[test]
+    fn captured_market_is_removed_without_market_missing_blocker(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy_with_split(false)?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let market_a = observation("market-a")?;
+        let market_b = observation("market-b")?;
+        let market_c = observation("market-c")?;
+        engine.observe(
+            &batch(
+                "capture-day-1",
+                1,
+                vec![market_a.clone(), market_b.clone(), market_c.clone()],
+            )?,
+            &policy,
+        );
+        let listed = engine.observe(
+            &batch(
+                "capture-day-2",
+                2,
+                vec![market_a.clone(), market_b.clone(), market_c.clone()],
+            )?,
+            &policy,
+        );
+        assert!(listed.events()[0].after_state().listed());
+
+        // 被其他势力接手但未全网消失的市场不会出现在删除证据中，应从本公司覆盖中移除。
+        let captured = engine.observe(
+            &batch("capture-day-3", 3, vec![market_a.clone(), market_c.clone()])?,
+            &policy,
+        );
+        let state = captured.events()[0].after_state();
+        assert_eq!(
+            vec!["market-a".to_owned(), "market-c".to_owned()],
+            state.covered_market_ids().to_vec()
+        );
+        assert!(state.missing_market_ids().is_empty());
+        assert!(!state
+            .blockers()
+            .contains(&CompanyLifecycleBlockerV1::MarketMissing));
+        assert_eq!(0, state.consecutive_complete_missing_scans());
+        assert_eq!(OwnershipReview::Review, state.ownership_review());
+        assert!(!state.listed());
+
+        let relisted = engine.observe(
+            &batch("capture-day-4", 4, vec![market_a, market_c])?,
+            &policy,
+        );
+        let state = relisted.events()[0].after_state();
+        assert_eq!(OwnershipReview::Resolved, state.ownership_review());
+        assert!(state.blockers().is_empty());
+        assert!(state.listed());
+        Ok(())
+    }
+
+    #[test]
+    fn deleted_market_is_pruned_after_tombstone_window_and_company_can_relist(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy_with_split(false)?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let market_a = observation("market-a")?;
+        let market_b = observation("market-b")?;
+        engine.observe(
+            &batch("delete-day-1", 1, vec![market_a.clone(), market_b.clone()])?,
+            &policy,
+        );
+        engine.observe(
+            &batch("delete-day-2", 2, vec![market_a.clone(), market_b.clone()])?,
+            &policy,
+        );
+
+        let first_missing = engine.observe(
+            &batch_with_deletion(
+                "delete-day-3",
+                3,
+                vec![market_a.clone()],
+                vec!["market-b".to_owned()],
+            )?,
+            &policy,
+        );
+        let state = first_missing.events()[0].after_state();
+        assert_eq!(MarketExistence::MissingCandidate, state.market_existence());
+        assert_eq!(1, state.consecutive_complete_missing_scans());
+        assert_eq!(2, state.covered_market_ids().len());
+        assert!(!state.listed());
+
+        let confirmed = engine.observe(
+            &batch_with_deletion(
+                "delete-day-4",
+                4,
+                vec![market_a.clone()],
+                vec!["market-b".to_owned()],
+            )?,
+            &policy,
+        );
+        let state = confirmed.events()[0].after_state();
+        assert_eq!(
+            vec!["market-a".to_owned()],
+            state.covered_market_ids().to_vec()
+        );
+        assert!(state.missing_market_ids().is_empty());
+        assert_eq!(MarketExistence::Present, state.market_existence());
+        assert_eq!(0, state.consecutive_complete_missing_scans());
+        assert_eq!(OwnershipReview::Review, state.ownership_review());
+        assert!(!state.listed());
+
+        let relisted = engine.observe(&batch("delete-day-5", 5, vec![market_a])?, &policy);
+        let state = relisted.events()[0].after_state();
+        assert_eq!(OwnershipReview::Resolved, state.ownership_review());
+        assert!(state.listed());
+        Ok(())
+    }
+
+    #[test]
+    fn full_market_transfer_marks_company_replaced_instead_of_missing_forever(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy_with_split(false)?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(
+            &batch("transfer-day-1", 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        engine.observe(
+            &batch("transfer-day-2", 2, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let old_company_id = engine
+            .all()
+            .into_iter()
+            .next()
+            .ok_or("old company missing")?
+            .identity()
+            .company_id()
+            .to_owned();
+        let new_owner = CompanyMarketObservationV1::new(
+            "market-a".to_owned(),
+            "instance-persean-market-a".to_owned(),
+            "d".repeat(64),
+            Some("persean_league".to_owned()),
+            CompanyMarketOwnership::Npc,
+            CompanyMarketVisibility::Visible,
+            "heavy_industry".to_owned(),
+            true,
+            RatePpm::from_unit_interval(800_000)?,
+            1_000,
+            2_000,
+            true,
+            true,
+            1,
+            false,
+        )?;
+        let transferred = engine.observe(
+            &batch("transfer-day-3", 3, vec![new_owner.clone()])?,
+            &policy,
+        );
+        let event = transferred
+            .events()
+            .iter()
+            .find(|event| event.company_id() == old_company_id)
+            .ok_or("old company transfer event missing")?;
+        assert_eq!(
+            CompanyLifecycleReasonCodeV1::MarketReplaced,
+            event.reason_code()
+        );
+        assert_eq!(
+            MarketExistence::Replaced,
+            event.after_state().market_existence()
+        );
+        assert_eq!(
+            InstrumentLifecycle::DelistPending,
+            event.after_state().instrument_lifecycle()
+        );
+        assert!(!event.after_state().listed());
+
+        engine.observe(&batch("transfer-day-4", 4, vec![new_owner])?, &policy);
+        let old = engine
+            .find(&old_company_id)
+            .ok_or("old company missing after transfer")?;
+        assert_eq!(MarketExistence::Replaced, old.market_existence());
+        assert_eq!(
+            InstrumentLifecycle::DelistPending,
+            old.instrument_lifecycle()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn partial_scan_is_recorded_without_mutating_company_lifecycle(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(
+            &batch("partial-day-1", 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        engine.observe(
+            &batch("partial-day-2", 2, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let before = engine.all().into_iter().next().ok_or("company missing")?;
+        let partial = engine.observe(
+            &batch_with_status(
+                "partial-day-3",
+                3,
+                CompanyScanStatus::Partial,
+                Vec::new(),
+                vec!["market-a".to_owned()],
+            )?,
+            &policy,
+        );
+        assert_eq!(partial.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert!(partial.events().is_empty());
+        assert_eq!(
+            before,
+            engine.all().into_iter().next().ok_or("company missing")?
+        );
         Ok(())
     }
 

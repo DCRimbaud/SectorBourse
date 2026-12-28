@@ -646,6 +646,8 @@ pub fn project_economy_company_batch(
     }
 
     if !catalog.entries().is_empty() {
+        // 非空目录是公开公司注册边界：未登记势力/行业只记录排除，不生成可交易公司；
+        // 新增动态势力或分裂势力时必须先提供对应目录条目。
         let (catalog_companies, catalog_exclusions) = catalogize(
             projections,
             exclusions,

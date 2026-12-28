@@ -478,6 +478,8 @@ fn project(
         .cloned()
         .collect::<BTreeSet<_>>();
 
+    // 行情列表只保留有目录主体且当前可交易/被持有/有活动订单的标的；
+    // 停牌或无覆盖公司仍保留在公司研究页，不能因此丢失公司身份。
     let mut sorted_market_ids = Vec::new();
     match asset_filter {
         AssetFilter::Watchlist => {
@@ -769,6 +771,7 @@ fn collect_public_group_keys(
     catalog: &[sxb_application::CompanyCatalogEligibilityEntryV1],
     observation: &Observation,
 ) -> Result<BTreeMap<String, String>, LiveFailure> {
+    // 只有目录条目覆盖的势力/行业才获得公开主体键；目录外势力的市场不会冒充可交易股票。
     let mut result = BTreeMap::new();
     for (instrument_id, company) in companies {
         let identity = sxb_application::CompanyCatalogEligibilityIdentityV1 {
@@ -924,6 +927,8 @@ fn collapse_catalog_duplicates(
     active_orders: &BTreeSet<String>,
     selected: Option<&str>,
 ) {
+    // 同一目录主体若有历史遗留的多个工具，只折叠没有任何账务或选择证据的重复项；
+    // 持仓、活动订单和当前选择必须全部保留，避免用户无法管理旧仓位或跳转。
     let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for instrument_id in instrument_ids.iter() {
         if let Some(key) = group_keys.get(instrument_id) {
@@ -1304,6 +1309,7 @@ fn build_company_instrument_ids(
     request: &ProjectionRequest,
     status_filter: Option<InstrumentLifecycle>,
 ) -> Vec<String> {
+    // 公司研究页比行情列表更宽：目录内公司即使已停牌或暂无经济覆盖也要可检索和点击查看。
     let query = request.company_search_query.trim().to_lowercase();
     let mut result = Vec::new();
     for instrument_id in market_ids {

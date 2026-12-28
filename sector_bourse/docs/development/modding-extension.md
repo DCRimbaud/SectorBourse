@@ -52,6 +52,8 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 公司目录通过 Rust ABI155 定向校验：重复 `CompanyId`、重复 `(FactionId, CategoryId)`、空/非法字段或与文件来源不一致的 `SourceModId` 都会被拒绝。不会把坏分片的部分行零散合入。
 
+同一 Mod 分片可以在相同 `SourceModId` 下登记该 Mod 的多个势力（包括中途抵达的分裂势力），每个势力各自提供五类公司记录；缺少目录条目的市场势力不会自动生成公司。
+
 ## 3. Mod ID 匹配与兼容
 
 `SourceModId` 始终是决定公司身份和可移植编号的规范值，不能根据启用时的 mod ID 大小写或标点变化改写。加载顺序为：
