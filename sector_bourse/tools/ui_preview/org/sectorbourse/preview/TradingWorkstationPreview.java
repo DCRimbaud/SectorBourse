@@ -209,8 +209,11 @@ public final class TradingWorkstationPreview {
             || Boolean.getBoolean("sxb.preview.hoverBrand");
     boolean hoverChart = Boolean.getBoolean("sxb.preview.chartHover");
 
-    int insetX = 0;
-    int insetY = 0;
+    TradingWorkstationLayoutV1.Bounds window =
+        TradingWorkstationLayoutV1.centeredWindow(targetWidth, targetHeight);
+    float renderScale = TradingWorkstationLayoutV1.uniformScaleFor(window.width(), window.height());
+    int insetX = Math.round(window.x());
+    int insetY = Math.round(window.y());
     Workspace shellWorkspace =
         workspace == Workspace.EXIT_PLAN || isCompanyMigrationWorkspace(workspace)
             ? Workspace.TRADING
@@ -219,11 +222,11 @@ public final class TradingWorkstationPreview {
     TradingWorkstationLayoutV1 layout;
     TradingWorkstationLayoutV1.Bounds inspectorBounds;
     try {
-      // 每个目标视口直接执行生产响应式 layout；禁止缩放 1920 母版冒充结构一致性证据。
+      // 运行时固定 1920×1080 逻辑画布，再统一缩放到居中工作台窗口。
       layout =
           TradingWorkstationLayoutV1.resolve(
-              width,
-              height,
+              TradingWorkstationLayoutV1.BASE_WIDTH,
+              TradingWorkstationLayoutV1.BASE_HEIGHT,
               shellWorkspace == Workspace.ACCOUNT,
               shellWorkspace == Workspace.TRADING || shellWorkspace == Workspace.INPUT,
               shellWorkspace == Workspace.TRADING
@@ -234,6 +237,8 @@ public final class TradingWorkstationPreview {
       inspectorBounds = inspectorVisible ? layout.ticket() : null;
       Graphics2D shell = (Graphics2D) graphics.create();
       try {
+        shell.translate(insetX, insetY);
+        shell.scale(renderScale, renderScale);
         renderShell(
             shell,
             layout,
@@ -265,6 +270,8 @@ public final class TradingWorkstationPreview {
         baselineGraphics.scale(MASTER_SUPERSAMPLE, MASTER_SUPERSAMPLE);
         Graphics2D baselineShell = (Graphics2D) baselineGraphics.create();
         try {
+          baselineShell.translate(insetX, insetY);
+          baselineShell.scale(renderScale, renderScale);
           renderShell(
               baselineShell,
               layout,
@@ -294,14 +301,29 @@ public final class TradingWorkstationPreview {
       BufferedImage image = downsampleMaster(masterImage, width, height);
       BufferedImage baseline = downsampleMaster(masterBaseline, width, height);
       reportPixelEvidence(
-          image, baseline, insetX, insetY, layout, inspectorBounds, width, height, workspace);
+          image,
+          baseline,
+          insetX,
+          insetY,
+          renderScale,
+          layout,
+          inspectorBounds,
+          width,
+          height,
+          workspace);
       configure(targetGraphics);
       targetGraphics.drawImage(image, 0, 0, null);
       System.out.println(
-          "direct-viewport-layout target="
+          "proportional-logical-layout target="
               + targetWidth
               + "x"
               + targetHeight
+              + " canvas="
+              + Math.round(TradingWorkstationLayoutV1.BASE_WIDTH)
+              + "x"
+              + Math.round(TradingWorkstationLayoutV1.BASE_HEIGHT)
+              + " scale="
+              + String.format(java.util.Locale.ROOT, "%.6f", renderScale)
               + " source=shared-retained-layout");
     } finally {
       graphics.dispose();
@@ -457,6 +479,7 @@ public final class TradingWorkstationPreview {
       BufferedImage baseline,
       int insetX,
       int insetY,
+      float renderScale,
       TradingWorkstationLayoutV1 layout,
       TradingWorkstationLayoutV1.Bounds inspectorBounds,
       int width,
@@ -464,16 +487,16 @@ public final class TradingWorkstationPreview {
       Workspace workspace) {
     TradingWorkstationLayoutV1.Bounds sample =
         layout.marketWatch().width() > 0f ? layout.marketWatch() : layout.quote();
-    int gapX = insetX + Math.round(Math.max(1f, sample.x() + 3f));
-    int gapY = insetY + Math.round(sample.y() + sample.height() * 0.5f);
-    int panelX = insetX + Math.round(sample.x() + sample.width() * 0.5f);
-    int panelY = insetY + Math.round(sample.y() + sample.height() * 0.5f);
-    int modalPanelX = insetX + Math.round(layout.header().width() * 0.5f);
-    int modalPanelY = insetY + Math.round(layout.windowHeight() * 0.5f);
+    int gapX = insetX + Math.round(Math.max(1f, sample.x() + 3f) * renderScale);
+    int gapY = insetY + Math.round(sample.y() * renderScale + sample.height() * renderScale * 0.5f);
+    int panelX = insetX + Math.round((sample.x() + sample.width() * 0.5f) * renderScale);
+    int panelY = insetY + Math.round((sample.y() + sample.height() * 0.5f) * renderScale);
+    int modalPanelX = insetX + Math.round(layout.header().width() * renderScale * 0.5f);
+    int modalPanelY = insetY + Math.round(layout.windowHeight() * renderScale * 0.5f);
     int outsideX = Math.max(0, insetX / 2);
     int outsideY = Math.max(0, insetY / 2);
-    int shellWidth = Math.round(layout.header().width());
-    int shellHeight = Math.round(layout.windowHeight());
+    int shellWidth = Math.round(layout.header().width() * renderScale);
+    int shellHeight = Math.round(layout.windowHeight() * renderScale);
     int shellPixels =
         countDifferentPixels(
             image,
@@ -482,7 +505,7 @@ public final class TradingWorkstationPreview {
             insetY + 1,
             Math.max(0, shellWidth - 2),
             Math.max(0, shellHeight - 2));
-    int interiorInset = Math.round(TradingWorkstationChromeV1.OUTER_RADIUS * 0.9f);
+    int interiorInset = Math.round(TradingWorkstationChromeV1.OUTER_RADIUS * 0.9f * renderScale);
     int interiorPixels =
         countDifferentPixels(
             image,
@@ -494,24 +517,45 @@ public final class TradingWorkstationPreview {
     int padding = safePanelPadding();
     int safeHeaderPixels =
         countSafePanelDecorationPixels(
-            image, baseline, insetX, insetY, layout.header(), inspectorBounds, padding);
+            image,
+            baseline,
+            insetX,
+            insetY,
+            renderScale,
+            layout.header(),
+            inspectorBounds,
+            padding);
     int safeMarketPixels =
         countSafePanelDecorationPixels(
-            image, baseline, insetX, insetY, layout.marketWatch(), inspectorBounds, padding);
+            image,
+            baseline,
+            insetX,
+            insetY,
+            renderScale,
+            layout.marketWatch(),
+            inspectorBounds,
+            padding);
     int safeQuotePixels =
         countSafePanelDecorationPixels(
-            image, baseline, insetX, insetY, layout.quote(), inspectorBounds, padding);
+            image, baseline, insetX, insetY, renderScale, layout.quote(), inspectorBounds, padding);
     int safeChartPixels =
         countSafePanelDecorationPixels(
-            image, baseline, insetX, insetY, layout.chart(), inspectorBounds, padding);
+            image, baseline, insetX, insetY, renderScale, layout.chart(), inspectorBounds, padding);
     int safeTicketPixels =
         countSafePanelDecorationPixels(
-            image, baseline, insetX, insetY, layout.ticket(), inspectorBounds, padding);
+            image,
+            baseline,
+            insetX,
+            insetY,
+            renderScale,
+            layout.ticket(),
+            inspectorBounds,
+            padding);
     int safeInspectorPixels =
         inspectorBounds == null
             ? 0
             : countSafePanelDecorationPixels(
-                image, baseline, insetX, insetY, inspectorBounds, null, padding);
+                image, baseline, insetX, insetY, renderScale, inspectorBounds, null, padding);
     int safePanelDecorationPixels =
         safeHeaderPixels
             + safeMarketPixels
@@ -548,18 +592,22 @@ public final class TradingWorkstationPreview {
     if (safePanelDecorationPixels != 0) {
       System.out.println(
           "safe-diff header="
-              + firstDifferentPixel(image, baseline, insetX, insetY, layout.header(), padding)
+              + firstDifferentPixel(
+                  image, baseline, insetX, insetY, renderScale, layout.header(), padding)
               + " market="
-              + firstDifferentPixel(image, baseline, insetX, insetY, layout.marketWatch(), padding)
+              + firstDifferentPixel(
+                  image, baseline, insetX, insetY, renderScale, layout.marketWatch(), padding)
               + " quote="
-              + firstDifferentPixel(image, baseline, insetX, insetY, layout.quote(), padding)
+              + firstDifferentPixel(
+                  image, baseline, insetX, insetY, renderScale, layout.quote(), padding)
               + " chart="
-              + firstDifferentPixel(image, baseline, insetX, insetY, layout.chart(), padding)
+              + firstDifferentPixel(
+                  image, baseline, insetX, insetY, renderScale, layout.chart(), padding)
               + " inspector="
               + (inspectorBounds == null
                   ? "none"
                   : firstDifferentPixel(
-                      image, baseline, insetX, insetY, inspectorBounds, padding)));
+                      image, baseline, insetX, insetY, renderScale, inspectorBounds, padding)));
       throw new IllegalStateException(
           "chrome entered panel content safe areas at "
               + width
@@ -640,22 +688,28 @@ public final class TradingWorkstationPreview {
       BufferedImage baseline,
       int insetX,
       int insetY,
+      float renderScale,
       TradingWorkstationLayoutV1.Bounds bounds,
       TradingWorkstationLayoutV1.Bounds overlay,
       int padding) {
     if (overlay != null && intersects(bounds, overlay)) {
       return 0;
     }
-    if (bounds.width() <= padding * 2f || bounds.height() <= padding * 2f) {
+    int scaledPadding = Math.max(1, Math.round(padding * renderScale));
+    int left = insetX + Math.round(bounds.x() * renderScale);
+    int top = insetY + Math.round(bounds.y() * renderScale);
+    int width = Math.round(bounds.width() * renderScale);
+    int height = Math.round(bounds.height() * renderScale);
+    if (width <= scaledPadding * 2 || height <= scaledPadding * 2) {
       return 0;
     }
     return countDifferentPixelsStrong(
         image,
         baseline,
-        insetX + Math.round(bounds.x()) + padding,
-        insetY + Math.round(bounds.y()) + padding,
-        Math.round(bounds.width()) - padding * 2,
-        Math.round(bounds.height()) - padding * 2);
+        left + scaledPadding,
+        top + scaledPadding,
+        width - scaledPadding * 2,
+        height - scaledPadding * 2);
   }
 
   private static boolean intersects(
@@ -671,12 +725,14 @@ public final class TradingWorkstationPreview {
       BufferedImage baseline,
       int insetX,
       int insetY,
+      float renderScale,
       TradingWorkstationLayoutV1.Bounds bounds,
       int padding) {
-    int startX = insetX + Math.round(bounds.x()) + padding;
-    int startY = insetY + Math.round(bounds.y()) + padding;
-    int maxX = insetX + Math.round(bounds.right()) - padding;
-    int maxY = insetY + Math.round(bounds.bottom()) - padding;
+    int scaledPadding = Math.max(1, Math.round(padding * renderScale));
+    int startX = insetX + Math.round(bounds.x() * renderScale) + scaledPadding;
+    int startY = insetY + Math.round(bounds.y() * renderScale) + scaledPadding;
+    int maxX = insetX + Math.round(bounds.right() * renderScale) - scaledPadding;
+    int maxY = insetY + Math.round(bounds.bottom() * renderScale) - scaledPadding;
     for (int y = Math.max(0, startY); y < Math.min(image.getHeight(), maxY); y++) {
       for (int x = Math.max(0, startX); x < Math.min(image.getWidth(), maxX); x++) {
         if (pixelDiffersStrong(image.getRGB(x, y), baseline.getRGB(x, y))) {
