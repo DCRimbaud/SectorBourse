@@ -887,6 +887,7 @@ table SxbCompanyDayFencedCompanyDayRequestV1 {
   has_game_day: bool;
   game_day: ulong;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
+  mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
 }
 
 table SxbCompanyDayShutdownFacilityRequestV1 {
@@ -972,6 +973,15 @@ table SxbCompanyLifecycleCompanyObservationBatchRequestV1 {
   source_observation_hash: string;
   observations: [SxbCompanyLifecycleCompanyMarketObservationRequestV1];
   deletion_evidence_market_ids: [string];
+}
+
+table SxbCompanyDayMobileOperatingObservationRequestV1 {
+  company_id: string;
+  source_market_id: string;
+  normalized_sector: string;
+  source_fingerprint_hash: string;
+  economic_flow_proxy: ulong;
+  asset_proxy: ulong;
 }
 
 table SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 {
@@ -1070,6 +1080,8 @@ table SxbCompanyLifecycleWireCompanyLifecycleStateWireV1 {
   coverage_ppm: long;
   economic_flow_proxy: ulong;
   asset_proxy: ulong;
+  mobile_economic_flow_proxy: ulong;
+  mobile_asset_proxy: ulong;
   covered_market_ids: [string];
   market_observations: [SxbCompanyLifecycleWireCompanyMarketObservationWireV1];
   missing_market_ids: [string];
@@ -2106,6 +2118,11 @@ table SxbEconomyCompanyProjectionProjectionInstrumentViewV1 {
 }
 
 enum SxbEconomyCompanyProjectionProjectionRequestV1KindV1 : ubyte { Policy = 0, Project = 1, Link = 2, SelectCatalog = 3 }
+table SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1 {
+  company_id: string;
+  extra_income_minor_units: long;
+}
+
 table SxbEconomyCompanyProjectionProjectionRequestV1 {
   kind: SxbEconomyCompanyProjectionProjectionRequestV1KindV1;
   policy: SxbEconomyCompanyProjectionPolicyRequestV1;
@@ -2113,6 +2130,8 @@ table SxbEconomyCompanyProjectionProjectionRequestV1 {
   catalog: [SxbEconomyCompanyProjectionCatalogEntryRequestV1];
   listing_game_day: long;
   lot_size_units: long;
+  mobile_income_adjustments: [SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1];
+  mobile_market_ids: [string];
   company: SxbEconomyCompanyProjectionCompanyIdentityRequestV1;
   projections: [SxbEconomyCompanyProjectionSelectionRequestV1];
 }
@@ -2258,6 +2277,7 @@ table SxbEconomyObservationAssemblyCompanyDayObservationViewV1 {
   batch: SxbEconomyObservationAssemblyCompanyObservationBatchViewV1;
   policy: SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1;
   shutdown_evidence: [SxbEconomyObservationAssemblyShutdownEvidenceViewV1];
+  mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
 }
 
 table SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1 {
@@ -2613,6 +2633,7 @@ table SxbEconomyObservationAssemblyRequestV1 {
   price_updates: [SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1];
   events: [SxbEconomyObservationAssemblyObservationEventRequestV1];
   project_observation_sources_markets: [SxbEconomyObservationAssemblyObservationMarketRequestV1];
+  mobile_market_ids: [string];
 }
 
 table SxbEconomyObservationAssemblyResponseV1 {
@@ -3779,6 +3800,8 @@ table SxbHostSnapshotHostCompanyLifecycleStateViewV1 {
   coverage_ppm: long;
   economic_flow_proxy: ulong;
   asset_proxy: ulong;
+  mobile_economic_flow_proxy: ulong;
+  mobile_asset_proxy: ulong;
   covered_market_ids: [string];
   market_observations: [SxbHostSnapshotHostCompanyMarketObservationViewV1];
   missing_market_ids: [string];
@@ -4535,6 +4558,7 @@ table SxbMarketAdvanceCompanyDayObservationDtoV1 {
   batch: SxbCompanyLifecycleCompanyObservationBatchRequestV1;
   policy: SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
+  mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
 }
 
 table SxbMarketAdvanceLiquidityPolicyDtoV1 {
@@ -5000,6 +5024,8 @@ table SxbNpcEquityBootstrapPlanRequestV1 {
   multi_instrument_enabled: bool;
   maximum_instrument_count: uint;
   lot_size_units: long;
+  mobile_income_adjustments: [SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1];
+  mobile_market_ids: [string];
   markets: [SxbNpcEquityBootstrapPlanFallbackMarketRequestV1];
 }
 
@@ -9087,6 +9113,8 @@ table SxbOp102ProjectEconomyCompanyRequestV1 {
   catalog: [SxbEconomyCompanyProjectionCatalogEntryRequestV1];
   listing_game_day: long;
   lot_size_units: long;
+  mobile_income_adjustments: [SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1];
+  mobile_market_ids: [string];
   company: SxbEconomyCompanyProjectionCompanyIdentityRequestV1;
   projections: [SxbEconomyCompanyProjectionSelectionRequestV1];
 }
@@ -9353,6 +9381,7 @@ table SxbOp116ObserveCompanyDayRequestV1 {
   has_game_day: bool;
   game_day: ulong;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
+  mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
 }
 
 table SxbOp116ObserveCompanyDayResultV1 {
@@ -9605,6 +9634,8 @@ table SxbOp126PlanNpcEquityBootstrapRequestV1 {
   multi_instrument_enabled: bool;
   maximum_instrument_count: uint;
   lot_size_units: long;
+  mobile_income_adjustments: [SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1];
+  mobile_market_ids: [string];
   markets: [SxbNpcEquityBootstrapPlanFallbackMarketRequestV1];
 }
 
@@ -9866,6 +9897,7 @@ table SxbOp138AssembleEconomyObservationRequestV1 {
   price_updates: [SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1];
   events: [SxbEconomyObservationAssemblyObservationEventRequestV1];
   project_observation_sources_markets: [SxbEconomyObservationAssemblyObservationMarketRequestV1];
+  mobile_market_ids: [string];
 }
 
 table SxbOp138AssembleEconomyObservationResultV1 {
@@ -11414,6 +11446,8 @@ table SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1 {
   coverage_ppm: long;
   economic_flow_proxy: long;
   asset_proxy: long;
+  mobile_economic_flow_proxy: long;
+  mobile_asset_proxy: long;
   covered_market_ids: [string];
   market_observations: [SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1];
   missing_market_ids: [string];

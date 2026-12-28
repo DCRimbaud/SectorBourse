@@ -418,7 +418,7 @@ class CampaignSessionOwnerTest {
                       ? Optional.ofNullable(session.rustTradingAuthority)
                       : Optional.empty(),
               1,
-              (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
+              (closedDay, context) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
               () -> {},
               () -> SectorBourseModPlugin.isCampaignSessionCurrent(session));
       session.marketClockScript = script;

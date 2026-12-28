@@ -13,7 +13,7 @@ use super::{
     CompanyLifecycleReasonCodeV1, CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1,
     CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
     CompanyObservationBatchV1, CompanyScanStatus, HistoryMaturity, InstrumentLifecycle,
-    MarketExistence, ObservationQuality, OwnershipReview,
+    MarketExistence, MobileOperatingLedgerV1, ObservationQuality, OwnershipReview,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1786,7 +1786,21 @@ impl CompanyLifecycleEngineV1 {
         batch: &CompanyObservationBatchV1,
         policy: &CompanyLifecyclePolicyV1,
     ) -> CompanyLifecycleMutationResultV1 {
-        match self.observe_inner(batch, policy) {
+        self.observe_with_mobile(batch, policy, &MobileOperatingLedgerV1::empty())
+    }
+
+    /// 应用一个观察批次，并把已平滑的移动经营贡献并入已上市公司总额。
+    ///
+    /// 固定市场观察仍是覆盖率、缺失证据、上市资格、所有权和公司代次的唯一依据；移动经营
+    /// 只影响 `economic_flow_proxy` 与 `asset_proxy` 的对外总额，且仅在观察前后都处于上市
+    /// 状态时生效，不能帮助新公司满足上市门槛。
+    pub fn observe_with_mobile(
+        &mut self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        mobile_ledger: &MobileOperatingLedgerV1,
+    ) -> CompanyLifecycleMutationResultV1 {
+        match self.observe_inner(batch, policy, mobile_ledger) {
             Ok(result) => result,
             Err(_) => CompanyLifecycleMutationResultV1::rejected(
                 CompanyLifecycleReasonCodeV1::InvalidObservation,
@@ -1798,6 +1812,7 @@ impl CompanyLifecycleEngineV1 {
         &mut self,
         batch: &CompanyObservationBatchV1,
         policy: &CompanyLifecyclePolicyV1,
+        mobile_ledger: &MobileOperatingLedgerV1,
     ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
         if let Some(previous) = self.batches.get(batch.idempotency_key()) {
             if previous.batch == *batch && previous.policy_hash == policy.policy_hash() {
@@ -1901,6 +1916,7 @@ impl CompanyLifecycleEngineV1 {
                     batch,
                     policy,
                     environment_changed,
+                    mobile_ledger,
                 )?
             } else if environment_changed {
                 Some(self.reset_environment(before.as_ref(), policy)?)
@@ -2468,6 +2484,7 @@ impl CompanyLifecycleEngineV1 {
         batch: &CompanyObservationBatchV1,
         policy: &CompanyLifecyclePolicyV1,
         environment_reset: bool,
+        mobile_ledger: &MobileOperatingLedgerV1,
     ) -> Result<Option<Transition>, CompanyError> {
         if before.instrument_lifecycle() == InstrumentLifecycle::Settled {
             return self.reactivate_settled(before, observed, batch, policy);
@@ -2571,10 +2588,11 @@ impl CompanyLifecycleEngineV1 {
             company_market_fingerprint_set_hash(&merged)?
         };
         let aggregate = if replaced {
+            let fixed = aggregate(before.market_observations())?;
             Aggregate {
                 coverage: before.coverage(),
-                economic_flow_proxy: before.economic_flow_proxy(),
-                asset_proxy: before.asset_proxy(),
+                economic_flow_proxy: fixed.economic_flow_proxy,
+                asset_proxy: fixed.asset_proxy,
             }
         } else {
             aggregate(&merged)?
@@ -2722,6 +2740,25 @@ impl CompanyLifecycleEngineV1 {
         }
         let blockers: Vec<_> = blockers.into_iter().collect();
         let listed = listed_after(&blockers, complete_present_scans, &aggregate, policy);
+        let (mobile_flow, mobile_asset) = if before.listed() && listed {
+            mobile_ledger.applied_for(
+                before.identity().company_id(),
+                aggregate.economic_flow_proxy,
+                aggregate.asset_proxy,
+            )
+        } else {
+            (0, 0)
+        };
+        let published_economic_flow_proxy = aggregate
+            .economic_flow_proxy
+            .checked_add(mobile_flow)
+            .ok_or_else(|| CompanyError::new("published economic flow proxy overflow"))?;
+        require_java_long(published_economic_flow_proxy, "economicFlowProxy")?;
+        let published_asset_proxy = aggregate
+            .asset_proxy
+            .checked_add(mobile_asset)
+            .ok_or_else(|| CompanyError::new("published asset proxy overflow"))?;
+        require_java_long(published_asset_proxy, "assetProxy")?;
         let last_valid = if matches!(
             quality,
             ObservationQuality::Invalid | ObservationQuality::Stale
@@ -2783,8 +2820,8 @@ impl CompanyLifecycleEngineV1 {
             fingerprint,
             ownership_evidence_hash,
             aggregate.coverage,
-            aggregate.economic_flow_proxy,
-            aggregate.asset_proxy,
+            published_economic_flow_proxy,
+            published_asset_proxy,
             retained_covered,
             retained,
             retained_missing,
@@ -3640,6 +3677,7 @@ fn checked_add_window(value: u32, amount: u32, label: &str) -> Result<u32, Compa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MobileOperatingObservationV1;
 
     fn policy() -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
         policy_with_split(true)
@@ -3803,6 +3841,63 @@ mod tests {
         let snapshot = engine.capture_snapshot()?;
         let restored = CompanyLifecycleEngineV1::restore(snapshot.clone(), catalog)?;
         assert_eq!(restored.capture_snapshot()?, snapshot);
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_contribution_cannot_list_a_company_and_only_applies_after_listing(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let first = engine.observe(
+            &batch("mobile-day-1", 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        assert!(!first.events()[0].after_state().listed());
+        let identity = first.events()[0].after_state().identity().clone();
+        let eligible = BTreeMap::from([(
+            identity.company_id().to_owned(),
+            identity.normalized_sector().to_owned(),
+        )]);
+        let ledger = MobileOperatingLedgerV1::empty().advance(
+            2,
+            &eligible,
+            &[MobileOperatingObservationV1::new(
+                identity.company_id().to_owned(),
+                "mobile-source".to_owned(),
+                identity.normalized_sector().to_owned(),
+                "c".repeat(64),
+                100_000,
+                200_000,
+            )?],
+        )?;
+
+        let listed = engine.observe_with_mobile(
+            &batch("mobile-day-2", 2, vec![observation("market-a")?])?,
+            &policy,
+            &ledger,
+        );
+        let listed_state = listed.events()[0].after_state();
+        assert!(listed_state.listed());
+        assert_eq!(0, listed_state.mobile_economic_flow_proxy());
+        assert_eq!(1_000, listed_state.economic_flow_proxy());
+        assert_eq!(
+            vec!["market-a".to_owned()],
+            listed_state.covered_market_ids()
+        );
+
+        let with_mobile = engine.observe_with_mobile(
+            &batch("mobile-day-3", 3, vec![observation("market-a")?])?,
+            &policy,
+            &ledger,
+        );
+        let state = with_mobile.events()[0].after_state();
+        assert!(state.listed());
+        assert_eq!(350, state.mobile_economic_flow_proxy());
+        assert_eq!(1_350, state.economic_flow_proxy());
+        assert_eq!(1_000, state.fixed_economic_flow_proxy());
+        assert_eq!(vec!["market-a".to_owned()], state.covered_market_ids());
+        assert!(state.missing_market_ids().is_empty());
         Ok(())
     }
 

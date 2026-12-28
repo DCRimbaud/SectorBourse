@@ -46,6 +46,8 @@ pub struct LiveCompanyDayObservationV1 {
     pub shutdown_baseline: ShutdownBaselineObservationV1,
     /// 公司日域尚未绑定时用于建立 owner 的目录。
     pub catalog: Option<CompanyCatalogV1>,
+    /// 本次由活跃移动市场投影出的独立经营贡献。
+    pub mobile_operating_observations: Vec<sxb_corporate::MobileOperatingObservationV1>,
 }
 
 /// 与市场推进同事务提交的可选 side-domain 候选状态。
@@ -1061,11 +1063,12 @@ fn apply_company_day_observation(
         }
     }
     let result = domain
-        .observe_day(
+        .observe_day_with_mobile(
             &observation.batch,
             &observation.policy,
             observation.game_day,
             observation.shutdown_baseline.clone(),
+            observation.mobile_operating_observations.clone(),
         )
         .map_err(|error| {
             failure(

@@ -413,6 +413,10 @@ abstract class TradingTerminalSessionStateV1 {
 
   boolean companyFinancialProjectionCatalogMode;
 
+  Map<String, Long> companyFinancialProjectionMobileIncomeAdjustments = Collections.emptyMap();
+
+  Set<String> companyFinancialProjectionMobileMarketIds = Collections.emptySet();
+
   Map<String, EconomyCompanyProjectionV1> companyFinancialProjectionByInstrument =
       Collections.emptyMap();
 

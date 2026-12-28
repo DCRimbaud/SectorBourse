@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -136,9 +137,109 @@ class StarsectorCompanyDayObservationProjectionV1Test {
     assertNotNull(request.getAssembleCompanyDayObservationProjectionPolicy());
     assertTrue(request.getHasShutdownLedgerLastGameDay());
     assertTrue(request.getShutdownLedgerLastGameDayIsNull());
+    assertEquals(0, request.getMobileMarketIds().length);
+  }
+
+  @Test
+  void projectsMobileMarketIdsAndPayloadWithoutRebuildingThemInJava() {
+    AtomicReference<SxbOp138AssembleEconomyObservationRequestV1T> captured =
+        new AtomicReference<SxbOp138AssembleEconomyObservationRequestV1T>();
+    LiveRuntimeTypedCallV1 typedCall =
+        (operation, typedBody, origin, key) -> {
+          captured.set((SxbOp138AssembleEconomyObservationRequestV1T) typedBody);
+          return GeneratedLiveOperationBindingsV1.response(
+              LiveOperation.ASSEMBLE_ECONOMY_OBSERVATION,
+              LiveStatus.ASSEMBLED,
+              null,
+              new SxbOp138AssembleEconomyObservationResultV1T());
+        };
+    StarsectorCompanyDayObservationProjectionV1 projection =
+        new StarsectorCompanyDayObservationProjectionV1(typedCall);
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            projection.project(
+                captureWithMobile("mobile-market"),
+                EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+                    Collections.emptyList(), repeat('1', 64), repeat('2', 64)),
+                Collections.singletonList(lifecycleState()),
+                CompanyCatalogV1.empty(),
+                testPolicy(),
+                12L,
+                Optional.empty()));
+
+    assertNotNull(captured.get());
+    assertEquals(
+        Collections.singletonList("mobile-market"),
+        Arrays.asList(captured.get().getMobileMarketIds()));
+  }
+
+  @Test
+  void committedMobileIncomeAdjustmentsContainOnlyPositiveListedCompanies() {
+    Map<String, Long> adjustments =
+        StarsectorEconomyCompanyProjectionAdapterV1.committedMobileIncomeAdjustments(
+            Arrays.asList(
+                lifecycleStateWithMobile(repeat('1', 64), true, 350L),
+                lifecycleStateWithMobile(repeat('2', 64), false, 999L)));
+    assertEquals(Long.valueOf(350L), adjustments.get(repeat('1', 64)));
+    assertEquals(1, adjustments.size());
+  }
+
+  @Test
+  void initializationForwardsMobileMarketIdsToTheRustFixedClassificationBoundary() {
+    AtomicReference<SxbOp138AssembleEconomyObservationRequestV1T> captured =
+        new AtomicReference<SxbOp138AssembleEconomyObservationRequestV1T>();
+    LiveRuntimeTypedCallV1 typedCall =
+        (operation, typedBody, origin, key) -> {
+          captured.set((SxbOp138AssembleEconomyObservationRequestV1T) typedBody);
+          return GeneratedLiveOperationBindingsV1.response(
+              LiveOperation.ASSEMBLE_ECONOMY_OBSERVATION,
+              LiveStatus.INITIALIZED,
+              null,
+              new SxbOp138AssembleEconomyObservationResultV1T());
+        };
+    StarsectorCompanyDayObservationProjectionV1 projection =
+        new StarsectorCompanyDayObservationProjectionV1(typedCall);
+    GameEconomySnapshot economy =
+        new GameEconomySnapshot(
+            new GameRuntimeIdentity(
+                "0.98a", "cycle 1", "Player", "Player", "seed", "normal", false),
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            Collections.<String>emptyList(),
+            1,
+            1,
+            0,
+            Collections.<String>emptyList(),
+            Collections.<GameMarketObservation>emptyList(),
+            EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+                Collections.emptyList(), repeat('1', 64), repeat('2', 64)),
+            Collections.<String, Integer>emptyMap(),
+            Collections.singletonList("mobile-market"));
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            projection.assembleInitialization(
+                economy, CompanyCatalogV1.empty(), testPolicy(), 12L, Optional.empty()));
+
+    assertNotNull(captured.get());
+    assertEquals(
+        Collections.singletonList("mobile-market"),
+        Arrays.asList(captured.get().getMobileMarketIds()));
   }
 
   private static StarsectorEconomyObserver.CaptureV1 capture() {
+    return captureWithMobile();
+  }
+
+  private static StarsectorEconomyObserver.CaptureV1 captureWithMobile(String... mobileMarketIds) {
     GameMarketObservation market =
         new GameMarketObservation(
             "market-a",
@@ -192,7 +293,9 @@ class StarsectorCompanyDayObservationProjectionV1Test {
         1,
         0,
         Collections.singletonList("heavyindustry"),
-        Collections.singletonList(market));
+        Collections.singletonList(market),
+        Collections.<String, Integer>emptyMap(),
+        Arrays.asList(mobileMarketIds));
   }
 
   private static CompanyLifecycleStateV1 lifecycleState() {
@@ -231,6 +334,50 @@ class StarsectorCompanyDayObservationProjectionV1Test {
         Arrays.asList("market-b", "market-a"),
         Collections.<org.sectorbourse.contracts.company.CompanyMarketObservationV1>emptyList(),
         Collections.singleton("market-a"),
+        Collections.<org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1>emptySet(),
+        repeat('c', 64),
+        repeat('d', 64));
+  }
+
+  private static CompanyLifecycleStateV1 lifecycleStateWithMobile(
+      String companyId, boolean listed, long mobileEconomicFlowProxy) {
+    CompanyIdentityV1 identity =
+        CompanyIdentityV1.fromCanonicalFields(
+            companyId,
+            CompanyAggregationKindV1.FACTION_SECTOR_CONSORTIUM,
+            "hegemony",
+            "heavy_industry",
+            Optional.<String>empty(),
+            0L,
+            "sxb.company.equity.c" + repeat('1', 24),
+            Optional.empty());
+    return CompanyLifecycleStateV1.fromAuthoritativeFieldsWithMobile(
+        identity,
+        MarketExistence.PRESENT,
+        ObservationQuality.VALID,
+        HistoryMaturity.PARTIAL_HISTORY,
+        OwnershipReview.NONE,
+        InstrumentLifecycle.ACTIVE,
+        listed,
+        1L,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        10L,
+        Optional.<String>empty(),
+        repeat('a', 64),
+        repeat('b', 64),
+        RatePpm.ofUnitInterval(1_000_000L),
+        1_350L,
+        2_350L,
+        mobileEconomicFlowProxy,
+        mobileEconomicFlowProxy * 2L,
+        Collections.singletonList("market-a"),
+        Collections.<org.sectorbourse.contracts.company.CompanyMarketObservationV1>emptyList(),
+        Collections.<String>emptySet(),
         Collections.<org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1>emptySet(),
         repeat('c', 64),
         repeat('d', 64));

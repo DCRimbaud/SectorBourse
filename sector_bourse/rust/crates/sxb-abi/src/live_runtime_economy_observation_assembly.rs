@@ -15,8 +15,8 @@ use super::live_runtime_handle::economy_company_projection::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
-    assemble_economy_company_day_initialization,
-    assemble_economy_company_day_observation_from_classification,
+    assemble_economy_company_day_initialization_with_mobile_markets,
+    assemble_economy_company_day_observation_from_classification_with_mobile_markets,
     canonicalize_economy_sector_definition_v1, classify_economy_market_observations,
     project_game_observation_sources_v1, EconomyCompanyBootstrapFallbackFactV1,
     EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
@@ -80,6 +80,8 @@ enum Request {
         projection_policy: PolicyRequest,
         #[serde(default, deserialize_with = "deserialize_present_nullable")]
         shutdown_ledger_last_game_day: Option<PresentNullable<i64>>,
+        #[serde(default)]
+        mobile_market_ids: Vec<String>,
     },
     AssembleCompanyDayInitialization {
         game_day: i64,
@@ -89,6 +91,8 @@ enum Request {
         projection_policy: ProjectionPolicyRequest,
         #[serde(default, deserialize_with = "deserialize_present_nullable")]
         bootstrap_fallback: Option<PresentNullable<BootstrapFallbackRequest>>,
+        #[serde(default)]
+        mobile_market_ids: Vec<String>,
     },
     ProjectObservationSources {
         industries: Vec<ObservationIndustryRequest>,
@@ -711,6 +715,8 @@ struct CompanyDayObservationView {
     policy: CompanyLifecyclePolicyView,
     #[serde(skip_serializing_if = "Option::is_none")]
     shutdown_evidence: Option<Vec<ShutdownEvidenceView>>,
+    mobile_operating_observations:
+        Vec<crate::live_runtime_handle::company_day::MobileOperatingObservationRequest>,
 }
 
 impl CompanyDayObservationView {
@@ -729,6 +735,13 @@ impl CompanyDayObservationView {
                     .map(ShutdownEvidenceView::from_evidence)
                     .collect()
             }),
+            mobile_operating_observations: assembly
+                .mobile_operating_observations
+                .iter()
+                .map(
+                    crate::live_runtime_handle::company_day::MobileOperatingObservationRequest::from_domain,
+                )
+                .collect(),
         })
     }
 
@@ -752,6 +765,7 @@ impl CompanyDayObservationView {
             batch: CompanyObservationBatchView::from_batch(&assembly.batch),
             policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
             shutdown_evidence: Some(shutdown_evidence),
+            mobile_operating_observations: Vec::new(),
         })
     }
 }
@@ -985,6 +999,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             catalog,
             projection_policy,
             shutdown_ledger_last_game_day,
+            mobile_market_ids,
         } => {
             let raw_markets = observation.markets;
             let completeness = EconomyObservationCompletenessFactV1 {
@@ -1024,17 +1039,19 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                     return Err(INPUT_DIAGNOSTIC);
                 }
             }
-            let assembly = assemble_economy_company_day_observation_from_classification(
-                completeness,
-                &classification,
-                &disruptions,
-                &company_states,
-                &catalog,
-                &projection_policy,
-                game_day,
-                shutdown_ledger_last_game_day,
-            )
-            .map_err(|error| error.diagnostic_code())?;
+            let assembly =
+                assemble_economy_company_day_observation_from_classification_with_mobile_markets(
+                    completeness,
+                    &classification,
+                    &disruptions,
+                    &company_states,
+                    &catalog,
+                    &projection_policy,
+                    game_day,
+                    shutdown_ledger_last_game_day,
+                    &mobile_market_ids,
+                )
+                .map_err(|error| error.diagnostic_code())?;
             Ok(Response::assembled(
                 CompanyDayObservationView::try_from_assembly(assembly)?,
             ))
@@ -1046,6 +1063,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             catalog,
             projection_policy,
             bootstrap_fallback,
+            mobile_market_ids,
         } => {
             let completeness = EconomyObservationCompletenessFactV1 {
                 visible_market_count: observation.visible_market_count,
@@ -1063,7 +1081,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             let bootstrap_fallback = required_nullable(bootstrap_fallback)?
                 .map(prepare_bootstrap_fallback)
                 .transpose()?;
-            let assembly = assemble_economy_company_day_initialization(
+            let assembly = assemble_economy_company_day_initialization_with_mobile_markets(
                 completeness,
                 &classification,
                 &disruptions,
@@ -1071,6 +1089,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 &projection_policy,
                 game_day,
                 bootstrap_fallback.as_ref(),
+                &mobile_market_ids,
             )
             .map_err(|error| error.diagnostic_code())?;
             Ok(Response::initialized(
@@ -1768,7 +1787,8 @@ mod tests {
                 "catalogSnapshot",
                 "batch",
                 "policy",
-                "shutdownEvidence"
+                "shutdownEvidence",
+                "mobileOperatingObservations"
             ]
             .into_iter()
             .map(str::to_owned)

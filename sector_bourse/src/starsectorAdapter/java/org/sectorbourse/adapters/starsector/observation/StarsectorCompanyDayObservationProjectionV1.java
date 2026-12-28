@@ -102,6 +102,7 @@ final class StarsectorCompanyDayObservationProjectionV1 {
     if (ledger.isPresent()) {
       request.setShutdownLedgerLastGameDay(ledger.get().lastGameDay());
     }
+    request.setMobileMarketIds(capture.mobileMarketIds().toArray(new String[0]));
     SxbOp138AssembleEconomyObservationResultV1T result = invoke(request, "abi138-company-day");
     if (result.getCompanyDayObservation() == null
         || result.getClassification() != null
@@ -139,6 +140,9 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         StarsectorEconomyTypedWireV1.toCompanyCatalog(companyCatalog));
     request.setAssembleCompanyDayInitializationProjectionPolicy(
         StarsectorEconomyTypedWireV1.toCompanyPolicy(projectionPolicy));
+    request.setMobileMarketIds(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeMobileMarketIds(
+            economy.mobileMarketIds()));
     request.setHasBootstrapFallback(true);
     request.setBootstrapFallbackIsNull(!bootstrapFallback.isPresent());
     if (bootstrapFallback.isPresent()) {

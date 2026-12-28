@@ -301,6 +301,8 @@ final class CompanyLifecycleWireCodecV1 {
     output.setCoveragePpm(state.coverage().ppm());
     output.setEconomicFlowProxy(state.economicFlowProxy());
     output.setAssetProxy(state.assetProxy());
+    output.setMobileEconomicFlowProxy(state.mobileEconomicFlowProxy());
+    output.setMobileAssetProxy(state.mobileAssetProxy());
     output.setCoveredMarketIds(state.coveredMarketIds().toArray(new String[0]));
     List<CompanyMarketObservationV1> observations = state.marketObservations();
     SxbCompanyLifecycleWireCompanyMarketObservationWireV1T[] encodedObservations =
@@ -465,7 +467,7 @@ final class CompanyLifecycleWireCodecV1 {
     for (int code : sourceBlockers) {
       blockers.add(blocker(code, label + " blocker"));
     }
-    return CompanyLifecycleStateV1.fromAuthoritativeFields(
+    return CompanyLifecycleStateV1.fromAuthoritativeFieldsWithMobile(
         decodeIdentity(source.getIdentity(), label + " identity"),
         marketExistence(source.getMarketExistence(), label + " marketExistence"),
         observationQuality(source.getObservationQuality(), label + " observationQuality"),
@@ -489,6 +491,8 @@ final class CompanyLifecycleWireCodecV1 {
         RatePpm.fromAuthoritativePpm(source.getCoveragePpm()),
         source.getEconomicFlowProxy(),
         source.getAssetProxy(),
+        source.getMobileEconomicFlowProxy(),
+        source.getMobileAssetProxy(),
         covered,
         observations,
         missing,

@@ -41,6 +41,8 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
   private long coveragePpm;
   private long economicFlowProxy;
   private long assetProxy;
+  private long mobileEconomicFlowProxy;
+  private long mobileAssetProxy;
   private String[] coveredMarketIds;
   private sxb.protocol.SxbHostSnapshotHostCompanyMarketObservationViewV1T[] marketObservations;
   private String[] missingMarketIds;
@@ -136,6 +138,14 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
 
   public void setAssetProxy(long assetProxy) { this.assetProxy = assetProxy; }
 
+  public long getMobileEconomicFlowProxy() { return mobileEconomicFlowProxy; }
+
+  public void setMobileEconomicFlowProxy(long mobileEconomicFlowProxy) { this.mobileEconomicFlowProxy = mobileEconomicFlowProxy; }
+
+  public long getMobileAssetProxy() { return mobileAssetProxy; }
+
+  public void setMobileAssetProxy(long mobileAssetProxy) { this.mobileAssetProxy = mobileAssetProxy; }
+
   public String[] getCoveredMarketIds() { return coveredMarketIds; }
 
   public void setCoveredMarketIds(String[] coveredMarketIds) { this.coveredMarketIds = coveredMarketIds; }
@@ -184,6 +194,8 @@ public class SxbHostSnapshotHostCompanyLifecycleStateViewV1T {
     this.coveragePpm = 0L;
     this.economicFlowProxy = 0L;
     this.assetProxy = 0L;
+    this.mobileEconomicFlowProxy = 0L;
+    this.mobileAssetProxy = 0L;
     this.coveredMarketIds = null;
     this.marketObservations = null;
     this.missingMarketIds = null;

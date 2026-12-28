@@ -6,14 +6,17 @@
 package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeMap;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
@@ -21,6 +24,7 @@ import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKeyV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKindV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
@@ -61,6 +65,7 @@ import sxb.protocol.SxbEconomyCompanyProjectionExclusionViewV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionInstrumentLinkViewV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionInstrumentSpecViewV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionMetricViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionObservationRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionPolicyRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionPolicyViewV1T;
@@ -141,9 +146,44 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       EconomyCompanyProjectionPolicyV1 policy,
       CompanyCatalogV1 companyCatalog,
       long listingGameDay) {
+    return project(
+        classifications,
+        policy,
+        companyCatalog,
+        listingGameDay,
+        Collections.<String, Long>emptyMap(),
+        Collections.<String>emptyList());
+  }
+
+  /** 通过 Rust 投影分类批次，并叠加已提交移动经营收入增量。 */
+  public EconomyCompanyProjectionBatchV1 project(
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 policy,
+      CompanyCatalogV1 companyCatalog,
+      long listingGameDay,
+      Map<String, Long> mobileIncomeAdjustments) {
+    return project(
+        classifications,
+        policy,
+        companyCatalog,
+        listingGameDay,
+        mobileIncomeAdjustments,
+        Collections.<String>emptyList());
+  }
+
+  /** 通过 Rust 投影固定市场批次，并把指定移动市场从固定覆盖中排除后叠加已提交移动经营收入。 */
+  public EconomyCompanyProjectionBatchV1 project(
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 policy,
+      CompanyCatalogV1 companyCatalog,
+      long listingGameDay,
+      Map<String, Long> mobileIncomeAdjustments,
+      Collection<String> mobileMarketIds) {
     Objects.requireNonNull(classifications, "classifications");
     Objects.requireNonNull(policy, "policy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
+    Objects.requireNonNull(mobileIncomeAdjustments, "mobileIncomeAdjustments");
+    Objects.requireNonNull(mobileMarketIds, "mobileMarketIds");
     SxbOp102ProjectEconomyCompanyRequestV1T request = new SxbOp102ProjectEconomyCompanyRequestV1T();
     request.setTag(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.Project);
     request.setClassifications(encodeClassificationBatch(classifications));
@@ -151,12 +191,75 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     request.setCatalog(encodeCatalog(companyCatalog));
     request.setListingGameDay(listingGameDay);
     request.setLotSizeUnits(1L);
+    request.setMobileIncomeAdjustments(encodeMobileIncomeAdjustments(mobileIncomeAdjustments));
+    request.setMobileMarketIds(encodeMobileMarketIds(mobileMarketIds));
     ResponseEnvelopeV1T response = invoke(request);
     requireExpectedStatus(response, LiveStatus.PROJECTED);
     SxbOp102ProjectEconomyCompanyResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp102(response);
     requireClosedChildren(result, false, true, false, false);
-    return decodeBatch(result.getBatch(), classifications, policy);
+    return decodeBatch(result.getBatch(), classifications, policy, !mobileMarketIds.isEmpty());
+  }
+
+  /** 把公司身份到收入增量的映射编码为确定性 Rust 协议数组。 */
+  public static SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[]
+      encodeMobileIncomeAdjustments(Map<String, Long> adjustments) {
+    Objects.requireNonNull(adjustments, "adjustments");
+    TreeMap<String, Long> ordered = new TreeMap<String, Long>();
+    for (Map.Entry<String, Long> entry : adjustments.entrySet()) {
+      String companyId = Objects.requireNonNull(entry.getKey(), "companyId").trim();
+      Long value = Objects.requireNonNull(entry.getValue(), "extraIncomeMinorUnits");
+      if (companyId.isEmpty() || value.longValue() < 0L || ordered.put(companyId, value) != null) {
+        throw new IllegalArgumentException("mobile income adjustment is invalid");
+      }
+    }
+    SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] encoded =
+        new SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[ordered.size()];
+    int index = 0;
+    for (Map.Entry<String, Long> entry : ordered.entrySet()) {
+      SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T item =
+          new SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T();
+      item.setCompanyId(entry.getKey());
+      item.setExtraIncomeMinorUnits(entry.getValue());
+      encoded[index++] = item;
+    }
+    return encoded;
+  }
+
+  /** 把移动市场标识编码为按字典序排列且无重复的 Rust 协议数组。 */
+  public static String[] encodeMobileMarketIds(Collection<String> mobileMarketIds) {
+    Objects.requireNonNull(mobileMarketIds, "mobileMarketIds");
+    java.util.TreeSet<String> ordered = new java.util.TreeSet<String>();
+    for (String value : mobileMarketIds) {
+      String checked = Objects.requireNonNull(value, "mobileMarketId").trim();
+      if (checked.isEmpty() || !ordered.add(checked)) {
+        throw new IllegalArgumentException("mobile market id is invalid or duplicated");
+      }
+    }
+    return ordered.toArray(new String[0]);
+  }
+
+  /** 从 Rust committed 生命周期状态原样提取已上市公司的移动经营收入增量。 */
+  public static Map<String, Long> committedMobileIncomeAdjustments(
+      Iterable<CompanyLifecycleStateV1> states) {
+    Objects.requireNonNull(states, "states");
+    TreeMap<String, Long> ordered = new TreeMap<String, Long>();
+    Set<String> seenCompanyIds = new LinkedHashSet<String>();
+    for (CompanyLifecycleStateV1 state : states) {
+      CompanyLifecycleStateV1 checked = Objects.requireNonNull(state, "companyState");
+      String companyId = checked.identity().companyId();
+      if (!seenCompanyIds.add(companyId)) {
+        throw new IllegalArgumentException("duplicate committed company state " + companyId);
+      }
+      long adjustment = checked.mobileEconomicFlowProxy();
+      if (adjustment < 0L) {
+        throw new IllegalArgumentException("mobile income adjustment must be non-negative");
+      }
+      if (checked.listed() && adjustment > 0L) {
+        ordered.put(companyId, Long.valueOf(adjustment));
+      }
+    }
+    return Collections.unmodifiableMap(ordered);
   }
 
   /** 解码并闭合校验公司投影批次；ABI102 与 ABI126 的复用结果共用此入口。 */
@@ -164,18 +267,35 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       SxbEconomyCompanyProjectionBatchViewV1T batch,
       EconomySectorClassificationBatchV1 classifications,
       EconomyCompanyProjectionPolicyV1 policy) {
+    return decodeBatch(batch, classifications, policy, false);
+  }
+
+  /** 解码公司投影批次；移动市场被 Rust 从固定分类中排除后，响应携带筛选后的分类哈希和数量， 此处核对数量不超过输入且仅在没有筛选时要求原哈希逐字相等。 */
+  static EconomyCompanyProjectionBatchV1 decodeBatch(
+      SxbEconomyCompanyProjectionBatchViewV1T batch,
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 policy,
+      boolean mobileMarketsMayBeExcluded) {
     Objects.requireNonNull(classifications, "classifications");
     Objects.requireNonNull(policy, "policy");
     if (batch == null) {
       throw new IllegalStateException("economy projection batch is missing");
     }
-    if (!requireText(batch.getInputClassificationHash(), "inputClassificationHash")
-        .equals(classifications.classificationHash())) {
+    String inputHash = requireText(batch.getInputClassificationHash(), "inputClassificationHash");
+    int inputCount = checkedInt(batch.getInputClassificationCount(), "inputClassificationCount");
+    boolean unchangedInput =
+        inputCount == classifications.results().size()
+            && inputHash.equals(classifications.classificationHash());
+    if (!mobileMarketsMayBeExcluded && !unchangedInput) {
       throw new IllegalStateException("economy projection input classification hash differs");
     }
-    if (checkedInt(batch.getInputClassificationCount(), "inputClassificationCount")
-        != classifications.results().size()) {
+    if (inputCount < 0 || inputCount > classifications.results().size()) {
       throw new IllegalStateException("economy projection input classification count differs");
+    }
+    if (mobileMarketsMayBeExcluded
+        && inputCount == classifications.results().size()
+        && !unchangedInput) {
+      throw new IllegalStateException("economy projection unfiltered input hash differs");
     }
     EconomyCompanyProjectionPolicyV1 responsePolicy = decodePolicy(batch.getPolicy());
     if (!samePolicy(policy, responsePolicy)) {
@@ -185,12 +305,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     List<EconomyCompanyExclusionV1> exclusions = decodeExclusions(batch.getExclusions());
     String batchHash = requireText(batch.getProjectionBatchHash(), "projectionBatchHash");
     return EconomyCompanyProjectionBatchV1.fromAuthoritativeFields(
-        classifications.classificationHash(),
-        classifications.results().size(),
-        responsePolicy,
-        companies,
-        exclusions,
-        batchHash);
+        inputHash, inputCount, responsePolicy, companies, exclusions, batchHash);
   }
 
   /** 通过 Rust 按目录优选唯一公司投影。 */

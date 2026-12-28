@@ -54,7 +54,7 @@ mod company_catalog_lifecycle_migration;
 #[path = "live_runtime_company_catalog_sync.rs"]
 mod company_catalog_sync;
 #[path = "live_runtime_company_day.rs"]
-mod company_day;
+pub(crate) mod company_day;
 #[path = "live_runtime_company_economy_equity_closure.rs"]
 mod company_economy_equity_closure;
 #[path = "live_runtime_company_lifecycle.rs"]

@@ -27,6 +27,7 @@ public class SxbCompanyDayFencedCompanyDayRequestV1T {
   private boolean hasGameDay;
   private long gameDay;
   private sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T[] shutdownEvidence;
+  private sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations;
 
   public String getExpectedGeneration() { return expectedGeneration; }
 
@@ -60,6 +61,10 @@ public class SxbCompanyDayFencedCompanyDayRequestV1T {
 
   public void setShutdownEvidence(sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T[] shutdownEvidence) { this.shutdownEvidence = shutdownEvidence; }
 
+  public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] getMobileOperatingObservations() { return mobileOperatingObservations; }
+
+  public void setMobileOperatingObservations(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations) { this.mobileOperatingObservations = mobileOperatingObservations; }
+
 
   public SxbCompanyDayFencedCompanyDayRequestV1T() {
     this.expectedGeneration = null;
@@ -70,5 +75,6 @@ public class SxbCompanyDayFencedCompanyDayRequestV1T {
     this.hasGameDay = false;
     this.gameDay = 0L;
     this.shutdownEvidence = null;
+    this.mobileOperatingObservations = null;
   }
 }

@@ -135,13 +135,22 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
    */
   public RawDayOpenPlanV1 observeRawNextDay(
       long currentDayId, Map<String, MarketDayOpenCarryV1> currentMarkets) {
+    return observeRawNextDay(currentDayId, currentMarkets, Collections.<String, Long>emptyMap());
+  }
+
+  /** 为下一市场日收集原始观察，并把已提交移动经营收入增量交给 Rust 固定投影。 */
+  public RawDayOpenPlanV1 observeRawNextDay(
+      long currentDayId,
+      Map<String, MarketDayOpenCarryV1> currentMarkets,
+      Map<String, Long> mobileIncomeAdjustments) {
     Objects.requireNonNull(currentMarkets, "currentMarkets");
+    Objects.requireNonNull(mobileIncomeAdjustments, "mobileIncomeAdjustments");
     if (currentDayId < 0L) {
       throw new IllegalArgumentException("currentDayId must be non-negative");
     }
     long targetDay = Math.addExact(currentDayId, 1L);
     List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
-    return observeRawDay(targetDay, instrumentIds, currentMarkets, null);
+    return observeRawDay(targetDay, instrumentIds, currentMarkets, null, mobileIncomeAdjustments);
   }
 
   /**
@@ -168,16 +177,19 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         dayId,
         instrumentIds,
         java.util.Collections.<String, MarketDayOpenCarryV1>emptyMap(),
-        selections);
+        selections,
+        Collections.<String, Long>emptyMap());
   }
 
   private RawDayOpenPlanV1 observeRawDay(
       long targetDay,
       List<String> instrumentIds,
       Map<String, MarketDayOpenCarryV1> currentMarkets,
-      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
+      Map<String, Long> mobileIncomeAdjustments) {
     long startedNanos = System.nanoTime();
-    DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
+    DayInputs inputs =
+        collectDayInputs(targetDay, instrumentIds, initialSelections, mobileIncomeAdjustments);
     instrumentIds = mergeDayOpenInstrumentIds(instrumentIds, inputs.selections.keySet());
     long collectUs = elapsedUs(startedNanos);
     long participantsStartedNanos = System.nanoTime();
@@ -234,7 +246,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private DayInputs collectDayInputs(
       long targetDay,
       List<String> currentInstrumentIds,
-      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
+      Map<String, Long> mobileIncomeAdjustments) {
     long startedNanos = System.nanoTime();
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
@@ -252,7 +265,12 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       long projectionStartedNanos = System.nanoTime();
       projections =
           projectionPort.project(
-              economy.classification(), projectionPolicy, activeCatalog, targetDay);
+              economy.classification(),
+              projectionPolicy,
+              activeCatalog,
+              targetDay,
+              mobileIncomeAdjustments,
+              economy.mobileMarketIds());
       projectionUs = elapsedUs(projectionStartedNanos);
       selections.putAll(initialSelections);
     } else {
@@ -265,7 +283,9 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
               targetDay,
               bootstrapValuationPolicy,
               bootstrapFallbackPrice,
-              campaignStartConfiguration);
+              campaignStartConfiguration,
+              mobileIncomeAdjustments,
+              economy.mobileMarketIds());
       planUs = elapsedUs(planStartedNanos);
       projections = planned.projectionBatch();
       for (NpcEquityBootstrapPlanV1.SelectionV1 selection : planned.plan().selections()) {

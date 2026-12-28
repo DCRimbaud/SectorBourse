@@ -780,6 +780,8 @@ mod _wire_generated_bindings {
         let field_coverage_ppm = source.coverage_ppm;
         let field_economic_flow_proxy = source.economic_flow_proxy;
         let field_asset_proxy = source.asset_proxy;
+        let field_mobile_economic_flow_proxy = source.mobile_economic_flow_proxy;
+        let field_mobile_asset_proxy = source.mobile_asset_proxy;
         let field_covered_market_ids_wire = source.covered_market_ids.as_ref().ok_or_else(|| "missing required field covered_market_ids".to_owned())?;
         let mut field_covered_market_ids = Vec::with_capacity(field_covered_market_ids_wire.len());
         for field_covered_market_ids_item in field_covered_market_ids_wire {
@@ -830,6 +832,8 @@ mod _wire_generated_bindings {
             coverage_ppm: field_coverage_ppm,
             economic_flow_proxy: field_economic_flow_proxy,
             asset_proxy: field_asset_proxy,
+            mobile_economic_flow_proxy: field_mobile_economic_flow_proxy,
+            mobile_asset_proxy: field_mobile_asset_proxy,
             covered_market_ids: field_covered_market_ids,
             market_observations: field_market_observations,
             missing_market_ids: field_missing_market_ids,
@@ -887,6 +891,10 @@ mod _wire_generated_bindings {
         output.economic_flow_proxy = value_economic_flow_proxy;
         let value_asset_proxy = source.asset_proxy;
         output.asset_proxy = value_asset_proxy;
+        let value_mobile_economic_flow_proxy = source.mobile_economic_flow_proxy;
+        output.mobile_economic_flow_proxy = value_mobile_economic_flow_proxy;
+        let value_mobile_asset_proxy = source.mobile_asset_proxy;
+        output.mobile_asset_proxy = value_mobile_asset_proxy;
         let mut value_covered_market_ids_wire = Vec::with_capacity(source.covered_market_ids.len());
         for value_covered_market_ids_item in source.covered_market_ids {
             let value_covered_market_ids_value = value_covered_market_ids_item.to_owned();

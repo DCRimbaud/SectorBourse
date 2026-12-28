@@ -13,6 +13,7 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -121,7 +122,9 @@ public final class StarsectorFreshSessionBootstrap {
             day,
             bootstrapValuationPolicy,
             bootstrapFallbackPrice,
-            campaignStartConfiguration);
+            campaignStartConfiguration,
+            Collections.<String, Long>emptyMap(),
+            economy.mobileMarketIds());
     NpcEquityBootstrapPlanV1 equityPlan = bootstrapPlan.plan();
     List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets = bootstrapPlan.bootstrapMarkets();
     logEquityPlan(equityPlan, boardLotSize, bootstrapValuationPolicy, bootstrapFallbackPrice);

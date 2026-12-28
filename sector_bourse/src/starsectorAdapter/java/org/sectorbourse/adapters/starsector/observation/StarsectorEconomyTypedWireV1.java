@@ -647,6 +647,29 @@ final class StarsectorEconomyTypedWireV1 {
       encodedShutdown[index] = target;
     }
     output.setShutdownEvidence(encodedShutdown);
+    sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileSource =
+        source.getMobileOperatingObservations();
+    if (mobileSource == null) {
+      throw new IllegalArgumentException(
+          "companyDayObservation.mobileOperatingObservations missing");
+    }
+    sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileEncoded =
+        new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[mobileSource.length];
+    for (int index = 0; index < mobileSource.length; index++) {
+      sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T item =
+          Objects.requireNonNull(mobileSource[index], "mobile operating observation");
+      sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T target =
+          new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T();
+      target.setCompanyId(requireText(item.getCompanyId(), "companyId"));
+      target.setSourceMarketId(requireText(item.getSourceMarketId(), "sourceMarketId"));
+      target.setNormalizedSector(requireText(item.getNormalizedSector(), "normalizedSector"));
+      target.setSourceFingerprintHash(
+          requireText(item.getSourceFingerprintHash(), "sourceFingerprintHash"));
+      target.setEconomicFlowProxy(item.getEconomicFlowProxy());
+      target.setAssetProxy(item.getAssetProxy());
+      mobileEncoded[index] = target;
+    }
+    output.setMobileOperatingObservations(mobileEncoded);
     return output;
   }
 

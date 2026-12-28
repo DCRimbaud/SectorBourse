@@ -19,20 +19,24 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use sxb_application::{
-    bootstrap_npc_equity_lifecycle_policy_v1, fallback_npc_equity_bootstrap_v1,
-    plan_npc_equity_bootstrap_v1, project_economy_company_batch,
+    bootstrap_npc_equity_lifecycle_policy_v1, exclude_mobile_market_classifications,
+    fallback_npc_equity_bootstrap_v1, normalize_mobile_market_ids, plan_npc_equity_bootstrap_v1,
+    project_economy_company_batch_with_mobile_adjustments,
     project_industry_disruption_for_companies_v1, select_npc_equity_bootstrap_fallback_v1,
-    select_npc_equity_bootstrap_host_markets_v1, IndustryDisruptionCompanyProjectionV1,
-    NpcEquityBootstrapFallbackMarketFactV1, NpcEquityBootstrapPlanV1,
-    NpcEquityBootstrapValuationPolicyV1, BOOTSTRAP_PLAN_PROJECTION_LOT_SIZE_UNITS_V1,
+    select_npc_equity_bootstrap_host_markets_v1, EconomyCompanyMobileIncomeAdjustmentFactV1,
+    IndustryDisruptionCompanyProjectionV1, NpcEquityBootstrapFallbackMarketFactV1,
+    NpcEquityBootstrapPlanV1, NpcEquityBootstrapValuationPolicyV1,
+    BOOTSTRAP_PLAN_PROJECTION_LOT_SIZE_UNITS_V1,
 };
 use sxb_corporate::CompanyLifecyclePolicyV1;
 use sxb_types::Price;
 
-use super::live_runtime_handle::economy_company_projection::{
+use crate::live_runtime_handle::economy_company_projection::{
     prepare_catalog, prepare_classification_batch_with_disruptions, prepare_policy, BatchView,
-    CatalogEntryRequest, ClassificationBatchRequest, InstrumentLinkView, PolicyRequest,
+    CatalogEntryRequest, ClassificationBatchRequest, InstrumentLinkView,
+    MobileIncomeAdjustmentRequest, PolicyRequest,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -64,6 +68,10 @@ enum Request {
         multi_instrument_enabled: bool,
         maximum_instrument_count: u32,
         lot_size_units: i64,
+        #[serde(default)]
+        mobile_income_adjustments: Vec<MobileIncomeAdjustmentRequest>,
+        #[serde(default)]
+        mobile_market_ids: Vec<String>,
     },
     Fallback {
         catalog: Vec<CatalogEntryRequest>,
@@ -72,6 +80,8 @@ enum Request {
         fallback_price_raw: i64,
         shares_outstanding_units: i64,
         lot_size_units: i64,
+        #[serde(default)]
+        mobile_market_ids: Vec<String>,
     },
     ValuationPolicy {
         minimum_market_cap_credits: i64,
@@ -318,18 +328,45 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             multi_instrument_enabled,
             maximum_instrument_count,
             lot_size_units,
+            mobile_income_adjustments,
+            mobile_market_ids,
         } => {
             let (classification_facts, disruption_classifications) =
                 prepare_classification_batch_with_disruptions(classifications)
                     .map_err(|error| error.diagnostic_code())?;
+            let mobile_market_id_set = normalize_mobile_market_ids(&mobile_market_ids)
+                .map_err(|error| error.diagnostic_code())?;
+            let mobile_market_ids = mobile_market_id_set.into_iter().collect::<Vec<_>>();
+            let classification_facts =
+                exclude_mobile_market_classifications(&classification_facts, &mobile_market_ids)
+                    .map_err(|error| error.diagnostic_code())?;
+            let fixed_classification_hashes = classification_facts
+                .results
+                .iter()
+                .map(|result| result.classification_hash.as_str())
+                .collect::<BTreeSet<_>>();
+            let disruption_classifications = disruption_classifications
+                .into_iter()
+                .filter(|disruption| {
+                    fixed_classification_hashes.contains(disruption.classification_hash.as_str())
+                })
+                .collect::<Vec<_>>();
             let policy_fact = prepare_policy(policy).map_err(|error| error.diagnostic_code())?;
             let catalog = prepare_catalog(catalog).map_err(|error| error.diagnostic_code())?;
-            let projection_batch = project_economy_company_batch(
+            let mobile_income_adjustments = mobile_income_adjustments
+                .into_iter()
+                .map(|adjustment| EconomyCompanyMobileIncomeAdjustmentFactV1 {
+                    company_id: adjustment.company_id,
+                    extra_income_minor_units: adjustment.extra_income_minor_units,
+                })
+                .collect::<Vec<_>>();
+            let projection_batch = project_economy_company_batch_with_mobile_adjustments(
                 &classification_facts,
                 &policy_fact,
                 &catalog,
                 listing_game_day,
                 BOOTSTRAP_PLAN_PROJECTION_LOT_SIZE_UNITS_V1,
+                &mobile_income_adjustments,
             )
             .map_err(|error| error.diagnostic_code())?;
             let disruption_companies = projection_batch
@@ -403,10 +440,14 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
             fallback_price_raw,
             shares_outstanding_units,
             lot_size_units,
+            mobile_market_ids,
         } => {
             let catalog = prepare_catalog(catalog).map_err(|error| error.diagnostic_code())?;
+            let mobile_market_ids = normalize_mobile_market_ids(&mobile_market_ids)
+                .map_err(|error| error.diagnostic_code())?;
             let facts = markets
                 .into_iter()
+                .filter(|market| !mobile_market_ids.contains(&market.market_id))
                 .map(|market| NpcEquityBootstrapFallbackMarketFactV1 {
                     market_id: market.market_id,
                     faction_id: market.faction_id,
@@ -747,6 +788,30 @@ mod tests {
             response["bootstrapMarkets"][0]["selectionHash"],
             selection["selectionHash"]
         );
+    }
+
+    #[test]
+    fn mobile_markets_are_excluded_from_fixed_plan_and_fallback_selection() {
+        let excluded = plan_request().replace(
+            "\"operation\":\"PLAN\",",
+            "\"operation\":\"PLAN\",\"mobileMarketIds\":[\"market-a\"],",
+        );
+        let response = parse(&evaluate_json(&excluded));
+        assert_eq!(response["status"], "PLANNED");
+        assert_eq!(
+            response["plan"]["selections"].as_array().map(Vec::len),
+            Some(0)
+        );
+        assert_eq!(response["projectionBatch"]["inputClassificationCount"], 0);
+
+        let fallback = r#"{"operation":"FALLBACK","catalog":[],"markets":[{"marketId":"market-b","factionId":"persean","sourceEvidenceHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","playerOwned":false,"observedIndustryIds":["logistics"],"declaredIndustryIds":[]},{"marketId":"market-a","factionId":"hegemony","sourceEvidenceHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","playerOwned":false,"observedIndustryIds":["manufacturing"],"declaredIndustryIds":[]}],"listingGameDay":12,"fallbackPriceRaw":10000,"sharesOutstandingUnits":10000000,"lotSizeUnits":100}"#
+            .replace(
+                "\"listingGameDay\":12",
+                "\"mobileMarketIds\":[\"market-a\"],\"listingGameDay\":12",
+            );
+        let response = parse(&evaluate_json(&fallback));
+        assert_eq!(response["status"], "FALLBACK_PLANNED");
+        assert_eq!(response["fallbackSource"]["marketId"], "market-b");
     }
 
     fn plan_request() -> String {

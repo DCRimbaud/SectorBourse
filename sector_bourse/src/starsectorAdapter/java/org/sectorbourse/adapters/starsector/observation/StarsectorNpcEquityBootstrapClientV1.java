@@ -6,8 +6,10 @@
 package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
@@ -69,12 +71,59 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
       Price fallbackPrice,
       CampaignStartConfigurationV1 campaignStartConfiguration) {
+    return plan(
+        classifications,
+        projectionPolicy,
+        companyCatalog,
+        listingGameDay,
+        valuationPolicy,
+        fallbackPrice,
+        campaignStartConfiguration,
+        Collections.<String, Long>emptyMap(),
+        Collections.<String>emptyList());
+  }
+
+  /** 规划全部合资格标的，并把已提交的移动经营收入增量交给 Rust 叠加。 */
+  public PlanResultV1 plan(
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      CompanyCatalogV1 companyCatalog,
+      long listingGameDay,
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
+      Price fallbackPrice,
+      CampaignStartConfigurationV1 campaignStartConfiguration,
+      Map<String, Long> mobileIncomeAdjustments) {
+    return plan(
+        classifications,
+        projectionPolicy,
+        companyCatalog,
+        listingGameDay,
+        valuationPolicy,
+        fallbackPrice,
+        campaignStartConfiguration,
+        mobileIncomeAdjustments,
+        Collections.<String>emptyList());
+  }
+
+  /** 规划全部合资格标的，并把移动市场隔离和已提交移动经营收入增量交给 Rust。 */
+  public PlanResultV1 plan(
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      CompanyCatalogV1 companyCatalog,
+      long listingGameDay,
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
+      Price fallbackPrice,
+      CampaignStartConfigurationV1 campaignStartConfiguration,
+      Map<String, Long> mobileIncomeAdjustments,
+      Collection<String> mobileMarketIds) {
     Objects.requireNonNull(classifications, "classifications");
     Objects.requireNonNull(projectionPolicy, "projectionPolicy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(valuationPolicy, "valuationPolicy");
     Objects.requireNonNull(fallbackPrice, "fallbackPrice");
     Objects.requireNonNull(campaignStartConfiguration, "campaignStartConfiguration");
+    Objects.requireNonNull(mobileIncomeAdjustments, "mobileIncomeAdjustments");
+    Objects.requireNonNull(mobileMarketIds, "mobileMarketIds");
     SxbOp126PlanNpcEquityBootstrapRequestV1T request =
         new SxbOp126PlanNpcEquityBootstrapRequestV1T();
     request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.Plan);
@@ -90,7 +139,13 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     request.setMultiInstrumentEnabled(campaignStartConfiguration.multiInstrumentEnabled());
     request.setMaximumInstrumentCount(campaignStartConfiguration.maximumInstrumentCount());
     request.setLotSizeUnits(campaignStartConfiguration.boardLotSize());
-    return decodePlanResponse(invoke(request), classifications, projectionPolicy);
+    request.setMobileIncomeAdjustments(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeMobileIncomeAdjustments(
+            mobileIncomeAdjustments));
+    request.setMobileMarketIds(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeMobileMarketIds(mobileMarketIds));
+    return decodePlanResponse(
+        invoke(request), classifications, projectionPolicy, !mobileMarketIds.isEmpty());
   }
 
   /** 从公开经济市场原始观察选择确定性非基本面 fallback。 */
@@ -134,6 +189,9 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     request.setFallbackPriceRaw(fallbackPrice.raw());
     request.setSharesOutstandingUnits(sharesOutstandingUnits);
     request.setLotSizeUnits(lotSizeUnits);
+    request.setMobileMarketIds(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeMobileMarketIds(
+            economy.mobileMarketIds()));
     return decodeFallbackResponse(invoke(request));
   }
 
@@ -160,6 +218,14 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       ResponseEnvelopeV1T response,
       EconomySectorClassificationBatchV1 classifications,
       EconomyCompanyProjectionPolicyV1 projectionPolicy) {
+    return decodePlanResponse(response, classifications, projectionPolicy, false);
+  }
+
+  static PlanResultV1 decodePlanResponse(
+      ResponseEnvelopeV1T response,
+      EconomySectorClassificationBatchV1 classifications,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      boolean mobileMarketsExcluded) {
     requireStatus(response, LiveStatus.PLANNED);
     SxbOp126PlanNpcEquityBootstrapResultV1T result =
         GeneratedLiveOperationBindingsV1.requireResultOp126(response);
@@ -177,7 +243,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         decodeValuationPolicy(result.getValuationPolicy()),
         decodeLifecyclePolicy(result.getLifecyclePolicy()),
         StarsectorEconomyCompanyProjectionAdapterV1.decodeBatch(
-            result.getProjectionBatch(), classifications, projectionPolicy));
+            result.getProjectionBatch(), classifications, projectionPolicy, mobileMarketsExcluded));
   }
 
   static FallbackResultV1 decodeFallbackResponse(ResponseEnvelopeV1T response) {

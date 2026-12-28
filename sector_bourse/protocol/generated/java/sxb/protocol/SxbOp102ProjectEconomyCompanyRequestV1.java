@@ -38,13 +38,22 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
   public sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1.Vector catalogVector(sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1.Vector obj) { int o = __offset(10); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public long listingGameDay() { int o = __offset(12); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long lotSizeUnits() { int o = __offset(14); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1 mobileIncomeAdjustments(int j) { return mobileIncomeAdjustments(new sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1(), j); }
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1 mobileIncomeAdjustments(sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1 obj, int j) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int mobileIncomeAdjustmentsLength() { int o = __offset(16); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1.Vector mobileIncomeAdjustmentsVector() { return mobileIncomeAdjustmentsVector(new sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1.Vector()); }
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1.Vector mobileIncomeAdjustmentsVector(sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1.Vector obj) { int o = __offset(16); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String mobileMarketIds(int j) { int o = __offset(18); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int mobileMarketIdsLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector mobileMarketIdsVector() { return mobileMarketIdsVector(new StringVector()); }
+  public StringVector mobileMarketIdsVector(StringVector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1 company() { return company(new sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1()); }
-  public sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1 company(sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1 obj) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1 company(sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1 obj) { int o = __offset(20); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1 projections(int j) { return projections(new sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1(), j); }
-  public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1 projections(sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1 obj, int j) { int o = __offset(18); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
-  public int projectionsLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1 projections(sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1 obj, int j) { int o = __offset(22); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int projectionsLength() { int o = __offset(22); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector projectionsVector() { return projectionsVector(new sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector()); }
-  public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector projectionsVector(sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector projectionsVector(sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.Vector obj) { int o = __offset(22); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp102ProjectEconomyCompanyRequestV1(FlatBufferBuilder builder,
       int tag,
@@ -53,13 +62,17 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
       int catalogOffset,
       long listingGameDay,
       long lotSizeUnits,
+      int mobileIncomeAdjustmentsOffset,
+      int mobileMarketIdsOffset,
       int companyOffset,
       int projectionsOffset) {
-    builder.startTable(8);
+    builder.startTable(10);
     SxbOp102ProjectEconomyCompanyRequestV1.addLotSizeUnits(builder, lotSizeUnits);
     SxbOp102ProjectEconomyCompanyRequestV1.addListingGameDay(builder, listingGameDay);
     SxbOp102ProjectEconomyCompanyRequestV1.addProjections(builder, projectionsOffset);
     SxbOp102ProjectEconomyCompanyRequestV1.addCompany(builder, companyOffset);
+    SxbOp102ProjectEconomyCompanyRequestV1.addMobileMarketIds(builder, mobileMarketIdsOffset);
+    SxbOp102ProjectEconomyCompanyRequestV1.addMobileIncomeAdjustments(builder, mobileIncomeAdjustmentsOffset);
     SxbOp102ProjectEconomyCompanyRequestV1.addCatalog(builder, catalogOffset);
     SxbOp102ProjectEconomyCompanyRequestV1.addClassifications(builder, classificationsOffset);
     SxbOp102ProjectEconomyCompanyRequestV1.addPolicy(builder, policyOffset);
@@ -67,7 +80,7 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
     return SxbOp102ProjectEconomyCompanyRequestV1.endSxbOp102ProjectEconomyCompanyRequestV1(builder);
   }
 
-  public static void startSxbOp102ProjectEconomyCompanyRequestV1(FlatBufferBuilder builder) { builder.startTable(8); }
+  public static void startSxbOp102ProjectEconomyCompanyRequestV1(FlatBufferBuilder builder) { builder.startTable(10); }
   public static void addTag(FlatBufferBuilder builder, int tag) { builder.addByte(0, (byte) tag, (byte) 0); }
   public static void addPolicy(FlatBufferBuilder builder, int policyOffset) { builder.addOffset(1, policyOffset, 0); }
   public static void addClassifications(FlatBufferBuilder builder, int classificationsOffset) { builder.addOffset(2, classificationsOffset, 0); }
@@ -76,8 +89,14 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
   public static void startCatalogVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static void addListingGameDay(FlatBufferBuilder builder, long listingGameDay) { builder.addLong(4, listingGameDay, 0L); }
   public static void addLotSizeUnits(FlatBufferBuilder builder, long lotSizeUnits) { builder.addLong(5, lotSizeUnits, 0L); }
-  public static void addCompany(FlatBufferBuilder builder, int companyOffset) { builder.addOffset(6, companyOffset, 0); }
-  public static void addProjections(FlatBufferBuilder builder, int projectionsOffset) { builder.addOffset(7, projectionsOffset, 0); }
+  public static void addMobileIncomeAdjustments(FlatBufferBuilder builder, int mobileIncomeAdjustmentsOffset) { builder.addOffset(6, mobileIncomeAdjustmentsOffset, 0); }
+  public static int createMobileIncomeAdjustmentsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startMobileIncomeAdjustmentsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addMobileMarketIds(FlatBufferBuilder builder, int mobileMarketIdsOffset) { builder.addOffset(7, mobileMarketIdsOffset, 0); }
+  public static int createMobileMarketIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startMobileMarketIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addCompany(FlatBufferBuilder builder, int companyOffset) { builder.addOffset(8, companyOffset, 0); }
+  public static void addProjections(FlatBufferBuilder builder, int projectionsOffset) { builder.addOffset(9, projectionsOffset, 0); }
   public static int createProjectionsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startProjectionsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp102ProjectEconomyCompanyRequestV1(FlatBufferBuilder builder) {
@@ -110,6 +129,12 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
     _o.setListingGameDay(_oListingGameDay);
     long _oLotSizeUnits = lotSizeUnits();
     _o.setLotSizeUnits(_oLotSizeUnits);
+    sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] _oMobileIncomeAdjustments = new sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[mobileIncomeAdjustmentsLength()];
+    for (int _j = 0; _j < mobileIncomeAdjustmentsLength(); ++_j) {_oMobileIncomeAdjustments[_j] = (mobileIncomeAdjustments(_j) != null ? mobileIncomeAdjustments(_j).unpack() : null);}
+    _o.setMobileIncomeAdjustments(_oMobileIncomeAdjustments);
+    String[] _oMobileMarketIds = new String[mobileMarketIdsLength()];
+    for (int _j = 0; _j < mobileMarketIdsLength(); ++_j) {_oMobileMarketIds[_j] = mobileMarketIds(_j);}
+    _o.setMobileMarketIds(_oMobileMarketIds);
     if (company() != null) _o.setCompany(company().unpack());
     else _o.setCompany(null);
     sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T[] _oProjections = new sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T[projectionsLength()];
@@ -127,12 +152,26 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
       for (sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1T _e : _o.getCatalog()) { __catalog[_j_loop1] = sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1.pack(builder, _e); _j_loop1++;}
       _catalog = createCatalogVector(builder, __catalog);
     }
+    int _mobileIncomeAdjustments = 0;
+    if (_o.getMobileIncomeAdjustments() != null) {
+      int[] __mobileIncomeAdjustments = new int[_o.getMobileIncomeAdjustments().length];
+      int _j_loop2 = 0;
+      for (sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T _e : _o.getMobileIncomeAdjustments()) { __mobileIncomeAdjustments[_j_loop2] = sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1.pack(builder, _e); _j_loop2++;}
+      _mobileIncomeAdjustments = createMobileIncomeAdjustmentsVector(builder, __mobileIncomeAdjustments);
+    }
+    int _mobileMarketIds = 0;
+    if (_o.getMobileMarketIds() != null) {
+      int[] __mobileMarketIds = new int[_o.getMobileMarketIds().length];
+      int _j_loop3 = 0;
+      for (String _e : _o.getMobileMarketIds()) { __mobileMarketIds[_j_loop3] = builder.createString(_e); _j_loop3++;}
+      _mobileMarketIds = createMobileMarketIdsVector(builder, __mobileMarketIds);
+    }
     int _company = _o.getCompany() == null ? 0 : sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1.pack(builder, _o.getCompany());
     int _projections = 0;
     if (_o.getProjections() != null) {
       int[] __projections = new int[_o.getProjections().length];
-      int _j_loop2 = 0;
-      for (sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T _e : _o.getProjections()) { __projections[_j_loop2] = sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.pack(builder, _e); _j_loop2++;}
+      int _j_loop4 = 0;
+      for (sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T _e : _o.getProjections()) { __projections[_j_loop4] = sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1.pack(builder, _e); _j_loop4++;}
       _projections = createProjectionsVector(builder, __projections);
     }
     return createSxbOp102ProjectEconomyCompanyRequestV1(
@@ -143,6 +182,8 @@ public final class SxbOp102ProjectEconomyCompanyRequestV1 extends com.google.fla
       _catalog,
       _o.getListingGameDay(),
       _o.getLotSizeUnits(),
+      _mobileIncomeAdjustments,
+      _mobileMarketIds,
       _company,
       _projections);
   }

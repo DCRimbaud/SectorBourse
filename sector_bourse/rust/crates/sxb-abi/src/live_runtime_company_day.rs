@@ -26,7 +26,7 @@ use sxb_corporate::{
     decode_company_catalog_binary, CompanyDayDomainV1, CompanyDayError, CompanyDayMutationResultV1,
     CompanyDayMutationStatusV1, CompanyDayReasonCodeV1, CompanyLifecycleMutationStatusV1,
     CompanyLifecycleReasonCodeV1, IndustryDisruptionFacilityEvidenceV1,
-    ShutdownBaselineObservationV1,
+    MobileOperatingObservationV1, ShutdownBaselineObservationV1,
 };
 
 #[derive(Deserialize)]
@@ -41,6 +41,47 @@ struct FencedCompanyDayRequest {
     game_day: Option<u64>,
     #[serde(default)]
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
+    #[serde(default)]
+    mobile_operating_observations: Vec<MobileOperatingObservationRequest>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct MobileOperatingObservationRequest {
+    pub(crate) company_id: String,
+    pub(crate) source_market_id: String,
+    pub(crate) normalized_sector: String,
+    pub(crate) source_fingerprint_hash: String,
+    pub(crate) economic_flow_proxy: u64,
+    pub(crate) asset_proxy: u64,
+}
+
+impl MobileOperatingObservationRequest {
+    pub(crate) fn from_domain(value: &MobileOperatingObservationV1) -> Self {
+        Self {
+            company_id: value.company_id().to_owned(),
+            source_market_id: value.source_market_id().to_owned(),
+            normalized_sector: value.normalized_sector().to_owned(),
+            source_fingerprint_hash: value.source_fingerprint_hash().to_owned(),
+            economic_flow_proxy: value.economic_flow_proxy(),
+            asset_proxy: value.asset_proxy(),
+        }
+    }
+
+    pub(crate) fn to_domain(
+        &self,
+        before: &super::Observation,
+    ) -> Result<MobileOperatingObservationV1, LiveFailure> {
+        MobileOperatingObservationV1::new(
+            self.company_id.clone(),
+            self.source_market_id.clone(),
+            self.normalized_sector.clone(),
+            self.source_fingerprint_hash.clone(),
+            self.economic_flow_proxy,
+            self.asset_proxy,
+        )
+        .map_err(|error| company_day_failure(error.into(), before))
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -135,8 +176,19 @@ pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
                 ),
                 None => ShutdownBaselineObservationV1::NotObserved,
             };
+            let mobile_operating_observations = request
+                .mobile_operating_observations
+                .iter()
+                .map(|item| item.to_domain(&before))
+                .collect::<Result<Vec<_>, _>>()?;
             let mutation = domain
-                .observe_day(&batch, &policy, game_day, shutdown_baseline)
+                .observe_day_with_mobile(
+                    &batch,
+                    &policy,
+                    game_day,
+                    shutdown_baseline,
+                    mobile_operating_observations,
+                )
                 .map_err(|error| company_day_failure(error, &before))?;
             let shared = share_company_day_domain(domain)?;
             let result = mutation_result_json(&shared, &mutation, &before)?;
@@ -205,8 +257,19 @@ fn observe_company_day_live_typed(
             ),
             None => ShutdownBaselineObservationV1::NotObserved,
         };
+        let mobile_operating_observations = request
+            .mobile_operating_observations
+            .iter()
+            .map(|item| item.to_domain(&before))
+            .collect::<Result<Vec<_>, _>>()?;
         let mutation = domain
-            .observe_day(&batch, &policy, game_day, shutdown_baseline)
+            .observe_day_with_mobile(
+                &batch,
+                &policy,
+                game_day,
+                shutdown_baseline,
+                mobile_operating_observations,
+            )
             .map_err(|error| company_day_failure(error, &before))?;
         let shared = share_company_day_domain(domain)?;
         let result = mutation_result_model(&shared, &mutation, &before)?;

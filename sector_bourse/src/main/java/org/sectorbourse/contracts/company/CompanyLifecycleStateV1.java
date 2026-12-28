@@ -43,6 +43,8 @@ public final class CompanyLifecycleStateV1 {
   private final RatePpm coverage;
   private final long economicFlowProxy;
   private final long assetProxy;
+  private final long mobileEconomicFlowProxy;
+  private final long mobileAssetProxy;
   private final List<String> coveredMarketIds;
   private final List<CompanyMarketObservationV1> marketObservations;
   private final Set<String> missingMarketIds;
@@ -163,6 +165,8 @@ public final class CompanyLifecycleStateV1 {
         RatePpm.fromAuthoritativePpm(source.getCoveragePpm()),
         source.getEconomicFlowProxy(),
         source.getAssetProxy(),
+        source.getMobileEconomicFlowProxy(),
+        source.getMobileAssetProxy(),
         stringList(source.getCoveredMarketIds(), "coveredMarketIds"),
         observationList(source.getMarketObservations()),
         new LinkedHashSet<String>(stringList(source.getMissingMarketIds(), "missingMarketIds")),
@@ -193,6 +197,8 @@ public final class CompanyLifecycleStateV1 {
       RatePpm coverage,
       long economicFlowProxy,
       long assetProxy,
+      long mobileEconomicFlowProxy,
+      long mobileAssetProxy,
       List<String> coveredMarketIds,
       List<CompanyMarketObservationV1> marketObservations,
       Set<String> missingMarketIds,
@@ -220,6 +226,8 @@ public final class CompanyLifecycleStateV1 {
     this.coverage = coverage;
     this.economicFlowProxy = economicFlowProxy;
     this.assetProxy = assetProxy;
+    this.mobileEconomicFlowProxy = mobileEconomicFlowProxy;
+    this.mobileAssetProxy = mobileAssetProxy;
     this.coveredMarketIds = Collections.unmodifiableList(new ArrayList<String>(coveredMarketIds));
     this.marketObservations =
         Collections.unmodifiableList(new ArrayList<CompanyMarketObservationV1>(marketObservations));
@@ -286,6 +294,71 @@ public final class CompanyLifecycleStateV1 {
         coverage,
         economicFlowProxy,
         assetProxy,
+        0L,
+        0L,
+        coveredMarketIds,
+        marketObservations,
+        missingMarketIds,
+        blockers,
+        policyHash,
+        stateHash);
+  }
+
+  /** 按 Rust 权威 wire 原样重建带移动经营贡献的生命周期状态。 */
+  public static CompanyLifecycleStateV1 fromAuthoritativeFieldsWithMobile(
+      CompanyIdentityV1 identity,
+      MarketExistence marketExistence,
+      ObservationQuality observationQuality,
+      HistoryMaturity historyMaturity,
+      OwnershipReview ownershipReview,
+      InstrumentLifecycle instrumentLifecycle,
+      boolean listed,
+      long lifecycleVersion,
+      int validObservationWindows,
+      int consecutiveCompletePresentScans,
+      int consecutiveCompleteMissingScans,
+      int consecutiveRebirthScans,
+      int consecutiveOwnershipStableScans,
+      int consecutiveBelowDelistScans,
+      long lastValidObservationGameDay,
+      Optional<String> lastSourceObservationHash,
+      String marketFingerprintSetHash,
+      String ownershipEvidenceHash,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      long mobileEconomicFlowProxy,
+      long mobileAssetProxy,
+      List<String> coveredMarketIds,
+      List<CompanyMarketObservationV1> marketObservations,
+      Set<String> missingMarketIds,
+      Set<CompanyLifecycleBlockerV1> blockers,
+      String policyHash,
+      String stateHash) {
+    return new CompanyLifecycleStateV1(
+        identity,
+        marketExistence,
+        observationQuality,
+        historyMaturity,
+        ownershipReview,
+        instrumentLifecycle,
+        listed,
+        lifecycleVersion,
+        validObservationWindows,
+        consecutiveCompletePresentScans,
+        consecutiveCompleteMissingScans,
+        consecutiveRebirthScans,
+        consecutiveOwnershipStableScans,
+        consecutiveBelowDelistScans,
+        lastValidObservationGameDay,
+        lastSourceObservationHash,
+        marketFingerprintSetHash,
+        ownershipEvidenceHash,
+        coverage,
+        economicFlowProxy,
+        assetProxy,
+        mobileEconomicFlowProxy,
+        mobileAssetProxy,
         coveredMarketIds,
         marketObservations,
         missingMarketIds,
@@ -483,6 +556,16 @@ public final class CompanyLifecycleStateV1 {
     return assetProxy;
   }
 
+  /** 返回总额中由平滑移动经营贡献的经济流量。 */
+  public long mobileEconomicFlowProxy() {
+    return mobileEconomicFlowProxy;
+  }
+
+  /** 返回总额中由平滑移动经营贡献的资产代理。 */
+  public long mobileAssetProxy() {
+    return mobileAssetProxy;
+  }
+
   /**
    * 返回不可变的有序已覆盖市场标识。
    *
@@ -557,33 +640,37 @@ public final class CompanyLifecycleStateV1 {
 
   static SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T encodeWire(
       CompanyLifecycleStateV1 value) {
-    return candidate(
-        value.identity(),
-        value.marketExistence(),
-        value.observationQuality(),
-        value.historyMaturity(),
-        value.ownershipReview(),
-        value.instrumentLifecycle(),
-        value.listed(),
-        value.lifecycleVersion(),
-        value.validObservationWindows(),
-        value.consecutiveCompletePresentScans(),
-        value.consecutiveCompleteMissingScans(),
-        value.consecutiveRebirthScans(),
-        value.consecutiveOwnershipStableScans(),
-        value.consecutiveBelowDelistScans(),
-        value.lastValidObservationGameDay(),
-        value.lastSourceObservationHash(),
-        value.marketFingerprintSetHash(),
-        value.ownershipEvidenceHash(),
-        value.coverage(),
-        value.economicFlowProxy(),
-        value.assetProxy(),
-        value.coveredMarketIds(),
-        value.marketObservations(),
-        value.missingMarketIds(),
-        value.blockers(),
-        value.policyHash());
+    SxbCompanyEconomyEquityClosureContractCompanyLifecycleStateV1T target =
+        candidate(
+            value.identity(),
+            value.marketExistence(),
+            value.observationQuality(),
+            value.historyMaturity(),
+            value.ownershipReview(),
+            value.instrumentLifecycle(),
+            value.listed(),
+            value.lifecycleVersion(),
+            value.validObservationWindows(),
+            value.consecutiveCompletePresentScans(),
+            value.consecutiveCompleteMissingScans(),
+            value.consecutiveRebirthScans(),
+            value.consecutiveOwnershipStableScans(),
+            value.consecutiveBelowDelistScans(),
+            value.lastValidObservationGameDay(),
+            value.lastSourceObservationHash(),
+            value.marketFingerprintSetHash(),
+            value.ownershipEvidenceHash(),
+            value.coverage(),
+            value.economicFlowProxy(),
+            value.assetProxy(),
+            value.coveredMarketIds(),
+            value.marketObservations(),
+            value.missingMarketIds(),
+            value.blockers(),
+            value.policyHash());
+    target.setMobileEconomicFlowProxy(value.mobileEconomicFlowProxy());
+    target.setMobileAssetProxy(value.mobileAssetProxy());
+    return target;
   }
 
   static CompanyLifecycleStateV1 fromWire(
@@ -645,6 +732,8 @@ public final class CompanyLifecycleStateV1 {
     target.setCoveragePpm(Objects.requireNonNull(coverage, "coverage").ppm());
     target.setEconomicFlowProxy(economicFlowProxy);
     target.setAssetProxy(assetProxy);
+    target.setMobileEconomicFlowProxy(0L);
+    target.setMobileAssetProxy(0L);
     target.setCoveredMarketIds(
         Objects.requireNonNull(coveredMarketIds, "coveredMarketIds").toArray(new String[0]));
     SxbCompanyEconomyEquityClosureContractCompanyMarketObservationV1T[] encodedObservations =

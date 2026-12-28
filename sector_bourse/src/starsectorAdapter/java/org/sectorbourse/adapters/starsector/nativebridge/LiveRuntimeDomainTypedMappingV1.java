@@ -3258,7 +3258,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
               "company lifecycle blocker"));
     }
     CompanyLifecycleStateV1 state =
-        CompanyLifecycleStateV1.fromAuthoritativeFields(
+        CompanyLifecycleStateV1.fromAuthoritativeFieldsWithMobile(
             identity,
             enumFromSchemaCode(
                 MarketExistence.class,
@@ -3305,6 +3305,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
             RatePpm.ofUnitInterval(requireTypedNonNegative(value.getCoveragePpm(), "coveragePpm")),
             requireTypedNonNegative(value.getEconomicFlowProxy(), "economicFlowProxy"),
             requireTypedNonNegative(value.getAssetProxy(), "assetProxy"),
+            requireTypedNonNegative(value.getMobileEconomicFlowProxy(), "mobileEconomicFlowProxy"),
+            requireTypedNonNegative(value.getMobileAssetProxy(), "mobileAssetProxy"),
             coveredMarketIds,
             observations,
             new TreeSet<String>(missingMarketIds),

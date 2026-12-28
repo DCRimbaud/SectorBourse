@@ -18,6 +18,7 @@ use crate::{
     CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1,
     CompanyLifecycleSnapshotV1, CompanyMarketObservationV1, CompanyObservationBatchV1,
     CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+    MobileOperatingLedgerV1, MobileOperatingObservationV1,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -31,7 +32,10 @@ use sxb_canonical::{
 
 const COMPANY_DAY_SCHEMA_VERSION_V1: u32 = 1;
 const COMPANY_DAY_ENCODING_VERSION_V1: u32 = 1;
+// 二进制公司日快照携带移动经营账本时的封装版本。
+const COMPANY_DAY_BINARY_ENCODING_VERSION_V2: u32 = 2;
 const COMPANY_DAY_STATE_HASH_DOMAIN_V1: &str = "SXB_COMPANY_DAY_SNAPSHOT_V1";
+const MOBILE_OPERATING_STATE_HASH_MARKER_V1: &str = "mobile-operating-ledger-v1";
 /// 证据摘要派生市场实例标识的兼容前缀长度。
 const LEGACY_MARKET_INSTANCE_HASH_PREFIX_LEN_V1: usize = 24;
 
@@ -249,6 +253,7 @@ pub struct CompanyDayObservationV1 {
     policy: CompanyLifecyclePolicyV1,
     game_day: u64,
     shutdown_baseline: ShutdownBaselineObservationV1,
+    mobile_operating_observations: Vec<MobileOperatingObservationV1>,
 }
 
 impl CompanyDayObservationV1 {
@@ -265,6 +270,7 @@ impl CompanyDayObservationV1 {
             policy,
             game_day,
             shutdown_baseline: ShutdownBaselineObservationV1::Complete(shutdown_evidence),
+            mobile_operating_observations: Vec::new(),
         }
     }
 
@@ -280,7 +286,18 @@ impl CompanyDayObservationV1 {
             policy,
             game_day,
             shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
+            mobile_operating_observations: Vec::new(),
         }
+    }
+
+    /// 附加本次固定市场观察之外捕获的活跃移动经营贡献。
+    #[must_use]
+    pub fn with_mobile_operating_observations(
+        mut self,
+        mobile_operating_observations: Vec<MobileOperatingObservationV1>,
+    ) -> Self {
+        self.mobile_operating_observations = mobile_operating_observations;
+        self
     }
 
     /// 返回生命周期观察批次。
@@ -305,6 +322,12 @@ impl CompanyDayObservationV1 {
     #[must_use]
     pub const fn shutdown_baseline(&self) -> &ShutdownBaselineObservationV1 {
         &self.shutdown_baseline
+    }
+
+    /// 返回本次观察到的活跃移动经营来源；缺失的市场由账本按休眠策略处理。
+    #[must_use]
+    pub fn mobile_operating_observations(&self) -> &[MobileOperatingObservationV1] {
+        &self.mobile_operating_observations
     }
 }
 
@@ -410,6 +433,7 @@ impl CompanyDayMutationResultV1 {
 pub struct CompanyDaySnapshotV1 {
     lifecycle: CompanyLifecycleSnapshotV1,
     shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+    mobile_operating: MobileOperatingLedgerV1,
     last_lifecycle_game_day: Option<u64>,
     last_capture_sequence: Option<u64>,
     state_hash: String,
@@ -421,10 +445,24 @@ impl CompanyDaySnapshotV1 {
         lifecycle: CompanyLifecycleSnapshotV1,
         shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
     ) -> Result<Self, CompanyDayError> {
+        Self::new_with_mobile_operating(
+            lifecycle,
+            shutdown_baseline,
+            MobileOperatingLedgerV1::empty(),
+        )
+    }
+
+    /// 从生命周期快照、停产基线与移动经营平滑账本构造组合快照。
+    pub fn new_with_mobile_operating(
+        lifecycle: CompanyLifecycleSnapshotV1,
+        shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+        mobile_operating: MobileOperatingLedgerV1,
+    ) -> Result<Self, CompanyDayError> {
         let (last_lifecycle_game_day, last_capture_sequence) = lifecycle_watermark(&lifecycle);
         let mut snapshot = Self {
             lifecycle,
             shutdown_baseline,
+            mobile_operating,
             last_lifecycle_game_day,
             last_capture_sequence,
             state_hash: String::new(),
@@ -457,6 +495,12 @@ impl CompanyDaySnapshotV1 {
         &self.shutdown_baseline
     }
 
+    /// 返回已提交的移动经营平滑账本。
+    #[must_use]
+    pub const fn mobile_operating(&self) -> &MobileOperatingLedgerV1 {
+        &self.mobile_operating
+    }
+
     /// 返回已提交生命周期观察的最高游戏日；旧空档返回 `None`。
     #[must_use]
     pub const fn last_lifecycle_game_day(&self) -> Option<u64> {
@@ -481,11 +525,21 @@ impl CompanyDaySnapshotV1 {
     }
 
     fn compute_state_hash(&self) -> Result<String, CompanyDayError> {
+        let mobile_hash = if self.mobile_operating.is_empty() {
+            None
+        } else {
+            Some(
+                self.mobile_operating
+                    .state_hash()
+                    .map_err(CompanyDayError::from)?,
+            )
+        };
         compute_company_day_state_hash(
             self.lifecycle.state_hash(),
             self.shutdown_baseline.state_hash(),
             self.last_lifecycle_game_day,
             self.last_capture_sequence,
+            mobile_hash.as_deref(),
         )
     }
 }
@@ -495,6 +549,7 @@ fn compute_company_day_state_hash(
     shutdown_baseline_state_hash: &str,
     last_lifecycle_game_day: Option<u64>,
     last_capture_sequence: Option<u64>,
+    mobile_operating_state_hash: Option<&str>,
 ) -> Result<String, CompanyDayError> {
     let mut writer = CanonicalWriter::new(COMPANY_DAY_STATE_HASH_DOMAIN_V1).map_err(|failure| {
         error(
@@ -508,20 +563,35 @@ fn compute_company_day_state_hash(
     hash_text(&mut writer, shutdown_baseline_state_hash)?;
     hash_optional_u64(&mut writer, last_lifecycle_game_day)?;
     hash_optional_u64(&mut writer, last_capture_sequence)?;
+    if let Some(mobile_hash) = mobile_operating_state_hash {
+        hash_text(&mut writer, MOBILE_OPERATING_STATE_HASH_MARKER_V1)?;
+        hash_text(&mut writer, mobile_hash)?;
+    }
     Ok(writer.finish_hex())
 }
 
 fn committed_snapshot_hashes_for(
     lifecycle: &CompanyLifecycleEngineV1,
     shutdown_baseline: &IndustryDisruptionLedgerSnapshotV1,
+    mobile_operating: &MobileOperatingLedgerV1,
 ) -> Result<(String, String), CompanyDayError> {
     let (lifecycle_state_hash, (last_lifecycle_game_day, last_capture_sequence)) =
         lifecycle.lifecycle_state_hash_and_watermark()?;
+    let mobile_hash = if mobile_operating.is_empty() {
+        None
+    } else {
+        Some(
+            mobile_operating
+                .state_hash()
+                .map_err(CompanyDayError::from)?,
+        )
+    };
     let snapshot_hash = compute_company_day_state_hash(
         &lifecycle_state_hash,
         shutdown_baseline.state_hash(),
         last_lifecycle_game_day,
         last_capture_sequence,
+        mobile_hash.as_deref(),
     )?;
     Ok((snapshot_hash, lifecycle_state_hash))
 }
@@ -532,6 +602,7 @@ pub struct CompanyDayDomainV1 {
     owner_id: u64,
     lifecycle: CompanyLifecycleEngineV1,
     shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+    mobile_operating: MobileOperatingLedgerV1,
     cached_hashes: Option<(String, String)>,
     catalog_closure_validated: bool,
 }
@@ -542,11 +613,14 @@ impl CompanyDayDomainV1 {
         validate_catalog_entries(&catalog)?;
         let lifecycle = CompanyLifecycleEngineV1::new(catalog);
         let shutdown_baseline = IndustryDisruptionLedgerSnapshotV1::empty()?;
-        let cached_hashes = committed_snapshot_hashes_for(&lifecycle, &shutdown_baseline)?;
+        let mobile_operating = MobileOperatingLedgerV1::empty();
+        let cached_hashes =
+            committed_snapshot_hashes_for(&lifecycle, &shutdown_baseline, &mobile_operating)?;
         Ok(Self {
             owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
             lifecycle,
             shutdown_baseline,
+            mobile_operating,
             cached_hashes: Some(cached_hashes),
             catalog_closure_validated: true,
         })
@@ -571,16 +645,18 @@ impl CompanyDayDomainV1 {
             owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
             lifecycle,
             shutdown_baseline: snapshot.shutdown_baseline,
+            mobile_operating: snapshot.mobile_operating,
             cached_hashes,
             catalog_closure_validated: true,
         })
     }
 
-    /// 捕获同时包含生命周期与停产基线的不可变快照。
+    /// 捕获同时包含生命周期、停产基线与移动经营账本的不可变快照。
     pub fn capture_snapshot(&self) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
-        CompanyDaySnapshotV1::new(
+        CompanyDaySnapshotV1::new_with_mobile_operating(
             self.lifecycle.capture_snapshot()?,
             self.shutdown_baseline.clone(),
+            self.mobile_operating.clone(),
         )
     }
 
@@ -680,6 +756,12 @@ impl CompanyDayDomainV1 {
         &self.shutdown_baseline
     }
 
+    /// 返回只读移动经营平滑账本。
+    #[must_use]
+    pub const fn mobile_operating(&self) -> &MobileOperatingLedgerV1 {
+        &self.mobile_operating
+    }
+
     /// 返回当前 committed 组合状态哈希。
     pub fn state_hash(&self) -> Result<String, CompanyDayError> {
         self.committed_snapshot_state_hash()
@@ -695,7 +777,11 @@ impl CompanyDayDomainV1 {
         if let Some(cached) = &self.cached_hashes {
             return Ok(cached.clone());
         }
-        committed_snapshot_hashes_for(&self.lifecycle, &self.shutdown_baseline)
+        committed_snapshot_hashes_for(
+            &self.lifecycle,
+            &self.shutdown_baseline,
+            &self.mobile_operating,
+        )
     }
 
     /// 直接派生当前生命周期引擎的规范快照哈希，不复制历史事件与批次。
@@ -758,8 +844,11 @@ impl CompanyDayDomainV1 {
                 ));
             }
             let baseline = baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
-            let after_snapshot =
-                CompanyDaySnapshotV1::new(base_snapshot.lifecycle().clone(), baseline)?;
+            let after_snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+                base_snapshot.lifecycle().clone(),
+                baseline,
+                base_snapshot.mobile_operating().clone(),
+            )?;
             let applied = disposition == ShutdownBaselineDispositionV1::Applied;
             let status = if applied {
                 CompanyDayMutationStatusV1::Applied
@@ -822,13 +911,35 @@ impl CompanyDayDomainV1 {
         }
 
         let mut candidate_engine = self.lifecycle.clone();
-        let lifecycle = candidate_engine.observe(batch, policy);
+        let eligible_companies = self
+            .lifecycle
+            .state_values()
+            .filter(|state| state.listed())
+            .map(|state| {
+                (
+                    state.identity().company_id().to_owned(),
+                    state.identity().normalized_sector().to_owned(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let candidate_mobile = self
+            .mobile_operating
+            .advance(
+                game_day,
+                &eligible_companies,
+                observation.mobile_operating_observations(),
+            )
+            .map_err(|failure| error(CompanyDayErrorCodeV1::InvalidInput, failure.to_string()))?;
+        let lifecycle = candidate_engine.observe_with_mobile(batch, policy, &candidate_mobile);
         match lifecycle.status() {
             CompanyLifecycleMutationStatusV1::Applied => {
                 let baseline =
                     candidate_baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
-                let after_snapshot =
-                    CompanyDaySnapshotV1::new(candidate_engine.capture_snapshot()?, baseline)?;
+                let after_snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+                    candidate_engine.capture_snapshot()?,
+                    baseline,
+                    candidate_mobile,
+                )?;
                 let result = CompanyDayMutationResultV1::from_lifecycle(
                     CompanyDayMutationStatusV1::Applied,
                     None,
@@ -847,8 +958,11 @@ impl CompanyDayDomainV1 {
             CompanyLifecycleMutationStatusV1::Replayed => {
                 let baseline =
                     candidate_baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
-                let after_snapshot =
-                    CompanyDaySnapshotV1::new(base_snapshot.lifecycle().clone(), baseline)?;
+                let after_snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+                    base_snapshot.lifecycle().clone(),
+                    baseline,
+                    base_snapshot.mobile_operating().clone(),
+                )?;
                 let applied = baseline_disposition == ShutdownBaselineDispositionV1::Applied;
                 let result = CompanyDayMutationResultV1::from_lifecycle(
                     if applied {
@@ -897,6 +1011,7 @@ impl CompanyDayDomainV1 {
             policy: policy.clone(),
             game_day,
             shutdown_baseline,
+            mobile_operating_observations: Vec::new(),
         })
     }
 
@@ -932,6 +1047,7 @@ impl CompanyDayDomainV1 {
         ));
         self.lifecycle = lifecycle;
         self.shutdown_baseline = after.shutdown_baseline;
+        self.mobile_operating = after.mobile_operating;
         self.cached_hashes = cached_hashes;
         candidate.published = true;
         Ok(candidate.result.clone())
@@ -965,6 +1081,7 @@ impl CompanyDayDomainV1 {
         ));
         self.lifecycle = restored;
         self.shutdown_baseline = candidate.base_snapshot.shutdown_baseline.clone();
+        self.mobile_operating = candidate.base_snapshot.mobile_operating.clone();
         self.cached_hashes = cached_hashes;
         candidate.published = false;
         Ok(())
@@ -1101,9 +1218,31 @@ impl CompanyDayDomainV1 {
             ));
         }
 
-        let lifecycle = self.lifecycle.observe(batch, policy);
+        let eligible_companies = self
+            .lifecycle
+            .state_values()
+            .filter(|state| state.listed())
+            .map(|state| {
+                (
+                    state.identity().company_id().to_owned(),
+                    state.identity().normalized_sector().to_owned(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let candidate_mobile = self
+            .mobile_operating
+            .advance(
+                game_day,
+                &eligible_companies,
+                observation.mobile_operating_observations(),
+            )
+            .map_err(|failure| error(CompanyDayErrorCodeV1::InvalidInput, failure.to_string()))?;
+        let lifecycle = self
+            .lifecycle
+            .observe_with_mobile(batch, policy, &candidate_mobile);
         match lifecycle.status() {
             CompanyLifecycleMutationStatusV1::Applied => {
+                self.mobile_operating = candidate_mobile;
                 if baseline_disposition == ShutdownBaselineDispositionV1::Applied {
                     let baseline = candidate_baseline.ok_or_else(|| {
                         corrupted("applied shutdown baseline candidate is missing")
@@ -1171,11 +1310,24 @@ impl CompanyDayDomainV1 {
         game_day: u64,
         shutdown_baseline: ShutdownBaselineObservationV1,
     ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
+        self.observe_day_with_mobile(batch, policy, game_day, shutdown_baseline, Vec::new())
+    }
+
+    /// 在一个原子事务中执行带活跃移动经营观察的公司日事务并立即提交。
+    pub fn observe_day_with_mobile(
+        &mut self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        game_day: u64,
+        shutdown_baseline: ShutdownBaselineObservationV1,
+        mobile_operating_observations: Vec<MobileOperatingObservationV1>,
+    ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
         let observation = CompanyDayObservationV1 {
             batch: batch.clone(),
             policy: policy.clone(),
             game_day,
             shutdown_baseline,
+            mobile_operating_observations,
         };
         self.observe(&observation)
     }
@@ -1194,7 +1346,11 @@ impl CompanyDayDomainV1 {
     }
 
     fn refresh_cached_hashes(&mut self) -> Result<(), CompanyDayError> {
-        let hashes = committed_snapshot_hashes_for(&self.lifecycle, &self.shutdown_baseline)?;
+        let hashes = committed_snapshot_hashes_for(
+            &self.lifecycle,
+            &self.shutdown_baseline,
+            &self.mobile_operating,
+        )?;
         self.cached_hashes = Some(hashes);
         Ok(())
     }
@@ -1273,11 +1429,16 @@ pub fn encode_company_day_snapshot(
             format!("company day baseline embedding failed: {failure}"),
         )
     })?;
+    let mobile_operating = snapshot
+        .mobile_operating()
+        .encode_optional_value()
+        .map_err(CompanyDayError::from)?;
     let document = CompanyDaySnapshotJson {
         schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
         canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
         lifecycle_snapshot: lifecycle,
         shutdown_baseline: Some(baseline_value),
+        mobile_operating,
         last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
         last_capture_sequence: snapshot.last_capture_sequence(),
         state_hash: snapshot.state_hash().to_owned(),
@@ -1315,6 +1476,7 @@ fn decode_company_day_snapshot_with_state_hash_candidates(
                 snapshot.shutdown_baseline().state_hash(),
                 snapshot.last_lifecycle_game_day(),
                 snapshot.last_capture_sequence(),
+                None,
             )?);
         }
         return Ok((
@@ -1342,7 +1504,15 @@ fn decode_company_day_snapshot_with_state_hash_candidates(
         Some(value) if !value.is_null() => decode_industry_disruption_ledger_value(value)?,
         _ => IndustryDisruptionLedgerSnapshotV1::empty()?,
     };
-    let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
+    let mobile_operating = match document.mobile_operating.as_ref() {
+        Some(value) if !value.is_null() => MobileOperatingLedgerV1::decode_value(value)?,
+        _ => MobileOperatingLedgerV1::empty(),
+    };
+    let snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+        lifecycle,
+        shutdown_baseline,
+        mobile_operating,
+    )?;
     if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
         || snapshot.last_capture_sequence() != document.last_capture_sequence
     {
@@ -1359,6 +1529,7 @@ fn decode_company_day_snapshot_with_state_hash_candidates(
             canonical_encoding_version: document.canonical_encoding_version,
             lifecycle_snapshot: document.lifecycle_snapshot,
             shutdown_baseline: document.shutdown_baseline,
+            mobile_operating: document.mobile_operating,
             last_lifecycle_game_day: document.last_lifecycle_game_day,
             last_capture_sequence: document.last_capture_sequence,
             state_hash: document.state_hash,
@@ -1387,12 +1558,23 @@ fn validate_company_day_snapshot_hash_candidates(
     if stored_snapshot_hash == current_snapshot_hash {
         return Ok(vec![current_snapshot_hash.to_owned()]);
     }
+    let mobile_hash = if snapshot.mobile_operating().is_empty() {
+        None
+    } else {
+        Some(
+            snapshot
+                .mobile_operating()
+                .state_hash()
+                .map_err(CompanyDayError::from)?,
+        )
+    };
     for legacy_lifecycle_hash in lifecycle_candidates.iter().skip(1) {
         let legacy_snapshot_hash = compute_company_day_state_hash(
             legacy_lifecycle_hash,
             snapshot.shutdown_baseline().state_hash(),
             snapshot.last_lifecycle_game_day(),
             snapshot.last_capture_sequence(),
+            mobile_hash.as_deref(),
         )?;
         if legacy_snapshot_hash == stored_snapshot_hash {
             return Ok(vec![
@@ -1408,26 +1590,58 @@ fn validate_company_day_snapshot_hash_candidates(
 pub fn encode_company_day_snapshot_binary(
     snapshot: &CompanyDaySnapshotV1,
 ) -> Result<Vec<u8>, CompanyDayError> {
-    let document = CompanyDayBinaryDto {
+    let lifecycle_snapshot = encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())?;
+    let shutdown_baseline = encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())?;
+    let encode_failure = |failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day binary snapshot encoding failed: {failure}"),
+        )
+    };
+    if snapshot.mobile_operating().is_empty() {
+        let document = CompanyDayBinaryDto {
+            schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
+            canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
+            lifecycle_snapshot,
+            shutdown_baseline,
+            last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+            last_capture_sequence: snapshot.last_capture_sequence(),
+            state_hash: snapshot.state_hash().to_owned(),
+        };
+        return encode_binary_snapshot(
+            BinarySnapshotKind::CompanyDay,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(encode_failure);
+    }
+    let mobile_value = snapshot
+        .mobile_operating()
+        .encode_optional_value()
+        .map_err(CompanyDayError::from)?
+        .ok_or_else(|| corrupted("non-empty mobile ledger encoded as empty"))?;
+    let mobile_operating = serde_json::to_vec(&mobile_value).map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day mobile ledger embedding failed: {failure}"),
+        )
+    })?;
+    let document = CompanyDayBinaryDtoV2 {
         schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
-        canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
-        lifecycle_snapshot: encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())?,
-        shutdown_baseline: encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())?,
+        canonical_encoding_version: COMPANY_DAY_BINARY_ENCODING_VERSION_V2,
+        lifecycle_snapshot,
+        shutdown_baseline,
         last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
         last_capture_sequence: snapshot.last_capture_sequence(),
         state_hash: snapshot.state_hash().to_owned(),
+        mobile_operating,
     };
     encode_binary_snapshot(
         BinarySnapshotKind::CompanyDay,
         &document,
         BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
     )
-    .map_err(|failure| {
-        error(
-            CompanyDayErrorCodeV1::CanonicalEncoding,
-            format!("company day binary snapshot encoding failed: {failure}"),
-        )
-    })
+    .map_err(encode_failure)
 }
 
 /// 严格解码版本化二进制公司日组合快照并复核水位与组合哈希。
@@ -1444,36 +1658,88 @@ pub fn decode_company_day_snapshot_binary(
 pub fn decode_company_day_snapshot_binary_with_state_hash_candidates(
     source: &[u8],
 ) -> Result<(CompanyDaySnapshotV1, Vec<String>, Vec<String>, bool), CompanyDayError> {
-    let document: CompanyDayBinaryDto = decode_binary_snapshot(
+    let decoded = match decode_binary_snapshot::<CompanyDayBinaryDto>(
         BinarySnapshotKind::CompanyDay,
         source,
         BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
-    )
-    .map_err(|failure| {
-        error(
-            CompanyDayErrorCodeV1::SnapshotCorrupt,
-            format!("company day binary snapshot decoding failed: {failure}"),
-        )
-    })?;
-    if document.schema_version != COMPANY_DAY_SCHEMA_VERSION_V1
-        || document.canonical_encoding_version != COMPANY_DAY_ENCODING_VERSION_V1
-    {
-        return Err(corrupted("company day binary snapshot version mismatch"));
-    }
+    ) {
+        Ok(document) => {
+            if document.schema_version != COMPANY_DAY_SCHEMA_VERSION_V1
+                || document.canonical_encoding_version != COMPANY_DAY_ENCODING_VERSION_V1
+            {
+                return Err(corrupted("company day binary snapshot version mismatch"));
+            }
+            DecodedCompanyDayBinary {
+                lifecycle_snapshot: document.lifecycle_snapshot,
+                shutdown_baseline: document.shutdown_baseline,
+                mobile_operating: None,
+                last_lifecycle_game_day: document.last_lifecycle_game_day,
+                last_capture_sequence: document.last_capture_sequence,
+                state_hash: document.state_hash,
+            }
+        }
+        Err(_) => {
+            let document = decode_binary_snapshot::<CompanyDayBinaryDtoV2>(
+                BinarySnapshotKind::CompanyDay,
+                source,
+                BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+            )
+            .map_err(|failure| {
+                error(
+                    CompanyDayErrorCodeV1::SnapshotCorrupt,
+                    format!("company day binary snapshot decoding failed: {failure}"),
+                )
+            })?;
+            if document.schema_version != COMPANY_DAY_SCHEMA_VERSION_V1
+                || document.canonical_encoding_version != COMPANY_DAY_BINARY_ENCODING_VERSION_V2
+            {
+                return Err(corrupted("company day binary snapshot version mismatch"));
+            }
+            DecodedCompanyDayBinary {
+                lifecycle_snapshot: document.lifecycle_snapshot,
+                shutdown_baseline: document.shutdown_baseline,
+                mobile_operating: Some(document.mobile_operating),
+                last_lifecycle_game_day: document.last_lifecycle_game_day,
+                last_capture_sequence: document.last_capture_sequence,
+                state_hash: document.state_hash,
+            }
+        }
+    };
     let (lifecycle, lifecycle_candidates, requires_canonical_rewrite) =
         decode_company_lifecycle_snapshot_binary_with_state_hash_candidates(
-            &document.lifecycle_snapshot,
+            &decoded.lifecycle_snapshot,
         )?;
-    let shutdown_baseline = decode_industry_disruption_ledger_binary(&document.shutdown_baseline)?;
-    let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
-    if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
-        || snapshot.last_capture_sequence() != document.last_capture_sequence
+    let shutdown_baseline = decode_industry_disruption_ledger_binary(&decoded.shutdown_baseline)?;
+    let mobile_operating = match decoded.mobile_operating {
+        Some(source) => {
+            let value: Value = serde_json::from_slice(&source).map_err(|failure| {
+                corrupted(format!(
+                    "company day mobile ledger decoding failed: {failure}"
+                ))
+            })?;
+            let ledger = MobileOperatingLedgerV1::decode_value(&value)?;
+            if ledger.is_empty() {
+                return Err(corrupted(
+                    "company day binary v2 mobile ledger must be non-empty",
+                ));
+            }
+            ledger
+        }
+        None => MobileOperatingLedgerV1::empty(),
+    };
+    let snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+        lifecycle,
+        shutdown_baseline,
+        mobile_operating,
+    )?;
+    if snapshot.last_lifecycle_game_day() != decoded.last_lifecycle_game_day
+        || snapshot.last_capture_sequence() != decoded.last_capture_sequence
     {
         return Err(corrupted("company day binary snapshot watermark mismatch"));
     }
     let snapshot_candidates = validate_company_day_snapshot_hash_candidates(
         &snapshot,
-        &document.state_hash,
+        &decoded.state_hash,
         &lifecycle_candidates,
     )?;
     Ok((
@@ -1491,6 +1757,8 @@ struct CompanyDaySnapshotJson {
     canonical_encoding_version: u32,
     lifecycle_snapshot: String,
     shutdown_baseline: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mobile_operating: Option<Value>,
     last_lifecycle_game_day: Option<u64>,
     last_capture_sequence: Option<u64>,
     state_hash: String,
@@ -1503,6 +1771,28 @@ struct CompanyDayBinaryDto {
     canonical_encoding_version: u32,
     lifecycle_snapshot: Vec<u8>,
     shutdown_baseline: Vec<u8>,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompanyDayBinaryDtoV2 {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    lifecycle_snapshot: Vec<u8>,
+    shutdown_baseline: Vec<u8>,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+    state_hash: String,
+    mobile_operating: Vec<u8>,
+}
+
+struct DecodedCompanyDayBinary {
+    lifecycle_snapshot: Vec<u8>,
+    shutdown_baseline: Vec<u8>,
+    mobile_operating: Option<Vec<u8>>,
     last_lifecycle_game_day: Option<u64>,
     last_capture_sequence: Option<u64>,
     state_hash: String,
@@ -1864,7 +2154,8 @@ mod migration_tests {
     use super::*;
     use crate::{
         company_lifecycle_snapshot_document,
-        encode_company_lifecycle_snapshot_with_event_order_and_hash, SnapshotBinaryJson,
+        encode_company_lifecycle_snapshot_with_event_order_and_hash, CompanyMarketOwnership,
+        CompanyMarketVisibility, SnapshotBinaryJson,
     };
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -1889,6 +2180,7 @@ mod migration_tests {
             snapshot.shutdown_baseline().state_hash(),
             snapshot.last_lifecycle_game_day(),
             snapshot.last_capture_sequence(),
+            None,
         )?;
         let document = CompanyDayBinaryDto {
             schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
@@ -1919,6 +2211,7 @@ mod migration_tests {
             snapshot.shutdown_baseline().state_hash(),
             snapshot.last_lifecycle_game_day(),
             snapshot.last_capture_sequence(),
+            None,
         )?;
         let legacy_binary = encode_legacy_company_day(&snapshot)?;
         let (decoded, lifecycle_candidates, day_candidates, requires_canonical_rewrite) =
@@ -1949,6 +2242,7 @@ mod migration_tests {
             canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
             lifecycle_snapshot: legacy_lifecycle_json,
             shutdown_baseline: Some(serde_json::from_str(&baseline_json)?),
+            mobile_operating: None,
             last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
             last_capture_sequence: snapshot.last_capture_sequence(),
             state_hash: legacy_day_hash.clone(),
@@ -1974,6 +2268,190 @@ mod migration_tests {
             BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
         )?;
         assert!(decode_company_day_snapshot_binary_with_state_hash_candidates(&tampered).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_operating_ledger_round_trips_inside_json_and_binary_snapshots() -> TestResult {
+        let base = CompanyDaySnapshotV1::empty()?;
+        let eligible = BTreeMap::from([("company-a".to_owned(), "industry".to_owned())]);
+        let ledger = MobileOperatingLedgerV1::empty().advance(
+            1,
+            &eligible,
+            &[MobileOperatingObservationV1::new(
+                "company-a".to_owned(),
+                "market-mobile".to_owned(),
+                "industry".to_owned(),
+                "a".repeat(64),
+                1_000_000,
+                2_000_000,
+            )?],
+        )?;
+        let snapshot = CompanyDaySnapshotV1::new_with_mobile_operating(
+            base.lifecycle().clone(),
+            base.shutdown_baseline().clone(),
+            ledger.clone(),
+        )?;
+        assert_ne!(base.state_hash(), snapshot.state_hash());
+
+        let json = encode_company_day_snapshot(&snapshot)?;
+        let from_json = decode_company_day_snapshot(&json)?;
+        assert_eq!(snapshot, from_json);
+        assert_eq!(&ledger, from_json.mobile_operating());
+
+        let binary = encode_company_day_snapshot_binary(&snapshot)?;
+        let from_binary = decode_company_day_snapshot_binary(&binary)?;
+        assert_eq!(snapshot, from_binary);
+
+        let restored = CompanyDayDomainV1::restore(from_binary, CompanyCatalogV1::empty())?;
+        assert_eq!(snapshot, restored.capture_snapshot()?);
+        Ok(())
+    }
+
+    #[test]
+    fn stored_mobile_market_freezes_then_retrieves_without_fixed_coverage_or_listing_jitter(
+    ) -> TestResult {
+        let policy = CompanyLifecyclePolicyV1::new(
+            1,
+            1,
+            "mobile-domain-test-v1".to_owned(),
+            2,
+            100,
+            200,
+            crate::RatePpm::from_unit_interval(500_000)?,
+            true,
+            1,
+            crate::RatePpm::from_unit_interval(600_000)?,
+            200,
+            300,
+            2,
+            2,
+            2,
+            1,
+            2,
+            3,
+            crate::RatePpm::from_unit_interval(400_000)?,
+            crate::RatePpm::from_unit_interval(250_000)?,
+            2,
+        )?;
+        let fixed = || {
+            CompanyMarketObservationV1::new(
+                "market-fixed".to_owned(),
+                "instance-market-fixed".to_owned(),
+                "a".repeat(64),
+                Some("hegemony".to_owned()),
+                CompanyMarketOwnership::Npc,
+                CompanyMarketVisibility::Visible,
+                "heavy_industry".to_owned(),
+                true,
+                crate::RatePpm::from_unit_interval(800_000)?,
+                100_000,
+                200_000,
+                true,
+                true,
+                1,
+                false,
+            )
+        };
+        let batch = |day: u64, observations: Vec<CompanyMarketObservationV1>| {
+            CompanyObservationBatchV1::new(
+                format!("scan-{day}"),
+                format!("batch-{day}"),
+                day,
+                day,
+                CompanyScanStatus::Complete,
+                true,
+                true,
+                1,
+                "b".repeat(64),
+                observations,
+                Vec::new(),
+            )
+        };
+        let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+        let first = domain.observe_day(
+            &batch(1, vec![fixed()?])?,
+            &policy,
+            1,
+            ShutdownBaselineObservationV1::NotObserved,
+        )?;
+        assert_eq!(CompanyDayMutationStatusV1::Applied, first.status());
+        let company_id = first
+            .events()
+            .first()
+            .ok_or_else(|| corrupted("first day event missing"))?
+            .after_state()
+            .identity()
+            .company_id()
+            .to_owned();
+        let mobile = || {
+            MobileOperatingObservationV1::new(
+                company_id.clone(),
+                "market-mobile".to_owned(),
+                "heavy_industry".to_owned(),
+                "c".repeat(64),
+                200_000,
+                400_000,
+            )
+        };
+
+        let listed = domain.observe_day_with_mobile(
+            &batch(2, vec![fixed()?])?,
+            &policy,
+            2,
+            ShutdownBaselineObservationV1::NotObserved,
+            vec![mobile()?],
+        )?;
+        let listed_state = listed.events()[0].after_state();
+        assert!(listed_state.listed());
+        assert_eq!(0, listed_state.mobile_economic_flow_proxy());
+
+        let active = domain.observe_day_with_mobile(
+            &batch(3, vec![fixed()?])?,
+            &policy,
+            3,
+            ShutdownBaselineObservationV1::NotObserved,
+            vec![mobile()?],
+        )?;
+        let active_mobile = active.events()[0]
+            .after_state()
+            .mobile_economic_flow_proxy();
+        assert!(active_mobile > 0);
+
+        let stored = domain.observe_day_with_mobile(
+            &batch(4, vec![fixed()?])?,
+            &policy,
+            4,
+            ShutdownBaselineObservationV1::NotObserved,
+            Vec::new(),
+        )?;
+        let stored_state = stored.events()[0].after_state();
+        assert!(stored_state.listed());
+        assert_eq!(active_mobile, stored_state.mobile_economic_flow_proxy());
+        assert_eq!(
+            vec!["market-fixed".to_owned()],
+            stored_state.covered_market_ids()
+        );
+        assert!(stored_state.missing_market_ids().is_empty());
+
+        let snapshot = domain.capture_snapshot()?;
+        let restored = CompanyDayDomainV1::restore(snapshot, CompanyCatalogV1::empty())?;
+        let mut restored = restored;
+        let retrieved = restored.observe_day_with_mobile(
+            &batch(5, vec![fixed()?])?,
+            &policy,
+            5,
+            ShutdownBaselineObservationV1::NotObserved,
+            vec![mobile()?],
+        )?;
+        let retrieved_state = retrieved.events()[0].after_state();
+        assert!(retrieved_state.listed());
+        assert!(retrieved_state.mobile_economic_flow_proxy() > active_mobile);
+        assert_eq!(
+            vec!["market-fixed".to_owned()],
+            retrieved_state.covered_market_ids()
+        );
+        assert!(retrieved_state.missing_market_ids().is_empty());
         Ok(())
     }
 }

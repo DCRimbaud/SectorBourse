@@ -8,9 +8,11 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
@@ -72,6 +74,9 @@ public final class GameEconomySnapshot {
 
   /** 对每个保留工业执行的不可变语义分类。 */
   private final EconomySectorClassificationBatchV1 classification;
+
+  /** 当前可见、由舰队挂载或直接绑定玩家舰队的移动市场标识。 */
+  private final Set<String> mobileMarketIds;
 
   /** 构造兼容快照：不含逐项失败来源和分类，列表按调用方顺序防御性复制。 */
   public GameEconomySnapshot(
@@ -192,6 +197,45 @@ public final class GameEconomySnapshot {
       List<GameMarketObservation> markets,
       EconomySectorClassificationBatchV1 classification,
       Map<String, Integer> factionColorsById) {
+    this(
+        identity,
+        factionCount,
+        visibleMarketCount,
+        hiddenMarketCount,
+        conditionOnlyMarketCount,
+        failedMarketCount,
+        failedIndustryCount,
+        failedCommodityCount,
+        sourceModIds,
+        industryInstanceCount,
+        uniqueIndustryCount,
+        economicCommodityCount,
+        industryIds,
+        markets,
+        classification,
+        factionColorsById,
+        Collections.<String>emptyList());
+  }
+
+  /** 构造带完整诊断、分类、运行时势力颜色与移动市场标识的主快照。 */
+  public GameEconomySnapshot(
+      GameRuntimeIdentity identity,
+      int factionCount,
+      int visibleMarketCount,
+      int hiddenMarketCount,
+      int conditionOnlyMarketCount,
+      int failedMarketCount,
+      int failedIndustryCount,
+      int failedCommodityCount,
+      List<String> sourceModIds,
+      int industryInstanceCount,
+      int uniqueIndustryCount,
+      int economicCommodityCount,
+      List<String> industryIds,
+      List<GameMarketObservation> markets,
+      EconomySectorClassificationBatchV1 classification,
+      Map<String, Integer> factionColorsById,
+      List<String> mobileMarketIds) {
     this.identity = Objects.requireNonNull(identity, "identity");
     this.factionCount = factionCount;
     this.visibleMarketCount = visibleMarketCount;
@@ -229,6 +273,14 @@ public final class GameEconomySnapshot {
     }
     this.factionColorsById = Collections.unmodifiableMap(factionColors);
     this.classification = Objects.requireNonNull(classification, "classification");
+    LinkedHashSet<String> mobileIds = new LinkedHashSet<String>();
+    for (String mobileId : Objects.requireNonNull(mobileMarketIds, "mobileMarketIds")) {
+      String checked = Objects.requireNonNull(mobileId, "mobileMarketId").trim();
+      if (!checked.isEmpty()) {
+        mobileIds.add(checked);
+      }
+    }
+    this.mobileMarketIds = Collections.unmodifiableSet(mobileIds);
   }
 
   public GameEconomySnapshot(
@@ -330,5 +382,10 @@ public final class GameEconomySnapshot {
 
   public EconomySectorClassificationBatchV1 classification() {
     return classification;
+  }
+
+  /** 返回当前可见移动市场的稳定标识集合。 */
+  public Set<String> mobileMarketIds() {
+    return mobileMarketIds;
   }
 }

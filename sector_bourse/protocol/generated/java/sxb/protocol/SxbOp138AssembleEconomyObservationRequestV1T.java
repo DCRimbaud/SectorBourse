@@ -42,6 +42,7 @@ public class SxbOp138AssembleEconomyObservationRequestV1T {
   private sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[] priceUpdates;
   private sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T[] events;
   private sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] projectObservationSourcesMarkets;
+  private String[] mobileMarketIds;
 
   public int getTag() { return tag; }
 
@@ -135,6 +136,10 @@ public class SxbOp138AssembleEconomyObservationRequestV1T {
 
   public void setProjectObservationSourcesMarkets(sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T[] projectObservationSourcesMarkets) { this.projectObservationSourcesMarkets = projectObservationSourcesMarkets; }
 
+  public String[] getMobileMarketIds() { return mobileMarketIds; }
+
+  public void setMobileMarketIds(String[] mobileMarketIds) { this.mobileMarketIds = mobileMarketIds; }
+
 
   public SxbOp138AssembleEconomyObservationRequestV1T() {
     this.tag = 0;
@@ -160,5 +165,6 @@ public class SxbOp138AssembleEconomyObservationRequestV1T {
     this.priceUpdates = null;
     this.events = null;
     this.projectObservationSourcesMarkets = null;
+    this.mobileMarketIds = null;
   }
 }

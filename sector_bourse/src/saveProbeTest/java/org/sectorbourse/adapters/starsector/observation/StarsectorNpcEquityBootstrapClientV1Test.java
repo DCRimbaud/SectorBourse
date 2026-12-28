@@ -10,8 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -97,6 +100,47 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     assertEquals(100L, request.getLotSizeUnits());
     assertEquals(
         projectionPolicy.eligibleRoles().size(), request.getPolicy().getEligibleRoles().length);
+    assertEquals(0, request.getMobileMarketIds().length);
+  }
+
+  @Test
+  void planEncodesMobileMarketIsolationAndCommittedIncome() {
+    AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T> captured =
+        new AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T>();
+    StarsectorNpcEquityBootstrapClientV1 client =
+        new StarsectorNpcEquityBootstrapClientV1(
+            request -> {
+              captured.set(request);
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  LiveStatus.PLANNED,
+                  null,
+                  new SxbOp126PlanNpcEquityBootstrapResultV1T());
+            });
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy = valuationPolicy();
+    Map<String, Long> adjustments = new LinkedHashMap<String, Long>();
+    adjustments.put("company-a", Long.valueOf(350L));
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            client.plan(
+                classificationBatch(),
+                testPolicy(),
+                CompanyCatalogV1.empty(),
+                12L,
+                valuationPolicy,
+                Price.ofRaw(10_000L),
+                campaignConfiguration(valuationPolicy),
+                adjustments,
+                Arrays.asList("mobile-b", "mobile-a")));
+
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request = captured.get();
+    assertEquals(
+        Arrays.asList("mobile-a", "mobile-b"), Arrays.asList(request.getMobileMarketIds()));
+    assertEquals(1, request.getMobileIncomeAdjustments().length);
+    assertEquals("company-a", request.getMobileIncomeAdjustments()[0].getCompanyId());
+    assertEquals(350L, request.getMobileIncomeAdjustments()[0].getExtraIncomeMinorUnits());
   }
 
   @Test
@@ -185,7 +229,9 @@ class StarsectorNpcEquityBootstrapClientV1Test {
             Collections.emptyList(),
             Collections.emptyList(),
             EconomySectorClassificationBatchV1.fromAuthoritativeFields(
-                Collections.emptyList(), HASH_D, HASH_D));
+                Collections.emptyList(), HASH_D, HASH_D),
+            Collections.<String, Integer>emptyMap(),
+            Collections.singletonList("mobile-market"));
 
     assertThrows(
         IllegalStateException.class,
@@ -199,6 +245,9 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     assertEquals(10_000L, captured.get().getFallbackPriceRaw());
     assertEquals(10_000_000L, captured.get().getSharesOutstandingUnits());
     assertEquals(100L, captured.get().getLotSizeUnits());
+    assertEquals(
+        Collections.singletonList("mobile-market"),
+        Arrays.asList(captured.get().getMobileMarketIds()));
   }
 
   @Test

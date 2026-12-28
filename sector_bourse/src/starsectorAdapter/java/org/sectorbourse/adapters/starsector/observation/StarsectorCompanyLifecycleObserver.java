@@ -12,7 +12,6 @@ import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
@@ -60,18 +59,14 @@ public final class StarsectorCompanyLifecycleObserver {
    *
    * <p>分类、分摊、投影、完整市场覆盖与停产证据都由 Rust 同一无状态入口产出。
    *
-   * @param authority 正在推进的 Rust 交易权威
    * @param gameDay 已关闭市场日
+   * @param context 同一次推进已经读取的 Rust committed 公司日上下文
    * @return 生成 typed ABI117 公司日观察 DTO
    */
   public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepareObservation(
-      RustTradingAuthorityV1 authority, long gameDay) {
-    Objects.requireNonNull(authority, "authority");
+      long gameDay, CompanyDailyObservationContextV1 context) {
+    Objects.requireNonNull(context, "context");
     long startedNanos = System.nanoTime();
-    long contextStartedNanos = System.nanoTime();
-    CompanyDailyObservationContextV1 context =
-        authority.companyLifecycleAuthority().readDailyObservationContext();
-    long contextUs = elapsedUs(contextStartedNanos);
     List<CompanyLifecycleStateV1> states = context.states();
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
@@ -90,8 +85,6 @@ public final class StarsectorCompanyLifecycleObserver {
             + gameDay
             + " totalUs="
             + elapsedUs(startedNanos)
-            + " contextUs="
-            + contextUs
             + " captureUs="
             + captureUs
             + " projectUs="

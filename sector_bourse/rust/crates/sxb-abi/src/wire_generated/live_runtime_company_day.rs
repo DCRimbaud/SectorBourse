@@ -47,6 +47,12 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
+        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
+        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
+            let field_mobile_operating_observations_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
+            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        }
         Ok(FencedCompanyDayRequest {
             expected_generation: field_expected_generation,
             expected_sequence: field_expected_sequence,
@@ -55,7 +61,50 @@ mod _wire_generated_bindings {
             policy: field_policy,
             game_day: field_game_day,
             shutdown_evidence: field_shutdown_evidence,
+            mobile_operating_observations: field_mobile_operating_observations,
         })
+    }
+
+    pub(crate) fn decode_sxb_company_day_mobile_operating_observation_request(
+        source: &wire::SxbCompanyDayMobileOperatingObservationRequestV1T,
+    ) -> Result<MobileOperatingObservationRequest, String> {
+        let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
+        let field_company_id = field_company_id_wire.clone();
+        let field_source_market_id_wire = source.source_market_id.as_ref().ok_or_else(|| "missing required field source_market_id".to_owned())?;
+        let field_source_market_id = field_source_market_id_wire.clone();
+        let field_normalized_sector_wire = source.normalized_sector.as_ref().ok_or_else(|| "missing required field normalized_sector".to_owned())?;
+        let field_normalized_sector = field_normalized_sector_wire.clone();
+        let field_source_fingerprint_hash_wire = source.source_fingerprint_hash.as_ref().ok_or_else(|| "missing required field source_fingerprint_hash".to_owned())?;
+        let field_source_fingerprint_hash = field_source_fingerprint_hash_wire.clone();
+        let field_economic_flow_proxy = source.economic_flow_proxy;
+        let field_asset_proxy = source.asset_proxy;
+        Ok(MobileOperatingObservationRequest {
+            company_id: field_company_id,
+            source_market_id: field_source_market_id,
+            normalized_sector: field_normalized_sector,
+            source_fingerprint_hash: field_source_fingerprint_hash,
+            economic_flow_proxy: field_economic_flow_proxy,
+            asset_proxy: field_asset_proxy,
+        })
+    }
+
+    pub(crate) fn encode_sxb_company_day_mobile_operating_observation_request(
+        source: MobileOperatingObservationRequest,
+    ) -> Result<wire::SxbCompanyDayMobileOperatingObservationRequestV1T, String> {
+        let mut output = wire::SxbCompanyDayMobileOperatingObservationRequestV1T::default();
+        let value_company_id = source.company_id.to_owned();
+        output.company_id = Some(value_company_id);
+        let value_source_market_id = source.source_market_id.to_owned();
+        output.source_market_id = Some(value_source_market_id);
+        let value_normalized_sector = source.normalized_sector.to_owned();
+        output.normalized_sector = Some(value_normalized_sector);
+        let value_source_fingerprint_hash = source.source_fingerprint_hash.to_owned();
+        output.source_fingerprint_hash = Some(value_source_fingerprint_hash);
+        let value_economic_flow_proxy = source.economic_flow_proxy;
+        output.economic_flow_proxy = value_economic_flow_proxy;
+        let value_asset_proxy = source.asset_proxy;
+        output.asset_proxy = value_asset_proxy;
+        Ok(output)
     }
 
     pub(crate) fn decode_sxb_company_day_shutdown_facility_request(
@@ -201,6 +250,12 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
+        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
+        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
+            let field_mobile_operating_observations_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
+            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        }
         Ok(FencedCompanyDayRequest {
             expected_generation: field_expected_generation,
             expected_sequence: field_expected_sequence,
@@ -209,6 +264,7 @@ mod _wire_generated_bindings {
             policy: field_policy,
             game_day: field_game_day,
             shutdown_evidence: field_shutdown_evidence,
+            mobile_operating_observations: field_mobile_operating_observations,
         })
     }
 

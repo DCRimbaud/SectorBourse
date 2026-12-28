@@ -25,6 +25,8 @@ public class SxbEconomyCompanyProjectionProjectionRequestV1T {
   private sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] catalog;
   private long listingGameDay;
   private long lotSizeUnits;
+  private sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] mobileIncomeAdjustments;
+  private String[] mobileMarketIds;
   private sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1T company;
   private sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T[] projections;
 
@@ -52,6 +54,14 @@ public class SxbEconomyCompanyProjectionProjectionRequestV1T {
 
   public void setLotSizeUnits(long lotSizeUnits) { this.lotSizeUnits = lotSizeUnits; }
 
+  public sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] getMobileIncomeAdjustments() { return mobileIncomeAdjustments; }
+
+  public void setMobileIncomeAdjustments(sxb.protocol.SxbEconomyCompanyProjectionMobileIncomeAdjustmentRequestV1T[] mobileIncomeAdjustments) { this.mobileIncomeAdjustments = mobileIncomeAdjustments; }
+
+  public String[] getMobileMarketIds() { return mobileMarketIds; }
+
+  public void setMobileMarketIds(String[] mobileMarketIds) { this.mobileMarketIds = mobileMarketIds; }
+
   public sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1T getCompany() { return company; }
 
   public void setCompany(sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1T company) { this.company = company; }
@@ -68,6 +78,8 @@ public class SxbEconomyCompanyProjectionProjectionRequestV1T {
     this.catalog = null;
     this.listingGameDay = 0L;
     this.lotSizeUnits = 0L;
+    this.mobileIncomeAdjustments = null;
+    this.mobileMarketIds = null;
     this.company = null;
     this.projections = null;
   }

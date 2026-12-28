@@ -1342,6 +1342,8 @@ pub(super) struct HostCompanyLifecycleStateView {
     coverage_ppm: i64,
     economic_flow_proxy: u64,
     asset_proxy: u64,
+    mobile_economic_flow_proxy: u64,
+    mobile_asset_proxy: u64,
     covered_market_ids: Vec<String>,
     market_observations: Vec<HostCompanyMarketObservationView>,
     missing_market_ids: Vec<String>,
@@ -1375,6 +1377,8 @@ impl HostCompanyLifecycleStateView {
             coverage_ppm: value.coverage().ppm(),
             economic_flow_proxy: value.economic_flow_proxy(),
             asset_proxy: value.asset_proxy(),
+            mobile_economic_flow_proxy: value.mobile_economic_flow_proxy(),
+            mobile_asset_proxy: value.mobile_asset_proxy(),
             covered_market_ids: value.covered_market_ids().to_vec(),
             market_observations: value
                 .market_observations()

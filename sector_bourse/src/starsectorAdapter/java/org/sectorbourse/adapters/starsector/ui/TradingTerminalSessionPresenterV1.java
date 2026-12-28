@@ -2095,6 +2095,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       companyFinancialProjectionClassificationHash = null;
       companyFinancialProjectionDay = Long.MIN_VALUE;
       companyFinancialProjectionCatalogMode = false;
+      companyFinancialProjectionMobileIncomeAdjustments = Collections.emptyMap();
+      companyFinancialProjectionMobileMarketIds = Collections.emptySet();
       companyFinancialProjectionByInstrument = Collections.emptyMap();
       clearCompanyValuationCache();
       companyDisruptionProjectionByInstrument = Collections.emptyMap();
@@ -2136,9 +2138,15 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         lifecycleState != null
             && CompanyCatalogIdentityModeV1.catalogContinuationEnabled(
                 Collections.singletonList(lifecycleState));
+    Map<String, Long> mobileIncomeAdjustments =
+        StarsectorEconomyCompanyProjectionAdapterV1.committedMobileIncomeAdjustments(
+            companyByInstrumentId.values());
+    Set<String> mobileMarketIds = economy.mobileMarketIds();
     if (!classificationHash.equals(companyFinancialProjectionClassificationHash)
         || companyFinancialProjectionDay != gameDay
-        || companyFinancialProjectionCatalogMode != catalogMode) {
+        || companyFinancialProjectionCatalogMode != catalogMode
+        || !companyFinancialProjectionMobileIncomeAdjustments.equals(mobileIncomeAdjustments)
+        || !companyFinancialProjectionMobileMarketIds.equals(mobileMarketIds)) {
       TreeMap<String, EconomyCompanyProjectionV1> projections =
           new TreeMap<String, EconomyCompanyProjectionV1>();
       TreeMap<String, IndustryDisruptionProjectionV1> disruptions =
@@ -2150,7 +2158,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                 economy.classification(),
                 StarsectorCompanySettings.loadProjectionPolicy(),
                 activeCatalog,
-                gameDay);
+                gameDay,
+                mobileIncomeAdjustments,
+                mobileMarketIds);
         for (EconomyCompanyProjectionV1 projection : batch.companies()) {
           String companyInstrumentId = projection.instrument().instrumentSpec().instrumentId();
           projections.put(companyInstrumentId, projection);
@@ -2167,6 +2177,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       companyFinancialProjectionClassificationHash = classificationHash;
       companyFinancialProjectionDay = gameDay;
       companyFinancialProjectionCatalogMode = catalogMode;
+      companyFinancialProjectionMobileIncomeAdjustments = mobileIncomeAdjustments;
+      companyFinancialProjectionMobileMarketIds = mobileMarketIds;
       companyFinancialProjectionByInstrument = Collections.unmodifiableMap(projections);
       companyDisruptionProjectionByInstrument = Collections.unmodifiableMap(disruptions);
       clearCompanyValuationCache();

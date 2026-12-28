@@ -19,6 +19,7 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
+import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 
 /** Starsector 战役时钟到 Rust committed 市场 owner 的有界追赶桥。 */
@@ -33,7 +34,9 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   private final Supplier<Optional<RustTradingAuthorityV1>> authorityProvider;
   private final int maximumCatchUpTicksPerFrame;
   private final BiFunction<
-          RustTradingAuthorityV1, Long, sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+          Long,
+          CompanyDailyObservationContextV1,
+          sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
       companyDaySource;
   private final Runnable afterAdvance;
   private final BooleanSupplier active;
@@ -48,8 +51,8 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
       BiFunction<
-              RustTradingAuthorityV1,
               Long,
+              CompanyDailyObservationContextV1,
               sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
           companyDaySource) {
     this(authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, () -> {}, () -> true);
@@ -60,8 +63,8 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
       BiFunction<
-              RustTradingAuthorityV1,
               Long,
+              CompanyDailyObservationContextV1,
               sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
           companyDaySource,
       Runnable afterAdvance) {
@@ -74,8 +77,8 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
       BiFunction<
-              RustTradingAuthorityV1,
               Long,
+              CompanyDailyObservationContextV1,
               sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
           companyDaySource,
       Runnable afterAdvance,
@@ -174,16 +177,11 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
     if (before.dayId() < campaignDay) {
       advanced =
           authority.advanceToCampaignDay(
-              campaignDay,
-              maximumCatchUpTicksPerFrame,
-              closedDay -> companyDaySource.apply(authority, Long.valueOf(closedDay)));
+              campaignDay, maximumCatchUpTicksPerFrame, companyDaySource::apply);
     } else {
       advanced =
           authority.advanceMarketClockTo(
-              campaignDay,
-              campaignTick,
-              maximumCatchUpTicksPerFrame,
-              closedDay -> companyDaySource.apply(authority, Long.valueOf(closedDay)));
+              campaignDay, campaignTick, maximumCatchUpTicksPerFrame, companyDaySource::apply);
     }
     CashTradingObservationV1 after = authority.observation();
     catchUpPending =
