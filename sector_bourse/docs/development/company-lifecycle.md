@@ -88,14 +88,22 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 
 上市条件（`listed_after`）：阻断项为空，完整扫描、覆盖、经营流、资产四项均达到策略阈值。
 
+### 动态入市与再上市
+
+- 宿主下一交易日原始观察同时携带现有市场标的和 bootstrap 计划中的上市公司候选；Rust 只接受生命周期为 `listed && Active && Present` 且尚未存在于市场 lane 的候选。未上市候选被过滤，不会生成可交易通道。
+- 新上市公司在下一次开日创建唯一市场 lane，沿用同一市场现有 lane 的交易单位与冲击约束；价格历史、日内历史、熔断状态、借券池和数据集随原子提交同步建立。
+- 停牌、退市审查和已结算状态的现有 lane 在开日被强制转为冻结/停牌，禁止新增风险；`DelistPending` 的市场保留最后参考价用于终止结算。
+- 已结算工具在旧市场重新出现完整、健康且分类覆盖达标的观察后，以 `generation + 1` 开始新一代上市历史；第一次完整观察解除 `Settled` 终态但仍受 `HistoryNotMature` 阻断，第二次完整观察才重新上市。再次上市复用原 `instrumentId`，不会重复创建第二只股票，也不会清除旧结算事件与账务证据。
+
 ## 5. 时间线与示例
 
 以玩家采矿公司为例：
 
 1. 第 N 日第一次完整观察：公司状态建立，`validObservationWindows=1`、`HistoryMaturity=PartialHistory`，被 `HistoryNotMature` 阻断，`listed=false`。
 2. 第 N+1 日第二次完整观察：`validObservationWindows=2`、`HistoryMaturity=Mature`，阻断项清空后自动 `CompanyListed`，`listed=true`。
-3. 产业/市场消失：批次 `deletion_evidence_market_ids` 包含该市场，连续完整缺失到策略阈值后转为 `TombstoneConfirmed` + `DelistPending`，执行退市/终止流程。
-4. 读档或重放：状态、事件、批次 idempotency key 与策略哈希参与校验，不会重复上市/退市事件或重复结算。
+3. 产业/市场消失：批次 `deletion_evidence_market_ids` 包含该市场，连续完整缺失到策略阈值后转为 `TombstoneConfirmed` + `DelistPending`；开日冻结该标的，终止流程结算完成后转为 `Settled`。
+4. 市场重新出现：连续两个完整健康观察后以 `generation + 1` 重新上市，复用原标的 ID 并解除交易冻结。
+5. 读档或重放：状态、事件、批次 idempotency key 与策略哈希参与校验，不会重复上市/退市事件或重复结算。
 
 ## 6. 财务与基本面
 

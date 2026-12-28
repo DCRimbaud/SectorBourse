@@ -2470,7 +2470,7 @@ impl CompanyLifecycleEngineV1 {
         environment_reset: bool,
     ) -> Result<Option<Transition>, CompanyError> {
         if before.instrument_lifecycle() == InstrumentLifecycle::Settled {
-            return Ok(None);
+            return self.reactivate_settled(before, observed, batch, policy);
         }
         let present = ordered_observations(observed);
         let mut merged_by_id = observations_by_id(before.market_observations());
@@ -2755,6 +2755,98 @@ impl CompanyLifecycleEngineV1 {
             has_unclassified,
             environment_reset,
         );
+        Ok(Some(Transition { after, reason_code }))
+    }
+
+    fn reactivate_settled(
+        &self,
+        before: &CompanyLifecycleStateV1,
+        observed: &[CompanyMarketObservationV1],
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<Option<Transition>, CompanyError> {
+        if batch.scan_status() != CompanyScanStatus::Complete {
+            return Ok(None);
+        }
+        let present = ordered_observations(observed);
+        let quality = observation_quality(&present, batch.game_day(), -1, false, policy)?;
+        // 已结算工具只接受新的完整健康观察作为重新上市候选；残缺或降级扫描保持终态，
+        // 防止旧市场消失后短暂脏数据把已结算标的复活并放行新订单。
+        if quality != ObservationQuality::Valid {
+            return Ok(None);
+        }
+        let aggregate = aggregate(&present)?;
+        let generation = before
+            .identity()
+            .generation()
+            .checked_add(1)
+            .ok_or_else(|| CompanyError::new("company generation overflow"))?;
+        let identity = before.identity().with_generation(generation)?;
+        let lifecycle =
+            lifecycle_after(before, MarketExistence::Present, aggregate.coverage, policy)?;
+        let valid_windows = 1;
+        let complete_present_scans = 1;
+        let maturity = history_maturity(valid_windows, policy);
+        let has_unclassified = present.iter().any(|value| !value.sector_classified());
+        let has_non_public = present
+            .iter()
+            .any(|value| value.visibility() != CompanyMarketVisibility::Visible);
+        let blockers = lifecycle_blockers(
+            MarketExistence::Present,
+            quality,
+            maturity,
+            OwnershipReview::None,
+            lifecycle,
+            &aggregate,
+            complete_present_scans,
+            has_unclassified,
+            has_non_public,
+            false,
+            policy,
+        );
+        let blockers: Vec<_> = blockers.into_iter().collect();
+        let listed = listed_after(&blockers, complete_present_scans, &aggregate, policy);
+        let covered_market_ids = present
+            .iter()
+            .map(|value| value.market_id().to_owned())
+            .collect::<Vec<_>>();
+        let after = CompanyLifecycleStateV1::new(
+            identity,
+            MarketExistence::Present,
+            quality,
+            maturity,
+            OwnershipReview::None,
+            lifecycle,
+            listed,
+            before
+                .lifecycle_version()
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+            valid_windows,
+            complete_present_scans,
+            0,
+            0,
+            0,
+            if aggregate.coverage.ppm() < policy.delist_review_coverage_threshold.ppm() {
+                1
+            } else {
+                0
+            },
+            i64::try_from(batch.game_day())
+                .map_err(|_| CompanyError::new("gameDay exceeds i64"))?,
+            Some(batch.source_observation_hash().to_owned()),
+            company_market_fingerprint_set_hash(&present)?,
+            company_ownership_evidence_hash(&present)?,
+            aggregate.coverage,
+            aggregate.economic_flow_proxy,
+            aggregate.asset_proxy,
+            covered_market_ids,
+            present,
+            Vec::new(),
+            blockers,
+            policy.policy_hash().to_owned(),
+        )?;
+        let reason_code = transition_reason(before, &after, false, has_unclassified, false);
         Ok(Some(Transition { after, reason_code }))
     }
 
@@ -4262,6 +4354,84 @@ mod tests {
             MarketExistence::Present
         );
         assert_eq!(reborn.events()[0].after_state().identity().generation(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn settled_company_can_relist_as_a_new_generation_after_two_complete_scans(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        engine.observe(&batch("day-2", 2, vec![observation("market-a")?])?, &policy);
+        engine.observe(&batch("missing-1", 3, Vec::new())?, &policy);
+        let deletion_batch = CompanyObservationBatchV1::new(
+            "scan-delete-1".to_owned(),
+            "delete-1".to_owned(),
+            1,
+            4,
+            CompanyScanStatus::Complete,
+            true,
+            true,
+            1,
+            "b".repeat(64),
+            Vec::new(),
+            vec!["market-a".to_owned()],
+        )?;
+        engine.observe(&deletion_batch, &policy);
+        let tombstone = engine.all().into_iter().next().ok_or("company missing")?;
+        assert_eq!(
+            tombstone.instrument_lifecycle(),
+            InstrumentLifecycle::DelistPending
+        );
+        let company_id = tombstone.identity().company_id().to_owned();
+        let settled = engine.mark_settled(&company_id, 5, &"f".repeat(64), "settle-1", &policy);
+        assert_eq!(settled.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert_eq!(
+            engine
+                .find(&company_id)
+                .ok_or("settled company missing")?
+                .instrument_lifecycle(),
+            InstrumentLifecycle::Settled
+        );
+
+        let revival = engine.observe(
+            &batch("relist-1", 6, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let revival_state = revival.events()[0].after_state();
+        assert_eq!(
+            revival_state.instrument_lifecycle(),
+            InstrumentLifecycle::Active
+        );
+        assert_eq!(revival_state.identity().generation(), 1);
+        assert_eq!(revival_state.market_existence(), MarketExistence::Present);
+        assert!(!revival_state.listed());
+        assert!(revival_state
+            .blockers()
+            .contains(&CompanyLifecycleBlockerV1::HistoryNotMature));
+        assert_eq!(revival_state.valid_observation_windows(), 1);
+        assert_eq!(
+            revival.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::MarketRebirthConfirmed
+        );
+
+        let relisted = engine.observe(
+            &batch("relist-2", 7, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let relisted_state = relisted.events()[0].after_state();
+        assert_eq!(
+            relisted_state.instrument_lifecycle(),
+            InstrumentLifecycle::Active
+        );
+        assert_eq!(relisted_state.identity().generation(), 1);
+        assert!(relisted_state.listed());
+        assert!(relisted_state.blockers().is_empty());
+        assert_eq!(
+            relisted.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::CompanyListed
+        );
         Ok(())
     }
 

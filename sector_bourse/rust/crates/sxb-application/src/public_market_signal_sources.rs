@@ -16,7 +16,7 @@
 //!   负游戏日、非法标的身份、重复信号哈希或规范哈希写入失败均显式返回稳定诊断，不发布半批次。
 //!   缺失市场、缺失分类、缺失商品暴露或无法解析的稳定 ID 只跳过对应候选。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-28
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::economy_sector_classifier::EconomySectorRoleV1;
@@ -47,6 +47,12 @@ const CONDITION_ATTENTION_PPM: i64 = 320_000;
 const CONDITION_LIQUIDITY_PPM: i64 = 160_000;
 const CONDITION_SOURCE_WEIGHT_PPM: i64 = 850_000;
 const CONDITION_SOURCE_PREFIX: &str = "sxb.condition.";
+// 市场稳定键保留前缀；与 Java 观测适配器共享同一转义契约。
+const STABLE_MARKET_PREFIX: &str = "sxbx1-";
+// 跨语言域分离前缀，确保同一原始市场 ID 在 Java 与 Rust 得到相同稳定键。
+const STABLE_MARKET_HASH_DOMAIN: &[u8] = b"SXB_STARSECTOR_MARKET_ID_V1";
+// 与公开事件和商品报价 ABI 对齐的市场稳定键长度边界。
+const STABLE_MARKET_MAX_LENGTH: usize = 128;
 const MARKET_STRESS_PRESSURE_BPS: i64 = -20_000;
 const INDUSTRY_DISRUPTION_PRESSURE_BPS: i64 = -45_000;
 const COMMODITY_PRESSURE_BPS: i64 = 25_000;
@@ -490,17 +496,23 @@ fn adapt_public_market_signal_sources_parts(
         return Err(PublicMarketSignalSourcesErrorV1::InvalidCurrentDay);
     }
 
-    let mut markets_by_id = BTreeMap::new();
+    let mut markets_by_id: BTreeMap<String, &PublicMarketObservationInputV1> = BTreeMap::new();
     for market in markets.iter().flatten() {
-        markets_by_id
-            .entry(market.market_id.as_str())
-            .or_insert(market);
+        let market_id = canonical_market_identity(&market.market_id);
+        if market_id.is_empty() {
+            continue;
+        }
+        markets_by_id.entry(market_id).or_insert(market);
     }
 
     let mut industries_by_key = BTreeMap::new();
     for market in markets.iter().flatten() {
+        let market_id = canonical_market_identity(&market.market_id);
+        if market_id.is_empty() {
+            continue;
+        }
         for industry in market.industries.iter().flatten() {
-            let key = format!("{}\u{0}{}", market.market_id, industry.id);
+            let key = format!("{market_id}\u{0}{}", industry.id);
             industries_by_key.entry(key).or_insert(industry);
         }
     }
@@ -617,6 +629,7 @@ struct SignalDraft {
 #[derive(Clone, Copy)]
 struct MarketIndustryContext<'a> {
     market: &'a PublicMarketObservationInputV1,
+    market_id: &'a str,
     industry: Option<&'a PublicMarketIndustryInputV1>,
 }
 
@@ -629,6 +642,7 @@ struct ResolvedCommodity<'a> {
 
 struct CommodityAccumulator<'a> {
     market: &'a PublicMarketObservationInputV1,
+    market_id: &'a str,
     commodity: &'a PublicMarketCommodityInputV1,
     commodity_id: String,
     direction: i32,
@@ -673,7 +687,7 @@ struct EventMatch<'a> {
 fn add_per_source_signals(
     signals: &mut Vec<SignalDraft>,
     company: &PublicMarketCompanyInputV1,
-    markets: &BTreeMap<&str, &PublicMarketObservationInputV1>,
+    markets: &BTreeMap<String, &PublicMarketObservationInputV1>,
     industries: &BTreeMap<String, &PublicMarketIndustryInputV1>,
     classifications: &BTreeMap<&str, &PublicMarketClassificationInputV1>,
     events: &[&PublicMarketEventInputV1],
@@ -713,7 +727,7 @@ fn add_per_source_signals(
             primary_evidence = candidate.primary_impact;
         }
         if primary_evidence {
-            primary_markets.insert(context.market.market_id.clone());
+            primary_markets.insert(context.market_id.to_owned());
         }
     }
 
@@ -722,12 +736,12 @@ fn add_per_source_signals(
         let Some(context) = market_context(source, markets, industries, classifications) else {
             continue;
         };
-        if primary_markets.contains(&context.market.market_id) {
+        if primary_markets.contains(context.market_id) {
             continue;
         }
         if is_market_stressed(context.market) {
-            add_market_stress_signal(signals, context.market, current_day);
-            primary_markets.insert(context.market.market_id.clone());
+            add_market_stress_signal(signals, context.market_id, context.market, current_day);
+            primary_markets.insert(context.market_id.to_owned());
             continue;
         }
         let Some(industry) = context.industry else {
@@ -747,12 +761,13 @@ fn add_per_source_signals(
                 continue;
             }
             let namespaced_id = namespaced_commodity_id(commodity);
-            let key = format!("{}\u{0}{}", context.market.market_id, namespaced_id);
+            let key = format!("{}\u{0}{}", context.market_id, namespaced_id);
             let accumulator =
                 commodity_signals
                     .entry(key)
                     .or_insert_with(|| CommodityAccumulator {
                         market: context.market,
+                        market_id: context.market_id,
                         commodity,
                         commodity_id: namespaced_id,
                         direction: 0,
@@ -782,14 +797,14 @@ fn add_per_source_signals(
         let source_id = stable_source_id(
             kind.as_str(),
             &evidence,
-            &accumulator.market.market_id,
+            accumulator.market_id,
             Some(&accumulator.commodity_id),
         );
         let signal = create_signal(
             kind,
             source_id,
             current_day,
-            &accumulator.market.market_id,
+            accumulator.market_id,
             &accumulator.market.faction_id,
             Some(&accumulator.commodity_id),
             pressure,
@@ -806,7 +821,7 @@ fn add_per_source_signals(
 fn add_company_income_signal(
     signals: &mut Vec<SignalDraft>,
     company: &PublicMarketCompanyInputV1,
-    markets: &BTreeMap<&str, &PublicMarketObservationInputV1>,
+    markets: &BTreeMap<String, &PublicMarketObservationInputV1>,
     current_day: i64,
 ) {
     if company.income_present_source_count != company.income_source_count
@@ -814,20 +829,15 @@ fn add_company_income_signal(
     {
         return;
     }
-    let Some(first) = first_company_market(company, markets) else {
+    let Some((market_id, first)) = first_company_market(company, markets) else {
         return;
     };
-    let source_id = stable_source_id(
-        "company-income",
-        &company.company_id,
-        &first.market_id,
-        None,
-    );
+    let source_id = stable_source_id("company-income", &company.company_id, market_id, None);
     let signal = create_signal(
         PublicMarketSignalKindV1::MarketStress,
         source_id,
         current_day,
-        &first.market_id,
+        market_id,
         &first.faction_id,
         None,
         MARKET_STRESS_PRESSURE_BPS,
@@ -996,8 +1006,8 @@ fn match_event<'a>(
     company: &PublicMarketCompanyInputV1,
     event: &'a PublicMarketEventInputV1,
 ) -> Option<EventMatch<'a>> {
-    let event_market = normalize_stable_id(&event.market_id);
-    if !event_market.is_empty() && event_market != context.market.market_id {
+    let event_market = canonical_market_identity(&event.market_id);
+    if !event_market.is_empty() && event_market != context.market_id {
         return None;
     }
     let event_faction = normalize_stable_id(&event.faction_id);
@@ -1114,7 +1124,7 @@ fn add_event_signal(
     let source_id = stable_source_id(
         "event",
         &matched.event.event_id,
-        &context.market.market_id,
+        context.market_id,
         matched.commodity_id.as_deref(),
     );
     let source_weight = if matched.price_update.is_some() {
@@ -1126,7 +1136,7 @@ fn add_event_signal(
         kind,
         source_id,
         current_day,
-        &context.market.market_id,
+        context.market_id,
         &context.market.faction_id,
         matched.commodity_id.as_deref(),
         pressure,
@@ -1167,7 +1177,7 @@ fn add_condition_signal(
         i64::from(matched.direction).saturating_mul(COMMODITY_PRESSURE_BPS)
     };
     let source_id = condition_signal_source_id(
-        &context.market.market_id,
+        context.market_id,
         &matched.condition.instance_id,
         matched.commodity_id.as_deref(),
     );
@@ -1180,7 +1190,7 @@ fn add_condition_signal(
         matched.kind,
         source_id,
         current_day,
-        &context.market.market_id,
+        context.market_id,
         &context.market.faction_id,
         matched.commodity_id.as_deref(),
         pressure,
@@ -1201,12 +1211,12 @@ fn add_industry_signal(
     let Some(industry) = context.industry else {
         return;
     };
-    let source_id = stable_source_id("industry", &industry.id, &context.market.market_id, None);
+    let source_id = stable_source_id("industry", &industry.id, context.market_id, None);
     let signal = create_signal(
         PublicMarketSignalKindV1::IndustryDisruption,
         source_id,
         current_day,
-        &context.market.market_id,
+        context.market_id,
         &context.market.faction_id,
         None,
         INDUSTRY_DISRUPTION_PRESSURE_BPS,
@@ -1221,15 +1231,16 @@ fn add_industry_signal(
 
 fn add_market_stress_signal(
     signals: &mut Vec<SignalDraft>,
+    market_id: &str,
     market: &PublicMarketObservationInputV1,
     current_day: i64,
 ) {
-    let source_id = stable_source_id("market-stress", &market.market_id, &market.market_id, None);
+    let source_id = stable_source_id("market-stress", market_id, market_id, None);
     let signal = create_signal(
         PublicMarketSignalKindV1::MarketStress,
         source_id,
         current_day,
-        &market.market_id,
+        market_id,
         &market.faction_id,
         None,
         MARKET_STRESS_PRESSURE_BPS,
@@ -1257,7 +1268,7 @@ fn create_signal(
     source_weight_ppm: i64,
     expires_after_days: i32,
 ) -> Option<SignalDraft> {
-    let checked_market = normalize_stable_id(market_id);
+    let checked_market = canonical_market_identity(market_id);
     let checked_faction = normalize_stable_id(faction_id);
     if checked_market.is_empty() || checked_faction.is_empty() {
         return None;
@@ -1339,34 +1350,40 @@ fn is_market_stressed(market: &PublicMarketObservationInputV1) -> bool {
 
 fn market_context<'a>(
     source: &PublicMarketCompanySourceInputV1,
-    markets: &BTreeMap<&str, &'a PublicMarketObservationInputV1>,
+    markets: &'a BTreeMap<String, &'a PublicMarketObservationInputV1>,
     industries: &BTreeMap<String, &'a PublicMarketIndustryInputV1>,
-    classifications: &BTreeMap<&str, &PublicMarketClassificationInputV1>,
+    classifications: &BTreeMap<&str, &'a PublicMarketClassificationInputV1>,
 ) -> Option<MarketIndustryContext<'a>> {
-    let market = *markets.get(source.market_id.as_str())?;
+    let source_market_id = canonical_market_identity(&source.market_id);
+    let (market_id, market) = markets.get_key_value(source_market_id.as_str())?;
+    let market = *market;
     let Some(classification) = classifications.get(source.classification_hash.as_str()) else {
         return Some(MarketIndustryContext {
             market,
+            market_id: market_id.as_str(),
             industry: None,
         });
     };
+    let classification_market_id = canonical_market_identity(&classification.market_id);
     let key = format!(
-        "{}\u{0}{}",
-        classification.market_id, classification.industry_id
+        "{classification_market_id}\u{0}{}",
+        classification.industry_id
     );
     Some(MarketIndustryContext {
         market,
+        market_id: market_id.as_str(),
         industry: industries.get(&key).copied(),
     })
 }
 
 fn first_company_market<'a>(
     company: &PublicMarketCompanyInputV1,
-    markets: &BTreeMap<&str, &'a PublicMarketObservationInputV1>,
-) -> Option<&'a PublicMarketObservationInputV1> {
+    markets: &'a BTreeMap<String, &'a PublicMarketObservationInputV1>,
+) -> Option<(&'a str, &'a PublicMarketObservationInputV1)> {
     for source in &company.sources {
-        if let Some(market) = markets.get(source.market_id.as_str()) {
-            return Some(*market);
+        let source_market_id = canonical_market_identity(&source.market_id);
+        if let Some((market_id, market)) = markets.get_key_value(source_market_id.as_str()) {
+            return Some((market_id.as_str(), *market));
         }
     }
     None
@@ -1721,6 +1738,48 @@ fn normalize_stable_id(value: &str) -> String {
     normalized
 }
 
+fn canonical_market_identity(value: &str) -> String {
+    let trimmed = java_trim(value);
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let normalized = trimmed.to_ascii_lowercase();
+    // Java 输出经信号链路再次规范化时保持幂等；大写稳定键仅统一为小写。
+    if is_encoded_market_identity(&normalized) {
+        return normalized;
+    }
+    if !normalized.starts_with(STABLE_MARKET_PREFIX) && is_stable_market_identifier(&normalized) {
+        return normalized;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(STABLE_MARKET_HASH_DOMAIN);
+    hasher.update([0_u8]);
+    hasher.update(trimmed.as_bytes());
+    format!("{STABLE_MARKET_PREFIX}{}", lower_hex(&hasher.finalize()))
+}
+
+fn is_encoded_market_identity(value: &str) -> bool {
+    value.len() == STABLE_MARKET_PREFIX.len() + 64
+        && value.starts_with(STABLE_MARKET_PREFIX)
+        && value.as_bytes()[STABLE_MARKET_PREFIX.len()..]
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
+}
+
+fn is_stable_market_identifier(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() || bytes.len() > STABLE_MARKET_MAX_LENGTH {
+        return false;
+    }
+    let first = bytes[0];
+    first.is_ascii_lowercase()
+        && bytes[1..].iter().all(|byte| {
+            byte.is_ascii_lowercase()
+                || byte.is_ascii_digit()
+                || matches!(*byte, b'_' | b'.' | b':' | b'-')
+        })
+}
+
 fn java_trim(value: &str) -> &str {
     let mut start = 0;
     for (index, character) in value.char_indices() {
@@ -1766,12 +1825,13 @@ fn stable_source_id(
     market_id: &str,
     commodity_id: Option<&str>,
 ) -> String {
+    let canonical_market_id = canonical_market_identity(market_id);
     let mut digest = Sha256::new();
     for value in [
         "SXB_PUBLIC_SIGNAL_SOURCE_V1",
         domain,
         evidence_hash,
-        market_id,
+        canonical_market_id.as_str(),
         commodity_id.unwrap_or(""),
     ] {
         let bytes = value.as_bytes();
@@ -2652,7 +2712,7 @@ mod tests {
     }
 
     #[test]
-    fn attention_condition_missing_classification_and_invalid_ids_follow_skip_rules() {
+    fn attention_condition_missing_classification_and_blank_ids_follow_skip_rules() {
         let mut attention_market = market("market-a", vec![commodity("ore", "vanilla", 0, 0)]);
         attention_market.conditions = vec![condition("event_smuggling", "smuggle-a", &["ore"])];
         let attention = only_batch(&fixture(vec![attention_market], false));
@@ -2686,20 +2746,20 @@ mod tests {
             stable_source_id("market-stress", "market-a", "market-a", None)
         );
 
-        let mut invalid_market = fixture(
+        let mut blank_market = fixture(
             vec![market("market-a", vec![commodity("ore", "mod-a", 2, 0)])],
             false,
         );
-        assert!(invalid_market.markets[0].is_some());
-        if let Some(market) = invalid_market.markets[0].as_mut() {
-            market.market_id = "invalid market".to_owned();
+        assert!(blank_market.markets[0].is_some());
+        if let Some(market) = blank_market.markets[0].as_mut() {
+            market.market_id = "   ".to_owned();
         }
-        assert!(invalid_market.classifications[0].is_some());
-        if let Some(classification) = invalid_market.classifications[0].as_mut() {
-            classification.market_id = "invalid market".to_owned();
+        assert!(blank_market.classifications[0].is_some());
+        if let Some(classification) = blank_market.classifications[0].as_mut() {
+            classification.market_id = "   ".to_owned();
         }
-        invalid_market.companies[0].sources[0].market_id = "invalid market".to_owned();
-        assert!(adapt_for_test(&invalid_market).is_empty());
+        blank_market.companies[0].sources[0].market_id = "   ".to_owned();
+        assert!(adapt_for_test(&blank_market).is_empty());
     }
 
     #[test]
@@ -2728,6 +2788,95 @@ mod tests {
             PublicMarketSignalKindV1::CampaignEvent
         );
         assert_eq!(batch.signals[0].pressure_delta_bps, -35_000);
+    }
+
+    #[test]
+    fn event_matching_uses_shared_stable_market_identity() {
+        const RAW_MARKET: &str = "market_星系 2182_moon_system_2182_system_2182:planet_0_0";
+        const CANONICAL_MARKET: &str =
+            "sxbx1-5ac77bb3b3a8d77e1eb23d1e9486c977f300defc9fe55e5d0b611630ef5792e4";
+
+        assert_eq!(canonical_market_identity(RAW_MARKET), CANONICAL_MARKET);
+        assert_eq!(
+            canonical_market_identity(CANONICAL_MARKET),
+            CANONICAL_MARKET
+        );
+        assert_eq!(
+            canonical_market_identity(&CANONICAL_MARKET.to_ascii_uppercase()),
+            CANONICAL_MARKET
+        );
+        let mut request = fixture(
+            vec![market(RAW_MARKET, vec![commodity("ore", "mod-a", 0, 0)])],
+            false,
+        );
+        request.events = vec![event(
+            "catastrophic_failure",
+            "event-mod-market",
+            CANONICAL_MARKET,
+            "ore",
+        )];
+        let batch = only_batch(&request);
+        assert_eq!(batch.signals.len(), 1);
+        assert_eq!(
+            batch.signals[0].kind,
+            PublicMarketSignalKindV1::CampaignEvent
+        );
+        assert_eq!(batch.signals[0].market_id, CANONICAL_MARKET);
+        assert_eq!(
+            batch.signals[0].related_commodity_id.as_deref(),
+            Some("mod-a:ore")
+        );
+    }
+
+    #[test]
+    fn raw_mod_market_ids_are_canonicalized_across_non_event_signal_paths() {
+        const RAW_MARKET: &str = "market_星系 2182_moon_system_2182_system_2182:planet_0_0";
+        const CANONICAL_MARKET: &str =
+            "sxbx1-5ac77bb3b3a8d77e1eb23d1e9486c977f300defc9fe55e5d0b611630ef5792e4";
+
+        let disrupted = only_batch(&fixture(
+            vec![market(RAW_MARKET, vec![commodity("ore", "mod-a", 1, 0)])],
+            true,
+        ));
+        assert!(disrupted.signals.iter().any(|signal| {
+            signal.kind == PublicMarketSignalKindV1::IndustryDisruption
+                && signal.market_id == CANONICAL_MARKET
+        }));
+        assert!(disrupted
+            .signals
+            .iter()
+            .all(|signal| signal.market_id == CANONICAL_MARKET));
+
+        let mut stressed_request = fixture(
+            vec![market(RAW_MARKET, vec![commodity("ore", "mod-a", 0, 0)])],
+            false,
+        );
+        stressed_request.markets[0]
+            .as_mut()
+            .expect("market")
+            .stability_milli = Some(1_000);
+        let stressed = only_batch(&stressed_request);
+        assert!(stressed.signals.iter().any(|signal| {
+            signal.kind == PublicMarketSignalKindV1::MarketStress
+                && signal.market_id == CANONICAL_MARKET
+        }));
+        assert!(stressed
+            .signals
+            .iter()
+            .all(|signal| signal.market_id == CANONICAL_MARKET));
+
+        let commodity_batch = only_batch(&fixture(
+            vec![market(RAW_MARKET, vec![commodity("ore", "mod-a", 1, 0)])],
+            false,
+        ));
+        assert!(commodity_batch.signals.iter().any(|signal| {
+            signal.kind == PublicMarketSignalKindV1::CommodityDeficit
+                && signal.market_id == CANONICAL_MARKET
+        }));
+        assert!(commodity_batch
+            .signals
+            .iter()
+            .all(|signal| signal.market_id == CANONICAL_MARKET));
     }
 
     #[test]

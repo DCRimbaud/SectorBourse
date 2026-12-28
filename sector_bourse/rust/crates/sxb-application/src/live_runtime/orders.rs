@@ -894,6 +894,52 @@ impl LiveCashStockRuntimeV1 {
     ) -> Result<(), LiveRuntimeError> {
         let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
+        // 新上市公司在下一交易日才出现市场 lane；熔断器和借券池必须与报价集合同步补齐，
+        // 否则后续订单预览会因缺少风险所有者而拒绝。已有状态保持原样，不重置历史。
+        let quotes: BTreeMap<String, sxb_market::LiquiditySnapshot> = market
+            .clock()
+            .lanes()
+            .markets()
+            .iter()
+            .map(|(instrument_id, state)| (instrument_id.clone(), state.snapshot().clone()))
+            .collect();
+        let existing_states = std::mem::take(&mut self.circuit_breaker_states);
+        self.circuit_breaker_states = restore_circuit_breaker_states(
+            &quotes,
+            existing_states,
+            market.ledger_tick(),
+            market.day_id(),
+        )?;
+        let borrow_policy = StockBorrowPoolPolicyV1::current_default().map_err(|error| {
+            child(
+                LiveRuntimeErrorCode::InvalidConfig,
+                format!("stock borrow policy is invalid: {error}"),
+            )
+        })?;
+        for (instrument_id, quote) in &quotes {
+            if !is_equity_instrument(instrument_id)
+                || self
+                    .stock_borrow_pools
+                    .values()
+                    .any(|pool| pool.instrument_id() == instrument_id)
+            {
+                continue;
+            }
+            let pool_id = stock_borrow_pool_id(instrument_id);
+            let pool = borrow_policy
+                .pool_for(
+                    pool_id.clone(),
+                    instrument_id.clone(),
+                    quote.base_volume_at_open(),
+                )
+                .map_err(|error| {
+                    child(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        format!("new instrument stock borrow pool is invalid: {error}"),
+                    )
+                })?;
+            self.stock_borrow_pools.insert(pool_id, pool);
+        }
         for (instrument_id, lane) in market.clock().lanes().markets() {
             let quote = lane.snapshot();
             let state = self

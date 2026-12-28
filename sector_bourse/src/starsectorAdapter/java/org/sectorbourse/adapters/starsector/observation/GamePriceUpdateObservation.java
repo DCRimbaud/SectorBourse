@@ -40,7 +40,7 @@ public final class GamePriceUpdateObservation {
       OptionalLong demandRaw,
       OptionalLong availableRaw,
       long timestamp) {
-    this.marketId = requireStableId(marketId, "marketId");
+    this.marketId = requireMarketId(marketId);
     this.commodityId = requireStableId(commodityId, "commodityId");
     this.state = Objects.requireNonNull(state, "state");
     this.supplyPriceRaw = requireNonNegative(supplyPriceRaw, "supplyPriceRaw");
@@ -148,6 +148,15 @@ public final class GamePriceUpdateObservation {
     String normalized = value.trim().toLowerCase(Locale.ROOT);
     if (normalized.isEmpty() || normalized.length() > 128 || !isStableId(normalized)) {
       throw new IllegalArgumentException(field + " must be a stable lower-case identifier");
+    }
+    return normalized;
+  }
+
+  private static String requireMarketId(String value) {
+    Objects.requireNonNull(value, "marketId");
+    String normalized = StarsectorStableIdentityV1.marketId(value);
+    if (normalized == null) {
+      throw new IllegalArgumentException("marketId must be a stable lower-case identifier");
     }
     return normalized;
   }

@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class StarsectorStableIdentityV1Test {
@@ -53,6 +55,51 @@ class StarsectorStableIdentityV1Test {
     assertNull(StarsectorStableIdentityV1.sourceModId(""));
     assertNull(StarsectorStableIdentityV1.commodityId(null));
     assertNull(StarsectorStableIdentityV1.canonicalOrNull("valid", 0));
+  }
+
+  @Test
+  void canonicalizesEventMarketIdsWithoutMutatingEconomyObservationIdentity() {
+    String raw = "market_星系 2182_moon_system_2182_system_2182:planet_0_0";
+    String expected = "sxbx1-5ac77bb3b3a8d77e1eb23d1e9486c977f300defc9fe55e5d0b611630ef5792e4";
+
+    assertEquals(expected, StarsectorStableIdentityV1.marketId(raw));
+    assertEquals(
+        "market_system_29eb:planet_4",
+        StarsectorStableIdentityV1.marketId("Market_System_29eb:Planet_4"));
+    assertEquals(expected, StarsectorStableIdentityV1.marketId(expected));
+    assertEquals(
+        expected, StarsectorStableIdentityV1.marketId(expected.toUpperCase(java.util.Locale.ROOT)));
+    assertNotEquals(expected, StarsectorStableIdentityV1.marketId("sxbx1-not-encoded"));
+    assertNull(StarsectorStableIdentityV1.marketId("   "));
+    assertTrue(expected.matches("[a-z][a-z0-9_.:-]*"));
+
+    GameMarketObservation market =
+        new GameMarketObservation(
+            raw, "测试市场", "independent", "Independent", 5, Collections.singletonList("Mining"), 2);
+    GamePriceUpdateObservation update =
+        new GamePriceUpdateObservation(
+            raw,
+            "ore",
+            GamePriceUpdateObservation.StateV1.NORMAL,
+            OptionalLong.empty(),
+            OptionalLong.empty(),
+            OptionalLong.empty(),
+            OptionalLong.empty(),
+            1L);
+    GamePublicEventObservation event =
+        new GamePublicEventObservation(
+            "listener.player_market_opened",
+            "event-1",
+            "diagnostic",
+            raw,
+            "independent",
+            Collections.<String>emptyList(),
+            Collections.singletonList(update));
+
+    assertEquals(raw, market.marketId());
+    assertEquals(expected, update.marketId());
+    assertEquals(expected, event.marketId());
+    assertEquals(expected, event.priceUpdates().get(0).marketId());
   }
 
   private static boolean isVisibleAsciiWithoutWhitespace(String value) {

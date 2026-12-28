@@ -78,7 +78,7 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
       if (StarsectorProductCatalogObservationAdapterV1.isStoryOrTemporaryMarket(market)) {
         continue;
       }
-      String marketId = visible(market.getId(), 160);
+      String marketId = StarsectorStableIdentityV1.marketId(market.getId());
       if (marketId == null) {
         throw new IllegalStateException("A visible economy market has no stable identity");
       }
@@ -164,23 +164,6 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
       return 0L;
     }
     return scaled.longValueExact();
-  }
-
-  private static String visible(String value, int maximumLength) {
-    if (value == null) {
-      return null;
-    }
-    String trimmed = value.trim();
-    if (trimmed.isEmpty() || trimmed.length() > maximumLength) {
-      return null;
-    }
-    for (int index = 0; index < trimmed.length(); index++) {
-      char character = trimmed.charAt(index);
-      if (character < 0x21 || character > 0x7e) {
-        return null;
-      }
-    }
-    return trimmed;
   }
 
   private static final class QuoteRow {

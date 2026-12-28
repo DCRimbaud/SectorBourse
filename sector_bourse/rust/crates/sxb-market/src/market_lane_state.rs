@@ -797,15 +797,13 @@ pub fn apply_next_day_open_v1(
     bundle: &MarketDayOpenBundleV1,
 ) -> Result<BTreeMap<String, FillStagedCommitMarketStateV1>, MarketLaneErrorV1> {
     let clock = validate_lane_map(current, false)?;
-    if current.len() != bundle.instrument_ids.len()
-        || !current
-            .keys()
-            .zip(bundle.instrument_ids.iter())
-            .all(|(current_id, bundle_id)| current_id == bundle_id)
+    if current
+        .keys()
+        .any(|current_id| !bundle.markets.contains_key(current_id))
     {
         return Err(failure(
             MarketLaneErrorCodeV1::LaneSetMismatch,
-            "day-open bundle lane set differs from current lanes",
+            "day-open bundle is missing a current lane",
         ));
     }
 
@@ -858,6 +856,22 @@ pub fn apply_next_day_open_v1(
                 "day-open bundle lane identity differs from the current lane",
             ));
         }
+        opened.insert(instrument_id.clone(), next.clone());
+    }
+    for (instrument_id, next) in &bundle.markets {
+        if current.contains_key(instrument_id) {
+            continue;
+        }
+        if next.snapshot().generation_id() != clock.generation_id
+            || next.day_state().ticks_per_day() != clock.ticks_per_day
+            || next.snapshot().day_id() != expected_day
+        {
+            return Err(failure(
+                MarketLaneErrorCodeV1::InvalidDayOpenBundle,
+                "newly opened lane does not match the current generation, tick count, or day",
+            ));
+        }
+        validate_market_lane_state_v1(next)?;
         opened.insert(instrument_id.clone(), next.clone());
     }
     let _ = validate_lane_map(&opened, false)?;

@@ -9,18 +9,20 @@ use crate::{
     LiveRuntimeErrorCode,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use sxb_canonical::{
     encode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
 };
 use sxb_corporate::{
     CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyLifecyclePolicyV1,
-    CompanyObservationBatchV1, DividendRuntimeOwnerV1, ShutdownBaselineObservationV1,
+    CompanyObservationBatchV1, DividendRuntimeOwnerV1, InstrumentLifecycle, MarketExistence,
+    ShutdownBaselineObservationV1,
 };
 use sxb_funds::FundRuntimeOwnerV1;
 use sxb_market::{
     MarketClockAdvanceStatusV1, MarketClockTargetV1, MarketDayOpenFactsV1,
-    MarketDayOpenObservationV1, MarketSessionClockV1,
+    MarketDayOpenFrozenLaneV1, MarketDayOpenLaneObservationV1, MarketDayOpenObservationV1,
+    MarketDayOpenObservedLaneV1, MarketSessionClockV1,
 };
 
 fn failure(code: LiveRuntimeErrorCode, diagnostic: impl Into<String>) -> LiveRuntimeError {
@@ -391,10 +393,17 @@ fn advance_live_market_session_from_source(
                             format!("raw day-open observation for day {next_day} is missing"),
                         )
                     })?;
+                    let (observation, admitted_new_instruments) =
+                        prepare_raw_day_open_for_new_listings(
+                            &market_candidate.clock(),
+                            observation,
+                            &side_candidate,
+                        )?;
                     derive_market_day_open_facts_for_clock(
                         market_candidate.clock(),
                         market_candidate.price_history(),
                         observation,
+                        &admitted_new_instruments,
                     )?
                 }
             };
@@ -649,26 +658,12 @@ fn validate_day_open_source_keys(
         DayOpenInputSourceV1::Facts(facts) => validate_day_fact_keys(required_days, facts, clock),
         DayOpenInputSourceV1::Raw(observations) => {
             for day in required_days {
-                let observation = observations.get(day).ok_or_else(|| {
+                observations.get(day).ok_or_else(|| {
                     failure(
                         LiveRuntimeErrorCode::InvalidMarketState,
                         format!("raw day-open observation for day {day} is missing"),
                     )
                 })?;
-                let markets = clock.lanes().markets();
-                if observation.lanes().len() != markets.len()
-                    || observation
-                        .lanes()
-                        .keys()
-                        .any(|instrument| !markets.contains_key(instrument))
-                {
-                    return Err(failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        format!(
-                            "raw day-open observation for day {day} does not close over the committed lanes"
-                        ),
-                    ));
-                }
             }
             if observations
                 .keys()
@@ -681,6 +676,106 @@ fn validate_day_open_source_keys(
             }
             Ok(())
         }
+    }
+}
+
+fn prepare_raw_day_open_for_new_listings(
+    clock: &MarketSessionClockV1,
+    observation: MarketDayOpenObservationV1,
+    side_domains: &LiveMarketSideDomainStateV1,
+) -> Result<(MarketDayOpenObservationV1, BTreeSet<String>), LiveRuntimeError> {
+    let day_id = observation.day_id();
+    let current: BTreeSet<&str> = clock.lanes().markets().keys().map(String::as_str).collect();
+    let mut known_candidates = BTreeSet::new();
+    let mut admitted = BTreeSet::new();
+    let mut halted_current = BTreeSet::new();
+    if let Some(company_day) = side_domains.company_day.as_ref() {
+        for state in company_day.lifecycle().state_values() {
+            let instrument_id = crate::economy_company_projection::equity_instrument_id(
+                state.identity().company_id(),
+            )
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::InvalidMarketState,
+                    format!("company instrument identity is invalid: {error}"),
+                )
+            })?;
+            if current.contains(instrument_id.as_str()) {
+                if !(state.listed()
+                    && state.instrument_lifecycle() == InstrumentLifecycle::Active
+                    && state.market_existence() == MarketExistence::Present)
+                {
+                    halted_current.insert(instrument_id);
+                }
+                continue;
+            }
+            known_candidates.insert(instrument_id.clone());
+            if state.listed()
+                && state.instrument_lifecycle() == InstrumentLifecycle::Active
+                && state.market_existence() == MarketExistence::Present
+            {
+                admitted.insert(instrument_id);
+            }
+        }
+    }
+
+    let mut kept = BTreeMap::new();
+    for (instrument_id, mut lane) in observation.into_lanes() {
+        if current.contains(instrument_id.as_str()) && halted_current.contains(&instrument_id) {
+            lane = freeze_day_open_lane(lane);
+        }
+        if current.contains(instrument_id.as_str()) || admitted.contains(&instrument_id) {
+            kept.insert(instrument_id, lane);
+        } else if !known_candidates.contains(&instrument_id) {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                format!(
+                    "raw day-open observation for day {day_id} contains unknown extra instrument {instrument_id}"
+                ),
+            ));
+        }
+    }
+    for instrument_id in clock.lanes().markets().keys() {
+        if !kept.contains_key(instrument_id) {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                format!(
+                    "raw day-open observation for day {day_id} is missing committed lane {instrument_id}"
+                ),
+            ));
+        }
+    }
+    for instrument_id in &admitted {
+        if !kept.contains_key(instrument_id) {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                format!(
+                    "listed company instrument {instrument_id} is missing raw day-open observation for day {day_id}"
+                ),
+            ));
+        }
+    }
+    let observation = MarketDayOpenObservationV1::new(day_id, kept).map_err(|error| {
+        failure(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            format!("filtered raw day-open observation is invalid: {error}"),
+        )
+    })?;
+    Ok((observation, admitted))
+}
+
+fn freeze_day_open_lane(lane: MarketDayOpenLaneObservationV1) -> MarketDayOpenLaneObservationV1 {
+    match lane {
+        MarketDayOpenLaneObservationV1::Observed(observed) => {
+            let observed: MarketDayOpenObservedLaneV1 = *observed;
+            MarketDayOpenLaneObservationV1::Frozen(MarketDayOpenFrozenLaneV1 {
+                instrument_id: observed.instrument_id,
+                shares_outstanding_units: observed.shares_outstanding_units,
+                liquidity_policy: observed.liquidity_policy,
+                tick_policy: observed.tick_policy,
+            })
+        }
+        frozen => frozen,
     }
 }
 
@@ -1130,4 +1225,409 @@ fn encode_result(document: LiveMarketAdvanceResultV1) -> Result<Vec<u8>, LiveRun
             format!("market advance result encoding failed: {error}"),
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sxb_corporate::{
+        CompanyAggregationKindV1, CompanyDaySnapshotV1, CompanyIdentityV1,
+        CompanyLifecycleBlockerV1, CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1,
+        CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
+        HistoryMaturity, IndustryDisruptionLedgerSnapshotV1, ObservationQuality, OwnershipReview,
+    };
+    use sxb_market::{
+        DataQuality, InstrumentAvailability, InstrumentStatus, MarketDayOpenLaneObservationV1,
+        MarketDayOpenLiquidityPolicyV1, MarketDayOpenObservedLaneV1,
+        MarketDayOpenParticipantLiquidityV1, MarketDayOpenParticipantObservationV1,
+        MarketDayOpenParticipantOpenV1, MarketDayOpenTickPolicyV1,
+    };
+    use sxb_types::{Price, Quantity, RateBps, RatePpm};
+
+    fn lifecycle_state(
+        company_id: &str,
+        sector: &str,
+        listed: bool,
+        lifecycle: InstrumentLifecycle,
+    ) -> Result<CompanyLifecycleStateV1, Box<dyn std::error::Error>> {
+        let identity = CompanyIdentityV1::new(
+            CompanyAggregationKindV1::FactionSectorConsortium,
+            "player".to_owned(),
+            sector.to_owned(),
+            None,
+            0,
+            company_id.to_owned(),
+        )?;
+        let observation = CompanyMarketObservationV1::new(
+            format!("market-{sector}"),
+            format!("instance-{sector}"),
+            "e".repeat(64),
+            Some("player".to_owned()),
+            CompanyMarketOwnership::Player,
+            CompanyMarketVisibility::Visible,
+            sector.to_owned(),
+            true,
+            RatePpm::from_unit_interval(1_000_000)?,
+            100,
+            200,
+            true,
+            true,
+            0,
+            false,
+        )?;
+        let market_id = observation.market_id().to_owned();
+        Ok(CompanyLifecycleStateV1::new(
+            identity,
+            MarketExistence::Present,
+            ObservationQuality::Valid,
+            if listed {
+                HistoryMaturity::Mature
+            } else {
+                HistoryMaturity::PartialHistory
+            },
+            OwnershipReview::None,
+            lifecycle,
+            listed,
+            1,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            Some("f".repeat(64)),
+            "b".repeat(64),
+            "c".repeat(64),
+            RatePpm::from_unit_interval(1_000_000)?,
+            100,
+            200,
+            vec![market_id],
+            vec![observation],
+            Vec::new(),
+            if listed {
+                Vec::new()
+            } else if lifecycle == InstrumentLifecycle::Settled {
+                vec![CompanyLifecycleBlockerV1::Settled]
+            } else {
+                vec![CompanyLifecycleBlockerV1::HistoryNotMature]
+            },
+            "d".repeat(64),
+        )?)
+    }
+
+    fn company_day_domain(
+        listed_company_id: &str,
+        listed_sector: &str,
+        unlisted_company_id: &str,
+        unlisted_sector: &str,
+    ) -> Result<CompanyDayDomainV1, Box<dyn std::error::Error>> {
+        let lifecycle = CompanyLifecycleSnapshotV1::new(
+            vec![
+                lifecycle_state(
+                    listed_company_id,
+                    listed_sector,
+                    true,
+                    InstrumentLifecycle::Active,
+                )?,
+                lifecycle_state(
+                    unlisted_company_id,
+                    unlisted_sector,
+                    false,
+                    InstrumentLifecycle::Active,
+                )?,
+            ],
+            Vec::new(),
+            Vec::new(),
+            -1,
+        )?;
+        let snapshot =
+            CompanyDaySnapshotV1::new(lifecycle, IndustryDisruptionLedgerSnapshotV1::empty()?)?;
+        Ok(CompanyDayDomainV1::restore(
+            snapshot,
+            CompanyCatalogV1::empty(),
+        )?)
+    }
+
+    fn settled_company_day_domain(
+        company_id: &str,
+        sector: &str,
+    ) -> Result<CompanyDayDomainV1, Box<dyn std::error::Error>> {
+        let lifecycle = CompanyLifecycleSnapshotV1::new(
+            vec![lifecycle_state(
+                company_id,
+                sector,
+                false,
+                InstrumentLifecycle::Settled,
+            )?],
+            Vec::new(),
+            Vec::new(),
+            -1,
+        )?;
+        let snapshot =
+            CompanyDaySnapshotV1::new(lifecycle, IndustryDisruptionLedgerSnapshotV1::empty()?)?;
+        Ok(CompanyDayDomainV1::restore(
+            snapshot,
+            CompanyCatalogV1::empty(),
+        )?)
+    }
+
+    fn raw_lane(
+        instrument_id: &str,
+        day_id: u64,
+    ) -> Result<MarketDayOpenLaneObservationV1, Box<dyn std::error::Error>> {
+        let zero_ppm = RatePpm::from_unit_interval(0)?;
+        Ok(MarketDayOpenLaneObservationV1::Observed(Box::new(
+            MarketDayOpenObservedLaneV1 {
+                instrument_id: instrument_id.to_owned(),
+                external_reference_price: Price::from_raw(100_000)?,
+                shares_outstanding_units: 100_000,
+                liquidity_policy: MarketDayOpenLiquidityPolicyV1::new(
+                    RatePpm::from_unit_interval(10_000)?,
+                    RatePpm::from_unit_interval(20_000)?,
+                    1_000,
+                )?,
+                tick_policy: MarketDayOpenTickPolicyV1::new(
+                    1,
+                    RatePpm::from_unit_interval(1_000_000)?,
+                )?,
+                company_evidence_hash: "a".repeat(64),
+                valuation_evidence_hash: "b".repeat(64),
+                participant: MarketDayOpenParticipantObservationV1 {
+                    expected_war_risk_bps: RateBps::from_minor_units(0)?,
+                    previous_liquidity_snapshot_hash: "0".repeat(64),
+                    open: MarketDayOpenParticipantOpenV1 {
+                        input_id: format!("open-{instrument_id}-{day_id}"),
+                        config_hash: "1".repeat(64),
+                        participant_policy_version: 1,
+                        instrument_state_version: 1,
+                        participant_state_hash: "d".repeat(64),
+                        previous_day_summary_hash: None,
+                        retail_activity_delta_ppm: zero_ppm,
+                        institution_activity_delta_ppm: zero_ppm,
+                        faction_activity_delta_ppm: zero_ppm,
+                        retail_participation_ppm: zero_ppm,
+                        institution_participation_ppm: zero_ppm,
+                        faction_participation_ppm: zero_ppm,
+                        external_flow_pressure_bps: RateBps::from_minor_units(0)?,
+                        attention_ppm: zero_ppm,
+                        liquidity_stress_ppm: zero_ppm,
+                        borrow_supply_hint_units: Quantity::from_units(100)?,
+                        data_quality: DataQuality::Valid,
+                    },
+                    liquidity: MarketDayOpenParticipantLiquidityV1 {
+                        input_id: format!("liquidity-{instrument_id}-{day_id}"),
+                        retail_flow_ppm: zero_ppm,
+                        institution_flow_ppm: zero_ppm,
+                        faction_flow_ppm: zero_ppm,
+                        retail_participation_ppm: zero_ppm,
+                        institution_participation_ppm: zero_ppm,
+                        faction_participation_ppm: zero_ppm,
+                        flow_pressure_bps: RateBps::from_minor_units(0)?,
+                    },
+                    participant_context: None,
+                },
+            },
+        )))
+    }
+
+    #[test]
+    fn listed_company_admission_filters_unlisted_candidates_and_opens_tradable_lane(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let boot = crate::live_market_session_tests::bootstrap(2)?;
+        let listed_company_id = "company-listed";
+        let unlisted_company_id = "company-unlisted";
+        let side = LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: Some(company_day_domain(
+                listed_company_id,
+                "mining",
+                unlisted_company_id,
+                "industry",
+            )?),
+        };
+        let domain = side.company_day.as_ref().ok_or("company day missing")?;
+        let lifecycle = domain.lifecycle();
+        let listed_state = lifecycle
+            .state_values()
+            .find(|state| state.identity().normalized_sector() == "mining")
+            .ok_or("listed state missing")?;
+        let listed_instrument = crate::economy_company_projection::equity_instrument_id(
+            listed_state.identity().company_id(),
+        )?;
+        let listed_company_actual_id = listed_state.identity().company_id().to_owned();
+        let unlisted_state = lifecycle
+            .state_values()
+            .find(|state| state.identity().normalized_sector() == "industry")
+            .ok_or("unlisted state missing")?;
+        let unlisted_instrument = crate::economy_company_projection::equity_instrument_id(
+            unlisted_state.identity().company_id(),
+        )?;
+        assert!(listed_state.listed());
+        assert!(!unlisted_state.listed());
+
+        let mut closed_market = boot.market_state.clone();
+        closed_market.close_day()?;
+        let raw = MarketDayOpenObservationV1::new(
+            2,
+            BTreeMap::from([
+                ("equity:aaa".to_owned(), raw_lane("equity:aaa", 2)?),
+                (listed_instrument.clone(), raw_lane(&listed_instrument, 2)?),
+                (
+                    unlisted_instrument.clone(),
+                    raw_lane(&unlisted_instrument, 2)?,
+                ),
+            ]),
+        )?;
+        let (filtered, admitted) =
+            prepare_raw_day_open_for_new_listings(closed_market.clock(), raw, &side)?;
+        assert_eq!(admitted, BTreeSet::from([listed_instrument.clone()]));
+        assert!(filtered.lanes().contains_key("equity:aaa"));
+        assert!(filtered.lanes().contains_key(&listed_instrument));
+        assert!(!filtered.lanes().contains_key(&unlisted_instrument));
+
+        let facts = derive_market_day_open_facts_for_clock(
+            closed_market.clock(),
+            closed_market.price_history(),
+            filtered,
+            &admitted,
+        )?;
+        closed_market.open_next_day(facts)?;
+        assert_eq!(closed_market.clock().day_id(), 2);
+        assert_eq!(closed_market.clock().lanes().markets().len(), 2);
+
+        let mut runtime = boot.runtime;
+        runtime.observe_committed_market_quotes(closed_market.view())?;
+        assert!(runtime
+            .circuit_breaker_states()
+            .contains_key(&listed_instrument));
+        assert!(runtime
+            .stock_borrow_pools()
+            .values()
+            .any(|pool| pool.instrument_id() == listed_instrument));
+        runtime.validate_against_market(closed_market.view())?;
+
+        closed_market.close_day()?;
+        let next_raw = MarketDayOpenObservationV1::new(
+            3,
+            BTreeMap::from([
+                ("equity:aaa".to_owned(), raw_lane("equity:aaa", 3)?),
+                (listed_instrument.clone(), raw_lane(&listed_instrument, 3)?),
+                (
+                    unlisted_instrument.clone(),
+                    raw_lane(&unlisted_instrument, 3)?,
+                ),
+            ]),
+        )?;
+        let (next_filtered, next_admitted) =
+            prepare_raw_day_open_for_new_listings(closed_market.clock(), next_raw, &side)?;
+        assert!(next_admitted.is_empty());
+        assert_eq!(next_filtered.lanes().len(), 2);
+        assert!(next_filtered.lanes().contains_key(&listed_instrument));
+        assert!(!next_filtered.lanes().contains_key(&unlisted_instrument));
+
+        let settled_side = LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: Some(settled_company_day_domain(
+                &listed_company_actual_id,
+                "mining",
+            )?),
+        };
+        let settled_raw = MarketDayOpenObservationV1::new(
+            3,
+            BTreeMap::from([
+                ("equity:aaa".to_owned(), raw_lane("equity:aaa", 3)?),
+                (listed_instrument.clone(), raw_lane(&listed_instrument, 3)?),
+            ]),
+        )?;
+        let (settled_filtered, settled_admitted) = prepare_raw_day_open_for_new_listings(
+            closed_market.clock(),
+            settled_raw,
+            &settled_side,
+        )?;
+        assert!(settled_admitted.is_empty());
+        assert!(matches!(
+            settled_filtered.lanes().get(&listed_instrument),
+            Some(MarketDayOpenLaneObservationV1::Frozen(_))
+        ));
+        let settled_facts = derive_market_day_open_facts_for_clock(
+            closed_market.clock(),
+            closed_market.price_history(),
+            settled_filtered,
+            &settled_admitted,
+        )?;
+        closed_market.open_next_day(settled_facts)?;
+        let settled_lane = closed_market
+            .clock()
+            .lanes()
+            .current_market_state(&listed_instrument)
+            .ok_or("settled lane missing")?;
+        assert_eq!(
+            settled_lane.instrument_status(),
+            InstrumentStatus::Suspended
+        );
+        assert_eq!(settled_lane.availability(), InstrumentAvailability::Halted);
+
+        closed_market.close_day()?;
+        let relisted_lifecycle = CompanyLifecycleSnapshotV1::new(
+            vec![lifecycle_state(
+                &listed_company_actual_id,
+                "mining",
+                true,
+                InstrumentLifecycle::Active,
+            )?],
+            Vec::new(),
+            Vec::new(),
+            -1,
+        )?;
+        let relisted_snapshot = CompanyDaySnapshotV1::new(
+            relisted_lifecycle,
+            IndustryDisruptionLedgerSnapshotV1::empty()?,
+        )?;
+        let relisted_side = LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: Some(CompanyDayDomainV1::restore(
+                relisted_snapshot,
+                CompanyCatalogV1::empty(),
+            )?),
+        };
+        let relisted_raw = MarketDayOpenObservationV1::new(
+            4,
+            BTreeMap::from([
+                ("equity:aaa".to_owned(), raw_lane("equity:aaa", 4)?),
+                (listed_instrument.clone(), raw_lane(&listed_instrument, 4)?),
+            ]),
+        )?;
+        let (relisted_filtered, relisted_admitted) = prepare_raw_day_open_for_new_listings(
+            closed_market.clock(),
+            relisted_raw,
+            &relisted_side,
+        )?;
+        assert!(relisted_admitted.is_empty());
+        assert!(matches!(
+            relisted_filtered.lanes().get(&listed_instrument),
+            Some(MarketDayOpenLaneObservationV1::Observed(_))
+        ));
+        let relisted_facts = derive_market_day_open_facts_for_clock(
+            closed_market.clock(),
+            closed_market.price_history(),
+            relisted_filtered,
+            &relisted_admitted,
+        )?;
+        closed_market.open_next_day(relisted_facts)?;
+        let reopened_lane = closed_market
+            .clock()
+            .lanes()
+            .current_market_state(&listed_instrument)
+            .ok_or("relisted lane missing")?;
+        assert_eq!(reopened_lane.instrument_status(), InstrumentStatus::Active);
+        assert_eq!(
+            reopened_lane.availability(),
+            InstrumentAvailability::Tradable
+        );
+        Ok(())
+    }
 }

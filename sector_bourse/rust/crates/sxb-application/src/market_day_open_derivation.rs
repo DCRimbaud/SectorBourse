@@ -55,6 +55,7 @@ pub(crate) fn derive_market_day_open_facts_for_clock(
     clock: &MarketSessionClockV1,
     price_history: &LiveMarketPriceHistoryV1,
     observation: MarketDayOpenObservationV1,
+    admit_new_instruments: &BTreeSet<String>,
 ) -> Result<MarketDayOpenFactsV1, LiveRuntimeError> {
     let day_id = observation.day_id();
     let mut raw_lanes = observation.into_lanes();
@@ -75,6 +76,56 @@ pub(crate) fn derive_market_day_open_facts_for_clock(
             instrument_id,
             DayOpenLaneHistoryV1::PriorCommitted(before),
             &daily_closes,
+            raw,
+        )?;
+        lanes.insert(instrument_id.clone(), facts);
+    }
+    for instrument_id in admit_new_instruments {
+        if clock.lanes().markets().contains_key(instrument_id) {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                format!("new instrument {instrument_id} already exists in the committed market"),
+            ));
+        }
+        let raw = raw_lanes.remove(instrument_id).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                format!("newly listed instrument {instrument_id} is missing day-open observation"),
+            )
+        })?;
+        match &raw {
+            MarketDayOpenLaneObservationV1::Observed(observed) => {
+                if observed.participant.previous_liquidity_snapshot_hash != GENESIS_HASH
+                    || observed
+                        .participant
+                        .open
+                        .previous_day_summary_hash
+                        .is_some()
+                {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::InvalidCommand,
+                        format!(
+                            "newly listed instrument {instrument_id} requires a genesis participant open"
+                        ),
+                    ));
+                }
+            }
+            MarketDayOpenLaneObservationV1::Frozen(_) => {
+                return Err(failure(
+                    LiveRuntimeErrorCode::InvalidCommand,
+                    format!(
+                        "newly listed instrument {instrument_id} requires an OBSERVED day-open lane"
+                    ),
+                ));
+            }
+        }
+        let facts = derive_market_day_open_lane(
+            day_id,
+            &generation_id,
+            clock.ticks_per_day(),
+            instrument_id,
+            DayOpenLaneHistoryV1::NoPriorObserved,
+            &[],
             raw,
         )?;
         lanes.insert(instrument_id.clone(), facts);
