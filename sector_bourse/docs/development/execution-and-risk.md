@@ -133,7 +133,7 @@ NEW ──► PARTIALLY_FILLED ──► COMPLETED
 
 - **借券费**：已接入日计提与支付/应付；
 - **`Debt` 债务利息**：已接入每日 `5 bps` 计提；
-- **保证金多头融资利息**：**尚未接入生产计提**。账本只有 `FinancingFeePayable` / `FinancingFeeExpense` 科目和 UI 文案预留，`MarginLoan` 目前不会产生融资利息 posting。接入前不要在文档或 UI 中把它当成已生效扣费。
+- **保证金多头融资利息**：已接入每日 `1 bps`（`0.01%/日`）单利计提；优先用自由现金支付，未付部分进入 `FinancingFeePayable`，不滚入 `MarginLoan` 本金。
 
 ## 7. 账户、账本与盈亏
 
