@@ -465,6 +465,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-SAVE", "afterGameSave");
     StarsectorCampaignSessionV1 session = currentSession();
     String diagnostic = recordAfterGameSave(session);
+    flushMarketDatasetAfterGameSave();
     observePersistenceState(
         session, "AFTER_SAVE", PersistenceSaveEventV1.AFTER_SAVE_CALLBACK, diagnostic);
   }
@@ -1329,64 +1330,120 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + authority.observation().dayId()
               + " tick="
               + authority.observation().tick());
+      // 开局或读档后的首个 committed 状态也进入内存队列；玩家立刻保存时首日不会漏录。
+      afterRustMarketAdvance();
     } catch (RuntimeException | LinkageError failure) {
       disableRustTradingAuthority(session);
       throw failure;
     }
   }
 
-  /** 在 Rust 市场推进提交后触发开发者模式数据集录制。 */
+  /** 在 Rust 市场推进提交后只入内存训练队列，磁盘写入延迟到 afterGameSave。 */
   private static synchronized void afterRustMarketAdvance() {
     try {
-      boolean datasetRecordingEnabled =
-          StarsectorCreditAmountDisplaySettings.loadMarketDatasetRecordingEnabled();
-      if (!datasetRecordingEnabled) {
+      MarketDatasetBindingV1 binding = currentMarketDatasetBinding();
+      if (binding == null || !binding.recordingEnabled) {
         return;
       }
-      StarsectorCampaignSessionV1 session = currentSession();
-      if (session == null || session.closed) {
-        return;
-      }
-      RustTradingAuthorityV1 authority = session.rustTradingAuthority;
-      if (authority == null
-          || session.rustTradingAuthority != authority
-          || !isCampaignSessionCurrent(session)) {
-        return;
-      }
-      long handleId;
-      CashTradingObservationV1 observation;
-      try {
-        handleId = authority.cashSession().handleId();
-        observation = authority.observation();
-      } catch (RuntimeException | LinkageError failure) {
-        if (session.closed
-            || session.rustTradingAuthority != authority
-            || !isCampaignSessionCurrent(session)) {
-          return;
-        }
-        throw failure;
-      }
-      MarketDatasetRecorderV1.recordAfterRustMarketAdvance(
-          handleId,
-          observation.generationId().value(),
-          observation.sequence(),
-          observation.dayId(),
-          observation.tick(),
-          datasetRecordingEnabled,
+      MarketDatasetRecorderV1.queueAfterRustMarketAdvance(
+          binding.handleId,
+          binding.observation.generationId().value(),
+          binding.observation.sequence(),
+          binding.observation.dayId(),
+          binding.observation.tick(),
+          binding.recordingEnabled,
           true,
           true);
     } catch (RuntimeException | LinkageError failure) {
-      reportMarketDatasetHookFailure(failure);
+      reportMarketDatasetHookFailure("after advance", failure);
+    }
+  }
+
+  /**
+   * 仅游戏正式保存成功后的回调触发整批训练数据写入。
+   *
+   * <p>beforeGameSave 与 onGameSaveFailed 均保持内存队列不动：成功保存承担一次集中 I/O，
+   * 保存失败或退出未保存的观察不会冒充已保存数据；关闭采集开关则丢弃待写队列但保留旧文件。
+   */
+  private static synchronized void flushMarketDatasetAfterGameSave() {
+    try {
+      MarketDatasetBindingV1 binding = currentMarketDatasetBinding();
+      if (binding == null) {
+        return;
+      }
+      if (binding.recordingEnabled) {
+        MarketDatasetRecorderV1.flushOnGameSave(
+            binding.handleId,
+            binding.observation.generationId().value(),
+            binding.observation.sequence(),
+            binding.observation.dayId(),
+            binding.observation.tick(),
+            true,
+            true,
+            true);
+      } else {
+        MarketDatasetRecorderV1.discardPendingOnGameSave(
+            binding.handleId,
+            binding.observation.generationId().value(),
+            binding.observation.sequence(),
+            binding.observation.dayId(),
+            binding.observation.tick(),
+            false,
+            true,
+            true);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      reportMarketDatasetHookFailure("after game save", failure);
+    }
+  }
+
+  /** 读取当前仍有效的训练采集绑定；迟到回调、关闭会话或失效 authority 返回空。 */
+  private static MarketDatasetBindingV1 currentMarketDatasetBinding() {
+    boolean recordingEnabled =
+        StarsectorCreditAmountDisplaySettings.loadMarketDatasetRecordingEnabled();
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null || session.closed) {
+      return null;
+    }
+    RustTradingAuthorityV1 authority = session.rustTradingAuthority;
+    if (authority == null
+        || session.rustTradingAuthority != authority
+        || !isCampaignSessionCurrent(session)) {
+      return null;
+    }
+    try {
+      return new MarketDatasetBindingV1(
+          authority.cashSession().handleId(), authority.observation(), recordingEnabled);
+    } catch (RuntimeException | LinkageError failure) {
+      if (session.closed
+          || session.rustTradingAuthority != authority
+          || !isCampaignSessionCurrent(session)) {
+        return null;
+      }
+      throw failure;
     }
   }
 
   /** 记录录制 hook 的非预期失败；诊断自身失败也不得向市场推进外泄。 */
-  private static void reportMarketDatasetHookFailure(Throwable failure) {
+  private static void reportMarketDatasetHookFailure(String stage, Throwable failure) {
     try {
-      SectorBourseDiagnosticLog.warn(
-          LOG, "SXB-DATASET-HOOK", "market dataset after advance", failure);
+      SectorBourseDiagnosticLog.warn(LOG, "SXB-DATASET-HOOK", "market dataset " + stage, failure);
     } catch (RuntimeException | LinkageError ignored) {
       // 市场推进优先于诊断。
+    }
+  }
+
+  /** 训练采集保存回调所需的不可变会话快照，不跨回调缓存。 */
+  private static final class MarketDatasetBindingV1 {
+    final long handleId;
+    final CashTradingObservationV1 observation;
+    final boolean recordingEnabled;
+
+    MarketDatasetBindingV1(
+        long handleId, CashTradingObservationV1 observation, boolean recordingEnabled) {
+      this.handleId = handleId;
+      this.observation = observation;
+      this.recordingEnabled = recordingEnabled;
     }
   }
 

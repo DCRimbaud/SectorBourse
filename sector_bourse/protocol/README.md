@@ -158,10 +158,12 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 - ABI157 无状态规范化宿主合并设置 JSON，由 Rust 严格解析重复键、转义、嵌套深度与数值格式，
   输出 typed 玩家设置树、campaign-start 严格校验结果和钱包扩展开关；Java 仅映射生成 DTO 并
   向 ABI129/ABI130 传递，不再保留手写 JSON 解析或字段提取规则。
-- ABI158 handle 操作在开发者模式下从 committed market owner 生成 `market-dataset-v1` JSON、
-  校验同 generation/day/tick 幂等文件、维护 manifest 并原子落盘到 Java 传入的 common 根下的
-  `sector_bourse/datasets/market-dataset-v1`；Java 只解析 common 路径、检查开关与
-  authority/session 身份并转发调用，不序列化 JSON 或写文件。
+- ABI158 handle 操作以 `dataset_action` 区分 `ENQUEUE`、`FLUSH`、`DISCARD`：日推进只把
+  committed market owner 的只读快照引用放入当前 handle 的内存队列，不访问磁盘；
+  `afterGameSave` 成功后同步 `FLUSH`，校验同 generation/day/tick 幂等文件、维护 manifest 并
+  原子写出 `market-dataset-v1` 与 `company-disruption-observation-v1` 到 Java 传入的 common 根；
+  保存失败或退出未保存时不落盘，关闭采集开关或关闭 handle 时丢弃尚未保存的队列。Java 只解析
+  common 路径、检查开关与 authority/session 身份并转发调用，不序列化 JSON 或写文件。
 - 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
   `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
   `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
@@ -180,7 +182,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 ## 当前验证基线
 
 - `flatc 26.12.11`；101 个 wire binding 文件、849 个可达记录、162 个操作绑定。
-- 协议指纹：`9f54bc9e098464225f37256731e40b4a385decdfbdd0bf1c3bc31ea6bd1ac94c`。
+- 协议指纹：`fbbef65d3a4296f8766f440f2103111750eaf544b7af4f97754f96007e966795`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

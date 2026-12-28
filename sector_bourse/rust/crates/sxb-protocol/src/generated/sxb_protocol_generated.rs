@@ -392036,6 +392036,7 @@ pub mod sxb {
             pub const VT_EXPECTED_DAY_ID: ::flatbuffers::VOffsetT = 12;
             pub const VT_EXPECTED_TICK: ::flatbuffers::VOffsetT = 14;
             pub const VT_DEVELOPER_MODE: ::flatbuffers::VOffsetT = 16;
+            pub const VT_DATASET_ACTION: ::flatbuffers::VOffsetT = 18;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -392051,6 +392052,7 @@ pub mod sxb {
                 builder.add_expected_tick(args.expected_tick);
                 builder.add_expected_day_id(args.expected_day_id);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.dataset_action { builder.add_dataset_action(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
                 if let Some(x) = args.common_root { builder.add_common_root(x); }
                 builder.add_schema_version(args.schema_version);
@@ -392070,6 +392072,9 @@ pub mod sxb {
                 let expected_day_id = self.expected_day_id();
                 let expected_tick = self.expected_tick();
                 let developer_mode = self.developer_mode();
+                let dataset_action = self.dataset_action().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbOp158RecordMarketDatasetRequestV1T {
                     schema_version,
                     common_root,
@@ -392078,6 +392083,7 @@ pub mod sxb {
                     expected_day_id,
                     expected_tick,
                     developer_mode,
+                    dataset_action,
                 }
             }
 
@@ -392136,6 +392142,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<bool>(SxbOp158RecordMarketDatasetRequestV1::VT_DEVELOPER_MODE, Some(false)).unwrap()}
             }
+
+            #[inline]
+            pub fn dataset_action(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp158RecordMarketDatasetRequestV1::VT_DATASET_ACTION, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp158RecordMarketDatasetRequestV1<'_> {
@@ -392151,6 +392165,7 @@ pub mod sxb {
                     .visit_field::<u64>("expected_day_id", Self::VT_EXPECTED_DAY_ID, false)?
                     .visit_field::<u64>("expected_tick", Self::VT_EXPECTED_TICK, false)?
                     .visit_field::<bool>("developer_mode", Self::VT_DEVELOPER_MODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("dataset_action", Self::VT_DATASET_ACTION, false)?
                     .finish();
                 Ok(())
             }
@@ -392164,6 +392179,7 @@ pub mod sxb {
             pub expected_day_id: u64,
             pub expected_tick: u64,
             pub developer_mode: bool,
+            pub dataset_action: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbOp158RecordMarketDatasetRequestV1Args<'a> {
@@ -392177,6 +392193,7 @@ pub mod sxb {
                     expected_day_id: 0,
                     expected_tick: 0,
                     developer_mode: false,
+                    dataset_action: None,
                 }
             }
         }
@@ -392223,6 +392240,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_dataset_action(&mut self, dataset_action: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp158RecordMarketDatasetRequestV1::VT_DATASET_ACTION, dataset_action);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp158RecordMarketDatasetRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp158RecordMarketDatasetRequestV1Builder {
@@ -392248,6 +392270,7 @@ pub mod sxb {
                 ds.field("expected_day_id", &self.expected_day_id());
                 ds.field("expected_tick", &self.expected_tick());
                 ds.field("developer_mode", &self.developer_mode());
+                ds.field("dataset_action", &self.dataset_action());
                 ds.finish()
             }
         }
@@ -392262,6 +392285,7 @@ pub mod sxb {
             pub expected_day_id: u64,
             pub expected_tick: u64,
             pub developer_mode: bool,
+            pub dataset_action: Option<alloc::string::String>,
         }
 
         impl Default for SxbOp158RecordMarketDatasetRequestV1T {
@@ -392274,6 +392298,7 @@ pub mod sxb {
                     expected_day_id: 0,
                     expected_tick: 0,
                     developer_mode: false,
+                    dataset_action: None,
                 }
             }
         }
@@ -392294,6 +392319,9 @@ pub mod sxb {
                 let expected_day_id = self.expected_day_id;
                 let expected_tick = self.expected_tick;
                 let developer_mode = self.developer_mode;
+                let dataset_action = self.dataset_action.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbOp158RecordMarketDatasetRequestV1::create(_fbb, &SxbOp158RecordMarketDatasetRequestV1Args{
                     schema_version,
                     common_root,
@@ -392302,6 +392330,7 @@ pub mod sxb {
                     expected_day_id,
                     expected_tick,
                     developer_mode,
+                    dataset_action,
                 })
             }
         }

@@ -5184,6 +5184,7 @@ pub(crate) fn op_008_close_live_typed(
     _request: EmptyTypedRequest,
 ) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
     let entry = acquire_handle(handle_id)?;
+    market_dataset::discard_pending_dataset_writes(handle_id);
     let observation = match entry.observation() {
         Ok(observation) => observation,
         Err(failure) => {

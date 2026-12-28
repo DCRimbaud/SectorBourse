@@ -1183,6 +1183,8 @@ impl LiveMarketStateV1 {
                 "rebuilt market clock must preserve generation, ticksPerDay, and lane identities",
             ));
         }
+        // 重建不是只换报价：候选路径每推进一个内部步都必须同步写入日内历史，
+        // 否则重建后的 stateHash 会与正常推进结果分叉。
         let mut intraday_history = self.intraday_history.clone();
         let price_path = match self.price_path.as_ref() {
             None => {
@@ -1197,6 +1199,7 @@ impl LiveMarketStateV1 {
             {
                 let mut candidate = path.clone();
                 if clock.is_closed() {
+                    // 闭市快照包含日终聚合步；先把缺少的中间执行步和最终收盘步补齐到同一轨迹。
                     while candidate.advance_one_execution_step()? {
                         record_intraday_path_step(
                             &mut intraday_history,
@@ -1216,6 +1219,7 @@ impl LiveMarketStateV1 {
                             "price path cannot move backwards",
                         ));
                     }
+                    // 同一交易日内的局部时钟只允许前进到映射步；逐内部步记录，禁止一次跳到目标。
                     while candidate.common_step_index()? < target {
                         if !candidate.advance_one_execution_step()? {
                             return Err(failure(
@@ -1234,6 +1238,7 @@ impl LiveMarketStateV1 {
             }
             Some(path) if clock.local_tick() == 0 && !clock.is_closed() => {
                 let candidate = LiveMarketPricePathStateV1::start_for_open_day(&clock, Some(path))?;
+                // 新开日的第 0 步本身就是有效日内样本，不能等第一次外部 tick 推进后才补记。
                 record_intraday_path_step(&mut intraday_history, clock.day_id(), &candidate)?;
                 candidate
             }
@@ -1848,6 +1853,8 @@ impl LiveMarketStateV1 {
 
     /// 批量推进内部使用的无完整状态哈希闭市版本。
     pub(crate) fn close_day_deferred(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        // 正常批量推进到末 tick 时下面循环不会执行；显式从更早外部 tick 闭市时则必须先
+        // 走完剩余外部 tick 和内部路径步，确保所有中间样本、OHLC 与正常推进完全一致。
         let last_executable_tick = self.clock.ticks_per_day().checked_sub(1).ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,

@@ -627,6 +627,8 @@ impl LiveMarketPricePathStateV1 {
                 format!("price path instrument {instrument_id} is missing"),
             )
         })?;
+        // 自动分批仅在开日第 0 个内部步评估一次；后续内部步必须留给市场参与者消化冲击，
+        // 否则同一订单会在一天内反复成交，重新形成单日“擎天柱”价格路径。
         if entry.state.step_index() != 0 {
             return Ok(0);
         }

@@ -26,6 +26,7 @@ public class SxbOp158RecordMarketDatasetRequestV1T {
   private long expectedDayId;
   private long expectedTick;
   private boolean developerMode;
+  private String datasetAction;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -55,6 +56,10 @@ public class SxbOp158RecordMarketDatasetRequestV1T {
 
   public void setDeveloperMode(boolean developerMode) { this.developerMode = developerMode; }
 
+  public String getDatasetAction() { return datasetAction; }
+
+  public void setDatasetAction(String datasetAction) { this.datasetAction = datasetAction; }
+
 
   public SxbOp158RecordMarketDatasetRequestV1T() {
     this.schemaVersion = 0L;
@@ -64,5 +69,6 @@ public class SxbOp158RecordMarketDatasetRequestV1T {
     this.expectedDayId = 0L;
     this.expectedTick = 0L;
     this.developerMode = false;
+    this.datasetAction = null;
   }
 }

@@ -601,6 +601,8 @@ impl LiveCashStockRuntimeV1 {
             self.accrue_and_settle_financing_fee(&account_id, game_day, market)?;
         }
 
+        // 日终先统一处理达到最早召回 tick 的活动合同；召回不立即成交，而是按两日宽限期
+        // 写入 buy-in deadline，到期后再进入下方强制买回队列。
         let recall_targets = self
             .stock_borrow_pools
             .values()
@@ -648,6 +650,8 @@ impl LiveCashStockRuntimeV1 {
             })
             .collect::<Vec<_>>();
         for (account_id, borrow_id, instrument_id, evidence) in due_targets {
+            // 强制买回会改变借券与空头 lot 基础；先撤销同标的全部活动回补单，防止客户回补
+            // 继续按旧 FIFO lot 成交，再执行受证据约束的 BUY_IN。
             self.cancel_close_short_orders_for_instrument(
                 &account_id,
                 &instrument_id,

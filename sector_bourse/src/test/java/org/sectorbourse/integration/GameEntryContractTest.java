@@ -1238,13 +1238,26 @@ class GameEntryContractTest {
                 "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/telemetry/"
                     + "MarketDatasetRecorderV1.java")));
     assertTrue(recorder.contains("LiveOperation.RECORD_MARKET_DATASET"));
-    assertTrue(recorder.contains("recordAfterRustMarketAdvance("));
+    assertTrue(recorder.contains("queueAfterRustMarketAdvance("));
+    assertTrue(recorder.contains("flushOnGameSave("));
+    assertTrue(recorder.contains("discardPendingOnGameSave("));
+    assertTrue(recorder.contains("ACTION_ENQUEUE"));
+    assertTrue(recorder.contains("ACTION_FLUSH"));
+    assertTrue(recorder.contains("ACTION_DISCARD"));
     assertTrue(recorder.contains("StarsectorCommonMarketDatasetDirectoryV1::commonRoot"));
     assertFalse(recorder.contains("failureReported"));
     assertFalse(recorder.contains("JSONObject"));
     assertFalse(recorder.contains("writeTextFileToCommon"));
     assertFalse(recorder.contains("MessageDigest"));
-    assertTrue(plugin.contains("MarketDatasetRecorderV1.recordAfterRustMarketAdvance("));
+    assertTrue(plugin.contains("MarketDatasetRecorderV1.queueAfterRustMarketAdvance("));
+    String afterSave = methodBody(plugin, "public void afterGameSave()");
+    String beforeSave = methodBody(plugin, "public void beforeGameSave()");
+    String saveFailed = methodBody(plugin, "public void onGameSaveFailed()");
+    assertTrue(afterSave.contains("flushMarketDatasetAfterGameSave();"));
+    assertFalse(beforeSave.contains("MarketDatasetRecorderV1"));
+    assertFalse(saveFailed.contains("MarketDatasetRecorderV1"));
+    assertTrue(plugin.contains("MarketDatasetRecorderV1.flushOnGameSave("));
+    assertTrue(plugin.contains("MarketDatasetRecorderV1.discardPendingOnGameSave("));
     assertTrue(plugin.contains("SXB-DATASET-HOOK"));
     assertTrue(
         plugin.contains(

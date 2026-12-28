@@ -7,12 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sxb_application::LiveMarketStateV1;
 use sxb_corporate::IndustryDisruptionLedgerSnapshotV1;
@@ -35,7 +35,13 @@ const STATUS_RECORDED: &str = "RECORDED";
 const STATUS_ALREADY_RECORDED: &str = "ALREADY_RECORDED";
 const STATUS_PROJECTED: &str = "PROJECTED";
 const STATUS_QUEUED: &str = "QUEUED";
-const STATUS_REPLAYED: &str = "REPLAYED";
+const STATUS_FLUSHED: &str = "FLUSHED";
+const STATUS_EMPTY: &str = "EMPTY";
+const STATUS_DISCARDED: &str = "DISCARDED";
+const STATUS_SKIPPED: &str = "SKIPPED";
+const ACTION_ENQUEUE: &str = "ENQUEUE";
+const ACTION_FLUSH: &str = "FLUSH";
+const ACTION_DISCARD: &str = "DISCARD";
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -49,6 +55,32 @@ pub(super) struct RecordMarketDatasetRequest {
     pub(super) expected_day_id: u64,
     pub(super) expected_tick: u64,
     pub(super) developer_mode: bool,
+    pub(super) dataset_action: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DatasetRecordingAction {
+    Enqueue,
+    Flush,
+    Discard,
+}
+
+impl DatasetRecordingAction {
+    fn parse(value: &str) -> Result<Self, LiveFailure> {
+        match value {
+            ACTION_ENQUEUE => Ok(Self::Enqueue),
+            ACTION_FLUSH => Ok(Self::Flush),
+            ACTION_DISCARD => Ok(Self::Discard),
+            _ => Err(LiveFailure::diagnostic(
+                "SXB-DATASET-ACTION",
+                format!("unsupported market dataset action {value}"),
+            )),
+        }
+    }
+
+    const fn requires_recording(self) -> bool {
+        matches!(self, Self::Enqueue | Self::Flush)
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -235,48 +267,28 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
     run_handle(handle_id, |entry| {
         let observation = entry.observation()?;
         validate_request(&request, &observation)?;
-        let pending_failure = take_writer_failure();
-        let common_root = validate_common_root(&request.common_root)?;
-        if common_root.exists() && !common_root.is_dir() {
-            return Err(write_failure(
-                "dataset common root is not a directory",
-                &common_root,
-                io::Error::new(
-                    io::ErrorKind::NotADirectory,
-                    "common root is not a directory",
-                ),
+        let action = DatasetRecordingAction::parse(&request.dataset_action)?;
+        if action.requires_recording() && !request.developer_mode {
+            return Err(LiveFailure::diagnostic(
+                "SXB-DATASET-DISABLED",
+                "market dataset recording requires developerMode",
             ));
         }
-        let recorded_at = format_rfc3339_millis(now_unix_millis());
-        let capture = DatasetWriteCapture {
-            observation: observation.clone(),
-            common_root,
-            recorded_at,
-            market: entry.committed.market.clone(),
-            company_day: entry.committed.company_day.clone(),
-        };
-        let dataset_root = dataset_root(&capture.common_root);
+        let common_root = validate_common_root(&request.common_root)?;
+        let dataset_root = dataset_root(&common_root);
         let manifest_path = dataset_root.join(MANIFEST_FILE);
         let observation_path = observation_path(&dataset_root, &observation);
-
-        // 重复 tick 的原文校验很便宜且不常发生，保持在调用线程同步完成，
-        // 这样重放与冲突仍可立即返回稳定错误。首次落盘则交给后台写入线程。
-        if observation_path.exists() {
-            let document =
-                build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
-            let existing_bytes = validate_existing_document(&observation_path, &document)?;
-            let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
-            record_company_disruption_dataset(
-                &capture.market,
-                capture.company_day.as_deref(),
-                &capture.observation,
-                &capture.common_root,
-                &capture.recorded_at,
-            )?;
-            return Ok((
-                observation.clone(),
-                STATUS_REPLAYED,
-                result(
+        match action {
+            DatasetRecordingAction::Enqueue => {
+                let capture = DatasetWriteCapture {
+                    observation: observation.clone(),
+                    common_root,
+                    market: entry.committed.market.clone(),
+                    company_day: entry.committed.company_day.clone(),
+                };
+                let record_count = capture.market.clock().lanes().markets().len();
+                let queued = enqueue_pending_dataset_write(handle_id, capture)?;
+                let queued_result = result(
                     &observation,
                     &DatasetPaths {
                         dataset_root: &dataset_root,
@@ -284,223 +296,303 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                         observation_path: &observation_path,
                     },
                     DatasetWriteSummary {
-                        outcome: STATUS_ALREADY_RECORDED,
-                        already_recorded: true,
-                        record_count: document.records.len(),
-                        observation_bytes: existing_bytes,
-                        manifest_written,
+                        outcome: if queued {
+                            STATUS_QUEUED
+                        } else {
+                            STATUS_SKIPPED
+                        },
+                        already_recorded: false,
+                        record_count,
+                        observation_bytes: 0,
+                        manifest_written: false,
                     },
-                )?,
-            ));
+                )?;
+                Ok((observation, STATUS_PROJECTED, queued_result))
+            }
+            DatasetRecordingAction::Flush => {
+                if common_root.exists() && !common_root.is_dir() {
+                    return Err(write_failure(
+                        "dataset common root is not a directory",
+                        &common_root,
+                        io::Error::new(
+                            io::ErrorKind::NotADirectory,
+                            "common root is not a directory",
+                        ),
+                    ));
+                }
+                let flushed = flush_pending_dataset_writes(handle_id, &common_root, &observation)?;
+                Ok((observation, STATUS_PROJECTED, flushed))
+            }
+            DatasetRecordingAction::Discard => {
+                let _ = discard_pending_dataset_writes(handle_id);
+                let discarded = result(
+                    &observation,
+                    &DatasetPaths {
+                        dataset_root: &dataset_root,
+                        manifest_path: &manifest_path,
+                        observation_path: &manifest_path,
+                    },
+                    DatasetWriteSummary {
+                        outcome: STATUS_DISCARDED,
+                        already_recorded: false,
+                        record_count: 0,
+                        observation_bytes: 0,
+                        manifest_written: false,
+                    },
+                )?;
+                Ok((observation, STATUS_PROJECTED, discarded))
+            }
         }
-
-        let record_count = capture.market.clock().lanes().markets().len();
-        let queued_result = result(
-            &observation,
-            &DatasetPaths {
-                dataset_root: &dataset_root,
-                manifest_path: &manifest_path,
-                observation_path: &observation_path,
-            },
-            DatasetWriteSummary {
-                outcome: STATUS_QUEUED,
-                already_recorded: false,
-                record_count,
-                observation_bytes: 0,
-                manifest_written: false,
-            },
-        )?;
-        enqueue_dataset_write(capture)?;
-        if let Some((code, detail)) = pending_failure {
-            return Err(LiveFailure::diagnostic(code, detail));
-        }
-        Ok((observation, STATUS_PROJECTED, queued_result))
     })
 }
 
 struct DatasetWriteCapture {
+    // 观察时刻的 committed 快照只读共享；序列化与写盘延迟到游戏保存成功回调。
     observation: Observation,
     common_root: PathBuf,
-    recorded_at: String,
     market: Arc<LiveMarketStateV1>,
     company_day: Option<Arc<super::SharedCompanyDayDomain>>,
 }
 
-struct DatasetWriteJob {
+struct PendingDatasetWrite {
+    // handle 是未保存观察的会话边界；句柄关闭时必须整批丢弃，不能泄漏到下一次读档。
+    handle_id: u64,
     capture: DatasetWriteCapture,
 }
 
-struct DatasetWriterState {
-    jobs: VecDeque<DatasetWriteJob>,
-    queued: u64,
-    completed: u64,
-    failures: VecDeque<(&'static str, String)>,
-    #[cfg(test)]
-    completed_results: VecDeque<RecordMarketDatasetResult>,
+struct PendingDatasetState {
+    pending: VecDeque<PendingDatasetWrite>,
+    // 发现不可覆盖的已落盘冲突后封锁本 handle 的后续采集，直到会话关闭或显式丢弃。
+    blocked_handles: BTreeSet<u64>,
 }
 
-struct DatasetWriterShared {
-    state: Mutex<DatasetWriterState>,
-    ready: Condvar,
-}
+// 训练数据不属于正式存档：这里只保存本次会话尚未落盘的观察。保存成功时整批写出，保存失败
+// 或退出未保存时不推进，句柄关闭时丢弃；文件位于 saves/common 下，可由玩家独立删除。
+static PENDING_DATASET_WRITES: OnceLock<Mutex<PendingDatasetState>> = OnceLock::new();
 
-static DATASET_WRITER: OnceLock<DatasetWriterShared> = OnceLock::new();
-static DATASET_WRITER_STARTED: OnceLock<bool> = OnceLock::new();
-
-fn dataset_writer_shared() -> &'static DatasetWriterShared {
-    DATASET_WRITER.get_or_init(|| DatasetWriterShared {
-        state: Mutex::new(DatasetWriterState {
-            jobs: VecDeque::new(),
-            queued: 0,
-            completed: 0,
-            failures: VecDeque::new(),
-            #[cfg(test)]
-            completed_results: VecDeque::new(),
-        }),
-        ready: Condvar::new(),
+fn pending_dataset_writes() -> &'static Mutex<PendingDatasetState> {
+    PENDING_DATASET_WRITES.get_or_init(|| {
+        Mutex::new(PendingDatasetState {
+            pending: VecDeque::new(),
+            blocked_handles: BTreeSet::new(),
+        })
     })
 }
 
-fn ensure_dataset_writer_started() -> Result<(), LiveFailure> {
-    let started = *DATASET_WRITER_STARTED.get_or_init(|| {
-        let shared = dataset_writer_shared();
-        std::thread::Builder::new()
-            .name("sxb-dataset-writer".to_owned())
-            .spawn(move || dataset_writer_loop(shared))
-            .is_ok()
-    });
-    if started {
-        Ok(())
-    } else {
-        Err(LiveFailure::diagnostic(
-            "SXB-DATASET-WRITE",
-            "dataset writer thread could not be started",
-        ))
+fn lock_pending_dataset_writes() -> std::sync::MutexGuard<'static, PendingDatasetState> {
+    pending_dataset_writes()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn enqueue_pending_dataset_write(
+    handle_id: u64,
+    capture: DatasetWriteCapture,
+) -> Result<bool, LiveFailure> {
+    // 每个回合只允许一条 generation/day/tick 观察；重复推进不增加副本，这里也不触碰磁盘。
+    let mut state = lock_pending_dataset_writes();
+    if state.blocked_handles.contains(&handle_id) {
+        return Ok(false);
+    }
+    if let Some(existing) = state.pending.iter().find(|entry| {
+        entry.handle_id == handle_id
+            && entry.capture.observation.generation == capture.observation.generation
+            && entry.capture.observation.day_id == capture.observation.day_id
+            && entry.capture.observation.tick == capture.observation.tick
+    }) {
+        if existing.capture.observation.sequence == capture.observation.sequence
+            && existing.capture.common_root == capture.common_root
+        {
+            return Ok(true);
+        }
+        return Err(LiveFailure::diagnostic(
+            "SXB-DATASET-CONFLICT",
+            "another pending observation uses the same generation/day/tick",
+        ));
+    }
+    state
+        .pending
+        .push_back(PendingDatasetWrite { handle_id, capture });
+    Ok(true)
+}
+
+fn take_pending_dataset_writes(handle_id: u64) -> Vec<DatasetWriteCapture> {
+    // 只摘取当前句柄的训练观察，其他运行中或等待恢复的 handle 不受影响。
+    let mut state = lock_pending_dataset_writes();
+    let mut remaining = VecDeque::with_capacity(state.pending.len());
+    let mut selected = Vec::new();
+    while let Some(entry) = state.pending.pop_front() {
+        if entry.handle_id == handle_id {
+            selected.push(entry.capture);
+        } else {
+            remaining.push_back(entry);
+        }
+    }
+    state.pending = remaining;
+    selected
+}
+
+fn requeue_pending_dataset_writes(handle_id: u64, mut captures: Vec<DatasetWriteCapture>) {
+    // 写入中途失败时把失败项和其后未处理项按原顺序放回队首，供下一次游戏保存重试。
+    let mut state = lock_pending_dataset_writes();
+    for capture in captures.drain(..).rev() {
+        state
+            .pending
+            .push_front(PendingDatasetWrite { handle_id, capture });
     }
 }
 
-fn enqueue_dataset_write(capture: DatasetWriteCapture) -> Result<(), LiveFailure> {
-    ensure_dataset_writer_started()?;
-    let shared = dataset_writer_shared();
-    let mut state = shared
-        .state
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    state.queued = state.queued.checked_add(1).ok_or_else(|| {
-        LiveFailure::diagnostic("SXB-DATASET-OVERFLOW", "dataset queue sequence exceeds u64")
-    })?;
-    state.jobs.push_back(DatasetWriteJob { capture });
-    shared.ready.notify_one();
-    Ok(())
-}
-
-fn take_writer_failure() -> Option<(&'static str, String)> {
-    let shared = dataset_writer_shared();
-    let mut state = shared
-        .state
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    state.failures.pop_front()
+pub(crate) fn discard_pending_dataset_writes(handle_id: u64) -> usize {
+    // 关闭会话、关闭采集开关或显式丢弃只清理内存；已落盘文件由玩家自行删除。
+    let mut state = lock_pending_dataset_writes();
+    let before = state.pending.len();
+    state.pending.retain(|entry| entry.handle_id != handle_id);
+    state.blocked_handles.remove(&handle_id);
+    before.saturating_sub(state.pending.len())
 }
 
 #[cfg(test)]
-fn flush_market_dataset_writer_for_tests(
-) -> Result<Vec<RecordMarketDatasetResult>, Box<dyn std::error::Error>> {
-    use std::time::{Duration, Instant};
-
-    let shared = dataset_writer_shared();
-    let target = {
-        let state = shared
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state.queued
-    };
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let mut state = shared
-        .state
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    while state.completed < target {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err("timed out waiting for dataset writer".into());
-        }
-        let (next, _) = shared
-            .ready
-            .wait_timeout(state, remaining)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state = next;
-    }
-    if let Some((code, detail)) = state.failures.pop_front() {
-        return Err(format!("dataset writer failed: {code}: {detail}").into());
-    }
-    Ok(state.completed_results.drain(..).collect())
+fn pending_dataset_write_count(handle_id: u64) -> usize {
+    lock_pending_dataset_writes()
+        .pending
+        .iter()
+        .filter(|entry| entry.handle_id == handle_id)
+        .count()
 }
 
-fn dataset_writer_loop(shared: &'static DatasetWriterShared) {
-    loop {
-        let job = {
-            let mut state = shared
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            loop {
-                if let Some(job) = state.jobs.pop_front() {
-                    break job;
-                }
-                state = shared
-                    .ready
-                    .wait(state)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-            }
-        };
-        let outcome = execute_dataset_job(job.capture);
-        let mut state = shared
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        match outcome {
-            Ok(result) => {
-                #[cfg(test)]
-                state.completed_results.push_back(result);
-                #[cfg(not(test))]
-                let _ = result;
+fn block_diverged_dataset_handle(handle_id: u64) {
+    let mut state = lock_pending_dataset_writes();
+    state.pending.retain(|entry| entry.handle_id != handle_id);
+    state.blocked_handles.insert(handle_id);
+}
+
+fn permanent_dataset_failure(code: &str) -> bool {
+    matches!(
+        code,
+        "SXB-DATASET-CONFLICT"
+            | "SXB-DISRUPTION-DATASET-CONFLICT"
+            | "SXB-DATASET-MANIFEST"
+            | "SXB-DISRUPTION-DATASET-MANIFEST"
+            | "SXB-DATASET-SERIALIZE"
+            | "SXB-DISRUPTION-DATASET-SERIALIZE"
+            | "SXB-DATASET-OVERFLOW"
+            | "SXB-DISRUPTION-DATASET-OVERFLOW"
+    )
+}
+
+fn flush_pending_dataset_writes(
+    handle_id: u64,
+    common_root: &Path,
+    observation: &Observation,
+) -> Result<RecordMarketDatasetResult, LiveFailure> {
+    // 仅在游戏保存成功回调中同步执行，用保存停顿承担整批序列化，不在每日推进线程上写文件。
+    let dataset_root = dataset_root(common_root);
+    let manifest_path = dataset_root.join(MANIFEST_FILE);
+    let pending = take_pending_dataset_writes(handle_id);
+    if pending.is_empty() {
+        return result(
+            observation,
+            &DatasetPaths {
+                dataset_root: &dataset_root,
+                manifest_path: &manifest_path,
+                observation_path: &manifest_path,
+            },
+            DatasetWriteSummary {
+                outcome: STATUS_EMPTY,
+                already_recorded: false,
+                record_count: 0,
+                observation_bytes: 0,
+                manifest_written: false,
+            },
+        );
+    }
+    let recorded_at = format_rfc3339_millis(now_unix_millis());
+    let mut captures = pending.into_iter();
+    let mut record_count = 0_u64;
+    let mut observation_bytes = 0_u64;
+    let mut manifest_written = false;
+    let mut all_already_recorded = true;
+    let mut last_observation_path = manifest_path.clone();
+    while let Some(capture) = captures.next() {
+        match execute_dataset_job(&capture, &recorded_at) {
+            Ok(written) => {
+                record_count = record_count
+                    .checked_add(written.record_count)
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic(
+                            "SXB-DATASET-OVERFLOW",
+                            "flushed record count exceeds u64",
+                        )
+                    })?;
+                observation_bytes = observation_bytes
+                    .checked_add(written.observation_bytes)
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic(
+                            "SXB-DATASET-OVERFLOW",
+                            "flushed observation bytes exceed u64",
+                        )
+                    })?;
+                manifest_written |= written.manifest_written;
+                all_already_recorded &= written.already_recorded;
+                last_observation_path = PathBuf::from(written.observation_path);
             }
             Err(failure) => {
-                eprintln!(
-                    "[SXB][DATASET] {}: {}",
-                    failure.code,
-                    failure.diagnostic.as_deref().unwrap_or("unknown failure")
-                );
-                state
-                    .failures
-                    .push_back((failure.code, failure.diagnostic.unwrap_or_default()));
+                if permanent_dataset_failure(failure.code) {
+                    // 同一 generation/day/tick 已有不可覆盖的旧分支数据，或旧 manifest 已损坏：
+                    // 整体丢弃本 handle 的待写队列并封锁后续采集，防止训练集混入不同存档分支或无限重试。
+                    block_diverged_dataset_handle(handle_id);
+                    return Err(failure);
+                }
+                // 可恢复的磁盘/权限错误保留失败项及剩余项，下一次游戏保存按原顺序继续重试。
+                let mut remaining = Vec::with_capacity(captures.len().saturating_add(1));
+                remaining.push(capture);
+                remaining.extend(captures);
+                requeue_pending_dataset_writes(handle_id, remaining);
+                return Err(failure);
             }
         }
-        state.completed = state.completed.saturating_add(1);
-        shared.ready.notify_all();
     }
+    result(
+        observation,
+        &DatasetPaths {
+            dataset_root: &dataset_root,
+            manifest_path: &manifest_path,
+            observation_path: &last_observation_path,
+        },
+        DatasetWriteSummary {
+            outcome: STATUS_FLUSHED,
+            already_recorded: all_already_recorded,
+            record_count: usize::try_from(record_count).map_err(|_| {
+                LiveFailure::diagnostic(
+                    "SXB-DATASET-OVERFLOW",
+                    "flushed record count exceeds usize",
+                )
+            })?,
+            observation_bytes,
+            manifest_written,
+        },
+    )
 }
 
 fn execute_dataset_job(
-    capture: DatasetWriteCapture,
+    capture: &DatasetWriteCapture,
+    recorded_at: &str,
 ) -> Result<RecordMarketDatasetResult, LiveFailure> {
     let dataset_root = dataset_root(&capture.common_root);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let observation_path = observation_path(&dataset_root, &capture.observation);
-    let document = build_document(&capture.market, &capture.observation, &capture.recorded_at)?;
+    let document = build_document(&capture.market, &capture.observation, recorded_at)?;
     fs::create_dir_all(&dataset_root)
         .map_err(|error| write_failure("create dataset directory", &dataset_root, error))?;
     if observation_path.exists() {
         let existing_bytes = validate_existing_document(&observation_path, &document)?;
-        let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+        let manifest_written = ensure_manifest(&manifest_path, recorded_at)?;
         record_company_disruption_dataset(
             &capture.market,
             capture.company_day.as_deref(),
             &capture.observation,
             &capture.common_root,
-            &capture.recorded_at,
+            recorded_at,
         )?;
         return result(
             &capture.observation,
@@ -520,7 +612,7 @@ fn execute_dataset_job(
     }
     let document_bytes = serde_json::to_vec(&document)
         .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
-    let manifest_written = ensure_manifest(&manifest_path, &capture.recorded_at)?;
+    let manifest_written = ensure_manifest(&manifest_path, recorded_at)?;
     let created = write_new_atomic(&observation_path, &document_bytes)
         .map_err(|error| write_failure("write observation", &observation_path, error))?;
     let observation_bytes = if created {
@@ -536,7 +628,7 @@ fn execute_dataset_job(
         capture.company_day.as_deref(),
         &capture.observation,
         &capture.common_root,
-        &capture.recorded_at,
+        recorded_at,
     )?;
     result(
         &capture.observation,
@@ -872,12 +964,6 @@ fn validate_request(
             "market dataset schemaVersion must be 1",
         ));
     }
-    if !request.developer_mode {
-        return Err(LiveFailure::diagnostic(
-            "SXB-DATASET-DISABLED",
-            "market dataset recording requires developerMode",
-        ));
-    }
     if request.expected_generation != observation.generation
         || request.expected_sequence != observation.sequence
         || request.expected_day_id != observation.day_id
@@ -1211,8 +1297,9 @@ fn write_new_atomic(path: &Path, bytes: &[u8]) -> io::Result<bool> {
         .write(true)
         .create_new(true)
         .open(&temp)?;
-    // 数据集是开发模式下的非权威遥测，不做每文件同步刷盘；仅保留原子替换，
-    // 避免每日主线程为几十 KB 到数百 KB 的观察文件承担 ms 级设备同步等待。
+    // 训练集是非权威遥测，不调用逐文件 fsync；完整写入后以同目录原子 rename 发布，读方只能
+    // 看到完整旧文件、完整新文件或文件不存在。进程硬崩溃可能丢失最新未刷盘批次，但不会
+    // 生成半截 JSON，也不会影响正式存档或后续安全重试。
     let write_result = file.write_all(bytes);
     drop(file);
     if let Err(error) = write_result {
@@ -1460,6 +1547,7 @@ mod tests {
             expected_day_id: observation.day_id,
             expected_tick: observation.tick,
             developer_mode: true,
+            dataset_action: ACTION_ENQUEUE.to_owned(),
         }
     }
 
@@ -1477,6 +1565,7 @@ mod tests {
         request.expected_day_id = observation.day_id;
         request.expected_tick = observation.tick;
         request.developer_mode = true;
+        request.dataset_action = Some(ACTION_ENQUEUE.to_owned());
         request
     }
 
@@ -1604,14 +1693,15 @@ mod tests {
     }
 
     #[test]
-    fn typed_record_writes_complete_document_manifest_and_is_idempotent(
+    fn typed_enqueue_defers_disk_until_flush_and_replays_existing(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let (handle_id, observation) = initialized_handle()?;
-        let root = temp_root("complete")?;
-        let request = wire_request(&root, &observation);
+        discard_pending_dataset_writes(handle_id);
+        let root = temp_root("deferred")?;
+        let mut request = wire_request(&root, &observation);
         let first = super::invoke_op_158_live(handle_id, &request)
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
         assert_eq!(
@@ -1627,26 +1717,44 @@ mod tests {
         assert!(!result.already_recorded);
         assert!(!result.manifest_written);
         assert_eq!(result.record_count, 2);
+        // 日推进阶段只入内存队列，连数据集目录都不能出现。
+        assert_eq!(pending_dataset_write_count(handle_id), 1);
+        assert!(!dataset_root(&root).exists());
+
+        let duplicate = super::invoke_op_158_live(handle_id, &request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
+        assert_eq!(
+            duplicate.status,
+            sxb_protocol::generated::sxb::protocol::LiveStatus::PROJECTED
+        );
+        assert_eq!(pending_dataset_write_count(handle_id), 1);
+
+        request.dataset_action = Some(ACTION_FLUSH.to_owned());
+        let flushed = super::invoke_op_158_live(handle_id, &request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
+        assert_eq!(
+            flushed.status,
+            sxb_protocol::generated::sxb::protocol::LiveStatus::PROJECTED
+        );
+        let sxb_protocol::OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(flushed_result) =
+            flushed.high_result
+        else {
+            return Err("unexpected ABI158 flush result variant".into());
+        };
+        assert_eq!(flushed_result.outcome.as_deref(), Some(STATUS_FLUSHED));
+        assert!(!flushed_result.already_recorded);
+        assert!(flushed_result.manifest_written);
+        assert_eq!(flushed_result.record_count, 2);
+        assert!(flushed_result.observation_bytes > 0);
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
         let observation_path = PathBuf::from(
-            result
+            flushed_result
                 .observation_path
                 .as_deref()
                 .ok_or("observationPath is missing")?,
         );
-        let completed = super::flush_market_dataset_writer_for_tests()?;
-        let written = completed
-            .iter()
-            .find(|entry| {
-                result.observation_path.as_deref() == Some(entry.observation_path.as_str())
-            })
-            .ok_or("background dataset result is missing")?;
-        assert_eq!(written.outcome, STATUS_RECORDED);
-        assert!(!written.already_recorded);
-        assert!(written.manifest_written);
-        assert_eq!(written.record_count, 2);
-        assert!(written.observation_bytes > 0);
         let manifest_path = PathBuf::from(
-            result
+            flushed_result
                 .manifest_path
                 .as_deref()
                 .ok_or("manifestPath is missing")?,
@@ -1678,24 +1786,35 @@ mod tests {
         assert_eq!(manifest["format"], MANIFEST_FORMAT);
         assert_eq!(manifest["records"], MANIFEST_RECORDS);
         let first_bytes = fs::read(&observation_path)?;
-        let second = super::invoke_op_158_live(handle_id, &request)
+
+        let empty = super::invoke_op_158_live(handle_id, &request)
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
-        assert_eq!(
-            second.status,
-            sxb_protocol::generated::sxb::protocol::LiveStatus::REPLAYED
-        );
-        let sxb_protocol::OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(second_result) =
-            second.high_result
+        let sxb_protocol::OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(empty_result) =
+            empty.high_result
         else {
-            return Err("unexpected ABI158 replay result variant".into());
+            return Err("unexpected ABI158 empty flush result variant".into());
         };
-        assert!(second_result.already_recorded);
-        assert_eq!(
-            second_result.outcome.as_deref(),
-            Some(STATUS_ALREADY_RECORDED)
-        );
-        assert!(!second_result.manifest_written);
+        assert_eq!(empty_result.outcome.as_deref(), Some(STATUS_EMPTY));
+        assert_eq!(empty_result.record_count, 0);
+        assert!(!empty_result.manifest_written);
+
+        request.dataset_action = Some(ACTION_ENQUEUE.to_owned());
+        let _ = super::invoke_op_158_live(handle_id, &request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
+        request.dataset_action = Some(ACTION_FLUSH.to_owned());
+        let replayed = super::invoke_op_158_live(handle_id, &request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.detail))?;
+        let sxb_protocol::OperationResultHighT::SxbOp158RecordMarketDatasetResultV1(
+            replayed_result,
+        ) = replayed.high_result
+        else {
+            return Err("unexpected ABI158 replay flush result variant".into());
+        };
+        assert_eq!(replayed_result.outcome.as_deref(), Some(STATUS_FLUSHED));
+        assert!(replayed_result.already_recorded);
+        assert!(!replayed_result.manifest_written);
         assert_eq!(first_bytes, fs::read(&observation_path)?);
+        discard_pending_dataset_writes(handle_id);
         let _ = fs::remove_dir_all(root);
         Ok(())
     }
@@ -1756,12 +1875,15 @@ mod tests {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let (handle_id, observation) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
         let root = temp_root("conflict")?;
-        let request = internal_request(&root, &observation);
+        let mut request = internal_request(&root, &observation);
+        let _ = op_158_record_market_dataset_live_typed(handle_id, request.clone())
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        request.dataset_action = ACTION_FLUSH.to_owned();
         let first = op_158_record_market_dataset_live_typed(handle_id, request.clone())
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
         let observation_path = PathBuf::from(first.2.observation_path);
-        super::flush_market_dataset_writer_for_tests()?;
         let mut document: Value = serde_json::from_slice(&fs::read(&observation_path)?)?;
         let record = document["records"]
             .as_array_mut()
@@ -1771,10 +1893,31 @@ mod tests {
         let modified = serde_json::to_vec_pretty(&document)?;
         fs::write(&observation_path, &modified)?;
 
+        request.dataset_action = ACTION_ENQUEUE.to_owned();
+        let _ = op_158_record_market_dataset_live_typed(handle_id, request.clone())
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        request.dataset_action = ACTION_FLUSH.to_owned();
         let failure = op_158_record_market_dataset_live_typed(handle_id, request)
             .expect_err("modified observation must conflict");
         assert_eq!(failure.code, "SXB-DATASET-CONFLICT");
         assert_eq!(fs::read(&observation_path)?, modified);
+        // 不可覆盖的分支冲突会清空本会话待写队列并封锁后续入队，避免永久卡在每次保存。
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        let skipped = op_158_record_market_dataset_live_typed(
+            handle_id,
+            internal_request(&root, &observation),
+        )
+        .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(skipped.2.outcome, STATUS_SKIPPED);
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        discard_pending_dataset_writes(handle_id);
+        let recovered = op_158_record_market_dataset_live_typed(
+            handle_id,
+            internal_request(&root, &observation),
+        )
+        .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(recovered.2.outcome, STATUS_QUEUED);
+        discard_pending_dataset_writes(handle_id);
         let _ = fs::remove_dir_all(root);
         Ok(())
     }
@@ -1786,6 +1929,7 @@ mod tests {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let (handle_id, observation) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
         let root = temp_root("reject")?;
         let dataset_root = super::dataset_root(&root);
         let mut disabled = internal_request(&root, &observation);
@@ -1804,6 +1948,26 @@ mod tests {
         let failure = op_158_record_market_dataset_live_typed(handle_id, stale)
             .expect_err("stale fence must fail");
         assert_eq!(failure.code, "SXB-DATASET-FENCE");
+        let mut invalid_action = internal_request(&root, &observation);
+        invalid_action.dataset_action = "UNKNOWN".to_owned();
+        let failure = op_158_record_market_dataset_live_typed(handle_id, invalid_action)
+            .expect_err("unknown action must fail");
+        assert_eq!(failure.code, "SXB-DATASET-ACTION");
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        let _ = op_158_record_market_dataset_live_typed(
+            handle_id,
+            internal_request(&root, &observation),
+        )
+        .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(pending_dataset_write_count(handle_id), 1);
+        let mut discard = internal_request(&root, &observation);
+        discard.developer_mode = false;
+        discard.dataset_action = ACTION_DISCARD.to_owned();
+        let discarded = op_158_record_market_dataset_live_typed(handle_id, discard)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(discarded.2.outcome, STATUS_DISCARDED);
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        assert!(!dataset_root.exists());
         let _ = fs::remove_dir_all(root);
         Ok(())
     }
@@ -1815,14 +1979,52 @@ mod tests {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let (handle_id, observation) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
         let root = temp_root("blocked")?;
         let blocked = root.join("not-a-directory");
         fs::write(&blocked, b"blocked")?;
-        let request = internal_request(&blocked, &observation);
-        let failure = op_158_record_market_dataset_live_typed(handle_id, request)
-            .expect_err("blocked root must fail");
+        let mut request = internal_request(&blocked, &observation);
+        // 入队阶段不检查或创建目录，因此阻塞路径错误只能在实际保存 flush 时暴露。
+        let _ = op_158_record_market_dataset_live_typed(handle_id, request.clone())
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        request.dataset_action = ACTION_FLUSH.to_owned();
+        let failure = op_158_record_market_dataset_live_typed(handle_id, request.clone())
+            .expect_err("blocked root must fail on flush");
         assert_eq!(failure.code, "SXB-DATASET-WRITE");
         assert!(fs::metadata(&blocked)?.is_file());
+        assert_eq!(pending_dataset_write_count(handle_id), 1);
+        fs::remove_file(&blocked)?;
+        fs::create_dir_all(&blocked)?;
+        let retried = op_158_record_market_dataset_live_typed(handle_id, request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(retried.2.outcome, STATUS_FLUSHED);
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        discard_pending_dataset_writes(handle_id);
+        let _ = fs::remove_dir_all(root);
+        Ok(())
+    }
+
+    #[test]
+    fn closing_handle_discards_unsaved_training_observations_without_writing(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (handle_id, observation) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
+        let root = temp_root("close-discard")?;
+        let request = internal_request(&root, &observation);
+        let _ = op_158_record_market_dataset_live_typed(handle_id, request)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(pending_dataset_write_count(handle_id), 1);
+        assert!(!dataset_root(&root).exists());
+
+        let closed =
+            super::super::op_008_close_live_typed(handle_id, super::super::EmptyTypedRequest {})
+                .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(closed.1, "CLOSED");
+        assert_eq!(pending_dataset_write_count(handle_id), 0);
+        assert!(!dataset_root(&root).exists());
         let _ = fs::remove_dir_all(root);
         Ok(())
     }

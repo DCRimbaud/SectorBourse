@@ -210,9 +210,10 @@ public final class LunaSettingsRegistrar {
           "sxb_marketDatasetRecordingEnabled",
           text.value("Record training datasets", "记录训练数据"),
           text.value(
-              "Write read-only market observations to common for offline training. This is "
-                  + "independent of developer diagnostics and adds a per-day I/O cost.",
-              "将只读市场观察写入 common 供离线训练使用；独立于开发者诊断，但每个游戏日会有额外落盘开销。"),
+              "Queue read-only market observations in memory and write them only after a "
+                  + "successful game save. Files stay under saves/common and can be deleted "
+                  + "independently from the official save.",
+              "在内存中暂存只读市场观察，游戏保存成功后才写入 saves/common；训练集与正式存档分离，可单独删除。"),
           false,
           diagnostics);
 

@@ -366,6 +366,9 @@ fn advance_live_market_session_from_source(
         ));
     }
 
+    // 目标是“本次调用返回时”的已提交时钟位置：循环先执行当前可执行 tick，再把时钟推进到
+    // 下一个位置。因此 target=(dayN,tick0) 只完成前日闭市与当日开盘，不执行 dayN 的 tick0 交易；
+    // 自动单要等下一次推进离开 tick0 时才在开日执行步成交。
     while !target_reached(market_candidate.clock(), target) {
         if market_candidate.clock().is_closed() {
             let current_day = market_candidate.clock().day_id();

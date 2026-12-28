@@ -29,6 +29,8 @@ mod _wire_generated_bindings {
         let field_expected_day_id = source.expected_day_id;
         let field_expected_tick = source.expected_tick;
         let field_developer_mode = source.developer_mode;
+        let field_dataset_action_wire = source.dataset_action.as_ref().ok_or_else(|| "missing required field dataset_action".to_owned())?;
+        let field_dataset_action = field_dataset_action_wire.clone();
         Ok(RecordMarketDatasetRequest {
             schema_version: field_schema_version,
             common_root: field_common_root,
@@ -37,6 +39,7 @@ mod _wire_generated_bindings {
             expected_day_id: field_expected_day_id,
             expected_tick: field_expected_tick,
             developer_mode: field_developer_mode,
+            dataset_action: field_dataset_action,
         })
     }
 

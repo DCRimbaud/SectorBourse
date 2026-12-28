@@ -37,6 +37,9 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
   public long expectedDayId() { int o = __offset(12); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public long expectedTick() { int o = __offset(14); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean developerMode() { int o = __offset(16); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String datasetAction() { int o = __offset(18); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer datasetActionAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
+  public ByteBuffer datasetActionInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
 
   public static int createSxbOp158RecordMarketDatasetRequestV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -45,11 +48,13 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
       long expectedSequence,
       long expectedDayId,
       long expectedTick,
-      boolean developerMode) {
-    builder.startTable(7);
+      boolean developerMode,
+      int datasetActionOffset) {
+    builder.startTable(8);
     SxbOp158RecordMarketDatasetRequestV1.addExpectedTick(builder, expectedTick);
     SxbOp158RecordMarketDatasetRequestV1.addExpectedDayId(builder, expectedDayId);
     SxbOp158RecordMarketDatasetRequestV1.addExpectedSequence(builder, expectedSequence);
+    SxbOp158RecordMarketDatasetRequestV1.addDatasetAction(builder, datasetActionOffset);
     SxbOp158RecordMarketDatasetRequestV1.addExpectedGeneration(builder, expectedGenerationOffset);
     SxbOp158RecordMarketDatasetRequestV1.addCommonRoot(builder, commonRootOffset);
     SxbOp158RecordMarketDatasetRequestV1.addSchemaVersion(builder, schemaVersion);
@@ -57,7 +62,7 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
     return SxbOp158RecordMarketDatasetRequestV1.endSxbOp158RecordMarketDatasetRequestV1(builder);
   }
 
-  public static void startSxbOp158RecordMarketDatasetRequestV1(FlatBufferBuilder builder) { builder.startTable(7); }
+  public static void startSxbOp158RecordMarketDatasetRequestV1(FlatBufferBuilder builder) { builder.startTable(8); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addCommonRoot(FlatBufferBuilder builder, int commonRootOffset) { builder.addOffset(1, commonRootOffset, 0); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(2, expectedGenerationOffset, 0); }
@@ -65,6 +70,7 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
   public static void addExpectedDayId(FlatBufferBuilder builder, long expectedDayId) { builder.addLong(4, expectedDayId, 0L); }
   public static void addExpectedTick(FlatBufferBuilder builder, long expectedTick) { builder.addLong(5, expectedTick, 0L); }
   public static void addDeveloperMode(FlatBufferBuilder builder, boolean developerMode) { builder.addBoolean(6, developerMode, false); }
+  public static void addDatasetAction(FlatBufferBuilder builder, int datasetActionOffset) { builder.addOffset(7, datasetActionOffset, 0); }
   public static int endSxbOp158RecordMarketDatasetRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -96,11 +102,14 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
     _o.setExpectedTick(_oExpectedTick);
     boolean _oDeveloperMode = developerMode();
     _o.setDeveloperMode(_oDeveloperMode);
+    String _oDatasetAction = datasetAction();
+    _o.setDatasetAction(_oDatasetAction);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp158RecordMarketDatasetRequestV1T _o) {
     if (_o == null) return 0;
     int _commonRoot = _o.getCommonRoot() == null ? 0 : builder.createString(_o.getCommonRoot());
     int _expectedGeneration = _o.getExpectedGeneration() == null ? 0 : builder.createString(_o.getExpectedGeneration());
+    int _datasetAction = _o.getDatasetAction() == null ? 0 : builder.createString(_o.getDatasetAction());
     return createSxbOp158RecordMarketDatasetRequestV1(
       builder,
       _o.getSchemaVersion(),
@@ -109,6 +118,7 @@ public final class SxbOp158RecordMarketDatasetRequestV1 extends com.google.flatb
       _o.getExpectedSequence(),
       _o.getExpectedDayId(),
       _o.getExpectedTick(),
-      _o.getDeveloperMode());
+      _o.getDeveloperMode(),
+      _datasetAction);
   }
 }

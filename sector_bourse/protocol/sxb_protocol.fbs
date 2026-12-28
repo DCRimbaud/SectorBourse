@@ -12012,6 +12012,7 @@ table SxbOp158RecordMarketDatasetRequestV1 {
   expected_day_id: ulong;
   expected_tick: ulong;
   developer_mode: bool;
+    dataset_action: string;
 }
 
 table SxbOp158RecordMarketDatasetResultV1 {

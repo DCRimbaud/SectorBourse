@@ -28,21 +28,52 @@ class MarketDatasetRecorderV1Test {
     CountingReporter reporter = new CountingReporter();
     MarketDatasetRecorderV1 recorder = new MarketDatasetRecorderV1(transport, pathSource, reporter);
 
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, false, true, true));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            false,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            false,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_FLUSH));
     assertEquals(0, pathSource.calls);
     assertEquals(0, transport.calls);
     assertEquals(0, reporter.warnings);
   }
 
   @Test
-  void recordsThroughAbi158WithExactCommonRootAndCommittedFence() {
+  void queuesThroughAbi158WithExactCommonRootAndCommittedFence() {
     ScriptedTransport transport = new ScriptedTransport();
-    transport.response = response(LiveStatus.PROJECTED, result("RECORDED", false, 2L, true));
+    transport.response = response(LiveStatus.PROJECTED, result("QUEUED", false, 2L, false));
     CountingPathSource pathSource = new CountingPathSource("C:\\saves\\common");
     CountingReporter reporter = new CountingReporter();
     MarketDatasetRecorderV1 recorder = new MarketDatasetRecorderV1(transport, pathSource, reporter);
 
-    assertTrue(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
+    assertTrue(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
     assertEquals(1, pathSource.calls);
     assertEquals(1, transport.calls);
     assertEquals(9L, transport.lastHandleId);
@@ -54,6 +85,7 @@ class MarketDatasetRecorderV1Test {
     assertEquals(4L, request.getExpectedDayId());
     assertEquals(2L, request.getExpectedTick());
     assertTrue(request.getDeveloperMode());
+    assertEquals(MarketDatasetRecorderV1.ACTION_ENQUEUE, request.getDatasetAction());
     assertEquals(0, reporter.warnings);
   }
 
@@ -64,8 +96,28 @@ class MarketDatasetRecorderV1Test {
     CountingReporter reporter = new CountingReporter();
     MarketDatasetRecorderV1 recorder = new MarketDatasetRecorderV1(transport, pathSource, reporter);
 
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, false, true));
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, false));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            false,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            false,
+            MarketDatasetRecorderV1.ACTION_FLUSH));
     assertEquals(0, pathSource.calls);
     assertEquals(0, transport.calls);
   }
@@ -82,7 +134,7 @@ class MarketDatasetRecorderV1Test {
             if (attempts.get() == 1 || attempts.get() == 2 || attempts.get() == 4) {
               throw new IllegalStateException("simulated dataset failure");
             }
-            return response(LiveStatus.PROJECTED, result("RECORDED", false, 2L, true));
+            return response(LiveStatus.PROJECTED, result("QUEUED", false, 2L, false));
           }
         };
     CountingReporter reporter = new CountingReporter();
@@ -90,11 +142,51 @@ class MarketDatasetRecorderV1Test {
         new MarketDatasetRecorderV1(
             transport, new CountingPathSource("C:\\saves\\common"), reporter);
 
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
     assertEquals(2, reporter.warnings);
-    assertTrue(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
-    assertFalse(recorder.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
+    assertTrue(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
+    assertFalse(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
     assertEquals(3, reporter.warnings);
     assertEquals(4, attempts.get());
   }
@@ -118,10 +210,61 @@ class MarketDatasetRecorderV1Test {
             new CountingPathSource("C:\\saves\\common"),
             secondReporter);
 
-    assertFalse(first.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
-    assertFalse(second.record(9L, "0000000007", 11L, 4L, 2L, true, true, true));
+    assertFalse(
+        first.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
+    assertFalse(
+        second.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            true,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_ENQUEUE));
     assertEquals(1, firstReporter.warnings);
     assertEquals(1, secondReporter.warnings);
+  }
+
+  @Test
+  void saveFlushAndDisabledDiscardCarryExactActionAndDeveloperFlag() {
+    ScriptedTransport transport = new ScriptedTransport();
+    transport.response = response(LiveStatus.PROJECTED, result("FLUSHED", false, 2L, true));
+    CountingPathSource pathSource = new CountingPathSource("C:\\saves\\common");
+    CountingReporter reporter = new CountingReporter();
+    MarketDatasetRecorderV1 recorder = new MarketDatasetRecorderV1(transport, pathSource, reporter);
+
+    assertTrue(
+        recorder.invoke(
+            9L, "0000000007", 11L, 4L, 2L, true, true, true, MarketDatasetRecorderV1.ACTION_FLUSH));
+    assertEquals(MarketDatasetRecorderV1.ACTION_FLUSH, transport.lastRequest.getDatasetAction());
+    assertTrue(transport.lastRequest.getDeveloperMode());
+
+    transport.response = response(LiveStatus.PROJECTED, result("DISCARDED", false, 0L, false));
+    assertTrue(
+        recorder.invoke(
+            9L,
+            "0000000007",
+            11L,
+            4L,
+            2L,
+            false,
+            true,
+            true,
+            MarketDatasetRecorderV1.ACTION_DISCARD));
+    assertEquals(MarketDatasetRecorderV1.ACTION_DISCARD, transport.lastRequest.getDatasetAction());
+    assertFalse(transport.lastRequest.getDeveloperMode());
+    assertEquals(2, transport.calls);
   }
 
   @Test

@@ -2504,6 +2504,8 @@ impl LiveCashStockRuntimeV1 {
                 "short fill borrow pool is unavailable",
             )
         })?;
+        // 每个自动切片结成独立借券合同；当前模型把最早召回 tick 冻结为成交 tick，
+        // 合同从当次日终起可被召回并进入固定宽限期。切片进度与借券合同数量必须一一守恒。
         let contract = pool
             .commit_reserved_slice(
                 reservation.reservation_id().to_owned(),
