@@ -125,7 +125,8 @@ class CompanyCatalogResourceContractTest {
         find(entries, "company.red_stripe_vower.vowbound_industrial_group");
     assertEquals("Red_stripe", vower.sourceModId());
     assertEquals("red_stripe_vower", vower.factionId());
-    assertEquals("誓言者工业集团", vower.chineseName());
+    assertEquals("断桅船台", vower.chineseName());
+    assertEquals("Brokenmast Slipways", vower.englishName());
   }
 
   private static List<Path> catalogFiles() throws IOException {
@@ -193,6 +194,11 @@ class CompanyCatalogResourceContractTest {
     names.put("company.hsi.frontier_candidate", "光环蜃景新业");
     names.put("company.red_stripe.medical_research_candidate", "红条圣约军医");
     names.put("company.mayasura.industry_candidate", "玛雅苏兰海军船坞");
+    names.put("company.red_stripe_vower.vowbound_provisions_group", "归曙民生合作社");
+    names.put("company.red_stripe_vower.vowbound_resources_group", "赤砾采掘工会");
+    names.put("company.red_stripe_vower.vowbound_industrial_group", "断桅船台");
+    names.put("company.red_stripe_vower.medical_research_candidate", "苦修野战医团");
+    names.put("company.red_stripe_vower.frontier_candidate", "破誓控股");
     return names;
   }
 
