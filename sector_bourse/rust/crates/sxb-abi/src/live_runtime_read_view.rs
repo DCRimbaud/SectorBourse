@@ -492,33 +492,25 @@ fn position_effect_from_postings(
         return "UNKNOWN";
     };
     match posting.account_code() {
-        AccountCode::LongPosition if side == OrderSide::Buy => {
-            if posting.debit_amount().minor_units() > 0 {
-                "OPEN_LONG"
-            } else {
-                "UNKNOWN"
-            }
+        AccountCode::LongPosition
+            if side == OrderSide::Buy && posting.debit_amount().minor_units() > 0 =>
+        {
+            "OPEN_LONG"
         }
-        AccountCode::LongPosition if side == OrderSide::Sell => {
-            if posting.credit_amount().minor_units() > 0 {
-                "CLOSE_LONG"
-            } else {
-                "UNKNOWN"
-            }
+        AccountCode::LongPosition
+            if side == OrderSide::Sell && posting.credit_amount().minor_units() > 0 =>
+        {
+            "CLOSE_LONG"
         }
-        AccountCode::ShortPosition if side == OrderSide::Sell => {
-            if posting.credit_amount().minor_units() > 0 {
-                "OPEN_SHORT"
-            } else {
-                "UNKNOWN"
-            }
+        AccountCode::ShortPosition
+            if side == OrderSide::Sell && posting.credit_amount().minor_units() > 0 =>
+        {
+            "OPEN_SHORT"
         }
-        AccountCode::ShortPosition if side == OrderSide::Buy => {
-            if posting.debit_amount().minor_units() > 0 {
-                "CLOSE_SHORT"
-            } else {
-                "UNKNOWN"
-            }
+        AccountCode::ShortPosition
+            if side == OrderSide::Buy && posting.debit_amount().minor_units() > 0 =>
+        {
+            "CLOSE_SHORT"
         }
         _ => "UNKNOWN",
     }

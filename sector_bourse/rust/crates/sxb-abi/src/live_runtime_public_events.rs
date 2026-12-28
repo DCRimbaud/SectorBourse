@@ -484,8 +484,9 @@ mod tests {
     const LONG_RUN_SEED: u64 = 0x0a11_ce5e_ed00_2026;
     const EXPECTED_FINAL_PUBLIC_EVENTS_HASH: &str =
         "73e510c82c25711797ffddde34b10185e3c158d509ab6e61bbb82c1e6a72b056";
+    // 市场状态 V5 将全历史日内轨迹摘要纳入 committed state hash；该值由 1,000 日固定种子重放冻结。
     const EXPECTED_FINAL_COMMITTED_HASH: &str =
-        "2dd2c8a355c4e939f4dc6d71ce0b5e8386dff7c0bfe160998f1838cc57c3b258";
+        "f076a5cd2d06718d8dd32d2ed5707dc080ac6739324ebe15f14c7ddff712c677";
 
     #[derive(Clone, Copy)]
     struct AbiLongRunRng {
