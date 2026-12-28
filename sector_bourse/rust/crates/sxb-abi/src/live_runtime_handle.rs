@@ -3139,7 +3139,12 @@ fn preview_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -
             let command = request
                 .command
                 .into_command(entry.committed.market.view())?;
-            ensure_account_can_trade(&entry.committed.runtime, &observation, command.account_id())?;
+            ensure_account_can_trade(
+                &entry.committed.runtime,
+                &observation,
+                command.account_id(),
+                intent.opens_new_risk(command.side()),
+            )?;
             let market_view = entry.committed.market.view();
             let (preview, reservation) = match intent {
                 SubmissionIntent::Cash => entry
@@ -3216,7 +3221,12 @@ fn submit_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) ->
             let command = request
                 .command
                 .into_command(entry.committed.market.view())?;
-            ensure_account_can_trade(&entry.committed.runtime, &before, command.account_id())?;
+            ensure_account_can_trade(
+                &entry.committed.runtime,
+                &before,
+                command.account_id(),
+                intent.opens_new_risk(command.side()),
+            )?;
             let mut candidate = entry.committed.runtime.clone();
             let market_view = entry.committed.market.view();
             let result = match intent {
@@ -3282,20 +3292,40 @@ enum SubmissionIntent {
     CloseShort,
 }
 
+impl SubmissionIntent {
+    /// 只有新增风险的意图需要受未清偿欠款门禁；卖出平多和回补空头必须始终可执行。
+    const fn opens_new_risk(self, side: OrderSide) -> bool {
+        match self {
+            Self::Cash => matches!(side, OrderSide::Buy),
+            Self::MarginLong => true,
+            Self::CloseShort => false,
+        }
+    }
+}
+
+/// 账户级交易门禁：未清偿欠款只拦截新增风险，不能连带锁死减仓、平仓与撤单。
+///
+/// 该拒绝必须走可恢复错误契约 `SXB-LIVE-ACCOUNT-INDEBTED`（映射为 `ACCOUNT_INDEBTED`），
+/// 不能返回未登记的异常码，否则宿主会把整条 Rust trading authority 当成 Fatal 关闭，
+/// 玩家界面会表现为右侧交易面板全部不可用。
 pub(super) fn ensure_account_can_trade(
     runtime: &LiveCashStockRuntimeV1,
     observation: &Observation,
     account_id: &str,
+    opens_new_risk: bool,
 ) -> Result<(), LiveFailure> {
-    if runtime
-        .has_outstanding_debt(account_id)
-        .map_err(|error| runtime_failure(error, Some(observation.clone())))?
+    if opens_new_risk
+        && runtime
+            .has_outstanding_debt(account_id)
+            .map_err(|error| runtime_failure(error, Some(observation.clone())))?
     {
         return Err(LiveFailure::with_observation(
             "SXB-LIVE-ACCOUNT-INDEBTED",
             observation.clone(),
         )
-        .diagnostic_with("account has outstanding debt; repay it before trading"));
+        .diagnostic_with(
+            "outstanding debt blocks new risk; cancel, reduce positions, or repay before opening new positions",
+        ));
     }
     Ok(())
 }
@@ -3386,7 +3416,12 @@ fn preview_with_intent_live_typed(
         let command = request
             .command
             .into_command(entry.committed.market.view())?;
-        ensure_account_can_trade(&entry.committed.runtime, &observation, command.account_id())?;
+        ensure_account_can_trade(
+            &entry.committed.runtime,
+            &observation,
+            command.account_id(),
+            intent.opens_new_risk(command.side()),
+        )?;
         let market_view = entry.committed.market.view();
         let (preview, reservation) = match intent {
             SubmissionIntent::Cash => entry
@@ -3432,7 +3467,12 @@ fn submit_with_intent_live_typed(
         let command = request
             .command
             .into_command(entry.committed.market.view())?;
-        ensure_account_can_trade(&entry.committed.runtime, &before, command.account_id())?;
+        ensure_account_can_trade(
+            &entry.committed.runtime,
+            &before,
+            command.account_id(),
+            intent.opens_new_risk(command.side()),
+        )?;
         let mut candidate = entry.committed.runtime.clone();
         let market_view = entry.committed.market.view();
         let result = match intent {
@@ -6583,7 +6623,8 @@ mod tests {
         read_company_valuation, read_current_commodity_contracts, read_day_consumed,
         read_product_catalog, read_view, replace_product_indices, reserve_margin_capacity, restore,
         set_external_quotes, set_quotes, settle_margin_capacity, snapshot, submit,
-        submit_margin_long, SharedProductCatalog, MAX_ACTIVE_PRODUCT_CATALOG_BYTES,
+        submit_margin_long, OrderSide, SharedProductCatalog, SubmissionIntent,
+        MAX_ACTIVE_PRODUCT_CATALOG_BYTES,
     };
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
@@ -9871,5 +9912,13 @@ mod tests {
         );
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
+    }
+
+    #[test]
+    fn outstanding_debt_gate_only_blocks_new_risk_intents() {
+        assert!(SubmissionIntent::Cash.opens_new_risk(OrderSide::Buy));
+        assert!(!SubmissionIntent::Cash.opens_new_risk(OrderSide::Sell));
+        assert!(SubmissionIntent::MarginLong.opens_new_risk(OrderSide::Buy));
+        assert!(!SubmissionIntent::CloseShort.opens_new_risk(OrderSide::Buy));
     }
 }

@@ -1,7 +1,7 @@
 /*
  * 测试职责：锁定 Java OrderReasonCode 与 Rust sxb-orders 持久化名称全集一致。
  * 边界：只读仓库契约源，不加载原生库、不启动游戏或访问存档。
- * 最近修改：2026-12-17。
+ * 最近修改：2026-12-28。
  */
 package org.sectorbourse.contracts.order;
 
@@ -39,7 +39,7 @@ class OrderReasonCodeParityTest {
       java.add(code.name());
     }
     assertEquals(rust, java);
-    assertEquals(39, java.size());
+    assertEquals(40, java.size());
   }
 
   private static Path rustContractsSource() {

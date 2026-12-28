@@ -416,6 +416,8 @@ pub enum OrderReasonCode {
     RecoveryRequired,
     /// 可用保证金不足以建立新风险。
     InsufficientMargin,
+    /// 账户仍有未清偿欠款或费用应付，禁止新交易。
+    AccountIndebted,
 }
 
 impl OrderReasonCode {
@@ -462,6 +464,7 @@ impl OrderReasonCode {
             Self::FillReplayed => "FILL_REPLAYED",
             Self::RecoveryRequired => "RECOVERY_REQUIRED",
             Self::InsufficientMargin => "INSUFFICIENT_MARGIN",
+            Self::AccountIndebted => "ACCOUNT_INDEBTED",
         }
     }
 }

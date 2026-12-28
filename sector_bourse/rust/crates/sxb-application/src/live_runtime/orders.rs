@@ -1916,6 +1916,42 @@ impl LiveCashStockRuntimeV1 {
         }
         Ok(fill_ids)
     }
+    /// 成交现金流不足时取消剩余订单，避免把单笔订单的资金问题升级成市场时钟失败关闭。
+    ///
+    /// 幂等键只由账户和订单身份生成，重放同一订单不会追加第二个撤单事件。
+    /// 首笔成交前取消会通过 `cancel_inner` 退回账本现金预占；共享余量预占在首笔成交时
+    /// 已经结算并释放，此时取消只关闭剩余订单并释放其保证金/借券，不会重复退款。
+    fn cancel_order_for_insufficient_cash(
+        &mut self,
+        order: &OrderV2,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let idempotency_key = stable_token(
+            "live-fill-cash-shortfall",
+            &[order.account_id(), order.order_id()],
+        );
+        let command = OrderCancelCommandV1::new(
+            order.account_id().to_owned(),
+            order.order_id().to_owned(),
+            order.version(),
+            OrderStatus::Cancelled,
+            OrderReasonCode::InsufficientCash,
+            market.ledger_tick(),
+            self.generation_id,
+            idempotency_key,
+            0,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let result = self.cancel_inner(&command, market)?;
+        if result.status() != OrderCommandStatus::Cancelled {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "cash-shortfall cancellation was not accepted",
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn try_fill_order(
         &mut self,
         order: &OrderV2,
@@ -1949,14 +1985,16 @@ impl LiveCashStockRuntimeV1 {
         {
             return Ok(None);
         }
+        let mut opening_available_margin = None;
         if opens_new_risk {
             let risk = self.stock_risk_result(order.account_id(), market.view())?;
             match risk {
-                StockRiskResultV1::Available(snapshot) if !snapshot.can_open_risk() => {
+                StockRiskResultV1::Available(snapshot) if snapshot.can_open_risk() => {
+                    opening_available_margin = Some(snapshot.available_margin());
+                }
+                StockRiskResultV1::Available(_) | StockRiskResultV1::Unavailable(_) => {
                     return Ok(None);
                 }
-                StockRiskResultV1::Available(_) => {}
-                StockRiskResultV1::Unavailable(_) => return Ok(None),
             }
         }
         if self.is_liquidation_order(order)
@@ -2053,41 +2091,93 @@ impl LiveCashStockRuntimeV1 {
                 "active order is missing its reservation",
             )
         })?;
-        let release_cash_reservation = !self
+        let has_prior_fill = self
             .accounts
             .orders()
             .snapshot()
             .fills()
             .iter()
             .any(|fill| fill.command().order_id() == order.order_id());
+        let release_cash_reservation = !has_prior_fill;
         let mut quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let mut impact_projection =
             market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
         let mut fill_price = impact_projection.fill_price();
-        if order.side() == OrderSide::Buy && reservation.kind() != ReservationKind::OpenMarginLong {
-            let affordable = affordable_units(
-                quantity,
-                fill_price,
-                reservation
-                    .total_cash_reservation()
-                    .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?,
-                &self.reservation_policy,
-            )?;
-            if affordable < quantity {
-                quantity = align_down(affordable, quote.lot_size_units().units())?;
-                if quantity <= 0 {
-                    return Ok(None);
-                }
-                quantity_value = Quantity::from_units(quantity)
-                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-                impact_projection = market.project_fill_impact(
-                    order.instrument_id(),
-                    order.side(),
-                    quantity_value,
+        match reservation.kind() {
+            ReservationKind::OpenMarginLong => {
+                // 保证金多头的本金由融资借款支付，成交只从现金账户扣手续费：
+                // 首笔手续费由订单现金缓冲承担；已有成交后缓冲已经释放，只能使用当前自由现金。
+                // 价格上涨导致手续费用超过现金时，先缩减本切片数量，连一手都付不起再取消余单，
+                // 不能继续生成会把 CashFree 扣成负数的账本交易。
+                let fee_budget = if has_prior_fill {
+                    self.cash_balance(order.account_id())?
+                } else {
+                    reservation
+                        .total_cash_reservation()
+                        .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?
+                };
+                let affordable = fee_affordable_units(
+                    quantity,
+                    fill_price,
+                    fee_budget,
+                    &self.reservation_policy,
                 )?;
-                fill_price = impact_projection.fill_price();
+                if affordable < quantity {
+                    quantity = align_down(affordable, quote.lot_size_units().units())?;
+                    if quantity <= 0 {
+                        self.cancel_order_for_insufficient_cash(order, market.view())?;
+                        return Ok(None);
+                    }
+                    quantity_value = Quantity::from_units(quantity)
+                        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+                    impact_projection = market.project_fill_impact(
+                        order.instrument_id(),
+                        order.side(),
+                        quantity_value,
+                    )?;
+                    fill_price = impact_projection.fill_price();
+                }
             }
+            ReservationKind::OpenCashBuy => {
+                let spendable_budget = if has_prior_fill {
+                    // 共享余量预占在首笔成交时已按实际花费结算并把剩余额度退回 CashFree；
+                    // 后续自动切片必须同时受当前自由现金与可用保证金约束（与票据购买力同口径），
+                    // 不能反复使用已失效的原始预占总额：否则价格上行或连续切片会把 CashFree
+                    // 扣成负数，触发市场时钟失败关闭，或悄悄动用已经质押的保证金现金。
+                    let cash_free = self.cash_balance(order.account_id())?;
+                    let margin_cap = opening_available_margin
+                        .map(|margin| margin.minor_units().max(0))
+                        .unwrap_or(0);
+                    Money::from_minor_units(cash_free.minor_units().max(0).min(margin_cap))
+                } else {
+                    reservation
+                        .total_cash_reservation()
+                        .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?
+                };
+                let affordable = affordable_units(
+                    quantity,
+                    fill_price,
+                    spendable_budget,
+                    &self.reservation_policy,
+                )?;
+                if affordable < quantity {
+                    quantity = align_down(affordable, quote.lot_size_units().units())?;
+                    if quantity <= 0 {
+                        self.cancel_order_for_insufficient_cash(order, market.view())?;
+                        return Ok(None);
+                    }
+                    quantity_value = Quantity::from_units(quantity)
+                        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+                    impact_projection = market.project_fill_impact(
+                        order.instrument_id(),
+                        order.side(),
+                        quantity_value,
+                    )?;
+                    fill_price = impact_projection.fill_price();
+                }
+            }
+            _ => {}
         }
         if order.order_type() == OrderType::Limit {
             match (order.side(), order.limit_price()) {
@@ -2432,7 +2522,7 @@ impl LiveCashStockRuntimeV1 {
         let limit_price = (order.order_type() == OrderType::Limit)
             .then(|| order.limit_price())
             .flatten();
-        let quantity = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+        let mut quantity = if order.fill_policy() == OrderFillPolicy::RemainingActive {
             market.view().auto_batch_quantity(
                 order.instrument_id(),
                 order.side(),
@@ -2445,27 +2535,22 @@ impl LiveCashStockRuntimeV1 {
         } else {
             requested.min(tick_remaining).min(day_remaining)
         };
-        let quantity = align_down(quantity, quote.lot_size_units().units())?;
+        quantity = align_down(quantity, quote.lot_size_units().units())?;
         if quantity <= 0 {
             return Ok(None);
         }
-        let quantity_value = Quantity::from_units(quantity)
+        let mut quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let global_sequence = self.accounts.orders().snapshot().next_global_sequence();
         let fill_id = format!("fill-{global_sequence}");
-        let impact_projection =
+        let mut impact_projection =
             market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
-        let fill_price = impact_projection.fill_price();
+        let mut fill_price = impact_projection.fill_price();
         if order.order_type() == OrderType::Limit
             && order.limit_price().is_some_and(|limit| fill_price < limit)
         {
             return Ok(None);
         }
-        let notional = checked_notional(fill_price, quantity_value)?;
-        let fee = self
-            .reservation_policy
-            .fee_for(notional)
-            .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
         let reserved_cash = reservation
             .total_cash_reservation()
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
@@ -2477,6 +2562,33 @@ impl LiveCashStockRuntimeV1 {
             .fills()
             .iter()
             .any(|fill| fill.command().order_id() == order.order_id());
+        // 空头开仓只支付手续费，不消耗证券本金。首笔成交可以用“本单现金预占 + 剩余自由现金”
+        // 共同承担费用；共享余量预占释放后的后续切片只能用当前自由现金。费用不足时同样缩减
+        // 切片或取消余单，避免短期开仓计划在市场时钟推进中失败关闭。
+        let fee_budget = if release_cash_reservation {
+            money_add(reserved_cash, available_cash_free)?
+        } else {
+            available_cash_free
+        };
+        let affordable =
+            fee_affordable_units(quantity, fill_price, fee_budget, &self.reservation_policy)?;
+        if affordable < quantity {
+            quantity = align_down(affordable, quote.lot_size_units().units())?;
+            if quantity <= 0 {
+                self.cancel_order_for_insufficient_cash(order, market.view())?;
+                return Ok(None);
+            }
+            quantity_value = Quantity::from_units(quantity)
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+            impact_projection =
+                market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
+            fill_price = impact_projection.fill_price();
+        }
+        let notional = checked_notional(fill_price, quantity_value)?;
+        let fee = self
+            .reservation_policy
+            .fee_for(notional)
+            .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
         let final_tick = u64::from(market.view().ticks_per_day())
             .checked_sub(1)
             .zip(Some(market.view().local_tick()))

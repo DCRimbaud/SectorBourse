@@ -121,5 +121,8 @@ public enum OrderReasonCode {
   RECOVERY_REQUIRED,
 
   /** 可用保证金不足以建立新的保证金订单。 */
-  INSUFFICIENT_MARGIN
+  INSUFFICIENT_MARGIN,
+
+  /** 账户仍有未清偿欠款或费用应付，需先清偿后才能继续交易。 */
+  ACCOUNT_INDEBTED
 }

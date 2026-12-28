@@ -1381,6 +1381,7 @@ fn reason_code(value: &str) -> Option<OrderReasonCode> {
         "INSUFFICIENT_POSITION" => OrderReasonCode::InsufficientPosition,
         "RESERVATION_REJECTED" => OrderReasonCode::ReservationRejected,
         "INSUFFICIENT_MARGIN" => OrderReasonCode::InsufficientMargin,
+        "ACCOUNT_INDEBTED" => OrderReasonCode::AccountIndebted,
         "STALE_VERSION" => OrderReasonCode::StaleVersion,
         "ORDER_NOT_FOUND" => OrderReasonCode::OrderNotFound,
         "TERMINAL_ORDER" => OrderReasonCode::TerminalOrder,

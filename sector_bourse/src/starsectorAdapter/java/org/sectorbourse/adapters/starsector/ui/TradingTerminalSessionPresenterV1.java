@@ -3725,6 +3725,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   /** 现金提单最多只能动用未被保证金质押的部分，避免同一笔现金重复使用。 */
   long ticketSpendableCashMinorUnits(CommittedSnapshotV1 current) {
+    // 这是购买力（min(自由现金, 可用保证金)），会随未实现盈亏变化；UI 必须使用独立的
+    // “可动用现金”文案键，不能复用“现金余额”键，否则玩家会误以为真实现金在随行情波动。
     return sessionPresenterProjection(current).ticketSpendableCashMinorUnits;
   }
 

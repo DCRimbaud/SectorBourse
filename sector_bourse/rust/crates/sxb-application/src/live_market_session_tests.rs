@@ -17,6 +17,9 @@ use sxb_corporate::DividendRuntimeOwnerV1;
 use sxb_funds::{
     FundCalendarPolicyV1, FundDefinitionV1, FundFeePolicyV1, FundQuotaPolicyV1, FundRuntimeOwnerV1,
 };
+use sxb_ledger::{
+    AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
+};
 use sxb_market::{
     MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1,
 };
@@ -24,7 +27,7 @@ use sxb_orders::{
     OrderCancelCommandV1, OrderCommandStatus, OrderFillPolicy, OrderReasonCode, OrderSide,
     OrderStatus, OrderSubmissionCommandV1, OrderType, ReservationState, TimeInForce,
 };
-use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
+use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1, StockRiskResultV1};
 use sxb_types::{GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps};
 
 pub(crate) fn decode_advance_result(
@@ -62,6 +65,31 @@ fn bootstrap_with_cash_and_account_count(
     account_count: usize,
     cash_minor_units: i64,
 ) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    bootstrap_with_cash_account_count_and_fee(ticks_per_day, account_count, cash_minor_units, 0, 0)
+}
+
+fn bootstrap_with_cash_and_fee(
+    ticks_per_day: u32,
+    cash_minor_units: i64,
+    fee_rate_bps_minor_units: i64,
+    minimum_fee_minor_units: i64,
+) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    bootstrap_with_cash_account_count_and_fee(
+        ticks_per_day,
+        1,
+        cash_minor_units,
+        fee_rate_bps_minor_units,
+        minimum_fee_minor_units,
+    )
+}
+
+fn bootstrap_with_cash_account_count_and_fee(
+    ticks_per_day: u32,
+    account_count: usize,
+    cash_minor_units: i64,
+    fee_rate_bps_minor_units: i64,
+    minimum_fee_minor_units: i64,
+) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
     let accounts = (0..account_count)
         .map(|index| {
             let account_id = if account_count == 1 {
@@ -89,8 +117,8 @@ fn bootstrap_with_cash_and_account_count(
             "policyId": "cash-standard",
             "priceBufferBps": 0,
             "impactBufferBps": 0,
-            "feeRateBps": 0,
-            "minimumFeeMinorUnits": 0
+            "feeRateBps": fee_rate_bps_minor_units,
+            "minimumFeeMinorUnits": minimum_fee_minor_units
         },
         "impactPolicy": {
             "pressureRetentionPpm": 1000000,
@@ -159,9 +187,53 @@ fn buy_command(
     )?)
 }
 
+fn withdraw_free_cash_to(
+    runtime: &mut LiveCashStockRuntimeV1,
+    market: &crate::LiveMarketStateV1,
+    account_id: &str,
+    target_minor_units: i64,
+    key: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let free = runtime.cash_balance(account_id)?.minor_units();
+    let amount = free
+        .checked_sub(target_minor_units)
+        .ok_or("withdraw target exceeds free cash")?;
+    if amount <= 0 {
+        return Ok(());
+    }
+    let amount = Money::from_minor_units(amount);
+    let transaction = LedgerTransaction::new(
+        format!("withdraw-{key}"),
+        account_id.to_owned(),
+        format!("withdraw-key-{key}"),
+        market.ledger_tick(),
+        LedgerTransactionKind::Withdrawal,
+        LedgerStatus::Committed,
+        None,
+        None,
+        None,
+        None,
+        vec![
+            LedgerPosting::debit_posting(AccountCode::ExternalFleet, amount)?,
+            LedgerPosting::credit_posting(AccountCode::CashFree, amount)?,
+        ],
+    )?;
+    runtime.commit_ledger_transaction(transaction, market.view())?;
+    Ok(())
+}
+
 pub(crate) fn day_facts(
     market: &crate::LiveMarketStateV1,
     day_id: u64,
+) -> Result<MarketDayOpenFactsV1, Box<dyn std::error::Error>> {
+    day_facts_with_reference_price(market, day_id, None)
+}
+
+/// 构造指定开日基准价的市场日开事实；回归测试用它模拟连续上涨的行情。
+fn day_facts_with_reference_price(
+    market: &crate::LiveMarketStateV1,
+    day_id: u64,
+    reference_price_override: Option<Price>,
 ) -> Result<MarketDayOpenFactsV1, Box<dyn std::error::Error>> {
     let clock = market.clock();
     let mut lanes = BTreeMap::new();
@@ -170,7 +242,7 @@ pub(crate) fn day_facts(
         let day_state = lane.day_state();
         let facts = MarketDayOpenLaneFactsV1::new(MarketDayOpenLaneInputV1 {
             instrument_id: instrument_id.clone(),
-            reference_price: snapshot.clean_mark(),
+            reference_price: reference_price_override.unwrap_or_else(|| snapshot.clean_mark()),
             spread_bps: snapshot.spread_bps(),
             effective_spread_bps: snapshot.effective_spread_bps(),
             base_volume_at_open: snapshot.base_volume_at_open(),
@@ -1011,6 +1083,433 @@ fn remaining_active_auto_batch_spans_days_and_survives_restore(
         .map(|lot| i128::from(lot.signed_quantity()))
         .sum();
     assert_eq!(held_units, 600);
+    Ok(())
+}
+
+/// 每次抬高 5% 的测试行情，涨幅低于熔断阈值，确保订单仍能进入成交执行器。
+fn raised_reference_price(price: Price) -> Result<Price, Box<dyn std::error::Error>> {
+    let raw = i128::from(price.raw())
+        .checked_mul(105)
+        .ok_or("reference price overflow")?
+        / 100;
+    Ok(Price::from_raw(i64::try_from(raw)?)?)
+}
+
+#[test]
+fn remaining_active_cash_buy_never_overdraws_cash_when_price_rises(
+) -> Result<(), Box<dyn std::error::Error>> {
+    // 复现实机故障链：全额现金预占的自动买单首笔成交后，价格逐日上涨，
+    // 旧实现仍按原始预占总额计算每个切片，最终把 CashFree 扣成负数并使市场时钟失败。
+    // 修复后必须满足：每个切片不超当前可动用现金、现金桶不允许为负、余单在资金耗尽时取消，
+    // 中途保存恢复后仍保持同一约束。
+    let account_id = "acct-alpha";
+    let probe = bootstrap_with_cash(2, 1_000_000_000)?;
+    let (probe_runtime, probe_market) = advance_to_local_tick(
+        probe.runtime,
+        probe.market_state,
+        1,
+        "cash-budget-overdraw-probe",
+    )?;
+    let command = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+        account_id.to_owned(),
+        "equity:aaa".to_owned(),
+        OrderType::Market,
+        OrderSide::Buy,
+        Quantity::from_units(600)?,
+        None,
+        None,
+        None,
+        TimeInForce::Gtc,
+        GenerationId::parse("0000000001")?,
+        "cash-budget-overdraw".to_owned(),
+        probe_market.ledger_tick(),
+        0,
+        None,
+        MarginLeverageV1::defaults(),
+        OrderFillPolicy::RemainingActive,
+    )?;
+    let (_, reservation) = probe_runtime.preview_with_reservation(&command, probe_market.view())?;
+    let reserved_cash = reservation.total_cash_reservation()?;
+    assert!(reserved_cash.minor_units() > 0);
+
+    let exact = bootstrap_with_cash(2, reserved_cash.minor_units())?;
+    let (mut runtime, mut market) = advance_to_local_tick(
+        exact.runtime,
+        exact.market_state,
+        1,
+        "cash-budget-overdraw-exact",
+    )?;
+    let accepted = runtime.submit(&command, market.view())?;
+    assert_eq!(accepted.status(), OrderCommandStatus::Accepted);
+    let order_id = runtime
+        .orders()
+        .snapshot()
+        .orders()
+        .iter()
+        .find(|order| order.idempotency_key() == "cash-budget-overdraw")
+        .ok_or("submitted cash auto-batch order is missing")?
+        .order_id()
+        .to_owned();
+    assert_eq!(
+        runtime.cash_balance(account_id)?,
+        Money::zero(),
+        "the test must start with the entire reservation locked"
+    );
+
+    let initial_reference = market
+        .view()
+        .quote("equity:aaa")
+        .ok_or("initial quote is missing")?
+        .clean_mark();
+    let mut next_reference = raised_reference_price(initial_reference)?;
+    let day_two = 2_u64;
+    let mut day_two_facts = BTreeMap::new();
+    day_two_facts.insert(
+        day_two,
+        day_facts_with_reference_price(&market, day_two, Some(next_reference))?,
+    );
+    let day_two_outcome = advance_live_market_session(
+        runtime,
+        market,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        LiveMarketAdvancePlanV1 {
+            request_id: "cash-budget-overdraw-open-day-two".to_owned(),
+            request_hash: format!("{:064x}", 0x3000_u64 + day_two),
+            target: MarketClockTargetV1::new(day_two, 0)?,
+            day_open_facts: day_two_facts,
+            company_day_observations: Vec::new(),
+        },
+    )?;
+    runtime = day_two_outcome.runtime;
+    market = day_two_outcome.market;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("cash auto-batch order disappeared at day two open")?
+            .remaining_quantity()
+            .units(),
+        600
+    );
+
+    let mut final_status = OrderStatus::Active;
+    let mut restored_after_partial = false;
+    for day in 3_u64..=24 {
+        next_reference = raised_reference_price(next_reference)?;
+        let mut facts = BTreeMap::new();
+        facts.insert(
+            day,
+            day_facts_with_reference_price(&market, day, Some(next_reference))?,
+        );
+        let outcome = advance_live_market_session(
+            runtime,
+            market,
+            LiveMarketSideDomainStateV1 {
+                fund_runtime: None,
+                dividend_runtime: None,
+                company_day: None,
+            },
+            LiveMarketAdvancePlanV1 {
+                request_id: format!("cash-budget-overdraw-day-{day}"),
+                request_hash: format!("{:064x}", 0x3000_u64 + day),
+                target: MarketClockTargetV1::new(day, 0)?,
+                day_open_facts: facts,
+                company_day_observations: Vec::new(),
+            },
+        )?;
+        runtime = outcome.runtime;
+        market = outcome.market;
+        final_status = runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("cash auto-batch order disappeared")?
+            .status();
+        let buckets = runtime.cash_buckets(account_id)?;
+        assert!(
+            buckets.iter().all(|bucket| bucket.minor_units() >= 0),
+            "cash bucket became negative on day {day}: {buckets:?}"
+        );
+        if !restored_after_partial && final_status == OrderStatus::PartiallyFilled {
+            let (restored_runtime, restored_market) =
+                restore_runtime_and_market(&runtime, &market)?;
+            runtime = restored_runtime;
+            market = restored_market;
+            restored_after_partial = true;
+        }
+        if final_status.is_terminal() {
+            break;
+        }
+    }
+    assert!(
+        restored_after_partial,
+        "the test must cover restore after a partial cash-buy fill"
+    );
+    assert!(
+        final_status.is_terminal(),
+        "rising prices must consume at most the reserved budget and terminate the remainder"
+    );
+    assert_eq!(final_status, OrderStatus::Cancelled);
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("terminal cash auto-batch order is missing")?
+            .reason_code(),
+        Some(OrderReasonCode::InsufficientCash)
+    );
+    let buckets = runtime.cash_buckets(account_id)?;
+    assert_eq!(
+        buckets[1],
+        Money::zero(),
+        "terminal order must not leave stale cash reserved"
+    );
+    let spent_minor_units = reserved_cash
+        .minor_units()
+        .checked_sub(buckets[0].minor_units())
+        .ok_or("cash spend underflow")?;
+    assert!(spent_minor_units >= 0);
+    assert!(
+        spent_minor_units <= reserved_cash.minor_units(),
+        "auto-batch spent {spent_minor_units} above reserved {}",
+        reserved_cash.minor_units()
+    );
+    let _ = restore_runtime_and_market(&runtime, &market)?;
+    Ok(())
+}
+
+#[test]
+fn remaining_active_margin_long_cancels_when_cash_fee_is_exhausted(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let account_id = "acct-alpha";
+    let minimum_fee = Money::from_whole_credits(2_000)?;
+    let result = bootstrap_with_cash_and_fee(2, 100_000_000, 0, minimum_fee.minor_units())?;
+    let (mut runtime, mut market) = advance_to_local_tick(
+        result.runtime,
+        result.market_state,
+        1,
+        "margin-fee-budget-prep",
+    )?;
+    let command = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+        account_id.to_owned(),
+        "equity:aaa".to_owned(),
+        OrderType::Market,
+        OrderSide::Buy,
+        Quantity::from_units(600)?,
+        None,
+        None,
+        None,
+        TimeInForce::Gtc,
+        GenerationId::parse("0000000001")?,
+        "margin-fee-budget".to_owned(),
+        market.ledger_tick(),
+        0,
+        None,
+        MarginLeverageV1::from_half_units(10)?,
+        OrderFillPolicy::RemainingActive,
+    )?;
+    assert_eq!(
+        runtime
+            .submit_margin_long(&command, market.view())?
+            .status(),
+        OrderCommandStatus::Accepted
+    );
+    let order_id = find_order_id_by_key(&runtime, account_id, "margin-fee-budget")?;
+
+    let mut partial_seen = false;
+    for attempt in 0..4_u64 {
+        let (next_runtime, next_market) =
+            advance_one_open_day(runtime, market, &format!("margin-fee-budget-day-{attempt}"))?;
+        runtime = next_runtime;
+        market = next_market;
+        if runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("margin fee order disappeared")?
+            .status()
+            == OrderStatus::PartiallyFilled
+        {
+            partial_seen = true;
+            break;
+        }
+    }
+    assert!(
+        partial_seen,
+        "margin order must partially fill before fee test"
+    );
+
+    let current_cash = runtime.cash_balance(account_id)?;
+    let StockRiskResultV1::Available(risk_before) =
+        runtime.stock_risk_result(account_id, market.view())?
+    else {
+        return Err("margin risk snapshot is unavailable before withdrawal".into());
+    };
+    let required = current_cash
+        .minor_units()
+        .checked_sub(risk_before.available_margin().minor_units())
+        .ok_or("margin required amount overflow")?
+        .max(0);
+    let target_minor = required
+        .checked_add(Money::from_whole_credits(500)?.minor_units())
+        .ok_or("margin target overflow")?;
+    assert!(
+        target_minor < minimum_fee.minor_units(),
+        "test setup needs free cash below the next minimum fee"
+    );
+    withdraw_free_cash_to(
+        &mut runtime,
+        &market,
+        account_id,
+        target_minor,
+        "margin-fee-budget",
+    )?;
+    let StockRiskResultV1::Available(risk_after) =
+        runtime.stock_risk_result(account_id, market.view())?
+    else {
+        return Err("margin risk snapshot is unavailable after withdrawal".into());
+    };
+    assert!(risk_after.can_open_risk());
+
+    let mut final_status = OrderStatus::PartiallyFilled;
+    for attempt in 0..3_u64 {
+        if final_status.is_terminal() {
+            break;
+        }
+        let (next_runtime, next_market) = advance_one_open_day(
+            runtime,
+            market,
+            &format!("margin-fee-budget-trigger-{attempt}"),
+        )?;
+        runtime = next_runtime;
+        market = next_market;
+        final_status = runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("margin fee order disappeared after trigger")?
+            .status();
+    }
+    assert_eq!(final_status, OrderStatus::Cancelled);
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("cancelled margin fee order disappeared")?
+            .reason_code(),
+        Some(OrderReasonCode::InsufficientCash)
+    );
+    assert_eq!(
+        runtime.margin_capacity().total_held(account_id),
+        Money::zero()
+    );
+    let buckets = runtime.cash_buckets(account_id)?;
+    assert!(buckets.iter().all(|bucket| bucket.minor_units() >= 0));
+    let _ = restore_runtime_and_market(&runtime, &market)?;
+    Ok(())
+}
+
+#[test]
+fn remaining_active_short_open_cancels_when_cash_fee_is_exhausted(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let account_id = "acct-alpha";
+    let minimum_fee = Money::from_whole_credits(2_000)?;
+    let result = bootstrap_with_cash_and_fee(12, 100_000_000, 0, minimum_fee.minor_units())?;
+    let (mut runtime, mut market) = advance_to_local_tick(
+        result.runtime,
+        result.market_state,
+        11,
+        "short-fee-budget-prep",
+    )?;
+    let order_id = remaining_active_short_order(
+        &mut runtime,
+        &market,
+        OrderSide::Sell,
+        100,
+        "short-fee-budget",
+    )?;
+    let (next_runtime, next_market) =
+        advance_one_open_day(runtime, market, "short-fee-budget-day-open")?;
+    runtime = next_runtime;
+    market = next_market;
+    let (next_runtime, next_market) =
+        advance_to_local_tick(runtime, market, 1, "short-fee-budget-first-slice")?;
+    runtime = next_runtime;
+    market = next_market;
+    assert_eq!(
+        runtime
+            .orders()
+            .order(account_id, &order_id)
+            .ok_or("short fee order disappeared")?
+            .status(),
+        OrderStatus::PartiallyFilled
+    );
+
+    let current_cash = runtime.cash_balance(account_id)?;
+    let StockRiskResultV1::Available(risk_before) =
+        runtime.stock_risk_result(account_id, market.view())?
+    else {
+        return Err("short risk snapshot is unavailable before withdrawal".into());
+    };
+    let required = current_cash
+        .minor_units()
+        .checked_sub(risk_before.available_margin().minor_units())
+        .ok_or("short required amount overflow")?
+        .max(0);
+    let target_minor = required
+        .checked_add(Money::from_whole_credits(500)?.minor_units())
+        .ok_or("short target overflow")?;
+    assert!(
+        target_minor < minimum_fee.minor_units(),
+        "test setup needs free cash below the next minimum fee"
+    );
+    withdraw_free_cash_to(
+        &mut runtime,
+        &market,
+        account_id,
+        target_minor,
+        "short-fee-budget",
+    )?;
+    let StockRiskResultV1::Available(risk_after) =
+        runtime.stock_risk_result(account_id, market.view())?
+    else {
+        return Err("short risk snapshot is unavailable after withdrawal".into());
+    };
+    assert!(risk_after.can_open_risk());
+
+    let (next_runtime, next_market) =
+        advance_one_open_day(runtime, market, "short-fee-budget-trigger-open")?;
+    runtime = next_runtime;
+    market = next_market;
+    let (next_runtime, next_market) =
+        advance_to_local_tick(runtime, market, 1, "short-fee-budget-trigger-fill")?;
+    runtime = next_runtime;
+    market = next_market;
+    let order = runtime
+        .orders()
+        .order(account_id, &order_id)
+        .ok_or("short fee order disappeared after trigger")?;
+    assert_eq!(order.status(), OrderStatus::Cancelled);
+    assert_eq!(order.reason_code(), Some(OrderReasonCode::InsufficientCash));
+    let reservation_id = order
+        .reservation_id()
+        .ok_or("cancelled short order has no reservation id")?
+        .to_owned();
+    let pool = runtime
+        .stock_borrow_pools()
+        .values()
+        .next()
+        .ok_or("short borrow pool is missing")?;
+    assert_eq!(pool.active_reservation_quantity(&reservation_id), None);
+    assert!(pool.has_released_request(&reservation_id));
+    assert_eq!(
+        runtime.margin_capacity().total_held(account_id),
+        Money::zero()
+    );
+    let buckets = runtime.cash_buckets(account_id)?;
+    assert!(buckets.iter().all(|bucket| bucket.minor_units() >= 0));
+    let _ = restore_runtime_and_market(&runtime, &market)?;
     Ok(())
 }
 

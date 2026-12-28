@@ -2140,11 +2140,10 @@ pub(super) fn rate_amount_ppm(amount: Money, rate_ppm: i64) -> Result<Money, Liv
         .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
     Ok(Money::from_minor_units(raw))
 }
-pub(super) fn affordable_units(
+/// 在单调可成交区间内二分查找满足条件的最大单位数；0 始终作为安全下界。
+fn max_units_where(
     maximum: i64,
-    price: Price,
-    budget: Money,
-    policy: &OrderReservationPolicyV1,
+    mut acceptable: impl FnMut(i64) -> Result<bool, LiveRuntimeError>,
 ) -> Result<i64, LiveRuntimeError> {
     let mut low = 0_i64;
     let mut high = maximum;
@@ -2170,13 +2169,7 @@ pub(super) fn affordable_units(
                     "affordability midpoint overflow",
                 )
             })?;
-        let quantity = Quantity::from_units(midpoint)
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-        let notional = checked_notional(price, quantity)?;
-        let fee = policy
-            .fee_for(notional)
-            .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        if money_add(notional, fee)? <= budget {
+        if acceptable(midpoint)? {
             low = midpoint;
         } else {
             high = midpoint.checked_sub(1).ok_or_else(|| {
@@ -2188,6 +2181,42 @@ pub(super) fn affordable_units(
         }
     }
     Ok(low)
+}
+/// 返回同时覆盖成交本金与手续费时，给定现金预算最多可买的数量。
+pub(super) fn affordable_units(
+    maximum: i64,
+    price: Price,
+    budget: Money,
+    policy: &OrderReservationPolicyV1,
+) -> Result<i64, LiveRuntimeError> {
+    max_units_where(maximum, |units| {
+        let quantity = Quantity::from_units(units)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let notional = checked_notional(price, quantity)?;
+        let fee = policy
+            .fee_for(notional)
+            .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+        Ok(money_add(notional, fee)? <= budget)
+    })
+}
+/// 返回只从现金账户支付手续费时，给定现金预算最多可成交的数量。
+///
+/// 保证金多头和空头开仓的本金不占现金，只有手续费受 `CashFree` 约束。
+pub(super) fn fee_affordable_units(
+    maximum: i64,
+    price: Price,
+    budget: Money,
+    policy: &OrderReservationPolicyV1,
+) -> Result<i64, LiveRuntimeError> {
+    max_units_where(maximum, |units| {
+        let quantity = Quantity::from_units(units)
+            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let notional = checked_notional(price, quantity)?;
+        let fee = policy
+            .fee_for(notional)
+            .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+        Ok(fee <= budget)
+    })
 }
 pub(super) fn liquidation_target_units(
     snapshot: &sxb_risk::StockRiskSnapshotV1,

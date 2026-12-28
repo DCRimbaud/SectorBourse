@@ -350,7 +350,7 @@ impl LiveCashStockRuntimeV1 {
             .checked_sub(balance.debit())
             .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))
     }
-    /// 判断账户是否仍有未清偿欠款或费用应付；欠款期间只允许还款和系统强平，不允许玩家新交易。
+    /// 判断账户是否仍有未清偿欠款或费用应付；欠款期间禁止新开风险，但允许撤单、减仓/平仓、还款和系统强平。
     pub fn has_outstanding_debt(&self, account_id: &str) -> Result<bool, LiveRuntimeError> {
         self.require_account(account_id)?;
         let projection = self.accounts.ledger().account_projection(account_id);

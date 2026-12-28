@@ -250,6 +250,12 @@ final class PlayerFacingCopyV1 {
             "sxb.ui.order.reason.insufficient_margin",
             "Insufficient available margin",
             "可用保证金不足");
+      case ACCOUNT_INDEBTED:
+        return text(
+            localizer,
+            "sxb.ui.order.reason.account_indebted",
+            "Debt blocks new positions; reduce or repay",
+            "有未清偿欠款，暂不能新开仓");
       case INSUFFICIENT_POSITION:
         return text(
             localizer,

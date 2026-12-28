@@ -2315,7 +2315,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                     ? session().label("sxb.ui.runtime.available_margin", "可用保证金")
                         + " "
                         + session().ticketAvailableMarginText(current)
-                    : session().label("sxb.ui.runtime.cash_free", "可用现金")
+                    : session().label("sxb.ui.runtime.spendable_cash", "可动用现金")
                         + " "
                         + session().ticketSpendableCashText(current))));
     if (marginEligible && session().ticketFinancing == TicketFinancing.MARGIN_LONG) {
@@ -2719,7 +2719,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                     ? session().label("sxb.ui.runtime.available_margin", "可用保证金")
                         + " "
                         + session().ticketAvailableMarginText(current)
-                    : session().label("sxb.ui.runtime.cash_free", "可用现金")
+                    : session().label("sxb.ui.runtime.spendable_cash", "可动用现金")
                         + " "
                         + session().ticketSpendableCashText(current),
                 1f,

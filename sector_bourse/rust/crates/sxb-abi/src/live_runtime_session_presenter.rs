@@ -699,6 +699,8 @@ fn project(
         .map(|bucket| bucket.minor_units())
         .unwrap_or(0);
     let available_margin = risk_snapshot.map(|snapshot| snapshot.available_margin().minor_units());
+    // 票据里的可动用现金不是纯 CashFree：现金买单不能动用已质押给保证金仓位的资金，
+    // 因此取“自由现金”和“可用保证金”的较小值；未实现盈亏可能通过后者影响该购买力。
     let ticket_spendable_cash_minor_units = match available_margin {
         Some(available) if available > 0 => cash_free.max(0).min(available),
         _ => 0,

@@ -99,6 +99,7 @@ const ORDER_INSUFFICIENT_MARGIN: &str = "INSUFFICIENT_MARGIN";
 const ORDER_IDEMPOTENCY_CONFLICT: &str = "IDEMPOTENCY_CONFLICT";
 const ORDER_LEDGER_REJECTED: &str = "LEDGER_REJECTED";
 const ORDER_RESERVATION_REJECTED: &str = "RESERVATION_REJECTED";
+const ORDER_ACCOUNT_INDEBTED: &str = "ACCOUNT_INDEBTED";
 
 const fn recoverable(
     player_message_key: &'static str,
@@ -172,6 +173,8 @@ pub(super) fn live_error_contract(diagnostic_code: &str) -> LiveErrorContract {
         "SXB-LIVE-INSUFFICIENT-MARGIN" => {
             recoverable(PLAYER_READ_FAILED, ORDER_INSUFFICIENT_MARGIN)
         }
+        // 欠款是正常业务拒绝而非协议/完整性故障；登记为可恢复原因，避免关闭整个 authority。
+        "SXB-LIVE-ACCOUNT-INDEBTED" => recoverable(PLAYER_READ_FAILED, ORDER_ACCOUNT_INDEBTED),
         "SXB-LIVE-IDEMPOTENCY" => recoverable(PLAYER_READ_FAILED, ORDER_IDEMPOTENCY_CONFLICT),
         "SXB-LIVE-LEDGER" => recoverable(PLAYER_READ_FAILED, ORDER_LEDGER_REJECTED),
         "SXB-LIVE-ORDER-TYPE" | "SXB-LIVE-ORDER" | "SXB-LIVE-OVERFLOW" | "SXB-LIVE-REQUEST" => {
@@ -330,6 +333,15 @@ mod tests {
         assert!(!cash.retryable());
         assert_eq!(cash.player_message_key(), PLAYER_READ_FAILED);
         assert_eq!(cash.domain_reason_code(), Some(ORDER_INSUFFICIENT_CASH));
+
+        let indebted = live_error_contract("SXB-LIVE-ACCOUNT-INDEBTED");
+        assert_eq!(indebted.severity(), LiveErrorSeverity::Error);
+        assert_eq!(
+            indebted.recoverability(),
+            LiveErrorRecoverability::Recoverable
+        );
+        assert!(!indebted.retryable());
+        assert_eq!(indebted.domain_reason_code(), Some("ACCOUNT_INDEBTED"));
 
         let stale = live_error_contract("SXB-LIVE-HANDLE-SEQUENCE");
         assert!(stale.retryable());

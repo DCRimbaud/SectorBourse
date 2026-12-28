@@ -40,6 +40,10 @@
       "text": "Cash balance",
       "maxLength": 24
     },
+    "sxb.ui.runtime.spendable_cash": {
+      "text": "Spendable cash",
+      "maxLength": 24
+    },
     "sxb.ui.runtime.cash_balance": {
       "text": "Cash balance",
       "maxLength": 24
@@ -3786,6 +3790,10 @@
     },
     "sxb.ui.order.reason.insufficient_margin": {
       "text": "Insufficient available margin",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.account_indebted": {
+      "text": "Debt blocks new positions; reduce or repay",
       "maxLength": 48
     },
     "sxb.ui.order.reason.insufficient_position": {
