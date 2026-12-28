@@ -234,6 +234,13 @@ class TradingWorkstationLayoutV1Test {
     assertEquals(41f, shortViewport.y(), 0.0001f);
   }
 
+  @Test
+  void uniformScaleMapsEveryResolutionToTheSameMasterCanvas() {
+    assertEquals(1f, TradingWorkstationLayoutV1.uniformScaleFor(1920f, 1080f), 0.000001f);
+    assertEquals(0.6541667f, TradingWorkstationLayoutV1.uniformScaleFor(1256f, 707f), 0.00001f);
+    assertEquals(0.6479167f, TradingWorkstationLayoutV1.uniformScaleFor(1244f, 700f), 0.00001f);
+  }
+
   private static void assertNonOverlapping(TradingWorkstationLayoutV1 layout) {
     assertPositive(layout.header());
     assertPositive(layout.navigation());

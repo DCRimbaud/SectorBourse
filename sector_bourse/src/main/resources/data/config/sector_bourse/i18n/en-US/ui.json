@@ -37,11 +37,11 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_free": {
-      "text": "Free cash",
+      "text": "Cash balance",
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "Available cash",
+      "text": "Cash balance",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -235,6 +235,10 @@
     "sxb.ui.runtime.available_margin": {
       "text": "Available margin",
       "maxLength": 28
+    },
+    "sxb.ui.runtime.total_liabilities": {
+      "text": "Total liabilities",
+      "maxLength": 24
     },
     "sxb.ui.risk.dashboard": {
       "text": "Risk & margin",
@@ -913,7 +917,7 @@
       "maxLength": 8
     },
     "sxb.ui.ticket.insufficient_margin": {
-      "text": "Available margin cannot support a new long position.",
+      "text": "Insufficient available margin.",
       "maxLength": 120
     },
     "sxb.ui.ticket.liquidation": {

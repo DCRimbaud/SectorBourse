@@ -209,6 +209,12 @@ abstract class TradingTerminalWorkstationStateV1
   /** 当前用于绘制和命中的响应式布局。 */
   TradingWorkstationLayoutV1 workstationLayout;
 
+  /** 逻辑 1920×1080 母版到真实窗口的统一缩放系数；文字、图表和所有区域共享。 */
+  float workstationScale = 1f;
+
+  /** 当前原生区域面板实际构建时使用的缩放系数；变化时必须重建宿主面板。 */
+  float workstationBuiltScale = 1f;
+
   TradingWorkstationLayoutV1.Bounds workstationInspectorBounds;
 
   /** 当前区域树对应的导航页面；页面切换才允许重建稳定外壳。 */
@@ -219,6 +225,28 @@ abstract class TradingTerminalWorkstationStateV1
     TradingWorkstationDataChainHealthV1.attach(
         root, session().campaignDiagnostics, session().uiRuntimeLog);
     return root;
+  }
+
+  float logicalWidth(float actualWidth) {
+    return workstationScale > 0f ? actualWidth / workstationScale : actualWidth;
+  }
+
+  float logicalHeight(float actualHeight) {
+    return workstationScale > 0f ? actualHeight / workstationScale : actualHeight;
+  }
+
+  float scaled(float logicalLength) {
+    return logicalLength * workstationScale;
+  }
+
+  UiRect logicalViewport(float hostWidth, float hostHeight, float preferredWidth) {
+    float availableWidth = logicalWidth(hostWidth);
+    float width = preferredWidth > 0f ? Math.min(availableWidth, preferredWidth) : availableWidth;
+    return UiRect.viewport(Math.max(1f, width), Math.max(1f, logicalHeight(hostHeight)));
+  }
+
+  StarsectorUiRenderContext createRenderContext(PositionAPI position, float alphaMult) {
+    return new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults(), workstationScale);
   }
 
   WorkspaceId navigationSlideFromWorkspace;
@@ -1418,7 +1446,7 @@ abstract class TradingTerminalWorkstationStateV1
           top,
           position.getWidth(),
           position.getHeight(),
-          TradingWorkstationChromeV1.PANEL_RADIUS,
+          scaled(TradingWorkstationChromeV1.PANEL_RADIUS),
           effectiveAlpha,
           effectiveAlpha,
           true,
@@ -1434,8 +1462,8 @@ abstract class TradingTerminalWorkstationStateV1
       if (region == null || region.listRows.isEmpty()) {
         return;
       }
-      float pointerX = Mouse.getX() - position.getX();
-      float pointerY = position.getY() + position.getHeight() - Mouse.getY();
+      float pointerX = logicalWidth(Mouse.getX() - position.getX());
+      float pointerY = logicalHeight(position.getY() + position.getHeight() - Mouse.getY());
       float hostTop = position.getY() + position.getHeight();
       float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
       GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
@@ -1443,10 +1471,10 @@ abstract class TradingTerminalWorkstationStateV1
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       for (ListRowChromeV1 row : region.listRows) {
-        float left = position.getX() + row.x;
-        float right = left + row.width;
-        float top = hostTop - row.y;
-        float bottom = top - row.height;
+        float left = position.getX() + scaled(row.x);
+        float right = left + scaled(row.width);
+        float top = hostTop - scaled(row.y);
+        float bottom = top - scaled(row.height);
         boolean hovered =
             pointerX >= row.x
                 && pointerX <= row.x + row.width
@@ -1460,7 +1488,7 @@ abstract class TradingTerminalWorkstationStateV1
           fillListRow(left, top, right, bottom, WORKSTATION_EDGE, 0.018f * alpha);
         }
         if (row.selected || hovered) {
-          float ridgeWidth = row.selected ? 2.5f : 1.25f;
+          float ridgeWidth = scaled(row.selected ? 2.5f : 1.25f);
           fillListRow(
               left,
               top,
@@ -1507,10 +1535,8 @@ abstract class TradingTerminalWorkstationStateV1
           || workstationHeaderView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      UiRect viewport =
-          UiRect.viewport(Math.max(1f, position.getWidth()), Math.max(1f, position.getHeight()));
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
+      UiRect viewport = logicalViewport(position.getWidth(), position.getHeight(), 0f);
       renderContext.pushClip(viewport);
       try {
         if (workstationHeaderLayoutDirty) {
@@ -1540,14 +1566,10 @@ abstract class TradingTerminalWorkstationStateV1
           || contextHeaderView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          contextHeaderWidth > 0
-              ? Math.min(position.getWidth(), contextHeaderWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(
+              position.getWidth(), position.getHeight(), Math.max(0f, contextHeaderWidth));
       renderContext.pushClip(viewport);
       try {
         if (contextHeaderLayoutDirty) {
@@ -1567,14 +1589,9 @@ abstract class TradingTerminalWorkstationStateV1
           || companyResearchView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          companyResearchWidth > 0f
-              ? Math.min(position.getWidth(), companyResearchWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), companyResearchWidth);
       renderContext.pushClip(viewport);
       try {
         if (companyResearchLayoutDirty) {
@@ -1595,14 +1612,9 @@ abstract class TradingTerminalWorkstationStateV1
           || marketScreenerView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          marketScreenerWidth > 0f
-              ? Math.min(position.getWidth(), marketScreenerWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), marketScreenerWidth);
       renderContext.pushClip(viewport);
       try {
         if (marketScreenerLayoutDirty) {
@@ -1622,14 +1634,9 @@ abstract class TradingTerminalWorkstationStateV1
           || readOnlyDataView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          readOnlyDataWidth > 0f
-              ? Math.min(position.getWidth(), readOnlyDataWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), readOnlyDataWidth);
       renderContext.pushClip(viewport);
       try {
         if (readOnlyDataLayoutDirty) {
@@ -1653,14 +1660,8 @@ abstract class TradingTerminalWorkstationStateV1
           || priceChartView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          priceChartWidth > 0
-              ? Math.min(position.getWidth(), priceChartWidth)
-              : position.getWidth();
-      UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
+      UiRect viewport = logicalViewport(position.getWidth(), position.getHeight(), priceChartWidth);
       renderContext.pushClip(viewport);
       try {
         if (priceChartLayoutDirty) {
@@ -1680,14 +1681,9 @@ abstract class TradingTerminalWorkstationStateV1
           || staleInspectorView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          staleInspectorWidth > 0f
-              ? Math.min(position.getWidth(), staleInspectorWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), staleInspectorWidth);
       renderContext.pushClip(viewport);
       try {
         if (staleInspectorLayoutDirty) {
@@ -1707,14 +1703,9 @@ abstract class TradingTerminalWorkstationStateV1
           || tradingInspectorView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          tradingInspectorWidth > 0f
-              ? Math.min(position.getWidth(), tradingInspectorWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), tradingInspectorWidth);
       renderContext.pushClip(viewport);
       try {
         if (tradingInspectorLayoutDirty) {
@@ -1741,10 +1732,8 @@ abstract class TradingTerminalWorkstationStateV1
           || marketWatchToggleView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      UiRect viewport =
-          UiRect.viewport(Math.max(1f, position.getWidth()), Math.max(1f, position.getHeight()));
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
+      UiRect viewport = logicalViewport(position.getWidth(), position.getHeight(), 0f);
       renderContext.pushClip(viewport);
       try {
         if (marketWatchToggleLayoutDirty) {
@@ -1764,14 +1753,9 @@ abstract class TradingTerminalWorkstationStateV1
           || companyRailView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          companyRailWidth > 0
-              ? Math.min(position.getWidth(), companyRailWidth)
-              : position.getWidth();
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
       UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+          logicalViewport(position.getWidth(), position.getHeight(), companyRailWidth);
       renderContext.pushClip(viewport);
       try {
         if (companyRailLayoutDirty) {
@@ -1792,14 +1776,8 @@ abstract class TradingTerminalWorkstationStateV1
           || marketRailView == null) {
         return;
       }
-      StarsectorUiRenderContext renderContext =
-          new StarsectorUiRenderContext(position, alphaMult, UiTheme.defaults());
-      float viewWidth =
-          marketRailWidth > 0
-              ? Math.min(position.getWidth(), marketRailWidth)
-              : position.getWidth();
-      UiRect viewport =
-          UiRect.viewport(Math.max(1f, viewWidth), Math.max(1f, position.getHeight()));
+      StarsectorUiRenderContext renderContext = createRenderContext(position, alphaMult);
+      UiRect viewport = logicalViewport(position.getWidth(), position.getHeight(), marketRailWidth);
       renderContext.pushClip(viewport);
       try {
         if (marketRailLayoutDirty) {
@@ -1824,28 +1802,28 @@ abstract class TradingTerminalWorkstationStateV1
       GL11.glDisable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      GL11.glLineWidth(TradingTerminalWorkstationPaintV1.runtimeLineWidth(1f));
+      GL11.glLineWidth(TradingTerminalWorkstationPaintV1.runtimeLineWidth(scaled(1f)));
       float hostLeft = position.getX();
       float hostTop = position.getY() + position.getHeight();
-      float pointerX = Mouse.getX() - position.getX();
-      float pointerY = position.getY() + position.getHeight() - Mouse.getY();
+      float pointerX = logicalWidth(Mouse.getX() - position.getX());
+      float pointerY = logicalHeight(position.getY() + position.getHeight() - Mouse.getY());
       GL11.glBegin(GL11.GL_LINES);
       for (ButtonChromeV1 control : region.buttons) {
         Color color =
             !control.enabled
                 ? WORKSTATION_GRID
                 : control.accent ? WORKSTATION_ACCENT : WORKSTATION_EDGE;
-        float left = hostLeft + control.x;
-        float right = left + control.width;
-        float top = hostTop - control.y;
-        float bottom = top - control.height;
+        float left = hostLeft + scaled(control.x);
+        float right = left + scaled(control.width);
+        float top = hostTop - scaled(control.y);
+        float bottom = top - scaled(control.height);
         boolean hovered =
             control.enabled
                 && pointerX >= control.x
                 && pointerX <= control.x + control.width
                 && pointerY >= control.y
                 && pointerY <= control.y + control.height;
-        float lift = hovered ? 0.65f : 0f;
+        float lift = scaled(hovered ? 0.65f : 0f);
         float glow = hovered ? 1.2f : 1f;
         TradingTerminalWorkstationPaintV1.setLineColor(
             color, alphaMult * (control.enabled ? 0.88f : 0.52f) * glow);
@@ -1857,7 +1835,7 @@ abstract class TradingTerminalWorkstationStateV1
         GL11.glVertex2f(left, top);
         GL11.glVertex2f(left, top);
         GL11.glVertex2f(left, bottom);
-        float corner = Math.min(5f, Math.min(control.width, control.height) * 0.24f);
+        float corner = scaled(Math.min(5f, Math.min(control.width, control.height) * 0.24f));
         GL11.glVertex2f(left, bottom);
         GL11.glVertex2f(left + corner, bottom);
         GL11.glVertex2f(left, bottom);
@@ -1867,8 +1845,8 @@ abstract class TradingTerminalWorkstationStateV1
         GL11.glVertex2f(right, top + lift);
         GL11.glVertex2f(right, top + lift - corner);
         if (control.enabled && control.accent) {
-          GL11.glVertex2f(left + 1f, top + lift);
-          GL11.glVertex2f(Math.min(right - 1f, left + 14f), top + lift);
+          GL11.glVertex2f(left + scaled(1f), top + lift);
+          GL11.glVertex2f(Math.min(right - scaled(1f), left + scaled(14f)), top + lift);
         }
       }
       GL11.glEnd();
@@ -1954,11 +1932,11 @@ abstract class TradingTerminalWorkstationStateV1
       int modifiers = event.isShiftDown() ? UiInputEventV1.MODIFIER_SHIFT : 0;
       if (event.isMouseMoveEvent()) {
         return workstationHeaderUiRoot.dispatchInput(
-            StarsectorUiInputMapperV1.pointerMove(event, position));
+            StarsectorUiInputMapperV1.pointerMove(event, position, workstationScale));
       }
       if (event.isLMBDownEvent() || event.isLMBUpEvent()) {
-        float localX = event.getX() - position.getX();
-        float localY = position.getY() + position.getHeight() - event.getY();
+        float localX = logicalWidth(event.getX() - position.getX());
+        float localY = logicalHeight(position.getY() + position.getHeight() - event.getY());
         UiInputEventV1 normalized =
             event.isLMBDownEvent()
                 ? UiInputEventV1.pointerDown(localX, localY, modifiers)
@@ -1989,11 +1967,11 @@ abstract class TradingTerminalWorkstationStateV1
       int modifiers = event.isShiftDown() ? UiInputEventV1.MODIFIER_SHIFT : 0;
       if (event.isMouseMoveEvent()) {
         return companyResearchUiRoot.dispatchInput(
-            StarsectorUiInputMapperV1.pointerMove(event, position));
+            StarsectorUiInputMapperV1.pointerMove(event, position, workstationScale));
       }
       if (event.isLMBDownEvent() || event.isLMBUpEvent()) {
-        float localX = event.getX() - position.getX();
-        float localY = position.getY() + position.getHeight() - event.getY();
+        float localX = logicalWidth(event.getX() - position.getX());
+        float localY = logicalHeight(position.getY() + position.getHeight() - event.getY());
         UiInputEventV1 normalized =
             event.isLMBDownEvent()
                 ? UiInputEventV1.pointerDown(localX, localY, modifiers)
@@ -2001,8 +1979,8 @@ abstract class TradingTerminalWorkstationStateV1
         return companyResearchUiRoot.dispatchInput(normalized);
       }
       if (event.isMouseScrollEvent()) {
-        float localX = event.getX() - position.getX();
-        float localY = position.getY() + position.getHeight() - event.getY();
+        float localX = logicalWidth(event.getX() - position.getX());
+        float localY = logicalHeight(position.getY() + position.getHeight() - event.getY());
         return companyResearchUiRoot.dispatchInput(
             UiInputEventV1.wheel(localX, localY, event.getEventValue()));
       }
@@ -2028,7 +2006,7 @@ abstract class TradingTerminalWorkstationStateV1
     }
 
     void dispatchRetainedViewEvents(UiRoot root, List<InputEventAPI> events) {
-      StarsectorUiInputDispatchV1.dispatchAll(root, position, events);
+      StarsectorUiInputDispatchV1.dispatchAll(root, position, events, workstationScale);
     }
 
     boolean dispatchRetainedMarketToggleInput(InputEventAPI event) {
@@ -2038,11 +2016,11 @@ abstract class TradingTerminalWorkstationStateV1
       int modifiers = event.isShiftDown() ? UiInputEventV1.MODIFIER_SHIFT : 0;
       if (event.isMouseMoveEvent()) {
         return marketWatchToggleUiRoot.dispatchInput(
-            StarsectorUiInputMapperV1.pointerMove(event, position));
+            StarsectorUiInputMapperV1.pointerMove(event, position, workstationScale));
       }
       if (event.isLMBDownEvent() || event.isLMBUpEvent()) {
-        float localX = event.getX() - position.getX();
-        float localY = position.getY() + position.getHeight() - event.getY();
+        float localX = logicalWidth(event.getX() - position.getX());
+        float localY = logicalHeight(position.getY() + position.getHeight() - event.getY());
         UiInputEventV1 normalized =
             event.isLMBDownEvent()
                 ? UiInputEventV1.pointerDown(localX, localY, modifiers)

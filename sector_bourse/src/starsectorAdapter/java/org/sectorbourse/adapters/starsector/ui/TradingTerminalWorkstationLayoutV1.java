@@ -127,8 +127,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
     long animationTimeNanos = System.nanoTime();
     // 外框、面板间隙与舷窗共享同一层极薄冷色玻璃；不绘制不透明底板，让 Campaign 地图持续可见。
-    float windowWidth = workstationPosition.getWidth();
-    float windowHeight = workstationPosition.getHeight();
+    float windowWidth = workstationLayout.header().width();
+    float windowHeight = workstationLayout.windowHeight();
     UiRect chartPorthole = activeWorkstationPorthole();
     UiRect inspectorPorthole = activeWorkstationInspectorPorthole();
     UiRect railPorthole = activeWorkstationRailPorthole();
@@ -268,10 +268,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     float frameAlpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
     drawWorkstationHoverAccents(frameAlpha);
     TradingTerminalWorkstationPaintV1.drawLine(
-        x + navigationMarkerX,
-        y + height - workstationLayout.navigation().bottom() + 1f,
-        x + navigationMarkerX + navigationMarkerWidth,
-        y + height - workstationLayout.navigation().bottom() + 1f,
+        x + scaled(navigationMarkerX),
+        y + height - scaled(workstationLayout.navigation().bottom()) + scaled(1f),
+        x + scaled(navigationMarkerX + navigationMarkerWidth),
+        y + height - scaled(workstationLayout.navigation().bottom()) + scaled(1f),
         WORKSTATION_ACCENT,
         frameAlpha);
     if (session().numericInputTarget == null) {
@@ -614,7 +614,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     exitPlanUiRoot = root;
     CustomPanelAPI modalHost =
         workstationRoot.createCustomPanel(
-            rootWidth, rootHeight, new RetainedOverlayHostPlugin(root));
+            scaled(rootWidth),
+            scaled(rootHeight),
+            new RetainedOverlayHostPlugin(root, workstationScale));
     workstationRoot.addComponent(modalHost).inTL(0f, 0f);
     workstationRoot.bringComponentToTop(modalHost);
     exitPlanModalHost = modalHost;
@@ -656,7 +658,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     companyCatalogMigrationUiRoot = root;
     CustomPanelAPI modalHost =
         workstationRoot.createCustomPanel(
-            rootWidth, rootHeight, new RetainedOverlayHostPlugin(root));
+            scaled(rootWidth),
+            scaled(rootHeight),
+            new RetainedOverlayHostPlugin(root, workstationScale));
     workstationRoot.addComponent(modalHost).inTL(0f, 0f);
     workstationRoot.bringComponentToTop(modalHost);
     companyCatalogMigrationModalHost = modalHost;
@@ -711,7 +715,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     numericInputUiRoot = root;
     CustomPanelAPI modalHost =
         workstationRoot.createCustomPanel(
-            rootWidth, rootHeight, new RetainedOverlayHostPlugin(root));
+            scaled(rootWidth),
+            scaled(rootHeight),
+            new RetainedOverlayHostPlugin(root, workstationScale));
     workstationRoot.addComponent(modalHost).inTL(0f, 0f);
     workstationRoot.bringComponentToTop(modalHost);
     numericInputModalHost = modalHost;
@@ -734,11 +740,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         || workstationWorkspace != session().navigation.current()
         || workstationShowMarketWatch != shouldShowMarketWatch(session().navigation.current())
         || workstationShowInspector != shouldShowInspector()
+        || Math.abs(workstationBuiltScale - workstationScale) > 0.0001f
         || workstationLayout == null) {
       return false;
     }
-    return Math.abs(workstationLayout.header().width() - width) < 1f
-        && Math.abs(workstationLayout.header().height() - height) < 1f;
+    return Math.abs(scaled(workstationLayout.header().width()) - width) < 1f
+        && Math.abs(scaled(workstationLayout.header().height()) - height) < 1f;
   }
 
   boolean shouldShowInspector() {
@@ -802,8 +809,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   void addWorkstationRegion(WorkstationRegionId id, float x, float y, float width, float height) {
     WorkstationRegionPlugin plugin = new WorkstationRegionPlugin(id, null, 0f);
     CustomPanelAPI panel =
-        workstationContent.createCustomPanel(Math.max(1f, width), Math.max(1f, height), plugin);
-    workstationContent.addComponent(panel).inTL(x, y);
+        workstationContent.createCustomPanel(
+            Math.max(1f, scaled(width)), Math.max(1f, scaled(height)), plugin);
+    workstationContent.addComponent(panel).inTL(scaled(x), scaled(y));
     workstationRegions.put(id, new WorkstationRegion(id, panel, plugin, x, y, width));
   }
 
@@ -3094,8 +3102,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (region == null) {
       throw new IllegalStateException("workstation button requires an active region");
     }
-    TooltipMakerAPI holder =
-        region.panel.createUIElement(Math.max(24f, width), Math.max(18f, height), false);
+    float hostWidth = Math.max(24f, scaled(width));
+    float hostHeight = Math.max(18f, scaled(height));
+    TooltipMakerAPI holder = region.panel.createUIElement(hostWidth, hostHeight, false);
     holder.setBgAlpha(0f);
     holder.setActionListenerDelegate((data, source) -> buttonPressed(data));
     holder.setButtonFontDefault();
@@ -3108,8 +3117,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             backgroundColor,
             Alignment.LMID,
             CutStyle.NONE,
-            Math.max(24f, width),
-            Math.max(18f, height),
+            hostWidth,
+            hostHeight,
             1f);
     button.setEnabled(enabled);
     button.setQuickMode(true);
@@ -3122,7 +3131,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         textColor.equals(WORKSTATION_ACCENT)
             || textColor.equals(session().directionBuy)
             || textColor.equals(session().directionSell));
-    PositionAPI position = region.panel.addUIElement(holder).inTL(x - region.x, y - region.y);
+    PositionAPI position =
+        region.panel.addUIElement(holder).inTL(scaled(x - region.x), scaled(y - region.y));
     region.addHost(holder);
     positionHitRouter.register(
         UiPositionHitRouterV1.LayerV1.BASE, region.id, position, actionId, enabled);
@@ -3148,8 +3158,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (region == null) {
       throw new IllegalStateException("workstation list row requires an active region");
     }
-    TooltipMakerAPI holder =
-        region.panel.createUIElement(Math.max(24f, width), Math.max(18f, height), false);
+    float hostWidth = Math.max(24f, scaled(width));
+    float hostHeight = Math.max(18f, scaled(height));
+    TooltipMakerAPI holder = region.panel.createUIElement(hostWidth, hostHeight, false);
     holder.setBgAlpha(0f);
     holder.setActionListenerDelegate((data, source) -> buttonPressed(data));
     holder.setButtonFontDefault();
@@ -3162,13 +3173,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             TRANSPARENT_CONTROL,
             Alignment.LMID,
             CutStyle.NONE,
-            Math.max(24f, width),
-            Math.max(18f, height),
+            hostWidth,
+            hostHeight,
             1f);
     button.setEnabled(true);
     button.setQuickMode(true);
     region.addListRowChrome(x, y, width, height, selected, rowIndex);
-    PositionAPI position = region.panel.addUIElement(holder).inTL(x - region.x, y - region.y);
+    PositionAPI position =
+        region.panel.addUIElement(holder).inTL(scaled(x - region.x), scaled(y - region.y));
     region.addHost(holder);
     positionHitRouter.register(
         UiPositionHitRouterV1.LayerV1.BASE, region.id, position, actionId, true);
@@ -3459,13 +3471,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       throw new IllegalStateException("workstation element requires an active region");
     }
     TooltipMakerAPI element =
-        region.panel.createUIElement(Math.max(40f, width), Math.max(24f, height), scrollable);
+        region.panel.createUIElement(
+            Math.max(40f, scaled(width)), Math.max(24f, scaled(height)), scrollable);
     // 直接 addButton 的宿主同样必须接收输入；统一设置可避免订单页、票据或摘要行漏配。
     element.setForceProcessInput(true);
     element.setActionListenerDelegate((data, source) -> buttonPressed(data));
     element.setParaFontColor(WORKSTATION_TEXT);
     element.setBgAlpha(alternate ? 0.12f : 0f);
-    region.panel.addUIElement(element).inTL(x - region.x, y - region.y);
+    region.panel.addUIElement(element).inTL(scaled(x - region.x), scaled(y - region.y));
     region.addHost(element);
     return element;
   }

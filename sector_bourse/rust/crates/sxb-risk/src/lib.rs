@@ -591,6 +591,7 @@ pub struct StockRiskInputV1 {
     debt: Money,
     payable: Money,
     reserved_margin_capacity: Money,
+    cost_basis_equity: Option<Money>,
     positions: Vec<StockRiskPositionV1>,
 }
 
@@ -655,8 +656,19 @@ impl StockRiskInputV1 {
             debt,
             payable,
             reserved_margin_capacity,
+            cost_basis_equity: None,
             positions,
         })
+    }
+
+    /// 设置不包含未实现浮盈的新开仓权益下限。
+    ///
+    /// 风险健康与强平仍按市值权益计算；新开仓可用保证金取市值权益与该值的较小者，
+    /// 因此浮亏会削减额度，浮盈不会凭空增加额度。
+    #[must_use]
+    pub const fn with_cost_basis_equity(mut self, equity: Money) -> Self {
+        self.cost_basis_equity = Some(equity);
+        self
     }
 
     /// 返回账户身份。
@@ -1206,14 +1218,7 @@ impl StockRiskSnapshotV1 {
         if liquidation_margin > maintenance_margin || maintenance_margin > warning_margin {
             return Err(StockRiskError::contract("snapshot.marginThresholds"));
         }
-        if available_margin
-            != money_sub(
-                money_sub(
-                    money_sub(margin_equity, initial_margin)?,
-                    input.reserved_margin_capacity,
-                )?,
-                input.cash_reserved_order,
-            )?
+        if available_margin != available_margin_for_new_risk(input, margin_equity, initial_margin)?
         {
             return Err(StockRiskError::contract("snapshot.availableMargin"));
         }
@@ -1472,13 +1477,7 @@ fn evaluate_arithmetic(input: &StockRiskInputV1) -> Result<StockRiskSnapshotV1, 
         )?,
         input.payable,
     )?;
-    let available_margin = money_sub(
-        money_sub(
-            money_sub(margin_equity, initial_margin)?,
-            input.reserved_margin_capacity,
-        )?,
-        input.cash_reserved_order,
-    )?;
+    let available_margin = available_margin_for_new_risk(input, margin_equity, initial_margin)?;
     let risk_buffer = money_sub(margin_equity, maintenance_margin)?;
     let margin_ratio_ppm = margin_ratio_ppm(margin_equity, gross_exposure)?;
     let thresholds = StatusThresholdsV1 {
@@ -1588,6 +1587,29 @@ fn money_add(left: Money, right: Money) -> Result<Money, StockRiskError> {
 fn money_sub(left: Money, right: Money) -> Result<Money, StockRiskError> {
     left.checked_sub(right)
         .map_err(|_| StockRiskError::overflow("money.subtract"))
+}
+
+fn available_margin_for_new_risk(
+    input: &StockRiskInputV1,
+    margin_equity: Money,
+    initial_margin: Money,
+) -> Result<Money, StockRiskError> {
+    let market_available = money_sub(
+        money_sub(
+            money_sub(margin_equity, initial_margin)?,
+            input.reserved_margin_capacity,
+        )?,
+        input.cash_reserved_order,
+    )?;
+    if market_available.minor_units() <= 0 {
+        return Ok(market_available);
+    }
+    let unrealized_gain = match input.cost_basis_equity {
+        Some(cost_equity) if cost_equity < margin_equity => money_sub(margin_equity, cost_equity)?,
+        _ => Money::zero(),
+    };
+    let adjusted = money_sub(market_available, unrealized_gain)?;
+    Ok(Money::from_minor_units(adjusted.minor_units().max(0)))
 }
 
 fn require_identifier(

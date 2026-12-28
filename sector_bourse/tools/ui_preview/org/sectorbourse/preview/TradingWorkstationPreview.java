@@ -837,8 +837,11 @@ public final class TradingWorkstationPreview {
         new TradingWorkstationHeaderViewV1.Content(
             "3月 26日, 206",
             "12:21",
-            "净资产 1.24M cr   现金余额 824.20K cr   冻结 12.45K cr",
-            "风险 健康   |   保证金比例 184.2%   |   运行中",
+            Arrays.asList(
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "1.24M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "824.20K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "428.60K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "612.40K cr")),
             "关闭  [ESC]",
             () -> previewNoOp(),
             new TradingWorkstationHeaderViewV1.Navigation(

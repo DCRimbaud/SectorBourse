@@ -40,6 +40,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private final PositionAPI position;
   private final float alphaMult;
   private final UiTheme theme;
+  private final float contentScale;
   // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
   private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
   private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
@@ -62,9 +63,19 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
+    this(position, alphaMult, theme, 1f);
+  }
+
+  /** 创建按固定逻辑母版等比例缩放到宿主区域内的绘制上下文。 */
+  public StarsectorUiRenderContext(
+      PositionAPI position, float alphaMult, UiTheme theme, float contentScale) {
     this.position = Objects.requireNonNull(position, "position");
     this.alphaMult = Math.max(0f, Math.min(1f, alphaMult));
     this.theme = Objects.requireNonNull(theme, "theme");
+    if (!Float.isFinite(contentScale) || contentScale <= 0f) {
+      throw new IllegalArgumentException("contentScale must be finite and positive");
+    }
+    this.contentScale = contentScale;
   }
 
   @Override
@@ -131,10 +142,10 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       if (rect == null || !rect.isPositive()) {
         continue;
       }
-      float left = originX + rect.x();
-      float bottom = originTop - rect.y() - rect.height();
-      float right = left + rect.width();
-      float top = bottom + rect.height();
+      float left = originX + rect.x() * contentScale;
+      float bottom = originTop - (rect.y() + rect.height()) * contentScale;
+      float right = left + rect.width() * contentScale;
+      float top = bottom + rect.height() * contentScale;
       GL11.glVertex2f(left, bottom);
       GL11.glVertex2f(right, bottom);
       GL11.glVertex2f(right, top);
@@ -171,8 +182,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float originX = position.getX();
     float originTop = position.getY() + position.getHeight();
     GL11.glBegin(GL11.GL_LINES);
-    GL11.glVertex2f(originX + x1, originTop - y1);
-    GL11.glVertex2f(originX + x2, originTop - y2);
+    GL11.glVertex2f(originX + x1 * contentScale, originTop - y1 * contentScale);
+    GL11.glVertex2f(originX + x2 * contentScale, originTop - y2 * contentScale);
     GL11.glEnd();
     GL11.glPopAttrib();
   }
@@ -197,8 +208,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       if (line == null) {
         continue;
       }
-      GL11.glVertex2f(originX + line.x1(), originTop - line.y1());
-      GL11.glVertex2f(originX + line.x2(), originTop - line.y2());
+      GL11.glVertex2f(originX + line.x1() * contentScale, originTop - line.y1() * contentScale);
+      GL11.glVertex2f(originX + line.x2() * contentScale, originTop - line.y2() * contentScale);
     }
     GL11.glEnd();
     GL11.glPopAttrib();
@@ -219,10 +230,10 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     fillScreenRect(
-        position.getX() + x,
-        position.getY() + position.getHeight() - y - height,
-        width,
-        height,
+        position.getX() + x * contentScale,
+        position.getY() + position.getHeight() - (y + height) * contentScale,
+        width * contentScale,
+        height * contentScale,
         argb,
         opacity);
   }
@@ -283,15 +294,16 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         || (!fill && !(borderWidth > 0f))) {
       return;
     }
-    float width = bounds.width();
-    float height = bounds.height();
-    float radius = Math.max(0f, Math.min(requestedRadius, Math.min(width, height) * 0.5f));
+    float width = bounds.width() * contentScale;
+    float height = bounds.height() * contentScale;
+    float radius =
+        Math.max(0f, Math.min(requestedRadius * contentScale, Math.min(width, height) * 0.5f));
     float originX = position.getX();
     float originTop = position.getY() + position.getHeight();
-    float left = bounds.x();
-    float top = bounds.y();
-    float right = bounds.right();
-    float bottom = bounds.bottom();
+    float left = bounds.x() * contentScale;
+    float top = bounds.y() * contentScale;
+    float right = bounds.right() * contentScale;
+    float bottom = bounds.bottom() * contentScale;
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
@@ -450,7 +462,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float previousTexHeight = sprite.getTexHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
     try {
-      sprite.setSize(targetWidth, targetHeight);
+      sprite.setSize(targetWidth * contentScale, targetHeight * contentScale);
       sprite.setCenter(-1f, -1f);
       sprite.setAngle(0f);
       sprite.setTexX(0f);
@@ -516,7 +528,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float previousTexHeight = sprite.getTexHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
     try {
-      sprite.setSize(width, height);
+      sprite.setSize(screen.width, screen.height);
       sprite.setCenter(-1f, -1f);
       sprite.setAngle(0f);
       // renderRegion 的参数会与 Sprite 自身的 tex window 相乘；字体图集直接设置归一化窗口，
@@ -591,10 +603,14 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             || textureHeight <= 0f) {
           continue;
         }
-        float left = Math.round(originX + regions[offset]);
-        float bottom = Math.round(originTop - regions[offset + 1] - height);
-        float right = Math.max(left + 1f, Math.round(originX + regions[offset] + width));
-        float top = Math.max(bottom + 1f, Math.round(originTop - regions[offset + 1]));
+        float scaledX = regions[offset] * contentScale;
+        float scaledY = regions[offset + 1] * contentScale;
+        float scaledWidth = width * contentScale;
+        float scaledHeight = height * contentScale;
+        float left = Math.round(originX + scaledX);
+        float bottom = Math.round(originTop - scaledY - scaledHeight);
+        float right = Math.max(left + 1f, Math.round(originX + scaledX + scaledWidth));
+        float top = Math.max(bottom + 1f, Math.round(originTop - scaledY));
         GL11.glTexCoord2f(textureX, textureY);
         GL11.glVertex2f(left, bottom);
         GL11.glTexCoord2f(textureX, textureY + textureHeight);
@@ -744,7 +760,10 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   private ScreenRect screenRect(float x, float y, float width, float height) {
     return new ScreenRect(
-        position.getX() + x, position.getY() + position.getHeight() - y - height, width, height);
+        position.getX() + x * contentScale,
+        position.getY() + position.getHeight() - (y + height) * contentScale,
+        width * contentScale,
+        height * contentScale);
   }
 
   private void applyClip(UiRect clip) {
@@ -839,7 +858,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float previousTexHeight = sprite.getTexHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
     try {
-      sprite.setSize(targetWidth, targetHeight);
+      sprite.setSize(screen.width, screen.height);
       sprite.setCenter(-1f, -1f);
       sprite.setAngle(0f);
       sprite.setTexX(0f);
@@ -900,7 +919,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   private float scaledLineWidth(float logicalWidth) {
     float scale = ensureScreenScaleLoaded() ? Math.max(1f, screenScaleMult) : 1f;
-    return Math.max(1f, logicalWidth * scale);
+    return Math.max(1f, logicalWidth * contentScale * scale);
   }
 
   private boolean ensureScreenScaleLoaded() {

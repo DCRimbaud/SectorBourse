@@ -1,6 +1,6 @@
 /*
- * 职责：在 1366×768、1920×1080、2560×1440 上直接布局生产共享 retained 场景，导出完整结构/文本/命中证据。
- * 边界：使用生产 UiRoot/Content/View 与真实文本度量，不缩放 1920 位图；真实 GL/DPI/字体文件/IME 仍归 B12。
+ * 职责：在统一 1920×1080 逻辑画布上验证生产共享 retained 场景，并核对三目标视口的等比缩放落界。
+ * 边界：使用生产 UiRoot/Content/View 与真实文本度量，不缩放 1920 位图；真实 GL/DPI/字体文件/IME 仍归实机验收。
  * 失败语义：任一区域结构越界、文本截断/重叠、可见交互节点命中丢失或生产绑定缺失时拒绝输出证据。
  */
 package org.sectorbourse.preview;
@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiLayerV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.UiDataChainBindingV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
 
@@ -61,8 +62,18 @@ public final class TradingWorkstationViewportEvidenceV1 {
     if (!report.passed()) {
       throw new IllegalStateException(report.summary());
     }
+    TradingWorkstationLayoutV1.Bounds window =
+        TradingWorkstationLayoutV1.centeredWindow(width, height);
+    float scale = TradingWorkstationLayoutV1.uniformScaleFor(window.width(), window.height());
+    if (TradingWorkstationLayoutV1.BASE_WIDTH * scale > window.width() + 0.5f
+        || TradingWorkstationLayoutV1.BASE_HEIGHT * scale > window.height() + 0.5f) {
+      throw new IllegalStateException("logical canvas does not fit centered workstation window");
+    }
     TradingWorkstationProductionSceneV1.SceneV1 scene =
-        TradingWorkstationProductionSceneV1.scene(width, height, actionId -> {});
+        TradingWorkstationProductionSceneV1.scene(
+            Math.round(TradingWorkstationLayoutV1.BASE_WIDTH),
+            Math.round(TradingWorkstationLayoutV1.BASE_HEIGHT),
+            actionId -> {});
     List<RegionEvidence> regions = new ArrayList<RegionEvidence>();
     for (TradingWorkstationProductionSceneV1.SurfaceV1 surface : scene.surfaces) {
       regions.add(inspect(scene, surface));
@@ -80,6 +91,12 @@ public final class TradingWorkstationViewportEvidenceV1 {
         .append(width)
         .append(", \"height\": ")
         .append(height)
+        .append("},\n  \"logical_canvas\": {\"width\": ")
+        .append(Math.round(TradingWorkstationLayoutV1.BASE_WIDTH))
+        .append(", \"height\": ")
+        .append(Math.round(TradingWorkstationLayoutV1.BASE_HEIGHT))
+        .append(", \"scale\": ")
+        .append(String.format(java.util.Locale.ROOT, "%.6f", scale))
         .append("},\n  \"regions\": [\n");
     for (int index = 0; index < regions.size(); index++) {
       if (index > 0) {

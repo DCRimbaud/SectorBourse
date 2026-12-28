@@ -97,6 +97,7 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceSaveEventV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskReasonCodeV1;
+import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.risk.StockRiskStatusV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
@@ -1796,23 +1797,28 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       return workstationDataStateText();
     }
     CommittedSnapshotV1 current = displaySnapshot().get();
-    StringBuilder line =
-        new StringBuilder(label("sxb.ui.runtime.risk", "RISK"))
-            .append(' ')
-            .append(riskStateText(current));
-    SessionPresenterProjectionV1 projected = sessionPresenterProjection(current);
-    if (projected.selectedMarginRatioPresent) {
-      line.append("   |   ")
-          .append(label("sxb.ui.runtime.margin_ratio", "MARGIN"))
-          .append(' ')
-          .append(marginRatioText(projected));
+    String totalLiabilitiesText = "-";
+    String availableMarginText = "-";
+    if (current.riskResult().isPresent() && current.riskResult().get().snapshot().isPresent()) {
+      StockRiskSnapshotV1 risk = current.riskResult().get().snapshot().get();
+      try {
+        totalLiabilitiesText =
+            money(
+                Math.addExact(
+                    Math.addExact(risk.loan().minorUnits(), risk.debt().minorUnits()),
+                    risk.payable().minorUnits()));
+      } catch (ArithmeticException ignored) {
+        totalLiabilitiesText = "-";
+      }
+      availableMarginText = money(risk.availableMargin().minorUnits());
     }
-    return line.append("   |   ")
-        .append(
-            campaignTimePaused()
-                ? label("sxb.ui.workstation.paused", "Paused")
-                : label("sxb.ui.workstation.running", "Running"))
-        .toString();
+    return label("sxb.ui.runtime.total_liabilities", "Total liabilities")
+        + " "
+        + totalLiabilitiesText
+        + "   "
+        + label("sxb.ui.runtime.available_margin", "Available margin")
+        + " "
+        + availableMarginText;
   }
 
   String persistenceStateText(PersistenceStatusSummaryV1 status) {

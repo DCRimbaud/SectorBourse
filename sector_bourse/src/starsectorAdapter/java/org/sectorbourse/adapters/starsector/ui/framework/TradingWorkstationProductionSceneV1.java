@@ -429,8 +429,11 @@ public final class TradingWorkstationProductionSceneV1 {
         new TradingWorkstationHeaderViewV1.Content(
             "206-03-14",
             "10:30",
-            "净资产 1.24M cr",
-            "现金 824.20K cr · 风险健康",
+            Arrays.asList(
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "1.24M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "824.20K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "0.00 cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "612.40K cr")),
             "关闭",
             () -> actions.press("sxb.close"),
             navigation));

@@ -282,7 +282,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   StarsectorUiRenderContext renderContext(float alphaMult) {
-    return new StarsectorUiRenderContext(workstationPosition, alphaMult, UiTheme.defaults());
+    return new StarsectorUiRenderContext(
+        workstationPosition, alphaMult, UiTheme.defaults(), workstationScale);
   }
 
   void updateHoveredWorkstationRegion() {
@@ -294,8 +295,9 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       applyHoveredHeaderSlot(TradingWorkstationHeaderLayoutV1.SlotV1.NONE);
       return;
     }
-    float localX = Mouse.getX() - workstationPosition.getX();
-    float localY = workstationPosition.getY() + workstationPosition.getHeight() - Mouse.getY();
+    float localX = logicalWidth(Mouse.getX() - workstationPosition.getX());
+    float localY =
+        logicalHeight(workstationPosition.getY() + workstationPosition.getHeight() - Mouse.getY());
     WorkstationRegionId next = null;
     if (workstationInspectorBounds != null
         && workstationInspectorVisible()
@@ -505,15 +507,15 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     }
     drawRoundedScreenShape(
         color,
-        workstationPosition.getX() + localX,
-        workstationPosition.getY() + workstationPosition.getHeight() - localY,
-        width,
-        height,
+        workstationPosition.getX() + scaled(localX),
+        workstationPosition.getY() + workstationPosition.getHeight() - scaled(localY),
+        scaled(width),
+        scaled(height),
         0f,
         clamp01(alpha),
         clamp01(alpha),
         true,
-        1f);
+        scaled(1f));
   }
 
   /** 在 GL 中按工作站局部坐标填充圆角矩形。 */
@@ -530,15 +532,15 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     }
     drawRoundedScreenShape(
         color,
-        workstationPosition.getX() + localX,
-        workstationPosition.getY() + workstationPosition.getHeight() - localY,
-        width,
-        height,
-        radius,
+        workstationPosition.getX() + scaled(localX),
+        workstationPosition.getY() + workstationPosition.getHeight() - scaled(localY),
+        scaled(width),
+        scaled(height),
+        scaled(radius),
         clamp01(alpha),
         clamp01(alpha),
         true,
-        1f);
+        scaled(1f));
   }
 
   /** 在 GL 中按工作站局部坐标描边圆角矩形。 */
@@ -556,15 +558,15 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     }
     drawRoundedScreenShape(
         color,
-        workstationPosition.getX() + localX,
-        workstationPosition.getY() + workstationPosition.getHeight() - localY,
-        width,
-        height,
-        radius,
+        workstationPosition.getX() + scaled(localX),
+        workstationPosition.getY() + workstationPosition.getHeight() - scaled(localY),
+        scaled(width),
+        scaled(height),
+        scaled(radius),
         clamp01(alpha),
         clamp01(alpha),
         false,
-        lineWidth);
+        scaled(lineWidth));
   }
 
   /**
@@ -628,7 +630,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
       for (int index = 0; index < floatCount; index += 2) {
         GL11.glVertex2f(
-            originX + portholeRingVertices[index], originTop - portholeRingVertices[index + 1]);
+            originX + scaled(portholeRingVertices[index]),
+            originTop - scaled(portholeRingVertices[index + 1]));
       }
       GL11.glEnd();
     } finally {
@@ -759,19 +762,19 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
-    float x = workstationPosition.getX() + bounds.x();
-    float top = workstationPosition.getY() + workstationPosition.getHeight() - bounds.y();
+    float x = workstationPosition.getX() + scaled(bounds.x());
+    float top = workstationPosition.getY() + workstationPosition.getHeight() - scaled(bounds.y());
     drawRoundedScreenShape(
         color,
         x,
         top,
-        bounds.width(),
-        bounds.height(),
-        TradingWorkstationChromeV1.HEADER_RADIUS,
+        scaled(bounds.width()),
+        scaled(bounds.height()),
+        scaled(TradingWorkstationChromeV1.HEADER_RADIUS),
         clamp01(TradingWorkstationSurfaceV1.headerTopAlpha(alpha)),
         clamp01(alpha),
         true,
-        1f);
+        scaled(1f));
   }
 
   /** 覆盖式详情必须完全截断底层文字和装饰，不参与渐变。 */
@@ -789,8 +792,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
-    float x = workstationPosition.getX() + bounds.x();
-    float top = workstationPosition.getY() + workstationPosition.getHeight() - bounds.y();
+    float x = workstationPosition.getX() + scaled(bounds.x());
+    float top = workstationPosition.getY() + workstationPosition.getHeight() - scaled(bounds.y());
     float topAlpha =
         gradient ? clamp01(TradingWorkstationSurfaceV1.panelTopAlpha(alpha)) : clamp01(alpha);
     float bottomAlpha =
@@ -798,7 +801,16 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
             ? clamp01(alpha * TradingWorkstationSurfaceV1.PANEL_BOTTOM_FACTOR)
             : clamp01(alpha);
     drawRoundedScreenShape(
-        color, x, top, bounds.width(), bounds.height(), radius, topAlpha, bottomAlpha, true, 1f);
+        color,
+        x,
+        top,
+        scaled(bounds.width()),
+        scaled(bounds.height()),
+        scaled(radius),
+        topAlpha,
+        bottomAlpha,
+        true,
+        scaled(1f));
   }
 
   /** 在屏幕坐标中绘制共享圆角面板；GL 三角扇与预览 RoundRectangle 共享同一半径 token。 */
@@ -1009,12 +1021,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    GL11.glLineWidth(runtimeLineWidth(1.25f));
+    GL11.glLineWidth(runtimeLineWidth(scaled(1.25f)));
     GL11.glBegin(GL11.GL_LINES);
     for (TradingWorkstationChromeV1.SegmentV1 segment : segments) {
       setLineColor(chromeToneColor(segment.tone()), clamp01(alpha * segment.alpha()));
-      GL11.glVertex2f(hostX + segment.x1(), hostTop - segment.y1());
-      GL11.glVertex2f(hostX + segment.x2(), hostTop - segment.y2());
+      GL11.glVertex2f(hostX + scaled(segment.x1()), hostTop - scaled(segment.y1()));
+      GL11.glVertex2f(hostX + scaled(segment.x2()), hostTop - scaled(segment.y2()));
     }
     GL11.glEnd();
     GL11.glPopAttrib();

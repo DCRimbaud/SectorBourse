@@ -37,11 +37,11 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_free": {
-      "text": "可用现金",
+      "text": "现金余额",
       "maxLength": 24
     },
     "sxb.ui.runtime.cash_balance": {
-      "text": "可用现金",
+      "text": "现金余额",
       "maxLength": 24
     },
     "sxb.ui.runtime.frozen": {
@@ -235,6 +235,10 @@
     "sxb.ui.runtime.available_margin": {
       "text": "可用保证金",
       "maxLength": 28
+    },
+    "sxb.ui.runtime.total_liabilities": {
+      "text": "总负债",
+      "maxLength": 24
     },
     "sxb.ui.risk.dashboard": {
       "text": "风险与保证金",
@@ -913,7 +917,7 @@
       "maxLength": 8
     },
     "sxb.ui.ticket.insufficient_margin": {
-      "text": "可用保证金不足，无法计算最大可买数量。",
+      "text": "可用保证金不足。",
       "maxLength": 120
     },
     "sxb.ui.ticket.liquidation": {

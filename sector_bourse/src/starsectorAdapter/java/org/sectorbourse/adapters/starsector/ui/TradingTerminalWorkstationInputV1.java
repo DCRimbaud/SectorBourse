@@ -195,6 +195,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           TradingWorkstationLayoutV1.centeredWindow(screenWidth, screenHeight);
       workstationWidth = window.width();
       workstationHeight = window.height();
+      workstationScale =
+          TradingWorkstationLayoutV1.uniformScaleFor(workstationWidth, workstationHeight);
       dialog.hideTextPanel();
       OptionPanelAPI initialOptions = dialog.getOptionPanel();
       if (initialOptions != null) {
@@ -428,7 +430,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
         UiInputEventV1 pointer =
             marketPosition == null
                 ? null
-                : StarsectorUiInputMapperV1.pointerDown(event, marketPosition);
+                : StarsectorUiInputMapperV1.pointerDown(event, marketPosition, workstationScale);
         if (pointer == null
             || !companyRailView.searchField().bounds().contains(pointer.x(), pointer.y())) {
           companyRailUiRoot.requestFocus(null);
@@ -514,13 +516,13 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     PositionAPI host = hostPanel.getPosition();
     UiInputEventV1 normalized = null;
     if (event.isLMBDownEvent()) {
-      normalized = StarsectorUiInputMapperV1.pointerDown(event, host);
+      normalized = StarsectorUiInputMapperV1.pointerDown(event, host, workstationScale);
     } else if (event.isLMBUpEvent()) {
-      normalized = StarsectorUiInputMapperV1.pointerUp(event, host);
+      normalized = StarsectorUiInputMapperV1.pointerUp(event, host, workstationScale);
     } else if (event.isMouseMoveEvent()) {
-      normalized = StarsectorUiInputMapperV1.pointerMove(event, host);
+      normalized = StarsectorUiInputMapperV1.pointerMove(event, host, workstationScale);
     } else if (event.isMouseScrollEvent()) {
-      normalized = StarsectorUiInputMapperV1.wheel(event, host);
+      normalized = StarsectorUiInputMapperV1.wheel(event, host, workstationScale);
     } else if (event.isKeyDownEvent() || event.isKeyUpEvent() || event.isRepeat()) {
       normalized = StarsectorUiInputMapperV1.key(event);
     }
@@ -607,7 +609,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     if (position == null || position.getWidth() <= 0f || position.getHeight() <= 0f) {
       return false;
     }
-    UiInputEventV1 wheel = StarsectorUiInputMapperV1.wheel(event, position);
+    UiInputEventV1 wheel = StarsectorUiInputMapperV1.wheel(event, position, workstationScale);
     return wheel != null && priceChartUiRoot.dispatchInput(wheel);
   }
 
@@ -1065,15 +1067,21 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
         workstationRoot.getPosition().getHeight() > 0f
             ? workstationRoot.getPosition().getHeight()
             : workstationHeight;
+    workstationWidth = width;
+    workstationHeight = height;
+    workstationScale = TradingWorkstationLayoutV1.uniformScaleFor(width, height);
     if (workstationWorkspace != null && workstationWorkspace != session().navigation.current()) {
       navigationSlideFromWorkspace = workstationWorkspace;
       navigationSlideStartNanos = System.nanoTime();
     }
     if (canReuseWorkstationShell(width, height)) {
       refreshWorkstationRegions();
-      rebuildExitPlanOverlay(width, height);
-      rebuildCompanyCatalogMigrationOverlay(width, height);
-      rebuildNumericInputOverlay(width, height);
+      rebuildExitPlanOverlay(
+          TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+      rebuildCompanyCatalogMigrationOverlay(
+          TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+      rebuildNumericInputOverlay(
+          TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
       return;
     }
     if (workstationContent != null) {
@@ -1093,8 +1101,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     lastWorkstationSnapshotPresent = false;
     workstationLayout =
         TradingWorkstationLayoutV1.resolve(
-            width,
-            height,
+            TradingWorkstationLayoutV1.BASE_WIDTH,
+            TradingWorkstationLayoutV1.BASE_HEIGHT,
             session().navigation.current() == WorkspaceId.ACCOUNT,
             session().navigation.current() == WorkspaceId.INSTRUMENT
                 && session().displaySettings.showParticipantAttribution(),
@@ -1163,12 +1171,16 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           workstationInspectorBounds.height());
     }
     activeWorkstationRegion = null;
-    rebuildExitPlanOverlay(width, height);
-    rebuildCompanyCatalogMigrationOverlay(width, height);
-    rebuildNumericInputOverlay(width, height);
+    rebuildExitPlanOverlay(
+        TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+    rebuildCompanyCatalogMigrationOverlay(
+        TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+    rebuildNumericInputOverlay(
+        TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
     lastWorkstationDataFingerprint = session().workstationDataFingerprint();
     lastWorkstationDataSnapshot = session().displaySnapshot().orElse(null);
     lastWorkstationSnapshotPresent = session().displaySnapshot().isPresent();
+    workstationBuiltScale = workstationScale;
     uiRenderFailureLogged = false;
     if (!nativeWorkstationReported) {
       nativeWorkstationReported = true;

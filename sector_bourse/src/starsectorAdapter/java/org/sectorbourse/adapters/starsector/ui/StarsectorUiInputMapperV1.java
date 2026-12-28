@@ -20,33 +20,57 @@ final class StarsectorUiInputMapperV1 {
   private StarsectorUiInputMapperV1() {}
 
   static UiInputEventV1 pointerDown(InputEventAPI event, PositionAPI host) {
+    return pointerDown(event, host, 1f);
+  }
+
+  static UiInputEventV1 pointerDown(InputEventAPI event, PositionAPI host, float contentScale) {
     if (event == null || host == null) {
       return null;
     }
-    return UiInputEventV1.pointerDown(localX(event, host), localY(event, host), modifiers(event));
+    return UiInputEventV1.pointerDown(
+        localX(event, host, contentScale), localY(event, host, contentScale), modifiers(event));
   }
 
   static UiInputEventV1 pointerMove(InputEventAPI event, PositionAPI host) {
+    return pointerMove(event, host, 1f);
+  }
+
+  static UiInputEventV1 pointerMove(InputEventAPI event, PositionAPI host, float contentScale) {
     if (event == null || host == null) {
       return null;
     }
     return UiInputEventV1.pointerMove(
-        localX(event, host), localY(event, host), modifiers(event), primaryButtonDown());
+        localX(event, host, contentScale),
+        localY(event, host, contentScale),
+        modifiers(event),
+        primaryButtonDown());
   }
 
   static UiInputEventV1 pointerUp(InputEventAPI event, PositionAPI host) {
+    return pointerUp(event, host, 1f);
+  }
+
+  static UiInputEventV1 pointerUp(InputEventAPI event, PositionAPI host, float contentScale) {
     if (event == null || host == null) {
       return null;
     }
-    return UiInputEventV1.pointerUp(localX(event, host), localY(event, host), modifiers(event));
+    return UiInputEventV1.pointerUp(
+        localX(event, host, contentScale), localY(event, host, contentScale), modifiers(event));
   }
 
   static UiInputEventV1 wheel(InputEventAPI event, PositionAPI host) {
+    return wheel(event, host, 1f);
+  }
+
+  static UiInputEventV1 wheel(InputEventAPI event, PositionAPI host, float contentScale) {
     if (event == null || host == null) {
       return null;
     }
     return UiInputEventV1.wheel(
-        localX(event, host), localY(event, host), event.getEventValue(), modifiers(event));
+        localX(event, host, contentScale),
+        localY(event, host, contentScale),
+        event.getEventValue(),
+        modifiers(event));
   }
 
   static UiInputEventV1 key(InputEventAPI event) {
@@ -222,11 +246,15 @@ final class StarsectorUiInputMapperV1 {
     }
   }
 
-  private static float localX(InputEventAPI event, PositionAPI host) {
-    return event.getX() - host.getX();
+  private static float localX(InputEventAPI event, PositionAPI host, float contentScale) {
+    return (event.getX() - host.getX()) / safeScale(contentScale);
   }
 
-  private static float localY(InputEventAPI event, PositionAPI host) {
-    return host.getY() + host.getHeight() - event.getY();
+  private static float localY(InputEventAPI event, PositionAPI host, float contentScale) {
+    return (host.getY() + host.getHeight() - event.getY()) / safeScale(contentScale);
+  }
+
+  private static float safeScale(float contentScale) {
+    return Float.isFinite(contentScale) && contentScale > 0f ? contentScale : 1f;
   }
 }

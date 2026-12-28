@@ -697,3 +697,86 @@ fn healthy_ratio_with_negative_available_margin_cannot_open_risk(
     assert!(!snapshot.can_open_risk());
     Ok(())
 }
+
+#[test]
+fn unrealized_gain_never_adds_new_position_available_margin(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let profitable_position = position(INSTRUMENT, 500, 200, 10)?;
+    let legacy_input = input(
+        10,
+        10_000,
+        0,
+        0,
+        50_000,
+        0,
+        0,
+        0,
+        vec![profitable_position.clone()],
+    )?;
+    let cost_basis_input = StockRiskInputV1::new(
+        ACCOUNT.to_owned(),
+        policy()?,
+        10,
+        credits(10_000)?,
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        credits(50_000)?,
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        vec![profitable_position],
+    )?
+    .with_cost_basis_equity(credits(10_000)?);
+
+    let legacy = snapshot(StockRiskCalculator.evaluate(&legacy_input))?;
+    let adjusted = snapshot(StockRiskCalculator.evaluate(&cost_basis_input))?;
+    assert_eq!(legacy.available_margin(), credits(10_000)?);
+    assert_eq!(adjusted.available_margin(), Money::zero());
+    assert_eq!(adjusted.margin_equity(), legacy.margin_equity());
+    assert_eq!(adjusted.status(), legacy.status());
+    Ok(())
+}
+
+#[test]
+fn unrealized_loss_still_reduces_new_position_available_margin(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let losing_position = position(INSTRUMENT, 1_000, 80, 10)?;
+    let legacy_input = input(
+        10,
+        20_000,
+        0,
+        0,
+        50_000,
+        0,
+        0,
+        0,
+        vec![losing_position.clone()],
+    )?;
+    let cost_basis_input = StockRiskInputV1::new(
+        ACCOUNT.to_owned(),
+        policy()?,
+        10,
+        credits(20_000)?,
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        credits(50_000)?,
+        Money::zero(),
+        Money::zero(),
+        Money::zero(),
+        vec![losing_position],
+    )?
+    .with_cost_basis_equity(credits(70_000)?);
+
+    let legacy = snapshot(StockRiskCalculator.evaluate(&legacy_input))?;
+    let adjusted = snapshot(StockRiskCalculator.evaluate(&cost_basis_input))?;
+    assert_eq!(adjusted.margin_equity(), credits(50_000)?);
+    assert_eq!(adjusted.initial_margin(), credits(40_000)?);
+    assert_eq!(adjusted.available_margin(), credits(10_000)?);
+    assert_eq!(adjusted.available_margin(), legacy.available_margin());
+    assert!(adjusted.available_margin() < credits(30_000)?);
+    Ok(())
+}

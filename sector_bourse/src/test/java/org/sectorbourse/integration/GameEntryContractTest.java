@@ -709,7 +709,7 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("buttons.add(new ButtonChromeV1("));
     assertTrue(dialog.contains("x - this.x"));
-    assertTrue(dialog.contains("hostTop - control.y"));
+    assertTrue(dialog.contains("hostTop - scaled(control.y)"));
     assertTrue(hitRouter.contains("containsEvent(event)"));
     assertTrue(dialog.contains("positionHitRouter.dispatchPointerDown("));
     assertTrue(dialog.contains("positionHitRouter.register("));
@@ -1746,7 +1746,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("workstationAccountLine("));
     assertTrue(dialog.contains("workstationTradingLine("));
     assertTrue(dialog.contains("workstationDataStateText()"));
-    assertTrue(dialog.contains("sxb.ui.runtime.frozen"));
+    assertTrue(dialog.contains("sxb.ui.runtime.total_liabilities"));
     assertTrue(dialog.contains("sxb.ui.risk.loan"));
     assertTrue(dialog.contains("risk.riskBuffer()"));
     assertTrue(dialog.contains("marketGroupByFaction"));
@@ -1769,7 +1769,8 @@ class GameEntryContractTest {
     assertTrue(previewData.contains("\"状态\""));
     assertTrue(previewData.contains("账本流水"));
     assertTrue(previewData.contains("风险事件"));
-    assertTrue(preview.contains("冻结 12.45K"));
+    assertTrue(preview.contains("总负债"));
+    assertTrue(preview.contains("可用保证金"));
     assertTrue(previewData.contains("数据 已提交"));
     assertTrue(previewData.contains("风险缓冲 967.40K cr"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));
@@ -2430,7 +2431,7 @@ class GameEntryContractTest {
     assertTrue(previewReadOnly.contains("AlphaComposite.Clear"));
     assertTrue(previewReadOnly.contains("view.portholeBounds()"));
     assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.FRAME_BAND"));
-    assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.OPENING_RADIUS"));
+    assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.openingRadius("));
     assertTrue(previewReadOnly.contains("glassWhiteAlpha(animationTimeNanos)"));
     assertTrue(previewReadOnly.contains("glassSheenAlpha(animationTimeNanos)"));
     assertTrue(previewReadOnly.contains("glassTintAlpha(animationTimeNanos)"));
@@ -2448,7 +2449,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("setWorkstationPorthole("));
     assertTrue(dialog.contains("drawRoundedLocalWithHole("));
     assertTrue(dialog.contains("drawWorkstationPortholeFrame("));
-    assertTrue(dialog.contains("TradingWorkstationPortholeV1.OPENING_RADIUS"));
+    assertTrue(dialog.contains("TradingWorkstationPortholeV1.openingRadius("));
     assertTrue(dialog.contains("glassSheenAlpha(animationTimeNanos)"));
     assertTrue(dialog.contains("System.nanoTime()"));
     assertTrue(dialog.contains("glassWhiteAlpha(animationTimeNanos)"));
@@ -2879,9 +2880,11 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "StarsectorUiInputDispatchV1.java");
 
-    assertTrue(dialog.contains("StarsectorUiInputDispatchV1.dispatchAll(root, position, events);"));
+    assertTrue(
+        dialog.contains(
+            "StarsectorUiInputDispatchV1.dispatchAll(root, position, events, workstationScale);"));
     assertTrue(dispatcher.contains("for (InputEventAPI event : events)"));
-    assertTrue(dispatcher.contains("if (dispatchOne(root, host, event))"));
+    assertTrue(dispatcher.contains("if (dispatchOne(root, host, event, contentScale))"));
     assertTrue(dispatcher.contains("event.consume();"));
     assertFalse(dispatcher.replaceAll("\\s+", " ").contains("event.consume(); return;"));
     assertTrue(dialog.contains("if (event.isMouseMoveEvent())"));
@@ -2918,7 +2921,8 @@ class GameEntryContractTest {
         framework.contains(
             "PriceChartProjectedSeriesV1.CandleV1 headerCandle = visible.get(selected);"));
     assertTrue(axis.contains("float tickCenter = plotLeft + plotWidth * progress;"));
-    assertTrue(wheel.contains("StarsectorUiInputMapperV1.wheel(event, position)"));
+    assertTrue(
+        wheel.contains("StarsectorUiInputMapperV1.wheel(event, position, workstationScale)"));
     assertTrue(wheel.contains("priceChartUiRoot.dispatchInput(wheel)"));
     assertTrue(inputMapper.contains("event.isShiftDown()"));
     assertTrue(inputMapper.contains("event.isCtrlDown()"));

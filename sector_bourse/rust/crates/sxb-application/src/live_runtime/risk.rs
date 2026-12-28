@@ -2368,4 +2368,114 @@ mod tests {
             .all(|pool| pool.daily_fee_rate() == current));
         Ok(())
     }
+
+    #[test]
+    fn unrealized_gain_does_not_inflate_runtime_margin_or_max_buy(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let result = crate::live_market_session_tests::bootstrap(1)?;
+        let account_id = "acct-margin-gain";
+        let instrument_id = "equity:aaa";
+        let generation = GenerationId::parse("0000000001")?;
+        let market = result.market_state;
+        let policy = OrderReservationPolicyV1::new(
+            "margin-gain-preview".to_owned(),
+            RateBps::default(),
+            RateBps::default(),
+            RateBps::default(),
+            Money::zero(),
+        )?;
+        let lot = PositionLotV1::new(
+            "margin-gain-lot".to_owned(),
+            instrument_id.to_owned(),
+            500,
+            0,
+            Money::from_whole_credits(8)?,
+            "margin-gain-fill".to_owned(),
+        )?;
+        let account = crate::LiveAccountBootstrapV1::new(
+            account_id.to_owned(),
+            Money::from_whole_credits(3_500)?,
+            vec![lot],
+        )?;
+        let config = crate::LiveCashStockConfigV1::new(generation, 16, policy, vec![account])?;
+        let mut runtime = LiveCashStockRuntimeV1::initialize(config, market.view())?;
+        let loan = Money::from_whole_credits(5_025)?;
+        let borrowing = LedgerTransaction::new(
+            "margin-gain-loan".to_owned(),
+            account_id.to_owned(),
+            "margin-gain-loan-key".to_owned(),
+            market.ledger_tick(),
+            LedgerTransactionKind::TradeSettlement,
+            LedgerStatus::Committed,
+            None,
+            None,
+            None,
+            None,
+            vec![
+                LedgerPosting::debit_posting(AccountCode::ExternalFleet, loan)?,
+                LedgerPosting::credit_posting(AccountCode::MarginLoan, loan)?,
+            ],
+        )?;
+        runtime.accounts.commit_ledger_transaction(borrowing)?;
+        runtime.validate_state_with_market(market.view())?;
+
+        let StockRiskResultV1::Available(risk) =
+            runtime.stock_risk_result(account_id, market.view())?
+        else {
+            return Err("margin gain risk snapshot is unavailable".into());
+        };
+        assert_eq!(risk.margin_equity(), Money::from_whole_credits(3_425)?);
+        assert_eq!(risk.initial_margin(), Money::from_whole_credits(2_475)?);
+        assert_eq!(
+            risk.available_margin(),
+            Money::zero(),
+            "unrealized gain must not increase new-position margin"
+        );
+
+        let probe = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+            account_id.to_owned(),
+            instrument_id.to_owned(),
+            OrderType::Market,
+            OrderSide::Buy,
+            Quantity::from_units(1)?,
+            None,
+            None,
+            None,
+            TimeInForce::Gtc,
+            generation,
+            "margin-gain-probe".to_owned(),
+            market.ledger_tick(),
+            0,
+            None,
+            MarginLeverageV1::from_half_units(10)?,
+            OrderFillPolicy::RemainingActive,
+        )?;
+        let quote = market
+            .view()
+            .quote(instrument_id)
+            .ok_or("margin gain quote is missing")?;
+        let max_buy_units = runtime
+            .maximum_margin_long_buy_quantity(
+                quote,
+                quote.ask(),
+                MarginLeverageV1::from_half_units(10)?,
+                risk.available_margin(),
+                runtime.cash_balance(account_id)?,
+                market.view(),
+            )?
+            .units();
+        assert_eq!(
+            max_buy_units, 0,
+            "max-buy calculation must return zero when only unrealized gain exists"
+        );
+        assert_eq!(
+            runtime
+                .preview_margin_long(&probe, market.view())
+                .map(|_| ())
+                .map_err(|error| error.code()),
+            Err(LiveRuntimeErrorCode::InsufficientMargin),
+            "an actual new order must still be rejected when available margin is zero"
+        );
+        Ok(())
+    }
 }

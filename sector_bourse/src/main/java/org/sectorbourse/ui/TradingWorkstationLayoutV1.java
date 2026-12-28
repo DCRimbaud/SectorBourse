@@ -93,6 +93,17 @@ public final class TradingWorkstationLayoutV1 {
         height);
   }
 
+  /** 将真实工作台尺寸换算为 1920×1080 母版的统一缩放系数。 */
+  public static float uniformScaleFor(float actualWidth, float actualHeight) {
+    if (!Float.isFinite(actualWidth)
+        || !Float.isFinite(actualHeight)
+        || actualWidth <= 0f
+        || actualHeight <= 0f) {
+      throw new IllegalArgumentException("workstation dimensions must be finite and positive");
+    }
+    return Math.min(actualWidth / BASE_WIDTH, actualHeight / BASE_HEIGHT);
+  }
+
   /** 将逻辑视口解析为不重叠的正尺寸工作台区域；低于最小视口时拒绝。 */
   public static TradingWorkstationLayoutV1 resolve(float width, float height) {
     return resolve(width, height, false, false, true, true);

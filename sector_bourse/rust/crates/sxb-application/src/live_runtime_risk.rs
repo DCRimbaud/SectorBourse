@@ -74,6 +74,29 @@ fn derive_risk_input(
     let loan = liability_balance(&projection, AccountCode::MarginLoan)?;
     let debt = liability_balance(&projection, AccountCode::Debt)?;
     let payable = payable_balance(&projection)?;
+    let long_carrying = cash_balance(&projection, AccountCode::LongPosition)?;
+    let short_liability = liability_balance(&projection, AccountCode::ShortPosition)?;
+    let cash_total = add_money(
+        add_money(
+            add_money(
+                add_money(cash_free, cash_reserved_order)?,
+                cash_restricted_short,
+            )?,
+            cash_settlement_holdback,
+        )?,
+        cash_payable_reserve,
+    )?;
+    // 新开仓购买力采用成本口径权益：持仓浮盈不能在未平仓前继续生成额度，
+    // 浮亏仍通过市值权益自然削减额度；强平和健康度仍使用上面的市值口径。
+    let cost_basis_equity = add_money(cash_total, long_carrying)?
+        .checked_sub(short_liability)
+        .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "short liability overflow"))?
+        .checked_sub(loan)
+        .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "loan equity overflow"))?
+        .checked_sub(debt)
+        .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "debt equity overflow"))?
+        .checked_sub(payable)
+        .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "payable equity overflow"))?;
     let reserved_margin_capacity = runtime.margin_capacity().total_held(account_id);
     let positions = risk_positions(runtime, account_id, market)?;
     let as_of_tick = i64::try_from(market.ledger_tick()).map_err(|_| {
@@ -97,6 +120,7 @@ fn derive_risk_input(
         reserved_margin_capacity,
         positions,
     )
+    .map(|input| input.with_cost_basis_equity(cost_basis_equity))
     .map_err(risk_input_failure)
 }
 

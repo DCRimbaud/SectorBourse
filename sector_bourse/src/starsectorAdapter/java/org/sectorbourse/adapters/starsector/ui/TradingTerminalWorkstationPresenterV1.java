@@ -892,8 +892,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return new TradingWorkstationHeaderViewV1.Content(
         clock[0],
         clock[1],
-        workstationAccountLine(),
-        session().workstationTradingLine(),
+        workstationFundsMetrics(),
         workstationCloseLabel(),
         this::closeWorkstation,
         resolvedNavigation);
@@ -908,59 +907,58 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return close + "  [ESC]";
   }
 
-  /** 顶部资产摘要只保留玩家决策需要的账户指标。 */
-  String workstationAccountLine() {
-    if (!session().displaySnapshot().isPresent()) {
-      return session()
-          .label("sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable.");
-    }
-    CommittedSnapshotV1 current = session().displaySnapshot().get();
-    CashTradingAccountReadViewV1 account = current.account();
-    SessionWorkstationContextV1 context = session().sessionWorkstationContext(current);
-    String netAssetsText =
-        context != null && context.hasNetAssets
-            ? session().money(context.netAssetsMinorUnits)
-            : "-";
-    String frozenText =
-        context != null && context.hasFrozenMinorUnits
-            ? session().money(context.frozenMinorUnits)
-            : "-";
-    StringBuilder line =
-        new StringBuilder(session().label("sxb.ui.account.net_assets", "NET ASSETS"))
-            .append(' ')
-            .append(netAssetsText)
-            .append("   ")
-            .append(session().label("sxb.ui.runtime.cash_free", "Available cash"))
-            .append(' ')
-            .append(session().money(account.cashFree().minorUnits()))
-            .append("   ")
-            .append(session().label("sxb.ui.runtime.position_value", "Position value"))
-            .append(' ')
-            .append(session().money(current.positionValueMinorUnits()));
-    if (current.riskResult().isPresent() && current.riskResult().get().snapshot().isPresent()) {
-      StockRiskSnapshotV1 risk = current.riskResult().get().snapshot().get();
-      line.append("   ")
-          .append(session().label("sxb.ui.risk.loan", "Margin loan"))
-          .append(' ')
-          .append(session().money(risk.loan().minorUnits()));
-      if (risk.debt().isPositive() || risk.payable().isPositive()) {
-        line.append("   ")
-            .append(session().label("sxb.ui.risk.debt", "Unsecured debt"))
-            .append(' ')
-            .append(session().money(risk.debt().minorUnits()))
-            .append("   ")
-            .append(session().label("sxb.ui.risk.payable", "Payable"))
-            .append(' ')
-            .append(session().money(risk.payable().minorUnits()));
+  /** 顶部资金栏固定为两行四项：净资产、现金余额、总负债、可用保证金。 */
+  List<TradingWorkstationHeaderViewV1.FundsMetricV1> workstationFundsMetrics() {
+    String netAssetsText = "-";
+    String cashBalanceText = "-";
+    String totalLiabilitiesText = "-";
+    String availableMarginText = "-";
+    Optional<CommittedSnapshotV1> displayed = session().displaySnapshot();
+    if (displayed.isPresent()) {
+      CommittedSnapshotV1 current = displayed.get();
+      CashTradingAccountReadViewV1 account = current.account();
+      SessionWorkstationContextV1 context = session().sessionWorkstationContext(current);
+      if (context != null && context.hasNetAssets) {
+        netAssetsText = session().money(context.netAssetsMinorUnits);
+      }
+      cashBalanceText = session().money(account.cashFree().minorUnits());
+      if (current.riskResult().isPresent() && current.riskResult().get().snapshot().isPresent()) {
+        StockRiskSnapshotV1 risk = current.riskResult().get().snapshot().get();
+        try {
+          long totalLiabilities =
+              Math.addExact(
+                  Math.addExact(risk.loan().minorUnits(), risk.debt().minorUnits()),
+                  risk.payable().minorUnits());
+          totalLiabilitiesText = session().money(totalLiabilities);
+        } catch (ArithmeticException ignored) {
+          totalLiabilitiesText = "-";
+        }
+        availableMarginText = session().money(risk.availableMargin().minorUnits());
       }
     }
-    if (context != null && context.hasFrozenMinorUnits && context.frozenMinorUnits != 0L) {
-      line.append("   ")
-          .append(session().label("sxb.ui.runtime.frozen", "Frozen"))
-          .append(' ')
-          .append(frozenText);
-    }
-    return line.toString();
+    return Arrays.asList(
+        new TradingWorkstationHeaderViewV1.FundsMetricV1(
+            session().label("sxb.ui.account.net_assets", "Net assets"), netAssetsText),
+        new TradingWorkstationHeaderViewV1.FundsMetricV1(
+            session().label("sxb.ui.runtime.cash_balance", "Cash balance"), cashBalanceText),
+        new TradingWorkstationHeaderViewV1.FundsMetricV1(
+            session().label("sxb.ui.runtime.total_liabilities", "Total liabilities"),
+            totalLiabilitiesText),
+        new TradingWorkstationHeaderViewV1.FundsMetricV1(
+            session().label("sxb.ui.runtime.available_margin", "Available margin"),
+            availableMarginText));
+  }
+
+  /** 保留单行文本投影，供旧路径和无 retained 树场景复用同一资金口径。 */
+  String workstationAccountLine() {
+    List<TradingWorkstationHeaderViewV1.FundsMetricV1> metrics = workstationFundsMetrics();
+    return metrics.get(0).label()
+        + " "
+        + metrics.get(0).value()
+        + "   "
+        + metrics.get(1).label()
+        + " "
+        + metrics.get(1).value();
   }
 
   /** 构造命令栏内嵌导航；工作区切换才重建，时钟和账户刷新只替换文本。 */

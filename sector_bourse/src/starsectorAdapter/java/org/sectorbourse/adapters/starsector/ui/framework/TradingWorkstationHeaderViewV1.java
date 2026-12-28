@@ -105,8 +105,7 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
   public static final class Content {
     private final String clockDate;
     private final String clockTime;
-    private final String accountLine;
-    private final String statusLine;
+    private final List<FundsMetricV1> fundsMetrics;
     private final String closeLabel;
     private final Runnable closeAction;
     private final Navigation navigation;
@@ -114,15 +113,16 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     public Content(
         String clockDate,
         String clockTime,
-        String accountLine,
-        String statusLine,
+        List<FundsMetricV1> fundsMetrics,
         String closeLabel,
         Runnable closeAction,
         Navigation navigation) {
       this.clockDate = requireText(clockDate, "clockDate");
       this.clockTime = requireText(clockTime, "clockTime");
-      this.accountLine = Objects.requireNonNull(accountLine, "accountLine");
-      this.statusLine = Objects.requireNonNull(statusLine, "statusLine");
+      if (fundsMetrics == null || fundsMetrics.size() != 4) {
+        throw new IllegalArgumentException("fundsMetrics must contain exactly four metrics");
+      }
+      this.fundsMetrics = Collections.unmodifiableList(new ArrayList<FundsMetricV1>(fundsMetrics));
       this.closeLabel = requireText(closeLabel, "closeLabel");
       this.closeAction = Objects.requireNonNull(closeAction, "closeAction");
       this.navigation = Objects.requireNonNull(navigation, "navigation");
@@ -133,8 +133,29 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     }
   }
 
+  /** 资金栏单个“标签 + 数值”单元；按行优先顺序排列为两行四列。 */
+  public static final class FundsMetricV1 {
+    private final String label;
+    private final String value;
+
+    public FundsMetricV1(String label, String value) {
+      this.label = requireText(label, "label");
+      this.value = requireText(value, "value");
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public String value() {
+      return value;
+    }
+  }
+
   private static final String UI_FONT = "insignia15LTaa";
   private static final UiTextStyle LINE = UiTextStyle.singleLine(UI_FONT, 18).ellipsize(true);
+  private static final UiTextStyle VALUE_LINE =
+      UiTextStyle.singleLine(UI_FONT, 18).alignment(UiTextAlignment.RIGHT).ellipsize(true);
   private static final UiTextStyle CENTERED =
       UiTextStyle.singleLine(UI_FONT, 18).alignment(UiTextAlignment.CENTER).ellipsize(true);
 
@@ -143,8 +164,7 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
   private final TradingNavigationViewV1 navigationView;
   private final Text clockDate;
   private final Text clockTime;
-  private final Text accountLine;
-  private final Text statusLine;
+  private final Text[] fundsText;
   private final Button closeButton;
   private final String pauseButtonId;
   private Runnable closeAction;
@@ -199,11 +219,20 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
             LINE.alignment(UiTextAlignment.LEFT),
             theme.colors().text(),
             1f);
-    accountLine =
-        new Text(
-            UiStyle.of().fillWidth(true), checked.accountLine, LINE, theme.colors().text(), 1f);
-    statusLine =
-        new Text(UiStyle.of().fillWidth(true), checked.statusLine, LINE, theme.colors().text(), 1f);
+    fundsText = new Text[8];
+    List<UiNode> fundsNodes = new ArrayList<UiNode>(fundsText.length);
+    for (int index = 0; index < checked.fundsMetrics.size(); index++) {
+      FundsMetricV1 metric = checked.fundsMetrics.get(index);
+      Text label =
+          new Text(UiStyle.of().fillWidth(true), metric.label(), LINE, theme.colors().text(), 1f);
+      Text value =
+          new Text(
+              UiStyle.of().fillWidth(true), metric.value(), VALUE_LINE, theme.colors().text(), 1f);
+      fundsText[index * 2] = label;
+      fundsText[index * 2 + 1] = value;
+      fundsNodes.add(label);
+      fundsNodes.add(value);
+    }
     closeButton =
         new Button(
             UiStyle.of().padding(4),
@@ -218,10 +247,19 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     UiProductionDataChainV1.bindControl(closeButton, "shell.close");
 
     Column timeColumn = new Column(UiStyle.of().padding(2).gap(0), clockDate, clockTime);
-    Column accountColumn = new Column(UiStyle.of().padding(2).gap(0), accountLine, statusLine);
+    Grid fundsGrid =
+        new Grid(
+            UiStyle.of().fillWidth(true).fillHeight(true).padding(2).gap(2),
+            java.util.Arrays.asList(
+                GridTrack.weight(1.75f).min(42),
+                GridTrack.weight(0.70f).min(57),
+                GridTrack.weight(1.00f).min(78),
+                GridTrack.weight(0.75f).min(69)),
+            java.util.Arrays.asList(GridTrack.weight(1f), GridTrack.weight(1f)),
+            fundsNodes.toArray(new UiNode[0]));
     addChild(navigationView);
     addChild(timeColumn);
-    addChild(accountColumn);
+    addChild(fundsGrid);
     addChild(closeButton);
   }
 
@@ -234,8 +272,11 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     Content checked = Objects.requireNonNull(content, "content");
     clockDate.setText(checked.clockDate);
     clockTime.setText(checked.clockTime);
-    accountLine.setText(checked.accountLine);
-    statusLine.setText(checked.statusLine);
+    for (int index = 0; index < checked.fundsMetrics.size(); index++) {
+      FundsMetricV1 metric = checked.fundsMetrics.get(index);
+      fundsText[index * 2].setText(metric.label());
+      fundsText[index * 2 + 1].setText(metric.value());
+    }
     closeButton.setLabel(checked.closeLabel);
     closeAction = checked.closeAction;
     invalidateLayout();

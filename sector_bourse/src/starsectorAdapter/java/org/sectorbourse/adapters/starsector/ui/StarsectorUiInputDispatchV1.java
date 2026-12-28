@@ -20,11 +20,17 @@ final class StarsectorUiInputDispatchV1 {
 
   /** 逐条分发整批事件；处理成功的事件立即标记为已消费。 */
   static void dispatchAll(UiRoot root, PositionAPI host, List<InputEventAPI> events) {
+    dispatchAll(root, host, events, 1f);
+  }
+
+  /** 按统一逻辑缩放系数逐条分发整批事件。 */
+  static void dispatchAll(
+      UiRoot root, PositionAPI host, List<InputEventAPI> events, float contentScale) {
     if (root == null || host == null || events == null || events.isEmpty()) {
       return;
     }
     for (InputEventAPI event : events) {
-      if (dispatchOne(root, host, event)) {
+      if (dispatchOne(root, host, event, contentScale)) {
         event.consume();
       }
     }
@@ -32,29 +38,38 @@ final class StarsectorUiInputDispatchV1 {
 
   /** 映射并分发一条事件；空事件或已消费事件在读坐标前跳过。 */
   static boolean dispatchOne(UiRoot root, PositionAPI host, InputEventAPI event) {
+    return dispatchOne(root, host, event, 1f);
+  }
+
+  static boolean dispatchOne(
+      UiRoot root, PositionAPI host, InputEventAPI event, float contentScale) {
     if (root == null || host == null || event == null || event.isConsumed()) {
       return false;
     }
-    UiInputEventV1 normalized = normalize(event, host);
+    UiInputEventV1 normalized = normalize(event, host, contentScale);
     return normalized != null && root.dispatchInput(normalized);
   }
 
   /** 把宿主按键/鼠标事件统一映射为宿主局部坐标下的 retained 输入。 */
   static UiInputEventV1 normalize(InputEventAPI event, PositionAPI host) {
+    return normalize(event, host, 1f);
+  }
+
+  static UiInputEventV1 normalize(InputEventAPI event, PositionAPI host, float contentScale) {
     if (event == null || host == null) {
       return null;
     }
     if (event.isLMBDownEvent()) {
-      return StarsectorUiInputMapperV1.pointerDown(event, host);
+      return StarsectorUiInputMapperV1.pointerDown(event, host, contentScale);
     }
     if (event.isLMBUpEvent()) {
-      return StarsectorUiInputMapperV1.pointerUp(event, host);
+      return StarsectorUiInputMapperV1.pointerUp(event, host, contentScale);
     }
     if (event.isMouseMoveEvent()) {
-      return StarsectorUiInputMapperV1.pointerMove(event, host);
+      return StarsectorUiInputMapperV1.pointerMove(event, host, contentScale);
     }
     if (event.isMouseScrollEvent()) {
-      return StarsectorUiInputMapperV1.wheel(event, host);
+      return StarsectorUiInputMapperV1.wheel(event, host, contentScale);
     }
     if (event.isKeyDownEvent() || event.isKeyUpEvent() || event.isRepeat()) {
       return StarsectorUiInputMapperV1.key(event);

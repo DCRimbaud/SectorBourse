@@ -1590,8 +1590,11 @@ class UiComponentKitTest {
         new TradingWorkstationHeaderViewV1.Content(
             "3月 26日, 206",
             "12:21",
-            "净资产 1000",
-            "风险 NORMAL",
+            Arrays.asList(
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "1000"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "800"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "200"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "300")),
             "关闭 [ESC]",
             closes::incrementAndGet,
             navigation);
@@ -1645,6 +1648,87 @@ class UiComponentKitTest {
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(closeX, closeY, 0)));
     assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(closeX, closeY, 0)));
     assertEquals(1, closes.get());
+  }
+
+  @Test
+  void accountFundsUseBorderlessFourColumnTableAlignment() {
+    List<TradingNavigationViewV1.Item> primaryItems =
+        Collections.singletonList(
+            new TradingNavigationViewV1.Item("trade", "交易", true, true, UiComponentKitTest::noOp));
+    TradingWorkstationHeaderViewV1.Navigation navigation =
+        new TradingWorkstationHeaderViewV1.Navigation(
+            primaryItems, null, null, null, "市场 1 涨 / 1 跌");
+    TradingWorkstationHeaderViewV1.Content content =
+        new TradingWorkstationHeaderViewV1.Content(
+            "3月 26日, 206",
+            "12:21",
+            Arrays.asList(
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "128.24M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "98.92M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "312.40M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "0.00 cr")),
+            "关闭 [ESC]",
+            UiComponentKitTest::noOp,
+            navigation);
+    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 52, content);
+    UiRoot root = new UiRoot(view);
+    root.layout(UiRect.viewport(1920f, 52f), context());
+
+    assertTrue(view.children().get(2) instanceof Grid);
+    List<UiNode> cells = ((Grid) view.children().get(2)).children();
+    assertEquals(8, cells.size());
+    Text firstLabel = (Text) cells.get(0);
+    Text firstValue = (Text) cells.get(1);
+    Text secondLabel = (Text) cells.get(2);
+    Text secondValue = (Text) cells.get(3);
+    Text thirdLabel = (Text) cells.get(4);
+    Text thirdValue = (Text) cells.get(5);
+    Text fourthLabel = (Text) cells.get(6);
+    Text fourthValue = (Text) cells.get(7);
+
+    assertEquals(firstLabel.bounds().x(), thirdLabel.bounds().x(), 0.5f);
+    assertEquals(firstValue.bounds().right(), thirdValue.bounds().right(), 0.5f);
+    assertEquals(secondLabel.bounds().x(), fourthLabel.bounds().x(), 0.5f);
+    assertEquals(secondValue.bounds().right(), fourthValue.bounds().right(), 0.5f);
+    assertEquals(UiTextAlignment.LEFT, firstLabel.textStyle().alignment());
+    assertEquals(UiTextAlignment.RIGHT, firstValue.textStyle().alignment());
+    assertEquals(UiTextAlignment.LEFT, secondLabel.textStyle().alignment());
+    assertEquals(UiTextAlignment.RIGHT, secondValue.textStyle().alignment());
+    for (UiNode cell : cells) {
+      assertFalse(((Text) cell).textLayout().truncated());
+    }
+
+    TradingWorkstationHeaderViewV1 englishView =
+        new TradingWorkstationHeaderViewV1(
+            1920,
+            52,
+            new TradingWorkstationHeaderViewV1.Content(
+                "Mar 26, 206",
+                "12:21",
+                Arrays.asList(
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Net assets", "128.24M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Cash balance", "98.92M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                        "Total liabilities", "312.40M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                        "Available margin", "0.00 cr")),
+                "Close [ESC]",
+                UiComponentKitTest::noOp,
+                navigation));
+    UiRoot englishRoot = new UiRoot(englishView);
+    englishRoot.layout(UiRect.viewport(1920f, 52f), context());
+    List<UiNode> englishCells = ((Grid) englishView.children().get(2)).children();
+    for (UiNode cell : englishCells) {
+      Text text = (Text) cell;
+      assertFalse(
+          text.textLayout().truncated(),
+          "English funds cell truncated: "
+              + text.text()
+              + " bounds="
+              + text.bounds()
+              + " measured="
+              + text.textLayout().width());
+    }
   }
 
   private static UiFrameworkTestSupport.RecordingRenderContext context() {
