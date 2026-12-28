@@ -17,6 +17,7 @@ $schemaPath = Join-Path $protocolDirectory 'sxb_protocol.fbs'
 $rustOutputDirectory = Join-Path $sectorBourseRoot 'rust\crates\sxb-protocol\src\generated'
 $rustOutputPath = Join-Path $rustOutputDirectory 'sxb_protocol_generated.rs'
 $javaOutputDirectory = Join-Path $protocolDirectory 'generated\java'
+$protocolWireCodecPath = Join-Path $sectorBourseRoot 'src\main\java\org\sectorbourse\protocol\ProtocolWireFrameCodecV1.java'
 
 if ([string]::IsNullOrWhiteSpace($CacheDirectory)) {
   if (-not [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
@@ -80,6 +81,64 @@ function Normalize-LineEndings {
   $encoding = New-Object System.Text.UTF8Encoding($false)
   [IO.File]::WriteAllText($Path, $normalized, $encoding)
 }
+
+function Get-ProtocolFingerprintHex {
+  param([string]$Path)
+  $source = [IO.File]::ReadAllBytes($Path)
+  $domain = [Text.Encoding]::ASCII.GetBytes("SXB-PROTOCOL-FINGERPRINT-V1`0")
+  $digest = [Security.Cryptography.SHA256]::Create()
+  try {
+    $normalized = New-Object System.Collections.Generic.List[byte]
+    for ($index = 0; $index -lt $source.Length; $index++) {
+      $byte = $source[$index]
+      if ($byte -eq 13) {
+        $normalized.Add(10)
+        if ($index + 1 -lt $source.Length -and $source[$index + 1] -eq 10) {
+          $index++
+        }
+      } else {
+        $normalized.Add($byte)
+      }
+    }
+    $payload = New-Object byte[] ($domain.Length + $normalized.Count)
+    [Array]::Copy($domain, 0, $payload, 0, $domain.Length)
+    $normalized.CopyTo($payload, $domain.Length)
+    $hash = $digest.ComputeHash($payload)
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
+  } finally {
+    $digest.Dispose()
+  }
+}
+
+function Update-ProtocolWireCodecFingerprint {
+  param(
+    [string]$Path,
+    [string]$Fingerprint
+  )
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+    throw "protocol wire codec is missing: $Path"
+  }
+  $text = [IO.File]::ReadAllText($Path)
+  $pattern = '(?m)(private static final String PROTOCOL_FINGERPRINT_HEX =\s*\r?\n\s*")[0-9a-f]{64}(";)'
+  $matches = [regex]::Matches($text, $pattern)
+  if ($matches.Count -ne 1) {
+    throw "protocol wire codec fingerprint declaration must occur exactly once: $Path"
+  }
+  $updated = [regex]::Replace(
+    $text,
+    $pattern,
+    [System.Text.RegularExpressions.MatchEvaluator] {
+      param($match)
+      $match.Groups[1].Value + $Fingerprint + $match.Groups[2].Value
+    }
+  )
+  if ($updated -ne $text) {
+    $encoding = New-Object System.Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText($Path, $updated, $encoding)
+  }
+}
+
+$expectedFingerprint = Get-ProtocolFingerprintHex -Path $schemaPath
 
 $flatc = Resolve-Flatc
 $versionOutput = (& $flatc --version | Out-String).Trim()
@@ -167,6 +226,12 @@ if ($Check) {
   if ((Compare-Object -ReferenceObject $expectedSummary -DifferenceObject $checkedSummary).Count -ne 0) {
     throw "Java generated files are stale; run generate.ps1 and verify again."
   }
+  $wireCodecText = [IO.File]::ReadAllText($protocolWireCodecPath)
+  $fingerprintPattern = '(?m)private static final String PROTOCOL_FINGERPRINT_HEX =\s*\r?\n\s*"([0-9a-f]{64})";'
+  $fingerprintMatch = [regex]::Match($wireCodecText, $fingerprintPattern)
+  if (-not $fingerprintMatch.Success -or $fingerprintMatch.Groups[1].Value -ne $expectedFingerprint) {
+    throw "Java protocol fingerprint is stale; run generate.ps1 and verify again."
+  }
   Write-Output "Generated files are current: flatc $flatcVersion"
 } else {
   New-Item -ItemType Directory -Force -Path $rustOutputDirectory, $javaOutputDirectory | Out-Null
@@ -195,6 +260,8 @@ if ($Check) {
       Remove-Item -LiteralPath $_.FullName -Force
     }
   }
+  Update-ProtocolWireCodecFingerprint -Path $protocolWireCodecPath -Fingerprint $expectedFingerprint
   Write-Output "Generated Rust: $rustOutputPath"
   Write-Output "Generated Java: $javaOutputDirectory"
+  Write-Output "Updated Java protocol fingerprint: $expectedFingerprint"
 }
