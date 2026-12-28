@@ -456,6 +456,31 @@ pub fn canonicalize_economy_company_projection_policy(
     })
 }
 
+/// 返回默认 NPC 运营公司投影策略的未规范化事实。
+///
+/// 该入口供运行时目录准入与 ABI155 策略投影共用，避免两处各自维护角色/
+/// 生命周期白名单而出现“能上市公司”和“能生成公司”判定漂移。
+#[must_use]
+pub fn default_economy_company_projection_policy_fact_v1() -> EconomyCompanyProjectionPolicyFactV1 {
+    EconomyCompanyProjectionPolicyFactV1 {
+        policy_version: "npc-equity-operating-company-v2".to_owned(),
+        eligible_roles: vec![
+            EconomySectorRoleV1::Productive,
+            EconomySectorRoleV1::Processing,
+            EconomySectorRoleV1::Manufacturing,
+            EconomySectorRoleV1::Logistics,
+            EconomySectorRoleV1::Services,
+            EconomySectorRoleV1::Research,
+            EconomySectorRoleV1::Finance,
+        ],
+        eligible_kinds: vec![EconomyIndustryKindV1::Industry],
+        allow_player_owned: true,
+        allow_non_functional: false,
+        allow_building: false,
+        allow_upgrading: false,
+    }
+}
+
 /// 创建确定性的 NPC 公司工具链接。
 pub fn create_equity_instrument_link(
     company: &CompanyIdentityV1,

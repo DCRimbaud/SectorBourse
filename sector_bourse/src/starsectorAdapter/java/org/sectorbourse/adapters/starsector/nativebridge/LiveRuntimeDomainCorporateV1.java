@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
@@ -36,6 +38,63 @@ final class LiveRuntimeDomainCorporateV1 {
 
   LiveRuntimeDomainCorporateV1(LiveRuntimeDomainAdapterV1 owner) {
     this.owner = owner;
+  }
+
+  /** 通过 ABI162 空追加读取当前 committed 公司目录；不推进 sequence。 */
+  CompanyCatalogV1 readCommittedCompanyCatalog() {
+    return syncCommittedCompanyCatalog(Collections.<CompanyCatalogEntryV1>emptyList(), true);
+  }
+
+  /** 通过 ABI162 严格追加缺失目录；Rust 原子提交后返回新的完整目录。 */
+  CompanyCatalogV1 appendCommittedCompanyCatalog(List<CompanyCatalogEntryV1> additions) {
+    Objects.requireNonNull(additions, "additions");
+    if (additions.isEmpty()) {
+      return readCommittedCompanyCatalog();
+    }
+    return syncCommittedCompanyCatalog(additions, false);
+  }
+
+  private CompanyCatalogV1 syncCommittedCompanyCatalog(
+      List<CompanyCatalogEntryV1> additions, boolean readOnly) {
+    owner.requireOwnerThread();
+    owner.requireOpen();
+    ObservationV1 before = owner.observation;
+    sxb.protocol.SxbOp162SyncCompanyCatalogRequestV1T request =
+        new sxb.protocol.SxbOp162SyncCompanyCatalogRequestV1T();
+    request.setExpectedGeneration(before.generation.value());
+    request.setExpectedSequence(before.sequence);
+    sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[] encoded =
+        new sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T
+            [additions.size()];
+    for (int index = 0; index < additions.size(); index++) {
+      encoded[index] = CompanyCatalogV1.encodeEntry(additions.get(index));
+    }
+    request.setAdditions(encoded);
+    sxb.protocol.ResponseEnvelopeV1T response =
+        owner.invokeTyped(
+            sxb.protocol.LiveOperation.SYNC_COMPANY_CATALOG,
+            request,
+            readOnly
+                ? LiveRuntimeOperationContextV1.Origin.LOAD
+                : LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            (readOnly ? "company-catalog-read:" : "company-catalog-append:")
+                + before.generation.value()
+                + ":"
+                + before.sequence);
+    boolean applied = response.getStatus() == sxb.protocol.LiveStatus.APPLIED;
+    if (!applied && response.getStatus() != sxb.protocol.LiveStatus.UNCHANGED) {
+      throw envelopeFailure("company catalog sync returned an unsupported status");
+    }
+    if (readOnly && applied) {
+      throw envelopeFailure("company catalog read unexpectedly mutated state");
+    }
+    if (!readOnly && !applied) {
+      throw envelopeFailure("company catalog append did not apply");
+    }
+    owner.acceptCompanyCatalogSyncObservation(response, before, applied);
+    sxb.protocol.SxbOp162SyncCompanyCatalogResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp162(response);
+    return CompanyCatalogV1.fromWireEntries(result.getCatalogEntries());
   }
 
   /**

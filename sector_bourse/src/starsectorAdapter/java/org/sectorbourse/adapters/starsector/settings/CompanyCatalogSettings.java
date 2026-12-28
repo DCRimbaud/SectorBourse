@@ -119,6 +119,30 @@ public final class CompanyCatalogSettings {
     }
   }
 
+  /**
+   * 把 Rust 已提交/已生成的目录安装进当前 Campaign 会话缓存。
+   *
+   * <p>显示名覆盖只在展示层应用；目录身份、完整条目与状态仍以 Rust 返回值为权威。
+   */
+  public static CompanyCatalogV1 installRuntimeCatalog(CompanyCatalogV1 catalog) {
+    Objects.requireNonNull(catalog, "catalog");
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignCompanyCatalogCache();
+    if (cache != null) {
+      cache.installRuntime(catalog);
+      return cache.load();
+    }
+    return withRuntimeOverrides(catalog);
+  }
+
+  private static CompanyCatalogV1 withRuntimeOverrides(CompanyCatalogV1 catalog) {
+    try {
+      return CompanyCatalogV1.of(applyDisplayNameOverrides(catalog.entries(), PRODUCTION_SOURCE));
+    } catch (Exception | LinkageError failure) {
+      LOG.warn("[SXB][CATALOG] Runtime catalog display override projection failed.", failure);
+      return catalog;
+    }
+  }
+
   private static CompanyCatalogV1 read(CatalogSource source) {
     try {
       List<CompanyCatalogEntryV1> entries = readEntries(source);
@@ -740,6 +764,7 @@ public final class CompanyCatalogSettings {
     private final Object lock = new Object();
     private final Supplier<CompanyCatalogV1> loader;
     private CompanyCatalogV1 value;
+    private CompanyCatalogV1 runtimeCatalog;
     private volatile boolean closed;
 
     public CacheV1() {
@@ -756,7 +781,10 @@ public final class CompanyCatalogSettings {
           throw new IllegalStateException("campaign company catalog cache is closed");
         }
         if (value == null) {
-          value = Objects.requireNonNull(loader.get(), "company catalog");
+          value =
+              runtimeCatalog == null
+                  ? Objects.requireNonNull(loader.get(), "company catalog")
+                  : withRuntimeOverrides(runtimeCatalog);
         }
         return value;
       }
@@ -765,8 +793,19 @@ public final class CompanyCatalogSettings {
     public void invalidate() {
       synchronized (lock) {
         if (!closed) {
-          value = null;
+          value = runtimeCatalog == null ? null : withRuntimeOverrides(runtimeCatalog);
         }
+      }
+    }
+
+    /** 用 Rust 已校验的运行时目录替换当前会话缓存；关闭后的缓存拒绝复活。 */
+    public void installRuntime(CompanyCatalogV1 runtimeCatalog) {
+      synchronized (lock) {
+        if (closed) {
+          throw new IllegalStateException("campaign company catalog cache is closed");
+        }
+        this.runtimeCatalog = Objects.requireNonNull(runtimeCatalog, "runtimeCatalog");
+        this.value = withRuntimeOverrides(runtimeCatalog);
       }
     }
 
@@ -779,6 +818,7 @@ public final class CompanyCatalogSettings {
       synchronized (lock) {
         closed = true;
         value = null;
+        runtimeCatalog = null;
       }
     }
   }

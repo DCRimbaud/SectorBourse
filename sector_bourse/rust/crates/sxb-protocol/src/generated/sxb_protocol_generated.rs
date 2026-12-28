@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 161;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 162;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 162] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 163] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1267,6 +1267,7 @@ pub mod sxb {
             LiveOperation::READ_COMPANY_OBSERVATION_CONTEXT,
             LiveOperation::READ_MARKET_DAY_OPEN_CARRY,
             LiveOperation::READ_COMPANY_NEWS_ARCHIVE,
+            LiveOperation::SYNC_COMPANY_CATALOG,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1437,9 +1438,10 @@ pub mod sxb {
             pub const READ_COMPANY_OBSERVATION_CONTEXT: Self = Self(159);
             pub const READ_MARKET_DAY_OPEN_CARRY: Self = Self(160);
             pub const READ_COMPANY_NEWS_ARCHIVE: Self = Self(161);
+            pub const SYNC_COMPANY_CATALOG: Self = Self(162);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 161;
+            pub const ENUM_MAX: u16 = 162;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1603,6 +1605,7 @@ pub mod sxb {
                 Self::READ_COMPANY_OBSERVATION_CONTEXT,
                 Self::READ_MARKET_DAY_OPEN_CARRY,
                 Self::READ_COMPANY_NEWS_ARCHIVE,
+                Self::SYNC_COMPANY_CATALOG,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1770,6 +1773,7 @@ pub mod sxb {
                     Self::READ_COMPANY_OBSERVATION_CONTEXT => Some("READ_COMPANY_OBSERVATION_CONTEXT"),
                     Self::READ_MARKET_DAY_OPEN_CARRY => Some("READ_MARKET_DAY_OPEN_CARRY"),
                     Self::READ_COMPANY_NEWS_ARCHIVE => Some("READ_COMPANY_NEWS_ARCHIVE"),
+                    Self::SYNC_COMPANY_CATALOG => Some("SYNC_COMPANY_CATALOG"),
                     _ => None,
                 }
             }
@@ -10055,11 +10059,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 52;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 53;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 53] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 54] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -10113,6 +10117,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1,
             OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1,
             OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1,
+            OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -10174,9 +10179,10 @@ pub mod sxb {
             pub const SxbOp159ReadCompanyObservationContextRequestV1: Self = Self(50);
             pub const SxbOp160ReadMarketDayOpenCarryRequestV1: Self = Self(51);
             pub const SxbOp161ReadCompanyNewsArchiveRequestV1: Self = Self(52);
+            pub const SxbOp162SyncCompanyCatalogRequestV1: Self = Self(53);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 52;
+            pub const ENUM_MAX: u8 = 53;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -10231,6 +10237,7 @@ pub mod sxb {
                 Self::SxbOp159ReadCompanyObservationContextRequestV1,
                 Self::SxbOp160ReadMarketDayOpenCarryRequestV1,
                 Self::SxbOp161ReadCompanyNewsArchiveRequestV1,
+                Self::SxbOp162SyncCompanyCatalogRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -10289,6 +10296,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextRequestV1 => Some("SxbOp159ReadCompanyObservationContextRequestV1"),
                     Self::SxbOp160ReadMarketDayOpenCarryRequestV1 => Some("SxbOp160ReadMarketDayOpenCarryRequestV1"),
                     Self::SxbOp161ReadCompanyNewsArchiveRequestV1 => Some("SxbOp161ReadCompanyNewsArchiveRequestV1"),
+                    Self::SxbOp162SyncCompanyCatalogRequestV1 => Some("SxbOp162SyncCompanyCatalogRequestV1"),
                     _ => None,
                 }
             }
@@ -10409,6 +10417,7 @@ pub mod sxb {
             SxbOp159ReadCompanyObservationContextRequestV1(alloc::boxed::Box<SxbOp159ReadCompanyObservationContextRequestV1T>),
             SxbOp160ReadMarketDayOpenCarryRequestV1(alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryRequestV1T>),
             SxbOp161ReadCompanyNewsArchiveRequestV1(alloc::boxed::Box<SxbOp161ReadCompanyNewsArchiveRequestV1T>),
+            SxbOp162SyncCompanyCatalogRequestV1(alloc::boxed::Box<SxbOp162SyncCompanyCatalogRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -10473,6 +10482,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextRequestV1(_) => OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1,
                     Self::SxbOp160ReadMarketDayOpenCarryRequestV1(_) => OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1,
                     Self::SxbOp161ReadCompanyNewsArchiveRequestV1(_) => OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1,
+                    Self::SxbOp162SyncCompanyCatalogRequestV1(_) => OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1,
                 }
             }
 
@@ -10531,6 +10541,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp160ReadMarketDayOpenCarryRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp161ReadCompanyNewsArchiveRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp162SyncCompanyCatalogRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -11780,6 +11791,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp161ReadCompanyNewsArchiveRequestV1T.
             pub fn as_sxb_op_161_read_company_news_archive_request_v1_mut(&mut self) -> Option<&mut SxbOp161ReadCompanyNewsArchiveRequestV1T> {
                 if let Self::SxbOp161ReadCompanyNewsArchiveRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp162SyncCompanyCatalogRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_162_sync_company_catalog_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp162SyncCompanyCatalogRequestV1T>> {
+                if let Self::SxbOp162SyncCompanyCatalogRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp162SyncCompanyCatalogRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp162SyncCompanyCatalogRequestV1T.
+            pub fn as_sxb_op_162_sync_company_catalog_request_v1(&self) -> Option<&SxbOp162SyncCompanyCatalogRequestV1T> {
+                if let Self::SxbOp162SyncCompanyCatalogRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp162SyncCompanyCatalogRequestV1T.
+            pub fn as_sxb_op_162_sync_company_catalog_request_v1_mut(&mut self) -> Option<&mut SxbOp162SyncCompanyCatalogRequestV1T> {
+                if let Self::SxbOp162SyncCompanyCatalogRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -15319,11 +15354,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 52;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 53;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 53] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 54] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -15377,6 +15412,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1,
             OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1,
             OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1,
+            OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -15438,9 +15474,10 @@ pub mod sxb {
             pub const SxbOp159ReadCompanyObservationContextResultV1: Self = Self(50);
             pub const SxbOp160ReadMarketDayOpenCarryResultV1: Self = Self(51);
             pub const SxbOp161ReadCompanyNewsArchiveResultV1: Self = Self(52);
+            pub const SxbOp162SyncCompanyCatalogResultV1: Self = Self(53);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 52;
+            pub const ENUM_MAX: u8 = 53;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -15495,6 +15532,7 @@ pub mod sxb {
                 Self::SxbOp159ReadCompanyObservationContextResultV1,
                 Self::SxbOp160ReadMarketDayOpenCarryResultV1,
                 Self::SxbOp161ReadCompanyNewsArchiveResultV1,
+                Self::SxbOp162SyncCompanyCatalogResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -15553,6 +15591,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextResultV1 => Some("SxbOp159ReadCompanyObservationContextResultV1"),
                     Self::SxbOp160ReadMarketDayOpenCarryResultV1 => Some("SxbOp160ReadMarketDayOpenCarryResultV1"),
                     Self::SxbOp161ReadCompanyNewsArchiveResultV1 => Some("SxbOp161ReadCompanyNewsArchiveResultV1"),
+                    Self::SxbOp162SyncCompanyCatalogResultV1 => Some("SxbOp162SyncCompanyCatalogResultV1"),
                     _ => None,
                 }
             }
@@ -15673,6 +15712,7 @@ pub mod sxb {
             SxbOp159ReadCompanyObservationContextResultV1(alloc::boxed::Box<SxbOp159ReadCompanyObservationContextResultV1T>),
             SxbOp160ReadMarketDayOpenCarryResultV1(alloc::boxed::Box<SxbOp160ReadMarketDayOpenCarryResultV1T>),
             SxbOp161ReadCompanyNewsArchiveResultV1(alloc::boxed::Box<SxbOp161ReadCompanyNewsArchiveResultV1T>),
+            SxbOp162SyncCompanyCatalogResultV1(alloc::boxed::Box<SxbOp162SyncCompanyCatalogResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -15737,6 +15777,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextResultV1(_) => OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1,
                     Self::SxbOp160ReadMarketDayOpenCarryResultV1(_) => OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1,
                     Self::SxbOp161ReadCompanyNewsArchiveResultV1(_) => OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1,
+                    Self::SxbOp162SyncCompanyCatalogResultV1(_) => OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1,
                 }
             }
 
@@ -15795,6 +15836,7 @@ pub mod sxb {
                     Self::SxbOp159ReadCompanyObservationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp160ReadMarketDayOpenCarryResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp161ReadCompanyNewsArchiveResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp162SyncCompanyCatalogResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -17044,6 +17086,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp161ReadCompanyNewsArchiveResultV1T.
             pub fn as_sxb_op_161_read_company_news_archive_result_v1_mut(&mut self) -> Option<&mut SxbOp161ReadCompanyNewsArchiveResultV1T> {
                 if let Self::SxbOp161ReadCompanyNewsArchiveResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp162SyncCompanyCatalogResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_162_sync_company_catalog_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp162SyncCompanyCatalogResultV1T>> {
+                if let Self::SxbOp162SyncCompanyCatalogResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp162SyncCompanyCatalogResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp162SyncCompanyCatalogResultV1T.
+            pub fn as_sxb_op_162_sync_company_catalog_result_v1(&self) -> Option<&SxbOp162SyncCompanyCatalogResultV1T> {
+                if let Self::SxbOp162SyncCompanyCatalogResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp162SyncCompanyCatalogResultV1T.
+            pub fn as_sxb_op_162_sync_company_catalog_result_v1_mut(&mut self) -> Option<&mut SxbOp162SyncCompanyCatalogResultV1T> {
+                if let Self::SxbOp162SyncCompanyCatalogResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -381202,6 +381268,1622 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a> {
+            pub const VT_SOURCE_MOD_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_POLICY: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Builder::new(_fbb);
+                if let Some(x) = args.policy { builder.add_policy(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.source_mod_id { builder.add_source_mod_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T {
+                let source_mod_id = self.source_mod_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let policy = self.policy().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T {
+                    source_mod_id,
+                    faction_id,
+                    policy,
+                }
+            }
+
+            #[inline]
+            pub fn source_mod_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_SOURCE_MOD_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn policy(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_POLICY, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_mod_id", Self::VT_SOURCE_MOD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy", Self::VT_POLICY, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Args<'a> {
+            pub source_mod_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub policy: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Args {
+                    source_mod_id: None,
+                    faction_id: None,
+                    policy: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_source_mod_id(&mut self, source_mod_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_SOURCE_MOD_ID, source_mod_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_policy(&mut self, policy: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::VT_POLICY, policy);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1");
+                ds.field("source_mod_id", &self.source_mod_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("policy", &self.policy());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T {
+            pub source_mod_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub policy: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T {
+            fn default() -> Self {
+                Self {
+                    source_mod_id: None,
+                    faction_id: None,
+                    policy: None,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'b>> {
+                let source_mod_id = self.source_mod_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let policy = self.policy.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1Args{
+                    source_mod_id,
+                    faction_id,
+                    policy,
+                })
+            }
+        }
+
+        pub enum SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a> {
+            pub const VT_KIND: ::flatbuffers::VOffsetT = 4;
+            pub const VT_ROLE: ::flatbuffers::VOffsetT = 6;
+            pub const VT_PLAYER_OWNED: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FUNCTIONAL: ::flatbuffers::VOffsetT = 10;
+            pub const VT_BUILDING: ::flatbuffers::VOffsetT = 12;
+            pub const VT_UPGRADING: ::flatbuffers::VOffsetT = 14;
+            pub const VT_TAGS: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder::new(_fbb);
+                if let Some(x) = args.tags { builder.add_tags(x); }
+                if let Some(x) = args.role { builder.add_role(x); }
+                if let Some(x) = args.kind { builder.add_kind(x); }
+                builder.add_upgrading(args.upgrading);
+                builder.add_building(args.building);
+                builder.add_functional(args.functional);
+                builder.add_player_owned(args.player_owned);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
+                let kind = self.kind().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let role = self.role().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let player_owned = self.player_owned();
+                let functional = self.functional();
+                let building = self.building();
+                let upgrading = self.upgrading();
+                let tags = self.tags().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
+                    kind,
+                    role,
+                    player_owned,
+                    functional,
+                    building,
+                    upgrading,
+                    tags,
+                }
+            }
+
+            #[inline]
+            pub fn kind(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_KIND, None)}
+            }
+
+            #[inline]
+            pub fn role(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_ROLE, None)}
+            }
+
+            #[inline]
+            pub fn player_owned(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_PLAYER_OWNED, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn functional(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_FUNCTIONAL, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn building(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_BUILDING, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn upgrading(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_UPGRADING, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn tags(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_TAGS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("role", Self::VT_ROLE, false)?
+                    .visit_field::<bool>("player_owned", Self::VT_PLAYER_OWNED, false)?
+                    .visit_field::<bool>("functional", Self::VT_FUNCTIONAL, false)?
+                    .visit_field::<bool>("building", Self::VT_BUILDING, false)?
+                    .visit_field::<bool>("upgrading", Self::VT_UPGRADING, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("tags", Self::VT_TAGS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'a> {
+            pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub role: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub player_owned: bool,
+            pub functional: bool,
+            pub building: bool,
+            pub upgrading: bool,
+            pub tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args {
+                    kind: None,
+                    role: None,
+                    player_owned: false,
+                    functional: false,
+                    building: false,
+                    upgrading: false,
+                    tags: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_kind(&mut self, kind: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_KIND, kind);
+            }
+
+            #[inline]
+            pub fn add_role(&mut self, role: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_ROLE, role);
+            }
+
+            #[inline]
+            pub fn add_player_owned(&mut self, player_owned: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_PLAYER_OWNED, player_owned, false);
+            }
+
+            #[inline]
+            pub fn add_functional(&mut self, functional: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_FUNCTIONAL, functional, false);
+            }
+
+            #[inline]
+            pub fn add_building(&mut self, building: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_BUILDING, building, false);
+            }
+
+            #[inline]
+            pub fn add_upgrading(&mut self, upgrading: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_UPGRADING, upgrading, false);
+            }
+
+            #[inline]
+            pub fn add_tags(&mut self, tags: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_TAGS, tags);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1");
+                ds.field("kind", &self.kind());
+                ds.field("role", &self.role());
+                ds.field("player_owned", &self.player_owned());
+                ds.field("functional", &self.functional());
+                ds.field("building", &self.building());
+                ds.field("upgrading", &self.upgrading());
+                ds.field("tags", &self.tags());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
+            pub kind: Option<alloc::string::String>,
+            pub role: Option<alloc::string::String>,
+            pub player_owned: bool,
+            pub functional: bool,
+            pub building: bool,
+            pub upgrading: bool,
+            pub tags: Option<alloc::vec::Vec<alloc::string::String>>,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
+            fn default() -> Self {
+                Self {
+                    kind: None,
+                    role: None,
+                    player_owned: false,
+                    functional: false,
+                    building: false,
+                    upgrading: false,
+                    tags: None,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'b>> {
+                let kind = self.kind.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let role = self.role.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let player_owned = self.player_owned;
+                let functional = self.functional;
+                let building = self.building;
+                let upgrading = self.upgrading;
+                let tags = self.tags.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args{
+                    kind,
+                    role,
+                    player_owned,
+                    functional,
+                    building,
+                    upgrading,
+                    tags,
+                })
+            }
+        }
+
+        pub enum SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a> {
+            pub const VT_SOURCE_MOD_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DESCRIPTION: ::flatbuffers::VOffsetT = 10;
+            pub const VT_HAS_SHOW_IN_INTEL_TAB: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SHOW_IN_INTEL_TAB: ::flatbuffers::VOffsetT = 14;
+            pub const VT_INDUSTRIES: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Builder::new(_fbb);
+                if let Some(x) = args.industries { builder.add_industries(x); }
+                if let Some(x) = args.description { builder.add_description(x); }
+                if let Some(x) = args.display_name { builder.add_display_name(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.source_mod_id { builder.add_source_mod_id(x); }
+                builder.add_show_in_intel_tab(args.show_in_intel_tab);
+                builder.add_has_show_in_intel_tab(args.has_show_in_intel_tab);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T {
+                let source_mod_id = self.source_mod_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name = self.display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let description = self.description().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_show_in_intel_tab = self.has_show_in_intel_tab();
+                let show_in_intel_tab = self.show_in_intel_tab();
+                let industries = self.industries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T {
+                    source_mod_id,
+                    faction_id,
+                    display_name,
+                    description,
+                    has_show_in_intel_tab,
+                    show_in_intel_tab,
+                    industries,
+                }
+            }
+
+            #[inline]
+            pub fn source_mod_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_SOURCE_MOD_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn description(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_DESCRIPTION, None)}
+            }
+
+            #[inline]
+            pub fn has_show_in_intel_tab(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_HAS_SHOW_IN_INTEL_TAB, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn show_in_intel_tab(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_SHOW_IN_INTEL_TAB, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn industries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1>>>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_INDUSTRIES, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_mod_id", Self::VT_SOURCE_MOD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name", Self::VT_DISPLAY_NAME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("description", Self::VT_DESCRIPTION, false)?
+                    .visit_field::<bool>("has_show_in_intel_tab", Self::VT_HAS_SHOW_IN_INTEL_TAB, false)?
+                    .visit_field::<bool>("show_in_intel_tab", Self::VT_SHOW_IN_INTEL_TAB, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1>>>>("industries", Self::VT_INDUSTRIES, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Args<'a> {
+            pub source_mod_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub description: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_show_in_intel_tab: bool,
+            pub show_in_intel_tab: bool,
+            pub industries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Args {
+                    source_mod_id: None,
+                    faction_id: None,
+                    display_name: None,
+                    description: None,
+                    has_show_in_intel_tab: false,
+                    show_in_intel_tab: false,
+                    industries: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_source_mod_id(&mut self, source_mod_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_SOURCE_MOD_ID, source_mod_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_display_name(&mut self, display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_DISPLAY_NAME, display_name);
+            }
+
+            #[inline]
+            pub fn add_description(&mut self, description: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_DESCRIPTION, description);
+            }
+
+            #[inline]
+            pub fn add_has_show_in_intel_tab(&mut self, has_show_in_intel_tab: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_HAS_SHOW_IN_INTEL_TAB, has_show_in_intel_tab, false);
+            }
+
+            #[inline]
+            pub fn add_show_in_intel_tab(&mut self, show_in_intel_tab: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_SHOW_IN_INTEL_TAB, show_in_intel_tab, false);
+            }
+
+            #[inline]
+            pub fn add_industries(&mut self, industries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::VT_INDUSTRIES, industries);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1");
+                ds.field("source_mod_id", &self.source_mod_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("display_name", &self.display_name());
+                ds.field("description", &self.description());
+                ds.field("has_show_in_intel_tab", &self.has_show_in_intel_tab());
+                ds.field("show_in_intel_tab", &self.show_in_intel_tab());
+                ds.field("industries", &self.industries());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T {
+            pub source_mod_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub display_name: Option<alloc::string::String>,
+            pub description: Option<alloc::string::String>,
+            pub has_show_in_intel_tab: bool,
+            pub show_in_intel_tab: bool,
+            pub industries: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T>>,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T {
+            fn default() -> Self {
+                Self {
+                    source_mod_id: None,
+                    faction_id: None,
+                    display_name: None,
+                    description: None,
+                    has_show_in_intel_tab: false,
+                    show_in_intel_tab: false,
+                    industries: None,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'b>> {
+                let source_mod_id = self.source_mod_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name = self.display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let description = self.description.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_show_in_intel_tab = self.has_show_in_intel_tab;
+                let show_in_intel_tab = self.show_in_intel_tab;
+                let industries = self.industries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1Args{
+                    source_mod_id,
+                    faction_id,
+                    display_name,
+                    description,
+                    has_show_in_intel_tab,
+                    show_in_intel_tab,
+                    industries,
+                })
+            }
+        }
+
+        pub enum SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a> {
+            pub const VT_SOURCE_MOD_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_OUTCOME: ::flatbuffers::VOffsetT = 8;
+            pub const VT_REASON_CODE: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MATCHED_TAGS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_NEUTRAL_FALLBACK: ::flatbuffers::VOffsetT = 14;
+            pub const VT_GENERATED_CATEGORY_IDS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_MISSING_CATEGORY_IDS: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Builder::new(_fbb);
+                if let Some(x) = args.missing_category_ids { builder.add_missing_category_ids(x); }
+                if let Some(x) = args.generated_category_ids { builder.add_generated_category_ids(x); }
+                if let Some(x) = args.matched_tags { builder.add_matched_tags(x); }
+                if let Some(x) = args.reason_code { builder.add_reason_code(x); }
+                if let Some(x) = args.outcome { builder.add_outcome(x); }
+                if let Some(x) = args.faction_id { builder.add_faction_id(x); }
+                if let Some(x) = args.source_mod_id { builder.add_source_mod_id(x); }
+                builder.add_neutral_fallback(args.neutral_fallback);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T {
+                let source_mod_id = self.source_mod_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let faction_id = self.faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let outcome = self.outcome().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let reason_code = self.reason_code().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let matched_tags = self.matched_tags().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let neutral_fallback = self.neutral_fallback();
+                let generated_category_ids = self.generated_category_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let missing_category_ids = self.missing_category_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T {
+                    source_mod_id,
+                    faction_id,
+                    outcome,
+                    reason_code,
+                    matched_tags,
+                    neutral_fallback,
+                    generated_category_ids,
+                    missing_category_ids,
+                }
+            }
+
+            #[inline]
+            pub fn source_mod_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_SOURCE_MOD_ID, None)}
+            }
+
+            #[inline]
+            pub fn faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn outcome(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_OUTCOME, None)}
+            }
+
+            #[inline]
+            pub fn reason_code(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_REASON_CODE, None)}
+            }
+
+            #[inline]
+            pub fn matched_tags(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_MATCHED_TAGS, None)}
+            }
+
+            #[inline]
+            pub fn neutral_fallback(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_NEUTRAL_FALLBACK, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn generated_category_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_GENERATED_CATEGORY_IDS, None)}
+            }
+
+            #[inline]
+            pub fn missing_category_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_MISSING_CATEGORY_IDS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_mod_id", Self::VT_SOURCE_MOD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("outcome", Self::VT_OUTCOME, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("reason_code", Self::VT_REASON_CODE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("matched_tags", Self::VT_MATCHED_TAGS, false)?
+                    .visit_field::<bool>("neutral_fallback", Self::VT_NEUTRAL_FALLBACK, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("generated_category_ids", Self::VT_GENERATED_CATEGORY_IDS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("missing_category_ids", Self::VT_MISSING_CATEGORY_IDS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Args<'a> {
+            pub source_mod_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub outcome: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub reason_code: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub matched_tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub neutral_fallback: bool,
+            pub generated_category_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub missing_category_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Args {
+                    source_mod_id: None,
+                    faction_id: None,
+                    outcome: None,
+                    reason_code: None,
+                    matched_tags: None,
+                    neutral_fallback: false,
+                    generated_category_ids: None,
+                    missing_category_ids: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_source_mod_id(&mut self, source_mod_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_SOURCE_MOD_ID, source_mod_id);
+            }
+
+            #[inline]
+            pub fn add_faction_id(&mut self, faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_FACTION_ID, faction_id);
+            }
+
+            #[inline]
+            pub fn add_outcome(&mut self, outcome: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_OUTCOME, outcome);
+            }
+
+            #[inline]
+            pub fn add_reason_code(&mut self, reason_code: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_REASON_CODE, reason_code);
+            }
+
+            #[inline]
+            pub fn add_matched_tags(&mut self, matched_tags: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_MATCHED_TAGS, matched_tags);
+            }
+
+            #[inline]
+            pub fn add_neutral_fallback(&mut self, neutral_fallback: bool) {
+                self.fbb_.push_slot::<bool>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_NEUTRAL_FALLBACK, neutral_fallback, false);
+            }
+
+            #[inline]
+            pub fn add_generated_category_ids(&mut self, generated_category_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_GENERATED_CATEGORY_IDS, generated_category_ids);
+            }
+
+            #[inline]
+            pub fn add_missing_category_ids(&mut self, missing_category_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::VT_MISSING_CATEGORY_IDS, missing_category_ids);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1");
+                ds.field("source_mod_id", &self.source_mod_id());
+                ds.field("faction_id", &self.faction_id());
+                ds.field("outcome", &self.outcome());
+                ds.field("reason_code", &self.reason_code());
+                ds.field("matched_tags", &self.matched_tags());
+                ds.field("neutral_fallback", &self.neutral_fallback());
+                ds.field("generated_category_ids", &self.generated_category_ids());
+                ds.field("missing_category_ids", &self.missing_category_ids());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T {
+            pub source_mod_id: Option<alloc::string::String>,
+            pub faction_id: Option<alloc::string::String>,
+            pub outcome: Option<alloc::string::String>,
+            pub reason_code: Option<alloc::string::String>,
+            pub matched_tags: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub neutral_fallback: bool,
+            pub generated_category_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub missing_category_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T {
+            fn default() -> Self {
+                Self {
+                    source_mod_id: None,
+                    faction_id: None,
+                    outcome: None,
+                    reason_code: None,
+                    matched_tags: None,
+                    neutral_fallback: false,
+                    generated_category_ids: None,
+                    missing_category_ids: None,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'b>> {
+                let source_mod_id = self.source_mod_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let faction_id = self.faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let outcome = self.outcome.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let reason_code = self.reason_code.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let matched_tags = self.matched_tags.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let neutral_fallback = self.neutral_fallback;
+                let generated_category_ids = self.generated_category_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let missing_category_ids = self.missing_category_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1Args{
+                    source_mod_id,
+                    faction_id,
+                    outcome,
+                    reason_code,
+                    matched_tags,
+                    neutral_fallback,
+                    generated_category_ids,
+                    missing_category_ids,
+                })
+            }
+        }
+
+        pub enum SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a> {
+            pub const VT_EXISTING_ENTRIES: ::flatbuffers::VOffsetT = 4;
+            pub const VT_MANUAL_ENTRIES: ::flatbuffers::VOffsetT = 6;
+            pub const VT_POLICIES: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FACTIONS: ::flatbuffers::VOffsetT = 10;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Builder::new(_fbb);
+                if let Some(x) = args.factions { builder.add_factions(x); }
+                if let Some(x) = args.policies { builder.add_policies(x); }
+                if let Some(x) = args.manual_entries { builder.add_manual_entries(x); }
+                if let Some(x) = args.existing_entries { builder.add_existing_entries(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T {
+                let existing_entries = self.existing_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let manual_entries = self.manual_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let policies = self.policies().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let factions = self.factions().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T {
+                    existing_entries,
+                    manual_entries,
+                    policies,
+                    factions,
+                }
+            }
+
+            #[inline]
+            pub fn existing_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_EXISTING_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn manual_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_MANUAL_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn policies(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_POLICIES, None)}
+            }
+
+            #[inline]
+            pub fn factions(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_FACTIONS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>("existing_entries", Self::VT_EXISTING_ENTRIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>("manual_entries", Self::VT_MANUAL_ENTRIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1>>>>("policies", Self::VT_POLICIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1>>>>("factions", Self::VT_FACTIONS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Args<'a> {
+            pub existing_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>>>,
+            pub manual_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>>>,
+            pub policies: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'a>>>>>,
+            pub factions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Args {
+                    existing_entries: None,
+                    manual_entries: None,
+                    policies: None,
+                    factions: None,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_existing_entries(&mut self, existing_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_EXISTING_ENTRIES, existing_entries);
+            }
+
+            #[inline]
+            pub fn add_manual_entries(&mut self, manual_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_MANUAL_ENTRIES, manual_entries);
+            }
+
+            #[inline]
+            pub fn add_policies(&mut self, policies: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_POLICIES, policies);
+            }
+
+            #[inline]
+            pub fn add_factions(&mut self, factions: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::VT_FACTIONS, factions);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1");
+                ds.field("existing_entries", &self.existing_entries());
+                ds.field("manual_entries", &self.manual_entries());
+                ds.field("policies", &self.policies());
+                ds.field("factions", &self.factions());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T {
+            pub existing_entries: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T>>,
+            pub manual_entries: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T>>,
+            pub policies: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1T>>,
+            pub factions: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1T>>,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T {
+            fn default() -> Self {
+                Self {
+                    existing_entries: None,
+                    manual_entries: None,
+                    policies: None,
+                    factions: None,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'b>> {
+                let existing_entries = self.existing_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let manual_entries = self.manual_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let policies = self.policies.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let factions = self.factions.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1Args{
+                    existing_entries,
+                    manual_entries,
+                    policies,
+                    factions,
+                })
+            }
+        }
+
+        pub enum SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a> {
+            type Inner = SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a> {
+            pub const VT_POLICY_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_CATALOG_ENTRIES: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DIAGNOSTICS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_GENERATED_COUNT: ::flatbuffers::VOffsetT = 10;
+            pub const VT_MANUAL_ADDED_COUNT: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'bldr>> {
+                let mut builder = SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Builder::new(_fbb);
+                builder.add_manual_added_count(args.manual_added_count);
+                builder.add_generated_count(args.generated_count);
+                if let Some(x) = args.diagnostics { builder.add_diagnostics(x); }
+                if let Some(x) = args.catalog_entries { builder.add_catalog_entries(x); }
+                if let Some(x) = args.policy_version { builder.add_policy_version(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T {
+                let policy_version = self.policy_version().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let catalog_entries = self.catalog_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let diagnostics = self.diagnostics().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let generated_count = self.generated_count();
+                let manual_added_count = self.manual_added_count();
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T {
+                    policy_version,
+                    catalog_entries,
+                    diagnostics,
+                    generated_count,
+                    manual_added_count,
+                }
+            }
+
+            #[inline]
+            pub fn policy_version(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_POLICY_VERSION, None)}
+            }
+
+            #[inline]
+            pub fn catalog_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_CATALOG_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn diagnostics(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1>>>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_DIAGNOSTICS, None)}
+            }
+
+            #[inline]
+            pub fn generated_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_GENERATED_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn manual_added_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_MANUAL_ADDED_COUNT, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("policy_version", Self::VT_POLICY_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>("catalog_entries", Self::VT_CATALOG_ENTRIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1>>>>("diagnostics", Self::VT_DIAGNOSTICS, false)?
+                    .visit_field::<u32>("generated_count", Self::VT_GENERATED_COUNT, false)?
+                    .visit_field::<u32>("manual_added_count", Self::VT_MANUAL_ADDED_COUNT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Args<'a> {
+            pub policy_version: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub catalog_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>>>,
+            pub diagnostics: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'a>>>>>,
+            pub generated_count: u32,
+            pub manual_added_count: u32,
+        }
+
+        impl<'a> Default for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Args {
+                    policy_version: None,
+                    catalog_entries: None,
+                    diagnostics: None,
+                    generated_count: 0,
+                    manual_added_count: 0,
+                }
+            }
+        }
+
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_policy_version(&mut self, policy_version: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_POLICY_VERSION, policy_version);
+            }
+
+            #[inline]
+            pub fn add_catalog_entries(&mut self, catalog_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_CATALOG_ENTRIES, catalog_entries);
+            }
+
+            #[inline]
+            pub fn add_diagnostics(&mut self, diagnostics: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_DIAGNOSTICS, diagnostics);
+            }
+
+            #[inline]
+            pub fn add_generated_count(&mut self, generated_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_GENERATED_COUNT, generated_count, 0);
+            }
+
+            #[inline]
+            pub fn add_manual_added_count(&mut self, manual_added_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::VT_MANUAL_ADDED_COUNT, manual_added_count, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1");
+                ds.field("policy_version", &self.policy_version());
+                ds.field("catalog_entries", &self.catalog_entries());
+                ds.field("diagnostics", &self.diagnostics());
+                ds.field("generated_count", &self.generated_count());
+                ds.field("manual_added_count", &self.manual_added_count());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T {
+            pub policy_version: Option<alloc::string::String>,
+            pub catalog_entries: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T>>,
+            pub diagnostics: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractFactionNamingDiagnosticV1T>>,
+            pub generated_count: u32,
+            pub manual_added_count: u32,
+        }
+
+        impl Default for SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T {
+            fn default() -> Self {
+                Self {
+                    policy_version: None,
+                    catalog_entries: None,
+                    diagnostics: None,
+                    generated_count: 0,
+                    manual_added_count: 0,
+                }
+            }
+        }
+
+        impl SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'b>> {
+                let policy_version = self.policy_version.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let catalog_entries = self.catalog_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let diagnostics = self.diagnostics.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let generated_count = self.generated_count;
+                let manual_added_count = self.manual_added_count;
+                SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1Args{
+                    policy_version,
+                    catalog_entries,
+                    diagnostics,
+                    generated_count,
+                    manual_added_count,
+                })
+            }
+        }
+
         pub enum SxbCompanyEconomyEquityClosureRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -381244,6 +382926,7 @@ pub mod sxb {
             pub const VT_ECONOMY_SOURCE_MOD_IDS: ::flatbuffers::VOffsetT = 48;
             pub const VT_INDUSTRY_DISRUPTION_LEDGER: ::flatbuffers::VOffsetT = 50;
             pub const VT_ECONOMY_COMPANY_PROJECTION_POLICY: ::flatbuffers::VOffsetT = 52;
+            pub const VT_COMPANY_CATALOG_GENERATION: ::flatbuffers::VOffsetT = 54;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -381256,6 +382939,7 @@ pub mod sxb {
                 args: &'args SxbCompanyEconomyEquityClosureRequestV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureRequestV1<'bldr>> {
                 let mut builder = SxbCompanyEconomyEquityClosureRequestV1Builder::new(_fbb);
+                if let Some(x) = args.company_catalog_generation { builder.add_company_catalog_generation(x); }
                 if let Some(x) = args.economy_company_projection_policy { builder.add_economy_company_projection_policy(x); }
                 if let Some(x) = args.industry_disruption_ledger { builder.add_industry_disruption_ledger(x); }
                 if let Some(x) = args.economy_source_mod_ids { builder.add_economy_source_mod_ids(x); }
@@ -381358,6 +383042,9 @@ pub mod sxb {
                 let economy_company_projection_policy = self.economy_company_projection_policy().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let company_catalog_generation = self.company_catalog_generation().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbCompanyEconomyEquityClosureRequestV1T {
                     schema_version,
                     kind,
@@ -381384,6 +383071,7 @@ pub mod sxb {
                     economy_source_mod_ids,
                     industry_disruption_ledger,
                     economy_company_projection_policy,
+                    company_catalog_generation,
                 }
             }
 
@@ -381586,6 +383274,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1>>(SxbCompanyEconomyEquityClosureRequestV1::VT_ECONOMY_COMPANY_PROJECTION_POLICY, None)}
             }
+
+            #[inline]
+            pub fn company_catalog_generation(&self) -> Option<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>(SxbCompanyEconomyEquityClosureRequestV1::VT_COMPANY_CATALOG_GENERATION, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureRequestV1<'_> {
@@ -381619,6 +383315,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1>>("economy_source_mod_ids", Self::VT_ECONOMY_SOURCE_MOD_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1>>("industry_disruption_ledger", Self::VT_INDUSTRY_DISRUPTION_LEDGER, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1>>("economy_company_projection_policy", Self::VT_ECONOMY_COMPANY_PROJECTION_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>("company_catalog_generation", Self::VT_COMPANY_CATALOG_GENERATION, false)?
                     .finish();
                 Ok(())
             }
@@ -381650,6 +383347,7 @@ pub mod sxb {
             pub economy_source_mod_ids: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1<'a>>>,
             pub industry_disruption_ledger: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1<'a>>>,
             pub economy_company_projection_policy: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1<'a>>>,
+            pub company_catalog_generation: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>>>,
         }
 
         impl<'a> Default for SxbCompanyEconomyEquityClosureRequestV1Args<'a> {
@@ -381681,6 +383379,7 @@ pub mod sxb {
                     economy_source_mod_ids: None,
                     industry_disruption_ledger: None,
                     economy_company_projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -381817,6 +383516,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_company_catalog_generation(&mut self, company_catalog_generation: ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>(SxbCompanyEconomyEquityClosureRequestV1::VT_COMPANY_CATALOG_GENERATION, company_catalog_generation);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyEconomyEquityClosureRequestV1Builder {
@@ -381860,6 +383564,7 @@ pub mod sxb {
                 ds.field("economy_source_mod_ids", &self.economy_source_mod_ids());
                 ds.field("industry_disruption_ledger", &self.industry_disruption_ledger());
                 ds.field("economy_company_projection_policy", &self.economy_company_projection_policy());
+                ds.field("company_catalog_generation", &self.company_catalog_generation());
                 ds.finish()
             }
         }
@@ -381892,6 +383597,7 @@ pub mod sxb {
             pub economy_source_mod_ids: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T>>,
             pub industry_disruption_ledger: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T>>,
             pub economy_company_projection_policy: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T>>,
+            pub company_catalog_generation: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T>>,
         }
 
         impl Default for SxbCompanyEconomyEquityClosureRequestV1T {
@@ -381922,6 +383628,7 @@ pub mod sxb {
                     economy_source_mod_ids: None,
                     industry_disruption_ledger: None,
                     economy_company_projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -382004,6 +383711,9 @@ pub mod sxb {
                 let economy_company_projection_policy = self.economy_company_projection_policy.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let company_catalog_generation = self.company_catalog_generation.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbCompanyEconomyEquityClosureRequestV1::create(_fbb, &SxbCompanyEconomyEquityClosureRequestV1Args{
                     schema_version,
                     kind,
@@ -382030,6 +383740,7 @@ pub mod sxb {
                     economy_source_mod_ids,
                     industry_disruption_ledger,
                     economy_company_projection_policy,
+                    company_catalog_generation,
                 })
             }
         }
@@ -382078,6 +383789,7 @@ pub mod sxb {
             pub const VT_SOURCE_MOD_IDS: ::flatbuffers::VOffsetT = 52;
             pub const VT_DISRUPTION_LEDGER: ::flatbuffers::VOffsetT = 54;
             pub const VT_PROJECTION_POLICY: ::flatbuffers::VOffsetT = 56;
+            pub const VT_COMPANY_CATALOG_GENERATION: ::flatbuffers::VOffsetT = 58;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -382090,6 +383802,7 @@ pub mod sxb {
                 args: &'args SxbCompanyEconomyEquityClosureResponseV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureResponseV1<'bldr>> {
                 let mut builder = SxbCompanyEconomyEquityClosureResponseV1Builder::new(_fbb);
+                if let Some(x) = args.company_catalog_generation { builder.add_company_catalog_generation(x); }
                 if let Some(x) = args.projection_policy { builder.add_projection_policy(x); }
                 if let Some(x) = args.disruption_ledger { builder.add_disruption_ledger(x); }
                 if let Some(x) = args.source_mod_ids { builder.add_source_mod_ids(x); }
@@ -382196,6 +383909,9 @@ pub mod sxb {
                 let projection_policy = self.projection_policy().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let company_catalog_generation = self.company_catalog_generation().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbCompanyEconomyEquityClosureResponseV1T {
                     schema_version,
                     status,
@@ -382224,6 +383940,7 @@ pub mod sxb {
                     source_mod_ids,
                     disruption_ledger,
                     projection_policy,
+                    company_catalog_generation,
                 }
             }
 
@@ -382442,6 +384159,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1>>(SxbCompanyEconomyEquityClosureResponseV1::VT_PROJECTION_POLICY, None)}
             }
+
+            #[inline]
+            pub fn company_catalog_generation(&self) -> Option<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>(SxbCompanyEconomyEquityClosureResponseV1::VT_COMPANY_CATALOG_GENERATION, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureResponseV1<'_> {
@@ -382477,6 +384202,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("source_mod_ids", Self::VT_SOURCE_MOD_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1>>("disruption_ledger", Self::VT_DISRUPTION_LEDGER, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1>>("projection_policy", Self::VT_PROJECTION_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>("company_catalog_generation", Self::VT_COMPANY_CATALOG_GENERATION, false)?
                     .finish();
                 Ok(())
             }
@@ -382510,6 +384236,7 @@ pub mod sxb {
             pub source_mod_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub disruption_ledger: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1<'a>>>,
             pub projection_policy: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1<'a>>>,
+            pub company_catalog_generation: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>>>,
         }
 
         impl<'a> Default for SxbCompanyEconomyEquityClosureResponseV1Args<'a> {
@@ -382543,6 +384270,7 @@ pub mod sxb {
                     source_mod_ids: None,
                     disruption_ledger: None,
                     projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -382689,6 +384417,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_company_catalog_generation(&mut self, company_catalog_generation: ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>(SxbCompanyEconomyEquityClosureResponseV1::VT_COMPANY_CATALOG_GENERATION, company_catalog_generation);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureResponseV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyEconomyEquityClosureResponseV1Builder {
@@ -382734,6 +384467,7 @@ pub mod sxb {
                 ds.field("source_mod_ids", &self.source_mod_ids());
                 ds.field("disruption_ledger", &self.disruption_ledger());
                 ds.field("projection_policy", &self.projection_policy());
+                ds.field("company_catalog_generation", &self.company_catalog_generation());
                 ds.finish()
             }
         }
@@ -382768,6 +384502,7 @@ pub mod sxb {
             pub source_mod_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub disruption_ledger: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T>>,
             pub projection_policy: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T>>,
+            pub company_catalog_generation: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T>>,
         }
 
         impl Default for SxbCompanyEconomyEquityClosureResponseV1T {
@@ -382800,6 +384535,7 @@ pub mod sxb {
                     source_mod_ids: None,
                     disruption_ledger: None,
                     projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -382884,6 +384620,9 @@ pub mod sxb {
                 let projection_policy = self.projection_policy.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let company_catalog_generation = self.company_catalog_generation.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbCompanyEconomyEquityClosureResponseV1::create(_fbb, &SxbCompanyEconomyEquityClosureResponseV1Args{
                     schema_version,
                     status,
@@ -382912,6 +384651,7 @@ pub mod sxb {
                     source_mod_ids,
                     disruption_ledger,
                     projection_policy,
+                    company_catalog_generation,
                 })
             }
         }
@@ -382958,6 +384698,7 @@ pub mod sxb {
             pub const VT_ECONOMY_SOURCE_MOD_IDS: ::flatbuffers::VOffsetT = 48;
             pub const VT_INDUSTRY_DISRUPTION_LEDGER: ::flatbuffers::VOffsetT = 50;
             pub const VT_ECONOMY_COMPANY_PROJECTION_POLICY: ::flatbuffers::VOffsetT = 52;
+            pub const VT_COMPANY_CATALOG_GENERATION: ::flatbuffers::VOffsetT = 54;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -382970,6 +384711,7 @@ pub mod sxb {
                 args: &'args SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp155ProjectCompanyEconomyEquityContractsRequestV1<'bldr>> {
                 let mut builder = SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Builder::new(_fbb);
+                if let Some(x) = args.company_catalog_generation { builder.add_company_catalog_generation(x); }
                 if let Some(x) = args.economy_company_projection_policy { builder.add_economy_company_projection_policy(x); }
                 if let Some(x) = args.industry_disruption_ledger { builder.add_industry_disruption_ledger(x); }
                 if let Some(x) = args.economy_source_mod_ids { builder.add_economy_source_mod_ids(x); }
@@ -383072,6 +384814,9 @@ pub mod sxb {
                 let economy_company_projection_policy = self.economy_company_projection_policy().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let company_catalog_generation = self.company_catalog_generation().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T {
                     schema_version,
                     kind,
@@ -383098,6 +384843,7 @@ pub mod sxb {
                     economy_source_mod_ids,
                     industry_disruption_ledger,
                     economy_company_projection_policy,
+                    company_catalog_generation,
                 }
             }
 
@@ -383300,6 +385046,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1>>(SxbOp155ProjectCompanyEconomyEquityContractsRequestV1::VT_ECONOMY_COMPANY_PROJECTION_POLICY, None)}
             }
+
+            #[inline]
+            pub fn company_catalog_generation(&self) -> Option<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>(SxbOp155ProjectCompanyEconomyEquityContractsRequestV1::VT_COMPANY_CATALOG_GENERATION, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp155ProjectCompanyEconomyEquityContractsRequestV1<'_> {
@@ -383333,6 +385087,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1>>("economy_source_mod_ids", Self::VT_ECONOMY_SOURCE_MOD_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1>>("industry_disruption_ledger", Self::VT_INDUSTRY_DISRUPTION_LEDGER, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1>>("economy_company_projection_policy", Self::VT_ECONOMY_COMPANY_PROJECTION_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>("company_catalog_generation", Self::VT_COMPANY_CATALOG_GENERATION, false)?
                     .finish();
                 Ok(())
             }
@@ -383364,6 +385119,7 @@ pub mod sxb {
             pub economy_source_mod_ids: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1<'a>>>,
             pub industry_disruption_ledger: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1<'a>>>,
             pub economy_company_projection_policy: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1<'a>>>,
+            pub company_catalog_generation: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'a>>>,
         }
 
         impl<'a> Default for SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Args<'a> {
@@ -383395,6 +385151,7 @@ pub mod sxb {
                     economy_source_mod_ids: None,
                     industry_disruption_ledger: None,
                     economy_company_projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -383531,6 +385288,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_company_catalog_generation(&mut self, company_catalog_generation: ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1>>(SxbOp155ProjectCompanyEconomyEquityContractsRequestV1::VT_COMPANY_CATALOG_GENERATION, company_catalog_generation);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Builder {
@@ -383574,6 +385336,7 @@ pub mod sxb {
                 ds.field("economy_source_mod_ids", &self.economy_source_mod_ids());
                 ds.field("industry_disruption_ledger", &self.industry_disruption_ledger());
                 ds.field("economy_company_projection_policy", &self.economy_company_projection_policy());
+                ds.field("company_catalog_generation", &self.company_catalog_generation());
                 ds.finish()
             }
         }
@@ -383606,6 +385369,7 @@ pub mod sxb {
             pub economy_source_mod_ids: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T>>,
             pub industry_disruption_ledger: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T>>,
             pub economy_company_projection_policy: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T>>,
+            pub company_catalog_generation: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T>>,
         }
 
         impl Default for SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T {
@@ -383636,6 +385400,7 @@ pub mod sxb {
                     economy_source_mod_ids: None,
                     industry_disruption_ledger: None,
                     economy_company_projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -383718,6 +385483,9 @@ pub mod sxb {
                 let economy_company_projection_policy = self.economy_company_projection_policy.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let company_catalog_generation = self.company_catalog_generation.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbOp155ProjectCompanyEconomyEquityContractsRequestV1::create(_fbb, &SxbOp155ProjectCompanyEconomyEquityContractsRequestV1Args{
                     schema_version,
                     kind,
@@ -383744,6 +385512,7 @@ pub mod sxb {
                     economy_source_mod_ids,
                     industry_disruption_ledger,
                     economy_company_projection_policy,
+                    company_catalog_generation,
                 })
             }
         }
@@ -383789,6 +385558,7 @@ pub mod sxb {
             pub const VT_SOURCE_MOD_IDS: ::flatbuffers::VOffsetT = 46;
             pub const VT_DISRUPTION_LEDGER: ::flatbuffers::VOffsetT = 48;
             pub const VT_PROJECTION_POLICY: ::flatbuffers::VOffsetT = 50;
+            pub const VT_COMPANY_CATALOG_GENERATION: ::flatbuffers::VOffsetT = 52;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -383801,6 +385571,7 @@ pub mod sxb {
                 args: &'args SxbOp155ProjectCompanyEconomyEquityContractsResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp155ProjectCompanyEconomyEquityContractsResultV1<'bldr>> {
                 let mut builder = SxbOp155ProjectCompanyEconomyEquityContractsResultV1Builder::new(_fbb);
+                if let Some(x) = args.company_catalog_generation { builder.add_company_catalog_generation(x); }
                 if let Some(x) = args.projection_policy { builder.add_projection_policy(x); }
                 if let Some(x) = args.disruption_ledger { builder.add_disruption_ledger(x); }
                 if let Some(x) = args.source_mod_ids { builder.add_source_mod_ids(x); }
@@ -383897,6 +385668,9 @@ pub mod sxb {
                 let projection_policy = self.projection_policy().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let company_catalog_generation = self.company_catalog_generation().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
                 SxbOp155ProjectCompanyEconomyEquityContractsResultV1T {
                     generation_id,
                     company_category_id,
@@ -383922,6 +385696,7 @@ pub mod sxb {
                     source_mod_ids,
                     disruption_ledger,
                     projection_policy,
+                    company_catalog_generation,
                 }
             }
 
@@ -384116,6 +385891,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1>>(SxbOp155ProjectCompanyEconomyEquityContractsResultV1::VT_PROJECTION_POLICY, None)}
             }
+
+            #[inline]
+            pub fn company_catalog_generation(&self) -> Option<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>(SxbOp155ProjectCompanyEconomyEquityContractsResultV1::VT_COMPANY_CATALOG_GENERATION, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp155ProjectCompanyEconomyEquityContractsResultV1<'_> {
@@ -384148,6 +385931,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("source_mod_ids", Self::VT_SOURCE_MOD_IDS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1>>("disruption_ledger", Self::VT_DISRUPTION_LEDGER, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1>>("projection_policy", Self::VT_PROJECTION_POLICY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>("company_catalog_generation", Self::VT_COMPANY_CATALOG_GENERATION, false)?
                     .finish();
                 Ok(())
             }
@@ -384178,6 +385962,7 @@ pub mod sxb {
             pub source_mod_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
             pub disruption_ledger: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1<'a>>>,
             pub projection_policy: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1<'a>>>,
+            pub company_catalog_generation: Option<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'a>>>,
         }
 
         impl<'a> Default for SxbOp155ProjectCompanyEconomyEquityContractsResultV1Args<'a> {
@@ -384208,6 +385993,7 @@ pub mod sxb {
                     source_mod_ids: None,
                     disruption_ledger: None,
                     projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -384339,6 +386125,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_company_catalog_generation(&mut self, company_catalog_generation: ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1>>(SxbOp155ProjectCompanyEconomyEquityContractsResultV1::VT_COMPANY_CATALOG_GENERATION, company_catalog_generation);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp155ProjectCompanyEconomyEquityContractsResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp155ProjectCompanyEconomyEquityContractsResultV1Builder {
@@ -384381,6 +386172,7 @@ pub mod sxb {
                 ds.field("source_mod_ids", &self.source_mod_ids());
                 ds.field("disruption_ledger", &self.disruption_ledger());
                 ds.field("projection_policy", &self.projection_policy());
+                ds.field("company_catalog_generation", &self.company_catalog_generation());
                 ds.finish()
             }
         }
@@ -384412,6 +386204,7 @@ pub mod sxb {
             pub source_mod_ids: Option<alloc::vec::Vec<alloc::string::String>>,
             pub disruption_ledger: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T>>,
             pub projection_policy: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T>>,
+            pub company_catalog_generation: Option<alloc::boxed::Box<SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T>>,
         }
 
         impl Default for SxbOp155ProjectCompanyEconomyEquityContractsResultV1T {
@@ -384441,6 +386234,7 @@ pub mod sxb {
                     source_mod_ids: None,
                     disruption_ledger: None,
                     projection_policy: None,
+                    company_catalog_generation: None,
                 }
             }
         }
@@ -384518,6 +386312,9 @@ pub mod sxb {
                 let projection_policy = self.projection_policy.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let company_catalog_generation = self.company_catalog_generation.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
                 SxbOp155ProjectCompanyEconomyEquityContractsResultV1::create(_fbb, &SxbOp155ProjectCompanyEconomyEquityContractsResultV1Args{
                     generation_id,
                     company_category_id,
@@ -384543,6 +386340,7 @@ pub mod sxb {
                     source_mod_ids,
                     disruption_ledger,
                     projection_policy,
+                    company_catalog_generation,
                 })
             }
         }
@@ -394102,6 +395900,394 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbOp162SyncCompanyCatalogRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp162SyncCompanyCatalogRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp162SyncCompanyCatalogRequestV1<'a> {
+            type Inner = SxbOp162SyncCompanyCatalogRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp162SyncCompanyCatalogRequestV1<'a> {
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 6;
+            pub const VT_ADDITIONS: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp162SyncCompanyCatalogRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp162SyncCompanyCatalogRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogRequestV1<'bldr>> {
+                let mut builder = SxbOp162SyncCompanyCatalogRequestV1Builder::new(_fbb);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.additions { builder.add_additions(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp162SyncCompanyCatalogRequestV1T {
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let additions = self.additions().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbOp162SyncCompanyCatalogRequestV1T {
+                    expected_generation,
+                    expected_sequence,
+                    additions,
+                }
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp162SyncCompanyCatalogRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp162SyncCompanyCatalogRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn additions(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>(SxbOp162SyncCompanyCatalogRequestV1::VT_ADDITIONS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp162SyncCompanyCatalogRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>("additions", Self::VT_ADDITIONS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp162SyncCompanyCatalogRequestV1Args<'a> {
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub additions: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbOp162SyncCompanyCatalogRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp162SyncCompanyCatalogRequestV1Args {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    additions: None,
+                }
+            }
+        }
+
+        pub struct SxbOp162SyncCompanyCatalogRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp162SyncCompanyCatalogRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp162SyncCompanyCatalogRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp162SyncCompanyCatalogRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_additions(&mut self, additions: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp162SyncCompanyCatalogRequestV1::VT_ADDITIONS, additions);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp162SyncCompanyCatalogRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp162SyncCompanyCatalogRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp162SyncCompanyCatalogRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp162SyncCompanyCatalogRequestV1");
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("additions", &self.additions());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp162SyncCompanyCatalogRequestV1T {
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub additions: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T>>,
+        }
+
+        impl Default for SxbOp162SyncCompanyCatalogRequestV1T {
+            fn default() -> Self {
+                Self {
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    additions: None,
+                }
+            }
+        }
+
+        impl SxbOp162SyncCompanyCatalogRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogRequestV1<'b>> {
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let additions = self.additions.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbOp162SyncCompanyCatalogRequestV1::create(_fbb, &SxbOp162SyncCompanyCatalogRequestV1Args{
+                    expected_generation,
+                    expected_sequence,
+                    additions,
+                })
+            }
+        }
+
+        pub enum SxbOp162SyncCompanyCatalogResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp162SyncCompanyCatalogResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp162SyncCompanyCatalogResultV1<'a> {
+            type Inner = SxbOp162SyncCompanyCatalogResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp162SyncCompanyCatalogResultV1<'a> {
+            pub const VT_CATALOG_ENTRIES: ::flatbuffers::VOffsetT = 4;
+            pub const VT_ADDED_COUNT: ::flatbuffers::VOffsetT = 6;
+            pub const VT_CATALOG_STATE_HASH: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp162SyncCompanyCatalogResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp162SyncCompanyCatalogResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogResultV1<'bldr>> {
+                let mut builder = SxbOp162SyncCompanyCatalogResultV1Builder::new(_fbb);
+                if let Some(x) = args.catalog_state_hash { builder.add_catalog_state_hash(x); }
+                builder.add_added_count(args.added_count);
+                if let Some(x) = args.catalog_entries { builder.add_catalog_entries(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp162SyncCompanyCatalogResultV1T {
+                let catalog_entries = self.catalog_entries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let added_count = self.added_count();
+                let catalog_state_hash = self.catalog_state_hash().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp162SyncCompanyCatalogResultV1T {
+                    catalog_entries,
+                    added_count,
+                    catalog_state_hash,
+                }
+            }
+
+            #[inline]
+            pub fn catalog_entries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>(SxbOp162SyncCompanyCatalogResultV1::VT_CATALOG_ENTRIES, None)}
+            }
+
+            #[inline]
+            pub fn added_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp162SyncCompanyCatalogResultV1::VT_ADDED_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn catalog_state_hash(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp162SyncCompanyCatalogResultV1::VT_CATALOG_STATE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp162SyncCompanyCatalogResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1>>>>("catalog_entries", Self::VT_CATALOG_ENTRIES, false)?
+                    .visit_field::<u32>("added_count", Self::VT_ADDED_COUNT, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("catalog_state_hash", Self::VT_CATALOG_STATE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp162SyncCompanyCatalogResultV1Args<'a> {
+            pub catalog_entries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'a>>>>>,
+            pub added_count: u32,
+            pub catalog_state_hash: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp162SyncCompanyCatalogResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp162SyncCompanyCatalogResultV1Args {
+                    catalog_entries: None,
+                    added_count: 0,
+                    catalog_state_hash: None,
+                }
+            }
+        }
+
+        pub struct SxbOp162SyncCompanyCatalogResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp162SyncCompanyCatalogResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_catalog_entries(&mut self, catalog_entries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp162SyncCompanyCatalogResultV1::VT_CATALOG_ENTRIES, catalog_entries);
+            }
+
+            #[inline]
+            pub fn add_added_count(&mut self, added_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp162SyncCompanyCatalogResultV1::VT_ADDED_COUNT, added_count, 0);
+            }
+
+            #[inline]
+            pub fn add_catalog_state_hash(&mut self, catalog_state_hash: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp162SyncCompanyCatalogResultV1::VT_CATALOG_STATE_HASH, catalog_state_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp162SyncCompanyCatalogResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp162SyncCompanyCatalogResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp162SyncCompanyCatalogResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp162SyncCompanyCatalogResultV1");
+                ds.field("catalog_entries", &self.catalog_entries());
+                ds.field("added_count", &self.added_count());
+                ds.field("catalog_state_hash", &self.catalog_state_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp162SyncCompanyCatalogResultV1T {
+            pub catalog_entries: Option<alloc::vec::Vec<SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T>>,
+            pub added_count: u32,
+            pub catalog_state_hash: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp162SyncCompanyCatalogResultV1T {
+            fn default() -> Self {
+                Self {
+                    catalog_entries: None,
+                    added_count: 0,
+                    catalog_state_hash: None,
+                }
+            }
+        }
+
+        impl SxbOp162SyncCompanyCatalogResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp162SyncCompanyCatalogResultV1<'b>> {
+                let catalog_entries = self.catalog_entries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let added_count = self.added_count;
+                let catalog_state_hash = self.catalog_state_hash.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp162SyncCompanyCatalogResultV1::create(_fbb, &SxbOp162SyncCompanyCatalogResultV1Args{
+                    catalog_entries,
+                    added_count,
+                    catalog_state_hash,
+                })
+            }
+        }
+
         pub enum OperationContextV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -395786,6 +397972,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1 => OperationRequestHighT::SxbOp161ReadCompanyNewsArchiveRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_161_read_company_news_archive_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1 => OperationRequestHighT::SxbOp162SyncCompanyCatalogRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_162_sync_company_catalog_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -398293,6 +400484,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_162_sync_company_catalog_request_v1(&self) -> Option<SxbOp162SyncCompanyCatalogRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp162SyncCompanyCatalogRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -398474,6 +400680,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp159ReadCompanyObservationContextRequestV1>>("OperationRequestHigh::SxbOp159ReadCompanyObservationContextRequestV1", pos),
                             OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp160ReadMarketDayOpenCarryRequestV1>>("OperationRequestHigh::SxbOp160ReadMarketDayOpenCarryRequestV1", pos),
                             OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp161ReadCompanyNewsArchiveRequestV1>>("OperationRequestHigh::SxbOp161ReadCompanyNewsArchiveRequestV1", pos),
+                            OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp162SyncCompanyCatalogRequestV1>>("OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -399721,6 +401928,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp162SyncCompanyCatalogRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_162_sync_company_catalog_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -400671,6 +402885,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1 => OperationResultHighT::SxbOp161ReadCompanyNewsArchiveResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_161_read_company_news_archive_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1 => OperationResultHighT::SxbOp162SyncCompanyCatalogResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_162_sync_company_catalog_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -403238,6 +405457,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_162_sync_company_catalog_result_v1(&self) -> Option<SxbOp162SyncCompanyCatalogResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp162SyncCompanyCatalogResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -403423,6 +405657,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp159ReadCompanyObservationContextResultV1>>("OperationResultHigh::SxbOp159ReadCompanyObservationContextResultV1", pos),
                             OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp160ReadMarketDayOpenCarryResultV1>>("OperationResultHigh::SxbOp160ReadMarketDayOpenCarryResultV1", pos),
                             OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp161ReadCompanyNewsArchiveResultV1>>("OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1", pos),
+                            OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp162SyncCompanyCatalogResultV1>>("OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -404713,6 +406948,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp161ReadCompanyNewsArchiveResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_161_read_company_news_archive_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp162SyncCompanyCatalogResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_162_sync_company_catalog_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

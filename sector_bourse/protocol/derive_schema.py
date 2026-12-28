@@ -472,6 +472,7 @@ OP_NAMES.update(
         159: "READ_COMPANY_OBSERVATION_CONTEXT",
         160: "READ_MARKET_DAY_OPEN_CARRY",
         161: "READ_COMPANY_NEWS_ARCHIVE",
+        162: "SYNC_COMPANY_CATALOG",
     }
 )
 
@@ -713,6 +714,10 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     161: (
         record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyNewsArchiveRequest"),
         record_descriptor("live_runtime_host_snapshot.rs", "ReadCompanyNewsArchiveResult"),
+    ),
+    162: (
+        record_descriptor("live_runtime_company_catalog_sync.rs", "FencedCompanyCatalogSyncRequest"),
+        record_descriptor("live_runtime_company_catalog_sync.rs", "CompanyCatalogSyncResult"),
     ),
 }
 

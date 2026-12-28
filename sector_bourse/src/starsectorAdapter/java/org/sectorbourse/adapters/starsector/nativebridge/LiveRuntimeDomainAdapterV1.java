@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
@@ -174,6 +176,16 @@ public final class LiveRuntimeDomainAdapterV1
     return observation;
   }
 
+  /** 通过 ABI162 读取当前 committed 公司目录；只读且不推进 sequence。 */
+  public CompanyCatalogV1 readCommittedCompanyCatalog() {
+    return corporateDomain.readCommittedCompanyCatalog();
+  }
+
+  /** 通过 ABI162 原子追加缺失公司目录；Rust 拒绝重复/冲突时不发布半状态。 */
+  public CompanyCatalogV1 appendCommittedCompanyCatalog(List<CompanyCatalogEntryV1> additions) {
+    return corporateDomain.appendCommittedCompanyCatalog(additions);
+  }
+
   /** 在 owner 线程上调用生成 typed ABI125 钱包短事务。 */
   sxb.protocol.ResponseEnvelopeV1T invokeWalletShortTransaction(
       sxb.protocol.SxbOp125WalletShortTransactionRequestV1T request, String stableLogicalKey) {
@@ -233,6 +245,36 @@ public final class LiveRuntimeDomainAdapterV1
     ObservationV1 next = typedCore.observation();
     requireSameTypedObservation(before, next, label);
     observation = next;
+  }
+
+  /**
+   * 接受公司目录追加事务的 observation：目录本身有独立内容摘要，追加成功只要求 sequence 精确 +1， 不要求运行时/公司日 stateHash 变化；无新增时仍要求完整
+   * observation 不变。
+   */
+  ObservationV1 acceptCompanyCatalogSyncObservation(
+      sxb.protocol.ResponseEnvelopeV1T response, ObservationV1 before, boolean applied) {
+    if (response == null || response.getObservation() == null) {
+      throw envelopeFailure("company catalog sync response observation is missing");
+    }
+    ObservationV1 next = typedCore.observation();
+    if (applied) {
+      if (before.sequence == Long.MAX_VALUE || next.sequence != before.sequence + 1L) {
+        throw stateFenceFailure("company catalog append sequence is inconsistent");
+      }
+    } else {
+      requireSameTypedObservation(before, next, "company catalog read");
+    }
+    if (!before.generation.equals(next.generation)
+        || before.dayId != next.dayId
+        || before.tick != next.tick
+        || before.ledgerTick != next.ledgerTick) {
+      throw stateFenceFailure("company catalog sync changed the runtime clock");
+    }
+    if (!applied && !before.stateHash.equals(next.stateHash)) {
+      throw stateFenceFailure("company catalog read changed state hash");
+    }
+    observation = next;
+    return next;
   }
 
   ObservationV1 typedMutationObservation(

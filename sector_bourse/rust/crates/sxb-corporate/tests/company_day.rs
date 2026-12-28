@@ -4,17 +4,53 @@
 
 use sxb_corporate::CompanyLifecyclePolicyV1;
 use sxb_corporate::{
-    decode_company_day_snapshot, decode_industry_disruption_ledger, encode_company_day_snapshot,
-    encode_company_lifecycle_snapshot, encode_industry_disruption_ledger, CompanyCatalogEntryV1,
-    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayErrorCodeV1, CompanyDayMutationStatusV1,
-    CompanyDayReasonCodeV1, CompanyDaySnapshotV1, CompanyMarketObservationV1,
-    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
+    decode_company_day_snapshot, decode_industry_disruption_ledger, derive_company_portable_id_v1,
+    encode_company_day_snapshot, encode_company_lifecycle_snapshot,
+    encode_industry_disruption_ledger, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyDayDomainV1,
+    CompanyDayErrorCodeV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
+    CompanyDaySnapshotV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+    CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
     IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
     ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
 };
 use sxb_types::RatePpm;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+#[test]
+fn company_day_appends_catalog_strictly_and_preserves_existing_entries() -> TestResult {
+    let empty = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let company_id = derive_company_portable_id_v1(
+        "Some Mod".to_owned(),
+        "faction-a".to_owned(),
+        "civil".to_owned(),
+        "company.faction_a.civil.primary".to_owned(),
+    )?;
+    let entry = CompanyCatalogEntryV1::new(
+        company_id,
+        "company.faction_a.civil.primary".to_owned(),
+        "Some Mod".to_owned(),
+        "faction-a".to_owned(),
+        "civil".to_owned(),
+        "晨光公司".to_owned(),
+        "Dawnlit Company".to_owned(),
+        "DWN".to_owned(),
+        "RUNTIME_GENERATED".to_owned(),
+        "ELIGIBLE_UNLISTED".to_owned(),
+    )?;
+    let appended = empty.append_catalog_entries(vec![entry.clone()])?;
+    assert_eq!(appended.lifecycle().catalog().entries(), &[entry.clone()]);
+    assert!(appended.append_catalog_entries(vec![entry]).is_err());
+    let restored = CompanyDayDomainV1::restore(
+        appended.capture_snapshot()?,
+        appended.lifecycle().catalog().clone(),
+    )?;
+    assert_eq!(
+        restored.lifecycle().catalog(),
+        appended.lifecycle().catalog()
+    );
+    Ok(())
+}
 
 #[test]
 fn shutdown_ledger_matches_legacy_hashes_and_round_trips() -> TestResult {

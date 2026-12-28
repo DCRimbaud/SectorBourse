@@ -44,6 +44,7 @@ public class SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T {
   private sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomySourceModIdsRequestV1T economySourceModIds;
   private sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerRequestV1T industryDisruptionLedger;
   private sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T economyCompanyProjectionPolicy;
+  private sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T companyCatalogGeneration;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -145,6 +146,10 @@ public class SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T {
 
   public void setEconomyCompanyProjectionPolicy(sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyRequestV1T economyCompanyProjectionPolicy) { this.economyCompanyProjectionPolicy = economyCompanyProjectionPolicy; }
 
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T getCompanyCatalogGeneration() { return companyCatalogGeneration; }
+
+  public void setCompanyCatalogGeneration(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T companyCatalogGeneration) { this.companyCatalogGeneration = companyCatalogGeneration; }
+
 
   public SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T() {
     this.schemaVersion = 0L;
@@ -172,5 +177,6 @@ public class SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T {
     this.economySourceModIds = null;
     this.industryDisruptionLedger = null;
     this.economyCompanyProjectionPolicy = null;
+    this.companyCatalogGeneration = null;
   }
 }

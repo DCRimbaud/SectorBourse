@@ -51,6 +51,8 @@ mod company_catalog_candidate;
 mod company_catalog_instrument_eligibility;
 #[path = "live_runtime_company_catalog_lifecycle_migration.rs"]
 mod company_catalog_lifecycle_migration;
+#[path = "live_runtime_company_catalog_sync.rs"]
+mod company_catalog_sync;
 #[path = "live_runtime_company_day.rs"]
 mod company_day;
 #[path = "live_runtime_company_economy_equity_closure.rs"]

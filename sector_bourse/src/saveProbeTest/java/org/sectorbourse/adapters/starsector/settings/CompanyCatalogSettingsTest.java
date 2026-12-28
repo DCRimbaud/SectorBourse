@@ -39,7 +39,7 @@ class CompanyCatalogSettingsTest {
   @Test
   void productionCandidatesUseFixedBuiltinManifestAndDeterministicExternalNames() {
     List<String> builtin = CompanyCatalogSettings.catalogCandidatesForMod("sector_bourse");
-    assertEquals(36, builtin.size());
+    assertEquals(54, builtin.size());
     assertTrue(builtin.contains(DIRECTORY + "ArcLightBureau.csv"));
     assertTrue(builtin.contains(DIRECTORY + "Mayasuran Navy.csv"));
     assertTrue(builtin.contains(DIRECTORY + "sector_bourse.csv"));
@@ -330,6 +330,11 @@ class CompanyCatalogSettingsTest {
     assertEquals(1, loads.get());
     cache.invalidate();
     assertSame(value, cache.load());
+    assertEquals(2, loads.get());
+    CompanyCatalogV1 runtime = CompanyCatalogV1.empty();
+    cache.installRuntime(runtime);
+    cache.invalidate();
+    assertEquals(runtime.entries(), cache.load().entries());
     assertEquals(2, loads.get());
     cache.close();
     assertTrue(cache.isClosed());

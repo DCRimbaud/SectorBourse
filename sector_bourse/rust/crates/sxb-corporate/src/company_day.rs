@@ -13,8 +13,8 @@ use crate::{
         decode_industry_disruption_ledger_binary, decode_industry_disruption_ledger_value,
         encode_industry_disruption_ledger, encode_industry_disruption_ledger_binary,
     },
-    CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyCatalogV1, CompanyError,
-    CompanyIdentityV1, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
+    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1,
+    CompanyError, CompanyIdentityV1, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
     CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1,
     CompanyLifecycleSnapshotV1, CompanyMarketObservationV1, CompanyObservationBatchV1,
     CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
@@ -598,6 +598,80 @@ impl CompanyDayDomainV1 {
         self.cached_hashes = None;
         self.catalog_closure_validated = false;
         &mut self.lifecycle
+    }
+
+    /// 以严格追加方式合并缺失目录条目，保留全部既有条目与生命周期状态。
+    ///
+    /// 追加只允许新增 `(sourceModId, factionId, categoryId)` 与 `companyId`，不改写已有条目；
+    /// 合并后的目录、可移植编号和既有状态身份闭包必须在同一候选副本中全部通过，
+    /// 失败时不发布任何半更新状态。
+    pub fn append_catalog_entries(
+        &self,
+        mut additions: Vec<CompanyCatalogEntryV1>,
+    ) -> Result<Self, CompanyDayError> {
+        if additions.is_empty() {
+            return Ok(self.clone());
+        }
+        additions.sort_by(|left, right| {
+            left.source_mod_id()
+                .cmp(right.source_mod_id())
+                .then_with(|| left.faction_id().cmp(right.faction_id()))
+                .then_with(|| left.category_id().cmp(right.category_id()))
+                .then_with(|| left.profile_id().cmp(right.profile_id()))
+        });
+        let existing = self.lifecycle.catalog();
+        let mut company_ids: BTreeSet<String> = existing
+            .entries()
+            .iter()
+            .map(|entry| entry.company_id().to_owned())
+            .collect();
+        let mut faction_categories: BTreeSet<(String, String)> = existing
+            .entries()
+            .iter()
+            .map(|entry| {
+                (
+                    entry.faction_id().trim().to_lowercase(),
+                    entry.category_id().trim().to_lowercase(),
+                )
+            })
+            .collect();
+        let mut chinese_names: BTreeSet<String> = existing
+            .entries()
+            .iter()
+            .map(|entry| entry.chinese_name().to_owned())
+            .collect();
+        let mut english_names: BTreeSet<String> = existing
+            .entries()
+            .iter()
+            .map(|entry| entry.english_name().trim().to_lowercase())
+            .collect();
+        let mut tickers: BTreeSet<String> = existing
+            .entries()
+            .iter()
+            .map(|entry| entry.ticker().to_owned())
+            .collect();
+        for entry in &additions {
+            let faction_category = (
+                entry.faction_id().trim().to_lowercase(),
+                entry.category_id().trim().to_lowercase(),
+            );
+            if !company_ids.insert(entry.company_id().to_owned())
+                || !faction_categories.insert(faction_category)
+                || !chinese_names.insert(entry.chinese_name().to_owned())
+                || !english_names.insert(entry.english_name().trim().to_lowercase())
+                || !tickers.insert(entry.ticker().to_owned())
+            {
+                return Err(corrupted(
+                    "company catalog append must be strictly additive and globally unique",
+                ));
+            }
+        }
+        let mut merged_entries = existing.entries().to_vec();
+        merged_entries.extend(additions);
+        let catalog = CompanyCatalogV1::of(merged_entries)?;
+        validate_catalog_entries(&catalog)?;
+        let snapshot = self.capture_snapshot()?;
+        Self::restore(snapshot, catalog)
     }
 
     /// 返回只读停产基线原始事实账。
