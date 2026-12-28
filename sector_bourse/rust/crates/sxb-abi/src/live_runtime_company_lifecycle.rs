@@ -68,22 +68,22 @@ struct FencedCompanyLifecycleReadRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanyCatalogEntryRequest {
-    company_id: String,
-    profile_id: String,
-    source_mod_id: String,
-    faction_id: String,
-    category_id: String,
-    chinese_name: String,
-    english_name: String,
-    ticker: String,
-    catalog_source: String,
-    runtime_state: String,
-    display_name_override: Option<String>,
+pub(super) struct CompanyCatalogEntryRequest {
+    pub(super) company_id: String,
+    pub(super) profile_id: String,
+    pub(super) source_mod_id: String,
+    pub(super) faction_id: String,
+    pub(super) category_id: String,
+    pub(super) chinese_name: String,
+    pub(super) english_name: String,
+    pub(super) ticker: String,
+    pub(super) catalog_source: String,
+    pub(super) runtime_state: String,
+    pub(super) display_name_override: Option<String>,
 }
 
 impl CompanyCatalogEntryRequest {
-    fn to_domain(&self) -> Result<CompanyCatalogEntryV1, CompanyError> {
+    pub(super) fn to_domain(&self) -> Result<CompanyCatalogEntryV1, CompanyError> {
         let entry = CompanyCatalogEntryV1::new(
             self.company_id.clone(),
             self.profile_id.clone(),

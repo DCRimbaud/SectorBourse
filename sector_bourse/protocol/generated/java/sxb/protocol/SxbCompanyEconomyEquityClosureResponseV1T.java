@@ -46,6 +46,7 @@ public class SxbCompanyEconomyEquityClosureResponseV1T {
   private String[] sourceModIds;
   private sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1T disruptionLedger;
   private sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T projectionPolicy;
+  private sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T companyCatalogGeneration;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -155,6 +156,10 @@ public class SxbCompanyEconomyEquityClosureResponseV1T {
 
   public void setProjectionPolicy(sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T projectionPolicy) { this.projectionPolicy = projectionPolicy; }
 
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T getCompanyCatalogGeneration() { return companyCatalogGeneration; }
+
+  public void setCompanyCatalogGeneration(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1T companyCatalogGeneration) { this.companyCatalogGeneration = companyCatalogGeneration; }
+
 
   public SxbCompanyEconomyEquityClosureResponseV1T() {
     this.schemaVersion = 0L;
@@ -184,5 +189,6 @@ public class SxbCompanyEconomyEquityClosureResponseV1T {
     this.sourceModIds = null;
     this.disruptionLedger = null;
     this.projectionPolicy = null;
+    this.companyCatalogGeneration = null;
   }
 }

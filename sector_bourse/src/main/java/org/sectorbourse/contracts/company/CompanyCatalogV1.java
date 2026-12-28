@@ -51,21 +51,7 @@ public final class CompanyCatalogV1 {
         new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[entries.size()];
     int index = 0;
     for (CompanyCatalogEntryV1 entry : entries) {
-      CompanyCatalogEntryV1 checked = Objects.requireNonNull(entry, "entry");
-      SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T target =
-          new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T();
-      target.setCompanyId(checked.companyId());
-      target.setProfileId(checked.profileId());
-      target.setSourceModId(checked.sourceModId());
-      target.setFactionId(checked.factionId());
-      target.setCategoryId(checked.categoryId());
-      target.setChineseName(checked.chineseName());
-      target.setEnglishName(checked.englishName());
-      target.setTicker(checked.ticker());
-      target.setCatalogSource(checked.catalogSource());
-      target.setRuntimeState(checked.runtimeState());
-      target.setDisplayNameOverride(checked.displayNameOverride().orElse(null));
-      encoded[index++] = target;
+      encoded[index++] = encodeEntry(Objects.requireNonNull(entry, "entry"));
     }
     payload.setEntries(encoded);
     SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request =
@@ -101,6 +87,57 @@ public final class CompanyCatalogV1 {
               : mapped.withDisplayNameOverride(row.getDisplayNameOverride()));
     }
     return new CompanyCatalogV1(canonical);
+  }
+
+  /** 把单条目录条目编码为协议 wire 对象；只复制字段，校验仍由 Rust ABI155/162 负责。 */
+  public static SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T encodeEntry(
+      CompanyCatalogEntryV1 entry) {
+    CompanyCatalogEntryV1 checked = Objects.requireNonNull(entry, "entry");
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T target =
+        new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T();
+    target.setCompanyId(checked.companyId());
+    target.setProfileId(checked.profileId());
+    target.setSourceModId(checked.sourceModId());
+    target.setFactionId(checked.factionId());
+    target.setCategoryId(checked.categoryId());
+    target.setChineseName(checked.chineseName());
+    target.setEnglishName(checked.englishName());
+    target.setTicker(checked.ticker());
+    target.setCatalogSource(checked.catalogSource());
+    target.setRuntimeState(checked.runtimeState());
+    target.setDisplayNameOverride(checked.displayNameOverride().orElse(null));
+    return target;
+  }
+
+  /** 把 Rust 已校验的 wire 条目数组解码为不可变目录；缺失条目立即失败。 */
+  public static CompanyCatalogV1 fromWireEntries(
+      SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[] rows) {
+    if (rows == null) {
+      throw new IllegalStateException("company catalog entries are missing");
+    }
+    List<CompanyCatalogEntryV1> canonical = new ArrayList<CompanyCatalogEntryV1>(rows.length);
+    for (SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T row : rows) {
+      if (row == null) {
+        throw new IllegalStateException("company catalog entry is missing");
+      }
+      CompanyCatalogEntryV1 mapped =
+          new CompanyCatalogEntryV1(
+              row.getCompanyId(),
+              row.getProfileId(),
+              row.getSourceModId(),
+              row.getFactionId(),
+              row.getCategoryId(),
+              row.getChineseName(),
+              row.getEnglishName(),
+              row.getTicker(),
+              row.getCatalogSource(),
+              row.getRuntimeState());
+      canonical.add(
+          row.getDisplayNameOverride() == null
+              ? mapped
+              : mapped.withDisplayNameOverride(row.getDisplayNameOverride()));
+    }
+    return of(canonical);
   }
 
   /** 返回空目录。 */

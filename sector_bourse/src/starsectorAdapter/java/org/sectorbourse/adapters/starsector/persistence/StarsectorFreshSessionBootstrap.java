@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBoots
 import org.sectorbourse.adapters.starsector.observation.StarsectorPlayerWalletObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
+import org.sectorbourse.adapters.starsector.settings.StarsectorCompanyCatalogNamingV1;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -91,13 +92,25 @@ public final class StarsectorFreshSessionBootstrap {
     long boardLotSize = campaignStartConfiguration.boardLotSize();
     SxbNpcEquityBootstrapPlanValuationPolicyViewV1T bootstrapValuationPolicy =
         StarsectorCampaignStartSettings.resolveValuationPolicy(campaignStartConfiguration);
-    CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load();
     EconomyCompanyProjectionPolicyV1 companyPolicy =
         campaignStartConfiguration.companyProjectionPolicy();
     long bootstrapSharesOutstanding = campaignStartConfiguration.bootstrapSharesOutstandingUnits();
     Price bootstrapFallbackPrice = campaignStartConfiguration.bootstrapFallbackPrice();
     GameEconomySnapshot economy = economyObserver.observe(sector);
     logEconomyEvidence(economy);
+    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load();
+    CompanyCatalogV1 companyCatalog;
+    try {
+      companyCatalog =
+          CompanyCatalogSettings.installRuntimeCatalog(
+              StarsectorCompanyCatalogNamingV1.generate(
+                  sector, economy, CompanyCatalogV1.empty(), staticCatalog));
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "[SXB][BOOTSTRAP] Runtime company catalog generation failed; using static catalog.",
+          failure);
+      companyCatalog = CompanyCatalogSettings.installRuntimeCatalog(staticCatalog);
+    }
     StarsectorNpcEquityBootstrapClientV1 bootstrapClient =
         StarsectorNpcEquityBootstrapClientV1.INSTANCE;
     StarsectorNpcEquityBootstrapClientV1.PlanResultV1 bootstrapPlan =

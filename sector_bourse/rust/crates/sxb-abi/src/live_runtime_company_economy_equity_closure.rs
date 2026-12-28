@@ -13,12 +13,16 @@ use sxb_application::{
     canonicalize_economy_commodity_observation_v1, canonicalize_economy_company_projection_policy,
     canonicalize_economy_industry_observation_v1, canonicalize_economy_sector_classification_v1,
     canonicalize_economy_sector_definition_v1, canonicalize_economy_source_mod_ids_v1,
-    company_catalog_continuation_enabled, company_catalog_market_set, operating_npc_industry_v1,
-    resolve_company_category_v1, EconomyAggregationKindV1, EconomyClassificationStatusV1,
+    company_catalog_continuation_enabled, company_catalog_market_set,
+    default_economy_company_projection_policy_fact_v1, generate_company_runtime_catalog_v1,
+    operating_npc_industry_v1, resolve_company_category_v1, CompanyRuntimeNamingRequestV1,
+    EconomyAggregationKindV1, EconomyClassificationStatusV1,
     EconomyCommodityObservationProjectionV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
     EconomyCompanyProjectionPolicyFactV1, EconomyIndustryKindV1,
     EconomyIndustryObservationProjectionV1, EconomySectorClassificationBatchProjectionV1,
     EconomySectorClassificationResultProjectionV1, EconomySectorDefinitionV1, EconomySectorRoleV1,
+    FactionCompanyPolicyEntryV1, FactionCompanyPolicyV1, FactionIndustryEvidenceV1,
+    FactionNamingObservationV1,
 };
 use sxb_corporate::{
     derive_company_portable_id_v1, CompanyAggregationKindV1, CompanyCatalogEntryV1,
@@ -65,6 +69,7 @@ pub(crate) struct Request {
     economy_source_mod_ids: Option<ContractEconomySourceModIdsRequest>,
     industry_disruption_ledger: Option<ContractIndustryDisruptionLedgerRequest>,
     economy_company_projection_policy: Option<ContractEconomyCompanyProjectionPolicyRequest>,
+    company_catalog_generation: Option<ContractCompanyCatalogGenerationRequest>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -136,18 +141,18 @@ struct ContractCompanyIdentityRequest {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ContractCompanyCatalogEntry {
-    company_id: String,
-    profile_id: String,
-    source_mod_id: String,
-    faction_id: String,
-    category_id: String,
-    chinese_name: String,
-    english_name: String,
-    ticker: String,
-    catalog_source: String,
-    runtime_state: String,
-    display_name_override: Option<String>,
+pub(crate) struct ContractCompanyCatalogEntry {
+    pub(crate) company_id: String,
+    pub(crate) profile_id: String,
+    pub(crate) source_mod_id: String,
+    pub(crate) faction_id: String,
+    pub(crate) category_id: String,
+    pub(crate) chinese_name: String,
+    pub(crate) english_name: String,
+    pub(crate) ticker: String,
+    pub(crate) catalog_source: String,
+    pub(crate) runtime_state: String,
+    pub(crate) display_name_override: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -546,6 +551,76 @@ struct ContractEconomyCompanyProjectionPolicyRequest {
     policy: Option<ContractEconomyCompanyProjectionPolicy>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ContractFactionCompanyPolicyEntry {
+    source_mod_id: String,
+    faction_id: String,
+    policy: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ContractFactionIndustryEvidence {
+    kind: String,
+    role: String,
+    player_owned: bool,
+    functional: bool,
+    building: bool,
+    upgrading: bool,
+    #[serde(default)]
+    tags: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ContractFactionNamingObservation {
+    source_mod_id: String,
+    faction_id: String,
+    display_name: String,
+    description: String,
+    has_show_in_intel_tab: bool,
+    show_in_intel_tab: bool,
+    #[serde(default)]
+    industries: Vec<ContractFactionIndustryEvidence>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ContractCompanyCatalogGenerationRequest {
+    #[serde(default)]
+    existing_entries: Vec<ContractCompanyCatalogEntry>,
+    #[serde(default)]
+    manual_entries: Vec<ContractCompanyCatalogEntry>,
+    #[serde(default)]
+    policies: Vec<ContractFactionCompanyPolicyEntry>,
+    #[serde(default)]
+    factions: Vec<ContractFactionNamingObservation>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContractFactionNamingDiagnostic {
+    source_mod_id: String,
+    faction_id: String,
+    outcome: String,
+    reason_code: String,
+    matched_tags: Vec<String>,
+    neutral_fallback: bool,
+    generated_category_ids: Vec<String>,
+    missing_category_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContractCompanyCatalogGenerationResult {
+    policy_version: String,
+    catalog_entries: Vec<ContractCompanyCatalogEntry>,
+    diagnostics: Vec<ContractFactionNamingDiagnostic>,
+    generated_count: u32,
+    manual_added_count: u32,
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Response {
@@ -575,6 +650,7 @@ pub(crate) struct Response {
     source_mod_ids: Option<Vec<String>>,
     disruption_ledger: Option<ContractIndustryDisruptionLedgerResult>,
     projection_policy: Option<ContractEconomyCompanyProjectionPolicy>,
+    company_catalog_generation: Option<ContractCompanyCatalogGenerationResult>,
 }
 
 impl Response {
@@ -689,6 +765,9 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 .economy_company_projection_policy
                 .ok_or(DIAGNOSTIC_INPUT)?,
         ),
+        "COMPANY_CATALOG_GENERATION" => evaluate_company_catalog_generation(
+            request.company_catalog_generation.ok_or(DIAGNOSTIC_INPUT)?,
+        ),
         _ => Err(DIAGNOSTIC_KIND),
     }
 }
@@ -793,6 +872,87 @@ fn evaluate_company_catalog(
             .map(company_catalog_entry_value)
             .collect(),
     );
+    Ok(response)
+}
+
+fn evaluate_company_catalog_generation(
+    request: ContractCompanyCatalogGenerationRequest,
+) -> Result<Response, &'static str> {
+    let mut existing_entries = Vec::with_capacity(request.existing_entries.len());
+    for entry in request.existing_entries {
+        existing_entries.push(build_company_catalog_entry(entry)?);
+    }
+    let mut manual_entries = Vec::with_capacity(request.manual_entries.len());
+    for entry in request.manual_entries {
+        manual_entries.push(build_company_catalog_entry(entry)?);
+    }
+    let mut policies = Vec::with_capacity(request.policies.len());
+    for policy in request.policies {
+        let value = FactionCompanyPolicyV1::parse(&policy.policy).ok_or(DIAGNOSTIC_INPUT)?;
+        policies.push(FactionCompanyPolicyEntryV1 {
+            source_mod_id: policy.source_mod_id,
+            faction_id: policy.faction_id,
+            policy: value,
+        });
+    }
+    let mut factions = Vec::with_capacity(request.factions.len());
+    for faction in request.factions {
+        let mut industries = Vec::with_capacity(faction.industries.len());
+        for industry in faction.industries {
+            industries.push(FactionIndustryEvidenceV1 {
+                kind: parse_industry_kind(&industry.kind)?,
+                role: parse_economy_role(&industry.role)?,
+                player_owned: industry.player_owned,
+                functional: industry.functional,
+                building: industry.building,
+                upgrading: industry.upgrading,
+                tags: industry.tags,
+            });
+        }
+        factions.push(FactionNamingObservationV1 {
+            source_mod_id: faction.source_mod_id,
+            faction_id: faction.faction_id,
+            display_name: faction.display_name,
+            description: faction.description,
+            show_in_intel_tab: faction
+                .has_show_in_intel_tab
+                .then_some(faction.show_in_intel_tab),
+            industries,
+        });
+    }
+    let result = generate_company_runtime_catalog_v1(CompanyRuntimeNamingRequestV1 {
+        existing_entries,
+        manual_entries,
+        policies,
+        factions,
+    })
+    .map_err(|_| DIAGNOSTIC_INPUT)?;
+    let mut response = Response::projected();
+    response.company_catalog_generation = Some(ContractCompanyCatalogGenerationResult {
+        policy_version: result.policy_version,
+        catalog_entries: result
+            .catalog
+            .entries()
+            .iter()
+            .map(company_catalog_entry_value)
+            .collect(),
+        diagnostics: result
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| ContractFactionNamingDiagnostic {
+                source_mod_id: diagnostic.source_mod_id,
+                faction_id: diagnostic.faction_id,
+                outcome: diagnostic.outcome,
+                reason_code: diagnostic.reason_code,
+                matched_tags: diagnostic.matched_tags,
+                neutral_fallback: diagnostic.neutral_fallback,
+                generated_category_ids: diagnostic.generated_category_ids,
+                missing_category_ids: diagnostic.missing_category_ids,
+            })
+            .collect(),
+        generated_count: result.generated_count,
+        manual_added_count: result.manual_added_count,
+    });
     Ok(response)
 }
 
@@ -1098,23 +1258,7 @@ fn evaluate_economy_company_projection_policy(
 }
 
 fn default_company_projection_policy_fact() -> EconomyCompanyProjectionPolicyFactV1 {
-    EconomyCompanyProjectionPolicyFactV1 {
-        policy_version: "npc-equity-operating-company-v2".to_owned(),
-        eligible_roles: vec![
-            EconomySectorRoleV1::Productive,
-            EconomySectorRoleV1::Processing,
-            EconomySectorRoleV1::Manufacturing,
-            EconomySectorRoleV1::Logistics,
-            EconomySectorRoleV1::Services,
-            EconomySectorRoleV1::Research,
-            EconomySectorRoleV1::Finance,
-        ],
-        eligible_kinds: vec![EconomyIndustryKindV1::Industry],
-        allow_player_owned: true,
-        allow_non_functional: false,
-        allow_building: false,
-        allow_upgrading: false,
-    }
+    default_economy_company_projection_policy_fact_v1()
 }
 
 fn parse_enum<T: DeserializeOwned>(value: &str) -> Result<T, &'static str> {
@@ -1564,7 +1708,9 @@ fn build_economy_classification_batch(
     canonicalize_economy_classification_batch_v1(results).map_err(|_| DIAGNOSTIC_INPUT)
 }
 
-fn company_catalog_entry_value(value: &CompanyCatalogEntryV1) -> ContractCompanyCatalogEntry {
+pub(super) fn company_catalog_entry_value(
+    value: &CompanyCatalogEntryV1,
+) -> ContractCompanyCatalogEntry {
     ContractCompanyCatalogEntry {
         company_id: value.company_id().to_owned(),
         profile_id: value.profile_id().to_owned(),
@@ -1957,6 +2103,7 @@ pub(crate) use _sxb_wire_generated_live_runtime_company_economy_equity_closure::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     impl Request {
         fn of_kind(kind: &str) -> Self {
@@ -1986,6 +2133,7 @@ mod tests {
                 economy_source_mod_ids: None,
                 industry_disruption_ledger: None,
                 economy_company_projection_policy: None,
+                company_catalog_generation: None,
             }
         }
     }
@@ -2120,6 +2268,53 @@ mod tests {
             instrument_ids: vec!["eq.legacy".to_owned(), "eq.company.v1.abc".to_owned()],
         });
         assert_eq!(project_typed(invalid_mode).status, "INVALID_INPUT");
+    }
+
+    #[test]
+    fn runtime_company_catalog_generation_is_closed_by_abi155() {
+        let mut request = Request::of_kind("COMPANY_CATALOG_GENERATION");
+        request.company_catalog_generation = Some(ContractCompanyCatalogGenerationRequest {
+            existing_entries: Vec::new(),
+            manual_entries: Vec::new(),
+            policies: Vec::new(),
+            factions: vec![ContractFactionNamingObservation {
+                source_mod_id: "mod-a".to_owned(),
+                faction_id: "test_faction".to_owned(),
+                display_name: "Test Frontier".to_owned(),
+                description: "A frontier mining and heavy industry polity.".to_owned(),
+                has_show_in_intel_tab: true,
+                show_in_intel_tab: true,
+                industries: vec![ContractFactionIndustryEvidence {
+                    kind: "INDUSTRY".to_owned(),
+                    role: "PRODUCTIVE".to_owned(),
+                    player_owned: false,
+                    functional: true,
+                    building: false,
+                    upgrading: false,
+                    tags: vec!["mining".to_owned(), "heavy_industry".to_owned()],
+                }],
+            }],
+        });
+        let response = project_typed(request);
+        assert_eq!(response.status, "PROJECTED");
+        let result = response
+            .company_catalog_generation
+            .expect("generation result");
+        assert_eq!(result.generated_count, 5);
+        assert_eq!(result.catalog_entries.len(), 5);
+        assert!(result
+            .catalog_entries
+            .iter()
+            .all(|entry| entry.catalog_source == "RUNTIME_GENERATED"));
+        assert_eq!(
+            result
+                .catalog_entries
+                .iter()
+                .map(|entry| entry.category_id.as_str())
+                .collect::<BTreeSet<_>>()
+                .len(),
+            5
+        );
     }
 
     #[test]

@@ -143,9 +143,13 @@ impl CompanyCatalogOriginV1 {
         category_id: String,
         profile_id: String,
     ) -> Result<Self, CompanyError> {
+        // Starsector Mod/势力 ID 可以包含空格或连字符；目录身份只要求稳定、非控制文本，
+        // 不能在这里把合法 Mod ID 收紧成 ASCII 标识符，否则可移植编号无法覆盖真实目录。
+        let source_mod_id = require_stable_catalog_text(source_mod_id, "sourceModId", 128)?;
+        let faction_id = require_stable_catalog_text(faction_id, "factionId", 128)?;
         Ok(Self {
-            source_mod_id: require_identifier(source_mod_id, "sourceModId", 128)?,
-            faction_id: require_identifier(faction_id, "factionId", 128)?,
+            source_mod_id,
+            faction_id,
             category_id: require_identifier(category_id, "categoryId", 64)?,
             profile_id: require_identifier(profile_id, "profileId", 192)?,
         })
@@ -3771,6 +3775,23 @@ fn require_identifier(
         )));
     }
     Ok(value)
+}
+
+fn require_stable_catalog_text(
+    value: String,
+    label: &str,
+    maximum_length: usize,
+) -> Result<String, CompanyError> {
+    let checked = value.trim().to_owned();
+    if checked.is_empty()
+        || checked.encode_utf16().count() > maximum_length
+        || checked.chars().any(char::is_control)
+    {
+        return Err(CompanyError::new(format!(
+            "{label} must contain 1 to {maximum_length} non-control characters"
+        )));
+    }
+    Ok(checked)
 }
 
 fn require_display_key(value: String) -> Result<String, CompanyError> {

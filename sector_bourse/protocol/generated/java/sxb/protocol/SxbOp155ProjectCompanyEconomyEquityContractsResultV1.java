@@ -79,6 +79,8 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
   public sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1 disruptionLedger(sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1 obj) { int o = __offset(48); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1 projectionPolicy() { return projectionPolicy(new sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1()); }
   public sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1 projectionPolicy(sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1 obj) { int o = __offset(50); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1 companyCatalogGeneration() { return companyCatalogGeneration(new sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1()); }
+  public sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1 companyCatalogGeneration(sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1 obj) { int o = __offset(52); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
 
   public static int createSxbOp155ProjectCompanyEconomyEquityContractsResultV1(FlatBufferBuilder builder,
       int generationIdOffset,
@@ -104,8 +106,10 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
       int classificationBatchOffset,
       int sourceModIdsOffset,
       int disruptionLedgerOffset,
-      int projectionPolicyOffset) {
-    builder.startTable(24);
+      int projectionPolicyOffset,
+      int companyCatalogGenerationOffset) {
+    builder.startTable(25);
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1.addCompanyCatalogGeneration(builder, companyCatalogGenerationOffset);
     SxbOp155ProjectCompanyEconomyEquityContractsResultV1.addProjectionPolicy(builder, projectionPolicyOffset);
     SxbOp155ProjectCompanyEconomyEquityContractsResultV1.addDisruptionLedger(builder, disruptionLedgerOffset);
     SxbOp155ProjectCompanyEconomyEquityContractsResultV1.addSourceModIds(builder, sourceModIdsOffset);
@@ -133,7 +137,7 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
     return SxbOp155ProjectCompanyEconomyEquityContractsResultV1.endSxbOp155ProjectCompanyEconomyEquityContractsResultV1(builder);
   }
 
-  public static void startSxbOp155ProjectCompanyEconomyEquityContractsResultV1(FlatBufferBuilder builder) { builder.startTable(24); }
+  public static void startSxbOp155ProjectCompanyEconomyEquityContractsResultV1(FlatBufferBuilder builder) { builder.startTable(25); }
   public static void addGenerationId(FlatBufferBuilder builder, int generationIdOffset) { builder.addOffset(0, generationIdOffset, 0); }
   public static void addCompanyCategoryId(FlatBufferBuilder builder, int companyCategoryIdOffset) { builder.addOffset(1, companyCategoryIdOffset, 0); }
   public static void addPortableCompanyId(FlatBufferBuilder builder, int portableCompanyIdOffset) { builder.addOffset(2, portableCompanyIdOffset, 0); }
@@ -162,6 +166,7 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
   public static void startSourceModIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static void addDisruptionLedger(FlatBufferBuilder builder, int disruptionLedgerOffset) { builder.addOffset(22, disruptionLedgerOffset, 0); }
   public static void addProjectionPolicy(FlatBufferBuilder builder, int projectionPolicyOffset) { builder.addOffset(23, projectionPolicyOffset, 0); }
+  public static void addCompanyCatalogGeneration(FlatBufferBuilder builder, int companyCatalogGenerationOffset) { builder.addOffset(24, companyCatalogGenerationOffset, 0); }
   public static int endSxbOp155ProjectCompanyEconomyEquityContractsResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -229,6 +234,8 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
     else _o.setDisruptionLedger(null);
     if (projectionPolicy() != null) _o.setProjectionPolicy(projectionPolicy().unpack());
     else _o.setProjectionPolicy(null);
+    if (companyCatalogGeneration() != null) _o.setCompanyCatalogGeneration(companyCatalogGeneration().unpack());
+    else _o.setCompanyCatalogGeneration(null);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp155ProjectCompanyEconomyEquityContractsResultV1T _o) {
     if (_o == null) return 0;
@@ -266,6 +273,7 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
     }
     int _disruptionLedger = _o.getDisruptionLedger() == null ? 0 : sxb.protocol.SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerResultV1.pack(builder, _o.getDisruptionLedger());
     int _projectionPolicy = _o.getProjectionPolicy() == null ? 0 : sxb.protocol.SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1.pack(builder, _o.getProjectionPolicy());
+    int _companyCatalogGeneration = _o.getCompanyCatalogGeneration() == null ? 0 : sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationResultV1.pack(builder, _o.getCompanyCatalogGeneration());
     return createSxbOp155ProjectCompanyEconomyEquityContractsResultV1(
       builder,
       _generationId,
@@ -291,6 +299,7 @@ public final class SxbOp155ProjectCompanyEconomyEquityContractsResultV1 extends 
       _classificationBatch,
       _sourceModIds,
       _disruptionLedger,
-      _projectionPolicy);
+      _projectionPolicy,
+      _companyCatalogGeneration);
   }
 }

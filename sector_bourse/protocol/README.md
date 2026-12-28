@@ -10,10 +10,11 @@ Java 类型；生产命令、只读模型、握手和大载荷分片不再经过
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
-- 操作族：`LiveOperation` 0–161 共 162 个操作，其中 154 为市场订单风险投影，155 为公司/经济/
+- 操作族：`LiveOperation` 0–162 共 163 个操作，其中 154 为市场订单风险投影，155 为公司/经济/
   股权/持久化域契约收口，156 为 runtime/settlement/ledger 三域契约收口，157 为合并设置 JSON，
   158 为开发者模式市场数据集录制，159 为公司日观察的最小生命周期状态与停产账本读取，
-  160 为下一市场日原始开盘观察的最小 lane carry 读取
+  160 为下一市场日原始开盘观察的最小 lane carry 读取，161 为公司历史新闻档案读取，
+  162 为已提交公司目录读取/严格追加事务
   规范化；`OperationRequestLow/High` 与
   `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
@@ -74,9 +75,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 
 1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
 2. `normalize_generated.py` 规范化 Java 生成物。
-3. `generate_java_operation_bindings.py` 生成 162 个操作的 Java typed 请求/结果绑定。
-4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 101 个 wire
-   binding 文件，当前覆盖 849 个可达记录。
+3. `generate_java_operation_bindings.py` 生成 163 个操作的 Java typed 请求/结果绑定。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 102 个 wire
+   binding 文件，当前覆盖 859 个可达记录。
 
 生成物：
 
@@ -110,7 +111,7 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
 
 - Rust `sxb-protocol` 负责握手、小帧、分片、严格校验和协议指纹。
 - Rust `sxb-abi` 的 `live_protocol_jni`、`live_protocol_dispatch` 与
-  `live_protocol_typed_arms` 执行 162 个操作的二进制分派，保留 operationContext、诊断会话
+  `live_protocol_typed_arms` 执行 163 个操作的二进制分派，保留 operationContext、诊断会话
   句柄、generation/sequence 栅栏、错误契约和旧 ABI fail-closed。
 - Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
   `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
@@ -181,8 +182,8 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；101 个 wire binding 文件、849 个可达记录、162 个操作绑定。
-- 协议指纹：`fbbef65d3a4296f8766f440f2103111750eaf544b7af4f97754f96007e966795`。
+- `flatc 26.12.11`；102 个 wire binding 文件、859 个可达记录、163 个操作绑定。
+- 协议指纹：`440fb0d7fb9e000fb0057ce469e7f88d9535b62695b105d4439f8c1957e60431`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

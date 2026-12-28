@@ -1,0 +1,48 @@
+FormId	ZhHans	EnUS	AllowedCategories	AcceptedClasses	Pinyin
+form.provisions_cooperative	民生合作社	Provisions Cooperative	civil	SHORT;ROOT;PLACE;FACILITY	min2 sheng1 he2 zuo4 she4
+form.civic_group	民生集团	Civic Group	civil	SHORT;ROOT;PLACE;FACILITY	min2 sheng1 ji2 tuan2
+form.commerce_guild	商业公会	Commerce Guild	civil	SHORT;ROOT;PLACE;FACILITY	shang1 ye4 gong1 hui4
+form.general_holdings	综合控股	General Holdings	civil	SHORT;ROOT;PLACE;FACILITY	zong1 he2 kong4 gu3
+form.community_trust	社区信托	Community Trust	civil	SHORT;ROOT;PLACE;FACILITY	she4 qu1 xin4 tuo1
+form.mutual_society	互助社	Mutual Society	civil	SHORT;ROOT;PLACE;FACILITY	hu4 zhu4 she4
+form.retail_alliance	零售联盟	Retail Alliance	civil	SHORT;ROOT;PLACE;FACILITY	ling2 shou4 lian2 meng2
+form.consumer_enterprise	消费企业	Consumer Enterprise	civil	SHORT;ROOT;PLACE;FACILITY	xiao1 fei4 qi3 ye4
+form.mining_union	采掘工会	Mining Union	resources	SHORT;ROOT;PLACE;FACILITY	cai3 jue2 gong1 hui4
+form.mineral_works	矿业公司	Mineral Works	resources	SHORT;ROOT;PLACE;FACILITY	kuang4 ye4 gong1 si1
+form.extraction_corp	开采公司	Extraction Corp	resources	SHORT;ROOT;PLACE;FACILITY	kai1 cai3 gong1 si1
+form.ore_syndicate	矿石辛迪加	Ore Syndicate	resources	SHORT;ROOT;PLACE;FACILITY	kuang4 shi2 xin1 di2 jia1
+form.harvesting_concern	采集行	Harvesting Concern	resources	SHORT;ROOT;PLACE;FACILITY	cai3 ji2 xing2
+form.fuels_company	燃料公司	Fuels Company	resources	SHORT;ROOT;PLACE;FACILITY	ran2 liao4 gong1 si1
+form.seabed_industries	海床工业	Seabed Industries	resources	SHORT;ROOT;PLACE;FACILITY	hai3 chuang2 gong1 ye4
+form.quarry_group	采石集团	Quarry Group	resources	SHORT;ROOT;PLACE;FACILITY	cai3 shi2 ji2 tuan2
+form.heavy_works	重工	Heavy Works	industry	SHORT;ROOT;PLACE;FACILITY	zhong4 gong1
+form.manufacturing_group	制造集团	Manufacturing Group	industry	SHORT;ROOT;PLACE;FACILITY	zhi4 zao4 ji2 tuan2
+form.foundry	铸造厂	Foundry	industry	SHORT;ROOT;PLACE;FACILITY	zhu4 zao4 chang3
+form.fabrication	精密制造	Precision Fabrication	industry	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 zhi4 zao4
+form.industries	工业	Industries	industry	SHORT;ROOT;PLACE;FACILITY	gong1 ye4
+form.workshop	工坊	Works	industry	SHORT;ROOT;PLACE;FACILITY	gong1 fang1
+form.dockyards	船台	Dockyards	industry	SHORT;ROOT;PLACE;FACILITY	chuan2 tai2
+form.engineering	工程	Engineering	industry	SHORT;ROOT;PLACE;FACILITY	gong1 cheng2
+form.life_sciences	生命科学	Life Sciences	medical_research	SHORT;ROOT;PLACE;FACILITY	sheng1 ming4 ke1 xue2
+form.research_institute	研究所	Research Institute	medical_research	SHORT;ROOT;PLACE;FACILITY	yan2 jiu1 suo3
+form.medical_corps	医疗团	Medical Corps	medical_research	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 tuan2
+form.laboratories	实验室	Laboratories	medical_research	SHORT;ROOT;PLACE;FACILITY	shi2 yan4 shi4
+form.biotech	生物科技	Biotech	medical_research	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 ke1 ji4
+form.clinics_group	医疗集团	Clinics Group	medical_research	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 ji2 tuan2
+form.analytics_institute	研究院	Analytics Institute	medical_research	SHORT;ROOT;PLACE;FACILITY	yan2 jiu1 yuan4
+form.therapeutics	制药	Therapeutics	medical_research	SHORT;ROOT;PLACE;FACILITY	zhi4 yao4
+form.deep_space	深空探索	Deep Space	frontier	SHORT;ROOT;PLACE;FACILITY	shen1 kong1 tan4 suo3
+form.expeditionary	远征社	Expeditionary	frontier	SHORT;ROOT;PLACE;FACILITY	yuan3 zheng1 she4
+form.colonies	殖民公司	Colonies	frontier	SHORT;ROOT;PLACE;FACILITY	zhi2 min2 gong1 si1
+form.outposts	前哨集团	Outposts	frontier	SHORT;ROOT;PLACE;FACILITY	qian2 shao4 ji2 tuan2
+form.pioneers	拓荒者	Pioneers	frontier	SHORT;ROOT;PLACE;FACILITY	tuo4 huang1 zhe3
+form.border_services	边疆服务	Border Services	frontier	SHORT;ROOT;PLACE;FACILITY	bian1 jiang1 fu2 wu4
+form.surveyors	勘测局	Surveyors	frontier	SHORT;ROOT;PLACE;FACILITY	kan1 ce4 ju2
+form.frontier_holdings	控股	Holdings	frontier	SHORT;ROOT;PLACE;FACILITY	kong4 gu3
+form.company	公司	Company	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 si1
+form.guild	商会	Guild	C	SHORT;ROOT;PLACE	shang1 hui4
+form.trading_house	商行	Trading House	C;R	SHORT;ROOT;PLACE	shang1 hang2
+form.ship_society	船社	Shipwrights	I	SHORT;ROOT;PLACE	chuan2 she4
+form.mining_house	矿社	Mining House	R	SHORT;ROOT;PLACE	kuang4 she4
+form.medical_society	医学会	Medical Society	M	SHORT;ROOT;PLACE	yi1 xue2 hui4
+form.frontier_corps	拓荒团	Frontier Corps	F	SHORT;ROOT;PLACE	tuo4 huang1 tuan2

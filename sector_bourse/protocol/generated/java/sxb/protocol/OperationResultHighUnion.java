@@ -73,6 +73,7 @@ public class OperationResultHighUnion {
   public sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1T asSxbOp159ReadCompanyObservationContextResultV1() { return (sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1T) value; }
   public sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1T asSxbOp160ReadMarketDayOpenCarryResultV1() { return (sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1T) value; }
   public sxb.protocol.SxbOp161ReadCompanyNewsArchiveResultV1T asSxbOp161ReadCompanyNewsArchiveResultV1() { return (sxb.protocol.SxbOp161ReadCompanyNewsArchiveResultV1T) value; }
+  public sxb.protocol.SxbOp162SyncCompanyCatalogResultV1T asSxbOp162SyncCompanyCatalogResultV1() { return (sxb.protocol.SxbOp162SyncCompanyCatalogResultV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, OperationResultHighUnion _o) {
     switch (_o.type) {
@@ -128,6 +129,7 @@ public class OperationResultHighUnion {
       case OperationResultHigh.SxbOp159ReadCompanyObservationContextResultV1: return sxb.protocol.SxbOp159ReadCompanyObservationContextResultV1.pack(builder, _o.asSxbOp159ReadCompanyObservationContextResultV1());
       case OperationResultHigh.SxbOp160ReadMarketDayOpenCarryResultV1: return sxb.protocol.SxbOp160ReadMarketDayOpenCarryResultV1.pack(builder, _o.asSxbOp160ReadMarketDayOpenCarryResultV1());
       case OperationResultHigh.SxbOp161ReadCompanyNewsArchiveResultV1: return sxb.protocol.SxbOp161ReadCompanyNewsArchiveResultV1.pack(builder, _o.asSxbOp161ReadCompanyNewsArchiveResultV1());
+      case OperationResultHigh.SxbOp162SyncCompanyCatalogResultV1: return sxb.protocol.SxbOp162SyncCompanyCatalogResultV1.pack(builder, _o.asSxbOp162SyncCompanyCatalogResultV1());
       default: return 0;
     }
   }

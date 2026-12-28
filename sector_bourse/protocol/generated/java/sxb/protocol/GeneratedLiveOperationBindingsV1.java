@@ -1477,6 +1477,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         union161.setValue(body);
         envelope.setHighBody(union161);
         break;
+      case LiveOperation.SYNC_COMPANY_CATALOG:
+        if (!(body instanceof SxbOp162SyncCompanyCatalogRequestV1T)) {
+          throw new IllegalArgumentException("operation 162 requires SxbOp162SyncCompanyCatalogRequestV1T");
+        }
+        OperationRequestHighUnion union162 = new OperationRequestHighUnion();
+        union162.setType(OperationRequestHigh.SxbOp162SyncCompanyCatalogRequestV1);
+        union162.setValue(body);
+        envelope.setHighBody(union162);
+        break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
     }
@@ -2955,6 +2964,15 @@ public final class GeneratedLiveOperationBindingsV1 {
         resultUnion161.setType(OperationResultHigh.SxbOp161ReadCompanyNewsArchiveResultV1);
         resultUnion161.setValue(body);
         envelope.setHighResult(resultUnion161);
+        break;
+      case LiveOperation.SYNC_COMPANY_CATALOG:
+        if (!(body instanceof SxbOp162SyncCompanyCatalogResultV1T)) {
+          throw new IllegalArgumentException("operation 162 requires SxbOp162SyncCompanyCatalogResultV1T");
+        }
+        OperationResultHighUnion resultUnion162 = new OperationResultHighUnion();
+        resultUnion162.setType(OperationResultHigh.SxbOp162SyncCompanyCatalogResultV1);
+        resultUnion162.setValue(body);
+        envelope.setHighResult(resultUnion162);
         break;
       default:
         throw new IllegalArgumentException("unknown live operation: " + operation);
@@ -6037,6 +6055,25 @@ public final class GeneratedLiveOperationBindingsV1 {
       return result.asSxbOp161ReadCompanyNewsArchiveResultV1();
     } catch (ClassCastException failure) {
       throw new IllegalArgumentException("response result type mismatch for 161", failure);
+    }
+  }
+
+  /** 校验并返回 ABI162 的生成 typed result。 */
+  public static SxbOp162SyncCompanyCatalogResultV1T requireResultOp162(ResponseEnvelopeV1T response) {
+    if (response == null) {
+      throw new IllegalArgumentException("response is required");
+    }
+    if (response.getOperation() != LiveOperation.SYNC_COMPANY_CATALOG) {
+      throw new IllegalArgumentException("response operation mismatch for 162");
+    }
+    OperationResultHighUnion result = response.getHighResult();
+    if (result == null || result.getType() == 0 || result.getValue() == null) {
+      throw new IllegalArgumentException("response result is missing for 162");
+    }
+    try {
+      return result.asSxbOp162SyncCompanyCatalogResultV1();
+    } catch (ClassCastException failure) {
+      throw new IllegalArgumentException("response result type mismatch for 162", failure);
     }
   }
 

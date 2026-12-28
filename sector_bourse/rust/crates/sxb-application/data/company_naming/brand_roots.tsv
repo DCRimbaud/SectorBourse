@@ -1,0 +1,172 @@
+BrandId	ZhHans	EnUS	Pattern	Tags	AllowedCategories	Pinyin
+root.dawnreturn	归曙	Dawnreturn	VALUE	corporate;cooperative;trade	C;R;I;M;F	gui1 shu3
+root.ambercivic	琥珀民生	Ambercivic	COMPOUND	consumer;corporate	C	hu3 po4 min2 sheng1
+root.clearwell	清泉	Clearwell	LANDSCAPE	services;agriculture	C;R	qing1 quan2
+root.commonweal	公济	Commonweal	VALUE	cooperative;labor;order	C	gong1 ji4
+root.civicmoor	民安	Civicmoor	LANDSCAPE	corporate;services	C	min2 an1
+root.hearthline	炉边	Hearthline	VALUE	hospitality;consumer;light_industry	C;I	lu2 bian1
+root.pivothaven	枢港	Pivothaven	LANDSCAPE	logistics;trade;orbital	C;F	shu1 gang3
+root.evermarket	长市	Evermarket	VALUE	trade;consumer	C	zhang3 shi4
+root.fairguild	公市	Fairguild	VALUE	trade;law;corporate	C	gong1 shi4
+root.oakenhall	橡堂	Oakenhall	LANDSCAPE	aristocracy;corporate;hospitality	C	xiang4 tang2
+root.weavelane	织巷	Weavelane	COMPOUND	light_industry;labor	I;C	zhi1 xiang4
+root.granaryrow	仓行	Granaryrow	COMPOUND	agriculture;logistics;trade	C;R	cang1 xing2
+root.steadyhand	稳掌	Steadyhand	VALUE	services;cooperative;labor	C	wen3 zhang3
+root.lanternward	灯坊	Lanternward	COMPOUND	orbital;services;consumer	C;F	deng1 fang1
+root.northpost	北驿	Northpost	LANDSCAPE	logistics;frontier;trade	C;F	bei3 yi4
+root.quayside	埠头	Quayside	LANDSCAPE	logistics;trade;ocean	C;R	bu4 tou2
+root.saltmarket	盐市	Saltmarket	LANDSCAPE	trade;mining;consumer	C;R	yan2 shi4
+root.riverbend	河曲	Riverbend	LANDSCAPE	ocean;trade;agriculture	C;R	he2 qu1
+root.stonecouncil	石议	Stonecouncil	COMPOUND	law;order;corporate	C	shi2 yi4
+root.brightcivic	昭民	Brightcivic	VALUE	consumer;corporate;services	C	zhao1 min2
+root.redgravel	赤砾	Redgravel	LANDSCAPE	mining;frontier;industrial	R;I	chi4 li4
+root.deepvein	深脉	Deepvein	LANDSCAPE	mining;asteroid;industrial	R;I	shen1 mai4
+root.stillslate	静板	Stillslate	LANDSCAPE	mining;ice;asteroid	R	jing4 ban3
+root.ironbough	铁枝	Ironbough	COMPOUND	mining;heavy_industry;industrial	R;I	tie3 zhi1
+root.dustlode	尘矿	Dustlode	LANDSCAPE	mining;asteroid;desert	R	chen2 kuang4
+root.ashpick	灰镐	Ashpick	COMPOUND	mining;volcanic;industrial	R;I	hui1 gao3
+root.frostlode	霜矿	Frostlode	LANDSCAPE	mining;ice;industrial	R	shuang1 kuang4
+root.goldseam	金缝	Goldseam	LANDSCAPE	mining;finance;industrial	R;C	jin1 feng4
+root.blackstrata	玄层	Blackstrata	LANDSCAPE	mining;asteroid;ancient	R;F	xuan2 ceng2
+root.tiderock	潮岩	Tiderock	LANDSCAPE	mining;ocean;industrial	R	chao2 yan2
+root.sandvein	沙脉	Sandvein	LANDSCAPE	mining;desert;industrial	R	sha1 mai4
+root.starore	星矿	Starore	LANDSCAPE	mining;asteroid;frontier	R;F	xing1 kuang4
+root.wildshale	荒页	Wildshale	LANDSCAPE	mining;fuel;frontier	R;I	huang1 ye4
+root.hollowmine	空井	Hollowmine	LANDSCAPE	mining;asteroid;remote	R	kong1 jing3
+root.coalspur	煤脊	Coalspur	LANDSCAPE	mining;fuel;industrial	R;I	mei2 ji2
+root.violetlode	紫矿	Violetlode	LANDSCAPE	mining;luxury;industrial	R	zi3 kuang4
+root.heavyvein	重脉	Heavyvein	LANDSCAPE	mining;heavy_industry;industrial	R;I	zhong4 mai4
+root.cloudquarry	云采	Cloudquarry	LANDSCAPE	mining;ocean;frontier	R;F	yun2 cai3
+root.brokenmast	断桅	Brokenmast	LANDSCAPE	shipbuilding;repair;frontier	I;F	duan4 wei2
+root.cogwright	齿轮匠	Cogwright	COMPOUND	manufacturing;robotics;industrial	I	chi3 lun2 jiang4
+root.forgeheart	炉心	Forgeheart	LANDSCAPE	heavy_industry;manufacturing;industrial	I	lu2 xin1
+root.anvilsong	砧歌	Anvilsong	COMPOUND	heavy_industry;labor;industrial	I	zhen1 ge1
+root.steelweaver	钢织	Steelweaver	COMPOUND	manufacturing;shipbuilding;industrial	I	gang1 zhi1
+root.plateward	甲卫	Plateward	COMPOUND	defense;military;heavy_industry	I;F	jia3 wei4
+root.rivetline	铆线	Rivetline	COMPOUND	manufacturing;logistics;industrial	I	mao3 xian4
+root.arcforge	弧炉	Arcforge	LANDSCAPE	manufacturing;energy;high_tech	I	hu2 lu2
+root.heavykeel	重龙骨	Heavykeel	LANDSCAPE	shipbuilding;heavy_industry;repair	I	zhong4 long2 gu3
+root.ironfoundry	铁铸	Ironfoundry	COMPOUND	heavy_industry;manufacturing;industrial	I	tie3 zhu4
+root.turbinehall	涡厅	Turbinehall	COMPOUND	manufacturing;energy;electronics	I	wo1 ting1
+root.framehold	架港	Framehold	COMPOUND	shipbuilding;manufacturing;repair	I	jia4 gang3
+root.alloygate	合金门	Alloygate	COMPOUND	manufacturing;mining;industrial	I;R	he2 jin1 men2
+root.brightanvil	明砧	Brightanvil	COMPOUND	heavy_industry;manufacturing;industrial	I	ming2 zhen1
+root.shipwright	船匠	Shipwright	COMPOUND	shipbuilding;repair;logistics	I	chuan2 jiang4
+root.dockbell	船钟	Dockbell	LANDSCAPE	shipbuilding;logistics;orbital	I;F	chuan2 zhong1
+root.precisioncore	精芯	Precisioncore	COMPOUND	high_tech;manufacturing;electronics	I;M	jing1 xin1
+root.machinehall	机厅	Machinehall	COMPOUND	manufacturing;robotics;industrial	I	ji1 ting1
+root.chromewright	铬匠	Chromewright	COMPOUND	manufacturing;heavy_industry;repair	I	ge4 jiang4
+root.toolmarch	械行	Toolmarch	COMPOUND	manufacturing;trade;industrial	I;C	xie4 xing2
+root.emberline	火线	Emberline	LANDSCAPE	energy;fuel;industrial	R;I	huo3 xian4
+root.sunflare	日耀	Sunflare	VALUE	energy;high_tech;industrial	R;I	ri4 yao4
+root.voidfuel	虚燃	Voidfuel	VALUE	fuel;energy;frontier	R;F	xu1 ran2
+root.coldreactor	冷堆	Coldreactor	COMPOUND	energy;fuel;ice	R;I	leng3 dui1
+root.fusionknot	聚结	Fusionknot	VALUE	energy;high_tech;research	R;M	ju4 jie2
+root.sparkwell	火井	Sparkwell	LANDSCAPE	energy;fuel;mining	R;I	huo3 jing3
+root.blueflame	蓝焰	Blueflame	VALUE	energy;fuel;industrial	R;I	lan2 yan4
+root.coalheart	煤心	Coalheart	LANDSCAPE	fuel;mining;energy	R;I	mei2 xin1
+root.ionglow	离子辉	Ionglow	VALUE	energy;high_tech;electronics	R;M	li2 zi5 hui1
+root.fissiongate	裂变门	Fissiongate	COMPOUND	energy;fuel;high_tech	R;I	lie4 bian4 men2
+root.longhaul	长运	Longhaul	VALUE	logistics;trade;services	C;F	zhang3 yun4
+root.freightstar	货星	Freightstar	LANDSCAPE	logistics;trade;orbital	C;F	huo4 xing1
+root.cargoline	货线	Cargoline	COMPOUND	logistics;trade;industrial	C;I	huo4 xian4
+root.farwharf	远埠	Farwharf	LANDSCAPE	logistics;trade;ocean	C;F	yuan3 bu4
+root.merchantmark	商印	Merchantmark	COMPOUND	trade;finance;corporate	C	shang1 yin4
+root.tradewind	贸风	Tradewind	LANDSCAPE	trade;logistics;frontier	C;F	mao4 feng1
+root.relaychain	驿链	Relaychain	COMPOUND	logistics;services;trade	C;F	yi4 lian4
+root.fleetpost	队驿	Fleetpost	COMPOUND	logistics;trade;frontier	C;F	dui4 yi4
+root.silvertally	银筹	Silvertally	COMPOUND	finance;trade;services	C	yin2 chou2
+root.bulliongate	金门	Bulliongate	LANDSCAPE	finance;trade;mining	C;R	jin1 men2
+root.trustledger	信账	Trustledger	VALUE	finance;corporate;law	C	xin4 zhang4
+root.harborlight	港灯	Harborlight	LANDSCAPE	logistics;orbital;trade	C;F	gang3 deng1
+root.greenwave	绿浪	Greenwave	LANDSCAPE	agriculture;ocean;consumer	R;C	lv4 lang4
+root.ambergrain	琥珀谷	Ambergrain	LANDSCAPE	agriculture;consumer;trade	R;C	hu3 po4 gu3
+root.seabough	海枝	Seabough	LANDSCAPE	aquaculture;ocean;agriculture	R;C	hai3 zhi1
+root.kelpwild	藻野	Kelpwild	LANDSCAPE	aquaculture;biotech;ocean	R;C;M	zao3 ye3
+root.fishtide	渔潮	Fishtide	LANDSCAPE	aquaculture;ocean;trade	R;C	yu2 chao2
+root.sweetrow	甘行	Sweetrow	VALUE	agriculture;consumer;trade	R;C	gan1 xing2
+root.richsoil	沃土	Richsoil	LANDSCAPE	agriculture;biotech;consumer	R;C	wo4 tu3
+root.orchardstar	果星	Orchardstar	COMPOUND	agriculture;consumer;frontier	R;C	guo3 xing1
+root.vinepost	藤驿	Vinepost	COMPOUND	agriculture;trade;logistics	R;C	teng2 yi4
+root.harvestgate	收门	Harvestgate	COMPOUND	agriculture;logistics;trade	R;C	shou1 men2
+root.oathbreak	破誓	Oathbreak	VALUE	order;military;frontier	I;F	po4 shi4
+root.asceticvow	苦誓	Asceticvow	VALUE	religion;medicine;order	M;F	ku3 shi4
+root.vowwatch	誓哨	Vowwatch	COMPOUND	order;defense;religion	I;F	shi4 shao4
+root.ironwatch	铁哨	Ironwatch	COMPOUND	defense;military;industrial	I;F	tie3 shao4
+root.starbound	星界	Starbound	LANDSCAPE	exploration;frontier;colonization	F;M	xing1 jie4
+root.farbound	远垠	Farbound	LANDSCAPE	exploration;frontier;remote	F	yuan3 yin2
+root.wildwing	荒翼	Wildwing	COMPOUND	frontier;exploration;orbital	F	huang1 yi4
+root.frontiergate	疆门	Frontiergate	COMPOUND	colonization;frontier;defense	F	jiang1 men2
+root.outpostline	哨线	Outpostline	COMPOUND	colonization;frontier;military	F	shao4 xian4
+root.pioneerpath	拓路	Pioneerpath	COMPOUND	exploration;colonization;frontier	F	tuo4 lu4
+root.coldfront	寒疆	Coldfront	LANDSCAPE	frontier;ice;defense	F	han2 jiang1
+root.dustranger	尘骑	Dustranger	COMPOUND	frontier;desert;exploration	F	chen2 qi2
+root.horizonmark	涯印	Horizonmark	COMPOUND	exploration;frontier;trade	F	ya2 yin4
+root.flagfall	旗落	Flagfall	VALUE	frontier;military;revolution	F	qi2 luo4
+root.beaconhold	烽堡	Beaconhold	LANDSCAPE	defense;frontier;energy	F;I	feng1 bao3
+root.lifebloom	生华	Lifebloom	VALUE	biotech;medicine;research	M	sheng1 hua2
+root.clearsight	明视	Clearsight	VALUE	medicine;research;services	M	ming2 shi4
+root.geneharbor	基因港	Geneharbor	COMPOUND	biotech;research;medicine	M	ji1 yin1 gang3
+root.cellspring	胞泉	Cellspring	COMPOUND	biotech;medicine;research	M	bao1 quan2
+root.herbward	药卫	Herbward	COMPOUND	pharmaceuticals;medicine;agriculture	M;R	yao4 wei4
+root.lancetgate	柳叶门	Lancetgate	LANDSCAPE	medicine;services;research	M	liu3 ye4 men2
+root.microstar	微星	Microstar	LANDSCAPE	research;high_tech;electronics	M;I	wei1 xing1
+root.analytical	析理	Analytical	VALUE	research;academic;finance	M;C	xi1 li3
+root.nerveweb	枢网	Nerveweb	COMPOUND	biotech;robotics;medicine	M;I	shu1 wang3
+root.purewater	纯水	Purewater	LANDSCAPE	medicine;pharmaceuticals;services	M;C	chun2 shui3
+root.vitalglass	生镜	Vitalglass	COMPOUND	medicine;research;high_tech	M;I	sheng1 jing4
+root.curelight	疗光	Curelight	VALUE	medicine;pharmaceuticals;services	M	liao2 guang1
+root.dawnvow	晨誓	Dawnvow	VALUE	religion;order;luddic	C;M	chen2 shi4
+root.pilgrimbell	朝钟	Pilgrimbell	LANDSCAPE	religion;luddic;order	C;F	chao2 zhong1
+root.faithstone	信石	Faithstone	LANDSCAPE	religion;order;ancient	C;F	xin4 shi2
+root.ordergate	序门	Ordergate	LANDSCAPE	order;law;defense	C;I	xu4 men2
+root.lawstone	法石	Lawstone	LANDSCAPE	law;order;ancient	C	fa3 shi2
+root.justicemark	义印	Justicemark	VALUE	law;order;corporate	C	yi4 yin4
+root.elderlaw	古律	Elderlaw	VALUE	law;ancient;order	C;M	gu3 lv4
+root.exilewave	离潮	Exilewave	LANDSCAPE	diaspora;nomad;ocean	C;F	li2 chao2
+root.echoepath	遗路	Echoepath	LANDSCAPE	ancient;frontier;domain	F;M	yi2 lu4
+root.spiritpost	灵驿	Spiritpost	COMPOUND	religion;order;frontier	C;F	ling2 yi4
+root.xuan	玄	Umbrae	SINGLE_CHAR	neutral	C;R;I;M;F	xuan2
+root.yao	曜	Solis	SINGLE_CHAR	energy;luxury	C;R;I	yao4
+root.jin	烬	Cinderis	SINGLE_CHAR	energy;fuel;volcanic	R;I	jin4
+root.lan	岚	Mistrale	SINGLE_CHAR	nebula;remote;frontier	C;F	lan2
+root.li	砾	Gravelis	SINGLE_CHAR	mining;asteroid	R;I	li4
+root.qiong	穹	Vaultis	SINGLE_CHAR	orbital;frontier	F;I	qiong2
+root.shu	枢	Axialis	SINGLE_CHAR	finance;order;robotics	C;I;M	shu1
+root.xi	曦	Aurelis	SINGLE_CHAR	research;medicine;energy	M;R	xi1
+root.yue	岳	Crestmont	SINGLE_CHAR	defense;frontier;mining	I;F;R	yue4
+root.yuan	渊	Abyssal	SINGLE_CHAR	remote;ocean;frontier	F;R	yuan1
+root.sui	燧	Flintmark	SINGLE_CHAR	fuel;mining;energy	R;I	sui4
+root.jing	旌	Bannervale	SINGLE_CHAR	military;order;frontier	I;F	jing1
+root.ling	翎	Quillmark	SINGLE_CHAR	shipbuilding;high_tech;luxury	I;F	ling2
+root.zhen	砧	Anvilmark	SINGLE_CHAR	heavy_industry;manufacturing;industrial	I	zhen1
+root.kai	铠	Aegisward	SINGLE_CHAR	defense;military;heavy_industry	I;F	kai3
+root.po	珀	Amberin	SINGLE_CHAR	luxury;trade;consumer	C;R	po4
+root.chao	潮	Tidalis	SINGLE_CHAR	ocean;trade;logistics	C;R;F	chao2
+root.xi2	汐	Estuar	SINGLE_CHAR	ocean;aquaculture	R;C	xi1
+root.lan2	澜	Ripplemark	SINGLE_CHAR	ocean;logistics;services	C;F	lan2
+root.xiao	霄	Zenithar	SINGLE_CHAR	orbital;frontier;exploration	F;M	xiao1
+root.yin	垠	Verge	SINGLE_CHAR	frontier;exploration;colonization	F	yin2
+root.xu	墟	Ruinmark	SINGLE_CHAR	ancient;salvage;frontier	F;R	xu1
+root.astralis	星	Astralis	SINGLE_CHAR	orbital;exploration;frontier	F;M	xing1
+root.celestis	辰	Celestis	SINGLE_CHAR	orbital;trade;logistics	C;F	chen2
+root.zephyris	风	Zephyris	SINGLE_CHAR	energy;frontier;nebula	R;F	feng1
+root.nimbusis	云	Nimbusis	SINGLE_CHAR	nebula;remote;research	M;F	yun2
+root.tonitrus	雷	Tonitrus	SINGLE_CHAR	energy;military;high_tech	I;R	lei2
+root.ignis	火	Ignis	SINGLE_CHAR	energy;fuel;volcanic	R;I	huo3
+root.glacius	冰	Glacius	SINGLE_CHAR	ice;frontier;aquaculture	R;F	bing1
+root.petrus	岩	Petrus	SINGLE_CHAR	mining;asteroid;industrial	R;I	yan2
+root.chalybs	钢	Chalybs	SINGLE_CHAR	heavy_industry;manufacturing;shipbuilding	I	gang1
+root.aurum	金	Aurum	SINGLE_CHAR	finance;mining;luxury	C;R	jin1
+root.argent	银	Argent	SINGLE_CHAR	finance;mining;electronics	C;R;I	yin2
+root.cuprum	铜	Cuprum	SINGLE_CHAR	electronics;manufacturing;energy	I;R	tong2
+root.jadis	玉	Jadis	SINGLE_CHAR	luxury;trade;consumer	C	yu4
+root.carbo	煤	Carbo	SINGLE_CHAR	fuel;mining;heavy_industry	R;I	mei2
+root.petrol	油	Petrol	SINGLE_CHAR	fuel;refining;energy	R;I	you2
+root.aether	气	Aether	SINGLE_CHAR	gas_giant;fuel;energy	R;M	qi4
+root.serica	丝	Serica	SINGLE_CHAR	light_industry;luxury;trade	C;I	si1
+root.silvan	木	Silvan	SINGLE_CHAR	agriculture;light_industry;frontier	R;C	mu4
+root.charta	纸	Charta	SINGLE_CHAR	light_industry;academic;finance	C;I;M	zhi3
+root.ossis	骨	Ossis	SINGLE_CHAR	medicine;biotech;research	M	gu3
+root.plumis	羽	Plumis	SINGLE_CHAR	shipbuilding;luxury;orbital	I;F	yu3
+root.alaris	翼	Alaris	SINGLE_CHAR	shipbuilding;frontier;orbital	I;F	yi4

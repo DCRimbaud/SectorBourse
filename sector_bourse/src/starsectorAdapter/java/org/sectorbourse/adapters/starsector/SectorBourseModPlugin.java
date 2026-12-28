@@ -19,6 +19,7 @@ import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.loading.AbilitySpecAPI;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -43,15 +44,18 @@ import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCommodityCont
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCommodityQuoteObservationAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyProductIndexAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorProductCatalogObservationAdapterV1;
+import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventListenerLifecycleV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCompanyLifecycleObserver;
+import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
+import org.sectorbourse.adapters.starsector.settings.StarsectorCompanyCatalogNamingV1;
 import org.sectorbourse.adapters.starsector.telemetry.MarketDatasetRecorderV1;
 import org.sectorbourse.adapters.starsector.telemetry.StarsectorSaveMarketDatasetDirectoryV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
@@ -59,6 +63,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletPort;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
@@ -1886,6 +1892,64 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
+  /** 读档后以已提交目录为基础只追加缺失条目；生成失败或追加被拒绝时不改写已有名称与身份。 追加成功后安装 Rust 返回的完整目录，保证 UI、生命周期观察和下次保存使用同一份目录。 */
+  private static void synchronizeCompanyCatalogOnRestore(
+      LiveRuntimeDomainAdapterV1 restoredClient) {
+    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load();
+    CompanyCatalogV1 committedCatalog;
+    try {
+      committedCatalog = restoredClient.readCommittedCompanyCatalog();
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "[SXB][CATALOG] Committed catalog could not be read during load; keeping static catalog.",
+          failure);
+      CompanyCatalogSettings.installRuntimeCatalog(staticCatalog);
+      return;
+    }
+    CompanyCatalogV1 merged;
+    try {
+      GameEconomySnapshot economy = new StarsectorEconomyObserver().observe(Global.getSector());
+      merged =
+          StarsectorCompanyCatalogNamingV1.generate(
+              Global.getSector(), economy, committedCatalog, staticCatalog);
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "[SXB][CATALOG] Runtime catalog generation failed during load; keeping committed catalog.",
+          failure);
+      CompanyCatalogSettings.installRuntimeCatalog(committedCatalog);
+      return;
+    }
+    Set<String> committedIds = new HashSet<String>();
+    for (CompanyCatalogEntryV1 entry : committedCatalog.entries()) {
+      committedIds.add(entry.companyId());
+    }
+    List<CompanyCatalogEntryV1> additions = new ArrayList<CompanyCatalogEntryV1>();
+    for (CompanyCatalogEntryV1 entry : merged.entries()) {
+      if (!committedIds.contains(entry.companyId())) {
+        additions.add(entry);
+      }
+    }
+    CompanyCatalogV1 installed = committedCatalog;
+    if (!additions.isEmpty()) {
+      try {
+        installed = restoredClient.appendCommittedCompanyCatalog(additions);
+      } catch (LiveRuntimeClientException failure) {
+        LOG.warn(
+            "[SXB][CATALOG] Runtime catalog append rejected during load; keeping committed catalog.",
+            failure);
+        installed = committedCatalog;
+      }
+    }
+    CompanyCatalogSettings.installRuntimeCatalog(installed);
+    LOG.info(
+        "[SXB][CATALOG] Runtime catalog synchronized on load: committed="
+            + committedCatalog.entries().size()
+            + " additions="
+            + (installed == committedCatalog ? 0 : additions.size())
+            + " installed="
+            + installed.entries().size());
+  }
+
   /**
    * 关闭旧会话后从已加载根恢复运行时。
    *
@@ -1993,9 +2057,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 + bootstrapped.observation().get().generation());
         return;
       }
-      LiveRuntimeDomainAdapterV1.ObservationV1 observation = restored.observation().get();
-      GenerationId restoredGeneration = observation.generation();
       LiveRuntimeDomainAdapterV1 restoredClient = restored.client().get();
+      synchronizeCompanyCatalogOnRestore(restoredClient);
+      LiveRuntimeDomainAdapterV1.ObservationV1 observation = restoredClient.observation();
+      GenerationId restoredGeneration = observation.generation();
       byte[] frozenConfigurationSnapshot =
           restoredClient.readCampaignStartConfigurationSnapshot(
               StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,

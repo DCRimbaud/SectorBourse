@@ -1118,6 +1118,9 @@ pub(crate) fn dispatch_typed_arms(
         (161, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp161ReadCompanyNewsArchiveRequestV1(request)) => {
             super::super::host_snapshot::invoke_op_161_live(handle_id, &request)
         }
+        (162, OperationRequestLowT::NONE, OperationRequestHighT::SxbOp162SyncCompanyCatalogRequestV1(request)) => {
+            super::super::company_catalog_sync::invoke_op_162_live(handle_id, &request)
+        }
         (_, _, _) => Err(super::LiveDispatchFailure::request("operation is not enabled on the production typed dispatcher")),
     }
 }

@@ -49,6 +49,7 @@ mod company_financial_projection;
 mod company_lifecycle_terminal_status;
 mod company_news_archive;
 mod company_news_projection;
+mod company_runtime_naming;
 mod company_signal_balance;
 mod company_valuation_gap;
 mod conflict_adaptation;
@@ -221,6 +222,13 @@ pub use company_news_projection::{
     CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1, CompanyNewsRowKindV1,
     CompanyNewsSignalInputV1,
 };
+pub use company_runtime_naming::{
+    generate_company_runtime_catalog_v1, CompanyRuntimeNamingErrorV1,
+    CompanyRuntimeNamingRequestV1, CompanyRuntimeNamingResultV1, FactionCompanyPolicyEntryV1,
+    FactionCompanyPolicyV1, FactionIndustryEvidenceV1, FactionNamingDiagnosticV1,
+    FactionNamingObservationV1, COMPANY_RUNTIME_GENERATED_CATALOG_SOURCE_V1,
+    COMPANY_RUNTIME_GENERATED_RUNTIME_STATE_V1, COMPANY_RUNTIME_NAMING_POLICY_VERSION_V1,
+};
 pub use company_signal_balance::{
     company_signal_balance, CompanySignalBalanceErrorV1, CompanySignalBalanceV1,
     CompanySignalInputV1,
@@ -270,11 +278,11 @@ pub use economy_company_observation_factory::{
 };
 pub use economy_company_projection::{
     canonicalize_economy_company_projection_policy, create_catalog_equity_instrument_link,
-    create_equity_instrument_link, project_economy_company_batch,
-    select_unique_catalog_company_indices, EconomyCompanyCatalogSelectionFactV1,
-    EconomyCompanyExclusionReasonV1, EconomyCompanyExclusionV1,
-    EconomyCompanyProjectionAggregationKeyFactV1, EconomyCompanyProjectionBatchV1,
-    EconomyCompanyProjectionClassificationBatchFactV1,
+    create_equity_instrument_link, default_economy_company_projection_policy_fact_v1,
+    project_economy_company_batch, select_unique_catalog_company_indices,
+    EconomyCompanyCatalogSelectionFactV1, EconomyCompanyExclusionReasonV1,
+    EconomyCompanyExclusionV1, EconomyCompanyProjectionAggregationKeyFactV1,
+    EconomyCompanyProjectionBatchV1, EconomyCompanyProjectionClassificationBatchFactV1,
     EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
     EconomyCompanyProjectionObservationFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
     EconomyCompanyProjectionPolicyFactV1, EconomyCompanyProjectionPolicyV1,
