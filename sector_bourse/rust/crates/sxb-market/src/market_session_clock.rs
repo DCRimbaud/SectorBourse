@@ -1557,14 +1557,7 @@ impl MarketSessionClockV1 {
                 .checked_add(1)
                 .ok_or_else(|| overflow("path snapshot version"))?;
             require_signed_version(next_snapshot_version, "path snapshot version")?;
-            let target_cursor = before_day
-                .tick_cursor()
-                .max(u64::try_from(next_tick).map_err(|_| {
-                    failure(
-                        MarketClockErrorCodeV1::ArithmeticOverflow,
-                        "path tick exceeds addressable range",
-                    )
-                })?);
+            let target_cursor = before_day.tick_cursor().max(u64::from(next_tick));
             let next_day = before_day
                 .with_progress(
                     before_day.daily_player_consumed(),

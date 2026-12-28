@@ -828,6 +828,7 @@ impl<'a> LiveMarketViewV1<'a> {
     }
 
     /// 在路径参与率、可用流动性与滑点预算内计算自动切片数量。
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn auto_batch_quantity(
         &self,
         instrument_id: &str,
@@ -1081,6 +1082,7 @@ impl LiveMarketStateV1 {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new_with_price_history_path_and_intraday(
         clock: MarketSessionClockV1,
         impact_policy: FillImpactTransitionPolicyV1,

@@ -680,7 +680,12 @@ impl LiveMarketPricePathStateV1 {
             .min(float_tick_units)
             .min(float_day_units)
             .min(participation_cap);
-        let cap_lots = cap / lot_size_units;
+        let cap_lots = cap.checked_div(lot_size_units).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "price path slice lot size is invalid",
+            )
+        })?;
         if cap_lots <= 0 {
             return Ok(0);
         }
@@ -722,7 +727,21 @@ impl LiveMarketPricePathStateV1 {
         let mut high = cap_lots.saturating_sub(1);
         let mut best = 0_i64;
         while low <= high {
-            let middle = low + (high - low) / 2;
+            let half = high
+                .checked_sub(low)
+                .and_then(|span| span.checked_div(2))
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::Overflow,
+                        "price path slice search midpoint overflow",
+                    )
+                })?;
+            let middle = low.checked_add(half).ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::Overflow,
+                    "price path slice search midpoint overflow",
+                )
+            })?;
             if within_budget(middle)? {
                 best = middle;
                 low = middle.checked_add(1).ok_or_else(|| {
@@ -847,7 +866,14 @@ fn target_step_for_external_tick(
                 "price path tick mapping overflow",
             )
         })?;
-    let mapped = numerator / u128::from(ticks_per_day);
+    let mapped = numerator
+        .checked_div(u128::from(ticks_per_day))
+        .ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::Overflow,
+                "price path tick mapping division overflow",
+            )
+        })?;
     let capped = mapped.min(u128::from(price_steps_per_day.saturating_sub(1)));
     u32::try_from(capped).map_err(|_| {
         failure(
@@ -922,7 +948,21 @@ fn derive_path_spread(clean: Price, bid: Price, ask: Price) -> Result<RateBps, L
     let mut low = 1_i64;
     let mut high = MAX_PATH_RATE_BPS_MINOR_UNITS;
     while low <= high {
-        let middle = low + (high - low) / 2;
+        let half = high
+            .checked_sub(low)
+            .and_then(|span| span.checked_div(2))
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::Overflow,
+                    "path spread search midpoint overflow",
+                )
+            })?;
+        let middle = low.checked_add(half).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::Overflow,
+                "path spread search midpoint overflow",
+            )
+        })?;
         let quote = quote_for_rate(clean, middle)?;
         if quote == (bid, ask) {
             return RateBps::from_minor_units(middle).map_err(|error| {

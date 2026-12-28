@@ -180,11 +180,17 @@ fn encode_delta_bytes(prices_raw: &[i64]) -> Result<Vec<u8>, ApplicationError> {
     let mut previous = first;
     for &current in prices_raw.iter().skip(1) {
         validate_price(current)?;
-        let signed_delta = i128::from(current) - i128::from(previous);
+        let signed_delta = i128::from(current)
+            .checked_sub(i128::from(previous))
+            .ok_or_else(|| codec_error("intraday delta overflow"))?;
         let mut value = if signed_delta >= 0 {
             (signed_delta as u128) << 1
         } else {
-            (signed_delta.unsigned_abs() << 1) - 1
+            signed_delta
+                .unsigned_abs()
+                .checked_mul(2)
+                .and_then(|magnitude| magnitude.checked_sub(1))
+                .ok_or_else(|| codec_error("intraday delta magnitude overflow"))?
         };
         loop {
             let mut byte = (value & 0x7f) as u8;
@@ -251,12 +257,16 @@ fn decode_delta_bytes(first_price_raw: i64, encoded: &[u8]) -> Result<Vec<i64>, 
         let signed_delta = if value & 1 == 0 {
             i128::try_from(magnitude).map_err(|_| codec_error("intraday delta overflow"))?
         } else {
-            -i128::try_from(
-                magnitude
-                    .checked_add(1)
-                    .ok_or_else(|| codec_error("intraday delta magnitude overflow"))?,
-            )
-            .map_err(|_| codec_error("intraday delta overflow"))?
+            0_i128
+                .checked_sub(
+                    i128::try_from(
+                        magnitude
+                            .checked_add(1)
+                            .ok_or_else(|| codec_error("intraday delta magnitude overflow"))?,
+                    )
+                    .map_err(|_| codec_error("intraday delta overflow"))?,
+                )
+                .ok_or_else(|| codec_error("intraday delta overflow"))?
         };
         let next = i128::from(current)
             .checked_add(signed_delta)
@@ -479,13 +489,21 @@ impl LiveMarketIntradayHistoryV1 {
                 if step < last.start_step {
                     return Err(codec_error("intraday step precedes day start step"));
                 }
-                let offset = usize::try_from(step - last.start_step)
+                let step_offset = step
+                    .checked_sub(last.start_step)
+                    .ok_or_else(|| codec_error("intraday step offset underflow"))?;
+                let offset = usize::try_from(step_offset)
                     .map_err(|_| codec_error("intraday step offset exceeds usize"))?;
                 if offset > last.prices_raw.len() {
                     return Err(codec_error("intraday step skipped a path position"));
                 }
                 let previous_hash = if history.days.len() > 1 {
-                    history.days[history.days.len() - 2].chain_hash.clone()
+                    let previous_index = history
+                        .days
+                        .len()
+                        .checked_sub(2)
+                        .ok_or_else(|| codec_error("intraday previous day is missing"))?;
+                    history.days[previous_index].chain_hash.clone()
                 } else {
                     empty_chain_hash().to_owned()
                 };

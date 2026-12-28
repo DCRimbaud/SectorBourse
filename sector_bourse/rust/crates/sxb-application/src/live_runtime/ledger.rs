@@ -366,12 +366,8 @@ impl LiveCashStockRuntimeV1 {
                 return Ok(true);
             }
         }
-        if !self.account_has_open_positions(account_id)
-            && self.margin_loan_balance(account_id)?.minor_units() > 0
-        {
-            return Ok(true);
-        }
-        Ok(false)
+        Ok(!self.account_has_open_positions(account_id)
+            && self.margin_loan_balance(account_id)?.minor_units() > 0)
     }
     pub(super) fn account_has_open_positions(&self, account_id: &str) -> bool {
         !self.accounts.positions().lots(account_id).is_empty()
@@ -883,15 +879,12 @@ impl LiveCashStockRuntimeV1 {
         if cash_paid.minor_units() <= 0 {
             return Ok(());
         }
-        let mut postings = Vec::with_capacity(2);
-        postings.push(
+        let postings = vec![
             LedgerPosting::debit_posting(AccountCode::InterestPayable, cash_paid)
                 .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
-        );
-        postings.push(
             LedgerPosting::credit_posting(AccountCode::CashFree, cash_paid)
                 .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?,
-        );
+        ];
         let day = game_day.to_string();
         let transaction = LedgerTransaction::new(
             transaction_id,
