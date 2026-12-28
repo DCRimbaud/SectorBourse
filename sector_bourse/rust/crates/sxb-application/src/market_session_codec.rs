@@ -1,8 +1,9 @@
 //! 市场会话、冲击策略与推进回执的严格持久化编解码。
 
 use crate::{
-    ApplicationError, ApplicationErrorCode, LiveMarketAdvanceReceiptV1, LiveMarketPriceHistoryV1,
-    LiveMarketPricePathStateV1, LiveMarketStateV1,
+    ApplicationError, ApplicationErrorCode, LiveMarketAdvanceReceiptV1,
+    LiveMarketIntradayHistoryV1, LiveMarketPriceHistoryV1, LiveMarketPricePathStateV1,
+    LiveMarketStateV1,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -25,7 +26,8 @@ const POLICY_CODEC_VERSION: u32 = 1;
 const MARKET_STATE_CODEC_VERSION: u32 = 3;
 const LEGACY_MARKET_STATE_CODEC_VERSION_V1: u32 = 1;
 const LEGACY_MARKET_STATE_CODEC_VERSION_V2: u32 = 2;
-const MARKET_STATE_BINARY_CODEC_VERSION: u32 = 4;
+const MARKET_STATE_BINARY_CODEC_VERSION: u32 = 5;
+const LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V4: u32 = 4;
 const LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V3: u32 = 3;
 
 #[derive(Serialize, Deserialize)]
@@ -168,6 +170,8 @@ struct MarketStateDocument {
     price_history_json: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     price_path_json: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    intraday_history_json: Option<String>,
     state_hash: String,
 }
 
@@ -201,6 +205,21 @@ struct LaneBinaryDocument {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MarketStateBinaryDocument {
+    codec_version: u32,
+    clock_binary: Vec<u8>,
+    impact_policy_binary: Vec<u8>,
+    ledger_tick: u64,
+    receipts: Vec<LiveMarketAdvanceReceiptV1>,
+    official_close_history_binary: Vec<u8>,
+    price_history_binary: Vec<u8>,
+    intraday_history_binary: Vec<u8>,
+    price_path_json: Option<String>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyMarketStateBinaryDocumentV4 {
     codec_version: u32,
     clock_binary: Vec<u8>,
     impact_policy_binary: Vec<u8>,
@@ -865,6 +884,16 @@ pub fn encode_live_market_state(state: &LiveMarketStateV1) -> Result<String, App
             .price_path()
             .map(LiveMarketPricePathStateV1::encode_canonical)
             .transpose()?,
+        intraday_history_json: if state.intraday_history().is_empty() {
+            None
+        } else {
+            Some(
+                state
+                    .intraday_history()
+                    .encode_canonical()
+                    .map_err(|error| failure(error.to_string()))?,
+            )
+        },
         state_hash: state.state_hash().to_owned(),
     };
     serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
@@ -926,6 +955,7 @@ fn encode_live_market_state_v2_canonical(
                 .map_err(|error| failure(error.to_string()))?,
         ),
         price_path_json: None,
+        intraday_history_json: None,
         state_hash: legacy_state_hash.to_owned(),
     };
     serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
@@ -956,6 +986,16 @@ fn encode_live_market_state_v3_legacy_official_canonical(
             .price_path()
             .map(LiveMarketPricePathStateV1::encode_canonical)
             .transpose()?,
+        intraday_history_json: if state.intraday_history().is_empty() {
+            None
+        } else {
+            Some(
+                state
+                    .intraday_history()
+                    .encode_canonical()
+                    .map_err(|error| failure(error.to_string()))?,
+            )
+        },
         state_hash: legacy_state_hash.to_owned(),
     };
     serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
@@ -972,14 +1012,16 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
         return Err(failure("live market state codec version mismatch"));
     }
     if document.codec_version == LEGACY_MARKET_STATE_CODEC_VERSION_V1
-        && (document.price_history_json.is_some() || document.price_path_json.is_some())
+        && (document.price_history_json.is_some()
+            || document.price_path_json.is_some()
+            || document.intraday_history_json.is_some())
     {
         return Err(failure(
             "legacy live market state must not carry price history or price path",
         ));
     }
     if document.codec_version == LEGACY_MARKET_STATE_CODEC_VERSION_V2
-        && document.price_path_json.is_some()
+        && (document.price_path_json.is_some() || document.intraday_history_json.is_some())
     {
         return Err(failure(
             "legacy v2 live market state must not carry pricePathJson",
@@ -1077,13 +1119,18 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
         .price_path_json
         .map(|source| LiveMarketPricePathStateV1::decode_canonical(&source))
         .transpose()?;
-    let state = LiveMarketStateV1::new_with_price_history_and_path(
+    let intraday_history = match document.intraday_history_json {
+        Some(source) => LiveMarketIntradayHistoryV1::decode_canonical(&source)?,
+        None => LiveMarketIntradayHistoryV1::empty()?,
+    };
+    let state = LiveMarketStateV1::new_with_price_history_path_and_intraday(
         clock,
         impact_policy,
         document.ledger_tick,
         receipts,
         history,
         price_history,
+        intraday_history,
         price_path,
     )
     .map_err(|error| failure(error.to_string()))?;
@@ -1140,6 +1187,10 @@ pub fn encode_live_market_state_binary(
             .price_history()
             .encode_binary()
             .map_err(|error| failure(error.to_string()))?,
+        intraday_history_binary: state
+            .intraday_history()
+            .encode_binary()
+            .map_err(|error| failure(error.to_string()))?,
         price_path_json: state
             .price_path()
             .map(LiveMarketPricePathStateV1::encode_canonical)
@@ -1175,6 +1226,13 @@ pub fn decode_live_market_state_binary_with_state_hash_candidates(
     ) {
         Ok(document) => decode_live_market_state_binary_modern(document, source),
         Err(modern_error) => {
+            if let Ok(legacy_v4) = decode_binary_snapshot::<LegacyMarketStateBinaryDocumentV4>(
+                BinarySnapshotKind::LiveMarketState,
+                source,
+                BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+            ) {
+                return decode_live_market_state_binary_legacy_v4(legacy_v4, source);
+            }
             let legacy: LegacyMarketStateBinaryDocumentV3 = decode_binary_snapshot(
                 BinarySnapshotKind::LiveMarketState,
                 source,
@@ -1191,6 +1249,108 @@ fn decode_live_market_state_binary_modern(
     source: &[u8],
 ) -> Result<(LiveMarketStateV1, Vec<String>), ApplicationError> {
     if document.codec_version != MARKET_STATE_BINARY_CODEC_VERSION {
+        return Err(failure("live market binary state codec version mismatch"));
+    }
+    let clock = decode_market_session_clock_binary(&document.clock_binary)?;
+    let impact_policy = decode_market_impact_policy_binary(&document.impact_policy_binary)?;
+    let (history, legacy_official_close_hash) =
+        crate::OfficialCloseHistoryV1::decode_binary_with_legacy_state_hash(
+            &document.official_close_history_binary,
+        )
+        .map_err(|error| failure(error.to_string()))?;
+    let price_history = LiveMarketPriceHistoryV1::decode_binary(&document.price_history_binary)?;
+    let intraday_history =
+        LiveMarketIntradayHistoryV1::decode_binary(&document.intraday_history_binary)?;
+    let mut receipts = BTreeMap::new();
+    for receipt in document.receipts {
+        if receipts
+            .insert(receipt.request_id().to_owned(), receipt)
+            .is_some()
+        {
+            return Err(failure(
+                "live market binary state contains duplicate requestId receipts",
+            ));
+        }
+    }
+    let price_path = document
+        .price_path_json
+        .map(|value| LiveMarketPricePathStateV1::decode_canonical(&value))
+        .transpose()?;
+    let state = LiveMarketStateV1::new_with_price_history_path_and_intraday(
+        clock,
+        impact_policy,
+        document.ledger_tick,
+        receipts,
+        history,
+        price_history,
+        intraday_history,
+        price_path,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    if let Some(official_hash) = legacy_official_close_hash.as_deref() {
+        let legacy_hash = if state.price_path().is_some() {
+            state
+                .compute_legacy_v3_hash_with_official_close(official_hash)
+                .map_err(|error| failure(error.to_string()))?
+        } else {
+            state
+                .compute_legacy_v2_hash_with_official_close(official_hash)
+                .map_err(|error| failure(error.to_string()))?
+        };
+        if legacy_hash != document.state_hash {
+            return Err(failure(
+                "legacy official close live market binary state hash does not re-derive",
+            ));
+        }
+        let legacy_state_hash = document.state_hash.clone();
+        let legacy_document = MarketStateBinaryDocument {
+            codec_version: MARKET_STATE_BINARY_CODEC_VERSION,
+            clock_binary: encode_market_session_clock_binary(state.clock())?,
+            impact_policy_binary: encode_market_impact_policy_binary(state.impact_policy())?,
+            ledger_tick: state.ledger_tick(),
+            receipts: state.receipts().values().cloned().collect(),
+            official_close_history_binary: state
+                .official_close_history()
+                .encode_binary_legacy_v1(official_hash)
+                .map_err(|error| failure(error.to_string()))?,
+            price_history_binary: state.price_history().encode_binary()?,
+            intraday_history_binary: state.intraday_history().encode_binary()?,
+            price_path_json: state
+                .price_path()
+                .map(LiveMarketPricePathStateV1::encode_canonical)
+                .transpose()?,
+            state_hash: legacy_state_hash.clone(),
+        };
+        let encoded = encode_binary_snapshot(
+            BinarySnapshotKind::LiveMarketState,
+            &legacy_document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| failure(error.to_string()))?;
+        if encoded != source {
+            return Err(failure(
+                "legacy official close live market binary state is not canonical",
+            ));
+        }
+        let current_state_hash = state.state_hash().to_owned();
+        Ok((state, vec![current_state_hash, legacy_state_hash]))
+    } else {
+        if state.state_hash() != document.state_hash {
+            return Err(failure("live market binary state hash does not re-derive"));
+        }
+        if encode_live_market_state_binary(&state)? != source {
+            return Err(failure("live market binary state is not canonical"));
+        }
+        let current_state_hash = state.state_hash().to_owned();
+        Ok((state, vec![current_state_hash]))
+    }
+}
+
+fn decode_live_market_state_binary_legacy_v4(
+    document: LegacyMarketStateBinaryDocumentV4,
+    source: &[u8],
+) -> Result<(LiveMarketStateV1, Vec<String>), ApplicationError> {
+    if document.codec_version != LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V4 {
         return Err(failure("live market binary state codec version mismatch"));
     }
     let clock = decode_market_session_clock_binary(&document.clock_binary)?;
@@ -1241,9 +1401,8 @@ fn decode_live_market_state_binary_modern(
                 "legacy official close live market binary state hash does not re-derive",
             ));
         }
-        let legacy_state_hash = document.state_hash.clone();
-        let legacy_document = MarketStateBinaryDocument {
-            codec_version: MARKET_STATE_BINARY_CODEC_VERSION,
+        let legacy_document = LegacyMarketStateBinaryDocumentV4 {
+            codec_version: LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V4,
             clock_binary: encode_market_session_clock_binary(state.clock())?,
             impact_policy_binary: encode_market_impact_policy_binary(state.impact_policy())?,
             ledger_tick: state.ledger_tick(),
@@ -1257,7 +1416,7 @@ fn decode_live_market_state_binary_modern(
                 .price_path()
                 .map(LiveMarketPricePathStateV1::encode_canonical)
                 .transpose()?,
-            state_hash: legacy_state_hash.clone(),
+            state_hash: document.state_hash.clone(),
         };
         let encoded = encode_binary_snapshot(
             BinarySnapshotKind::LiveMarketState,
@@ -1267,20 +1426,45 @@ fn decode_live_market_state_binary_modern(
         .map_err(|error| failure(error.to_string()))?;
         if encoded != source {
             return Err(failure(
-                "legacy official close live market binary state is not canonical",
+                "legacy v4 live market binary state is not canonical",
             ));
         }
-        let current_state_hash = state.state_hash().to_owned();
-        Ok((state, vec![current_state_hash, legacy_state_hash]))
+        let current = state.state_hash().to_owned();
+        Ok((state, vec![current, document.state_hash]))
     } else {
         if state.state_hash() != document.state_hash {
-            return Err(failure("live market binary state hash does not re-derive"));
+            return Err(failure("legacy v4 live market binary state hash mismatch"));
         }
-        if encode_live_market_state_binary(&state)? != source {
-            return Err(failure("live market binary state is not canonical"));
+        let legacy_document = LegacyMarketStateBinaryDocumentV4 {
+            codec_version: LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V4,
+            clock_binary: encode_market_session_clock_binary(state.clock())?,
+            impact_policy_binary: encode_market_impact_policy_binary(state.impact_policy())?,
+            ledger_tick: state.ledger_tick(),
+            receipts: state.receipts().values().cloned().collect(),
+            official_close_history_binary: state
+                .official_close_history()
+                .encode_binary()
+                .map_err(|error| failure(error.to_string()))?,
+            price_history_binary: state.price_history().encode_binary()?,
+            price_path_json: state
+                .price_path()
+                .map(LiveMarketPricePathStateV1::encode_canonical)
+                .transpose()?,
+            state_hash: document.state_hash.clone(),
+        };
+        let encoded = encode_binary_snapshot(
+            BinarySnapshotKind::LiveMarketState,
+            &legacy_document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| failure(error.to_string()))?;
+        if encoded != source {
+            return Err(failure(
+                "legacy v4 live market binary state is not canonical",
+            ));
         }
-        let current_state_hash = state.state_hash().to_owned();
-        Ok((state, vec![current_state_hash]))
+        let current = state.state_hash().to_owned();
+        Ok((state, vec![current]))
     }
 }
 
@@ -1430,8 +1614,8 @@ mod tests {
                 .compute_legacy_v2_hash_with_official_close(&official_hash)
                 .map_err(|error| failure(error.to_string()))?
         };
-        let document = MarketStateBinaryDocument {
-            codec_version: MARKET_STATE_BINARY_CODEC_VERSION,
+        let document = LegacyMarketStateBinaryDocumentV4 {
+            codec_version: LEGACY_MARKET_STATE_BINARY_CODEC_VERSION_V4,
             clock_binary: encode_market_session_clock_binary(state.clock())?,
             impact_policy_binary: encode_market_impact_policy_binary(state.impact_policy())?,
             ledger_tick: state.ledger_tick(),
@@ -1530,7 +1714,20 @@ mod tests {
     fn legacy_official_close_market_returns_old_hash_candidate_for_committed_restore(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let base = bootstrap(2)?;
-        let state = &base.market_state;
+        let state = &LiveMarketStateV1::new_with_price_history_and_path(
+            base.market_state.clock().clone(),
+            base.market_state.impact_policy().clone(),
+            base.market_state.ledger_tick(),
+            base.market_state
+                .receipts()
+                .values()
+                .cloned()
+                .map(|receipt| (receipt.request_id().to_owned(), receipt))
+                .collect(),
+            base.market_state.official_close_history().clone(),
+            base.market_state.price_history().clone(),
+            base.market_state.price_path().cloned(),
+        )?;
         let (binary, legacy_state_hash) = encode_legacy_binary_v4_with_official_v1(state)?;
         let (decoded, candidates) =
             decode_live_market_state_binary_with_state_hash_candidates(&binary)?;

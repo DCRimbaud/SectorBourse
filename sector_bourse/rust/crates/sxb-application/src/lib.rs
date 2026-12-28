@@ -80,6 +80,7 @@ mod industry_disruption_valuation;
 mod ledger_tick;
 mod live_committed_transaction;
 mod live_market_advance;
+mod live_market_intraday_history;
 mod live_market_price_history;
 mod live_market_price_path;
 #[cfg(test)]
@@ -372,6 +373,7 @@ pub use live_market_advance::{
     LiveMarketAdvancePlanV1, LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1,
     LiveMarketAdvanceTickV1, LiveMarketSideDomainStateV1,
 };
+pub use live_market_intraday_history::{LiveMarketIntradayHistoryV1, LiveMarketIntradaySampleV1};
 pub use live_market_price_history::{
     LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, MAX_PRICE_HISTORY_READ_SAMPLES,
 };

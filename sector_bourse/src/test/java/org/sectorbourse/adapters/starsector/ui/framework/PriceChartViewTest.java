@@ -529,6 +529,31 @@ class PriceChartViewTest {
     root.paint(pannedContext);
     assertEquals(0, canvas.tradePnlTagBounds().size());
     assertFalse(pannedContext.texts().stream().anyMatch(value -> value.startsWith("3 trades:")));
+    assertTrue(pannedContext.texts().stream().anyMatch(value -> value.startsWith("LANE:")));
+    assertTrue(pannedContext.texts().stream().anyMatch(value -> value.startsWith("0 trades:")));
+    assertTrue(
+        pannedContext.texts().stream().anyMatch(value -> value.startsWith("NO CLOSED TRIPS:")));
+  }
+
+  @Test
+  void emptyRoundTripLaneStaysVisibleWithExplicitZeroState() {
+    PriceChartContentV1 content =
+        sampleContent(false, new TestListener(), PriceChartViewportV1.DEFAULT_VISIBLE_POINTS, 0);
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 680f), context);
+    root.paint(context);
+    PriceChartCanvasV1 canvas = view.canvas();
+
+    assertTrue(canvas.tradePnlTagBounds().isEmpty());
+    assertTrue(context.texts().stream().anyMatch(value -> value.startsWith("LANE:")));
+    assertTrue(context.texts().stream().anyMatch(value -> value.startsWith("0 trades:")));
+    assertTrue(context.texts().stream().anyMatch(value -> value.startsWith("NO CLOSED TRIPS:")));
+    assertTrue(
+        canvas.volumePaneBounds().y() - canvas.plotBounds().bottom() >= 28f,
+        "empty round-trip lane must keep a stable shelf instead of collapsing layout");
   }
 
   @Test
@@ -911,8 +936,8 @@ class PriceChartViewTest {
 
   private static PriceChartContentV1 sampleContent(
       boolean lineMode, TestListener listener, int preferredVisiblePoints, int tradeCount) {
-    if (tradeCount <= 0 || tradeCount > 20) {
-      throw new IllegalArgumentException("tradeCount must be between 1 and 20");
+    if (tradeCount < 0 || tradeCount > 20) {
+      throw new IllegalArgumentException("tradeCount must be between 0 and 20");
     }
     List<PriceChartProjectedSeriesV1.SampleV1> samples =
         new ArrayList<PriceChartProjectedSeriesV1.SampleV1>();
@@ -1202,6 +1227,11 @@ class PriceChartViewTest {
     @Override
     public String tradeLaneCountLabel(int count) {
       return count + " trades";
+    }
+
+    @Override
+    public String tradeLaneEmptyLabel() {
+      return "NO CLOSED TRIPS";
     }
 
     @Override

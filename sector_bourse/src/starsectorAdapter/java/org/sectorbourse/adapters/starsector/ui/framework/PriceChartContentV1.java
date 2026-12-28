@@ -386,6 +386,11 @@ public final class PriceChartContentV1 {
       return Integer.toString(count);
     }
 
+    /** 回合泳道当前窗口没有已平仓往返时的空态提示。 */
+    default String tradeLaneEmptyLabel() {
+      return "No closed round trips in this window";
+    }
+
     /** 成交量数值的玩家可读文本；不显示内部字段名。 */
     default String volumeValueLabel(long volumeUnits) {
       return volumeUnits > 0L ? Long.toString(volumeUnits) : "-";

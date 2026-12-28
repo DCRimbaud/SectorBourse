@@ -1,6 +1,6 @@
 /*
  * 测试职责：验证图表视口在空数据、缩放、平移、追加数据和缩短数据时的确定性边界。
- * 失败不变量：范围不得越界；回看历史不得被新 tick 强制拉回最新；最小缩放不得低于 8 点。
+ * 失败不变量：范围不得越界；回看历史不得被新 tick 强制拉回最新；最小缩放不得低于 20 点。
  */
 package org.sectorbourse.ui;
 
@@ -153,5 +153,19 @@ class PriceChartViewportV1Test {
     assertThrows(
         IllegalArgumentException.class,
         () -> PriceChartViewportV1.initial(10).zoomAt(Float.NaN, true));
+  }
+
+  @Test
+  void periodResetKeepsIntradayAtMinimumWindow() {
+    assertEquals(
+        PriceChartViewportV1.MIN_VISIBLE_POINTS,
+        PriceChartPeriodV1.TICK.defaultVisiblePointCount());
+    assertEquals(
+        PriceChartViewportV1.DEFAULT_VISIBLE_POINTS,
+        PriceChartPeriodV1.DAY.defaultVisiblePointCount());
+    assertEquals(
+        PriceChartViewportV1.MIN_VISIBLE_POINTS,
+        PriceChartViewportV1.create(60, PriceChartPeriodV1.TICK.defaultVisiblePointCount())
+            .visiblePointCount());
   }
 }

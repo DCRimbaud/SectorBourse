@@ -28,6 +28,7 @@ public class SxbOp124ReadHostRuntimePriceHistoryRequestV1T {
   private long beforeDayId;
   private boolean hasBeforeTick;
   private long beforeTick;
+  private boolean includeIntraday;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -65,6 +66,10 @@ public class SxbOp124ReadHostRuntimePriceHistoryRequestV1T {
 
   public void setBeforeTick(long beforeTick) { this.beforeTick = beforeTick; }
 
+  public boolean getIncludeIntraday() { return includeIntraday; }
+
+  public void setIncludeIntraday(boolean includeIntraday) { this.includeIntraday = includeIntraday; }
+
 
   public SxbOp124ReadHostRuntimePriceHistoryRequestV1T() {
     this.schemaVersion = 0L;
@@ -76,5 +81,6 @@ public class SxbOp124ReadHostRuntimePriceHistoryRequestV1T {
     this.beforeDayId = 0L;
     this.hasBeforeTick = false;
     this.beforeTick = 0L;
+    this.includeIntraday = false;
   }
 }

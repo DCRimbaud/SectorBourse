@@ -86,6 +86,27 @@ public interface TradingRuntimeSessionV1
    */
   List<CommittedPriceSampleV1> readPriceHistory(String instrumentId, int maximumSamples);
 
+  /**
+   * 分页读取指定标的的全部日内细步轨迹样本。
+   *
+   * @param instrumentId 稳定标的身份
+   * @param maximumSamples 本页最大样本数
+   * @param beforeDayId 可选排他游标游戏日
+   * @param beforeTick 可选排他游标路径步
+   * @return 按时间和路径步升序的不可变样本列表
+   */
+  default List<CommittedPriceSampleV1> readIntradayHistoryPage(
+      String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    Objects.requireNonNull(instrumentId, "instrumentId");
+    return Collections.emptyList();
+  }
+
+  /** 读取最新一页日内细步轨迹样本。 */
+  default List<CommittedPriceSampleV1> readIntradayHistory(
+      String instrumentId, int maximumSamples) {
+    return readIntradayHistoryPage(instrumentId, maximumSamples, null, null);
+  }
+
   /** 返回运行时会话内全局单调的账本 tick；非 live authority 默认不可用。 */
   default OptionalLong ledgerTick() {
     return OptionalLong.empty();

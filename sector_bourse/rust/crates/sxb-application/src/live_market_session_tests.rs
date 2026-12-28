@@ -1062,6 +1062,60 @@ fn restore_runtime_and_market(
     Ok((restored_runtime, restored_market))
 }
 
+#[test]
+fn intraday_history_records_every_path_step_and_persists_across_days(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(1)?;
+    let day = result.market_state.clock().day_id();
+    let (_, advanced) = advance_one_open_day(
+        result.runtime,
+        result.market_state,
+        "intraday-history-next-day",
+    )?;
+    let samples = advanced
+        .intraday_history()
+        .read_samples_before("equity:aaa", None, 100)?;
+    let closed_day = samples
+        .iter()
+        .copied()
+        .filter(|sample| sample.day_id() == day)
+        .collect::<Vec<_>>();
+    assert_eq!(closed_day.len(), 13);
+    assert_eq!(
+        closed_day
+            .iter()
+            .map(|sample| sample.tick())
+            .collect::<Vec<_>>(),
+        (0..=12).collect::<Vec<_>>()
+    );
+    let close = advanced
+        .price_history()
+        .samples("equity:aaa")
+        .into_iter()
+        .find(|sample| sample.day_id() == day)
+        .ok_or("closed day price sample is missing")?;
+    assert_eq!(closed_day[12].price_raw(), close.price_raw());
+    let next_day = samples
+        .iter()
+        .copied()
+        .filter(|sample| sample.day_id() == day + 1)
+        .collect::<Vec<_>>();
+    assert_eq!(next_day.len(), 1);
+    assert_eq!(next_day[0].tick(), 0);
+
+    let encoded = encode_live_market_state_binary(&advanced)?;
+    let decoded = decode_live_market_state_binary(&encoded)?;
+    assert_eq!(decoded, advanced);
+    let restored = decode_live_market_state(&encode_live_market_state(&advanced)?)?;
+    assert_eq!(
+        restored
+            .intraday_history()
+            .read_samples_before("equity:aaa", Some((day + 1, 0)), 100)?,
+        closed_day
+    );
+    Ok(())
+}
+
 fn find_order_id_by_key(
     runtime: &LiveCashStockRuntimeV1,
     account_id: &str,

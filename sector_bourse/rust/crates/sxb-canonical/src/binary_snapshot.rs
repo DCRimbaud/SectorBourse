@@ -105,6 +105,8 @@ pub enum BinarySnapshotKind {
     MarketAdvanceRequest = 39,
     /// 市场会话推进结果快照。
     MarketAdvanceResult = 40,
+    /// 市场日内逐笔细步轨迹历史。
+    MarketIntradayHistory = 41,
 }
 
 impl BinarySnapshotKind {

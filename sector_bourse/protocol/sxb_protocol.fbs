@@ -4097,6 +4097,7 @@ table SxbHostSnapshotHostRuntimePriceHistoryRequestV1 {
   before_day_id: ulong;
   has_before_tick: bool;
   before_tick: ulong;
+  include_intraday: bool;
 }
 
 table SxbHostSnapshotHostRuntimePriceHistoryResultV1 {
@@ -9570,6 +9571,7 @@ table SxbOp124ReadHostRuntimePriceHistoryRequestV1 {
   before_day_id: ulong;
   has_before_tick: bool;
   before_tick: ulong;
+  include_intraday: bool;
 }
 
 table SxbOp124ReadHostRuntimePriceHistoryResultV1 {

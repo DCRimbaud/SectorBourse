@@ -15,8 +15,9 @@ use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use sxb_application::{
-    CompanyNewsArchiveEntryV1, CompanyNewsArchiveSnapshotV1, LiveMarketPriceHistoryV1,
-    LiveMarketPriceSampleV1, LiveMarketViewV1, MAX_PRICE_HISTORY_READ_SAMPLES,
+    ApplicationError, CompanyNewsArchiveEntryV1, CompanyNewsArchiveSnapshotV1,
+    LiveMarketIntradaySampleV1, LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1,
+    LiveMarketStateV1, LiveMarketViewV1, MAX_PRICE_HISTORY_READ_SAMPLES,
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
@@ -56,6 +57,8 @@ pub(super) struct HostRuntimePriceHistoryRequest {
     pub(super) before_day_id: Option<u64>,
     #[serde(default)]
     pub(super) before_tick: Option<u64>,
+    #[serde(default)]
+    pub(super) include_intraday: bool,
 }
 
 #[derive(Deserialize)]
@@ -194,6 +197,39 @@ impl From<LiveMarketPriceSampleV1> for HostPriceSampleView {
             session_open_raw: value.session_open_raw(),
         }
     }
+}
+
+impl From<LiveMarketIntradaySampleV1> for HostPriceSampleView {
+    fn from(value: LiveMarketIntradaySampleV1) -> Self {
+        Self {
+            day_id: value.day_id(),
+            tick: value.tick(),
+            price_raw: value.price_raw(),
+            market_activity_volume_units: 0,
+            session_high_raw: None,
+            session_low_raw: None,
+            session_open_raw: None,
+        }
+    }
+}
+
+fn price_history_samples(
+    market_state: &LiveMarketStateV1,
+    instrument_id: &str,
+    before: Option<(u64, u64)>,
+    maximum: usize,
+    include_intraday: bool,
+) -> Result<Vec<HostPriceSampleView>, ApplicationError> {
+    if include_intraday {
+        return market_state
+            .intraday_history()
+            .read_samples_before(instrument_id, before, maximum)
+            .map(|samples| samples.into_iter().map(HostPriceSampleView::from).collect());
+    }
+    market_state
+        .price_history()
+        .read_samples_before(instrument_id, before, maximum)
+        .map(|samples| samples.into_iter().map(HostPriceSampleView::from).collect())
 }
 
 pub(super) fn previous_clean_marks(
@@ -525,14 +561,14 @@ pub(super) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> S
                     "instrumentId is absent from the committed market owner",
                 ));
             }
-            let samples = market_state
-                .price_history()
-                .read_samples_before(&request.instrument_id, before, maximum)
-                .map_err(|error| request_failure(&observation, &error.to_string()))?
-                .iter()
-                .copied()
-                .map(HostPriceSampleView::from)
-                .collect::<Vec<_>>();
+            let samples = price_history_samples(
+                market_state,
+                &request.instrument_id,
+                before,
+                maximum,
+                request.include_intraday,
+            )
+            .map_err(|error| request_failure(&observation, &error.to_string()))?;
             let result = serde_json::to_value(HostRuntimePriceHistoryResult {
                 schema_version: SCHEMA_VERSION,
                 instrument_id: request.instrument_id,
@@ -593,14 +629,14 @@ pub(crate) fn op_124_read_host_runtime_price_history_live_typed(
                 "instrumentId is absent from the committed market owner",
             ));
         }
-        let samples = market_state
-            .price_history()
-            .read_samples_before(&request.instrument_id, before, maximum)
-            .map_err(|error| request_failure(&observation, &error.to_string()))?
-            .iter()
-            .copied()
-            .map(HostPriceSampleView::from)
-            .collect();
+        let samples = price_history_samples(
+            market_state,
+            &request.instrument_id,
+            before,
+            maximum,
+            request.include_intraday,
+        )
+        .map_err(|error| request_failure(&observation, &error.to_string()))?;
         Ok((
             observation,
             "HOST_RUNTIME_PRICE_HISTORY",
@@ -1632,6 +1668,26 @@ mod tests {
         )?;
         assert_eq!(older["status"], "HOST_RUNTIME_PRICE_HISTORY", "{older}");
         assert_eq!(older["result"]["samples"].as_array().map(Vec::len), Some(0));
+
+        let mut intraday_request = history_request.clone();
+        intraday_request["includeIntraday"] = json!(true);
+        let intraday = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &intraday_request.to_string(),
+        )?;
+        assert_eq!(
+            intraday["status"], "HOST_RUNTIME_PRICE_HISTORY",
+            "{intraday}"
+        );
+        let intraday_samples = intraday["result"]["samples"]
+            .as_array()
+            .ok_or("intraday samples are missing")?;
+        assert_eq!(intraday_samples.len(), 1);
+        assert_eq!(intraday_samples[0]["dayId"], 1);
+        assert_eq!(intraday_samples[0]["tick"], 0);
+        assert_eq!(intraday_samples[0]["priceRaw"], recent[0]);
+        assert_eq!(intraday_samples[0]["marketActivityVolumeUnits"], 0);
 
         let mut too_large = history_request.clone();
         too_large["maximumSamples"] = json!(5_001);

@@ -5448,11 +5448,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       PriceChartContentV1.ActionV1 watchlistAction) {
     return PriceChartContentV1.builder(priceChartCopy(session().chartIndicator, instrumentId))
         .mode(
-            session().chartMode == ChartMode.CANDLE
+            session().chartPeriod != PriceChartPeriodV1.TICK
+                    && session().chartMode == ChartMode.CANDLE
                 ? PriceChartContentV1.ModeV1.CANDLE
                 : PriceChartContentV1.ModeV1.LINE)
         .indicator(session().chartIndicator)
-        .volumeVisible(session().chartVolumeVisible)
+        .volumeVisible(
+            session().chartPeriod != PriceChartPeriodV1.TICK && session().chartVolumeVisible)
         .actions(actions)
         .watchlistAction(watchlistAction)
         .leftToolbarCaption(session().label("sxb.ui.chart.group.period", "K线周期"))
@@ -5506,6 +5508,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     boolean quickPeriods = width >= 900f;
     if (quickPeriods) {
       PriceChartPeriodV1[] periods = {
+        PriceChartPeriodV1.TICK,
         PriceChartPeriodV1.DAY,
         PriceChartPeriodV1.WEEK,
         PriceChartPeriodV1.MONTH,
@@ -5531,10 +5534,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     actions.add(
         priceChartAction(
             TradingTerminalSessionController.OPTION_CHART_MODE_CYCLE,
-            session().chartMode == ChartMode.CANDLE
-                ? session().label("sxb.ui.chart.candle", "K线")
-                : session().label("sxb.ui.chart.line", "折线"),
-            true,
+            session().chartPeriod == PriceChartPeriodV1.TICK
+                ? session().label("sxb.ui.chart.line", "折线")
+                : session().chartMode == ChartMode.CANDLE
+                    ? session().label("sxb.ui.chart.candle", "K线")
+                    : session().label("sxb.ui.chart.line", "折线"),
+            session().chartPeriod != PriceChartPeriodV1.TICK,
             false,
             PriceChartContentV1.ToneV1.INFO,
             PriceChartContentV1.AlignmentV1.RIGHT,
@@ -5607,9 +5612,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           priceChartAction(
               TradingTerminalSessionController.OPTION_CHART_VOLUME,
               session().productLabel("sxb.ui.chart.activity_short", "VOL", "量"),
-              true,
-              session().chartVolumeVisible,
-              session().chartVolumeVisible
+              session().chartPeriod != PriceChartPeriodV1.TICK,
+              session().chartPeriod != PriceChartPeriodV1.TICK && session().chartVolumeVisible,
+              session().chartPeriod != PriceChartPeriodV1.TICK && session().chartVolumeVisible
                   ? PriceChartContentV1.ToneV1.ACCENT
                   : PriceChartContentV1.ToneV1.INFO,
               PriceChartContentV1.AlignmentV1.RIGHT,
@@ -5774,6 +5779,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       public String tradeLaneCountLabel(int count) {
         return String.format(
             Locale.ROOT, session().label("sxb.ui.chart.trade_lane_count", "%d 笔"), count);
+      }
+
+      @Override
+      public String tradeLaneEmptyLabel() {
+        return session()
+            .productLabel("sxb.ui.chart.trade_lane_empty", "NO CLOSED ROUND TRIPS", "当前区间暂无已平仓回合");
       }
 
       @Override
@@ -6046,7 +6057,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
       @Override
       public String dateLabel(long dayId, long tick) {
-        return TradingTerminalSessionController.campaignDateText(dayId);
+        String date = TradingTerminalSessionController.campaignDateText(dayId);
+        if (session().chartPeriod != PriceChartPeriodV1.TICK) {
+          return date;
+        }
+        return date
+            + " "
+            + String.format(
+                Locale.ROOT, session().label("sxb.ui.chart.intraday_step", "步%d"), tick);
       }
 
       @Override

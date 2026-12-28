@@ -613,6 +613,8 @@ abstract class TradingTerminalSessionStateV1 {
 
   List<CommittedPriceSampleV1> chartHistoryCache = Collections.emptyList();
 
+  boolean chartHistoryIntraday;
+
   /** 稳定报价面板的当日区间缓存，按同一 committed snapshot 和标的复用。 */
   CommittedSnapshotV1 directPriceHistorySnapshot;
 

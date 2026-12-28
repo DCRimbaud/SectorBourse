@@ -39,6 +39,7 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
   public long beforeDayId() { int o = __offset(16); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean hasBeforeTick() { int o = __offset(18); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public long beforeTick() { int o = __offset(20); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean includeIntraday() { int o = __offset(22); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
 
   public static int createSxbOp124ReadHostRuntimePriceHistoryRequestV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -49,8 +50,9 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
       boolean hasBeforeDayId,
       long beforeDayId,
       boolean hasBeforeTick,
-      long beforeTick) {
-    builder.startTable(9);
+      long beforeTick,
+      boolean includeIntraday) {
+    builder.startTable(10);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addBeforeTick(builder, beforeTick);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addBeforeDayId(builder, beforeDayId);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addExpectedSequence(builder, expectedSequence);
@@ -58,12 +60,13 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addInstrumentId(builder, instrumentIdOffset);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addExpectedGeneration(builder, expectedGenerationOffset);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addSchemaVersion(builder, schemaVersion);
+    SxbOp124ReadHostRuntimePriceHistoryRequestV1.addIncludeIntraday(builder, includeIntraday);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addHasBeforeTick(builder, hasBeforeTick);
     SxbOp124ReadHostRuntimePriceHistoryRequestV1.addHasBeforeDayId(builder, hasBeforeDayId);
     return SxbOp124ReadHostRuntimePriceHistoryRequestV1.endSxbOp124ReadHostRuntimePriceHistoryRequestV1(builder);
   }
 
-  public static void startSxbOp124ReadHostRuntimePriceHistoryRequestV1(FlatBufferBuilder builder) { builder.startTable(9); }
+  public static void startSxbOp124ReadHostRuntimePriceHistoryRequestV1(FlatBufferBuilder builder) { builder.startTable(10); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(1, expectedGenerationOffset, 0); }
   public static void addExpectedSequence(FlatBufferBuilder builder, long expectedSequence) { builder.addLong(2, expectedSequence, 0L); }
@@ -73,6 +76,7 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
   public static void addBeforeDayId(FlatBufferBuilder builder, long beforeDayId) { builder.addLong(6, beforeDayId, 0L); }
   public static void addHasBeforeTick(FlatBufferBuilder builder, boolean hasBeforeTick) { builder.addBoolean(7, hasBeforeTick, false); }
   public static void addBeforeTick(FlatBufferBuilder builder, long beforeTick) { builder.addLong(8, beforeTick, 0L); }
+  public static void addIncludeIntraday(FlatBufferBuilder builder, boolean includeIntraday) { builder.addBoolean(9, includeIntraday, false); }
   public static int endSxbOp124ReadHostRuntimePriceHistoryRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -108,6 +112,8 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
     _o.setHasBeforeTick(_oHasBeforeTick);
     long _oBeforeTick = beforeTick();
     _o.setBeforeTick(_oBeforeTick);
+    boolean _oIncludeIntraday = includeIntraday();
+    _o.setIncludeIntraday(_oIncludeIntraday);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp124ReadHostRuntimePriceHistoryRequestV1T _o) {
     if (_o == null) return 0;
@@ -123,6 +129,7 @@ public final class SxbOp124ReadHostRuntimePriceHistoryRequestV1 extends com.goog
       _o.getHasBeforeDayId(),
       _o.getBeforeDayId(),
       _o.getHasBeforeTick(),
-      _o.getBeforeTick());
+      _o.getBeforeTick(),
+      _o.getIncludeIntraday());
   }
 }

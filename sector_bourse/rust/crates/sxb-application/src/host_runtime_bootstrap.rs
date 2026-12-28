@@ -3440,6 +3440,18 @@ mod tests {
         assert_eq!(result.configuration_hash.len(), 64);
         assert_eq!(result.composition_hash.len(), 64);
         let snapshot = result.runtime.capture_snapshot()?;
+        let price_path = result
+            .market_state
+            .price_path()
+            .ok_or("bootstrap price path missing")?;
+        let path_instrument = price_path
+            .instrument("equity:aaa")
+            .ok_or("bootstrap price path instrument missing")?;
+        assert_eq!(
+            path_instrument.plan().parameters().price_steps_per_day(),
+            12
+        );
+        assert_eq!(path_instrument.state().step_index(), 0);
         let quote = result
             .market_state
             .view()

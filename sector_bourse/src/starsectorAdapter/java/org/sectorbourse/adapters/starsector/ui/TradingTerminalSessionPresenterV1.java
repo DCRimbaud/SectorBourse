@@ -2393,7 +2393,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   void ensureChartViewport(String instrumentId, int totalPoints) {
     if (!Objects.equals(chartViewInstrumentId, instrumentId)) {
       chartViewInstrumentId = instrumentId;
-      chartViewport = synchronizeChartViewport(null, totalPoints);
+      chartViewport =
+          chartPeriod == PriceChartPeriodV1.TICK
+              ? PriceChartViewportV1.create(totalPoints, PriceChartViewportV1.MIN_VISIBLE_POINTS)
+              : synchronizeChartViewport(null, totalPoints);
       chartViewportPreset = null;
       clearChartHover();
       return;
@@ -2434,7 +2437,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         && chartPeriod == chartProjectionPeriod) {
       return chartProjectionCache;
     }
-    List<CommittedPriceSampleV1> source = committedPriceHistory(snapshot, instrumentId);
+    boolean intraday = chartPeriod == PriceChartPeriodV1.TICK;
+    List<CommittedPriceSampleV1> source = committedPriceHistory(snapshot, instrumentId, intraday);
     List<PriceChartProjectedSeriesV1.SampleV1> samples =
         new ArrayList<PriceChartProjectedSeriesV1.SampleV1>(source.size());
     List<PriceChartProjectedSeriesV1.ExtremumV1> extremes =
@@ -2475,21 +2479,32 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   /** 同一不可变快照和标的只读取一次按需价格历史，供当日区间与周期图表共享。 */
   List<CommittedPriceSampleV1> committedPriceHistory(
-      CommittedSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId, boolean includeIntraday) {
     if (snapshot == chartHistorySnapshot
-        && Objects.equals(instrumentId, chartHistoryInstrumentId)) {
+        && Objects.equals(instrumentId, chartHistoryInstrumentId)
+        && chartHistoryIntraday == includeIntraday) {
       return chartHistoryCache;
     }
     Optional<TradingRuntimeSessionV1> displayRuntime = displayRuntimeSession();
-    List<CommittedPriceSampleV1> source =
-        displayRuntime.isPresent()
-            ? displayRuntime
-                .get()
-                .readPriceHistory(
-                    instrumentId, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES)
-            : Collections.<CommittedPriceSampleV1>emptyList();
+    List<CommittedPriceSampleV1> source;
+    if (!displayRuntime.isPresent()) {
+      source = Collections.emptyList();
+    } else if (includeIntraday) {
+      source =
+          displayRuntime
+              .get()
+              .readIntradayHistory(
+                  instrumentId, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES);
+    } else {
+      source =
+          displayRuntime
+              .get()
+              .readPriceHistory(
+                  instrumentId, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES);
+    }
     chartHistorySnapshot = snapshot;
     chartHistoryInstrumentId = instrumentId;
+    chartHistoryIntraday = includeIntraday;
     chartHistoryCache = source;
     return source;
   }
@@ -2862,11 +2877,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
-  /** 股票最低周期为日 K；旧分时/五日动作只能收敛到日 K，不能恢复不存在的盘中语义。 */
-  PriceChartPeriodV1 normalizeRequestedChartPeriod(PriceChartPeriodV1 requested) {
-    return requested == PriceChartPeriodV1.TICK || requested == PriceChartPeriodV1.FIVE_DAY
-        ? PriceChartPeriodV1.DAY
-        : requested;
+  /** 股票支持分时与日 K 及以上周期；旧五日动作收敛到日 K。 */
+  static PriceChartPeriodV1 normalizeRequestedChartPeriod(PriceChartPeriodV1 requested) {
+    return requested == PriceChartPeriodV1.FIVE_DAY ? PriceChartPeriodV1.DAY : requested;
   }
 
   String chartIndicatorText() {

@@ -166,7 +166,7 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "trading workstation",
         workstation,
-        "保证金比例 184.2%",
+        "PreviewTradingControlsV1.drawTicket(",
         "详情  ",
         "SectorBreadthTableViewV1.EntryV1(",
         "\"采矿\"",

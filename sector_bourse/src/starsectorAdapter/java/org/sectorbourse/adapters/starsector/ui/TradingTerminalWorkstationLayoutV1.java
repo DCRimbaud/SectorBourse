@@ -2147,17 +2147,20 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   static int chartPeriodToolbarIndex(PriceChartPeriodV1 period) {
-    if (period == PriceChartPeriodV1.DAY) {
+    if (period == PriceChartPeriodV1.TICK) {
       return 0;
     }
-    if (period == PriceChartPeriodV1.WEEK) {
+    if (period == PriceChartPeriodV1.DAY) {
       return 1;
     }
-    if (period == PriceChartPeriodV1.MONTH) {
+    if (period == PriceChartPeriodV1.WEEK) {
       return 2;
     }
-    if (period == PriceChartPeriodV1.YEAR) {
+    if (period == PriceChartPeriodV1.MONTH) {
       return 3;
+    }
+    if (period == PriceChartPeriodV1.YEAR) {
+      return 4;
     }
     return -1;
   }

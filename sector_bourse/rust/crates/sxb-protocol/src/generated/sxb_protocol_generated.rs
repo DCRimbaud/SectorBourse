@@ -152552,6 +152552,7 @@ pub mod sxb {
             pub const VT_BEFORE_DAY_ID: ::flatbuffers::VOffsetT = 16;
             pub const VT_HAS_BEFORE_TICK: ::flatbuffers::VOffsetT = 18;
             pub const VT_BEFORE_TICK: ::flatbuffers::VOffsetT = 20;
+            pub const VT_INCLUDE_INTRADAY: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -152571,6 +152572,7 @@ pub mod sxb {
                 if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
                 builder.add_schema_version(args.schema_version);
+                builder.add_include_intraday(args.include_intraday);
                 builder.add_has_before_tick(args.has_before_tick);
                 builder.add_has_before_day_id(args.has_before_day_id);
                 builder.finish()
@@ -152590,6 +152592,7 @@ pub mod sxb {
                 let before_day_id = self.before_day_id();
                 let has_before_tick = self.has_before_tick();
                 let before_tick = self.before_tick();
+                let include_intraday = self.include_intraday();
                 SxbHostSnapshotHostRuntimePriceHistoryRequestV1T {
                     schema_version,
                     expected_generation,
@@ -152600,6 +152603,7 @@ pub mod sxb {
                     before_day_id,
                     has_before_tick,
                     before_tick,
+                    include_intraday,
                 }
             }
 
@@ -152674,6 +152678,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<u64>(SxbHostSnapshotHostRuntimePriceHistoryRequestV1::VT_BEFORE_TICK, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn include_intraday(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbHostSnapshotHostRuntimePriceHistoryRequestV1::VT_INCLUDE_INTRADAY, Some(false)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbHostSnapshotHostRuntimePriceHistoryRequestV1<'_> {
@@ -152691,6 +152703,7 @@ pub mod sxb {
                     .visit_field::<u64>("before_day_id", Self::VT_BEFORE_DAY_ID, false)?
                     .visit_field::<bool>("has_before_tick", Self::VT_HAS_BEFORE_TICK, false)?
                     .visit_field::<u64>("before_tick", Self::VT_BEFORE_TICK, false)?
+                    .visit_field::<bool>("include_intraday", Self::VT_INCLUDE_INTRADAY, false)?
                     .finish();
                 Ok(())
             }
@@ -152706,6 +152719,7 @@ pub mod sxb {
             pub before_day_id: u64,
             pub has_before_tick: bool,
             pub before_tick: u64,
+            pub include_intraday: bool,
         }
 
         impl<'a> Default for SxbHostSnapshotHostRuntimePriceHistoryRequestV1Args<'a> {
@@ -152721,6 +152735,7 @@ pub mod sxb {
                     before_day_id: 0,
                     has_before_tick: false,
                     before_tick: 0,
+                    include_intraday: false,
                 }
             }
         }
@@ -152777,6 +152792,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_include_intraday(&mut self, include_intraday: bool) {
+                self.fbb_.push_slot::<bool>(SxbHostSnapshotHostRuntimePriceHistoryRequestV1::VT_INCLUDE_INTRADAY, include_intraday, false);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbHostSnapshotHostRuntimePriceHistoryRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbHostSnapshotHostRuntimePriceHistoryRequestV1Builder {
@@ -152804,6 +152824,7 @@ pub mod sxb {
                 ds.field("before_day_id", &self.before_day_id());
                 ds.field("has_before_tick", &self.has_before_tick());
                 ds.field("before_tick", &self.before_tick());
+                ds.field("include_intraday", &self.include_intraday());
                 ds.finish()
             }
         }
@@ -152820,6 +152841,7 @@ pub mod sxb {
             pub before_day_id: u64,
             pub has_before_tick: bool,
             pub before_tick: u64,
+            pub include_intraday: bool,
         }
 
         impl Default for SxbHostSnapshotHostRuntimePriceHistoryRequestV1T {
@@ -152834,6 +152856,7 @@ pub mod sxb {
                     before_day_id: 0,
                     has_before_tick: false,
                     before_tick: 0,
+                    include_intraday: false,
                 }
             }
         }
@@ -152856,6 +152879,7 @@ pub mod sxb {
                 let before_day_id = self.before_day_id;
                 let has_before_tick = self.has_before_tick;
                 let before_tick = self.before_tick;
+                let include_intraday = self.include_intraday;
                 SxbHostSnapshotHostRuntimePriceHistoryRequestV1::create(_fbb, &SxbHostSnapshotHostRuntimePriceHistoryRequestV1Args{
                     schema_version,
                     expected_generation,
@@ -152866,6 +152890,7 @@ pub mod sxb {
                     before_day_id,
                     has_before_tick,
                     before_tick,
+                    include_intraday,
                 })
             }
         }
@@ -320044,6 +320069,7 @@ pub mod sxb {
             pub const VT_BEFORE_DAY_ID: ::flatbuffers::VOffsetT = 16;
             pub const VT_HAS_BEFORE_TICK: ::flatbuffers::VOffsetT = 18;
             pub const VT_BEFORE_TICK: ::flatbuffers::VOffsetT = 20;
+            pub const VT_INCLUDE_INTRADAY: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -320063,6 +320089,7 @@ pub mod sxb {
                 if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
                 builder.add_schema_version(args.schema_version);
+                builder.add_include_intraday(args.include_intraday);
                 builder.add_has_before_tick(args.has_before_tick);
                 builder.add_has_before_day_id(args.has_before_day_id);
                 builder.finish()
@@ -320082,6 +320109,7 @@ pub mod sxb {
                 let before_day_id = self.before_day_id();
                 let has_before_tick = self.has_before_tick();
                 let before_tick = self.before_tick();
+                let include_intraday = self.include_intraday();
                 SxbOp124ReadHostRuntimePriceHistoryRequestV1T {
                     schema_version,
                     expected_generation,
@@ -320092,6 +320120,7 @@ pub mod sxb {
                     before_day_id,
                     has_before_tick,
                     before_tick,
+                    include_intraday,
                 }
             }
 
@@ -320166,6 +320195,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<u64>(SxbOp124ReadHostRuntimePriceHistoryRequestV1::VT_BEFORE_TICK, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn include_intraday(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp124ReadHostRuntimePriceHistoryRequestV1::VT_INCLUDE_INTRADAY, Some(false)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp124ReadHostRuntimePriceHistoryRequestV1<'_> {
@@ -320183,6 +320220,7 @@ pub mod sxb {
                     .visit_field::<u64>("before_day_id", Self::VT_BEFORE_DAY_ID, false)?
                     .visit_field::<bool>("has_before_tick", Self::VT_HAS_BEFORE_TICK, false)?
                     .visit_field::<u64>("before_tick", Self::VT_BEFORE_TICK, false)?
+                    .visit_field::<bool>("include_intraday", Self::VT_INCLUDE_INTRADAY, false)?
                     .finish();
                 Ok(())
             }
@@ -320198,6 +320236,7 @@ pub mod sxb {
             pub before_day_id: u64,
             pub has_before_tick: bool,
             pub before_tick: u64,
+            pub include_intraday: bool,
         }
 
         impl<'a> Default for SxbOp124ReadHostRuntimePriceHistoryRequestV1Args<'a> {
@@ -320213,6 +320252,7 @@ pub mod sxb {
                     before_day_id: 0,
                     has_before_tick: false,
                     before_tick: 0,
+                    include_intraday: false,
                 }
             }
         }
@@ -320269,6 +320309,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_include_intraday(&mut self, include_intraday: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp124ReadHostRuntimePriceHistoryRequestV1::VT_INCLUDE_INTRADAY, include_intraday, false);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp124ReadHostRuntimePriceHistoryRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp124ReadHostRuntimePriceHistoryRequestV1Builder {
@@ -320296,6 +320341,7 @@ pub mod sxb {
                 ds.field("before_day_id", &self.before_day_id());
                 ds.field("has_before_tick", &self.has_before_tick());
                 ds.field("before_tick", &self.before_tick());
+                ds.field("include_intraday", &self.include_intraday());
                 ds.finish()
             }
         }
@@ -320312,6 +320358,7 @@ pub mod sxb {
             pub before_day_id: u64,
             pub has_before_tick: bool,
             pub before_tick: u64,
+            pub include_intraday: bool,
         }
 
         impl Default for SxbOp124ReadHostRuntimePriceHistoryRequestV1T {
@@ -320326,6 +320373,7 @@ pub mod sxb {
                     before_day_id: 0,
                     has_before_tick: false,
                     before_tick: 0,
+                    include_intraday: false,
                 }
             }
         }
@@ -320348,6 +320396,7 @@ pub mod sxb {
                 let before_day_id = self.before_day_id;
                 let has_before_tick = self.has_before_tick;
                 let before_tick = self.before_tick;
+                let include_intraday = self.include_intraday;
                 SxbOp124ReadHostRuntimePriceHistoryRequestV1::create(_fbb, &SxbOp124ReadHostRuntimePriceHistoryRequestV1Args{
                     schema_version,
                     expected_generation,
@@ -320358,6 +320407,7 @@ pub mod sxb {
                     before_day_id,
                     has_before_tick,
                     before_tick,
+                    include_intraday,
                 })
             }
         }

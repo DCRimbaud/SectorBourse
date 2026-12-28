@@ -228,6 +228,13 @@ final class PreviewPriceChartV1 {
     List<PriceChartContentV1.ActionV1> actions =
         Arrays.asList(
             action(
+                "period-tick",
+                "分时",
+                true,
+                false,
+                PriceChartContentV1.ToneV1.MUTED,
+                PriceChartContentV1.AlignmentV1.LEFT),
+            action(
                 "period-day",
                 "日K",
                 true,
@@ -506,6 +513,11 @@ final class PreviewPriceChartV1 {
     @Override
     public String tradeLaneCountLabel(int count) {
       return count + " 笔";
+    }
+
+    @Override
+    public String tradeLaneEmptyLabel() {
+      return "当前区间暂无已平仓回合";
     }
 
     @Override

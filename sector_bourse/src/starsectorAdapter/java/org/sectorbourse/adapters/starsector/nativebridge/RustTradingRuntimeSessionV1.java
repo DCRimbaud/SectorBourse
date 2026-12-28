@@ -1028,16 +1028,32 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
    */
   public LiveRuntimeDomainAdapterV1.HostRuntimePriceHistoryResultV1 readPriceHistoryPage(
       String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    return readPriceHistoryPage(instrumentId, maximumSamples, beforeDayId, beforeTick, false);
+  }
+
+  public LiveRuntimeDomainAdapterV1.HostRuntimePriceHistoryResultV1 readPriceHistoryPage(
+      String instrumentId,
+      int maximumSamples,
+      Long beforeDayId,
+      Long beforeTick,
+      boolean includeIntraday) {
     return readStage(
         "MKT",
         () ->
             client.readHostRuntimePriceHistory(
-                instrumentId, maximumSamples, beforeDayId, beforeTick));
+                instrumentId, maximumSamples, beforeDayId, beforeTick, includeIntraday));
   }
 
   @Override
   public List<CommittedPriceSampleV1> readPriceHistory(String instrumentId, int maximumSamples) {
     return readPriceHistoryPage(instrumentId, maximumSamples, null, null).samples();
+  }
+
+  @Override
+  public List<CommittedPriceSampleV1> readIntradayHistoryPage(
+      String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    return readPriceHistoryPage(instrumentId, maximumSamples, beforeDayId, beforeTick, true)
+        .samples();
   }
 
   @Override

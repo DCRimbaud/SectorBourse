@@ -2940,6 +2940,10 @@
       "text": "分时",
       "maxLength": 12
     },
+    "sxb.ui.chart.intraday_step": {
+      "text": "步%d",
+      "maxLength": 12
+    },
     "sxb.ui.chart.period.five_day": {
       "text": "5日K",
       "maxLength": 12
@@ -3003,6 +3007,10 @@
     "sxb.ui.chart.trade_lane_count": {
       "text": "%d 笔",
       "maxLength": 12
+    },
+    "sxb.ui.chart.trade_lane_empty": {
+      "text": "当前区间暂无已平仓回合",
+      "maxLength": 32
     },
     "sxb.ui.chart.1m": {
       "text": "1月",

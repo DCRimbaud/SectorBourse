@@ -1783,8 +1783,28 @@ public final class LiveRuntimeDomainAdapterV1
    */
   public HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
       String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    return readHostRuntimePriceHistory(
+        instrumentId, maximumSamples, beforeDayId, beforeTick, false);
+  }
+
+  /**
+   * 分页读取 Rust 已提交价格历史，可选择日样本或日内细步轨迹。
+   *
+   * @param instrumentId 标的身份
+   * @param maximumSamples 单页样本数
+   * @param beforeDayId 可选排他游标市场日
+   * @param beforeTick 可选排他游标 tick/路径步
+   * @param includeIntraday true 读取日内轨迹，false 读取日历史
+   * @return 单页价格样本
+   */
+  public HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
+      String instrumentId,
+      int maximumSamples,
+      Long beforeDayId,
+      Long beforeTick,
+      boolean includeIntraday) {
     return readDomain.readHostRuntimePriceHistory(
-        instrumentId, maximumSamples, beforeDayId, beforeTick);
+        instrumentId, maximumSamples, beforeDayId, beforeTick, includeIntraday);
   }
 
   /**

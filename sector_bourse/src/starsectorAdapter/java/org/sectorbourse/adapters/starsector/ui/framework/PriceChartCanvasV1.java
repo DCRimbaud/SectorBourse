@@ -1174,7 +1174,7 @@ public final class PriceChartCanvasV1 extends UiNode {
   private ShelfLayoutV1 layoutTradePnlShelf(UiRenderContext context, GeometryV1 current) {
     ShelfLayoutV1 layout = ShelfLayoutV1.empty(current.layout.tradeShelf);
     UiRect shelf = current.layout.tradeShelf;
-    if (!shelf.isPositive() || content.tradeSummaries().isEmpty()) {
+    if (!shelf.isPositive()) {
       return layout;
     }
     PriceChartContentV1.CopyV1 copy = content.copy();
@@ -1210,9 +1210,6 @@ public final class PriceChartCanvasV1 extends UiNode {
               TRADE_PNL_TAG_HEIGHT,
               desiredX));
     }
-    if (candidates.isEmpty()) {
-      return layout;
-    }
     candidates.sort(
         (left, right) -> {
           int xOrder = Float.compare(left.desiredX, right.desiredX);
@@ -1231,10 +1228,10 @@ public final class PriceChartCanvasV1 extends UiNode {
               ? tickOrder
               : left.summary.closeFillId().compareTo(right.summary.closeFillId());
         });
-    List<TradePnlTagV1> display = fitTradePnlTags(candidates, context, copy, shelf);
-    if (display.isEmpty()) {
-      return layout;
-    }
+    List<TradePnlTagV1> display =
+        candidates.isEmpty()
+            ? Collections.<TradePnlTagV1>emptyList()
+            : fitTradePnlTags(candidates, context, copy, shelf);
     layoutTradePnlTags(display, shelf);
     UiRect axis = current.layout.axis;
     layout.present = true;
@@ -1251,14 +1248,19 @@ public final class PriceChartCanvasV1 extends UiNode {
     layout.axisDivider = UiRect.of(axis.x(), layout.lane.y(), 1f, layout.lane.height());
     String laneLabel = copy.tradeLaneLabel();
     String laneCount = copy.tradeLaneCountLabel(candidates.size());
-    float countWidth = context.textWidth(laneCount, BODY_FONT);
-    float labelX = axis.x() + 12f;
-    float labelMaximum = Math.max(1f, axis.width() - (labelX - axis.x()) - countWidth - 12f);
+    float horizontalPadding = 4f;
+    float maximumCountWidth = Math.max(1f, axis.width() - horizontalPadding * 2f);
+    float countRegionWidth =
+        Math.min(maximumCountWidth, Math.max(1f, context.textWidth(laneCount, BODY_FONT)));
+    float countRegionX = axis.right() - horizontalPadding - countRegionWidth;
+    float labelX = axis.x() + 10f;
+    float labelMaximum = Math.max(1f, countRegionX - labelX - 2f);
     String fittedLaneLabel = fitLine(context, laneLabel, BODY_FONT, labelMaximum);
     layout.laneLabelVisible = fittedLaneLabel != null && !fittedLaneLabel.isEmpty();
     if (layout.laneLabelVisible) {
       layout.laneLabel = fittedLaneLabel;
-      layout.laneDot = UiRect.of(axis.x() + 6f, shelf.y() + shelf.height() * 0.5f - 2f, 4f, 4f);
+      layout.laneDot =
+          UiRect.of(axis.x() + horizontalPadding, shelf.y() + shelf.height() * 0.5f - 2f, 4f, 4f);
       layout.laneLabelRect =
           UiRect.of(
               labelX,
@@ -1266,9 +1268,18 @@ public final class PriceChartCanvasV1 extends UiNode {
               Math.max(1f, context.textWidth(fittedLaneLabel, BODY_FONT)),
               shelf.height());
     }
-    layout.laneCount = fitLine(context, laneCount, BODY_FONT, Math.max(1f, axis.width() - 8f));
-    layout.laneCountRect =
-        UiRect.of(axis.x() + 4f, shelf.y(), Math.max(1f, axis.width() - 10f), shelf.height());
+    layout.laneCount = fitLine(context, laneCount, BODY_FONT, countRegionWidth);
+    layout.laneCountRect = UiRect.of(countRegionX, shelf.y(), countRegionWidth, shelf.height());
+    if (display.isEmpty()) {
+      UiRect primary = current.layout.primary;
+      float emptyWidth = Math.max(1f, primary.width() - 16f);
+      String emptyLabel = fitLine(context, copy.tradeLaneEmptyLabel(), BODY_FONT, emptyWidth);
+      layout.emptyLabelVisible = emptyLabel != null && !emptyLabel.isEmpty();
+      if (layout.emptyLabelVisible) {
+        layout.emptyLabel = emptyLabel;
+        layout.emptyLabelRect = UiRect.of(primary.x() + 8f, shelf.y(), emptyWidth, shelf.height());
+      }
+    }
     List<UiRect> bounds = new ArrayList<UiRect>(display.size());
     for (int index = 0; index < display.size(); index++) {
       TradePnlTagV1 tag = display.get(index);
@@ -2146,6 +2157,15 @@ public final class PriceChartCanvasV1 extends UiNode {
           palette.muted(),
           1f,
           UiTextAlignment.RIGHT);
+      if (shelfLayout.emptyLabelVisible) {
+        context.drawText(
+            shelfLayout.emptyLabel,
+            shelfLayout.emptyLabelRect,
+            BODY_FONT,
+            palette.muted(),
+            0.95f,
+            UiTextAlignment.LEFT);
+      }
       for (int index = 0; index < shelfLayout.tags.size(); index++) {
         TradePnlTagV1 tag = shelfLayout.tags.get(index);
         UiRect rect = tag.rect;
@@ -3547,10 +3567,7 @@ public final class PriceChartCanvasV1 extends UiNode {
             content.volumeVisible());
     float topInset = budget.topInset();
     float primaryTop = area.y() + topInset;
-    float shelfHeight =
-        !content.tradeSummaries().isEmpty() && budget.primaryPlotHeight() >= 110f
-            ? TRADE_PNL_SHELF_HEIGHT
-            : 0f;
+    float shelfHeight = budget.primaryPlotHeight() >= 110f ? TRADE_PNL_SHELF_HEIGHT : 0f;
     float primaryHeight = Math.max(1f, budget.primaryPlotHeight() - shelfHeight);
     UiRect primary = UiRect.of(area.x(), primaryTop, plotWidth, primaryHeight);
     UiRect tradeShelf =
@@ -3945,6 +3962,9 @@ public final class PriceChartCanvasV1 extends UiNode {
     private UiRect laneLabelRect = UiRect.EMPTY;
     private String laneCount = "";
     private UiRect laneCountRect = UiRect.EMPTY;
+    private boolean emptyLabelVisible;
+    private String emptyLabel = "";
+    private UiRect emptyLabelRect = UiRect.EMPTY;
     private List<TradePnlTagV1> tags = Collections.emptyList();
     private List<UiRect> bounds = Collections.emptyList();
 

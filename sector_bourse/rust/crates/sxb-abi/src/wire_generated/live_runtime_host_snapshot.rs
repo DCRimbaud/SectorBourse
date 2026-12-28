@@ -55,6 +55,7 @@ mod _wire_generated_bindings {
             let field_before_tick_value = source.before_tick;
             Some(field_before_tick_value)
         } else { None };
+        let field_include_intraday = source.include_intraday;
         Ok(HostRuntimePriceHistoryRequest {
             schema_version: field_schema_version,
             expected_generation: field_expected_generation,
@@ -63,6 +64,7 @@ mod _wire_generated_bindings {
             maximum_samples: field_maximum_samples,
             before_day_id: field_before_day_id,
             before_tick: field_before_tick,
+            include_intraday: field_include_intraday,
         })
     }
 
@@ -820,6 +822,7 @@ mod _wire_generated_bindings {
             let field_before_tick_value = source.before_tick;
             Some(field_before_tick_value)
         } else { None };
+        let field_include_intraday = source.include_intraday;
         Ok(HostRuntimePriceHistoryRequest {
             schema_version: field_schema_version,
             expected_generation: field_expected_generation,
@@ -828,6 +831,7 @@ mod _wire_generated_bindings {
             maximum_samples: field_maximum_samples,
             before_day_id: field_before_day_id,
             before_tick: field_before_tick,
+            include_intraday: field_include_intraday,
         })
     }
 

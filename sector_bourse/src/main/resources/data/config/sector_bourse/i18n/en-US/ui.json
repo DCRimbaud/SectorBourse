@@ -2937,7 +2937,11 @@
       "maxLength": 8
     },
     "sxb.ui.chart.period.tick": {
-      "text": "TICK K",
+      "text": "TIME",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.intraday_step": {
+      "text": "S%d",
       "maxLength": 12
     },
     "sxb.ui.chart.period.five_day": {
@@ -3003,6 +3007,10 @@
     "sxb.ui.chart.trade_lane_count": {
       "text": "%d trades",
       "maxLength": 12
+    },
+    "sxb.ui.chart.trade_lane_empty": {
+      "text": "NO CLOSED ROUND TRIPS",
+      "maxLength": 32
     },
     "sxb.ui.chart.1m": {
       "text": "1M",

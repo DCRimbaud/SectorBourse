@@ -29,6 +29,10 @@ const MAX_INSTRUMENT_IDENTIFIER_LENGTH: usize = 128;
 const EMPTY_CHAIN_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const PRICE_HISTORY_CHUNK_SAMPLES: usize = 64;
 
+pub(crate) fn empty_chain_hash() -> &'static str {
+    EMPTY_CHAIN_HASH
+}
+
 /// 一条用于图表与前序洁净价读取的已提交收盘前价格样本。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

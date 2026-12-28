@@ -2272,7 +2272,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("openCompactInspector()"));
     assertTrue(dialog.contains("workstationShowInspector"));
     assertTrue(preview.contains("\"drawer-closed\".equalsIgnoreCase(args[4])"));
-    assertTrue(preview.contains("direct-viewport-layout target="));
+    assertTrue(preview.contains("proportional-logical-layout target="));
     assertTrue(preview.contains("TradingWorkstationLayoutV1.resolve("));
     assertTrue(preview.contains("if (inspectorVisible && inspectorBounds != null)"));
   }

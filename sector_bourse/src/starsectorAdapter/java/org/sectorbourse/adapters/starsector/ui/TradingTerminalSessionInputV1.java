@@ -326,7 +326,9 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_CHART_RESET.equals(optionData)) {
-      chartViewport = chartViewport.reset();
+      chartViewport =
+          PriceChartViewportV1.create(
+              chartViewport.totalPoints(), chartPeriod.defaultVisiblePointCount());
       chartPriceViewport = PriceChartPriceViewportV1.initial();
       chartViewportPreset = null;
       clearChartHover();
@@ -350,7 +352,12 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       PriceChartPeriodV1 nextPeriod = nextChartPeriod(chartPeriod);
       recordChartPeriodChange(nextPeriod);
       chartPeriod = nextPeriod;
-      chartViewport = PriceChartViewportV1.initial(0);
+      if (nextPeriod == PriceChartPeriodV1.TICK) {
+        chartMode = ChartMode.LINE;
+        chartViewport = PriceChartViewportV1.create(0, PriceChartViewportV1.MIN_VISIBLE_POINTS);
+      } else {
+        chartViewport = PriceChartViewportV1.initial(0);
+      }
       chartPriceViewport = PriceChartPriceViewportV1.initial();
       chartViewportPreset = null;
       clearChartHover();
@@ -365,7 +372,12 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       PriceChartPeriodV1 nextPeriod = normalizeRequestedChartPeriod(requested);
       recordChartPeriodChange(nextPeriod);
       chartPeriod = nextPeriod;
-      chartViewport = PriceChartViewportV1.initial(0);
+      if (nextPeriod == PriceChartPeriodV1.TICK) {
+        chartMode = ChartMode.LINE;
+        chartViewport = PriceChartViewportV1.create(0, PriceChartViewportV1.MIN_VISIBLE_POINTS);
+      } else {
+        chartViewport = PriceChartViewportV1.initial(0);
+      }
       chartPriceViewport = PriceChartPriceViewportV1.initial();
       chartViewportPreset = null;
       clearChartHover();

@@ -123,6 +123,9 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前
   `SxbTerminationExecutionBatchSnapshotV1`、`SxbTerminationSettlementCashflowSnapshotV1`、
   `SxbTerminationExecutionQueueSnapshotV1` 与 `SxbLedgerWireLedgerTransactionWireV1` 传递完整快照；
   `settlement_result_snapshot` 继续保留 Rust 持久化与哈希所需的 opaque 字节。
+- ABI124 价格历史读取保留日样本分页，并通过 `include_intraday` 显式切换到逐日细步路径；
+  日内样本的 `tick` 是当日路径步号而非外部市场 tick。排他游标 `(before_day_id, before_tick)`
+  只限制单页读取量，不限制历史总量；旧请求缺省 `include_intraday=false`。
 - ABI148 以单个 handle 栅栏批量投影市场广度、市场筛选/排序、行业聚合/热度排名、公司筛选与
   筛选摘要；Java 只提交 UI 状态和本地化显示名，排序、聚合、收益与语义色由 Rust committed
   状态计算。
@@ -177,7 +180,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 ## 当前验证基线
 
 - `flatc 26.12.11`；101 个 wire binding 文件、849 个可达记录、162 个操作绑定。
-- 协议指纹：`9ee9805e174a8e0ac5365546b967a52878a3bd0a4cbfaf9102f20d2ec0ae7081`。
+- 协议指纹：`9f54bc9e098464225f37256731e40b4a385decdfbdd0bf1c3bc31ea6bd1ac94c`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
   游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

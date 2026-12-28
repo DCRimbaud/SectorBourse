@@ -1,5 +1,6 @@
 //! 单一已提交市场所有者：时钟、策略、全局刻度、推进回执与官方收盘历史。
 
+use crate::live_market_intraday_history::LiveMarketIntradayHistoryV1;
 use crate::live_market_price_history::LiveMarketPriceHistoryV1;
 use crate::live_market_price_path::{LiveInstrumentPricePathV1, LiveMarketPricePathStateV1};
 use crate::official_close::{OfficialCloseErrorV1, OfficialCloseHistoryV1};
@@ -965,6 +966,7 @@ pub struct LiveMarketStateV1 {
     receipts: LiveMarketAdvanceReceiptStoreV1,
     official_close_history: OfficialCloseHistoryV1,
     price_history: LiveMarketPriceHistoryV1,
+    intraday_history: LiveMarketIntradayHistoryV1,
     price_path: Option<LiveMarketPricePathStateV1>,
     state_hash: String,
 }
@@ -981,6 +983,9 @@ impl LiveMarketStateV1 {
         let price_history = LiveMarketPriceHistoryV1::empty().map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
+        let intraday_history = LiveMarketIntradayHistoryV1::empty().map_err(|error| {
+            failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+        })?;
         Self::build(
             clock,
             impact_policy,
@@ -988,6 +993,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             price_history,
+            intraday_history,
             None,
             true,
             true,
@@ -1005,6 +1011,9 @@ impl LiveMarketStateV1 {
         let price_history = LiveMarketPriceHistoryV1::empty().map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
+        let intraday_history = LiveMarketIntradayHistoryV1::empty().map_err(|error| {
+            failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+        })?;
         Self::build(
             clock,
             impact_policy,
@@ -1012,6 +1021,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             price_history,
+            intraday_history,
             None,
             false,
             true,
@@ -1029,6 +1039,9 @@ impl LiveMarketStateV1 {
         official_close_history: OfficialCloseHistoryV1,
         price_history: LiveMarketPriceHistoryV1,
     ) -> Result<Self, LiveRuntimeError> {
+        let intraday_history = LiveMarketIntradayHistoryV1::empty().map_err(|error| {
+            failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+        })?;
         Self::build(
             clock,
             impact_policy,
@@ -1036,6 +1049,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             price_history,
+            intraday_history,
             None,
             false,
             false,
@@ -1052,6 +1066,31 @@ impl LiveMarketStateV1 {
         price_history: LiveMarketPriceHistoryV1,
         price_path: Option<LiveMarketPricePathStateV1>,
     ) -> Result<Self, LiveRuntimeError> {
+        let intraday_history = LiveMarketIntradayHistoryV1::empty().map_err(|error| {
+            failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+        })?;
+        Self::new_with_price_history_path_and_intraday(
+            clock,
+            impact_policy,
+            ledger_tick,
+            receipts,
+            official_close_history,
+            price_history,
+            intraday_history,
+            price_path,
+        )
+    }
+
+    pub(crate) fn new_with_price_history_path_and_intraday(
+        clock: MarketSessionClockV1,
+        impact_policy: FillImpactTransitionPolicyV1,
+        ledger_tick: u64,
+        receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
+        official_close_history: OfficialCloseHistoryV1,
+        price_history: LiveMarketPriceHistoryV1,
+        intraday_history: LiveMarketIntradayHistoryV1,
+        price_path: Option<LiveMarketPricePathStateV1>,
+    ) -> Result<Self, LiveRuntimeError> {
         Self::build(
             clock,
             impact_policy,
@@ -1059,6 +1098,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             price_history,
+            intraday_history,
             price_path,
             false,
             false,
@@ -1073,6 +1113,7 @@ impl LiveMarketStateV1 {
         receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
         official_close_history: OfficialCloseHistoryV1,
         price_history: LiveMarketPriceHistoryV1,
+        intraday_history: LiveMarketIntradayHistoryV1,
         mut price_path: Option<LiveMarketPricePathStateV1>,
         initialize_open_path: bool,
         record_history: bool,
@@ -1093,6 +1134,7 @@ impl LiveMarketStateV1 {
             receipts: LiveMarketAdvanceReceiptStoreV1::from_btreemap(receipts)?,
             official_close_history,
             price_history,
+            intraday_history,
             price_path,
             state_hash: String::new(),
         };
@@ -1100,6 +1142,7 @@ impl LiveMarketStateV1 {
         value.validate_price_path()?;
         if record_history {
             value.record_current_price_history()?;
+            value.record_intraday_current_step_deferred()?;
         } else {
             value
                 .price_history
@@ -1176,6 +1219,7 @@ impl LiveMarketStateV1 {
             receipts,
             official_close_history,
             self.price_history.clone(),
+            self.intraday_history.clone(),
             Some(price_path),
             false,
             true,
@@ -1248,6 +1292,12 @@ impl LiveMarketStateV1 {
         &self.price_history
     }
 
+    /// 返回随市场所有者提交的日内细步轨迹历史。
+    #[must_use]
+    pub const fn intraday_history(&self) -> &LiveMarketIntradayHistoryV1 {
+        &self.intraday_history
+    }
+
     /// 返回随市场提交的版本化价格路径状态。
     #[must_use]
     pub const fn price_path(&self) -> Option<&LiveMarketPricePathStateV1> {
@@ -1288,6 +1338,25 @@ impl LiveMarketStateV1 {
         };
         self.price_history.record_market(view)?;
         Ok(())
+    }
+
+    /// 把当前价格路径步的最新价写入内存日内历史；不触发存档写入。
+    pub(crate) fn record_intraday_current_step_deferred(&mut self) -> Result<(), LiveRuntimeError> {
+        let day_id = self.clock.day_id();
+        let Some(price_path) = self.price_path.as_ref() else {
+            return Ok(());
+        };
+        let step = price_path.common_step_index()?;
+        for (instrument_id, entry) in price_path.instruments() {
+            self.intraday_history
+                .record_price(instrument_id, day_id, step, entry.state().last())
+                .map_err(|error| {
+                    failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+                })?;
+        }
+        self.intraday_history
+            .refresh_hash()
+            .map_err(|error| failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))
     }
 
     /// 复核已提交状态哈希。
@@ -1369,7 +1438,7 @@ impl LiveMarketStateV1 {
     }
 
     fn validate_for_advance_structure(&self) -> Result<(), LiveRuntimeError> {
-        self.validate_price_path()?;
+        self.validate_price_path_for_advance()?;
         self.price_history
             .validate_against_market(self.view())
             .map_err(|error| failure(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
@@ -1387,10 +1456,63 @@ impl LiveMarketStateV1 {
     }
 
     fn validate_price_path(&self) -> Result<(), LiveRuntimeError> {
-        match self.price_path.as_ref() {
-            Some(path) => path.validate_against_clock(&self.clock),
-            None => Ok(()),
+        self.validate_price_path_internal(true)
+    }
+
+    fn validate_price_path_for_advance(&self) -> Result<(), LiveRuntimeError> {
+        self.validate_price_path_internal(false)
+    }
+
+    fn validate_price_path_internal(&self, full_validate: bool) -> Result<(), LiveRuntimeError> {
+        if let Some(path) = self.price_path.as_ref() {
+            path.validate_against_clock(&self.clock)?;
         }
+        if self.intraday_history.is_empty() {
+            return Ok(());
+        }
+        if full_validate {
+            self.intraday_history.validate().map_err(|error| {
+                failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+            })?;
+        }
+        let path = self.price_path.as_ref().ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "intraday history exists without a price path",
+            )
+        })?;
+        if self.intraday_history.instrument_count() != path.instruments().len()
+            || path
+                .instruments()
+                .keys()
+                .any(|id| !self.intraday_history.contains_instrument(id))
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "intraday history instrument set differs from the price path",
+            ));
+        }
+        for (instrument_id, entry) in path.instruments() {
+            let last = self
+                .intraday_history
+                .last_sample(instrument_id)
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        "intraday history lane has no points",
+                    )
+                })?;
+            if last.day_id() > self.clock.day_id()
+                || (last.day_id() == self.clock.day_id()
+                    && last.tick() != u64::from(entry.state().step_index()))
+            {
+                return Err(failure(
+                    LiveRuntimeErrorCode::InvalidMarketState,
+                    "intraday history tail differs from the committed price path step",
+                ));
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn compute_legacy_v3_hash_with_official_close(
@@ -1581,6 +1703,7 @@ impl LiveMarketStateV1 {
             )),
         )?;
         self.clock = clock;
+        self.record_intraday_current_step_deferred()?;
         self.refresh_hash()
     }
 
@@ -1611,6 +1734,7 @@ impl LiveMarketStateV1 {
         let clock = rebase_clock_to_path_quotes(&self.clock, &path_candidate, None)?;
         self.price_path = Some(path_candidate);
         self.clock = clock;
+        self.record_intraday_current_step_deferred()?;
         Ok(true)
     }
 
@@ -1644,22 +1768,47 @@ impl LiveMarketStateV1 {
             self.clock.local_tick().checked_add(1).ok_or_else(|| {
                 failure(LiveRuntimeErrorCode::Overflow, "market local tick overflow")
             })?;
+        if self.price_path.is_none() {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "legacy market snapshot is read-only",
+            ));
+        }
+        let target = self.price_path_target_step(next_tick)?;
+        loop {
+            let current = self
+                .price_path
+                .as_ref()
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        "price path disappeared while advancing external tick",
+                    )
+                })?
+                .common_step_index()?;
+            if current >= target {
+                break;
+            }
+            if !self.advance_price_path_execution_step()? {
+                return Err(failure(
+                    LiveRuntimeErrorCode::InvalidMarketState,
+                    "price path ended before the external tick target",
+                ));
+            }
+        }
         let path = self.price_path.as_ref().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
-                "legacy market snapshot is read-only",
+                "price path disappeared while advancing external tick",
             )
         })?;
-        let mut path_candidate = path.clone();
-        path_candidate.advance_to_external_tick(self.clock.ticks_per_day(), next_tick)?;
-        let quotes = path_lane_quotes(&path_candidate)?;
+        let quotes = path_lane_quotes(path)?;
         let result = self
             .clock
             .advance_to_next_tick_with_path_quotes(&quotes)
             .map_err(|error| {
                 failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
             })?;
-        self.price_path = Some(path_candidate);
         self.clock = result.state().clone();
         self.record_current_price_history()?;
         Ok(result)
@@ -1676,6 +1825,7 @@ impl LiveMarketStateV1 {
 
     /// 批量推进内部使用的无完整状态哈希闭市版本。
     pub(crate) fn close_day_deferred(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
+        while self.advance_price_path_execution_step()? {}
         let path = self.price_path.as_ref().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
@@ -1691,6 +1841,7 @@ impl LiveMarketStateV1 {
         self.price_path = Some(path_candidate);
         self.clock = result.state().clone();
         self.record_current_price_history()?;
+        self.record_intraday_current_step_deferred()?;
         Ok(result)
     }
 
@@ -1726,6 +1877,7 @@ impl LiveMarketStateV1 {
         self.clock = next_clock;
         self.price_path = Some(next_path);
         self.record_current_price_history()?;
+        self.record_intraday_current_step_deferred()?;
         Ok(result)
     }
 
@@ -1825,6 +1977,11 @@ impl LiveMarketStateV1 {
                     .hash_reference("pricePathPolicy", &path.policy_hash()?)
                     .map_err(canonical_failure)?;
             }
+        }
+        if version >= MARKET_STATE_HASH_VERSION && !self.intraday_history.is_empty() {
+            writer
+                .hash_reference("intradayHistory", self.intraday_history.state_hash())
+                .map_err(canonical_failure)?;
         }
         writer
             .signed_long(

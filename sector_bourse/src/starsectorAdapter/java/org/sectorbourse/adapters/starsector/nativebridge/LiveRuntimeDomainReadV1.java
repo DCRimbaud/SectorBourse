@@ -688,6 +688,16 @@ final class LiveRuntimeDomainReadV1 {
    */
   HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
       String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    return readHostRuntimePriceHistory(
+        instrumentId, maximumSamples, beforeDayId, beforeTick, false);
+  }
+
+  HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
+      String instrumentId,
+      int maximumSamples,
+      Long beforeDayId,
+      Long beforeTick,
+      boolean includeIntraday) {
     owner.requireOwnerThread();
     owner.requireOpen();
     String requiredInstrument = requireText(instrumentId, "instrumentId");
@@ -708,6 +718,7 @@ final class LiveRuntimeDomainReadV1 {
     request.setExpectedSequence(owner.observation.sequence);
     request.setInstrumentId(requiredInstrument);
     request.setMaximumSamples(maximumSamples);
+    request.setIncludeIntraday(includeIntraday);
     if (beforeDayId != null) {
       request.setHasBeforeDayId(true);
       request.setBeforeDayId(beforeDayId.longValue());
@@ -727,7 +738,9 @@ final class LiveRuntimeDomainReadV1 {
                 + ":"
                 + Objects.toString(beforeDayId, "")
                 + ":"
-                + Objects.toString(beforeTick, ""));
+                + Objects.toString(beforeTick, "")
+                + ":"
+                + includeIntraday);
     owner.requireTypedReadObservation(response, before, "host runtime price history");
     if (response.getStatus() != sxb.protocol.LiveStatus.HOST_RUNTIME_PRICE_HISTORY) {
       throw envelopeFailure("host runtime price history returned an unsupported status");
