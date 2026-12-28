@@ -420,8 +420,8 @@ class UiComponentKitTest {
       assertEquals(2, view.rowCount());
       assertEquals(4, view.columnCount());
       assertEquals(14, view.children().size());
-      int expectedLineHeight = UiTheme.defaults().typography().tableLineHeight();
-      assertTrue(expectedLineHeight >= 17);
+      int expectedLineHeight = UiTheme.defaults().typography().tableLineHeight() + 1;
+      assertTrue(expectedLineHeight >= 20);
       assertEquals(colors.positive(), ((Text) view.children().get(1)).colorArgb());
       assertEquals(colors.negative(), ((Text) view.children().get(3)).colorArgb());
       assertEquals(colors.mutedText(), ((Text) view.children().get(13)).colorArgb());

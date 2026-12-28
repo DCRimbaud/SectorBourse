@@ -92,7 +92,7 @@ LunaLib 中以下开关职责分离：
 | `display.developerMode` | 打开开发者日志、更完整异常堆栈与诊断工作区信息；不改变交易规则 |
 | `display.uiLoggingEnabled` | 控制普通诊断日志；默认开启 |
 | `display.uiLoggingDetailed` | 增加高开销的详细 UI 诊断；排查完成后应关闭 |
-| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制，不等同于开发者模式 |
+| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制，不等同于开发者模式；成功保存后写入当前存档槽的 `sector_bourse/datasets/<scopeId>/` |
 
 ### 3.2 关键日志码
 
@@ -101,7 +101,7 @@ LunaLib 中以下开关职责分离：
 - `SXB-DEV-DAY-SLOW`：市场时钟/日开/公司日耗时；上下文中包含 `economyUs`、`projectionUs`、`planUs`、`signalsUs`、`markets` 等阶段拆分；
 - `SXB-DEV-STAGE-SLOW`：运行时阶段耗时；
 - `SXB-DEV-PERSISTENCE`、`SXB-SAVE-*`：保存绑定、导出、恢复和失败确认；
-- `SXB-DEV-DATASET`：开发者模式数据集录制状态；
+- `SXB-DEV-DATASET`：开发者模式数据集录制状态，日志路径应位于当前存档槽而非 `saves/common`；
 - `SXB-UI-WARN`、`SXB-UI-RUNTIME-READ`、`SXB-UI-CHAIN-MISMATCH`：UI 读取、数据链或刷新失败；
 - `SXB-HANDLE-*`、`SXB-LIVE-*`：旧句柄、线程、generation/sequence 或运行时命令错误；
 - `SXB-DIAG-*`：诊断事件捕获、落盘和导出失败。

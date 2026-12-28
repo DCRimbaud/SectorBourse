@@ -120,6 +120,27 @@ class WalkForwardSplitTest(unittest.TestCase):
         self.assertEqual(22, second.validation_start)
         self.assertEqual(34, second.test_start)
 
+    def test_max_train_days_keeps_recent_rolling_window(self) -> None:
+        folds = walk_forward.walk_forward_folds(
+            {"generation-a": list(range(120))},
+            horizon_days=5,
+            initial_train_days=20,
+            validation_days=5,
+            test_days=5,
+            step_days=5,
+            purge_days=5,
+            embargo_days=2,
+            max_train_days=30,
+        )
+        train_lengths = [
+            fold.train_end - fold.train_start + 1 for fold in folds
+        ]
+        self.assertTrue(all(length <= 30 for length in train_lengths))
+        self.assertEqual(30, max(train_lengths))
+        self.assertTrue(all(fold.max_train_days == 30 for fold in folds))
+        for fold in folds:
+            walk_forward.validate_fold_isolation(fold)
+
     def test_rejects_purge_shorter_than_horizon(self) -> None:
         with self.assertRaisesRegex(
             walk_forward.TrainingSplitError, "at least horizonDays"
@@ -131,6 +152,20 @@ class WalkForwardSplitTest(unittest.TestCase):
                 validation_days=10,
                 test_days=10,
                 purge_days=4,
+            )
+
+    def test_rejects_max_train_days_shorter_than_initial_window(self) -> None:
+        with self.assertRaisesRegex(
+            walk_forward.TrainingSplitError,
+            "maxTrainDays must be at least initialTrainDays",
+        ):
+            walk_forward.walk_forward_folds(
+                {"generation-a": list(range(120))},
+                horizon_days=5,
+                initial_train_days=20,
+                validation_days=5,
+                test_days=5,
+                max_train_days=19,
             )
 
     def test_rejects_nonconsecutive_days_and_insufficient_history(self) -> None:
@@ -182,6 +217,7 @@ class OfflineEvaluationTest(unittest.TestCase):
             self.assertFalse(result["productionEligible"])
             self.assertEqual(5, result["config"]["purgeDays"])
             self.assertEqual(2, result["config"]["embargoDays"])
+            self.assertIsNone(result["config"]["maxTrainDays"])
             self.assertRegex(result["evaluationSha256"], r"^[0-9a-f]{64}$")
             self.assertTrue((output_dir / "evaluation.json").exists())
             self.assertTrue((output_dir / "fold-summary.csv").exists())

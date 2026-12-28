@@ -571,7 +571,8 @@ class GameEntryContractTest {
     assertTrue(authority.contains("cashSession.liveRuntimeClient()"));
     assertTrue(authority.contains("public static boolean isTerminalRecoveryFailure"));
     assertTrue(plugin.contains("campaignSession.rustAuthorityRebindTerminal"));
-    assertTrue(plugin.contains("adoptRustTradingAuthority(session, authority)"));
+    assertTrue(plugin.contains("adoptRustTradingAuthority(session, authority, true)"));
+    assertTrue(plugin.contains("StarsectorSaveMarketDatasetDirectoryV1.hasDatasetScope()"));
     assertTrue(plugin.contains("refreshRustAuthoritySnapshotCache(authority)"));
     assertTrue(plugin.contains("RustWalletShortTransactionExecutorV1"));
     assertTrue(plugin.contains("Optional<WalletShortTransactionResultV1>"));
@@ -1244,7 +1245,7 @@ class GameEntryContractTest {
     assertTrue(recorder.contains("ACTION_ENQUEUE"));
     assertTrue(recorder.contains("ACTION_FLUSH"));
     assertTrue(recorder.contains("ACTION_DISCARD"));
-    assertTrue(recorder.contains("StarsectorCommonMarketDatasetDirectoryV1::commonRoot"));
+    assertTrue(recorder.contains("StarsectorSaveMarketDatasetDirectoryV1::datasetScopeRoot"));
     assertFalse(recorder.contains("failureReported"));
     assertFalse(recorder.contains("JSONObject"));
     assertFalse(recorder.contains("writeTextFileToCommon"));

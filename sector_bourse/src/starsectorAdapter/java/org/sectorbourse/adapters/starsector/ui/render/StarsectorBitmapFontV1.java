@@ -64,7 +64,13 @@ public final class StarsectorBitmapFontV1 {
     this.texturePath = texturePath;
     this.scaleWidth = scaleWidth;
     this.scaleHeight = scaleHeight;
-    this.fontLineHeight = fontLineHeight;
+    // FNT 的 lineHeight 只是名义行盒；中文字形 yoffset+height 可能多出 1px，
+    // 用实际最大字形底边参与垂直居中，避免上下边缘被紧贴的绘制矩形裁掉。
+    int visualLineHeight = fontLineHeight;
+    for (GlyphV1 glyph : glyphs.values()) {
+      visualLineHeight = Math.max(visualLineHeight, glyph.yoffset + glyph.height);
+    }
+    this.fontLineHeight = Math.max(fontLineHeight, visualLineHeight);
     this.renderScale = renderScale;
     // 开放寻址表按字形数保持半满以内，热路径查询只读 primitive 码点数组，避免 Integer 装箱。
     int capacity = glyphTableCapacity(glyphs.size());

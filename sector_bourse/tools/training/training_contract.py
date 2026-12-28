@@ -208,6 +208,8 @@ def dataset_schema(
     core_columns: Sequence[str],
     participant_columns: Sequence[str],
     signal_columns: Sequence[str],
+    fundamental_columns: Sequence[str],
+    derived_columns: Sequence[str],
     window_days: int,
     window_stride_days: int,
 ) -> Dict[str, Any]:
@@ -222,6 +224,8 @@ def dataset_schema(
             "core": list(core_columns),
             "participant": list(participant_columns),
             "signal": list(signal_columns),
+            "companyFundamental": list(fundamental_columns),
+            "derived": list(derived_columns),
         },
         "windowPolicy": {
             "maxWindowDays": 366,

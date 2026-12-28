@@ -21,7 +21,7 @@ writetable(training, csvPath);
 
 result = analyze_long_horizon(csvPath, 5, fullfile(root, 'output'), 1, ...
     'InitialTrainDays', 20, 'ValidationDays', 5, 'TestDays', 5, ...
-    'StepDays', 5, 'EmbargoDays', 2);
+    'StepDays', 5, 'EmbargoDays', 2, 'MaxTrainDays', 30);
 assert(result.foldCount >= 1);
 assert(result.purgeDays >= 5);
 assert(result.embargoDays == 2);
@@ -38,6 +38,13 @@ folds = walk_forward_folds(generation, day, 5, ...
     'StepDays', 5, 'PurgeDays', 5, 'EmbargoDays', 2);
 assert(all([folds.trainEnd] + 5 + 2 < [folds.validationStart]));
 assert(all([folds.validationEnd] + 5 + 2 < [folds.testStart]));
+rolling = walk_forward_folds(generation, day, 5, ...
+    'InitialTrainDays', 20, 'ValidationDays', 5, 'TestDays', 5, ...
+    'StepDays', 5, 'PurgeDays', 5, 'EmbargoDays', 2, ...
+    'MaxTrainDays', 30);
+trainLengths = [rolling.trainEnd] - [rolling.trainStart] + 1;
+assert(all(trainLengths <= 30));
+assert(any(trainLengths == 30));
 failure = false;
 try
     walk_forward_folds(generation, day, 5, 'PurgeDays', 4);

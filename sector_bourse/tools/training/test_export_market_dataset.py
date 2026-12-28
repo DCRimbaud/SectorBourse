@@ -78,6 +78,8 @@ EXPECTED_ONE_DAY_COLUMNS = (
     *EXPECTED_CORE_COLUMNS,
     *EXPECTED_PARTICIPANT_COLUMNS,
     *EXPECTED_SIGNAL_COLUMNS,
+    *exporter.COMPANY_FUNDAMENTAL_COLUMNS,
+    *exporter.DERIVED_COLUMNS,
     "future_return_ppm_1",
     "max_drawdown_ppm_1",
     "target_day_1",
@@ -773,6 +775,228 @@ class ExportMarketDatasetTest(unittest.TestCase):
                     (1,),
                     window_days=367,
                 )
+
+    def test_overlapping_windows_emit_continuous_unique_rows_and_global_labels(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            records = [
+                _record("generation-a", "stock-001", day, 0, 1000 + day, "a")
+                for day in range(400)
+            ]
+            _write_dataset(dataset, records)
+            output = root / "market.csv"
+            manifest = exporter.export_dataset(
+                dataset,
+                output,
+                horizons=(5,),
+                window_days=366,
+                window_stride_days=180,
+            )
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(400, len(rows))
+            self.assertEqual(400, len({row["dayId"] for row in rows}))
+            boundary = next(row for row in rows if row["dayId"] == "365")
+            self.assertNotEqual("", boundary["future_return_ppm_5"])
+            self.assertEqual(400, manifest["quality"]["maxConsecutiveDaysPerSeries"])
+            self.assertEqual(395, manifest["quality"]["labeledRowsByHorizon"]["5"])
+
+    def test_requires_minimum_consecutive_days_before_writing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset = root / "dataset"
+            _write_fixture_dataset(dataset, ".json")
+            output = root / "market.csv"
+            with self.assertRaisesRegex(
+                exporter.DatasetError, "below required consecutive-day threshold 10"
+            ):
+                exporter.export_dataset(
+                    dataset,
+                    output,
+                    horizons=(1,),
+                    require_min_days_per_series=10,
+                )
+            self.assertFalse(output.exists())
+
+    def test_company_and_faction_inertia_features_export_without_entity_one_hot(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            records = []
+            for day in range(25):
+                record = _record(
+                    "generation-a",
+                    "stock-001",
+                    day,
+                    0,
+                    1_000 + day,
+                    "a",
+                )
+                covered = 1 + int(day >= 10)
+                record["companyFundamentals"] = {
+                    "companyId": "company-a",
+                    "factionId": "mod_faction_x",
+                    "normalizedSector": "industry",
+                    "aggregationKind": "FactionSectorConsortium",
+                    "listed": True,
+                    "marketExistence": "Present",
+                    "observationQuality": "Valid",
+                    "historyMaturity": "Mature",
+                    "ownershipReview": "None",
+                    "instrumentLifecycle": "Active",
+                    "lifecycleVersion": 1 + day,
+                    "validObservationWindows": 10 + day,
+                    "coveragePpm": 1_000_000,
+                    "economicFlowProxy": 1_000 + day * 10,
+                    "assetProxy": 10_000 + day * 100,
+                    "coveredMarketIds": [
+                        f"market-{index}" for index in range(covered)
+                    ],
+                    "missingMarketIds": [],
+                    "marketExposures": [
+                        {
+                            "marketId": f"market-{index}",
+                            "activeEconomy": True,
+                        }
+                        for index in range(covered)
+                    ],
+                    "factionCompanyCount": 3,
+                    "factionMarketCount": 5 + int(day >= 10),
+                    "factionEconomicFlowProxy": 4_000 + day * 20,
+                    "factionAssetProxy": 40_000 + day * 200,
+                    "sectorCompanyCount": 2,
+                    "sectorEconomicFlowProxy": 2_000 + day * 10,
+                    "sectorAssetProxy": 20_000 + day * 100,
+                }
+                records.append(record)
+            _write_dataset(dataset, records)
+            output = root / "market.csv"
+            manifest = exporter.export_dataset(
+                dataset,
+                output,
+                horizons=(1,),
+                window_days=366,
+                window_stride_days=180,
+            )
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual("1", rows[0]["companyCoveredMarketCount"])
+            self.assertEqual("", rows[0]["companyCoveredMarketDelta1d"])
+            self.assertEqual("1", rows[10]["companyCoveredMarketDelta1d"])
+            self.assertEqual("10000", rows[1]["companyEconomicFlowDelta1dPpm"])
+            self.assertEqual("1000", rows[1]["pastReturn1dPpm"])
+            self.assertTrue(rows[20]["realizedVolatility20dPpm"])
+            self.assertNotIn("factionId", rows[0])
+            self.assertNotIn("companyId", rows[0])
+            self.assertIn(
+                "factionAssetDelta20dPpm",
+                manifest["schema"]["featureGroups"]["derived"],
+            )
+            self.assertIn(
+                "factionAssetProxy",
+                manifest["schema"]["featureGroups"]["companyFundamental"],
+            )
+
+    def test_future_price_changes_do_not_alter_past_feature_columns(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            base_dir = root / "base"
+            changed_dir = root / "changed"
+            base_dir.mkdir()
+            changed_dir.mkdir()
+            base_records = []
+            changed_records = []
+            for day in range(25):
+                record = _record(
+                    "generation-a", "stock-001", day, 0, 1000 + day, "a"
+                )
+                record["companyFundamentals"] = {
+                    "companyId": "company-a",
+                    "factionId": "faction-a",
+                    "normalizedSector": "industry",
+                    "aggregationKind": "FactionSectorConsortium",
+                    "listed": True,
+                    "marketExistence": "Present",
+                    "observationQuality": "Valid",
+                    "historyMaturity": "Mature",
+                    "ownershipReview": "None",
+                    "instrumentLifecycle": "Active",
+                    "lifecycleVersion": day + 1,
+                    "validObservationWindows": day + 10,
+                    "coveragePpm": 1_000_000,
+                    "economicFlowProxy": 1000 + day * 10,
+                    "assetProxy": 10000 + day * 100,
+                    "coveredMarketIds": ["market-a"],
+                    "missingMarketIds": [],
+                    "marketExposures": [
+                        {"marketId": "market-a", "activeEconomy": True}
+                    ],
+                    "factionCompanyCount": 1,
+                    "factionMarketCount": 1,
+                    "factionEconomicFlowProxy": 1000 + day * 10,
+                    "factionAssetProxy": 10000 + day * 100,
+                    "sectorCompanyCount": 1,
+                    "sectorEconomicFlowProxy": 1000 + day * 10,
+                    "sectorAssetProxy": 10000 + day * 100,
+                }
+                base_records.append(record)
+                changed = copy.deepcopy(record)
+                if day == 24:
+                    changed["cleanMarkRaw"] = 999999
+                changed_records.append(changed)
+            _write_dataset(base_dir, base_records)
+            _write_dataset(changed_dir, changed_records)
+            base_out = root / "base.csv"
+            changed_out = root / "changed.csv"
+            manifest = exporter.export_dataset(
+                base_dir, base_out, horizons=(1,), window_days=366
+            )
+            exporter.export_dataset(
+                changed_dir, changed_out, horizons=(1,), window_days=366
+            )
+
+            schema_groups = manifest["schema"]["featureGroups"]
+            all_features = [
+                column
+                for group in schema_groups.values()
+                for column in group
+            ]
+            for prefix in (
+                "future_return_ppm_",
+                "max_drawdown_ppm_",
+                "target_day_",
+            ):
+                self.assertFalse(any(column.startswith(prefix) for column in all_features))
+
+            with base_out.open("r", encoding="utf-8", newline="") as handle:
+                base_rows = list(csv.DictReader(handle))
+            with changed_out.open("r", encoding="utf-8", newline="") as handle:
+                changed_rows = list(csv.DictReader(handle))
+            compared = [
+                column
+                for column in manifest["columns"]
+                if not column.startswith(
+                    ("future_return_ppm_", "max_drawdown_ppm_", "target_day_")
+                )
+            ]
+            for day in range(23):
+                base_row = next(row for row in base_rows if row["dayId"] == str(day))
+                changed_row = next(
+                    row for row in changed_rows if row["dayId"] == str(day)
+                )
+                for column in compared:
+                    self.assertEqual(
+                        base_row[column],
+                        changed_row[column],
+                        f"day {day} feature {column} used a future price",
+                    )
 
     def test_cli_window_defaults_materialize_full_label_range(self) -> None:
         args = exporter._parse_args(

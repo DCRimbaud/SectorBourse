@@ -14,10 +14,13 @@ import java.util.Objects;
 
 /** 顶部行业涨跌行情表。 */
 public final class SectorBreadthTableViewV1 extends UiContainer {
-  // 默认 15px 位图字体的 FNT 行盒为 17px；行高不足会裁掉字形上下边缘。
+  // 默认 15px 位图字体 FNT 行盒为 17px，中文字形 yoffset+height 最大可到 18px。
   private static final int LINE_HEIGHT = UiTheme.defaults().typography().tableLineHeight();
+  // 在逻辑行盒上下留出 1px 安全区，避免缩放后的抗锯齿边缘被节点/表格裁剪。
+  private static final int TEXT_LINE_HEIGHT = LINE_HEIGHT + 1;
   private static final int MAX_ROWS = 3;
-  private static final int ROW_GAP = 2;
+  // 高度 40px 的导航槽必须容纳两行；用无间隙分隔线替代额外 2px 行距。
+  private static final int ROW_GAP = 0;
   private static final int CELL_GAP = 1;
   private static final int CELL_PADDING_X = 2;
   private static final int MINIMUM_VALUE_WIDTH = 24;
@@ -108,14 +111,14 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
           new Text(
               UiStyle.of(),
               entry.name(),
-              UiTextStyle.singleLine("default", LINE_HEIGHT).ellipsize(true),
+              UiTextStyle.singleLine("default", TEXT_LINE_HEIGHT).ellipsize(true),
               colors.text(),
               1f));
       addChild(
           new Text(
               UiStyle.of(),
               entry.value(),
-              UiTextStyle.singleLine("default", LINE_HEIGHT)
+              UiTextStyle.singleLine("default", TEXT_LINE_HEIGHT)
                   .alignment(UiTextAlignment.RIGHT)
                   .ellipsize(false),
               toneColor(colors, entry.tone()),
@@ -145,13 +148,14 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
                       + CELL_PADDING_X * 2f
                       + 4f));
     }
-    int desiredHeight = LINE_HEIGHT + ROW_GAP * Math.max(0, Math.min(MAX_ROWS, entries.size()) - 1);
+    int desiredHeight =
+        TEXT_LINE_HEIGHT + ROW_GAP * Math.max(0, Math.min(MAX_ROWS, entries.size()) - 1);
     return UiSizing.resolve(
         style(),
         widthSpec,
         heightSpec,
         Math.max(1, desiredWidth),
-        Math.max(LINE_HEIGHT, desiredHeight));
+        Math.max(TEXT_LINE_HEIGHT, desiredHeight));
   }
 
   @Override
@@ -177,7 +181,7 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
                     (int)
                         Math.floor(
                             (assignedBounds.height() + ROW_GAP)
-                                / (float) (LINE_HEIGHT + ROW_GAP)))));
+                                / (float) (TEXT_LINE_HEIGHT + ROW_GAP)))));
     int maximumCellWidth = 0;
     for (EntryV1 entry : entries) {
       maximumCellWidth =
@@ -217,15 +221,18 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
               MINIMUM_VALUE_WIDTH,
               Math.min(innerWidth, Math.round(textWidth(valueText.text(), context)) + 1));
       int nameWidth = Math.max(1, innerWidth - valueWidth - 1);
-      int textY = Math.round(cellY + (rowHeight - LINE_HEIGHT) * 0.5f);
+      int textY = Math.round(cellY + (rowHeight - TEXT_LINE_HEIGHT) * 0.5f);
       UiLayoutPass.layoutChild(
           nameText,
-          UiRect.of(Math.round(cellX) + CELL_PADDING_X, textY, nameWidth, LINE_HEIGHT),
+          UiRect.of(Math.round(cellX) + CELL_PADDING_X, textY, nameWidth, TEXT_LINE_HEIGHT),
           context);
       UiLayoutPass.layoutChild(
           valueText,
           UiRect.of(
-              Math.round(cellX) + CELL_PADDING_X + nameWidth + 1, textY, valueWidth, LINE_HEIGHT),
+              Math.round(cellX) + CELL_PADDING_X + nameWidth + 1,
+              textY,
+              valueWidth,
+              TEXT_LINE_HEIGHT),
           context);
     }
   }

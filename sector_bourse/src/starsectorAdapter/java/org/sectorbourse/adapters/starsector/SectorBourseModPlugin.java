@@ -53,6 +53,7 @@ import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
 import org.sectorbourse.adapters.starsector.telemetry.MarketDatasetRecorderV1;
+import org.sectorbourse.adapters.starsector.telemetry.StarsectorSaveMarketDatasetDirectoryV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
@@ -1306,7 +1307,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   /** 激活已经创建但尚未接入插件回调的 Rust 权威。 */
   private static synchronized void adoptRustTradingAuthority(
-      StarsectorCampaignSessionV1 session, RustTradingAuthorityV1 authority) {
+      StarsectorCampaignSessionV1 session,
+      RustTradingAuthorityV1 authority,
+      boolean queueInitialObservation) {
     Objects.requireNonNull(session, "session");
     Objects.requireNonNull(authority, "authority");
     if (session.closed) {
@@ -1330,8 +1333,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + authority.observation().dayId()
               + " tick="
               + authority.observation().tick());
-      // 开局或读档后的首个 committed 状态也进入内存队列；玩家立刻保存时首日不会漏录。
-      afterRustMarketAdvance();
+      if (queueInitialObservation) {
+        // 新开局与首次绑定采集的旧档立即排队首日；同一存档已有绑定后不再重复排队读档当日，
+        // 避免玩家读档后于同日交易再保存时把同一路径误判成不同分支而封死后续采集。
+        afterRustMarketAdvance();
+      }
     } catch (RuntimeException | LinkageError failure) {
       disableRustTradingAuthority(session);
       throw failure;
@@ -1975,7 +1981,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 freshPlan.riskPolicyId(),
                 session.activeMarketDayOpenSource);
-        adoptRustTradingAuthority(session, authority);
+        adoptRustTradingAuthority(session, authority, true);
         ensureCampaignEventListener();
         initializeRustDividendAndOptionalFunds(session, authority);
         bindWalletSession(session);
@@ -2010,7 +2016,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
               StockRiskPolicyV1.currentRetailDefault().policyId(),
               restoredDayOpenSource);
-      adoptRustTradingAuthority(session, authority);
+      adoptRustTradingAuthority(
+          session, authority, !StarsectorSaveMarketDatasetDirectoryV1.hasDatasetScope());
       ensureCampaignEventListener();
       initializeRustDividendAndOptionalFunds(session, authority);
       bindWalletSession(session);

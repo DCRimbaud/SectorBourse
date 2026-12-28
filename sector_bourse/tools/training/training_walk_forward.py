@@ -25,6 +25,7 @@ class FoldSpec:
     purge_days: int
     embargo_days: int
     boundary_sha256: str
+    max_train_days: int | None = None
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -40,6 +41,7 @@ class FoldSpec:
             "purgeDays": self.purge_days,
             "embargoDays": self.embargo_days,
             "boundarySha256": self.boundary_sha256,
+            "maxTrainDays": self.max_train_days,
         }
 
 
@@ -105,6 +107,7 @@ def walk_forward_folds(
     step_days: int | None = None,
     purge_days: int | None = None,
     embargo_days: int = 1,
+    max_train_days: int | None = None,
 ) -> Tuple[FoldSpec, ...]:
     """Build expanding train, rolling validation, rolling test folds per generation."""
     horizon = _positive_int(horizon_days, "horizonDays")
@@ -118,6 +121,12 @@ def walk_forward_folds(
     if purge < horizon:
         raise TrainingSplitError("purgeDays must be at least horizonDays")
     embargo = _non_negative_int(embargo_days, "embargoDays")
+    if max_train_days is not None:
+        max_train = _positive_int(max_train_days, "maxTrainDays")
+        if max_train < initial:
+            raise TrainingSplitError("maxTrainDays must be at least initialTrainDays")
+    else:
+        max_train = None
     if not generation_days:
         raise TrainingSplitError("at least one generation is required")
 
@@ -153,6 +162,8 @@ def walk_forward_folds(
             test_end_index = test_start_index + test - 1
             if train_end_index < initial - 1:
                 raise TrainingSplitError("internal split boundary underflow")
+            if max_train is not None:
+                train_start_index = max(0, train_end_index - max_train + 1)
 
             train_start = days[train_start_index]
             train_end = days[train_end_index]
@@ -172,6 +183,7 @@ def walk_forward_folds(
                 horizon_days=horizon,
                 purge_days=purge,
                 embargo_days=embargo,
+                max_train_days=max_train,
                 boundary_sha256=_boundary_digest(
                     generation_id,
                     train_start,

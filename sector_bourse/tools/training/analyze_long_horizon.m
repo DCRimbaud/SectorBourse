@@ -1,10 +1,24 @@
 function result = analyze_long_horizon(csvPath, horizonDays, outputDir, ridgeLambda, varargin)
-%ANALYZE_LONG_HORIZON Offline ridge and event-response analysis for exported CSV.
-% This function uses base MATLAB matrix algebra and does not require the
-% Statistics and Machine Learning Toolbox. It never writes to the Mod or save.
+%ANALYZE_LONG_HORIZON 使用导出的训练 CSV 做离线岭回归与事件响应分析。
+%
+% 流程：
+%   1. 读取 CSV 并筛选当前可用的数值特征；
+%   2. 丢弃特征或目标缺失的行，不能把缺失值当成 0；
+%   3. 用 walk_forward_folds 按时间切成互不泄漏的训练/验证/测试折；
+%   4. 每折只用训练集标准化并拟合岭回归；
+%   5. 汇总样本外指标并写出 CSV/JSON 证据。
+%
+% 可选参数通过 varargin 传给 walk_forward_folds，例如：
+%   'InitialTrainDays', 180, 'ValidationDays', 30, 'TestDays', 30,
+%   'StepDays', 30, 'PurgeDays', horizonDays, 'EmbargoDays', 2,
+%   'MaxTrainDays', 366
+%
+% 边界：只做离线分析，不修改游戏存档、Rust 状态或 Mod 设置；
+%       不依赖 Statistics and Machine Learning Toolbox。
 
+%% 1. 输入参数校验
 if nargin < 2
-    error('csvPath and horizonDays are required');
+    error('csvPath 和 horizonDays 为必填参数');
 end
 if nargin < 3 || strlength(string(outputDir)) == 0
     outputDir = fullfile(fileparts(csvPath), sprintf('analysis-%d', horizonDays));
@@ -13,68 +27,66 @@ if nargin < 4
     ridgeLambda = 10;
 end
 if ~isscalar(horizonDays) || horizonDays <= 0 || horizonDays > 365
-    error('horizonDays must be within 1..365');
+    error('horizonDays 必须在 1..365 之间');
 end
 if ~isscalar(ridgeLambda) || ~isfinite(ridgeLambda) || ridgeLambda < 0
-    error('ridgeLambda must be finite and non-negative');
+    error('ridgeLambda 必须是有限非负数');
 end
 
-targetColumn = sprintf('future_return_ppm_%d', horizonDays);
+%% 2. 读取数据并准备特征
 tableData = readtable(csvPath, 'VariableNamingRule', 'preserve');
-if ~ismember(targetColumn, tableData.Properties.VariableNames)
-    error('Missing target column %s', targetColumn);
+targetColumn = sprintf('future_return_ppm_%d', horizonDays);
+require_columns(tableData, {targetColumn, 'dayId', 'generationId'});
+featureNames = select_existing_columns(tableData, training_feature_columns().all);
+dataset = prepare_dataset(tableData, targetColumn, featureNames);
+
+%% 3. 生成时间切分并逐折训练
+% 所有标准化参数、回归系数都只在当前折 trainMask 内拟合。
+folds = walk_forward_folds( ...
+    dataset.generation, dataset.dayId, horizonDays, varargin{:});
+evaluation = evaluate_folds(dataset, folds, horizonDays, ridgeLambda);
+
+%% 4. 汇总结果与事件响应
+eventTable = event_response_table(tableData, horizonDays);
+result = build_result( ...
+    csvPath, horizonDays, ridgeLambda, dataset, folds, evaluation, eventTable);
+
+write_outputs(outputDir, horizonDays, result);
+print_summary(horizonDays, result, outputDir);
 end
 
-featureNames = {};
-candidateFeatures = [ ...
-    "spreadBps", "effectiveSpreadBps", "lotSizeUnits", ...
-    "baseVolumeAtOpenUnits", "tickBudgetUnits", "dailyPlayerBudgetUnits", ...
-    "dailyPlayerConsumedUnits", "permanentImpactBps", "inventoryPressureBps", ...
-    "inventoryPressureCapBps", "retailAttentionPpm", "retailSentimentPpm", ...
-    "institutionValuationGapPpm", "institutionTargetExposurePpm", ...
-    "institutionRebalanceRatePpm", "factionBudgetUnits", ...
-    "factionStrategicTargetPpm", "factionStrategicPressureBps", ...
-    "externalSavingsRatePpm", "externalWithdrawalRatePpm", ...
-    "retailActivityDeltaPpm", "institutionActivityDeltaPpm", ...
-    "factionActivityDeltaPpm", "retailParticipationPpm", ...
-    "institutionParticipationPpm", "factionParticipationPpm", ...
-    "externalFlowPressureBps", "attentionPpm", "liquidityStressPpm", ...
-    "borrowSupplyHintUnits", "signalCount", "signalEffectivePressureSum", ...
-    "signalPositiveCount", "signalNegativeCount", "signalAttentionSum", ...
-    "signalLiquiditySum", "retailFlowPpm", "institutionFlowPpm", ...
-    "factionFlowPpm", "flowPressureBps", "eventCount", "eventPressureBps"];
-for index = 1:numel(candidateFeatures)
-    name = char(candidateFeatures(index));
-    if ismember(name, tableData.Properties.VariableNames)
-        featureNames{end + 1} = name; %#ok<AGROW>
-    end
-end
-if isempty(featureNames)
-    error('No supported feature columns found');
-end
-
-dayId = numeric_column(tableData, 'dayId');
-target = numeric_column(tableData, targetColumn);
+function dataset = prepare_dataset(tableData, targetColumn, featureNames)
+%PREPARE_DATASET 提取特征矩阵并过滤缺失样本。
+dayId = training_numeric_column(tableData, 'dayId');
+target = training_numeric_column(tableData, targetColumn);
 generation = string(tableData.generationId);
 featureMatrix = zeros(height(tableData), numel(featureNames));
 for index = 1:numel(featureNames)
-    featureMatrix(:, index) = numeric_column(tableData, featureNames{index});
+    featureMatrix(:, index) = ...
+        training_numeric_column(tableData, featureNames(index));
 end
-valid = isfinite(dayId) & isfinite(target) & all(isfinite(featureMatrix), 2) ...
-    & strlength(generation) > 0;
+
+% 标签为空表示未来不足 horizonDays 天；特征缺失表示当前样本不可用。
+valid = isfinite(dayId) & isfinite(target) ...
+    & all(isfinite(featureMatrix), 2) & strlength(generation) > 0;
 dayId = dayId(valid);
 target = target(valid);
 generation = generation(valid);
 featureMatrix = featureMatrix(valid, :);
 if height(featureMatrix) < 20
-    error('At least 20 complete observations are required');
+    error('过滤缺失后至少需要 20 个完整观测样本');
 end
 
-folds = walk_forward_folds(generation, dayId, horizonDays, varargin{:});
-foldCount = numel(folds);
-trainRows = 0;
-validationRows = 0;
-testRows = 0;
+dataset = struct( ...
+    'dayId', dayId, ...
+    'target', target, ...
+    'generation', generation, ...
+    'featureMatrix', featureMatrix, ...
+    'featureNames', featureNames);
+end
+
+function evaluation = evaluate_folds(dataset, folds, horizonDays, ridgeLambda)
+%EVALUATE_FOLDS 对每个时间折执行标准化、岭回归和样本外预测。
 validationActual = [];
 validationPrediction = [];
 testActual = [];
@@ -83,122 +95,161 @@ testMeanPrediction = [];
 testZeroPrediction = [];
 coefficientRows = {};
 foldMetricRows = {};
-for foldIndex = 1:foldCount
-    fold = folds(foldIndex);
-    generationMask = generation == fold.generation;
-    trainMask = generationMask & dayId >= fold.trainStart & dayId <= fold.trainEnd;
-    validationMask = generationMask ...
-        & dayId >= fold.validationStart & dayId <= fold.validationEnd;
-    testMask = generationMask & dayId >= fold.testStart & dayId <= fold.testEnd;
-    if nnz(trainMask) < 10 || nnz(validationMask) < 1 || nnz(testMask) < 1
-        error('Fold %d did not produce enough train/validation/test rows', ...
-            fold.foldIndex);
-    end
-    [scaledFeatures, ~, ~] = standardize(featureMatrix, trainMask);
-    [foldCoefficients, foldIntercept] = ridge_fit( ...
-        scaledFeatures(trainMask, :), target(trainMask), ridgeLambda);
-    foldValidationPrediction = ...
-        foldIntercept + scaledFeatures(validationMask, :) * foldCoefficients;
-    foldTestPrediction = ...
-        foldIntercept + scaledFeatures(testMask, :) * foldCoefficients;
-    foldTrainMean = mean(target(trainMask));
-    foldMeanPrediction = repmat(foldTrainMean, nnz(testMask), 1);
+trainRows = 0;
+validationRows = 0;
+testRows = 0;
 
-    validationActual = [validationActual; target(validationMask)]; %#ok<AGROW>
-    validationPrediction = [validationPrediction; foldValidationPrediction]; %#ok<AGROW>
-    testActual = [testActual; target(testMask)]; %#ok<AGROW>
-    testPrediction = [testPrediction; foldTestPrediction]; %#ok<AGROW>
-    testMeanPrediction = [testMeanPrediction; foldMeanPrediction]; %#ok<AGROW>
+for foldIndex = 1:numel(folds)
+    fold = folds(foldIndex);
+    [trainMask, validationMask, testMask] = fold_masks(dataset, fold);
+    if nnz(trainMask) < 10 || nnz(validationMask) < 1 || nnz(testMask) < 1
+        error('折 %d 的训练/验证/测试样本不足', fold.foldIndex);
+    end
+
+    % 标准化参数只来自训练集，然后原样应用到验证和测试样本。
+    [scaledFeatures, ~, ~] = ...
+        training_standardize(dataset.featureMatrix, trainMask);
+    [coefficients, intercept] = training_ridge_fit( ...
+        scaledFeatures(trainMask, :), dataset.target(trainMask), ridgeLambda);
+
+    validationPredictionFold = ...
+        intercept + scaledFeatures(validationMask, :) * coefficients;
+    testPredictionFold = ...
+        intercept + scaledFeatures(testMask, :) * coefficients;
+    trainMean = mean(dataset.target(trainMask));
+    testMeanFold = repmat(trainMean, nnz(testMask), 1);
+
+    validationActual = [validationActual; dataset.target(validationMask)]; %#ok<AGROW>
+    validationPrediction = [validationPrediction; validationPredictionFold]; %#ok<AGROW>
+    testActual = [testActual; dataset.target(testMask)]; %#ok<AGROW>
+    testPrediction = [testPrediction; testPredictionFold]; %#ok<AGROW>
+    testMeanPrediction = [testMeanPrediction; testMeanFold]; %#ok<AGROW>
     testZeroPrediction = [testZeroPrediction; zeros(nnz(testMask), 1)]; %#ok<AGROW>
     trainRows = trainRows + nnz(trainMask);
     validationRows = validationRows + nnz(validationMask);
     testRows = testRows + nnz(testMask);
 
-    for featureIndex = 1:numel(featureNames)
+    for featureIndex = 1:numel(dataset.featureNames)
         coefficientRows(end + 1, :) = { ... %#ok<AGROW>
-            fold.foldIndex, string(featureNames{featureIndex}), ...
-            foldCoefficients(featureIndex)};
+            fold.foldIndex, dataset.featureNames(featureIndex), ...
+            coefficients(featureIndex)};
     end
-    foldValidationMetrics = regression_metrics( ...
-        target(validationMask), foldValidationPrediction);
-    foldTestMetrics = regression_metrics(target(testMask), foldTestPrediction);
+    validationMetrics = training_regression_metrics( ...
+        dataset.target(validationMask), validationPredictionFold);
+    testMetrics = training_regression_metrics( ...
+        dataset.target(testMask), testPredictionFold);
     foldMetricRows(end + 1, :) = { ... %#ok<AGROW>
         fold.foldIndex, string(fold.generation), ...
         nnz(trainMask), nnz(validationMask), nnz(testMask), ...
         fold.trainStart, fold.trainEnd, ...
         fold.validationStart, fold.validationEnd, ...
         fold.testStart, fold.testEnd, ...
-        foldValidationMetrics.rmsePpm, foldTestMetrics.rmsePpm, ...
-        foldTestMetrics.balancedDirectionalAccuracy};
+        validationMetrics.rmsePpm, testMetrics.rmsePpm, ...
+        testMetrics.balancedDirectionalAccuracy};
 end
 
-validationMetrics = regression_metrics(validationActual, validationPrediction);
-testMetrics = regression_metrics(testActual, testPrediction);
-testMeanMetrics = regression_metrics(testActual, testMeanPrediction);
-testZeroMetrics = regression_metrics(testActual, testZeroPrediction);
-
-coefficientTable = cell2table(coefficientRows, 'VariableNames', ...
+evaluation = struct();
+evaluation.trainRows = trainRows;
+evaluation.validationRows = validationRows;
+evaluation.testRows = testRows;
+evaluation.validation = training_regression_metrics( ...
+    validationActual, validationPrediction);
+evaluation.test = training_regression_metrics( ...
+    testActual, testPrediction);
+evaluation.testTrainMeanBaseline = training_regression_metrics( ...
+    testActual, testMeanPrediction);
+evaluation.testZeroBaseline = training_regression_metrics( ...
+    testActual, testZeroPrediction);
+evaluation.coefficients = cell2table(coefficientRows, 'VariableNames', ...
     {'foldIndex', 'feature', 'standardizedCoefficient'});
-foldMetricTable = cell2table(foldMetricRows, 'VariableNames', ...
+evaluation.foldMetrics = cell2table(foldMetricRows, 'VariableNames', ...
     {'foldIndex', 'generation', 'trainRows', 'validationRows', 'testRows', ...
      'trainStart', 'trainEnd', 'validationStart', 'validationEnd', ...
      'testStart', 'testEnd', 'validationRmsePpm', 'testRmsePpm', ...
      'testBalancedDirectionalAccuracy'});
-foldBoundaryTable = struct2table(folds);
-eventTable = event_response_table(tableData, horizonDays);
-
-if ~exist(outputDir, 'dir')
-    mkdir(outputDir);
 end
-writetable(coefficientTable, fullfile(outputDir, sprintf('coefficients-%d.csv', horizonDays)));
-writetable(foldMetricTable, fullfile(outputDir, sprintf('fold-metrics-%d.csv', horizonDays)));
-writetable(foldBoundaryTable, ...
-    fullfile(outputDir, sprintf('fold-boundaries-%d.csv', horizonDays)));
-writetable(eventTable, fullfile(outputDir, sprintf('event-response-%d.csv', horizonDays)));
 
+function [trainMask, validationMask, testMask] = fold_masks(dataset, fold)
+%FOLD_MASKS 按序列 ID 和 dayId 唯一定位当前折的三个时间段。
+generationMask = dataset.generation == fold.generation;
+trainMask = generationMask ...
+    & dataset.dayId >= fold.trainStart & dataset.dayId <= fold.trainEnd;
+validationMask = generationMask ...
+    & dataset.dayId >= fold.validationStart & dataset.dayId <= fold.validationEnd;
+testMask = generationMask ...
+    & dataset.dayId >= fold.testStart & dataset.dayId <= fold.testEnd;
+end
+
+function result = build_result( ...
+        csvPath, horizonDays, ridgeLambda, dataset, folds, evaluation, eventTable)
+%BUILD_RESULT 整理对外返回的稳定结果结构。
 result = struct();
 result.csvPath = char(csvPath);
 result.horizonDays = horizonDays;
 result.ridgeLambda = ridgeLambda;
-result.rowCount = height(featureMatrix);
-result.foldCount = foldCount;
+result.rowCount = height(dataset.featureMatrix);
+result.foldCount = numel(folds);
 result.purgeDays = folds(1).purgeDays;
 result.embargoDays = folds(1).embargoDays;
-result.trainRows = trainRows;
-result.validationRows = validationRows;
-result.testRows = testRows;
+result.trainRows = evaluation.trainRows;
+result.validationRows = evaluation.validationRows;
+result.testRows = evaluation.testRows;
 result.folds = folds;
 result.config = struct( ...
     'horizonDays', folds(1).horizonDays, ...
     'purgeDays', folds(1).purgeDays, ...
-    'embargoDays', folds(1).embargoDays);
-result.features = featureNames;
-result.validation = validationMetrics;
-result.test = testMetrics;
-result.testTrainMeanBaseline = testMeanMetrics;
-result.testZeroBaseline = testZeroMetrics;
-result.testImprovement = struct();
-result.testImprovement.rmsePpm = testMeanMetrics.rmsePpm - testMetrics.rmsePpm;
-result.testImprovement.maePpm = testMeanMetrics.maePpm - testMetrics.maePpm;
-result.testImprovement.directionalAccuracy = ...
-    testMetrics.directionalAccuracy - testMeanMetrics.directionalAccuracy;
-result.testImprovement.balancedDirectionalAccuracy = ...
-    testMetrics.balancedDirectionalAccuracy - testMeanMetrics.balancedDirectionalAccuracy;
-result.testImprovement.correlation = testMetrics.correlation;
-result.coefficients = coefficientTable;
-result.foldMetrics = foldMetricTable;
+    'embargoDays', folds(1).embargoDays, ...
+    'maxTrainDays', folds(1).maxTrainDays);
+result.features = dataset.featureNames;
+result.validation = evaluation.validation;
+result.test = evaluation.test;
+result.testTrainMeanBaseline = evaluation.testTrainMeanBaseline;
+result.testZeroBaseline = evaluation.testZeroBaseline;
+result.testImprovement = improvement_summary( ...
+    evaluation.testTrainMeanBaseline, evaluation.test);
+result.coefficients = evaluation.coefficients;
+result.foldMetrics = evaluation.foldMetrics;
 result.eventResponse = eventTable;
+end
+
+function improvement = improvement_summary(baseline, candidate)
+%IMPROVEMENT_SUMMARY 计算候选模型相对训练均值基线的正向改进量。
+improvement = struct();
+improvement.rmsePpm = baseline.rmsePpm - candidate.rmsePpm;
+improvement.maePpm = baseline.maePpm - candidate.maePpm;
+improvement.directionalAccuracy = ...
+    candidate.directionalAccuracy - baseline.directionalAccuracy;
+improvement.balancedDirectionalAccuracy = ...
+    candidate.balancedDirectionalAccuracy - baseline.balancedDirectionalAccuracy;
+improvement.correlation = candidate.correlation;
+end
+
+function write_outputs(outputDir, horizonDays, result)
+%WRITE_OUTPUTS 写出系数、折指标、事件响应和 JSON 摘要。
+if ~exist(outputDir, 'dir')
+    mkdir(outputDir);
+end
+writetable(result.coefficients, ...
+    fullfile(outputDir, sprintf('coefficients-%d.csv', horizonDays)));
+writetable(result.foldMetrics, ...
+    fullfile(outputDir, sprintf('fold-metrics-%d.csv', horizonDays)));
+writetable(struct2table(result.folds), ...
+    fullfile(outputDir, sprintf('fold-boundaries-%d.csv', horizonDays)));
+writetable(result.eventResponse, ...
+    fullfile(outputDir, sprintf('event-response-%d.csv', horizonDays)));
 
 metricsFile = fullfile(outputDir, sprintf('metrics-%d.json', horizonDays));
 fid = fopen(metricsFile, 'w');
 if fid < 0
-    error('Cannot write %s', metricsFile);
+    error('无法写入 %s', metricsFile);
 end
-cleanup = onCleanup(@() fclose(fid));
-fprintf(fid, '%s\n', jsonencode(rmfield(result, ...
-    {'coefficients', 'foldMetrics', 'eventResponse'})));
-clear cleanup;
+cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+payload = rmfield(result, {'coefficients', 'foldMetrics', 'eventResponse'});
+fprintf(fid, '%s\n', jsonencode(payload));
+end
 
+function print_summary(horizonDays, result, outputDir)
+%PRINT_SUMMARY 在 MATLAB 命令行输出一行关键结果，便于批量实验查看。
 fprintf('horizon=%d rows=%d folds=%d train=%d validation=%d test=%d\n', ...
     horizonDays, result.rowCount, result.foldCount, ...
     result.trainRows, result.validationRows, result.testRows);
@@ -207,98 +258,64 @@ fprintf('test RMSE=%.4f ppm direction=%.4f\n', ...
 fprintf('output=%s\n', outputDir);
 end
 
-function value = numeric_column(tableData, name)
-column = tableData.(name);
-if isnumeric(column)
-    value = double(column);
-else
-    value = str2double(string(column));
+function names = select_existing_columns(tableData, candidates)
+%SELECT_EXISTING_COLUMNS 返回 CSV 中实际存在且顺序稳定的特征列。
+available = string(tableData.Properties.VariableNames);
+names = strings(1, 0);
+for index = 1:numel(candidates)
+    candidate = string(candidates(index));
+    if ismember(candidate, available)
+        names(end + 1) = candidate; %#ok<AGROW>
+    end
+end
+if isempty(names)
+    error('CSV 中没有任何受支持的特征列');
 end
 end
 
-function [scaled, center, scale] = standardize(matrix, trainingMask)
-center = mean(matrix(trainingMask, :), 1);
-scale = std(matrix(trainingMask, :), 0, 1);
-scale(~isfinite(scale) | scale == 0) = 1;
-scaled = (matrix - center) ./ scale;
-end
-
-function [coefficients, intercept] = ridge_fit(matrix, target, ridgeLambda)
-design = [ones(size(matrix, 1), 1), matrix];
-penalty = ridgeLambda * eye(size(design, 2));
-penalty(1, 1) = 0;
-beta = (design' * design + penalty) \ (design' * target);
-intercept = beta(1);
-coefficients = beta(2:end);
-end
-
-function metrics = regression_metrics(actual, predicted)
-errors = predicted - actual;
-metrics = struct();
-metrics.count = numel(actual);
-metrics.maePpm = mean(abs(errors));
-metrics.rmsePpm = sqrt(mean(errors .^ 2));
-metrics.positiveRate = mean(actual > 0);
-metrics.negativeRate = mean(actual < 0);
-metrics.zeroRate = mean(actual == 0);
-nonzero = actual ~= 0;
-if any(nonzero)
-    metrics.directionalAccuracy = mean(sign(predicted(nonzero)) == sign(actual(nonzero)));
-else
-    metrics.directionalAccuracy = NaN;
-end
-positive = actual > 0;
-negative = actual < 0;
-sensitivity = NaN;
-specificity = NaN;
-if any(positive)
-    sensitivity = mean(predicted(positive) > 0);
-end
-if any(negative)
-    specificity = mean(predicted(negative) < 0);
-end
-if isfinite(sensitivity) && isfinite(specificity)
-    metrics.balancedDirectionalAccuracy = (sensitivity + specificity) / 2;
-else
-    metrics.balancedDirectionalAccuracy = NaN;
-end
-if numel(actual) > 1 && std(actual) > 0 && std(predicted) > 0
-    correlation = corrcoef(actual, predicted);
-    metrics.correlation = correlation(1, 2);
-else
-    metrics.correlation = NaN;
+function require_columns(tableData, required)
+%REQUIRE_COLUMNS 检查主流程必须存在的列。
+available = string(tableData.Properties.VariableNames);
+for index = 1:numel(required)
+    if ~ismember(string(required{index}), available)
+        error('CSV 缺少必需列 %s', required{index});
+    end
 end
 end
 
 function result = event_response_table(tableData, selectedHorizon)
-if ismember('signalEffectivePressureSum', tableData.Properties.VariableNames)
-    pressure = numeric_column(tableData, 'signalEffectivePressureSum');
-elseif ismember('eventPressureBps', tableData.Properties.VariableNames)
-    pressure = numeric_column(tableData, 'eventPressureBps');
-elseif ismember('flowPressureBps', tableData.Properties.VariableNames)
-    pressure = numeric_column(tableData, 'flowPressureBps');
+%EVENT_RESPONSE_TABLE 按当日压力方向分组，比较未来收益与同期市场异常收益。
+available = string(tableData.Properties.VariableNames);
+if ismember("signalEffectivePressureSum", available)
+    pressure = training_numeric_column(tableData, 'signalEffectivePressureSum');
+elseif ismember("eventPressureBps", available)
+    pressure = training_numeric_column(tableData, 'eventPressureBps');
+elseif ismember("flowPressureBps", available)
+    pressure = training_numeric_column(tableData, 'flowPressureBps');
 else
     result = table();
     return;
 end
-dayId = numeric_column(tableData, 'dayId');
+
+dayId = training_numeric_column(tableData, 'dayId');
 horizons = [1, 2, 3, 5, 10, 20, 40, 60, 90, 120, 180, 240, 365];
 rows = {};
 for horizonIndex = 1:numel(horizons)
     horizon = horizons(horizonIndex);
     column = sprintf('future_return_ppm_%d', horizon);
-    if ~ismember(column, tableData.Properties.VariableNames)
+    if ~ismember(column, available)
         continue;
     end
-    returns = numeric_column(tableData, column);
+    returns = training_numeric_column(tableData, column);
     validReturns = isfinite(returns) & isfinite(dayId);
     abnormalReturns = returns;
     if any(validReturns)
+        % 减去同一交易日的横截面均值，去掉大盘共同涨跌，保留相对异常收益。
         [uniqueDays, ~, dayIndex] = unique(dayId(validReturns));
         dayMeans = accumarray(dayIndex, returns(validReturns), ...
             [numel(uniqueDays), 1], @mean, NaN);
-        abnormalReturns = returns;
-        abnormalReturns(validReturns) = returns(validReturns) - dayMeans(dayIndex);
+        abnormalReturns(validReturns) = ...
+            returns(validReturns) - dayMeans(dayIndex);
     end
     labels = repmat("zero", height(tableData), 1);
     labels(pressure > 0) = "positive";
@@ -309,18 +326,20 @@ for horizonIndex = 1:numel(horizons)
         if ~any(selected)
             continue;
         end
-        rows(end + 1, :) = { ...
+        rows(end + 1, :) = { ... %#ok<AGROW>
             buckets(bucketIndex), horizon, nnz(selected), ...
             mean(returns(selected)), median(returns(selected)), ...
-            mean(abnormalReturns(selected)), median(abnormalReturns(selected))}; %#ok<AGROW>
+            mean(abnormalReturns(selected)), median(abnormalReturns(selected))};
     end
 end
+
 if isempty(rows)
     result = table();
 else
     result = cell2table(rows, 'VariableNames', ...
-        {'pressureBucket', 'horizonDays', 'count', 'meanReturnPpm', 'medianReturnPpm', ...
-        'meanAbnormalReturnPpm', 'medianAbnormalReturnPpm'});
+        {'pressureBucket', 'horizonDays', 'count', ...
+         'meanReturnPpm', 'medianReturnPpm', ...
+         'meanAbnormalReturnPpm', 'medianAbnormalReturnPpm'});
 end
 fprintf('analyzed event response for selected horizon %d\n', selectedHorizon);
 end

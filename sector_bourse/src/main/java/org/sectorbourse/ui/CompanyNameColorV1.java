@@ -13,9 +13,10 @@ import java.util.Objects;
 /** 公司名文本色的纯函数解析器。 */
 public final class CompanyNameColorV1 {
   private static final int LIGHT_SURFACE_RGB = 0x00dbe6ff;
-  private static final double MINIMUM_CONTRAST_RATIO = 4.5d;
+  // 正常字号在纯白/浅色面板上采用更稳妥的 6:1 对比度，避免阈值边缘仍显得发灰发浅。
+  private static final double MINIMUM_CONTRAST_RATIO = 6.0d;
   private static final float NEAR_GRAY_SATURATION = 0.05f;
-  private static final float MINIMUM_COLOR_SATURATION = 0.38f;
+  private static final float MINIMUM_COLOR_SATURATION = 0.45f;
 
   /** 游戏 FactionAPI.isPlayerFaction() 对应的稳定势力标识。 */
   public static final String PLAYER_FACTION_ID = "player";

@@ -27,6 +27,7 @@
 | `display.showEconomyPreview` / `showParticipantAttribution` | 是否展示经济预览与参与者归因 |
 | `display.reduceMotion` | 降低动画/动态效果 |
 | `display.developerMode` / `uiLoggingEnabled` / `uiLoggingDetailed` | 诊断与日志开关（普通玩家可保持关闭） |
+| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制；只在游戏保存成功后写入当前存档目录 |
 | `wallet.extendCreditLimitTo64Bit` | 允许钱包信用点上限扩展到 64 位范围 |
 
 ### 交易与账户默认值
@@ -97,6 +98,20 @@ fallback 价格 `1,000` 信用点，每手 `100` 股。
 - 存档/读档失败、写入中断或校验失败时保留最后一份可读状态，禁用会扩大损坏的写入。
 - 账户、订单与风险在恢复期间保持只读；完成显式确认或恢复后才能继续交易。
 - 诊断页显示只读的数据来源、降级原因与可导出的诊断信息；普通页面只显示玩家可理解的失败原因。
+
+### 训练数据与存档绑定
+
+- 训练采集不使用业务快照的 `generationId` 充当跨存档身份；每个存档在 `persistent-data` 中维护独立的
+  非业务元数据键 `sector_bourse.dataset_scope.v1`，只用于隔离采集目录。
+- 数据集写入当前实际保存的存档目录：
+  `<saves>/<saveDir>/sector_bourse/datasets/<scopeId>/market-dataset-v1/`；公司停产观察位于同级
+  `company-disruption-observation-v1/`。自动保存和“另存为”按保存回调当时的目标存档目录落盘。
+- 启用 `display.marketDatasetRecordingEnabled` 的旧存档首次读入且尚无作用域键时，会自动补建作用域；
+  已经带有作用域键的同一存档再次读档不会重复排队当日观察，避免同日交易后再保存触发伪分支冲突。
+- 日常推进只在内存排队，成功保存后的 `afterGameSave` 才整批写入；保存失败、退出未保存或进程崩溃会丢弃
+  未落盘队列。关闭采集开关只丢弃待写队列，不删除既有的已保存文件。
+- 数据位于存档槽自己的目录，删除该存档会连同训练集一并删除；也可以只删除其中的 `sector_bourse`
+  子目录而不影响 `campaign.xml`、`descriptor.xml` 与业务快照。
 
 ## 6. 建议的配置流程
 

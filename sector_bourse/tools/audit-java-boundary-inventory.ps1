@@ -399,8 +399,8 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'migrate-rust' 'WP1' 'Order-ticket business rules, validation, pricing, or command construction belong in Rust.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.telemetry') {
-            if (@('MarketDatasetRecorderV1', 'StarsectorCommonMarketDatasetDirectoryV1') -contains $ClassName) {
-                return New-Decision 'host-required' 'WP1/DATA-01' 'Java only resolves the Starsector common path, gates on developer mode and session identity, and forwards committed handle facts to ABI158; dataset serialization, hashing, idempotency, manifest and file writes are owned by Rust.'
+            if (@('MarketDatasetRecorderV1', 'StarsectorSaveMarketDatasetDirectoryV1') -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/DATA-01' 'Java only resolves the current save-scoped dataset root and persisted telemetry scope, gates on recording mode and session identity, and forwards committed handle facts to ABI158; dataset serialization, hashing, idempotency, manifest and file writes are owned by Rust.'
             }
             return New-Decision 'migrate-rust' 'WP1/DATA-01' 'Dataset recording, labeling, hashing, and export preparation are computation and data transformation that belong in Rust or an offline Rust tool.'
         }

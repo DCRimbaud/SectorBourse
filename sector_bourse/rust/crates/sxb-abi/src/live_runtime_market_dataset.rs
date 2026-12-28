@@ -1,7 +1,7 @@
 //! 开发者模式市场数据集录制的 ABI158 handle 投影。
 //!
 //! 职责：从当前 committed market handle 生成 `market-dataset-v1` JSON、维护 manifest、
-//! 校验同 generation/day/tick 的幂等文件，并原子写入 Java 提供的 common 根目录下的固定数据集路径。
+//! 校验同 generation/day/tick 的幂等文件，并原子写入 Java 提供的当前存档作用域目录。
 //! 边界：不修改 handle、账户、订单、账本或存档状态；不读取游戏 API；所有 JSON 字段映射与写入
 //! 规则都在 Rust 单源完成。
 
@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sxb_application::LiveMarketStateV1;
-use sxb_corporate::IndustryDisruptionLedgerSnapshotV1;
+use sxb_corporate::{CompanyLifecycleStateV1, IndustryDisruptionLedgerSnapshotV1};
 use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_market::ParticipantMarketContextV1;
 
@@ -23,10 +23,10 @@ use super::{run_handle, LiveFailure, Observation};
 
 const SCHEMA_VERSION: u32 = 1;
 const DATASET_ID: &str = "market-dataset-v1";
-const DATASET_RELATIVE_ROOT: &str = "sector_bourse/datasets/market-dataset-v1";
+// Java 传入的根已经是 `<saveDir>/sector_bourse/datasets/<scopeId>`；这里只追加具体数据集目录。
+const DATASET_RELATIVE_ROOT: &str = "market-dataset-v1";
 const COMPANY_DISRUPTION_DATASET_ID: &str = "company-disruption-observation-v1";
-const COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT: &str =
-    "sector_bourse/datasets/company-disruption-observation-v1";
+const COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT: &str = "company-disruption-observation-v1";
 const MANIFEST_FILE: &str = "dataset.json";
 const MANIFEST_FORMAT: &str = "one JSON document per committed generation/day/tick";
 const MANIFEST_RECORDS: &str = "one market observation per instrument";
@@ -143,7 +143,53 @@ struct MarketDatasetRecord {
     previous_clean_mark_raw: i64,
     recent_clean_marks: Vec<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    company_fundamentals: Option<MarketDatasetCompanyFundamentals>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     participant: Option<MarketDatasetParticipant>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MarketDatasetCompanyFundamentals {
+    company_id: String,
+    faction_id: String,
+    normalized_sector: String,
+    aggregation_kind: String,
+    listed: bool,
+    market_existence: String,
+    observation_quality: String,
+    history_maturity: String,
+    ownership_review: String,
+    instrument_lifecycle: String,
+    lifecycle_version: u64,
+    valid_observation_windows: u64,
+    coverage_ppm: i64,
+    economic_flow_proxy: i64,
+    asset_proxy: i64,
+    covered_market_ids: Vec<String>,
+    missing_market_ids: Vec<String>,
+    market_exposures: Vec<MarketDatasetCompanyMarketExposure>,
+    faction_company_count: u64,
+    faction_market_count: u64,
+    faction_economic_flow_proxy: i64,
+    faction_asset_proxy: i64,
+    sector_company_count: u64,
+    sector_economic_flow_proxy: i64,
+    sector_asset_proxy: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MarketDatasetCompanyMarketExposure {
+    market_id: String,
+    market_instance_id: String,
+    owner_faction_id: String,
+    normalized_sector: String,
+    economic_flow_proxy: i64,
+    asset_proxy: i64,
+    coverage_ppm: i64,
+    active_economy: bool,
+    market_generation: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -275,19 +321,18 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
             ));
         }
         // DISCARD 只清理内存队列，不依赖 common 路径是否仍可解析；ENQUEUE/FLUSH 才校验落盘根。
-        let common_root = if action == DatasetRecordingAction::Discard {
+        let dataset_scope_root = if action == DatasetRecordingAction::Discard {
             PathBuf::new()
         } else {
-            validate_common_root(&request.common_root)?
+            validate_dataset_scope_root(&request.common_root)?
         };
-        let dataset_root = dataset_root(&common_root);
+        let dataset_root = dataset_root(&dataset_scope_root);
         let manifest_path = dataset_root.join(MANIFEST_FILE);
         let observation_path = observation_path(&dataset_root, &observation);
         match action {
             DatasetRecordingAction::Enqueue => {
                 let capture = DatasetWriteCapture {
                     observation: observation.clone(),
-                    common_root,
                     market: entry.committed.market.clone(),
                     company_day: entry.committed.company_day.clone(),
                 };
@@ -315,17 +360,18 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                 Ok((observation, STATUS_PROJECTED, queued_result))
             }
             DatasetRecordingAction::Flush => {
-                if common_root.exists() && !common_root.is_dir() {
+                if dataset_scope_root.exists() && !dataset_scope_root.is_dir() {
                     return Err(write_failure(
-                        "dataset common root is not a directory",
-                        &common_root,
+                        "dataset scope root is not a directory",
+                        &dataset_scope_root,
                         io::Error::new(
                             io::ErrorKind::NotADirectory,
-                            "common root is not a directory",
+                            "dataset scope root is not a directory",
                         ),
                     ));
                 }
-                let flushed = flush_pending_dataset_writes(handle_id, &common_root, &observation)?;
+                let flushed =
+                    flush_pending_dataset_writes(handle_id, &dataset_scope_root, &observation)?;
                 Ok((observation, STATUS_PROJECTED, flushed))
             }
             DatasetRecordingAction::Discard => {
@@ -354,7 +400,6 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
 struct DatasetWriteCapture {
     // 观察时刻的 committed 快照只读共享；序列化与写盘延迟到游戏保存成功回调。
     observation: Observation,
-    common_root: PathBuf,
     market: Arc<LiveMarketStateV1>,
     company_day: Option<Arc<super::SharedCompanyDayDomain>>,
 }
@@ -405,9 +450,7 @@ fn enqueue_pending_dataset_write(
             && entry.capture.observation.day_id == capture.observation.day_id
             && entry.capture.observation.tick == capture.observation.tick
     }) {
-        if existing.capture.observation.sequence == capture.observation.sequence
-            && existing.capture.common_root == capture.common_root
-        {
+        if existing.capture.observation.sequence == capture.observation.sequence {
             return Ok(true);
         }
         return Err(LiveFailure::diagnostic(
@@ -487,11 +530,11 @@ fn permanent_dataset_failure(code: &str) -> bool {
 
 fn flush_pending_dataset_writes(
     handle_id: u64,
-    common_root: &Path,
+    dataset_scope_root: &Path,
     observation: &Observation,
 ) -> Result<RecordMarketDatasetResult, LiveFailure> {
     // 仅在游戏保存成功回调中同步执行，用保存停顿承担整批序列化，不在每日推进线程上写文件。
-    let dataset_root = dataset_root(common_root);
+    let dataset_root = dataset_root(dataset_scope_root);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let pending = take_pending_dataset_writes(handle_id);
     if pending.is_empty() {
@@ -519,7 +562,7 @@ fn flush_pending_dataset_writes(
     let mut all_already_recorded = true;
     let mut last_observation_path = manifest_path.clone();
     while let Some(capture) = captures.next() {
-        match execute_dataset_job(&capture, &recorded_at) {
+        match execute_dataset_job(&capture, dataset_scope_root, &recorded_at) {
             Ok(written) => {
                 record_count = record_count
                     .checked_add(written.record_count)
@@ -581,12 +624,18 @@ fn flush_pending_dataset_writes(
 
 fn execute_dataset_job(
     capture: &DatasetWriteCapture,
+    dataset_scope_root: &Path,
     recorded_at: &str,
 ) -> Result<RecordMarketDatasetResult, LiveFailure> {
-    let dataset_root = dataset_root(&capture.common_root);
+    let dataset_root = dataset_root(dataset_scope_root);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let observation_path = observation_path(&dataset_root, &capture.observation);
-    let document = build_document(&capture.market, &capture.observation, recorded_at)?;
+    let document = build_document(
+        &capture.market,
+        capture.company_day.as_deref(),
+        &capture.observation,
+        recorded_at,
+    )?;
     fs::create_dir_all(&dataset_root)
         .map_err(|error| write_failure("create dataset directory", &dataset_root, error))?;
     if observation_path.exists() {
@@ -596,7 +645,7 @@ fn execute_dataset_job(
             &capture.market,
             capture.company_day.as_deref(),
             &capture.observation,
-            &capture.common_root,
+            dataset_scope_root,
             recorded_at,
         )?;
         return result(
@@ -632,7 +681,7 @@ fn execute_dataset_job(
         &capture.market,
         capture.company_day.as_deref(),
         &capture.observation,
-        &capture.common_root,
+        dataset_scope_root,
         recorded_at,
     )?;
     result(
@@ -660,7 +709,7 @@ fn record_company_disruption_dataset(
     market_state: &LiveMarketStateV1,
     company_day: Option<&super::SharedCompanyDayDomain>,
     observation: &Observation,
-    common_root: &Path,
+    dataset_scope_root: &Path,
     recorded_at: &str,
 ) -> Result<(), LiveFailure> {
     let Some(shared) = company_day else {
@@ -676,7 +725,7 @@ fn record_company_disruption_dataset(
     }
     let document =
         build_company_disruption_document(observation, shared, &clean_marks, recorded_at)?;
-    let dataset_root = common_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
+    let dataset_root = dataset_scope_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let observation_path = observation_path(&dataset_root, observation);
     fs::create_dir_all(&dataset_root).map_err(|error| {
@@ -982,11 +1031,12 @@ fn validate_request(
     Ok(())
 }
 
-fn validate_common_root(value: &str) -> Result<PathBuf, LiveFailure> {
+fn validate_dataset_scope_root(value: &str) -> Result<PathBuf, LiveFailure> {
+    // ABI158 的线字段名仍是 commonRoot；当前语义是 Java 已解析好的当前存档作用域根。
     if value.trim().is_empty() || value.contains('\0') {
         return Err(LiveFailure::diagnostic(
             "SXB-DATASET-ROOT",
-            "commonRoot must be a non-empty absolute path",
+            "datasetScopeRoot must be a non-empty absolute path",
         ));
     }
     let path = PathBuf::from(value);
@@ -997,14 +1047,14 @@ fn validate_common_root(value: &str) -> Result<PathBuf, LiveFailure> {
     {
         return Err(LiveFailure::diagnostic(
             "SXB-DATASET-ROOT",
-            "commonRoot must be an absolute path without parent traversal",
+            "datasetScopeRoot must be an absolute path without parent traversal",
         ));
     }
     Ok(path)
 }
 
-fn dataset_root(common_root: &Path) -> PathBuf {
-    common_root.join(DATASET_RELATIVE_ROOT)
+fn dataset_root(dataset_scope_root: &Path) -> PathBuf {
+    dataset_scope_root.join(DATASET_RELATIVE_ROOT)
 }
 
 fn observation_path(dataset_root: &Path, observation: &Observation) -> PathBuf {
@@ -1031,6 +1081,7 @@ fn safe_token(value: &str) -> String {
 
 fn build_document(
     market_state: &LiveMarketStateV1,
+    company_day: Option<&super::SharedCompanyDayDomain>,
     observation: &Observation,
     recorded_at: &str,
 ) -> Result<MarketDatasetDocument, LiveFailure> {
@@ -1042,6 +1093,10 @@ fn build_document(
         super::host_snapshot::previous_clean_marks(market_state.price_history(), market);
     let recent_marks =
         super::host_snapshot::recent_clean_marks(market_state.price_history(), market);
+    let company_fundamentals = match company_day {
+        Some(shared) => build_company_fundamentals(shared.domain.lifecycle().state_values())?,
+        None => BTreeMap::new(),
+    };
     let mut records = Vec::with_capacity(market.clock().lanes().markets().len());
     for (instrument_id, lane) in market.clock().lanes().markets() {
         let snapshot = lane.snapshot();
@@ -1063,6 +1118,7 @@ fn build_document(
                 .unwrap_or(i64::MIN),
             recent_marks.get(instrument_id).cloned().unwrap_or_default(),
             lane.participant_context(),
+            company_fundamentals.get(instrument_id).cloned(),
         )?);
     }
     Ok(MarketDatasetDocument {
@@ -1082,6 +1138,7 @@ fn build_market_record(
     previous_clean_mark_raw: i64,
     recent_clean_marks: Vec<i64>,
     participant: Option<&ParticipantMarketContextV1>,
+    company_fundamentals: Option<MarketDatasetCompanyFundamentals>,
 ) -> Result<MarketDatasetRecord, LiveFailure> {
     let snapshot = state.snapshot();
     let day_state = state.day_state();
@@ -1113,8 +1170,165 @@ fn build_market_record(
         participant_liquidity_input_id: snapshot.participant_liquidity_input_id().to_owned(),
         previous_clean_mark_raw,
         recent_clean_marks,
+        company_fundamentals,
         participant: participant.map(build_participant_record).transpose()?,
     })
+}
+
+#[derive(Default)]
+struct DatasetFactionAggregate {
+    company_count: u64,
+    economic_flow_proxy: i64,
+    asset_proxy: i64,
+    market_ids: BTreeSet<String>,
+}
+
+#[derive(Default)]
+struct DatasetSectorAggregate {
+    company_count: u64,
+    economic_flow_proxy: i64,
+    asset_proxy: i64,
+}
+
+fn checked_u64_i64(value: u64, field: &str) -> Result<i64, LiveFailure> {
+    i64::try_from(value).map_err(|_| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-COMPANY-OVERFLOW",
+            format!("{field} exceeds i64"),
+        )
+    })
+}
+
+fn checked_add_i64(value: i64, delta: i64, field: &str) -> Result<i64, LiveFailure> {
+    value.checked_add(delta).ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-COMPANY-OVERFLOW",
+            format!("{field} exceeds i64"),
+        )
+    })
+}
+
+fn checked_increment(value: u64, field: &str) -> Result<u64, LiveFailure> {
+    value.checked_add(1).ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-COMPANY-OVERFLOW",
+            format!("{field} exceeds u64"),
+        )
+    })
+}
+
+fn build_company_fundamentals<'a>(
+    states: impl Iterator<Item = &'a CompanyLifecycleStateV1>,
+) -> Result<BTreeMap<String, MarketDatasetCompanyFundamentals>, LiveFailure> {
+    let states = states.collect::<Vec<_>>();
+    let mut faction_aggregates: BTreeMap<String, DatasetFactionAggregate> = BTreeMap::new();
+    let mut sector_aggregates: BTreeMap<String, DatasetSectorAggregate> = BTreeMap::new();
+    for state in &states {
+        let identity = state.identity();
+        let flow = checked_u64_i64(state.economic_flow_proxy(), "company economicFlowProxy")?;
+        let assets = checked_u64_i64(state.asset_proxy(), "company assetProxy")?;
+        let faction = faction_aggregates
+            .entry(identity.faction_id().to_owned())
+            .or_default();
+        faction.company_count = checked_increment(faction.company_count, "faction company count")?;
+        faction.economic_flow_proxy = checked_add_i64(
+            faction.economic_flow_proxy,
+            flow,
+            "faction economicFlowProxy",
+        )?;
+        faction.asset_proxy = checked_add_i64(faction.asset_proxy, assets, "faction assetProxy")?;
+        for market_id in state.covered_market_ids() {
+            faction.market_ids.insert(market_id.clone());
+        }
+        let sector = sector_aggregates
+            .entry(identity.normalized_sector().to_owned())
+            .or_default();
+        sector.company_count = checked_increment(sector.company_count, "sector company count")?;
+        sector.economic_flow_proxy =
+            checked_add_i64(sector.economic_flow_proxy, flow, "sector economicFlowProxy")?;
+        sector.asset_proxy = checked_add_i64(sector.asset_proxy, assets, "sector assetProxy")?;
+    }
+
+    let mut result = BTreeMap::new();
+    for state in states {
+        let identity = state.identity();
+        let faction = faction_aggregates
+            .get(identity.faction_id())
+            .ok_or_else(|| {
+                LiveFailure::diagnostic(
+                    "SXB-DATASET-COMPANY",
+                    "faction aggregate disappeared during dataset build",
+                )
+            })?;
+        let sector = sector_aggregates
+            .get(identity.normalized_sector())
+            .ok_or_else(|| {
+                LiveFailure::diagnostic(
+                    "SXB-DATASET-COMPANY",
+                    "sector aggregate disappeared during dataset build",
+                )
+            })?;
+        let mut market_exposures = Vec::with_capacity(state.market_observations().len());
+        for observation in state.market_observations() {
+            market_exposures.push(MarketDatasetCompanyMarketExposure {
+                market_id: observation.market_id().to_owned(),
+                market_instance_id: observation.market_instance_id().to_owned(),
+                owner_faction_id: observation.owner_faction_id().unwrap_or("").to_owned(),
+                normalized_sector: observation.normalized_sector().to_owned(),
+                economic_flow_proxy: checked_u64_i64(
+                    observation.economic_flow_proxy(),
+                    "market exposure economicFlowProxy",
+                )?,
+                asset_proxy: checked_u64_i64(
+                    observation.asset_proxy(),
+                    "market exposure assetProxy",
+                )?,
+                coverage_ppm: observation.coverage().ppm(),
+                active_economy: observation.active_economy(),
+                market_generation: observation.market_generation(),
+            });
+        }
+        let instrument_id = super::host_view::company_instrument_id(identity.company_id());
+        result.insert(
+            instrument_id,
+            MarketDatasetCompanyFundamentals {
+                company_id: identity.company_id().to_owned(),
+                faction_id: identity.faction_id().to_owned(),
+                normalized_sector: identity.normalized_sector().to_owned(),
+                aggregation_kind: format!("{:?}", identity.aggregation_kind()),
+                listed: state.listed(),
+                market_existence: format!("{:?}", state.market_existence()),
+                observation_quality: format!("{:?}", state.observation_quality()),
+                history_maturity: format!("{:?}", state.history_maturity()),
+                ownership_review: format!("{:?}", state.ownership_review()),
+                instrument_lifecycle: format!("{:?}", state.instrument_lifecycle()),
+                lifecycle_version: state.lifecycle_version(),
+                valid_observation_windows: u64::from(state.valid_observation_windows()),
+                coverage_ppm: state.coverage().ppm(),
+                economic_flow_proxy: checked_u64_i64(
+                    state.economic_flow_proxy(),
+                    "company economicFlowProxy",
+                )?,
+                asset_proxy: checked_u64_i64(state.asset_proxy(), "company assetProxy")?,
+                covered_market_ids: state.covered_market_ids().to_vec(),
+                missing_market_ids: state.missing_market_ids().to_vec(),
+                market_exposures,
+                faction_company_count: faction.company_count,
+                faction_market_count: u64::try_from(faction.market_ids.len()).map_err(|_| {
+                    LiveFailure::diagnostic(
+                        "SXB-DATASET-COMPANY-OVERFLOW",
+                        "faction market count exceeds u64",
+                    )
+                })?,
+                faction_economic_flow_proxy: faction.economic_flow_proxy,
+                faction_asset_proxy: faction.asset_proxy,
+                sector_company_count: sector.company_count,
+                sector_economic_flow_proxy: sector.economic_flow_proxy,
+                sector_asset_proxy: sector.asset_proxy,
+            },
+        );
+    }
+    Ok(result)
 }
 
 fn build_participant_record(
@@ -1426,6 +1640,12 @@ pub(crate) use _sxb_wire_generated_live_runtime_market_dataset::*;
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+    use sxb_corporate::{
+        CompanyAggregationKindV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
+        CompanyLifecycleStateV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+        CompanyMarketVisibility, HistoryMaturity, InstrumentLifecycle, MarketExistence,
+        ObservationQuality, OwnershipReview,
+    };
     use sxb_market::{
         ConflictAdaptationStateV1, DataQuality, ParticipantFlowPolicyV1, ParticipantFlowStateV1,
         ParticipantMarketOpenInputV1, ParticipantOpenInput, ParticipantPublicSignalKindV1,
@@ -1874,6 +2094,38 @@ mod tests {
     }
 
     #[test]
+    fn flush_uses_save_time_scope_root_for_previously_queued_observations(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (handle_id, observation) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
+        let enqueue_root = temp_root("enqueue-save")?;
+        let flush_root = temp_root("flush-save")?;
+        let mut enqueue = internal_request(&enqueue_root, &observation);
+        let queued = op_158_record_market_dataset_live_typed(handle_id, enqueue.clone())
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(queued.2.outcome, STATUS_QUEUED);
+
+        // 自动保存或“另存为”在真正保存时才确定目标存档目录；排队时看到的旧目录不能复用。
+        enqueue.common_root = flush_root.to_string_lossy().into_owned();
+        enqueue.dataset_action = ACTION_FLUSH.to_owned();
+        let flushed = op_158_record_market_dataset_live_typed(handle_id, enqueue)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(flushed.2.outcome, STATUS_FLUSHED);
+        let observation_path = PathBuf::from(flushed.2.observation_path);
+        assert!(observation_path.starts_with(dataset_root(&flush_root)));
+        assert!(!dataset_root(&enqueue_root).exists());
+        assert!(observation_path.is_file());
+
+        discard_pending_dataset_writes(handle_id);
+        let _ = fs::remove_dir_all(enqueue_root);
+        let _ = fs::remove_dir_all(flush_root);
+        Ok(())
+    }
+
+    #[test]
     fn modified_existing_observation_returns_conflict_without_overwrite(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
@@ -2042,6 +2294,146 @@ mod tests {
             "2023-11-14T22:13:20.123Z"
         );
         assert_eq!(safe_token("gen/a-b_1.json"), "gen_a-b_1_json");
+    }
+
+    #[test]
+    fn company_fundamentals_aggregate_generic_faction_and_sector_strength(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let state_a = lifecycle_state(
+            "company-a",
+            "faction-a",
+            "industry",
+            "market-a",
+            1_000,
+            10_000,
+        )?;
+        let state_b = lifecycle_state(
+            "company-b",
+            "faction-a",
+            "industry",
+            "market-b",
+            2_000,
+            20_000,
+        )?;
+        let state_c = lifecycle_state("company-c", "faction-b", "energy", "market-c", 500, 5_000)?;
+        let fundamentals =
+            build_company_fundamentals([&state_a, &state_b, &state_c].into_iter())
+                .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        let a = fundamentals
+            .values()
+            .find(|value| {
+                value
+                    .market_exposures
+                    .iter()
+                    .any(|exposure| exposure.market_id == "market-a")
+            })
+            .ok_or_else(|| {
+                format!(
+                    "company-a fundamentals are missing; values={:?}",
+                    fundamentals
+                        .values()
+                        .map(|value| value
+                            .market_exposures
+                            .iter()
+                            .map(|exposure| exposure.market_id.as_str())
+                            .collect::<Vec<_>>())
+                        .collect::<Vec<_>>()
+                )
+            })?;
+        let c = fundamentals
+            .values()
+            .find(|value| {
+                value
+                    .market_exposures
+                    .iter()
+                    .any(|exposure| exposure.market_id == "market-c")
+            })
+            .ok_or("company-c fundamentals are missing")?;
+        assert_eq!(a.faction_company_count, 2);
+        assert_eq!(a.faction_market_count, 2);
+        assert_eq!(a.faction_economic_flow_proxy, 3_000);
+        assert_eq!(a.faction_asset_proxy, 30_000);
+        assert_eq!(a.sector_company_count, 2);
+        assert_eq!(a.sector_economic_flow_proxy, 3_000);
+        assert_eq!(a.sector_asset_proxy, 30_000);
+        assert_eq!(a.market_exposures.len(), 1);
+        assert_eq!(a.market_exposures[0].market_id, "market-a");
+        assert_eq!(c.faction_company_count, 1);
+        assert_eq!(c.faction_market_count, 1);
+        assert_eq!(c.faction_economic_flow_proxy, 500);
+        Ok(())
+    }
+
+    fn lifecycle_state(
+        company_id: &str,
+        faction_id: &str,
+        sector: &str,
+        market_id: &str,
+        flow: u64,
+        assets: u64,
+    ) -> Result<CompanyLifecycleStateV1, Box<dyn std::error::Error>> {
+        let (aggregation_kind, independent_market_id) = if company_id == "company-b" {
+            (
+                CompanyAggregationKindV1::IndependentMarketCompany,
+                Some(market_id.to_owned()),
+            )
+        } else {
+            (CompanyAggregationKindV1::FactionSectorConsortium, None)
+        };
+        let identity = CompanyIdentityV1::new(
+            aggregation_kind,
+            faction_id.to_owned(),
+            sector.to_owned(),
+            independent_market_id,
+            1,
+            format!("company.test.{company_id}"),
+        )?;
+        let coverage = RatePpm::from_ppm(1_000_000)?;
+        let observation = CompanyMarketObservationV1::new(
+            market_id.to_owned(),
+            format!("{market_id}-instance"),
+            "a".repeat(64),
+            Some(faction_id.to_owned()),
+            CompanyMarketOwnership::Npc,
+            CompanyMarketVisibility::Visible,
+            sector.to_owned(),
+            true,
+            coverage,
+            flow,
+            assets,
+            true,
+            true,
+            1,
+            false,
+        )?;
+        Ok(CompanyLifecycleStateV1::new(
+            identity,
+            MarketExistence::Present,
+            ObservationQuality::Valid,
+            HistoryMaturity::Mature,
+            OwnershipReview::None,
+            InstrumentLifecycle::Active,
+            true,
+            1,
+            10,
+            1,
+            0,
+            0,
+            1,
+            0,
+            10,
+            None,
+            "b".repeat(64),
+            "c".repeat(64),
+            coverage,
+            flow,
+            assets,
+            vec![market_id.to_owned()],
+            vec![observation],
+            Vec::new(),
+            Vec::<CompanyLifecycleBlockerV1>::new(),
+            "d".repeat(64),
+        )?)
     }
 
     #[test]

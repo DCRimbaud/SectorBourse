@@ -25,7 +25,7 @@ class CompanyNameColorV1Test {
         CompanyNameColorV1.resolve("hegemony", colors, PlayerFactionColorPresetV1.PURPLE, FALLBACK);
     assertNotEquals(0xff45a1d2, resolved);
     assertEquals(0xff, resolved >>> 24);
-    assertTrue(contrastOnLightSurface(resolved) >= 4.5d);
+    assertTrue(contrastOnLightSurface(resolved) >= 6.0d);
     assertTrue(((resolved >>> 16) & 0xff) < ((resolved >>> 8) & 0xff));
     assertTrue((resolved & 0xff) > ((resolved >>> 16) & 0xff));
   }
@@ -39,7 +39,7 @@ class CompanyNameColorV1Test {
     assertEquals(
         CompanyNameColorV1.correctForLightSurface(PlayerFactionColorPresetV1.GREEN.argb()),
         resolved);
-    assertTrue(contrastOnLightSurface(resolved) >= 4.5d);
+    assertTrue(contrastOnLightSurface(resolved) >= 6.0d);
   }
 
   @Test
@@ -69,7 +69,7 @@ class CompanyNameColorV1Test {
     int[] paleColors = {0xffc8ffd2, 0xffffd28a, 0xff8fc7ff, 0xffe4d6ff, 0xffc7cbd1, 0xffffc266};
     for (int color : paleColors) {
       int corrected = CompanyNameColorV1.correctForLightSurface(color);
-      assertTrue(contrastOnLightSurface(corrected) >= 4.5d);
+      assertTrue(contrastOnLightSurface(corrected) >= 6.0d);
       assertTrue(((corrected >>> 16) & 0xff) < 220);
       assertTrue(((corrected >>> 8) & 0xff) < 220);
       assertTrue((corrected & 0xff) < 220);

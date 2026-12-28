@@ -1,6 +1,6 @@
 /*
  * 职责：把 committed 市场推进排入 Rust 内存训练队列，并在游戏保存成功后触发整批落盘。
- * 边界：Java 只解析 common 根、检查采集开关与当前 authority/session 身份；不序列化 JSON、
+ * 边界：Java 只解析当前存档的数据集作用域根、检查采集开关与当前 authority/session 身份；不序列化 JSON、
  *       不计算哈希、不写文件，也不保留可写权威。
  * 失败语义：日推进入队无磁盘副作用；关闭、迟到或普通模式直接跳过；保存 flush 或丢弃失败只做
  *           受控诊断，绝不阻断正式存档。
@@ -23,15 +23,14 @@ import sxb.protocol.SxbOp158RecordMarketDatasetResultV1T;
 
 /** 只读市场数据集录制的薄宿主入口。 */
 public final class MarketDatasetRecorderV1 {
-  /** 数据集在 common 下的固定相对根路径。 */
-  public static final String ROOT_PATH = "sector_bourse/datasets/market-dataset-v1";
+  /** 市场数据集在存档作用域根下的固定相对路径。 */
+  public static final String ROOT_PATH = "market-dataset-v1";
 
   /** 数据集 schema 标识。 */
   public static final String DATASET_ID = "market-dataset-v1";
 
-  /** 公司停产观察数据集在 common 下的固定相对根路径。 */
-  public static final String COMPANY_DISRUPTION_ROOT_PATH =
-      "sector_bourse/datasets/company-disruption-observation-v1";
+  /** 公司停产观察数据集在存档作用域根下的固定相对路径。 */
+  public static final String COMPANY_DISRUPTION_ROOT_PATH = "company-disruption-observation-v1";
 
   /** 公司停产观察数据集标识。 */
   public static final String COMPANY_DISRUPTION_DATASET_ID = "company-disruption-observation-v1";
@@ -56,7 +55,7 @@ public final class MarketDatasetRecorderV1 {
 
   /** common 根路径来源。 */
   @FunctionalInterface
-  interface CommonRootSource {
+  interface DatasetRootSource {
     Optional<String> resolve();
   }
 
@@ -81,17 +80,17 @@ public final class MarketDatasetRecorderV1 {
                       + request.getExpectedDayId()
                       + ":"
                       + request.getExpectedTick()),
-          StarsectorCommonMarketDatasetDirectoryV1::commonRoot,
+          StarsectorSaveMarketDatasetDirectoryV1::datasetScopeRoot,
           new ProductionReporter());
 
   private final Transport transport;
-  private final CommonRootSource commonRootSource;
+  private final DatasetRootSource datasetRootSource;
   private final Reporter reporter;
 
   MarketDatasetRecorderV1(
-      Transport transport, CommonRootSource commonRootSource, Reporter reporter) {
+      Transport transport, DatasetRootSource datasetRootSource, Reporter reporter) {
     this.transport = Objects.requireNonNull(transport, "transport");
-    this.commonRootSource = Objects.requireNonNull(commonRootSource, "commonRootSource");
+    this.datasetRootSource = Objects.requireNonNull(datasetRootSource, "datasetRootSource");
     this.reporter = Objects.requireNonNull(reporter, "reporter");
   }
 
@@ -183,17 +182,18 @@ public final class MarketDatasetRecorderV1 {
       return false;
     }
     try {
-      String commonRoot = "";
+      String datasetRoot = "";
       if (requiresRecording) {
-        Optional<String> resolvedRoot = commonRootSource.resolve();
+        Optional<String> resolvedRoot = datasetRootSource.resolve();
         if (!resolvedRoot.isPresent() || resolvedRoot.get().trim().isEmpty()) {
-          throw new IllegalStateException("common dataset root is unavailable");
+          throw new IllegalStateException("save dataset scope root is unavailable");
         }
-        commonRoot = resolvedRoot.get();
+        datasetRoot = resolvedRoot.get();
       }
       SxbOp158RecordMarketDatasetRequestV1T request = new SxbOp158RecordMarketDatasetRequestV1T();
       request.setSchemaVersion(SCHEMA_VERSION);
-      request.setCommonRoot(commonRoot);
+      // ABI158 线上字段保留 commonRoot 名称以兼容既有生成代码，语义已改为当前存档的数据集作用域根。
+      request.setCommonRoot(datasetRoot);
       request.setExpectedGeneration(generationId);
       request.setExpectedSequence(sequence);
       request.setExpectedDayId(dayId);

@@ -180,6 +180,45 @@ def select_feature_columns(
             "factionFlowPpm",
             "eventCount",
             "eventPressureBps",
+            "companyListed",
+            "companyCoveragePpm",
+            "companyEconomicFlowProxy",
+            "companyAssetProxy",
+            "companyCoveredMarketCount",
+            "companyMissingMarketCount",
+            "companyLifecycleVersion",
+            "companyValidObservationWindows",
+            "companyMarketExposureCount",
+            "companyActiveMarketExposureCount",
+            "factionCompanyCount",
+            "factionMarketCount",
+            "factionEconomicFlowProxy",
+            "factionAssetProxy",
+            "sectorCompanyCount",
+            "sectorEconomicFlowProxy",
+            "sectorAssetProxy",
+            "pastReturn1dPpm",
+            "pastReturn5dPpm",
+            "pastReturn20dPpm",
+            "realizedVolatility20dPpm",
+            "companyEconomicFlowDelta1dPpm",
+            "companyAssetDelta1dPpm",
+            "companyCoveredMarketDelta1d",
+            "companyEconomicFlowDelta5dPpm",
+            "companyAssetDelta5dPpm",
+            "companyAssetDelta20dPpm",
+            "factionEconomicFlowDelta1dPpm",
+            "factionAssetDelta1dPpm",
+            "factionMarketDelta1d",
+            "factionEconomicFlowDelta5dPpm",
+            "factionAssetDelta5dPpm",
+            "factionMarketDelta5dPpm",
+            "factionAssetDelta20dPpm",
+            "factionMarketDelta20dPpm",
+            "sectorEconomicFlowDelta1dPpm",
+            "sectorAssetDelta1dPpm",
+            "sectorEconomicFlowDelta5dPpm",
+            "sectorAssetDelta5dPpm",
         )
         selected = tuple(column for column in preferred if column in available)
         if len(selected) < 2:
@@ -506,6 +545,7 @@ def evaluate_csv(
     step_days: int | None = None,
     purge_days: int | None = None,
     embargo_days: int = 1,
+    max_train_days: int | None = None,
     manifest_path: Path | None = None,
     require_manifest: bool = False,
 ) -> Dict[str, Any]:
@@ -541,6 +581,7 @@ def evaluate_csv(
             step_days=step_days,
             purge_days=purge_days,
             embargo_days=embargo_days,
+            max_train_days=max_train_days,
         )
     except walk_forward.TrainingSplitError as failure:
         raise EvaluationError(str(failure)) from failure
@@ -670,6 +711,7 @@ def evaluate_csv(
             "stepDays": test_days if step_days is None else step_days,
             "purgeDays": specs[0].purge_days,
             "embargoDays": specs[0].embargo_days,
+            "maxTrainDays": max_train_days,
         },
         "inputAudit": {
             "completeRows": len(rows),
@@ -741,6 +783,7 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--step-days", type=int, default=None)
     parser.add_argument("--purge-days", type=int, default=None)
     parser.add_argument("--embargo-days", type=int, default=1)
+    parser.add_argument("--max-train-days", type=int, default=None)
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--require-manifest", action="store_true")
     return parser.parse_args(argv)
@@ -761,6 +804,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             step_days=args.step_days,
             purge_days=args.purge_days,
             embargo_days=args.embargo_days,
+            max_train_days=args.max_train_days,
             manifest_path=args.manifest,
             require_manifest=args.require_manifest,
         )

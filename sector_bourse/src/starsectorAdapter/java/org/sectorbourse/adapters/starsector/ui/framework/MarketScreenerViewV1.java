@@ -462,7 +462,10 @@ public final class MarketScreenerViewV1 extends UiContainer {
             UiStyle.of().fillWidth(true),
             columns,
             rows,
-            UiTextStyle.singleLine("default", 14).wrap(true, 4).ellipsize(false).lineGap(1),
+            UiTextStyle.singleLine("default", UiTheme.defaults().typography().tableLineHeight())
+                .wrap(true, 4)
+                .ellipsize(false)
+                .lineGap(1),
             UiTheme.defaults().colors().mutedText(),
             UiTheme.defaults().colors().text(),
             TradingWorkstationMetricsV1.TABLE_ROW_HEIGHT,

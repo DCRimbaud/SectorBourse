@@ -583,8 +583,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glEnable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+      int fontFilter = fontTextureFilter(contentScale);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, fontFilter);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, fontFilter);
       GL11.glColor4f(red, green, blue, alpha);
       GL11.glBegin(GL11.GL_QUADS);
       for (int index = 0; index < regionCount; index++) {
@@ -607,10 +608,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         float scaledY = regions[offset + 1] * contentScale;
         float scaledWidth = width * contentScale;
         float scaledHeight = height * contentScale;
-        float left = Math.round(originX + scaledX);
-        float bottom = Math.round(originTop - scaledY - scaledHeight);
-        float right = Math.max(left + 1f, Math.round(originX + scaledX + scaledWidth));
-        float top = Math.max(bottom + 1f, Math.round(originTop - scaledY));
+        // 每个字形使用连续坐标，避免缩放后逐字取整造成字宽抖动、笔画丢失和裁切。
+        float left = originX + scaledX;
+        float bottom = originTop - scaledY - scaledHeight;
+        float right = left + scaledWidth;
+        float top = bottom + scaledHeight;
         GL11.glTexCoord2f(textureX, textureY);
         GL11.glVertex2f(left, bottom);
         GL11.glTexCoord2f(textureX, textureY + textureHeight);
@@ -624,6 +626,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     } finally {
       GL11.glPopAttrib();
     }
+  }
+
+  /** 位图字体在整数倍缩放下使用最近邻保持像素边缘；非整数缩放使用线性过滤， 避免 0.92 等常见工作台比例下按最近邻抽样丢掉细笔画。 */
+  static int fontTextureFilter(float scale) {
+    float rounded = Math.round(scale);
+    return Math.abs(scale - rounded) < 0.01f ? GL11.GL_NEAREST : GL11.GL_LINEAR;
   }
 
   @Override

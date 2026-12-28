@@ -56,7 +56,7 @@ class MarketDatasetRecorderV1Test {
   }
 
   @Test
-  void queuesThroughAbi158WithExactCommonRootAndCommittedFence() {
+  void queuesThroughAbi158WithExactSaveScopeRootAndCommittedFence() {
     ScriptedTransport transport = new ScriptedTransport();
     transport.response = response(LiveStatus.PROJECTED, result("QUEUED", false, 2L, false));
     CountingPathSource pathSource = new CountingPathSource("C:\\saves\\common");
@@ -292,16 +292,28 @@ class MarketDatasetRecorderV1Test {
   }
 
   @Test
-  void commonRootResolutionMirrorsVerifiedSavesProperty() {
-    String root = StarsectorCommonMarketDatasetDirectoryV1.commonRootForSavesPath("../saves");
-    Path path = Paths.get(root);
+  void saveScopeRootStaysInsideTheCurrentSaveSlot() {
+    Optional<String> root =
+        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor(
+            "C:\\saves", "save_Rimbaud_42", "ds-0123456789abcdef");
+    assertTrue(root.isPresent());
+    Path path = Paths.get(root.get());
     assertTrue(path.isAbsolute());
-    assertTrue(path.endsWith(Paths.get("common")));
-    assertEquals("sector_bourse/datasets/market-dataset-v1", MarketDatasetRecorderV1.ROOT_PATH);
+    assertTrue(
+        path.endsWith(
+            Paths.get("save_Rimbaud_42", "sector_bourse", "datasets", "ds-0123456789abcdef")));
+    assertFalse(
+        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor(
+                "C:\\saves", "..\\other-save", "ds-0123456789abcdef")
+            .isPresent());
+  }
+
+  @Test
+  void datasetConstantsKeepNamespacedOutputLayout() {
+    assertEquals("market-dataset-v1", MarketDatasetRecorderV1.ROOT_PATH);
     assertEquals("market-dataset-v1", MarketDatasetRecorderV1.DATASET_ID);
     assertEquals(
-        "sector_bourse/datasets/company-disruption-observation-v1",
-        MarketDatasetRecorderV1.COMPANY_DISRUPTION_ROOT_PATH);
+        "company-disruption-observation-v1", MarketDatasetRecorderV1.COMPANY_DISRUPTION_ROOT_PATH);
     assertEquals(
         "company-disruption-observation-v1", MarketDatasetRecorderV1.COMPANY_DISRUPTION_DATASET_ID);
   }
@@ -312,7 +324,9 @@ class MarketDatasetRecorderV1Test {
     result.setSchemaVersion(1L);
     result.setOutcome(outcome);
     result.setAlreadyRecorded(alreadyRecorded);
-    result.setDatasetRoot("C:\\saves\\common\\" + MarketDatasetRecorderV1.ROOT_PATH);
+    result.setDatasetRoot(
+        "C:\\saves\\save_Rimbaud_42\\sector_bourse\\datasets\\ds-test\\"
+            + MarketDatasetRecorderV1.ROOT_PATH);
     result.setManifestPath(result.getDatasetRoot() + "\\dataset.json");
     result.setObservationPath(result.getDatasetRoot() + "\\observations-0000000007-4-2.json");
     result.setGenerationId("0000000007");
@@ -331,7 +345,7 @@ class MarketDatasetRecorderV1Test {
   }
 
   private static final class CountingPathSource
-      implements MarketDatasetRecorderV1.CommonRootSource {
+      implements MarketDatasetRecorderV1.DatasetRootSource {
     private final String root;
     int calls;
 
