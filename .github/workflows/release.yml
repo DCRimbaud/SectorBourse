@@ -1,9 +1,9 @@
 name: Build and Publish Release
 
+# 发布包由维护者在本地构建、核验并上传；标签推送不得再自动重跑构建，
+# 否则工作流中的 gh release upload --clobber 会覆盖刚核验过的发布附件。
+# 这里只保留手动触发入口，且默认 dry_run=true 只产出工作流附件，不发布 Release。
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       checkout_ref:
@@ -63,19 +63,18 @@ jobs:
             throw 'build.gradle version declaration was not found'
           }
           $version = $versionMatch.Groups[1].Value
-          if ($env:GITHUB_EVENT_NAME -eq 'push') {
-            $tag = $env:GITHUB_REF_NAME
-            $dryRun = 'false'
-            $prerelease = if ($tag.Contains('-')) { 'true' } else { 'false' }
-          } else {
-            $tag = if ([string]::IsNullOrWhiteSpace($env:INPUT_RELEASE_TAG)) {
-              "v$version"
-            } else {
-              $env:INPUT_RELEASE_TAG.Trim()
-            }
-            $dryRun = if ($env:INPUT_DRY_RUN -eq 'true') { 'true' } else { 'false' }
-            $prerelease = if ($env:INPUT_PRERELEASE -eq 'true') { 'true' } else { 'false' }
+          # 标签推送自动发布已禁用；任何非手动事件都在构建前直接失败，
+          # 防止未来误加触发器时覆盖本地已核验的 ZIP、校验和与发布说明。
+          if ($env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') {
+            throw "Release workflow is manual-only; refusing event: $env:GITHUB_EVENT_NAME"
           }
+          $tag = if ([string]::IsNullOrWhiteSpace($env:INPUT_RELEASE_TAG)) {
+            "v$version"
+          } else {
+            $env:INPUT_RELEASE_TAG.Trim()
+          }
+          $dryRun = if ($env:INPUT_DRY_RUN -eq 'true') { 'true' } else { 'false' }
+          $prerelease = if ($env:INPUT_PRERELEASE -eq 'true') { 'true' } else { 'false' }
           if (-not $tag.StartsWith('v')) {
             throw "Release tag must start with v: $tag"
           }
