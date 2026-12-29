@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.9.53-preview'
+version = '0.9.54-preview'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -826,7 +826,7 @@ tasks.register('verifySaveProbeBoundary') {
 
 tasks.register('auditSourceComments', Exec) {
   group = 'verification'
-  description = 'Audits comment provenance and requires Chinese file headers and macro/constant comments; local comments may be Chinese or English.'
+  description = 'Audits comment provenance, Chinese file headers, and detailed Chinese contract comments on critical recovery/transaction paths.'
   workingDir layout.projectDirectory
   commandLine(
     'pwsh.exe',
@@ -1176,6 +1176,7 @@ if (starsectorApiJarProperty.isPresent()) {
 tasks.named('check') {
   // All quality and contract gates are hard failures; check must not pass on a skipped validator.
   dependsOn tasks.named('auditDocs')
+  dependsOn tasks.named('auditSourceComments')
   dependsOn tasks.named('auditRepositoryHygiene')
   dependsOn tasks.named('verifyJavaBoundaryInventory')
   dependsOn tasks.named('uiFrameworkTest')

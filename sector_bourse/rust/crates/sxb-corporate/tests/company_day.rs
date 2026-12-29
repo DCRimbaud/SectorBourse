@@ -53,6 +53,54 @@ fn company_day_appends_catalog_strictly_and_preserves_existing_entries() -> Test
 }
 
 #[test]
+fn legacy_lifecycle_rejects_catalog_append_without_silent_catalog_loss() -> TestResult {
+    let policy = catalog_policy()?;
+    let mut legacy = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let initial = batch(
+        "company-batch-legacy-catalog",
+        "company-scan-legacy-catalog",
+        0,
+        1,
+        false,
+        vec![observation("market-legacy", "instance-legacy")?],
+        Vec::new(),
+    )?;
+    let initial_result = legacy.observe_day(
+        &initial,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(initial_result.status(), CompanyDayMutationStatusV1::Applied);
+    let before = legacy.capture_snapshot()?;
+
+    let company_id = derive_company_portable_id_v1(
+        "Some Mod".to_owned(),
+        "faction-a".to_owned(),
+        "civil".to_owned(),
+        "company.faction_a.civil.primary".to_owned(),
+    )?;
+    let addition = CompanyCatalogEntryV1::new(
+        company_id,
+        "company.faction_a.civil.primary".to_owned(),
+        "Some Mod".to_owned(),
+        "faction-a".to_owned(),
+        "civil".to_owned(),
+        "晨光公司".to_owned(),
+        "Dawnlit Company".to_owned(),
+        "DWN".to_owned(),
+        "RUNTIME_GENERATED".to_owned(),
+        "ELIGIBLE_UNLISTED".to_owned(),
+    )?;
+
+    // 无 catalog_origin 的旧式财团快照在恢复时只能保持空目录语义。追加必须在发布前
+    // 明确拒绝；绝不能返回 APPLIED 后把候选目录恢复为空，从而让调用方误以为新条目已生效。
+    assert!(legacy.append_catalog_entries(vec![addition]).is_err());
+    assert_eq!(legacy.capture_snapshot()?, before);
+    Ok(())
+}
+
+#[test]
 fn shutdown_ledger_matches_legacy_hashes_and_round_trips() -> TestResult {
     let day_zero_empty = IndustryDisruptionLedgerSnapshotV1::new(0, Vec::new())?;
     assert_eq!(
@@ -164,8 +212,7 @@ fn company_day_applies_replays_snapshots_and_rolls_back_atomically() -> TestResu
 }
 
 #[test]
-fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mutation(
-) -> TestResult {
+fn company_day_rejects_old_day_duplicate_and_conflicts_without_mutation() -> TestResult {
     let policy = policy()?;
     let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
     let day_two = batch(
@@ -209,27 +256,6 @@ fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mu
     assert_eq!(
         old_result.reason_code(),
         Some(CompanyDayReasonCodeV1::GameDayRegressed)
-    );
-    assert_eq!(domain.capture_snapshot()?, committed);
-
-    let missing = batch(
-        "company-batch-missing",
-        "company-scan-missing",
-        1,
-        3,
-        true,
-        Vec::new(),
-        Vec::new(),
-    )?;
-    let missing_result = domain.observe_day(
-        &missing,
-        &policy,
-        3,
-        ShutdownBaselineObservationV1::NotObserved,
-    )?;
-    assert_eq!(
-        missing_result.reason_code(),
-        Some(CompanyDayReasonCodeV1::MarketCoverageMissing)
     );
     assert_eq!(domain.capture_snapshot()?, committed);
 
@@ -346,6 +372,186 @@ fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mu
         Some(CompanyDayReasonCodeV1::IdempotencyConflict)
     );
     assert_eq!(domain.capture_snapshot()?, committed);
+    Ok(())
+}
+
+#[test]
+fn live_unprojected_market_is_removed_without_fake_deletion_evidence() -> TestResult {
+    let policy = policy()?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let first = batch(
+        "company-batch-live-unprojected-1",
+        "company-scan-live-unprojected-1",
+        0,
+        1,
+        false,
+        vec![
+            observation("market-a", "instance-a")?,
+            observation("market-b", "instance-b")?,
+        ],
+        Vec::new(),
+    )?;
+    let first_result = domain.observe_day(
+        &first,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(first_result.status(), CompanyDayMutationStatusV1::Applied);
+
+    // 当前契约：market-b 仍由宿主星区观测，只是被公司投影排除，组装层不会把它写成删除
+    // 证据；生命周期必须把这类合法缺口从本公司覆盖中移除，不能报 MarketCoverageMissing
+    // 或留下永久 MarketMissing blocker。
+    let second = batch(
+        "company-batch-live-unprojected-2",
+        "company-scan-live-unprojected-2",
+        1,
+        2,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let second_result = domain.observe_day(
+        &second,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(second_result.status(), CompanyDayMutationStatusV1::Applied);
+    let state = domain
+        .lifecycle()
+        .all()
+        .into_iter()
+        .next()
+        .ok_or("company state missing")?;
+    assert_eq!(state.covered_market_ids(), &["market-a".to_owned()]);
+    assert!(state.missing_market_ids().is_empty());
+    assert_eq!(second_result.reason_code(), None);
+    Ok(())
+}
+
+#[test]
+fn appended_catalog_entry_observes_next_day_after_market_transfer() -> TestResult {
+    let policy = catalog_policy()?;
+    let old_company_id = derive_company_portable_id_v1(
+        "EmergentThreats_IX_Revival".to_owned(),
+        "ix_battlegroup".to_owned(),
+        "industry".to_owned(),
+        "company.ix_battlegroup.parallax_defense_group".to_owned(),
+    )?;
+    let old_entry = CompanyCatalogEntryV1::new(
+        old_company_id.clone(),
+        "company.ix_battlegroup.parallax_defense_group".to_owned(),
+        "EmergentThreats_IX_Revival".to_owned(),
+        "ix_battlegroup".to_owned(),
+        "industry".to_owned(),
+        "视差防务集团".to_owned(),
+        "Parallax Defense Group".to_owned(),
+        "PXD".to_owned(),
+        "MANUAL".to_owned(),
+        "PUBLIC".to_owned(),
+    )?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::of(vec![old_entry])?)?;
+    let first = batch(
+        "company-batch-transfer-1",
+        "company-scan-transfer-1",
+        0,
+        1,
+        false,
+        vec![
+            faction_observation(
+                "ix_marzanna_market",
+                "ix-instance-marzanna",
+                "ix_battlegroup",
+                'a',
+            )?,
+            faction_observation(
+                "ix_vertex_market",
+                "ix-instance-vertex",
+                "ix_battlegroup",
+                'b',
+            )?,
+        ],
+        Vec::new(),
+    )?;
+    let first_result = domain.observe_day(
+        &first,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(first_result.status(), CompanyDayMutationStatusV1::Applied);
+
+    // 场景不变量：既有 committed 目录追加新势力条目后，原公司保留的市场继续观察，
+    // 被接手的市场改投到新目录公司。下一日必须同时完成原公司缩围与新公司注册，
+    // 不能因为原覆盖集合里仍记着被接手市场而报 MARKET_COVERAGE_MISSING。
+    let new_company_id = derive_company_portable_id_v1(
+        "Red_stripe".to_owned(),
+        "red_stripe_vower".to_owned(),
+        "industry".to_owned(),
+        "company.red_stripe_vower.vowbound_industrial_group".to_owned(),
+    )?;
+    let new_entry = CompanyCatalogEntryV1::new(
+        new_company_id.clone(),
+        "company.red_stripe_vower.vowbound_industrial_group".to_owned(),
+        "Red_stripe".to_owned(),
+        "red_stripe_vower".to_owned(),
+        "industry".to_owned(),
+        "断桅船台".to_owned(),
+        "Brokenmast Slipways".to_owned(),
+        "BMS".to_owned(),
+        "MANUAL".to_owned(),
+        "PUBLIC".to_owned(),
+    )?;
+    let mut appended = domain.append_catalog_entries(vec![new_entry])?;
+    let second = batch(
+        "company-batch-transfer-2",
+        "company-scan-transfer-2",
+        1,
+        2,
+        true,
+        vec![
+            faction_observation(
+                "ix_marzanna_market",
+                "red-instance-marzanna",
+                "red_stripe_vower",
+                'c',
+            )?,
+            faction_observation(
+                "ix_vertex_market",
+                "ix-instance-vertex",
+                "ix_battlegroup",
+                'b',
+            )?,
+        ],
+        Vec::new(),
+    )?;
+    let second_result = appended.observe_day(
+        &second,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(second_result.status(), CompanyDayMutationStatusV1::Applied);
+    assert_eq!(second_result.reason_code(), None);
+
+    let old_state = appended
+        .lifecycle()
+        .find(&old_company_id)
+        .ok_or("old company state missing")?;
+    assert_eq!(
+        old_state.covered_market_ids(),
+        &["ix_vertex_market".to_owned()]
+    );
+    assert!(old_state.missing_market_ids().is_empty());
+    let new_state = appended
+        .lifecycle()
+        .find(&new_company_id)
+        .ok_or("new company state missing")?;
+    assert_eq!(
+        new_state.covered_market_ids(),
+        &["ix_marzanna_market".to_owned()]
+    );
     Ok(())
 }
 
@@ -533,15 +739,50 @@ fn policy() -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
     )?)
 }
 
+fn catalog_policy() -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
+    Ok(CompanyLifecyclePolicyV1::new(
+        1,
+        1,
+        "company-day-catalog-test-v1".to_owned(),
+        2,
+        100,
+        200,
+        RatePpm::from_unit_interval(500_000)?,
+        false,
+        1,
+        RatePpm::from_unit_interval(600_000)?,
+        200,
+        300,
+        2,
+        2,
+        2,
+        1,
+        2,
+        3,
+        RatePpm::from_unit_interval(400_000)?,
+        RatePpm::from_unit_interval(250_000)?,
+        2,
+    )?)
+}
+
 fn observation(
     market_id: &str,
     instance_id: &str,
 ) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
+    faction_observation(market_id, instance_id, "hegemony", 'a')
+}
+
+fn faction_observation(
+    market_id: &str,
+    instance_id: &str,
+    faction_id: &str,
+    fingerprint_byte: char,
+) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
     Ok(CompanyMarketObservationV1::new(
         market_id.to_owned(),
         instance_id.to_owned(),
-        "a".repeat(64),
-        Some("hegemony".to_owned()),
+        fingerprint_byte.to_string().repeat(64),
+        Some(faction_id.to_owned()),
         CompanyMarketOwnership::Npc,
         CompanyMarketVisibility::Visible,
         "heavy_industry".to_owned(),

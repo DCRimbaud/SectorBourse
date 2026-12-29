@@ -1,8 +1,8 @@
 //! 钱包 binary32 规范文本、HALF_UP 定点换算与观察哈希的聚合无状态 ABI152。
 //!
-//! 职责：在 Rust 单源内复现 Java 17 `Float.toString(float)` 的字节级输出，计算万分之一
-//! 信用点金额、状态分类、往返证明以及 `GameWalletObservation` 的规范 SHA-256。
-//! 边界：不读取 live handle、游戏对象、存档或 Java 状态；Java 仅转交原始 float 位值与观察元数据。
+//! 职责：在 Rust 单源内按 IEEE-754 binary32 规范生成稳定文本，计算万分之一信用点金额、
+//! 状态分类、往返证明以及 `GameWalletObservation` 的规范 SHA-256。
+//! 边界：不读取 live handle、游戏对象或存档；宿主仅转交原始 float 位值与观察元数据。
 
 #![allow(
     clippy::approx_constant,

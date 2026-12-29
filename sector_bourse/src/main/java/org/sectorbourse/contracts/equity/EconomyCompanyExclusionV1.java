@@ -1,5 +1,5 @@
 // 不可变排除诊断记录的薄 DTO。
-// 字段规范化、哈希计算与来源闭包由 Rust ABI102/155 单源完成；Java 原样保存权威结果。
+// 字段规范化、哈希计算与来源闭包由 Rust ABI102/155 单源完成；本 DTO 只原样承载权威结果。
 
 package org.sectorbourse.contracts.equity;
 

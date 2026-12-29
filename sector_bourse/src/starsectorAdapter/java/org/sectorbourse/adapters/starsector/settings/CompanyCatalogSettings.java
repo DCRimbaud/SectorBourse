@@ -111,6 +111,22 @@ public final class CompanyCatalogSettings {
     return read(PRODUCTION_SOURCE);
   }
 
+  /**
+   * 返回不含显示层覆盖的权威目录，供 Rust 目录生成、旧档追加、日观察和 ABI 快照比较使用。
+   *
+   * <p>显示名覆盖只属于当前宿主的展示视图，绝不能写入 committed 目录或参与 Rust 身份摘要。 有活动 Campaign 缓存时读取已安装的 canonical
+   * 运行时目录；没有缓存时才重新读取静态分片。 该方法返回的条目仍可能带旧版本已误写入的覆盖值，用于保持与现有 Rust 快照逐字段一致； 新代码传给 Rust 的静态 additions 来自
+   * {@link #readCanonical(CatalogSource)}，不会新增覆盖。
+   */
+  public static CompanyCatalogV1 loadCanonical() {
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignCompanyCatalogCache();
+    if (cache != null) {
+      // 活动会话必须优先使用 Rust 已提交/本次生成的目录，不能重新扫描 CSV 得到另一份身份序列。
+      return cache.loadCanonical();
+    }
+    return readCanonical(PRODUCTION_SOURCE);
+  }
+
   /** 清除当前会话缓存，供终端重开或调试刷新重新读取 CSV。 */
   public static void invalidate() {
     CacheV1 cache = SectorBourseModPlugin.currentCampaignCompanyCatalogCache();
@@ -136,7 +152,11 @@ public final class CompanyCatalogSettings {
 
   private static CompanyCatalogV1 withRuntimeOverrides(CompanyCatalogV1 catalog) {
     try {
-      return CompanyCatalogV1.of(applyDisplayNameOverrides(catalog.entries(), PRODUCTION_SOURCE));
+      // 先剥离旧版本可能误写入 committed 目录的显示覆盖，再只按当前设置重新投影。
+      // 这样用户清空覆盖后展示值会恢复 CSV 名称，而传回 Rust 的 canonical 目录仍保持不变。
+      return CompanyCatalogV1.of(
+          applyDisplayNameOverrides(
+              stripDisplayNameOverrides(catalog.entries()), PRODUCTION_SOURCE));
     } catch (Exception | LinkageError failure) {
       LOG.warn("[SXB][CATALOG] Runtime catalog display override projection failed.", failure);
       return catalog;
@@ -145,12 +165,35 @@ public final class CompanyCatalogSettings {
 
   private static CompanyCatalogV1 read(CatalogSource source) {
     try {
+      // 展示目录 = 原始 CSV 分片 + 当前会话显示覆盖；覆盖仅存在于本返回值，不进入持久化。
       List<CompanyCatalogEntryV1> entries = readEntries(source);
       return CompanyCatalogV1.of(applyDisplayNameOverrides(entries, source));
     } catch (Exception | LinkageError failure) {
       LOG.warn("[SXB][CATALOG] Company catalog could not be loaded.", failure);
       return CompanyCatalogV1.empty();
     }
+  }
+
+  static CompanyCatalogV1 readCanonical(CatalogSource source) {
+    try {
+      // canonical 路径只构造 CSV 原始条目，明确不读取或应用 displayNameOverrides。
+      // 后续若把这些条目送进 Rust committed 状态，显示设置变化不会改变目录哈希或旧档身份。
+      return CompanyCatalogV1.of(readEntries(source));
+    } catch (Exception | LinkageError failure) {
+      LOG.warn("[SXB][CATALOG] Canonical company catalog could not be loaded.", failure);
+      return CompanyCatalogV1.empty();
+    }
+  }
+
+  static List<CompanyCatalogEntryV1> stripDisplayNameOverrides(
+      List<CompanyCatalogEntryV1> entries) {
+    Objects.requireNonNull(entries, "entries");
+    // 只重建显示字段，CompanyId、名称基准、Ticker、来源和业务状态全部原样保留。
+    List<CompanyCatalogEntryV1> result = new ArrayList<CompanyCatalogEntryV1>(entries.size());
+    for (CompanyCatalogEntryV1 entry : entries) {
+      result.add(entry.withDisplayNameOverride(null));
+    }
+    return result;
   }
 
   /**
@@ -763,16 +806,25 @@ public final class CompanyCatalogSettings {
   public static final class CacheV1 implements AutoCloseable {
     private final Object lock = new Object();
     private final Supplier<CompanyCatalogV1> loader;
+    private final Supplier<CompanyCatalogV1> canonicalLoader;
     private CompanyCatalogV1 value;
+    private CompanyCatalogV1 canonicalValue;
     private CompanyCatalogV1 runtimeCatalog;
     private volatile boolean closed;
 
     public CacheV1() {
-      this(() -> read(PRODUCTION_SOURCE));
+      this(() -> read(PRODUCTION_SOURCE), () -> readCanonical(PRODUCTION_SOURCE));
     }
 
     CacheV1(Supplier<CompanyCatalogV1> loader) {
       this.loader = Objects.requireNonNull(loader, "loader");
+      // 测试注入的单 loader 同时承担展示与 canonical 语义，保持原缓存契约与调用计数不变。
+      this.canonicalLoader = this.loader;
+    }
+
+    private CacheV1(Supplier<CompanyCatalogV1> loader, Supplier<CompanyCatalogV1> canonicalLoader) {
+      this.loader = Objects.requireNonNull(loader, "loader");
+      this.canonicalLoader = Objects.requireNonNull(canonicalLoader, "canonicalLoader");
     }
 
     public CompanyCatalogV1 load() {
@@ -781,6 +833,7 @@ public final class CompanyCatalogSettings {
           throw new IllegalStateException("campaign company catalog cache is closed");
         }
         if (value == null) {
+          // 有 Rust 运行时目录时只在其 canonical 内容上投影当前显示覆盖；否则读取静态展示目录。
           value =
               runtimeCatalog == null
                   ? Objects.requireNonNull(loader.get(), "company catalog")
@@ -790,11 +843,46 @@ public final class CompanyCatalogSettings {
       }
     }
 
+    public CompanyCatalogV1 loadCanonical() {
+      synchronized (lock) {
+        if (closed) {
+          throw new IllegalStateException("campaign company catalog cache is closed");
+        }
+        if (canonicalValue == null) {
+          // Rust 已安装目录与 ABI 比较必须逐字段一致；没有运行时目录时才读取静态 canonical。
+          canonicalValue =
+              runtimeCatalog == null
+                  ? Objects.requireNonNull(canonicalLoader.get(), "canonical company catalog")
+                  : runtimeCatalog;
+        }
+        return canonicalValue;
+      }
+    }
+
     public void invalidate() {
       synchronized (lock) {
         if (!closed) {
+          // 显示缓存始终重建；canonical 缓存只在已有 Rust 安装目录时直接复用该权威对象。
+          canonicalValue = runtimeCatalog;
           value = runtimeCatalog == null ? null : withRuntimeOverrides(runtimeCatalog);
         }
+      }
+    }
+
+    /**
+     * 清除尚未随 authority 一起提交的运行时目录，只保留后续重新发现静态分片的能力。
+     *
+     * <p>生命周期边界：恢复流程可能在目录同步后、authority 接管前失败并关闭临时 live handle。此时已安装目录只属于被丢弃的候选状态，不能继续作为 canonical
+     * 或展示缓存 留给下一次恢复、UI 或日观察使用；清空后两套缓存都会在下次读取时由当前静态分片重新 构建。缓存已关闭时保持幂等空操作，避免会话清理覆盖原始恢复失败。
+     */
+    public void clearRuntimeCatalog() {
+      synchronized (lock) {
+        if (closed) {
+          return;
+        }
+        runtimeCatalog = null;
+        canonicalValue = null;
+        value = null;
       }
     }
 
@@ -805,6 +893,8 @@ public final class CompanyCatalogSettings {
           throw new IllegalStateException("campaign company catalog cache is closed");
         }
         this.runtimeCatalog = Objects.requireNonNull(runtimeCatalog, "runtimeCatalog");
+        // 安装动作同时刷新 canonical 与展示缓存，防止旧展示覆盖在 ABI162 追加后残留。
+        this.canonicalValue = runtimeCatalog;
         this.value = withRuntimeOverrides(runtimeCatalog);
       }
     }
@@ -818,6 +908,7 @@ public final class CompanyCatalogSettings {
       synchronized (lock) {
         closed = true;
         value = null;
+        canonicalValue = null;
         runtimeCatalog = null;
       }
     }

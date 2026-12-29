@@ -1,21 +1,26 @@
 /*
- * 测试职责：为离线 JVM 测试提供 ABI155 的 generation 标识投影替身。
- * 边界：仅位于 test 源集，不进入生产 JAR；其他 ABI155 投影未实现时显式失败。
+ * 测试职责：为离线 JVM 测试提供 ABI155 的 generation 标识与公司目录投影替身。
+ * 边界：仅位于 test 源集，不进入生产 JAR；只模拟测试依赖的唯一键校验与字段传递，
+ * 其他 ABI155 投影未实现时显式失败，相关业务校验仍以 Rust ABI155 为权威。
  */
 package org.sectorbourse.contracts.company;
 
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T;
+import sxb.protocol.SxbCompanyEconomyEquityClosureContractCompanyCatalogRequestV1T;
 import sxb.protocol.SxbCompanyEconomyEquityClosureContractGenerationIdRequestV1T;
 import sxb.protocol.SxbCompanyEconomyEquityClosureContractGenerationIdResultV1T;
 import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T;
 import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
-/** ABI155 离线测试路由器，当前只覆盖 runtime/结算测试所需的 generation 标识。 */
+/** ABI155 离线测试路由器，覆盖 runtime/结算测试所需的 generation 标识与公司目录。 */
 final class CompanyEconomyEquityContractTestTransportV1 {
   private static final long MAX_VALUE = 9_999_999_999L;
   private static final String INPUT_DIAGNOSTIC = "SXB-COMPANY-ECONOMY-EQUITY-CLOSURE-INPUT";
@@ -33,6 +38,9 @@ final class CompanyEconomyEquityContractTestTransportV1 {
     if (request.getSchemaVersion() != 1L) {
       return invalid(INPUT_DIAGNOSTIC);
     }
+    if ("COMPANY_CATALOG".equals(request.getKind())) {
+      return projectCompanyCatalog(request);
+    }
     if (!"GENERATION_ID".equals(request.getKind()) || request.getGenerationId() == null) {
       throw new UnsupportedOperationException(
           "ABI155 test responder missing for kind " + request.getKind());
@@ -48,6 +56,69 @@ final class CompanyEconomyEquityContractTestTransportV1 {
     } catch (RuntimeException failure) {
       return invalid(INPUT_DIAGNOSTIC);
     }
+  }
+
+  /**
+   * 为离线 JVM 测试执行 ABI155 {@code COMPANY_CATALOG} 的薄投影替身。
+   *
+   * <p>数据流与边界：生产代码仍负责组装请求和消费结果；这里只验证目录唯一索引所需的 {@code companyId} 与规范化 {@code factionId|categoryId}
+   * 不重复，然后把请求字段逐项复制 回响应 DTO。测试替身不自行增删 display override，也不推导业务身份或哈希，因此能够真实 暴露宿主层“把显示覆盖误写入 canonical
+   * 目录”的接线错误。
+   */
+  private static ResponseEnvelopeV1T projectCompanyCatalog(
+      SxbOp155ProjectCompanyEconomyEquityContractsRequestV1T request) {
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogRequestV1T payload =
+        Objects.requireNonNull(request.getCompanyCatalog(), "companyCatalog");
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[] source =
+        Objects.requireNonNull(payload.getEntries(), "catalog entries");
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[] projected =
+        new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[source.length];
+    Set<String> companyIds = new HashSet<String>();
+    Set<String> factionCategories = new HashSet<String>();
+    for (int index = 0; index < source.length; index++) {
+      SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T entry =
+          Objects.requireNonNull(source[index], "catalog entry");
+      // 与 Rust ABI155 的索引闭包保持一致：companyId 必须全局唯一，faction/category 必须先
+      // trim 再按 Locale.ROOT 小写归并；重复键直接返回 INVALID_INPUT 而不是静默覆盖。
+      String companyId = Objects.requireNonNull(entry.getCompanyId(), "companyId");
+      String factionId = Objects.requireNonNull(entry.getFactionId(), "factionId");
+      String categoryId = Objects.requireNonNull(entry.getCategoryId(), "categoryId");
+      if (!companyIds.add(companyId)) {
+        throw new IllegalArgumentException("duplicate companyId: " + companyId);
+      }
+      String categoryKey =
+          factionId.trim().toLowerCase(Locale.ROOT)
+              + "|"
+              + categoryId.trim().toLowerCase(Locale.ROOT);
+      if (!factionCategories.add(categoryKey)) {
+        throw new IllegalArgumentException("duplicate faction/category: " + categoryKey);
+      }
+      projected[index] = copyCatalogEntry(entry);
+    }
+    SxbOp155ProjectCompanyEconomyEquityContractsResultV1T body =
+        new SxbOp155ProjectCompanyEconomyEquityContractsResultV1T();
+    body.setCatalogEntries(projected);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS, LiveStatus.PROJECTED, null, body);
+  }
+
+  /** 逐字段复制目录条目，保持测试投影不参与任何业务字段改写。 */
+  private static SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T copyCatalogEntry(
+      SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T source) {
+    SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T copy =
+        new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T();
+    copy.setCompanyId(source.getCompanyId());
+    copy.setProfileId(source.getProfileId());
+    copy.setSourceModId(source.getSourceModId());
+    copy.setFactionId(source.getFactionId());
+    copy.setCategoryId(source.getCategoryId());
+    copy.setChineseName(source.getChineseName());
+    copy.setEnglishName(source.getEnglishName());
+    copy.setTicker(source.getTicker());
+    copy.setCatalogSource(source.getCatalogSource());
+    copy.setRuntimeState(source.getRuntimeState());
+    copy.setDisplayNameOverride(source.getDisplayNameOverride());
+    return copy;
   }
 
   private static SxbCompanyEconomyEquityClosureContractGenerationIdResultV1T evaluateGeneration(

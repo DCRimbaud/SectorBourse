@@ -749,6 +749,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
       return advanced;
     } catch (RuntimeException | LinkageError failure) {
+      if (RustTradingAuthorityV1.isRetryableMarketAdvanceFailure(failure)) {
+        // 明确拒绝只说明本次推进没有提交，不能关闭仍可读的 authority；诊断入口本身按摘要
+        // 去重，持续阻塞时不会随 UI 刷新周期反复刷日志，下一次时钟轮询仍可自动重试。
+        SectorBourseDiagnosticLog.warnWithReason(
+            LOG, "SXB-RUST-CLOCK-UI-RETRY", "retryable Rust market advance rejection", failure);
+        return false;
+      }
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-RUST-CLOCK-UI", "advance Rust market clock", failure);
       disableRustTradingAuthorityFor(authority);
@@ -1892,19 +1899,29 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  /** 读档后以已提交目录为基础只追加缺失条目；生成失败或追加被拒绝时不改写已有名称与身份。 追加成功后安装 Rust 返回的完整目录，保证 UI、生命周期观察和下次保存使用同一份目录。 */
+  /**
+   * 读档后同步 committed 公司目录，只允许严格追加缺失条目。
+   *
+   * <p>数据流：先通过 ABI162 读取 Rust committed 目录，再用当前星区经济事实和本次安装的 静态/运行库素材生成本次期望目录，最后只把 `companyId`
+   * 尚不存在的条目送入 ABI162 事务。既有条目的身份、双语名称、Ticker 与生命周期历史一律不可改写，保证持仓和公司 状态始终能按稳定身份对回同一家公司。
+   *
+   * <p>失败恢复：读取、生成或追加任一阶段失败时都不发布半状态，保持原 committed 目录并 把错误留给诊断；成功时安装 Rust 返回的完整目录，使 UI、公司日观察投影和下次保存
+   * 使用同一份已提交目录。此步骤只补目录，不创建公司状态；新增公司仍需下一次完整日观察 按市场证据注册和上市，因此目录追加回归必须同时覆盖后续日切提交而不是只检查条目数量。
+   */
   private static void synchronizeCompanyCatalogOnRestore(
       LiveRuntimeDomainAdapterV1 restoredClient) {
-    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load();
+    // ABI162 的 additions 必须来自不带显示覆盖的 canonical 分片；显示名配置只影响 UI 投影，
+    // 不能写入 Rust committed 目录，否则用户清空名称覆盖后旧值仍会永久保留在存档摘要中。
+    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.loadCanonical();
     CompanyCatalogV1 committedCatalog;
     try {
       committedCatalog = restoredClient.readCommittedCompanyCatalog();
     } catch (RuntimeException | LinkageError failure) {
-      LOG.warn(
-          "[SXB][CATALOG] Committed catalog could not be read during load; keeping static catalog.",
-          failure);
-      CompanyCatalogSettings.installRuntimeCatalog(staticCatalog);
-      return;
+      // 权威目录读取失败时不能退回静态目录：Rust committed handle 仍保存另一份目录，
+      // 下一次 ABI116/A138 会因目录身份闭包不相等而拒绝日切。这里必须让整个恢复失败并由
+      // 外层关闭半初始化的会话，保持旧句柄/存档不变，等待下一次完整重试。
+      throw new IllegalStateException(
+          "committed company catalog could not be read during restore", failure);
     }
     CompanyCatalogV1 merged;
     try {
@@ -1968,6 +1985,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (persistence == null) {
       return;
     }
+    LiveRuntimeDomainAdapterV1 pendingRestoredClient = null;
     try {
       long restoreStartedNanos = System.nanoTime();
       RustHostRuntimePersistenceV1.RestoreResultV1 restored;
@@ -2035,17 +2053,23 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                   + bootstrapped.diagnosticCode().orElse("none")
                   + " detail="
                   + bootstrapped.diagnostic().orElse("none"));
+          // prepare() 可能已经在会话缓存安装候选目录；但 ABI114 明确拒绝时没有 authority
+          // 接管该目录，必须在返回前清除，防止无运行时状态下 UI/重试继续引用未提交目录。
+          session.companyCatalogCache.clearRuntimeCatalog();
           return;
         }
         session.activeCampaignStartConfiguration = freshPlan.campaignStartConfiguration();
         session.activeMarketDayOpenSource = freshPlan.marketDayOpenSource();
+        LiveRuntimeDomainAdapterV1 bootstrappedClient = bootstrapped.client().get();
+        pendingRestoredClient = bootstrappedClient;
         RustTradingAuthorityV1 authority =
             RustTradingAuthorityV1.fromLiveRuntimeClient(
-                bootstrapped.client().get(),
+                bootstrappedClient,
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 freshPlan.riskPolicyId(),
                 session.activeMarketDayOpenSource);
         adoptRustTradingAuthority(session, authority, true);
+        pendingRestoredClient = null;
         ensureCampaignEventListener();
         initializeRustDividendAndOptionalFunds(session, authority);
         bindWalletSession(session);
@@ -2058,6 +2082,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         return;
       }
       LiveRuntimeDomainAdapterV1 restoredClient = restored.client().get();
+      // 在目录同步、配置读取和 authority 创建全部完成前，恢复结果的 native handle 仍由
+      // 本方法临时托管；只有 adoptRustTradingAuthority 成功接手后才清空此引用。这样任何
+      // 中间步骤抛错都能在 catch 中幂等关闭尚未交付的客户端，不会泄漏 live handle。
+      pendingRestoredClient = restoredClient;
       synchronizeCompanyCatalogOnRestore(restoredClient);
       LiveRuntimeDomainAdapterV1.ObservationV1 observation = restoredClient.observation();
       GenerationId restoredGeneration = observation.generation();
@@ -2083,6 +2111,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               restoredDayOpenSource);
       adoptRustTradingAuthority(
           session, authority, !StarsectorSaveMarketDatasetDirectoryV1.hasDatasetScope());
+      pendingRestoredClient = null;
       ensureCampaignEventListener();
       initializeRustDividendAndOptionalFunds(session, authority);
       bindWalletSession(session);
@@ -2103,12 +2132,30 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + ";sequence="
               + observation.sequence());
     } catch (RuntimeException | LinkageError failure) {
+      closePendingRestoredClient(pendingRestoredClient);
       session.freshBootstrapDeferred = false;
       closeRuntimeSession(session);
       session.diagnostics.captureSaveFailure(
           "save.restore", "runtime restore failed: " + failure.getClass().getSimpleName());
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-SAVE-RESTORE-FAILED", "runtime session restore", failure);
+    }
+  }
+
+  /**
+   * 关闭恢复流程尚未移交给交易 authority 的临时 live 客户端。
+   *
+   * <p>所有权边界：恢复成功后由 {@link RustTradingAuthorityV1#close()} 统一关闭底层 handle；恢复中途失败时 authority
+   * 尚未建立，必须在这里显式释放，且关闭异常不能覆盖 原始恢复诊断。客户端关闭幂等，因此即使 authority 构造阶段已部分关闭也可以安全重入。
+   */
+  private static void closePendingRestoredClient(LiveRuntimeDomainAdapterV1 client) {
+    if (client == null) {
+      return;
+    }
+    try {
+      client.close();
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SAVE] Pending restored runtime client close failed.", failure);
     }
   }
 
@@ -2295,6 +2342,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return;
     }
     disableRustTradingAuthority(session);
+    // 目录缓存只有在 authority 成功接管后才与 committed handle 同生命周期；关闭运行时
+    // 时清掉尚未提交或即将过期的已安装目录，下一次恢复必须重新从 Rust committed 目录与
+    // 当前静态分片同步，避免失败恢复的候选目录残留到 UI、日观察或下一次重试。
+    session.companyCatalogCache.clearRuntimeCatalog();
     clearWalletSession(session);
     session.activeMarketDayOpenSource = null;
     session.activeCampaignStartConfiguration = null;

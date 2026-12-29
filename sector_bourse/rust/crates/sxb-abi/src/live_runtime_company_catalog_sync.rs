@@ -80,6 +80,16 @@ fn execute_catalog_sync(
     entry: &mut HandleEntry,
     request: FencedCompanyCatalogSyncRequest,
 ) -> Result<(Observation, &'static str, CompanyCatalogSyncResult), LiveFailure> {
+    // ABI162 是旧档目录的严格追加事务，不是全量替换。流程固定为：
+    // 1. 先用 generation/sequence 栅栏确认请求针对当前 committed handle；旧栅栏立即拒绝，
+    //    防止读档同步与其它写命令交错后把新目录写到过期状态。
+    // 2. 在只读共享域上重建并校验每个 additions 条目，空 additions 仅返回当前目录且
+    //    sequence 不变，保证幂等读取不会伪造状态推进。
+    // 3. append_catalog_entries 在候选副本上校验全局唯一性、可移植编号、双语名称/Ticker
+    //    与既有生命周期身份闭包；任何冲突都在提交前失败，不发布部分目录。
+    // 4. 只有候选完整通过后才共享 domain、复制 committed 并调用统一候选提交器推进 sequence。
+    // 失败恢复：本函数不原地修改 entry；调用方捕获错误后继续保留旧 committed 目录。追加成功
+    // 也不改写既有公司身份/历史，只让下一次日观察按新目录重新投影并逐步建立新公司状态。
     let before = entry.observation()?;
     fence_generation(entry, &request.expected_generation, &before)?;
     if request.expected_sequence != entry.sequence {

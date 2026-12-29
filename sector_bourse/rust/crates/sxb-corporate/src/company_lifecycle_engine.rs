@@ -1530,6 +1530,19 @@ impl CompanyLifecycleEngineV1 {
         &self.catalog
     }
 
+    /// 当前已提交生命周期是否允许挂载可移植目录并继续追加条目。
+    ///
+    /// 只要仍存在无 `catalog_origin` 的旧式 `FactionSectorConsortium` 状态，
+    /// 恢复时就必须保留空目录语义，不能让新目录改写旧身份解析；调用方在追加目录前
+    /// 必须先检查本条件并显式拒绝，而不是恢复后再静默得到空目录。
+    #[must_use]
+    pub(crate) fn supports_catalog_continuation(&self) -> bool {
+        !self.states.values().any(|state| {
+            state.identity().aggregation_kind() == CompanyAggregationKindV1::FactionSectorConsortium
+                && state.identity().independent_market_id().is_none()
+        })
+    }
+
     /// 从完整规范快照恢复状态机。
     pub fn restore(
         snapshot: CompanyLifecycleSnapshotV1,
@@ -2507,9 +2520,15 @@ impl CompanyLifecycleEngineV1 {
         let mut merged_by_id = observations_by_id(before.market_observations());
         let mut consecutive_complete_missing_scans = 0u32;
         if !replaced {
-            // 删除证据只表示市场已从整个星区消失；历史市场若不再属于本公司、但没有删除证据，
-            // 说明市场仍存在（被其他势力/公司接手、行业转移或暂时不满足投影资格），
-            // 必须从本公司覆盖集合移除，不能永久留在缺失集合里阻塞上市。
+            // 本分支只处理“本公司仍有其它市场在观察”的缩围场景。删除证据代表市场已经
+            // 从整个星区消失，必须保留到墓碑窗口确认；而某个历史市场没有出现在本公司
+            // observations、也没有删除证据，说明它仍存在于宿主星区，只是被其它势力/公司
+            // 接手、行业转移、停业升级或暂时不符合公开公司投影资格。
+            //
+            // 数据流不变量：先把这类仍存在但不再归属本公司的市场从 merged_by_id 移除，再重算
+            // coverage、aggregate 和所有权证据哈希，随后进入所有权复核。绝不能把它们塞进
+            // missing_market_ids 永久累积，否则旧档会一直带着 MarketMissing blocker 无法
+            // 重新上市。真正删除的市场走下方连续缺失计数与墓碑分支，两条语义不能混用。
             let deletion_evidence: BTreeSet<&str> = batch
                 .deletion_evidence_market_ids()
                 .iter()
@@ -2944,6 +2963,11 @@ impl CompanyLifecycleEngineV1 {
         {
             return Ok(None);
         }
+        // 不变量：本公司本批没有任何 observation。只有旧覆盖市场全部能在本批被其它公司
+        // 明确观察到时，才能无歧义判定为“全量接手”；此时进入替换退市，不等待墓碑窗口。
+        // 若本批既缺本公司观察又缺其它公司观察，即使没有 deletion evidence，也无法区分
+        // 暂时未投影、数据缺口与转移动，必须保守进入下方连续缺失/墓碑确认分支，不能把
+        // “未观察到”直接包装成“已接手”。删除证据只决定后续是否确认墓碑，不替代接手证据。
         let observed_market_ids: BTreeSet<&str> = batch
             .observations()
             .iter()

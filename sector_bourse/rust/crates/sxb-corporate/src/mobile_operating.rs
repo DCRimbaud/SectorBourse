@@ -31,7 +31,7 @@ const MOBILE_DORMANT_GRACE_DAYS_V1: u64 = 5;
 const MOBILE_RETIREMENT_DAYS_V1: u64 = 60;
 // 百万分率换算的分母。
 const PPM_DENOMINATOR: i128 = 1_000_000;
-// Java long 可无损承载的最大非负整数。
+// 有符号 64 位平台整数可无损承载的最大非负值。
 const MAX_JAVA_LONG_U64: u64 = i64::MAX as u64;
 
 /// 把固定经营收入按版本化上限换算为可接受的移动经营收入增量。

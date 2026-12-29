@@ -396,7 +396,7 @@ impl Display for CompanyNewsArchiveErrorV1 {
 
 impl Error for CompanyNewsArchiveErrorV1 {}
 
-/// 按旧实现比较键比较两条档案事实。
+/// 按稳定比较键排序两条档案事实：公司升序、游戏日降序、日内 tick 降序。
 #[must_use]
 pub fn compare_company_news_archive_entries(
     left: &CompanyNewsArchiveEntryV1,

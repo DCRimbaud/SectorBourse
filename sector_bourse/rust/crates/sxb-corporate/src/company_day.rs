@@ -676,17 +676,28 @@ impl CompanyDayDomainV1 {
         &mut self.lifecycle
     }
 
-    /// 以严格追加方式合并缺失目录条目，保留全部既有条目与生命周期状态。
+    /// 以严格追加方式合并缺失目录条目，保留全部既有条目、身份和生命周期历史。
     ///
-    /// 追加只允许新增 `(sourceModId, factionId, categoryId)` 与 `companyId`，不改写已有条目；
-    /// 合并后的目录、可移植编号和既有状态身份闭包必须在同一候选副本中全部通过，
-    /// 失败时不发布任何半更新状态。
+    /// 数据流与边界：调用方只提供旧档中不存在的新条目；本方法先校验公司编号、势力/行业
+    /// 唯一键、双语名称和 Ticker 全局唯一，再把“旧目录 + additions”与本快照交给同一候选
+    /// 副本恢复。既有条目绝不被覆盖、重命名或重算身份，旧公司状态也不会因补目录被删除。
+    ///
+    /// 不变量与失败语义：目录编号必须由来源 Mod、势力、行业和画像按可移植算法重新计算并
+    /// 与输入一致；新目录必须同时通过身份闭包和快照哈希校验。任何重复、冲突或恢复失败都在
+    /// 发布前返回错误，调用方只能提交旧候选，不能留下半追加目录或半重算生命周期状态。
     pub fn append_catalog_entries(
         &self,
         mut additions: Vec<CompanyCatalogEntryV1>,
     ) -> Result<Self, CompanyDayError> {
         if additions.is_empty() {
             return Ok(self.clone());
+        }
+        if !self.lifecycle.supports_catalog_continuation() {
+            // 旧式财团状态没有 catalog_origin；恢复时会合法退回空目录。此时追加任何条目
+            // 都无法保留在生命周期中，必须在候选发布前明确拒绝，不能返回“成功但目录为空”。
+            return Err(corrupted(
+                "legacy company lifecycle cannot append catalog entries without identity migration",
+            ));
         }
         additions.sort_by(|left, right| {
             left.source_mod_id()
@@ -1858,6 +1869,13 @@ fn validate_market_closure(
     lifecycle: &CompanyLifecycleEngineV1,
     batch: &CompanyObservationBatchV1,
 ) -> Result<(), CompanyDayReasonCodeV1> {
+    // 已提交市场集合仍用于基线就绪判断、识别删除证据是否指向未知市场以及检测显式冲突。
+    // 某个历史市场没有出现在本批 observation 中不一定表示数据缺失：公司投影会排除
+    // 已转手但新所有者不允许成立公司、暂时停业/升级或不再满足公开公司资格的市场，
+    // 这些市场仍存在于宿主星区，不能伪造为 deletion evidence，也不能要求它们必须
+    // 被投影成某个公司观察。完整扫描下，组装层已经把真正从整个星区消失的市场放入
+    // deletionEvidence；其余未出现的历史市场由生命周期引擎视为“不再属于当前公司”，
+    // 在存在其它观察时从覆盖集合移除，在整家公司都无观察时进入缺失/替换流程。
     let mut known = BTreeSet::new();
     for state in lifecycle.state_values() {
         known.extend(state.covered_market_ids().iter().cloned());
@@ -1881,12 +1899,6 @@ fn validate_market_closure(
     }
     if deleted.iter().any(|market| !known.contains(*market)) {
         return Err(CompanyDayReasonCodeV1::UnexpectedDeletionMarket);
-    }
-    if known
-        .iter()
-        .any(|market| !present.contains(market.as_str()) && !deleted.contains(market.as_str()))
-    {
-        return Err(CompanyDayReasonCodeV1::MarketCoverageMissing);
     }
     validate_batch_market_identity(lifecycle, batch)
 }

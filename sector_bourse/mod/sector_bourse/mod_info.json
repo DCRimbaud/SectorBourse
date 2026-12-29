@@ -14,7 +14,7 @@
     "jars/SectorBourse.jar",
     "jars/SectorBourse-starsector.jar"
   ],
-  "version": "0.9.53-preview",
+  "version": "0.9.54-preview",
   "name": "Sector Bourse",
   "description": "Sector Bourse adds an economy-driven stock market, company listings, trading, and risk management to Starsector, powered by the game's own economic data.",
   "shortDescription": "A living stock market driven by Starsector's economy.",

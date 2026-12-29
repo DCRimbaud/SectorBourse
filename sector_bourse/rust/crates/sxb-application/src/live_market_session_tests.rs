@@ -1098,10 +1098,8 @@ fn raised_reference_price(price: Price) -> Result<Price, Box<dyn std::error::Err
 #[test]
 fn remaining_active_cash_buy_never_overdraws_cash_when_price_rises(
 ) -> Result<(), Box<dyn std::error::Error>> {
-    // 复现实机故障链：全额现金预占的自动买单首笔成交后，价格逐日上涨，
-    // 旧实现仍按原始预占总额计算每个切片，最终把 CashFree 扣成负数并使市场时钟失败。
-    // 修复后必须满足：每个切片不超当前可动用现金、现金桶不允许为负、余单在资金耗尽时取消，
-    // 中途保存恢复后仍保持同一约束。
+    // 回归场景：全额现金预占的自动买单首笔成交后价格逐日上涨。每个切片只能使用当前
+    // 可动用现金，现金桶不允许为负；资金耗尽时取消余单，中途保存恢复后仍保持同一约束。
     let account_id = "acct-alpha";
     let probe = bootstrap_with_cash(2, 1_000_000_000)?;
     let (probe_runtime, probe_market) = advance_to_local_tick(

@@ -99,7 +99,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     this.ticksPerDay = configuration.ticksPerDay();
     this.economyObserver = new StarsectorEconomyObserver();
     this.projectionPort = StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE;
-    this.companyCatalog = CompanyCatalogSettings.load();
+    // 日观察请求中的目录会参与 Rust 身份闭包与快照比较，必须使用不含显示覆盖的 canonical 视图。
+    this.companyCatalog = CompanyCatalogSettings.loadCanonical();
     this.projectionPolicy =
         Objects.requireNonNull(configuration.companyProjectionPolicy(), "companyProjectionPolicy");
     this.bootstrapSharesOutstandingUnits = configuration.bootstrapSharesOutstandingUnits();

@@ -1,6 +1,6 @@
 /*
  * 测试职责：验证结算 DTO 只映射 ABI156 生成响应，不在 Java 保留哈希或校验状态机。
- * 失败诊断方向：哈希或排序失配检查 Rust owner；Java 行为失配检查协议字段映射。
+ * 失败诊断方向：哈希或排序失配检查 Rust 权威投影；展示结果失配检查宿主层协议字段映射。
  */
 package org.sectorbourse.contracts.settlement;
 

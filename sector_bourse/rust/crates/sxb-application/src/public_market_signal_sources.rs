@@ -1744,7 +1744,7 @@ fn canonical_market_identity(value: &str) -> String {
         return String::new();
     }
     let normalized = trimmed.to_ascii_lowercase();
-    // Java 输出经信号链路再次规范化时保持幂等；大写稳定键仅统一为小写。
+    // 已规范化的市场身份再次进入信号链路时必须保持幂等；大写稳定键仅统一为小写。
     if is_encoded_market_identity(&normalized) {
         return normalized;
     }

@@ -1,5 +1,5 @@
 /*
- * 测试职责：锁定 ABI151 基金日终与商品日终计划的 Rust 单源接线和 Java 旧公式删除闭包。
+ * 测试职责：锁定 ABI151 基金日终与商品日终计划由 Rust 单源投影，宿主层不再保留独立公式。
  * 边界：只读取源码与生成 DTO，不加载原生库、不启动游戏，也不修改运行时状态。
  */
 package org.sectorbourse.bootstrap.runtime;

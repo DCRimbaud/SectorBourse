@@ -19,9 +19,9 @@
 
 - FlatBuffers `26.12.11`，文件标识 `SXPB`，根类型 `sxb.protocol.ProtocolEnvelope`；
 - 外层消息头固定 `16` 字节，包含 magic、ABI 版本、schema 版本、消息类型、flags 和载荷长度；
-- 操作族当前覆盖 `0–161` 共 `162` 个typed操作；
+- 操作族当前覆盖 `0–162` 共 `163` 个typed操作；
 - Rust 与 Java 类型、操作绑定、wire binding 全部由 `protocol/generate.ps1` 生成，生成物不得手工修改；
-  同一脚本会按 LF 归一化后的 schema 字节更新 Java 握手指纹，`-Check` 同时拒绝过期生成物与过期指纹；
+  同一脚本会按 LF 归一化后的 schema 字节同步 Java 握手指纹与握手 golden，`-Check` 同时拒绝过期生成物、Java 指纹和 golden；
 - 小帧载荷上限为 `64 KiB`，更大的逻辑帧拆成带偏移、序号、总长度与整包 SHA-256 的 `PayloadFragmentV1`，重组时必须连续、无重叠且摘要一致。
 
 未知 magic、未知版本、扩展 vtable、未知 union、越界 vector、尾随字节和非规范编码都按协议错误处理，不允许“尽量解析”或静默降级为另一套 JSON 协议。
