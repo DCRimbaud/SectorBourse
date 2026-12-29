@@ -52,7 +52,7 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 公司目录通过 Rust ABI155 定向校验：重复 `CompanyId`、重复 `(FactionId, CategoryId)`、空/非法字段或与文件来源不一致的 `SourceModId` 都会被拒绝。不会把坏分片的部分行零散合入。
 
-同一 Mod 分片可以在相同 `SourceModId` 下登记该 Mod 的多个势力（包括中途抵达的分裂势力），每个势力各自提供五类公司记录；缺少目录条目的市场势力不会自动生成公司。
+同一 Mod 分片可以在相同 `SourceModId` 下登记该 Mod 的多个势力（包括中途抵达的分裂势力），每个势力各自提供五类公司记录。手工分片和外部覆盖仍优先；没有专属分片的公开合格势力由 Rust `company-runtime-naming-v1` 根据势力名称、描述、公开标签与实际产业证据补齐缺失类别，并生成稳定的中英文名和诊断。`NO_COMPANY`、隐藏势力、没有合格运营产业的势力不会生成公司。
 
 ## 3. Mod ID 匹配与兼容
 
@@ -98,5 +98,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 - [公司目录条目合同](../../rust/crates/sxb-corporate/src/company_lifecycle_engine.rs)
 - [公司候选与目录投影](../../rust/crates/sxb-application/src/company_catalog_candidate_directory.rs)
 - [公司目录契约 ABI](../../rust/crates/sxb-abi/src/live_runtime_company_economy_equity_closure.rs)
+- [运行时公司准入与双语命名](../../rust/crates/sxb-application/src/company_runtime_naming.rs)
 - [公司名称与适配目录](company-name-catalog.md)
 - [Mod 元数据与双语安装包](../modding/mod-metadata.md)

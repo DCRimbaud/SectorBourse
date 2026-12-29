@@ -46,6 +46,16 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 5. 玩家资源行业（`mining/refining/energy_processing/resources`）映射到目录类别 `resources`，默认目录条目为 `company.player.resources_default`（织流资源开发 / FRC）。
 6. 玩家拥有公司不等于玩家持有其股份；发行、交易与持仓仍是账户侧独立事实。
 
+### 移动市场与舰载殖民地
+
+移动市场会随存船、取船、关闭或跨星系移动进入和离开经济系统，不能被当成固定市场覆盖：
+
+- Java 宿主观察只依据公开关系识别：市场主实体是 `CampaignFleetAPI`，或玩家拥有且玩家舰队当前直接挂载该市场；不匹配任何 Mod ID、船体 ID 或星系坐标。
+- 识别出的市场 ID 会从固定公司观察、首日初始化、覆盖率、停产证据与上市/退市证据中拆出；因此移动市场不能创建公司，也不能单独满足上市覆盖率。固定批次原本覆盖的市场若本次被识别为移动市场，仍保留在完整原始观察集合中，不会被写成全网删除。
+- 移动来源可单独接受 `INDUSTRY` 与 `STRUCTURE`；这不会全局扩大固定市场的 `eligibleKinds`。移动投影只匹配固定批次中已经存在的公司，并进一步只对变更前后都处于 `listed` 状态且规范行业一致的公司生效。
+- `mobile-operating-v1` 将活跃来源的经营流与资产代理先按 `25%` 权重进入目标，逐日以 `12.5%` 平滑逼近，最终计入公司经营额的增量不得超过当日固定经营额的 `35%`。来源消失后先经历 `5` 天冻结宽限，再在 `60` 天窗口内平滑退役；重新出现会从冻结值继续，不重置来源身份。
+- 账本随公司日快照持久化并参与规范哈希；读档、回放、同一观察重复提交或移动市场重新出现都不会重复累计。移动经营贡献只影响已上市公司的财务与基本面输入，不改变其覆盖率、生命周期阻断项、代次或固定来源列表。
+
 ## 3. 生命周期策略
 
 `bootstrap_npc_equity_lifecycle_policy_v1` 当前写死的策略参数（发布前冻结在快照/事件哈希中）：
@@ -138,6 +148,7 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 ## 7. 关键源码与回归
 
 - [sxb-corporate/src/company_lifecycle_engine.rs](../../rust/crates/sxb-corporate/src/company_lifecycle_engine.rs)
+- [sxb-corporate/src/mobile_operating.rs](../../rust/crates/sxb-corporate/src/mobile_operating.rs)
 - [sxb-application/src/economy_company_observation_factory.rs](../../rust/crates/sxb-application/src/economy_company_observation_factory.rs)
 - [sxb-application/src/economy_company_projection.rs](../../rust/crates/sxb-application/src/economy_company_projection.rs)
-- 回归：`sxb-corporate --lib` 的 `player_owned_company_lists_and_delists_like_npc`、`legacy_player_owner_faction_upgrade_resolves_after_two_stable_scans`、`missing_tombstone_and_rebirth_advance_generation_once`、`sxb-application economy_` 的玩家资源目录映射测试。
+- 回归：`sxb-corporate --lib` 的移动经营平滑/封存/重载、`player_owned_company_lists_and_delists_like_npc`、`legacy_player_owner_faction_upgrade_resolves_after_two_stable_scans`、`missing_tombstone_and_rebirth_advance_generation_once`，以及 `sxb-application` 的移动市场隔离/`STRUCTURE` 独立贡献测试和 Java `StarsectorEconomyObserverMobileMarketTest`。
