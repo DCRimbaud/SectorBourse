@@ -108,3 +108,51 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
 ## 许可
 
 本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，仅允许非商业用途，商业使用需另行获得授权。完整条款见 `LICENSE`。
+
+## 训练与回测图
+
+> [!NOTE]
+> 以下图绑定当前 `v0.9.55-preview` 开发线，用于展示离线模型与交易总监容量研究。它们不是游戏实机截图，也不是实机收益或稳定盈利承诺。
+
+当前样例来自一份 594 天、40 家公司的真实归档，按滚动前推方式只用测试折样本外预测。
+收益率中的 `ppm` 为百万分比，`10000 ppm = 1%`。图内已写明每个面板的读法；精确数值和复现
+入口见[训练工具说明](sector_bourse/tools/training/README.md)。
+
+### 全公司预测总览
+
+![全公司样本外预测总览](sector_bourse/docs/assets/training/v0.9.55-preview/overlay-cohort-overview-h5.png)
+
+### 交易总监策略与容量
+
+5 日周期用于观察短周期成本、容量和小资金复利代理；20/60 日周期用于观察长周期预测弱化后，
+试探加仓如何以更低仓位和回撤换取较稳结果。所有策略都使用同一批样本外信号、价差、冲击、
+整手与融资成本口径，并满足逐场景成本闭合。
+
+![5日交易总监策略与容量](sector_bourse/docs/assets/training/v0.9.55-preview/director-profit-h5.png)
+
+<details>
+<summary>展开查看20日与60日交易总监策略图</summary>
+
+![20日交易总监策略与容量](sector_bourse/docs/assets/training/v0.9.55-preview/director-profit-h20.png)
+
+![60日交易总监策略与容量](sector_bourse/docs/assets/training/v0.9.55-preview/director-profit-h60.png)
+
+</details>
+
+### 单公司预测诊断
+
+以下四张图是同一份全公司联合训练中抽出的样本外诊断，分别展示价格与预测、残差、
+校准散点和滚动误差；它们用于发现模型偏差和退化，不等同于扣成本后的盈利能力。
+
+<details>
+<summary>展开查看四家抽样公司诊断图</summary>
+
+![抽样公司1样本外预测诊断](sector_bourse/docs/assets/training/v0.9.55-preview/company-sample-01-h5.png)
+
+![抽样公司2样本外预测诊断](sector_bourse/docs/assets/training/v0.9.55-preview/company-sample-02-h5.png)
+
+![抽样公司3样本外预测诊断](sector_bourse/docs/assets/training/v0.9.55-preview/company-sample-03-h5.png)
+
+![抽样公司4样本外预测诊断](sector_bourse/docs/assets/training/v0.9.55-preview/company-sample-04-h5.png)
+
+</details>
