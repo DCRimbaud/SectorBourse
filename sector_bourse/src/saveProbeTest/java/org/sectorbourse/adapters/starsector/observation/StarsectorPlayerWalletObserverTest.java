@@ -1,6 +1,6 @@
 /*
  * 测试职责：验证钱包观察端通过 ABI152 冻结传输返回 fractional/credit-limit/clock-unavailable，
- * 并锁定宿主接线不再触发旧 Java 构造器对 FRACTIONAL_CREDITS/CREDIT_LIMIT_EXCEEDED 的拒绝。
+ * 并锁定宿主接线不会再次按 FRACTIONAL_CREDITS/CREDIT_LIMIT_EXCEEDED 拒绝已冻结结果。
  */
 package org.sectorbourse.adapters.starsector.observation;
 

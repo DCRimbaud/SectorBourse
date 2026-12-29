@@ -211,9 +211,9 @@ public final class LunaSettingsRegistrar {
           text.value("Record training datasets", "记录训练数据"),
           text.value(
               "Queue read-only market observations in memory and write them only after a "
-                  + "successful game save. Files stay under saves/common and can be deleted "
-                  + "independently from the official save.",
-              "在内存中暂存只读市场观察，游戏保存成功后才写入 saves/common；训练集与正式存档分离，可单独删除。"),
+                  + "successful game save. Datasets live inside the current save folder and "
+                  + "are copied, backed up, or deleted together with that save.",
+              "在内存中暂存只读市场观察，游戏保存成功后才写入当前存档目录；训练集随该存档一起复制、备份或删除。"),
           false,
           diagnostics);
 

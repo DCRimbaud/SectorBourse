@@ -404,6 +404,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       int targetTick,
       int ticksPerDay,
       CompanyDayObservationSourceV1 companyDaySource) {
+    // 日切是“先准备只读观察，再由 Rust 单事务提交”的流程：只有 advanceMarketSession 返回
+    // APPLIED 后才允许发布基金净值或处理商品日终。明确 REJECTED 表示 Rust committed 状态
+    // 完全未变，属于可重试的本次推进失败，不能把它当成结果不确定的致命故障去毒死整个
+    // Java 运行时；否则一次目录/覆盖校验拒绝会让钱包、公司与行情 UI 全部失去数据，直到重开。
     long startedNanos = System.nanoTime();
     long dayOpenUs = 0L;
     long companyUs = 0L;
@@ -472,7 +476,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
           cashSession.advanceMarketSession(request);
       commitUs = elapsedUs(commitStartedNanos);
       if (result.rejected()) {
-        throw new IllegalStateException(
+        throw new MarketAdvanceRejectedException(
             "Rust market advance rejected: "
                 + result.rejectionReasonCode().orElse("UNKNOWN")
                 + " "
@@ -522,7 +526,12 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       }
       return result;
     } catch (RuntimeException | LinkageError failure) {
-      markFailed("Rust market advancement failed");
+      // 失败语义：Rust 已返回事务拒绝且未提交时，committed observation、generation 与
+      // sequence 都保持原值，时钟层可以保留当前只读运行时并在下一轮重试；只有无法确认
+      // 提交边界的传输/协议异常才写入不可逆失败锁，防止在未知状态上继续推进或交易。
+      if (!isRetryableMarketAdvanceFailure(failure)) {
+        markFailed("Rust market advancement failed");
+      }
       throw failure;
     } finally {
       if (dayBoundary) {
@@ -1303,6 +1312,45 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private void markFailed(String message) {
     if (failureDiagnostic == null) {
       failureDiagnostic = message;
+    }
+  }
+
+  /**
+   * 判断日切失败是否属于 Rust 明确返回且 committed 状态未变化的可重试拒绝。
+   *
+   * <p>数据流与失败语义：ABI117 返回 {@code REJECTED} 时，适配器已经验证响应前后的 generation、sequence 与 observation
+   * 完全一致；该失败只影响当前推进请求，不得触发 {@link #markFailed(String)} 或关闭宿主 authority。这里沿 cause 链判断，保证调用方即使
+   * 收到上层包装异常，也不会把明确的未提交拒绝误判成结果不确定的传输故障。
+   *
+   * @param failure 日切调用抛出的异常
+   * @return 属于明确事务拒绝且可安全重试时为 {@code true}
+   */
+  public static boolean isRetryableMarketAdvanceFailure(Throwable failure) {
+    Throwable current = failure;
+    while (current != null) {
+      if (current instanceof MarketAdvanceRejectedException) {
+        return true;
+      }
+      current = current.getCause();
+    }
+    return false;
+  }
+
+  /** 仅用于测试：不可重试或结果不确定的日切异常必须锁住整个运行时。 */
+  static boolean shouldLockRuntimeAfterAdvanceFailure(Throwable failure) {
+    return !isRetryableMarketAdvanceFailure(failure);
+  }
+
+  /**
+   * Rust 在 committed 边界之前明确拒绝日切时抛出的异常。
+   *
+   * <p>该异常只描述“本次推进未提交”，不表示已写状态损坏或消息丢失；调用方可以保留 只读运行时并在修复输入/条件后重试。与未知传输失败严格区分，避免把可恢复拒绝升级 成全局故障。
+   */
+  static final class MarketAdvanceRejectedException extends IllegalStateException {
+    private static final long serialVersionUID = 1L;
+
+    MarketAdvanceRejectedException(String message) {
+      super(message);
     }
   }
 

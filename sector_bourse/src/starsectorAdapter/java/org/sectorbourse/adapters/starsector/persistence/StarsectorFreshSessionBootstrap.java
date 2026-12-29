@@ -99,7 +99,8 @@ public final class StarsectorFreshSessionBootstrap {
     Price bootstrapFallbackPrice = campaignStartConfiguration.bootstrapFallbackPrice();
     GameEconomySnapshot economy = economyObserver.observe(sector);
     logEconomyEvidence(economy);
-    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load();
+    // 新档目录生成同样只接受 canonical CSV 条目；玩家显示名覆盖由 UI 缓存按当前设置投影。
+    CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.loadCanonical();
     CompanyCatalogV1 companyCatalog;
     try {
       companyCatalog =

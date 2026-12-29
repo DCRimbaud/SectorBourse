@@ -1,4 +1,8 @@
-/* 测试夹具专用：旧公司生命周期测试的域分隔派生哈希，不属于生产路径。 */
+/*
+ * 测试职责：为公司生命周期夹具提供稳定的域分隔派生哈希校验值。
+ * 边界：只服务测试向量核对，不进入生产业务、持久化或 UI 数据路径。
+ * 失败语义：输入非法字符时抛出测试异常，不能静默改写或截断。
+ */
 package org.sectorbourse.contracts.company;
 
 import java.nio.charset.StandardCharsets;

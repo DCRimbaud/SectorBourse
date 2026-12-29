@@ -1,5 +1,7 @@
+//! 测试职责：对协议帧、单 key 快照、清单、飞行记录与事故记录的二进制解码执行覆盖引导 fuzz。
+//! 边界：只消费内存字节并调用纯解码入口，不访问游戏、正式存档或外部服务。
+//! 失败语义：校验器拒绝必须保持为结构化错误，不能升级为未受控 panic 或部分状态发布。
 #![no_main]
-//! 对协议帧、单 key 快照、manifest、flight recorder 与 incident 二进制解码执行覆盖引导 fuzz。
 
 use libfuzzer_sys::fuzz_target;
 

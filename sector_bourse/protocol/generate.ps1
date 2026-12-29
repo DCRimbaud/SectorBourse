@@ -138,7 +138,53 @@ function Update-ProtocolWireCodecFingerprint {
   }
 }
 
+function Sync-HandshakeGoldenFingerprint {
+  param(
+    [string]$Path,
+    [string]$Fingerprint,
+    [switch]$Check
+  )
+  # 握手 golden 内嵌 32 字节 schema 指纹。生成模式必须先用旧 Java 常量在当前 golden 中
+  # 唯一定位旧指纹，再原子替换为新值；检查模式只验证目标指纹已出现，绝不写工作树。
+  # 任何长度、非十六进制、无法唯一定位或多处命中都失败关闭，避免悄悄改坏冻结向量。
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+    throw "handshake golden vector is missing: $Path"
+  }
+  $raw = [IO.File]::ReadAllText($Path)
+  $hex = ($raw -replace '\s', '').ToLowerInvariant()
+  if ($hex.Length -eq 0 -or $hex.Length % 2 -ne 0 -or $hex -notmatch '^[0-9a-f]+$') {
+    throw "handshake golden vector is not canonical hex: $Path"
+  }
+  $fingerprintLower = $Fingerprint.ToLowerInvariant()
+  if ($Check) {
+    if (-not $hex.Contains($fingerprintLower)) {
+      throw "handshake golden fingerprint is stale; run generate.ps1 and verify again."
+    }
+    return
+  }
+  if ($hex.Contains($fingerprintLower)) {
+    return
+  }
+  # 当前 golden 仍是上一版指纹时，以 Java 常量作为唯一可信旧值；定位失败说明工作树
+  # 处于半更新状态，必须人工恢复一致后再生成，不能猜测替换位置。
+  $codecText = [IO.File]::ReadAllText($protocolWireCodecPath)
+  $pattern = '(?m)private static final String PROTOCOL_FINGERPRINT_HEX =\s*\r?\n\s*"([0-9a-f]{64})";'
+  $matches = [regex]::Matches($codecText, $pattern)
+  if ($matches.Count -ne 1) {
+    throw "protocol wire codec fingerprint declaration must occur exactly once: $protocolWireCodecPath"
+  }
+  $oldFingerprint = $matches[0].Groups[1].Value
+  $occurrences = ([regex]::Matches($hex, [regex]::Escape($oldFingerprint))).Count
+  if ($occurrences -ne 1) {
+    throw "cannot uniquely locate the previous fingerprint in handshake golden: occurrences=$occurrences"
+  }
+  $updatedHex = $hex.Replace($oldFingerprint, $fingerprintLower)
+  $encoding = New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllText($Path, $updatedHex, $encoding)
+}
+
 $expectedFingerprint = Get-ProtocolFingerprintHex -Path $schemaPath
+$handshakeGoldenPath = Join-Path $protocolDirectory 'golden/handshake_v1.hex'
 
 $flatc = Resolve-Flatc
 $versionOutput = (& $flatc --version | Out-String).Trim()
@@ -232,6 +278,7 @@ if ($Check) {
   if (-not $fingerprintMatch.Success -or $fingerprintMatch.Groups[1].Value -ne $expectedFingerprint) {
     throw "Java protocol fingerprint is stale; run generate.ps1 and verify again."
   }
+  Sync-HandshakeGoldenFingerprint -Path $handshakeGoldenPath -Fingerprint $expectedFingerprint -Check
   Write-Output "Generated files are current: flatc $flatcVersion"
 } else {
   New-Item -ItemType Directory -Force -Path $rustOutputDirectory, $javaOutputDirectory | Out-Null
@@ -260,6 +307,7 @@ if ($Check) {
       Remove-Item -LiteralPath $_.FullName -Force
     }
   }
+  Sync-HandshakeGoldenFingerprint -Path $handshakeGoldenPath -Fingerprint $expectedFingerprint
   Update-ProtocolWireCodecFingerprint -Path $protocolWireCodecPath -Fingerprint $expectedFingerprint
   Write-Output "Generated Rust: $rustOutputPath"
   Write-Output "Generated Java: $javaOutputDirectory"

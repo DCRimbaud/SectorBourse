@@ -1,5 +1,5 @@
 /*
- * 测试职责：锁定钱包 binary32 转换、状态投影与规范哈希位于 Rust ABI152，且 Java 旧公式已删除。
+ * 测试职责：锁定钱包 binary32 转换、状态投影与规范哈希仅由 Rust ABI152 完成，宿主不重算。
  * 边界：只读取源码与生成 DTO，不加载原生库、不启动游戏。
  */
 package org.sectorbourse.contracts.wallet;

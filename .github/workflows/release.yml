@@ -81,6 +81,28 @@ jobs:
           if ($tag.Substring(1) -ne $version) {
             throw "Release tag $tag does not match build.gradle version $version"
           }
+          # 发布附件与标签提交必须一一对应。尤其是已有 Release 时，后续上传会使用 --clobber；
+          # 如果从更新的 main 重新构建同一版本，就会用不同源码产物覆盖已核验 ZIP 和校验和。
+          # 因而先确认工作树干净，再比对 HEAD 与已存在标签的 peeled commit；标签不存在时才允许
+          # 以当前 checkout_ref 作为新标签目标。
+          $gitStatus = @(& git status --porcelain)
+          if ($LASTEXITCODE -ne 0) {
+            throw 'git status failed while validating release source'
+          }
+          if ($gitStatus.Count -gt 0) {
+            throw 'Release workflow requires a clean checkout; generated or dirty files are not publishable'
+          }
+          $headCommit = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $headCommit -notmatch '^[0-9a-f]{40}$') {
+            throw 'Unable to resolve checked-out release commit'
+          }
+          $tagCommitOutput = @(& git rev-parse --verify --quiet "refs/tags/$tag^{commit}" 2>$null)
+          if ($LASTEXITCODE -eq 0) {
+            $tagCommit = ([string]($tagCommitOutput | Select-Object -First 1)).Trim()
+            if ($tagCommit -ne $headCommit) {
+              throw "Release tag $tag already points to $tagCommit, but checked-out commit is $headCommit; bump version or check out the tag before republishing"
+            }
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "dry_run=$dryRun" >> $env:GITHUB_OUTPUT

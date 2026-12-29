@@ -38,7 +38,7 @@ public final class MarketDatasetRecorderV1 {
   /** 只把当前 committed 观察放入 Rust 内存队列，不写磁盘。 */
   public static final String ACTION_ENQUEUE = "ENQUEUE";
 
-  /** 游戏保存成功后将当前会话队列同步写入 common 数据集目录。 */
+  /** 游戏保存成功后将当前会话队列同步写入当前存档的数据集目录。 */
   public static final String ACTION_FLUSH = "FLUSH";
 
   /** 关闭采集开关或会话清理时丢弃尚未保存的内存观察。 */
@@ -53,7 +53,7 @@ public final class MarketDatasetRecorderV1 {
     ResponseEnvelopeV1T invoke(long handleId, SxbOp158RecordMarketDatasetRequestV1T request);
   }
 
-  /** common 根路径来源。 */
+  /** 当前存档的数据集作用域根路径来源；线上字段名 commonRoot 仅为 ABI158 兼容保留。 */
   @FunctionalInterface
   interface DatasetRootSource {
     Optional<String> resolve();
@@ -142,7 +142,7 @@ public final class MarketDatasetRecorderV1 {
         ACTION_FLUSH);
   }
 
-  /** 关闭采集开关时丢弃尚未保存的内存观察，不删除 common 中已经落盘的历史。 */
+  /** 关闭采集开关时丢弃尚未保存的内存观察，不删除当前存档目录中已经落盘的历史。 */
   public static void discardPendingOnGameSave(
       long handleId,
       String generationId,

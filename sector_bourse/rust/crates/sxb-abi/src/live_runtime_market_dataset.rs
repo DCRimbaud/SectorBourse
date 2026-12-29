@@ -35,6 +35,7 @@ const STATUS_RECORDED: &str = "RECORDED";
 const STATUS_ALREADY_RECORDED: &str = "ALREADY_RECORDED";
 const STATUS_PROJECTED: &str = "PROJECTED";
 const STATUS_QUEUED: &str = "QUEUED";
+const STATUS_QUEUED_TRIMMED: &str = "QUEUED_TRIMMED";
 const STATUS_FLUSHED: &str = "FLUSHED";
 const STATUS_EMPTY: &str = "EMPTY";
 const STATUS_DISCARDED: &str = "DISCARDED";
@@ -42,6 +43,9 @@ const STATUS_SKIPPED: &str = "SKIPPED";
 const ACTION_ENQUEUE: &str = "ENQUEUE";
 const ACTION_FLUSH: &str = "FLUSH";
 const ACTION_DISCARD: &str = "DISCARD";
+// 训练采集是开发者诊断资源，不是玩法业务容量。长时间不保存或连续保存失败时，每个 handle
+// 只保留最近 1024 个未落盘观察，超出后淘汰最旧项；该限制不会阻止游戏推进、交易或正式存档。
+const MAX_PENDING_DATASET_OBSERVATIONS_PER_HANDLE_V1: usize = 1_024;
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -337,7 +341,7 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                     company_day: entry.committed.company_day.clone(),
                 };
                 let record_count = capture.market.clock().lanes().markets().len();
-                let queued = enqueue_pending_dataset_write(handle_id, capture)?;
+                let queued_outcome = enqueue_pending_dataset_write(handle_id, capture)?;
                 let queued_result = result(
                     &observation,
                     &DatasetPaths {
@@ -346,11 +350,7 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                         observation_path: &observation_path,
                     },
                     DatasetWriteSummary {
-                        outcome: if queued {
-                            STATUS_QUEUED
-                        } else {
-                            STATUS_SKIPPED
-                        },
+                        outcome: queued_outcome,
                         already_recorded: false,
                         record_count,
                         observation_bytes: 0,
@@ -416,8 +416,9 @@ struct PendingDatasetState {
     blocked_handles: BTreeSet<u64>,
 }
 
-// 训练数据不属于正式存档：这里只保存本次会话尚未落盘的观察。保存成功时整批写出，保存失败
-// 或退出未保存时不推进，句柄关闭时丢弃；文件位于 saves/common 下，可由玩家独立删除。
+// 训练数据是当前存档的伴随数据，但只在游戏保存成功回调中落盘。这里只保存本次会话尚未落盘的
+// 观察：保存失败或退出未保存时不写盘，句柄关闭时整批丢弃；成功保存时写到当前存档作用域目录，
+// 因而删除、备份或迁移该存档时训练集随存档一起流转，而不是写入全局 saves/common。
 static PENDING_DATASET_WRITES: OnceLock<Mutex<PendingDatasetState>> = OnceLock::new();
 
 fn pending_dataset_writes() -> &'static Mutex<PendingDatasetState> {
@@ -438,11 +439,24 @@ fn lock_pending_dataset_writes() -> std::sync::MutexGuard<'static, PendingDatase
 fn enqueue_pending_dataset_write(
     handle_id: u64,
     capture: DatasetWriteCapture,
-) -> Result<bool, LiveFailure> {
+) -> Result<&'static str, LiveFailure> {
+    enqueue_pending_dataset_write_with_limit(
+        handle_id,
+        capture,
+        MAX_PENDING_DATASET_OBSERVATIONS_PER_HANDLE_V1,
+    )
+}
+
+fn enqueue_pending_dataset_write_with_limit(
+    handle_id: u64,
+    capture: DatasetWriteCapture,
+    pending_limit: usize,
+) -> Result<&'static str, LiveFailure> {
     // 每个回合只允许一条 generation/day/tick 观察；重复推进不增加副本，这里也不触碰磁盘。
     let mut state = lock_pending_dataset_writes();
     if state.blocked_handles.contains(&handle_id) {
-        return Ok(false);
+        // 已确认分支冲突/损坏的 handle 永久停止采集，避免不同存档时间线混写；待写队列已清空。
+        return Ok(STATUS_SKIPPED);
     }
     if let Some(existing) = state.pending.iter().find(|entry| {
         entry.handle_id == handle_id
@@ -451,17 +465,45 @@ fn enqueue_pending_dataset_write(
             && entry.capture.observation.tick == capture.observation.tick
     }) {
         if existing.capture.observation.sequence == capture.observation.sequence {
-            return Ok(true);
+            // 同一 handle、generation/day/tick 且 sequence 相同是幂等重放，不追加第二份大对象。
+            return Ok(STATUS_QUEUED);
         }
         return Err(LiveFailure::diagnostic(
             "SXB-DATASET-CONFLICT",
             "another pending observation uses the same generation/day/tick",
         ));
     }
+    let mut trimmed = false;
+    if pending_limit == 0 {
+        // 纯防御：零窗口不得吞掉输入但不报错，明确返回 SKIPPED；生产常量始终大于零。
+        return Ok(STATUS_SKIPPED);
+    }
+    while state
+        .pending
+        .iter()
+        .filter(|entry| entry.handle_id == handle_id)
+        .count()
+        >= pending_limit
+    {
+        // 仅对当前 handle 淘汰最旧项，保留最近一段连续观察，避免长期不保存导致内存无界增长。
+        let Some(oldest_index) = state
+            .pending
+            .iter()
+            .position(|entry| entry.handle_id == handle_id)
+        else {
+            break;
+        };
+        state.pending.remove(oldest_index);
+        trimmed = true;
+    }
     state
         .pending
         .push_back(PendingDatasetWrite { handle_id, capture });
-    Ok(true)
+    Ok(if trimmed {
+        STATUS_QUEUED_TRIMMED
+    } else {
+        STATUS_QUEUED
+    })
 }
 
 fn take_pending_dataset_writes(handle_id: u64) -> Vec<DatasetWriteCapture> {
@@ -1763,6 +1805,26 @@ mod tests {
         Ok((handle_id, observation))
     }
 
+    fn dataset_capture_for_test(
+        handle_id: u64,
+        day_id: u64,
+        tick: u64,
+        sequence: u64,
+    ) -> Result<DatasetWriteCapture, Box<dyn std::error::Error>> {
+        super::super::run_handle(handle_id, |entry| {
+            let mut observation = entry.observation()?;
+            observation.day_id = day_id;
+            observation.tick = tick;
+            observation.sequence = sequence;
+            Ok(DatasetWriteCapture {
+                observation,
+                market: entry.committed.market.clone(),
+                company_day: entry.committed.company_day.clone(),
+            })
+        })
+        .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic).into())
+    }
+
     fn internal_request(root: &Path, observation: &Observation) -> RecordMarketDatasetRequest {
         RecordMarketDatasetRequest {
             schema_version: SCHEMA_VERSION,
@@ -2041,6 +2103,40 @@ mod tests {
         assert_eq!(first_bytes, fs::read(&observation_path)?);
         discard_pending_dataset_writes(handle_id);
         let _ = fs::remove_dir_all(root);
+        Ok(())
+    }
+
+    #[test]
+    fn pending_training_window_retains_only_most_recent_observations(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (handle_id, _) = initialized_handle()?;
+        discard_pending_dataset_writes(handle_id);
+        for (day, sequence) in [(10, 1), (11, 2), (12, 3)] {
+            let capture = dataset_capture_for_test(handle_id, day, 0, sequence)?;
+            let outcome = enqueue_pending_dataset_write_with_limit(handle_id, capture, 2)
+                .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+            assert_eq!(
+                outcome,
+                if day == 12 {
+                    STATUS_QUEUED_TRIMMED
+                } else {
+                    STATUS_QUEUED
+                }
+            );
+        }
+        let state = lock_pending_dataset_writes();
+        let days: Vec<u64> = state
+            .pending
+            .iter()
+            .filter(|entry| entry.handle_id == handle_id)
+            .map(|entry| entry.capture.observation.day_id)
+            .collect();
+        assert_eq!(days, vec![11, 12]);
+        drop(state);
+        discard_pending_dataset_writes(handle_id);
         Ok(())
     }
 

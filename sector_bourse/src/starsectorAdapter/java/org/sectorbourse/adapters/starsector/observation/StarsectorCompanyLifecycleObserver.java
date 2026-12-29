@@ -32,10 +32,12 @@ public final class StarsectorCompanyLifecycleObserver {
   /** 创建绑定当前战役会话与公司资格策略的观察器。 */
   public StarsectorCompanyLifecycleObserver(
       SectorAPI sector, EconomyCompanyProjectionPolicyV1 projectionPolicy) {
+    // 目录会进入 ABI138 身份闭包并参与日切快照比较，这里只能带 canonical 条目；玩家设置的
+    // 显示名覆盖由 UI 缓存单独投影，不能改变权威公司身份。
     this(
         sector,
         new StarsectorEconomyObserver(),
-        CompanyCatalogSettings.load(),
+        CompanyCatalogSettings.loadCanonical(),
         projectionPolicy,
         StarsectorCompanyDayObservationProjectionV1.INSTANCE);
   }

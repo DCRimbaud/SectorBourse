@@ -1019,6 +1019,19 @@ fn assemble_classified_company_day_observation(
     shutdown_ledger_last_game_day: Option<i64>,
     mobile_classification: Option<&EconomyCompanyProjectionClassificationBatchFactV1>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    // 日观察装配只做事实拼装，不修改任何已提交公司状态。输入分为三层：宿主完整市场集合、
+    // 行业分类/停产事实，以及上一份 committed 公司的覆盖身份；输出必须能让 Rust 生命周期
+    // 在同一次事务里判断“继续覆盖、被接手、暂时不投影、全网消失”四种情况。
+    //
+    // 关键边界：projection_facts 只为当前目录内、可运营且有公开公司资格的来源生成观察；
+    // deletion_evidence 则必须用原始完整市场集合与历史 expected_market_ids 比较，只有整个
+    // 星区都不再存在的市场才可进入删除证据。仍在星区但转手给无目录势力、停业、升级或行业
+    // 不再合格的 市场既不能伪造观察，也不能写成删除证据，而是作为“存在但未投影”的缺口交给
+    // 生命周期引擎从旧公司覆盖中移除。
+    //
+    // 失败与恢复：输入缺失、分类/停产不一致或编号非法时整批返回错误，不产生半批次；扫描不完整
+    // 时标记 Partial，让引擎只记账不推进状态。调整投影或删除证据语义时，必须同时回归
+    // assembly → CompanyDayDomain 提交 → 次日恢复/重新上市 整条链路，不能只测本函数输出。
     let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
     let catalog_continuation = validate_company_coverage_states(company_states)?;
@@ -1055,12 +1068,20 @@ fn assemble_classified_company_day_observation(
     } else {
         CompanyScanStatus::Partial
     };
-    // 删除证据必须来自完整原始市场集合：公司投影会排除目录外势力、非运营或升级中的市场，
-    // 这些市场仍然存在，不能因为本公司暂时没有观察就误判为全网消失。
+    // 删除证据必须来自拆分前的完整原始市场集合：固定批次的 classification 已经剔除本次
+    // mobileMarketIds，因此必须把 mobile_classification 的观察并回 live 集合，否则一个
+    // 原本属于固定覆盖的市场只要被宿主识别为移动市场，就会被误写成“全网删除”，连续扫描
+    // 后触发墓碑/退市。移动市场只离开固定投影，绝不能离开“仍存在于星区”这一事实集合。
     let live_market_ids: BTreeSet<&str> = classification
         .results
         .iter()
         .map(|result| result.observation.market_id.as_str())
+        .chain(
+            mobile_classification
+                .into_iter()
+                .flat_map(|batch| batch.results.iter())
+                .map(|result| result.observation.market_id.as_str()),
+        )
         .collect();
     let deletion_evidence_market_ids: Vec<String> = expected_market_ids
         .iter()
@@ -2837,6 +2858,35 @@ mod tests {
             &default_policy(),
             12,
             None,
+        )?;
+
+        assert_eq!(CompanyScanStatus::Complete, assembly.batch.scan_status());
+        assert!(assembly.batch.observations().is_empty());
+        assert!(assembly.batch.deletion_evidence_market_ids().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_market_transition_does_not_become_deletion_evidence(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut moved = market("market-mobile-transition");
+        moved.industry_income_minor_units = Some(100);
+        let states = vec![EconomyCompanyCoverageFactV1 {
+            aggregation_kind: CompanyAggregationKindV1::CatalogPortableCompany,
+            independent_market_id: None,
+            covered_market_ids: vec!["market-mobile-transition".to_owned()],
+            missing_market_ids: Vec::new(),
+        }];
+
+        let assembly = assemble_economy_company_day_observation_with_mobile_markets(
+            complete_observation(1),
+            std::slice::from_ref(&moved),
+            &states,
+            &[catalog_entry()],
+            &default_policy(),
+            12,
+            None,
+            &["market-mobile-transition".to_owned()],
         )?;
 
         assert_eq!(CompanyScanStatus::Complete, assembly.batch.scan_status());

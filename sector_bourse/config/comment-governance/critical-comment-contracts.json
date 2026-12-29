@@ -1,0 +1,172 @@
+[
+  {
+    "path": "rust/crates/sxb-corporate/src/company_day.rs",
+    "contracts": [
+      {
+        "name": "严格追加公司目录",
+        "anchor": "pub fn append_catalog_entries\\(",
+        "linesBefore": 35,
+        "linesAfter": 80,
+        "minChineseChars": 180,
+        "topicGroups": [
+          ["目录", "条目"],
+          ["身份", "编号"],
+          ["唯一", "重复", "冲突"],
+          ["失败", "回滚", "拒绝", "不变量"]
+        ]
+      },
+      {
+        "name": "市场闭合与未投影缺口",
+        "anchor": "fn validate_market_closure\\(",
+        "linesBefore": 4,
+        "linesAfter": 65,
+        "minChineseChars": 140,
+        "topicGroups": [
+          ["市场", "覆盖"],
+          ["投影", "观察"],
+          ["删除", "缺失"],
+          ["生命周期", "回滚", "失败", "不变量"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-corporate/src/company_lifecycle_engine.rs",
+    "contracts": [
+      {
+        "name": "局部覆盖缩围",
+        "anchor": "fn update_present\\(",
+        "linesBefore": 4,
+        "linesAfter": 100,
+        "minChineseChars": 170,
+        "topicGroups": [
+          ["市场", "覆盖"],
+          ["接手", "其它势力", "不再归属"],
+          ["缺失", "删除", "墓碑"],
+          ["不变量", "阻塞", "语义"]
+        ]
+      },
+      {
+        "name": "全量接手与缺失区分",
+        "anchor": "fn update_missing\\(",
+        "linesBefore": 4,
+        "linesAfter": 85,
+        "minChineseChars": 120,
+        "topicGroups": [
+          ["接手", "替换"],
+          ["缺失", "墓碑"],
+          ["观察", "批次"],
+          ["不变量", "保守", "误判"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-application/src/economy_observation_assembly.rs",
+    "contracts": [
+      {
+        "name": "公司日观察装配",
+        "anchor": "fn assemble_classified_company_day_observation\\(",
+        "linesBefore": 4,
+        "linesAfter": 90,
+        "minChineseChars": 220,
+        "topicGroups": [
+          ["投影", "观察"],
+          ["删除证据", "完整市场"],
+          ["市场", "覆盖"],
+          ["失败", "恢复", "回滚"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-abi/src/live_runtime_company_catalog_sync.rs",
+    "contracts": [
+      {
+        "name": "ABI162 目录追加事务",
+        "anchor": "fn execute_catalog_sync\\(",
+        "linesBefore": 4,
+        "linesAfter": 90,
+        "minChineseChars": 200,
+        "topicGroups": [
+          ["追加", "目录", "条目"],
+          ["栅栏", "generation", "sequence"],
+          ["唯一", "冲突", "身份"],
+          ["失败", "恢复", "状态"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/SectorBourseModPlugin.java",
+    "contracts": [
+      {
+        "name": "读档目录同步",
+        "anchor": "private static void synchronizeCompanyCatalogOnRestore\\(",
+        "linesBefore": 35,
+        "linesAfter": 65,
+        "minChineseChars": 160,
+        "topicGroups": [
+          ["目录", "条目"],
+          ["身份", "Ticker"],
+          ["失败", "恢复", "回退"],
+          ["观察", "投影", "日观察"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingAuthorityV1.java",
+    "contracts": [
+      {
+        "name": "日切事务与失败恢复边界",
+        "anchor": "private LiveRuntimeDomainAdapterV1\\.AdvanceMarketSessionResultV1 executeMarketAdvance\\(",
+        "linesBefore": 4,
+        "linesAfter": 145,
+        "minChineseChars": 160,
+        "topicGroups": [
+          ["事务", "提交"],
+          ["拒绝", "重试"],
+          ["运行时", "数据"],
+          ["失败", "恢复"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "src/main/java/org/sectorbourse/bootstrap/runtime/TradingRuntimeSessionV1.java",
+    "contracts": [
+      {
+        "name": "全历史分时游标分页",
+        "anchor": "static List<CommittedPriceSampleV1> readAllIntradayHistory\\(",
+        "linesBefore": 22,
+        "linesAfter": 85,
+        "minChineseChars": 170,
+        "topicGroups": [
+          ["排他游标", "游标"],
+          ["页", "历史"],
+          ["顺序", "升序"],
+          ["失败", "重复", "不变量", "禁止"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-abi/src/live_runtime_market_dataset.rs",
+    "contracts": [
+      {
+        "name": "训练观察内存窗口",
+        "anchor": "fn enqueue_pending_dataset_write_with_limit\\(",
+        "linesBefore": 8,
+        "linesAfter": 80,
+        "minChineseChars": 150,
+        "topicGroups": [
+          ["handle", "队列"],
+          ["最旧", "淘汰", "内存"],
+          ["幂等", "冲突", "重复"],
+          ["保存", "落盘", "采集"]
+        ]
+      }
+    ]
+  }
+]

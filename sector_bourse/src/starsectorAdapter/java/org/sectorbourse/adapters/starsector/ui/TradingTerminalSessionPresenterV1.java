@@ -2509,11 +2509,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (!displayRuntime.isPresent()) {
       source = Collections.emptyList();
     } else if (includeIntraday) {
-      source =
-          displayRuntime
-              .get()
-              .readIntradayHistory(
-                  instrumentId, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES);
+      // 单页上限只限制传输，不代表完整历史；展示层必须通过排他游标取尽所有页后再投影，
+      // 否则长期存档超过 5000 个日内点后，旧分时、交易回合及指标会静默缺失。
+      source = displayRuntime.get().readAllIntradayHistory(instrumentId);
     } else {
       source =
           displayRuntime

@@ -38,6 +38,22 @@ public interface TradingRuntimeSessionV1
   /** 单页价格历史读取上限，与 Rust ABI124 单页边界一致；仅限制单次传输，不限制历史总量。 */
   int MAX_PRICE_HISTORY_PAGE_SAMPLES = 5_000;
 
+  /** 分页价格历史的单页读取端口；仅由核心分页算法与运行时实现调用。 */
+  @FunctionalInterface
+  interface IntradayHistoryPageSourceV1 {
+    /**
+     * 读取一页按时间升序排列的日内历史。
+     *
+     * @param instrumentId 稳定标的身份
+     * @param maximumSamples 本页最大样本数
+     * @param beforeDayId 可选排他游标游戏日
+     * @param beforeTick 可选排他游标路径步
+     * @return 当前页样本，最新页在前、页内时间升序
+     */
+    List<CommittedPriceSampleV1> read(
+        String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick);
+  }
+
   /**
    * 返回同一 Rust observation 下的账户、持仓、订单、市场、成交和风险读视图。
    *
@@ -105,6 +121,72 @@ public interface TradingRuntimeSessionV1
   default List<CommittedPriceSampleV1> readIntradayHistory(
       String instrumentId, int maximumSamples) {
     return readIntradayHistoryPage(instrumentId, maximumSamples, null, null);
+  }
+
+  /**
+   * 通过排他游标读取指定标的目前保留的全部日内细步历史。
+   *
+   * <p>Rust 单页最多返回 {@link #MAX_PRICE_HISTORY_PAGE_SAMPLES} 条且页内按时间升序排列。 本方法从最新页开始，以当前页最旧样本的
+   * `(dayId, tick)` 作为下一页排他上界，直到取空或 遇到不足一页的末页；随后反转页顺序并合并为整体时间升序。游标必须严格向过去推进，若实现
+   * 返回重复/前进游标则失败关闭，避免死循环或把同一页重复计入。这里只限制单次 ABI 传输量， 不截断长期历史总量。
+   *
+   * @param instrumentId 稳定标的身份
+   * @param source 单页历史读取实现
+   * @return 当前运行时保留的全部日内历史，按时间升序且不可变
+   */
+  static List<CommittedPriceSampleV1> readAllIntradayHistory(
+      String instrumentId, IntradayHistoryPageSourceV1 source) {
+    Objects.requireNonNull(instrumentId, "instrumentId");
+    Objects.requireNonNull(source, "source");
+    List<List<CommittedPriceSampleV1>> newestPagesFirst =
+        new ArrayList<List<CommittedPriceSampleV1>>();
+    Long beforeDayId = null;
+    Long beforeTick = null;
+    long totalSamples = 0L;
+    // Rust 每页按时间升序返回“截至排他游标之前的最新一批样本”，因此外层需要从新到旧
+    // 逐页取回并暂存页列表；不能边取边追加，否则最终顺序会变成新页在前、旧页在后。
+    while (true) {
+      List<CommittedPriceSampleV1> page =
+          Objects.requireNonNull(
+              source.read(instrumentId, MAX_PRICE_HISTORY_PAGE_SAMPLES, beforeDayId, beforeTick),
+              "intraday history page");
+      if (page.isEmpty()) {
+        // 空页是唯一明确的“没有更旧样本”终止证据；即使上一页刚好等于页上限也必须再取一次。
+        break;
+      }
+      // 下一页游标使用本页最旧（列表首项）样本的复合键，并用严格“小于”关系排除该样本，
+      // 保证跨页不重复、不跳点；实现若返回相同或更新的游标，说明存储顺序或分页契约被破坏。
+      CommittedPriceSampleV1 oldest = page.get(0);
+      if (beforeDayId != null
+          && (oldest.dayId() > beforeDayId.longValue()
+              || (oldest.dayId() == beforeDayId.longValue()
+                  && oldest.tick() >= beforeTick.longValue()))) {
+        throw new IllegalStateException("intraday history cursor did not move strictly older");
+      }
+      totalSamples = Math.addExact(totalSamples, page.size());
+      if (totalSamples > Integer.MAX_VALUE) {
+        // Java List 无法表达超过 2^31-1 个元素；这里只防表示溢出，不把正常长期历史截断成秘密上限。
+        throw new IllegalStateException("intraday history exceeds supported list size");
+      }
+      newestPagesFirst.add(page);
+      if (page.size() < MAX_PRICE_HISTORY_PAGE_SAMPLES) {
+        // 不足一页已可证明到达最旧端，省去一次必然为空的 ABI 调用；满页则继续以首项游标探测。
+        break;
+      }
+      beforeDayId = Long.valueOf(oldest.dayId());
+      beforeTick = Long.valueOf(oldest.tick());
+    }
+    // 暂存页按“新页到旧页”收集；反向遍历后一次性拼成整体时间升序，避免头部插入造成 O(n²)。
+    List<CommittedPriceSampleV1> result = new ArrayList<CommittedPriceSampleV1>((int) totalSamples);
+    for (int index = newestPagesFirst.size() - 1; index >= 0; index--) {
+      result.addAll(newestPagesFirst.get(index));
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  /** 读取指定标的当前保留的全部日内细步历史，按时间升序返回。 */
+  default List<CommittedPriceSampleV1> readAllIntradayHistory(String instrumentId) {
+    return readAllIntradayHistory(instrumentId, this::readIntradayHistoryPage);
   }
 
   /** 返回运行时会话内全局单调的账本 tick；非 live authority 默认不可用。 */

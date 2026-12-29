@@ -3679,7 +3679,8 @@ class GameEntryContractTest {
     assertTrue(bootstrap.contains("assembleCompanyDayInitialization("));
     assertTrue(bootstrap.contains("companyDayInitialization"));
     assertTrue(
-        bootstrap.contains("CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.load()"));
+        bootstrap.contains(
+            "CompanyCatalogV1 staticCatalog = CompanyCatalogSettings.loadCanonical()"));
     assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
     assertFalse(bootstrap.contains("StarsectorCompanyObservationFactoryV1"));
     assertFalse(bootstrap.contains("EconomyCompanyProjectionService"));
@@ -4190,6 +4191,10 @@ class GameEntryContractTest {
     assertFalse(restore.contains(".readCommittedHostView("));
     assertTrue(restore.contains("StarsectorCampaignStartSettings.decodeFrozen("));
     assertTrue(restore.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
+    assertTrue(restore.contains("pendingRestoredClient"));
+    assertTrue(restore.contains("closePendingRestoredClient(pendingRestoredClient)"));
+    assertTrue(restore.contains("session.companyCatalogCache.clearRuntimeCatalog()"));
+    assertTrue(plugin.contains("session.companyCatalogCache.clearRuntimeCatalog()"));
     assertFalse(restore.contains("CoreSessionRuntimePersistenceCoordinator.runtimeGeneration("));
   }
 

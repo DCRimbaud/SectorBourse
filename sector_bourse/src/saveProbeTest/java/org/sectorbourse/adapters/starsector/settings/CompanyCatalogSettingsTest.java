@@ -342,6 +342,32 @@ class CompanyCatalogSettingsTest {
   }
 
   @Test
+  void clearingRuntimeCatalogForcesCanonicalAndDisplayReloadFromStaticSources() {
+    AtomicInteger loads = new AtomicInteger();
+    CompanyCatalogV1 staticValue = CompanyCatalogV1.empty();
+    CompanyCatalogV1 runtime = CompanyCatalogV1.empty();
+    CompanyCatalogSettings.CacheV1 cache =
+        new CompanyCatalogSettings.CacheV1(
+            () -> {
+              loads.incrementAndGet();
+              return staticValue;
+            });
+    cache.installRuntime(runtime);
+    assertSame(runtime, cache.loadCanonical());
+
+    // 恢复失败后旧 live handle 已关闭，候选目录不能继续命中；下一次 canonical 与展示读取
+    // 都必须重新走各自 loader，防止把未提交条目留给后续恢复或 UI。
+    cache.clearRuntimeCatalog();
+    assertSame(staticValue, cache.loadCanonical());
+    assertSame(staticValue, cache.load());
+    assertEquals(2, loads.get());
+
+    cache.close();
+    cache.clearRuntimeCatalog();
+    assertTrue(cache.isClosed());
+  }
+
+  @Test
   void displayNameOverridesStillApplyByCompanyIdWithoutMutatingInput() {
     CompanyCatalogEntryV1 original =
         new CompanyCatalogEntryV1(
@@ -362,6 +388,40 @@ class CompanyCatalogSettingsTest {
     assertEquals("蓝海一号", overridden.get(0).displayName("zh-Hans"));
     assertEquals("原名", original.displayName("zh-Hans"));
     assertEquals("Original", original.displayName("en-US"));
+  }
+
+  @Test
+  void canonicalReadAndRuntimeDisplayProjectionKeepOverridesOutOfIdentityPath() throws Exception {
+    // 夹具行默认用 key 的散列截断生成 Ticker，两个 key 可能碰撞；目录构造会正确拒绝重复
+    // Ticker，所以这里显式给两条记录不同的稳定代码，确保测试只验证 display override 分流。
+    JSONObject baseRow = row("vanilla", "base");
+    baseRow.put("Ticker", "BSE");
+    JSONObject ownRow = row("sector_bourse", "own");
+    ownRow.put("Ticker", "OWN");
+    FakeSource source =
+        new FakeSource()
+            .enabled("sector_bourse")
+            .put("sector_bourse", BASE, rows(baseRow))
+            .put("sector_bourse", DIRECTORY + "sector_bourse.csv", rows(ownRow));
+    CompanyCatalogV1 canonical = CompanyCatalogSettings.readCanonical(source);
+    assertEquals(2, canonical.entries().size());
+    assertFalse(canonical.entries().get(0).displayNameOverride().isPresent());
+    assertFalse(canonical.entries().get(1).displayNameOverride().isPresent());
+
+    // 若运行时目录携带 display override，展示投影前必须先剥离该显示字段，并完整保留
+    // companyId、来源和业务状态，使用户清空覆盖后 UI 能回到 CSV 名称且身份摘要不漂移。
+    CompanyCatalogEntryV1 original = canonical.entries().get(0);
+    CompanyCatalogEntryV1 overridden = original.withDisplayNameOverride("旧显示名");
+    List<CompanyCatalogEntryV1> stripped =
+        CompanyCatalogSettings.stripDisplayNameOverrides(Arrays.asList(overridden));
+    // DTO 没有值相等重载，这里逐项核对会影响身份摘要和双语回退的字段。
+    assertEquals(original.companyId(), stripped.get(0).companyId());
+    assertEquals(original.profileId(), stripped.get(0).profileId());
+    assertEquals(original.ticker(), stripped.get(0).ticker());
+    assertEquals(original.runtimeState(), stripped.get(0).runtimeState());
+    assertEquals(original.displayName("zh-Hans"), stripped.get(0).displayName("zh-Hans"));
+    assertEquals(original.displayName("en-US"), stripped.get(0).displayName("en-US"));
+    assertFalse(stripped.get(0).displayNameOverride().isPresent());
   }
 
   @Test

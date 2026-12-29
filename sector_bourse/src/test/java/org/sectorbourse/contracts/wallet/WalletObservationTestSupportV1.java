@@ -1,6 +1,6 @@
 /*
  * 测试职责：为 Java 单元测试提供 ABI152 冻结向量传输，替代 native DLL。
- * 边界：只返回预先由旧 Java 17 行为捕获的固定向量，不计算公式或哈希。
+ * 边界：只返回预先固化的冻结向量，不在测试侧重新推导公式或哈希。
  */
 package org.sectorbourse.contracts.wallet;
 

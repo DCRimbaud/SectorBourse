@@ -1,5 +1,5 @@
 /*
- * 测试职责：锁定 ABI150 交易 Presenter 聚合投影的默认值、单 handle 接线和旧 Java 计算删除闭包。
+ * 测试职责：锁定 ABI150 交易 Presenter 聚合投影的默认值、单 handle 接线与宿主只读映射。
  * 边界：只读取 DTO 与源码契约，不启动游戏、不加载原生库，也不修改正式存档。
  */
 package org.sectorbourse.bootstrap.runtime;
