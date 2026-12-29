@@ -1,5 +1,5 @@
-function columns = training_feature_columns()
-%TRAINING_FEATURE_COLUMNS 返回离线训练脚本共享的候选数值特征分组。
+function columns = TOP_training_feature_columns()
+%TOP_TRAINING_FEATURE_COLUMNS 返回离线训练脚本共享的候选数值特征分组。
 %
 % 输出 columns 为 struct，每个字段是一个 string 行向量：
 %   marketCore          市场微观结构字段

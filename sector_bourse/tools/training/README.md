@@ -12,19 +12,20 @@ inside Starsector and does not train at runtime.
 
 ## 一键导出
 
-最省事的入口是 `export_training_data.py`。直接双击或无参数运行会弹出文件夹选择框；选择
-`sector_bourse_training`（也可直接选某个 `ds-...` 目录）后，自动导出市场和公司停产两类
-数据到输入目录旁的 `training-export`：
+最省事的入口是 `export_training_data.py`。直接双击或无参数运行会优先发现工作目录/脚本旁
+的 `sector_bourse_training` 或名称含训练关键词的 ZIP，否则弹出文件夹选择框；选择后自动
+导出市场和公司停产两类数据到第一个输入旁的 `training-export`：
 
 ```powershell
 python tools\training\export_training_data.py
 ```
 
-也可在命令行直接传目录，适合把脚本和收到的训练文件夹一起使用：
+也可在命令行直接传一个或多个文件夹/ZIP，适合把脚本和收到的训练包一起使用：
 
 ```powershell
 python tools\training\export_training_data.py `
-  "C:\收到的训练文件夹\sector_bourse_training"
+  "C:\收到的训练包A.zip" "C:\收到的训练包B.zip" `
+  --branch-policy all
 ```
 
 输出目录包含：
@@ -33,9 +34,27 @@ python tools\training\export_training_data.py `
 - 若归档中存在公司停产数据，则生成 `company-disruption.csv` 及其 manifest；
 - `export-summary.json`，记录输入、输出文件、行数和分支策略。
 
-默认 `--branch-policy latest` 只取最近实际保存的市场分支；需要把回档形成的全部末端路径
-分别导出时加 `--branch-policy all`。可用 `--output-dir` 改输出位置。此脚本只调用本目录的
-导出器，不复制算法，也不依赖游戏安装或额外 Python 包。
+脚本支持旧 `saves` 根、`sector_bourse_training` 根、单个 `ds-...` 目录、具体数据集目录和
+ZIP；多个输入会合并并由稳定作用域隔离。ZIP 先校验全部成员再流式解到系统临时目录，拒绝
+路径穿越、加密成员和符号链接；结果先写入目标目录内的临时舞台，全部成功后才替换正式
+CSV/manifest/summary，失败时保留上一次完整结果。
+
+默认 `--branch-policy latest` 取最近实际保存的末端路径；需要把回档形成的全部末端路径分别
+导出时加 `--branch-policy all`。仅存在市场或仅存在公司停产数据时只导出存在的那类，两类
+都没有时明确失败。可用 `--output-dir` 改输出位置。此脚本只调用本目录的导出器，不复制
+算法，也不依赖游戏安装或额外 Python 包。
+
+发布到 GitHub Releases 时使用同一个打包入口生成源码 ZIP 与单文件 `.pyz`：
+
+```powershell
+python tools/training/package_training_exporter.py `
+  --version 0.9.55-preview `
+  --output-dir build/release/v0.9.55-preview
+```
+
+`.zip` 解压后双击 `export_training_data.py`；`.pyz` 可直接用
+`python SectorBourse-Training-Export-<version>.pyz` 运行。两者只包含离线导出所需模块、
+说明和许可证，不包含测试、真实训练数据、存档或本机路径。
 
 ## 便携训练归档
 
@@ -90,10 +109,11 @@ python tools/training/export_market_dataset.py `
   所以重复读档、复制同一份归档或覆盖同一个存档不会重复写文件。
 - 回档后走出另一条路径时，同一 `generation/day/tick` 的不同内容会得到不同内容指纹并同时
   保留。旧分支不会被覆盖，也不会像旧实现那样因同名冲突停止后续采集。
-- 导出器用每条记录的 `previousDaySummaryHash` 连接前日 `snapshotHash`，重建从根到末端
-  的完整分支。默认 `--branch-policy latest` 优先取最近实际保存的末端路径；同一快照在
-  复制件之间保留最早记录时间，再按记录时间、终点日、tick、路径长度和快照哈希确定性排序。
-  旧数据缺少 `recordedAt` 时自然退化为按终点日和 tick 选择。旧分支仍在归档中。
+- 市场导出器直接用 `previousDaySummaryHash -> snapshotHash` 建图；公司停产记录同时保存
+  对应市场的 `marketSnapshotHash` 与 `marketPreviousDaySummaryHash`，复用同一分支图实现。
+  默认 `--branch-policy latest` 优先取最近实际保存的末端路径；同一快照在复制件之间保留
+  最早记录时间，再按记录时间、终点日、tick、路径长度和快照哈希确定性排序。旧数据缺少
+  `recordedAt` 时自然退化为按终点日和 tick 选择。旧分支仍在归档中。
 - 显式传 `--branch-policy all` 才会导出所有末端路径。每个末端成为带 `::branch-...` 后缀
   的独立 `generationId`，共享公共前缀会被重复放入各分支，适合专门比较不同回档走向。
 - 如果同日存在多个前驱，而 `previousDaySummaryHash` 又无法确定当前节点属于哪条分支，导出
@@ -157,20 +177,41 @@ python tools/training/export_company_disruption_dataset.py `
 
 The exporter validates `company-disruption-observation-v1` documents, preserves missing
 facility evidence as empty CSV cells (never zero), rejects market-only input, and writes a
-manifest with source/output SHA-256, required training columns, and complete/incomplete row
-counts. It also accepts portable archive roots and multiple `--input` roots. The producer records
-this dataset from committed company lifecycle and shutdown baseline state whenever developer mode
-market dataset recording runs. 当前公司停产记录尚无 `previousDaySummaryHash` 级别的分支链接，
-因此同一身份若出现不同保存批次，导出器保留归档中的全部原始文件，并在 CSV 中确定性采用
-`recordedAt` 较新的观察。
+manifest with source/output SHA-256, required training columns, branch resolution statistics,
+and complete/incomplete row counts. It accepts portable archive roots and multiple `--input`
+roots. The producer records this dataset from committed company lifecycle and shutdown baseline
+state whenever developer mode market dataset recording runs, and attaches each record to its
+market snapshot lineage. 新记录可完整重建回档分支；旧记录没有市场摘要时按唯一前日状态兼容
+续接，若同日存在多个旧状态且无法用摘要判定后继，则失败关闭，不静默拼成假时间线。
+
+MATLAB 文件按三层命名和存放，打开 `tools/training` 根目录时只需关注 `TOP_*.m`：
+
+- `TOP_*.m`：用户/研究者直接调用的顶层入口，共 7 个；
+- `internal/sxb_train_internal_*.m`：共享数值、校验和绘图实现，不直接调用；
+- `tests/test_*.m`：离线回归测试。
+
+顶层入口会自动把 `internal/` 加入 MATLAB path，所以普通使用只需
+`addpath('tools/training')`。各入口共享一组独立公共模块，而不是各自复制训练循环：
+
+- `sxb_train_internal_require_columns` / `existing_columns` / `feature_matrix`：
+  必需列与白名单特征校验、混合列类型数值化、逐行缺失检测；
+- `sxb_train_internal_fold_masks` / `walk_forward_ridge`：严格按 `generation + dayId`
+  切片、只在训练折标准化/拟合、汇总测试预测与原始单位系数；
+- `sxb_train_internal_standardize` / `ridge_fit` / `regression_metrics`：
+  有限值校验、增广最小二乘稳定求解和统一回归/方向指标；
+- `sxb_train_internal_validate_horizon` / `validate_ridge_lambda` / `write_json`：
+  统一参数边界和原子 JSON 发布。
+
+所有入口都拒绝 NaN/Inf、空 generation、类型错误和缺失必需列，不把缺失值补成 0，也不依赖
+Statistics and Machine Learning Toolbox。
 
 Run the base-MATLAB offline ridge/event-response analysis:
 
 ```matlab
 addpath('tools/training');
-result = analyze_long_horizon( ...
+result = TOP_analyze_long_horizon( ...
     'build/training/market-labeled.csv', 365, ...
-    'build/training/analysis-365', 10, ...
+    'build/training/analysis-365', 1000, ...
     'InitialTrainDays', 180, 'ValidationDays', 30, 'TestDays', 30, ...
     'StepDays', 30, 'PurgeDays', 365, 'EmbargoDays', 2, ...
     'MaxTrainDays', 366);
@@ -182,15 +223,16 @@ passing `MaxTrainDays` caps each fold to its most recent N training days.
 Both train-to-validation and validation-to-test boundaries reserve
 `max(PurgeDays, horizonDays) + EmbargoDays` days. Standardization and ridge fitting use only
 the current training mask. It writes fold coefficients, fold boundaries, fold metrics,
-event-response buckets, and aggregate metrics. It does not require the Statistics and
-Machine Learning Toolbox.
+event-response buckets, and aggregate metrics. Event-response abnormal returns subtract the
+cross-sectional mean inside the same `(generationId, dayId)`; missing pressure is excluded
+instead of being mislabeled as zero pressure.
 
 Compare director levels and the model ceiling on the same split:
 
 ```matlab
-comparison = compare_director_levels( ...
+comparison = TOP_compare_director_levels( ...
     'build/training-replay/market-training.csv', ...
-    'build/training-replay/director-levels', 100);
+    'build/training-replay/director-levels', 1000);
 ```
 
 The comparison writes `director-level-comparison.csv` with fold count, purge/embargo,
@@ -201,7 +243,7 @@ for a given horizon; horizons that cannot fit a complete fold are omitted.
 Calibrate the underlying price-response model before training the director:
 
 ```matlab
-calibration = calibrate_underlying_model( ...
+calibration = TOP_calibrate_underlying_model( ...
     'build/training-replay/market-training.csv', ...
     'build/training-replay/underlying-calibration', 100);
 ```
@@ -214,18 +256,164 @@ changed automatically.
 Generate multi-company actual-vs-forecast overlay charts for spot checks:
 
 ```matlab
-overlays = plot_prediction_overlays( ...
+overlays = TOP_plot_prediction_overlays( ...
     'build/training/market-labeled.csv', 5, ...
     'build/training/overlays-5', ...
-    'MaxCompanies', 4, 'RidgeLambda', 10, ...
+    'MaxCompanies', 4, 'RidgeLambda', 1000, ...
     'InitialTrainDays', 60, 'ValidationDays', 15, 'TestDays', 15, ...
     'StepDays', 15, 'PurgeDays', 5, 'EmbargoDays', 2, ...
     'MaxTrainDays', 366);
 ```
 
-`plot_prediction_overlays` 只绘制 walk-forward `testMask` 的样本外预测收益率换算出的
-预测价格，不读取未来真实价作为模型输入；真实价格只用于对照曲线。可用
+`TOP_plot_prediction_overlays` 只使用 walk-forward `testMask` 的样本外预测收益率换算预测价格，
+不读取未来真实价作为模型输入；真实目标日价格只用于对照和误差计算。可用
 `'InstrumentIds', ["..."]` 指定抽查公司，或由 `MaxCompanies` 按有效样本量稳定抽取。
+
+每次运行会同时生成“全公司总览”和抽查公司四联面板：
+
+- `overlay-cohort-overview.png/pdf`：预测覆盖（每个目标日多少家公司）、全部公司 RMSE
+  分布、预测分桶校准、逐折 RMSE/方向稳定性；
+- `overlay-<company>-h<H>.png/pdf`：抽查公司的真实价格/预测、残差、校准散点、滚动 RMSE；
+- `overlay-cohort-predictions.csv`：全部公司的逐预测点明细；
+- `overlay-<company>-h<H>.csv`、`overlay-cohort-company-metrics.csv`、`overlay-fold-summary.csv`；
+- `overlay-summary.csv/json` 与 `overlay-cohort-metrics.json`：公司/天数/预测点/折数覆盖与指标。
+
+`overlay-cohort-predictions.csv` 的列可直接按公司或目标日筛选：`instrumentId`、
+`anchorDay`、`targetDay`、`anchorCleanMarkRaw`、`actualTargetCleanMarkRaw`、
+`predictedTargetCleanMarkRaw`、`predictedReturnPpm`、`actualReturnPpm`、
+`forecastErrorPpm`、`foldIndex`。图中看不到精确值时，以这张表为准。
+
+### 四联图怎么看
+
+- **左上：真实价格与目标日样本外预测。** 蓝线是真实收盘标记价，橙色虚线和圆点只来自
+  测试折。看橙点是否围绕蓝线、拐点是否跟得上；如果长期只在蓝线一侧，说明系统性偏高/偏低。
+- **右上：样本外预测残差。** 纵轴是“预测收益 − 实际收益”（PPM）。零线附近越好；
+  大多数点应落在 ±RMSE 两条线内。若误差长期单边、越来越大，或偶发极大尖峰，说明模型不稳定。
+- **左下：校准散点。** 横轴是实际收益、纵轴是预测收益，虚线是完美校准 45° 线。
+  点云越贴近对角线、相关性越高越好；若点云水平或斜率明显小于 1，说明模型只敢预测小波动，
+  对大涨大跌反应不足。
+- **右下：滚动 RMSE。** 绿线是最近若干预测点的误差均方根，虚线是全程 RMSE。重点看是否随
+  时间持续抬升；持续抬升意味着市场状态变化后模型失效，需要重新训练或缩短训练窗口。
+- **汇总指标。** `RMSE/MAE` 越低越好；`correlation` 衡量同方向线性关系；
+  `directionalAccuracy` 只按涨跌方向判断；`balancedDirectionalAccuracy` 把上涨和下跌
+  两类分别算准确率再平均，能避免单边牛市虚高。它们都不能只看一个数，要结合四联图判断。
+
+运行 MATLAB 定向回归：
+
+```powershell
+matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_training_core_helpers; test_analyze_long_horizon; test_calibrate_underlying_model; test_compare_director_levels; test_plot_prediction_overlays; test_simulate_director_profit;"
+```
+
+### 滚动窗口实测结论
+
+在真实 594 天、40 家公司归档上，固定 `InitialTrainDays=60`、验证/测试各 15 天、
+步长 30 天和相同 purge/embargo 后，对比扩张窗口与不同 `MaxTrainDays`：
+
+| 预测周期 | 最优窗口 | 测试 RMSE（PPM） | 60 天窗口 RMSE | 结论 |
+|---|---|---|---|---|
+| 5 日 | 366 天 | 44010.7 | 45617.4 | 60 天明显变差；120–366 天差异较小，长窗口略稳 |
+| 20 日 | 366 天 | 57252.0 | 69772.2 | 60/90 天显著恶化；至少保留 120 天，366 天最好 |
+
+扩张窗口与 366 天结果只差约 0.05%–0.07%，说明当前数据下不必无限累积远古历史，也不应把窗口
+缩到几十天。建议默认上限 366 天，并按周期参与未来折比较；样本继续增长后再复测 180/366/720
+天及时间衰减权重，不能只凭一次回测永久定死窗口。
+
+同一归档上的正则对照还把 `RidgeLambda` 从 10 提到 1000 后，5 日 RMSE 从 44010.7 降到
+43531.9、相关从 0.538 升到 0.554；20 日 RMSE 从 57252.0 降到 56238.7、相关从 0.445
+升到 0.462。说明 75 个相关特征下轻正则容易过拟合，MATLAB `TOP_*` 与 Python evaluator
+因此把 director forecast 默认正则调整为 1000；这仍须用未来新数据复验，不是冻结生产参数。
+
+同一真实归档还比较了稳健 Huber、训练目标 1%/99% 截尾、特征截尾、120/240 天时间衰减、
+PCR、 Logistic 方向分类、方向分类×幅度回归、波动率归一化和多模型平均。除时间衰减/逻辑
+融合带来不足 0.1 个百分点的方向波动外，没有任何方法改善 RMSE；PCR 与 Logistic 明显
+退化。因此当前保留简单、可复现的强正则岭回归，不把这些试验性复杂度塞进生产路径；下一步
+需要更多独立岁月/市场状态或真正新的外部特征，而不是继续在同一批数据上堆算法。
+
+### 交易总监策略、容量与杠杆模拟
+
+`TOP_simulate_director_profit` 把同一批 walk-forward 样本外预测映射为可执行成交，比较策略、
+资金规模和杠杆，而不是用方向准确率代替盈利。它先为每个不重叠 cohort 选择预测为正的前
+`TopFraction` 公司，再统一应用生产 `liquidity-impact-v2`、真实 bid/ask 价差、单日活动量比例、
+tick/日预算、整手约束和 1 bp/日融资费。当前普通订单费用率为 0，因此不另收手续费。
+
+```matlab
+addpath('tools/training');
+profit = TOP_simulate_director_profit( ...
+    'build/training/market-labeled.csv', 5, ...
+    'build/training/director-profit-h5', ...
+    'CapitalScales', [1e6, 1e7, 1e8, 1e9, 1e10], ...
+    'Leverages', [1, 2, 5], ...
+    'PolicyNames', ["twap_equal", "signal_weighted", "risk_parity", ...
+        "liquidity_aware", "scout_ladder"], ...
+    'RidgeLambda', 1000);
+```
+
+五种策略回答的是不同问题，不应只按最高收益挑一个：
+
+| 策略标识 | 含义 | 主要对照点 |
+|---|---|---|
+| `twap_equal` | 前档公司等权，建仓和退出窗口均匀切片 | 最中性的执行基准 |
+| `signal_weighted` | 仍取前档公司，按正预测收益强度分配并限制单公司权重 | 预测强弱是否值得集中 |
+| `risk_parity` | 按过去20日实现波动率倒数分配，并限制单公司权重 | 降低高波动公司对组合的主导 |
+| `liquidity_aware` | 综合信号与低波动先验，再按实际可成交容量水填 | 容量不足时能否少留闲置资金 |
+| `scout_ladder` | 先投入小仓，价格相对锚点走强且未超预测目标时逐步加仓；到达预测收益阶梯后每日限速减仓，最后按退出窗口清仓 | 分批埋伏、确认加仓和慢速止盈是否更稳 |
+
+`scout_ladder` 的默认节奏为：首笔少仓占计划仓位的 25%，趋势确认只允许在
+`cleanMarkRaw >= anchorCleanMark` 且未超过预测目标价时继续加仓；预测收益的
+50%/75%/100%/125% 分别授权释放原持仓的 15%/15%/20%/20%，但每日最多释放 20%，
+余仓在最后退出窗口均匀完成。它不以下跌摊平代替趋势确认。所有策略都按实际成交现金限制
+在分配预算内，因此建仓窗口内价格上涨不会把部署率推过 100%。
+
+输出包括：
+
+- `director-profit-scenarios.csv`：资金 × 杠杆 × 策略的累计收益、最大回撤、部署率、
+  容量利用率、冲击、融资费和逐 cohort 净值；
+- `director-profit-overview.png/pdf`：上排为最低/最高杠杆下各策略收益随资金变化，左下为
+  最高杠杆部署率，右下为最接近 1 亿资金的回撤；
+- `director-profit-summary.json`：样本外折数、执行窗口和全部模拟假设。
+
+图中的读法：上排曲线随资金规模下降，说明容量或自身冲击开始成为约束；同一资金下曲线
+越低越容易被自身交易成本吃掉。左下越接近 100%，说明目标仓位越能实际部署；低于 100%
+可能是容量上限，也可能是 `scout_ladder` 的趋势确认没有满足。右下回撤越低越稳，但低回撤
+很可能同时意味着低投入，必须和上排收益、左下部署率一起看；只看单一策略的最高收益会误判。
+
+在真实 594 天、40 家公司归档上的样本外结果（费用率为 0，未模拟完整保证金强平）：
+
+| 周期 / 场景 | `twap_equal` | `signal_weighted` | `risk_parity` | `liquidity_aware` | `scout_ladder` |
+|---|---:|---:|---:|---:|---:|
+| 5日，1M，1x | 498.01% | 618.17% | 385.21% | 488.45% | 110.94% |
+| 5日，100M，1x | 69.48% | 69.50% | 69.43% | 69.19% | 46.45% |
+| 20日，1M，1x | 10.86% | 12.29% | 11.25% | 11.58% | 18.47% |
+| 20日，100M，1x | -1.93% | -2.23% | -2.17% | -2.02% | 2.06% |
+| 60日，1M，1x | 15.77% | 20.93% | 13.28% | 18.63% | 19.65% |
+| 60日，100M，1x | 4.14% | 5.66% | 2.27% | 3.89% | 10.31% |
+
+5 日短周期的小资金结果极高，是因为它是 48 个不重叠 cohort 的连续复利代理收益，且只来自
+一份历史归档；不能外推成稳定年化收益。20/60 日买入并持有基准在 100M 以上会出现负收益，
+说明预测弱、价差和容量会一起吞掉账面方向优势。`scout_ladder` 在这些长周期场景中收益更
+稳、回撤更低，部分原因是它经常只完成计划仓位的一部分，并非预测突然变准。当前没有足够
+独立存档支持把任何策略冻结为生产默认。
+
+成本口径要求逐场景严格闭合：
+
+`净值盈亏 = 干净价毛利 - 价差成本 - 冲击成本 - 融资费`。
+
+融资费按 cohort 每日负现金余额收取 1 bp 单利，实际未借入时不会收费。模拟器不把自身冲击
+推高的账面价格重复算成利润，也没有声称完整复现逐日保证金追缴、强平、真实订单簿排队和
+盘中成交。上述结果属于离线容量证据，不能替代实机影子运行。
+
+运行交易总监模拟回归：
+
+```powershell
+matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_simulate_director_profit;"
+```
+
+### 模型升级边界
+
+离线训练结果不会自动写回 Rust 交易内核。模型候选先留在 MATLAB/Python 层，只有在多个
+未来折、多个周期和不同公司子集上同时改善 RMSE、方向、校准与成本后表现，且没有明显恶化
+最差公司/回撤后，才冻结为带版本和 SHA-256 的参数包；若公式结构本身没有可复现缺陷，优先
+只更新参数包而不改 Rust 内核，避免用一次样本内拟合推动高成本结构改造。
 
 Run the deterministic Python walk-forward diagnostic and cross-check exporter manifests:
 

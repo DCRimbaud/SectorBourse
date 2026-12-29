@@ -1,4 +1,4 @@
-% Deterministic smoke test for underlying model calibration.
+% 底层价格响应模型校准的确定性冒烟测试。
 root = tempname;
 mkdir(root);
 cleanup = onCleanup(@() rmdir(root, 's'));
@@ -42,7 +42,7 @@ end
 csvPath = fullfile(root, 'fixture.csv');
 writetable(allRows, csvPath);
 
-result = calibrate_underlying_model(csvPath, fullfile(root, 'output'), 10, ...
+result = TOP_calibrate_underlying_model(csvPath, fullfile(root, 'output'), 10, ...
     'InitialTrainDays', 20, 'ValidationDays', 5, 'TestDays', 5, ...
     'StepDays', 5, 'EmbargoDays', 2);
 assert(height(result.coefficients) == 3);

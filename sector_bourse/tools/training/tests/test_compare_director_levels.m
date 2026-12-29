@@ -1,4 +1,4 @@
-% Deterministic smoke test for director level and model-ceiling comparison.
+% 交易总监信息档位与模型上限比较的确定性冒烟测试。
 root = tempname;
 mkdir(root);
 cleanup = onCleanup(@() rmdir(root, 's'));
@@ -29,7 +29,7 @@ end
 csvPath = fullfile(root, 'fixture.csv');
 writetable(rows, csvPath);
 
-result = compare_director_levels(csvPath, fullfile(root, 'output'), 10, ...
+result = TOP_compare_director_levels(csvPath, fullfile(root, 'output'), 10, ...
     'InitialTrainDays', 20, 'ValidationDays', 5, 'TestDays', 5, ...
     'StepDays', 5, 'EmbargoDays', 2);
 assert(height(result) >= 5);

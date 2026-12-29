@@ -1,5 +1,5 @@
-function [folds, config] = walk_forward_folds(generation, dayId, horizonDays, varargin)
-%WALK_FORWARD_FOLDS 生成严格不泄漏的滚动时间切分。
+function [folds, config] = TOP_walk_forward_folds(generation, dayId, horizonDays, varargin)
+%TOP_WALK_FORWARD_FOLDS 生成严格不泄漏的滚动时间切分。
 %
 % 输入：
 %   generation   每个样本所属的数据序列标识（字符串或字符串数组）
@@ -30,22 +30,31 @@ function [folds, config] = walk_forward_folds(generation, dayId, horizonDays, va
 %   3. validationEnd 的未来标签不能进入 testStart；
 %   4. 标准化和拟合只能在当前折的 trainMask 内完成，绝不能触碰验证/测试样本。
 
+add_internal_path();
 if nargin < 3
     error('SectorBourse:Training:InvalidInput', ...
         'generation, dayId and horizonDays are required');
 end
 generation = string(generation);
 generation = generation(:);
+if ~isnumeric(dayId) || ~isreal(dayId)
+    error('SectorBourse:Training:InvalidInput', ...
+        'dayId must be a real numeric vector');
+end
 dayId = double(dayId(:));
 if numel(generation) ~= numel(dayId)
     error('SectorBourse:Training:InvalidInput', ...
         'generation and dayId must have equal length');
 end
-horizonDays = requirePositiveInteger(horizonDays, 'horizonDays');
-if horizonDays > 365
+if isempty(generation)
     error('SectorBourse:Training:InvalidInput', ...
-        'horizonDays must be within 1..365');
+        'generation and dayId must not be empty');
 end
+if any(ismissing(generation)) || any(strlength(generation) == 0)
+    error('SectorBourse:Training:InvalidInput', ...
+        'generation must not contain missing or empty identifiers');
+end
+horizonDays = sxb_train_internal_validate_horizon(horizonDays);
 
 options = struct( ...
     'initialtraindays', 60, ...
@@ -73,7 +82,8 @@ end
 initialTrainDays = requirePositiveInteger(options.initialtraindays, 'InitialTrainDays');
 validationDays = requirePositiveInteger(options.validationdays, 'ValidationDays');
 testDays = requirePositiveInteger(options.testdays, 'TestDays');
-if isnan(options.stepdays)
+if isnumeric(options.stepdays) && isscalar(options.stepdays) ...
+        && isnan(options.stepdays)
     stepDays = testDays;
 else
     stepDays = requirePositiveInteger(options.stepdays, 'StepDays');
@@ -86,7 +96,8 @@ end
 embargoDays = requireNonNegativeInteger(options.embargodays, 'EmbargoDays');
 % MaxTrainDays 是训练窗口上限：为空表示扩张窗口，有限正整数表示只取最近 N 天。
 maxTrainDays = options.maxtraindays;
-if isinf(maxTrainDays) && maxTrainDays > 0
+if isnumeric(maxTrainDays) && isscalar(maxTrainDays) ...
+        && isinf(maxTrainDays) && maxTrainDays > 0
     % 默认保持扩张训练窗口；显式传入有限值时只保留最近 N 天训练样本。
     maxTrainDays = [];
 else
@@ -215,4 +226,13 @@ if ~isnumeric(input) || ~isscalar(input) || ~isfinite(input) || ...
         '%s must be a finite integer scalar', label);
 end
 value = double(input);
+end
+
+function add_internal_path()
+%ADD_INTERNAL_PATH 顶层入口自动暴露 internal/ 共享实现。
+root = fileparts(mfilename('fullpath'));
+internalDir = fullfile(root, 'internal');
+if exist(internalDir, 'dir')
+    addpath(internalDir);
+end
 end

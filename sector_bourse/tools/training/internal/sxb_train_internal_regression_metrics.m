@@ -1,4 +1,4 @@
-function metrics = training_regression_metrics(actual, predicted)
+function metrics = sxb_train_internal_regression_metrics(actual, predicted)
 %TRAINING_REGRESSION_METRICS 计算回归预测与方向预测共用的样本外指标。
 %
 % actual     真实未来收益（PPM）
@@ -13,11 +13,20 @@ function metrics = training_regression_metrics(actual, predicted)
 %
 % balancedDirectionalAccuracy 分别计算上涨样本预测正确的比例和下跌样本预测正确
 % 的比例，再取平均，避免样本大多上涨时普通方向准确率虚高。
+if ~isnumeric(actual) || ~isnumeric(predicted)
+    error('SectorBourse:Training:InvalidInput', ...
+        'actual 与 predicted 必须是数值向量');
+end
 actual = double(actual(:));
 predicted = double(predicted(:));
-if numel(actual) ~= numel(predicted)
+if isempty(actual) || numel(actual) ~= numel(predicted)
     error('SectorBourse:Training:MetricLengthMismatch', ...
-        'actual 与 predicted 长度必须一致');
+        'actual 与 predicted 必须是非空且长度一致');
+end
+if ~isreal(actual) || ~isreal(predicted) ...
+        || any(~isfinite(actual)) || any(~isfinite(predicted))
+    error('SectorBourse:Training:InvalidInput', ...
+        'actual 与 predicted 不能包含复数、NaN 或 Inf');
 end
 errors = predicted - actual;
 metrics = struct();
