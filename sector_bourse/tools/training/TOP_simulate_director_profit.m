@@ -299,14 +299,21 @@ for current = unique(generation(:))'
             if ~any(selected)
                 continue;
             end
+            selectedIndices = find(selected);
+            selectedInstruments = instrument(selectedIndices);
+            if numel(unique(selectedInstruments, 'stable')) ~= numel(selectedIndices)
+                error('SectorBourse:Training:OverlappingTestPredictions', ...
+                    ['同一 generation/instrument/anchorDay 存在多个测试折预测；' ...
+                    '请使用不重叠的 TestDays 与 StepDays，不能重复下注同一预测']);
+            end
             cohort = struct();
             cohort.generation = current;
             cohort.anchorDay = day;
             cohort.targetDay = targetDay(find(selected, 1));
-            cohort.instrument = instrument(selected);
-            cohort.prediction = prediction(selected);
-            cohort.actual = actual(selected);
-            cohort.volatility = volatility(selected);
+            cohort.instrument = instrument(selectedIndices);
+            cohort.prediction = prediction(selectedIndices);
+            cohort.actual = actual(selectedIndices);
+            cohort.volatility = volatility(selectedIndices);
             cohorts(end + 1) = cohort; %#ok<AGROW>
         end
     end
@@ -337,12 +344,14 @@ activeCohorts = 0;
 ladderReleaseDays = 0;
 annualizationPeriods = 365 / horizonDays;
 isStaged = strcmp(policyName, 'scout_ladder');
+processedCohorts = 0;
 
 for cohortIndex = 1:numel(cohorts)
     cohort = cohorts(cohortIndex);
     if equity <= 0
         break;
     end
+    processedCohorts = processedCohorts + 1;
     [cohortPrediction, order] = sort(cohort.prediction, 'descend');
     selectedCount = max(1, ceil(numel(cohortPrediction) * opts.topFraction));
     selectedCount = min(selectedCount, numel(cohortPrediction));
@@ -464,7 +473,7 @@ summary.finalEquity = equity;
 summary.totalReturnPpm = (equity / initialCapital - 1) * 1000000;
 summary.totalPnlCredits = equity - initialCapital;
 summary.cohortCount = activeCohorts;
-summary.processedCohortCount = numel(cohorts);
+summary.processedCohortCount = processedCohorts;
 summary.tradeCount = tradeCount;
 summary.grossCleanPnlCredits = totalGross;
 summary.spreadCostCredits = totalSpread;
@@ -1154,10 +1163,12 @@ end
 
 function validate_options(opts)
 %VALIDATE_OPTIONS 统一校验资金、策略权重、阶梯和窗口参数。
-if any(~isfinite(opts.capitalScales)) || any(opts.capitalScales <= 0)
+if isempty(opts.capitalScales) || any(~isfinite(opts.capitalScales)) ...
+        || any(opts.capitalScales <= 0)
     error('SectorBourse:Training:InvalidInput', 'CapitalScales 必须为正数');
 end
-if any(~isfinite(opts.leverages)) || any(opts.leverages <= 0)
+if isempty(opts.leverages) || any(~isfinite(opts.leverages)) ...
+        || any(opts.leverages <= 0)
     error('SectorBourse:Training:InvalidInput', 'Leverages 必须为正数');
 end
 if ~isscalar(opts.topFraction) || ~isfinite(opts.topFraction) ...
