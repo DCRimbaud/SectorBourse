@@ -303,6 +303,10 @@ struct CompanyDisruptionDatasetRecord {
     company_state_hash: String,
     shutdown_baseline_state_hash: Option<String>,
     last_valid_observation_day: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    market_snapshot_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    market_previous_day_summary_hash: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -319,6 +323,13 @@ struct AggregatedFacilityMetrics {
     remaining_disruption_days_milli: Option<i64>,
     permanent_damage_cost_raw: Option<i64>,
     restart_cost_raw: Option<i64>,
+}
+
+#[derive(Clone, Copy)]
+struct CompanyMarketObservationLink<'a> {
+    clean_mark_raw: i64,
+    snapshot_hash: &'a str,
+    previous_day_summary_hash: Option<&'a str>,
 }
 
 pub(crate) fn op_158_record_market_dataset_live_typed(
@@ -774,12 +785,21 @@ fn record_company_disruption_dataset(
         return Ok(());
     }
     let market = market_state.view();
-    let mut clean_marks = BTreeMap::new();
+    let mut market_links = BTreeMap::new();
     for (instrument_id, lane) in market.clock().lanes().markets() {
-        clean_marks.insert(instrument_id.as_str(), lane.snapshot().clean_mark().raw());
+        market_links.insert(
+            instrument_id.as_str(),
+            CompanyMarketObservationLink {
+                clean_mark_raw: lane.snapshot().clean_mark().raw(),
+                snapshot_hash: lane.snapshot().snapshot_hash(),
+                previous_day_summary_hash: lane
+                    .participant_context()
+                    .and_then(|context| context.open_input().previous_day_summary_hash.as_deref()),
+            },
+        );
     }
     let document =
-        build_company_disruption_document(observation, shared, &clean_marks, recorded_at)?;
+        build_company_disruption_document(observation, shared, &market_links, recorded_at)?;
     let dataset_root = dataset_scope_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
     let fingerprint = document_fingerprint(&document, "SXB-DISRUPTION-DATASET-SERIALIZE")?;
@@ -807,7 +827,7 @@ fn record_company_disruption_dataset(
 fn build_company_disruption_document(
     observation: &Observation,
     shared: &super::SharedCompanyDayDomain,
-    clean_marks: &BTreeMap<&str, i64>,
+    market_links: &BTreeMap<&str, CompanyMarketObservationLink<'_>>,
     recorded_at: &str,
 ) -> Result<CompanyDisruptionDatasetDocument, LiveFailure> {
     let baseline = shared.domain.shutdown_baseline();
@@ -864,6 +884,7 @@ fn build_company_disruption_document(
             None => None,
         };
         let last_valid = state.last_valid_observation_game_day();
+        let market_link = market_links.get(instrument_id.as_str()).copied();
         records.push(CompanyDisruptionDatasetRecord {
             company_id,
             instrument_id: instrument_id.clone(),
@@ -876,10 +897,14 @@ fn build_company_disruption_document(
             elapsed_observation_days,
             permanent_damage_cost_raw: permanent_damage,
             restart_cost_raw: restart_cost,
-            clean_mark_raw: clean_marks.get(instrument_id.as_str()).copied(),
+            clean_mark_raw: market_link.map(|link| link.clean_mark_raw),
             company_state_hash: state.state_hash().to_owned(),
             shutdown_baseline_state_hash: baseline_state_hash.clone(),
             last_valid_observation_day: (last_valid >= 0).then_some(last_valid),
+            market_snapshot_hash: market_link.map(|link| link.snapshot_hash.to_owned()),
+            market_previous_day_summary_hash: market_link
+                .and_then(|link| link.previous_day_summary_hash)
+                .map(str::to_owned),
         });
     }
     records.sort_by(|left, right| left.company_id.cmp(&right.company_id));
@@ -2275,6 +2300,42 @@ mod tests {
         assert_ne!(first_fingerprint, branch_fingerprint);
         assert_eq!(32, first_fingerprint.len());
         assert_eq!("5362dd9f077b18ea7ea0d6e36467288e", first_fingerprint);
+        Ok(())
+    }
+
+    #[test]
+    fn company_disruption_record_exposes_market_branch_link_fields(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let record = CompanyDisruptionDatasetRecord {
+            company_id: "company-a".to_owned(),
+            instrument_id: "equity:company-a".to_owned(),
+            generation_id: "0000000001".to_owned(),
+            day_id: 7,
+            tick: 0,
+            monthly_operating_income_raw: 100,
+            remaining_disruption_days: None,
+            remaining_disruption_days_milli: None,
+            elapsed_observation_days: None,
+            permanent_damage_cost_raw: None,
+            restart_cost_raw: None,
+            clean_mark_raw: Some(1000),
+            company_state_hash: "a".repeat(64),
+            shutdown_baseline_state_hash: None,
+            last_valid_observation_day: Some(7),
+            market_snapshot_hash: Some("b".repeat(64)),
+            market_previous_day_summary_hash: Some("c".repeat(64)),
+        };
+        let value = serde_json::to_value(record)?;
+        let snapshot = "b".repeat(64);
+        let previous = "c".repeat(64);
+        assert_eq!(
+            value["marketSnapshotHash"].as_str(),
+            Some(snapshot.as_str())
+        );
+        assert_eq!(
+            value["marketPreviousDaySummaryHash"].as_str(),
+            Some(previous.as_str())
+        );
         Ok(())
     }
 

@@ -6,6 +6,7 @@ import io
 import json
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -104,6 +105,15 @@ def _write_disruption_document(directory: Path) -> None:
     )
 
 
+def _zip_directory(source_dir: Path, zip_path: Path, root_name: str) -> None:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(source_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(source_dir)
+            archive.write(path, (Path(root_name) / relative).as_posix())
+
+
 class ExportTrainingDataTest(unittest.TestCase):
     def test_exports_market_and_disruption_into_one_output_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -186,9 +196,101 @@ class ExportTrainingDataTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             with self.assertRaisesRegex(
-                one_click.TrainingInputError, "未找到 market-dataset-v1"
+                one_click.TrainingInputError,
+                "未找到.*market-dataset-v1",
             ):
                 one_click.run_export(root, root / "exported")
+
+    def test_zips_multiple_inputs_and_nested_roots_merge_without_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            market_archive = root / "market-source"
+            market = market_archive / "ds-market" / "market-dataset-v1"
+            market.mkdir(parents=True)
+            _write_manifest(
+                market,
+                "market-dataset-v1",
+                "one market observation per instrument",
+            )
+            _write_market_document(market, 10, "a", 1000000)
+            market_zip = root / "received-market-training.zip"
+            _zip_directory(market_archive, market_zip, "sector_bourse_training")
+
+            disruption_archive = root / "disruption-source"
+            disruption = (
+                disruption_archive
+                / "ds-disruption"
+                / "company-disruption-observation-v1"
+            )
+            disruption.mkdir(parents=True)
+            _write_manifest(
+                disruption,
+                "company-disruption-observation-v1",
+                "one disruption observation per company",
+            )
+            _write_disruption_document(disruption)
+
+            output = root / "exported"
+            summary = one_click.run_export(
+                [
+                    market_zip,
+                    disruption_archive,
+                    disruption,
+                ],
+                output,
+            )
+
+            self.assertEqual("exported", summary["datasets"]["market"]["status"])
+            self.assertEqual(
+                "exported",
+                summary["datasets"]["companyDisruption"]["status"],
+            )
+            self.assertEqual(3, len(summary["inputs"]))
+
+    def test_zip_path_traversal_is_rejected_before_extracting(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            malicious = root / "training.zip"
+            with zipfile.ZipFile(malicious, "w") as archive:
+                archive.writestr("../escaped.txt", "must-not-write")
+
+            with self.assertRaisesRegex(
+                one_click.TrainingInputError, "ZIP 包含不安全路径"
+            ):
+                one_click.run_export(malicious, root / "exported")
+            self.assertFalse((root / "escaped.txt").exists())
+
+    def test_failed_rerun_preserves_previous_complete_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            input_root = root / "training"
+            market = input_root / "ds-example" / "market-dataset-v1"
+            market.mkdir(parents=True)
+            _write_manifest(
+                market,
+                "market-dataset-v1",
+                "one market observation per instrument",
+            )
+            _write_market_document(market, 10, "a", 1000000)
+            output = root / "exported"
+            one_click.run_export(input_root, output)
+            previous_csv = (output / "market-labeled.csv").read_bytes()
+            previous_summary = (output / "export-summary.json").read_bytes()
+
+            (market / "observations-0000000001-10-0.json").write_text(
+                "{broken json",
+                encoding="utf-8",
+            )
+            with self.assertRaises((one_click.market_exporter.DatasetError, json.JSONDecodeError)):
+                one_click.run_export(input_root, output)
+            self.assertEqual(
+                previous_csv,
+                (output / "market-labeled.csv").read_bytes(),
+            )
+            self.assertEqual(
+                previous_summary,
+                (output / "export-summary.json").read_bytes(),
+            )
 
 
 if __name__ == "__main__":

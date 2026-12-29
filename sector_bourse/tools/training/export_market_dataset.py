@@ -17,11 +17,11 @@ import json
 import math
 import sys
 from collections import defaultdict
-from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 import training_contract
+from training_branches import BranchNode, branch_rank, paths_to_leaves
 from training_inputs import (
     DatasetInput,
     TrainingInputError,
@@ -219,32 +219,6 @@ def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
     return documents
 
 
-@dataclass(frozen=True)
-class _RecordNode:
-    """分支图中的一个不可变市场快照节点。"""
-
-    scope: str
-    generation: str
-    instrument: str
-    day: int
-    tick: int
-    snapshot_hash: str
-    previous_hash: str
-    record: Mapping[str, Any]
-    recorded_at: str
-
-    @property
-    def key(self) -> Tuple[str, str, str, int, int, str]:
-        return (
-            self.scope,
-            self.generation,
-            self.instrument,
-            self.day,
-            self.tick,
-            self.snapshot_hash,
-        )
-
-
 def _canonical_record_bytes(record: Mapping[str, Any]) -> bytes:
     return (
         json.dumps(
@@ -267,14 +241,17 @@ def _previous_day_summary_hash(record: Mapping[str, Any]) -> str:
 
 def _collect_nodes(
     documents: Sequence[Tuple[str, str | None, Path, Mapping[str, Any]]]
-) -> Dict[Tuple[str, str, str], List[_RecordNode]]:
+) -> Dict[Tuple[str, str, str], List[BranchNode[Mapping[str, Any]]]]:
     """按快照身份收集节点并按作用域/代际/标的拆分时间线。
 
     同一 `snapshotHash` 在两份复制归档里出现时必须逐字段一致；只忽略保存时间
     `recordedAt`。同一 day/tick 下不同 snapshotHash 是回档重玩产生的候选分支，不能在这里
     当成重复记录丢弃。
     """
-    by_key: Dict[Tuple[str, str, str, int, int, str], Tuple[_RecordNode, bytes]] = {}
+    by_key: Dict[
+        Tuple[str, str, str, int, int, str],
+        Tuple[BranchNode[Mapping[str, Any]], bytes],
+    ] = {}
     for dataset_scope, _namespace_scope, path, document in documents:
         document_generation = _require_text(
             document.get("generationId"), f"{path.name}.generationId"
@@ -304,18 +281,22 @@ def _collect_nodes(
                 record.get("snapshotHash"),
                 f"{path.name}.records[{index}].snapshotHash",
             )
-            node = _RecordNode(
-                scope=dataset_scope,
-                generation=generation,
-                instrument=instrument,
+            node = BranchNode(
                 day=day,
                 tick=tick,
                 snapshot_hash=snapshot_hash,
                 previous_hash=_previous_day_summary_hash(record),
-                record=record,
                 recorded_at=recorded_at,
+                payload=record,
             )
-            key = node.key
+            key = (
+                dataset_scope,
+                generation,
+                instrument,
+                node.day,
+                node.tick,
+                node.snapshot_hash,
+            )
             canonical = _canonical_record_bytes(record)
             existing_entry = by_key.get(key)
             if existing_entry is None:
@@ -332,134 +313,30 @@ def _collect_nodes(
             if recorded_at and (
                 not existing.recorded_at or recorded_at < existing.recorded_at
             ):
-                by_key[key] = (replace(existing, recorded_at=recorded_at), canonical)
+                by_key[key] = (
+                    BranchNode(
+                        day=existing.day,
+                        tick=existing.tick,
+                        snapshot_hash=existing.snapshot_hash,
+                        previous_hash=existing.previous_hash,
+                        recorded_at=recorded_at,
+                        payload=existing.payload,
+                    ),
+                    canonical,
+                )
 
-    grouped: Dict[Tuple[str, str, str], List[_RecordNode]] = defaultdict(list)
-    for node, _canonical in by_key.values():
-        grouped[(node.scope, node.generation, node.instrument)].append(node)
+    grouped: Dict[
+        Tuple[str, str, str],
+        List[BranchNode[Mapping[str, Any]]],
+    ] = defaultdict(list)
+    for (scope, generation, instrument, _day, _tick, _snapshot), (
+        node,
+        _canonical,
+    ) in by_key.items():
+        grouped[(scope, generation, instrument)].append(node)
     for values in grouped.values():
         values.sort(key=lambda item: (item.day, item.tick, item.snapshot_hash))
     return dict(grouped)
-
-
-def _paths_to_leaves(
-    scope: str,
-    generation: str,
-    instrument: str,
-    nodes: List[_RecordNode],
-) -> List[List[_RecordNode]]:
-    """用前日摘要哈希重建连续分支，并返回从根到每个末端的完整路径。"""
-    by_hash: Dict[str, List[_RecordNode]] = defaultdict(list)
-    by_day: Dict[int, List[_RecordNode]] = defaultdict(list)
-    by_key = {node.key: node for node in nodes}
-    for node in nodes:
-        by_hash[node.snapshot_hash].append(node)
-        by_day[node.day].append(node)
-
-    parents: Dict[
-        Tuple[str, str, str, int, int, str],
-        Tuple[str, str, str, int, int, str] | None,
-    ] = {}
-    child_count: Dict[Tuple[str, str, str, int, int, str], int] = defaultdict(int)
-    processed: List[_RecordNode] = []
-    for node in sorted(nodes, key=lambda item: (item.day, item.tick, item.snapshot_hash)):
-        parent: _RecordNode | None = None
-        if node.previous_hash:
-            linked = [
-                candidate
-                for candidate in by_hash.get(node.previous_hash, [])
-                if candidate.day < node.day
-            ]
-            if linked:
-                parent = max(linked, key=lambda item: (item.day, item.tick))
-        if parent is None:
-            previous_day = by_day.get(node.day - 1, [])
-            distinct_hashes = {candidate.snapshot_hash for candidate in previous_day}
-            if len(distinct_hashes) == 1:
-                # 兼容旧夹具和早期记录：缺少 previousDaySummaryHash 时，唯一前日状态可无歧义续接。
-                parent = max(previous_day, key=lambda item: item.tick)
-            else:
-                open_tails = [
-                    candidate
-                    for candidate in processed
-                    if child_count[candidate.key] == 0
-                    and candidate.day < node.day
-                ]
-                if len(open_tails) == 1:
-                    # 关闭采集、漏记某些天或旧数据缺口后，只有一个未分叉尾节点时仍沿用该序列；
-                    # 标签层会因真实 dayId 不连续而停止，不会伪造跨缺口收益。
-                    parent = open_tails[0]
-                elif len(open_tails) > 1:
-                    raise DatasetError(
-                        "cannot disambiguate branch predecessor for "
-                        f"scope={scope} generation={generation} instrument={instrument} "
-                        f"day={node.day} snapshot={node.snapshot_hash}: multiple open "
-                        "branch tails exist and previousDaySummaryHash did not match"
-                    )
-            if len(distinct_hashes) > 1 and parent is None:
-                raise DatasetError(
-                    "cannot disambiguate branch predecessor for "
-                    f"scope={scope} generation={generation} instrument={instrument} "
-                    f"day={node.day} snapshot={node.snapshot_hash}: previous day has "
-                    f"{len(distinct_hashes)} states and previousDaySummaryHash did not match"
-                )
-        parents[node.key] = None if parent is None else parent.key
-        if parent is not None:
-            child_count[parent.key] += 1
-        processed.append(node)
-
-    # 同一父节点和同日出现多个 tick 时，只保留最高 tick 的最终状态；若低 tick 节点仍有后继
-    # 则保留它，避免破坏已记录成链的旧数据。
-    parent_keys = {parent for parent in parents.values() if parent is not None}
-    groups_by_parent_day: Dict[
-        Tuple[Tuple[str, str, str, int, int, str] | None, int],
-        List[_RecordNode],
-    ] = defaultdict(list)
-    for node in nodes:
-        groups_by_parent_day[(parents[node.key], node.day)].append(node)
-    kept_keys = set(parent_keys)
-    for same_parent_nodes in groups_by_parent_day.values():
-        highest_tick = max(node.tick for node in same_parent_nodes)
-        for node in same_parent_nodes:
-            if node.tick == highest_tick:
-                kept_keys.add(node.key)
-
-    kept_nodes = [node for node in nodes if node.key in kept_keys]
-    kept_parents = {
-        node.key: parents[node.key]
-        for node in kept_nodes
-    }
-    kept_child_count: Dict[Tuple[str, str, str, int, int, str], int] = defaultdict(int)
-    for parent_key in kept_parents.values():
-        if parent_key is not None:
-            kept_child_count[parent_key] += 1
-    leaves = [node for node in kept_nodes if kept_child_count[node.key] == 0]
-
-    paths: List[List[_RecordNode]] = []
-    for leaf in leaves:
-        reversed_path: List[_RecordNode] = []
-        current_key = leaf.key
-        while True:
-            current = by_key[current_key]
-            reversed_path.append(current)
-            parent_key = kept_parents[current_key]
-            if parent_key is None:
-                break
-            current_key = parent_key
-        paths.append(list(reversed(reversed_path)))
-    return paths
-
-
-def _branch_rank(path: Sequence[_RecordNode]) -> Tuple[str, int, int, int, str]:
-    leaf = path[-1]
-    # 最近实际保存的路径优先；旧数据没有 recordedAt 时自然退化到终点日和 tick。
-    return (
-        leaf.recorded_at,
-        leaf.day,
-        leaf.tick,
-        len(path),
-        leaf.snapshot_hash,
-    )
 
 
 def _collect_series(
@@ -491,10 +368,16 @@ def _collect_series(
             if namespace_scope is not None
             else generation
         )
-        paths = _paths_to_leaves(scope, generation, instrument, nodes)
+        try:
+            paths = paths_to_leaves(
+                nodes,
+                f"scope={scope} generation={generation} instrument={instrument}",
+            )
+        except ValueError as failure:
+            raise DatasetError(str(failure)) from failure
         if not paths:
             continue
-        paths.sort(key=_branch_rank)
+        paths.sort(key=branch_rank)
         leaf_paths_discovered += len(paths)
         if branch_policy == "latest":
             selected_paths = [paths[-1]]
@@ -510,7 +393,7 @@ def _collect_series(
                     "\n".join(node.snapshot_hash for node in path).encode("ascii")
                 ).hexdigest()[:12]
                 exported_generation = f"{base_generation}::branch-{path_digest}"
-            records = [node.record for node in path]
+            records = [node.payload for node in path]
             series_key = (exported_generation, instrument)
             if series_key in result:
                 raise DatasetError(

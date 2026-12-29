@@ -538,7 +538,7 @@ def evaluate_csv(
     *,
     horizon_days: int,
     domain_id: str,
-    ridge_lambda: float = 100.0,
+    ridge_lambda: float = 1000.0,
     initial_train_days: int = 60,
     validation_days: int = 15,
     test_days: int = 15,
@@ -776,7 +776,7 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default="director_forecast",
         choices=[domain.domain_id for domain in training_contract.PARAMETER_DOMAINS],
     )
-    parser.add_argument("--ridge-lambda", type=float, default=100.0)
+    parser.add_argument("--ridge-lambda", type=float, default=1000.0)
     parser.add_argument("--initial-train-days", type=int, default=60)
     parser.add_argument("--validation-days", type=int, default=15)
     parser.add_argument("--test-days", type=int, default=15)

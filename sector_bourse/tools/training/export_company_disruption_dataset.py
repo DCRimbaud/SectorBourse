@@ -3,9 +3,10 @@
 
 职责：从便携训练归档、作用域目录或旧存档数据集中发现 `company-disruption-observation-v1`，
 整理为确定 CSV 和 manifest，并校验缺失证据不会被伪造成零值。
-边界：只读离线 JSON，不启动游戏、不修改源数据、不训练模型。该数据集当前没有市场观察的
-前日摘要链接，因此同一身份出现不同保存时间时确定性选择较新的保存观察，原始分支全部保留。
-失败语义：输入损坏、同一保存批次出现冲突值或必需列缺失时立即失败关闭。
+边界：只读离线 JSON，不启动游戏、不修改源数据、不训练模型。新记录携带对应市场的
+`marketSnapshotHash` 与 `marketPreviousDaySummaryHash`，导出器复用市场分支图；旧记录缺少
+链接时按唯一前日状态兼容续接，无法判定的重叠分支失败关闭。
+失败语义：输入损坏、同一保存批次出现冲突值、摘要相同但内容不同或必需列缺失时立即失败。
 """
 
 from __future__ import annotations
@@ -15,15 +16,17 @@ import csv
 import hashlib
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import training_contract
+from training_branches import BranchNode, branch_rank, paths_to_leaves
 from training_inputs import TrainingInputError, normalize_dataset_inputs
 
 DATASET_ID = "company-disruption-observation-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-company-disruption-export-v3"
+SCRIPT_VERSION = "sector-bourse-company-disruption-export-v4"
 DOMAIN_ID = "company_disruption_valuation"
 REQUIRED_COLUMNS = tuple(training_contract.domain_by_id(DOMAIN_ID).required_columns)
 IDENTITY_COLUMNS = ("generationId", "companyId", "instrumentId", "dayId", "tick")
@@ -31,6 +34,8 @@ OPTIONAL_COLUMNS = (
     "companyStateHash",
     "shutdownBaselineStateHash",
     "lastValidObservationDay",
+    "marketSnapshotHash",
+    "marketPreviousDaySummaryHash",
 )
 CSV_COLUMNS = IDENTITY_COLUMNS + REQUIRED_COLUMNS + OPTIONAL_COLUMNS
 NULLABLE_COLUMNS = (
@@ -40,10 +45,21 @@ NULLABLE_COLUMNS = (
     "restartCostRaw",
     "cleanMarkRaw",
 )
+BRANCH_POLICIES = ("latest", "all")
 
 
 class DatasetError(ValueError):
     """源数据集缺失、损坏或与训练合同不一致。"""
+
+
+@dataclass(frozen=True)
+class _Observation:
+    """保留导出列与分支定位元数据的单条公司停产观察。"""
+
+    row: Dict[str, Any]
+    recorded_at: str
+    branch_snapshot_hash: str | None
+    branch_previous_hash: str
 
 
 def _require_mapping(value: Any, label: str) -> Mapping[str, Any]:
@@ -106,6 +122,9 @@ def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
         _require_text(document.get("generationId"), f"{path.name}: generationId")
         _require_int(document.get("dayId"), f"{path.name}: dayId")
         _require_int(document.get("tick"), f"{path.name}: tick")
+        recorded_at = document.get("recordedAt")
+        if recorded_at is not None and not isinstance(recorded_at, str):
+            raise DatasetError(f"{path.name}: recordedAt must be text")
         if not isinstance(document.get("records"), list):
             raise DatasetError(f"{path.name}: records must be a list")
         documents.append((path, document))
@@ -161,12 +180,35 @@ def _parse_record(
     if last_valid is not None and last_valid < -1:
         raise DatasetError(f"{label}: lastValidObservationDay must be at least -1")
     row["lastValidObservationDay"] = last_valid
+    snapshot_raw = record.get("marketSnapshotHash")
+    snapshot_hash = (
+        None
+        if snapshot_raw is None
+        else _require_text(snapshot_raw, f"{label}: marketSnapshotHash")
+    )
+    previous_raw = record.get("marketPreviousDaySummaryHash")
+    previous_hash = (
+        None
+        if previous_raw in (None, "")
+        else _require_text(previous_raw, f"{label}: marketPreviousDaySummaryHash")
+    )
+    if previous_hash is not None and snapshot_hash is None:
+        raise DatasetError(
+            f"{label}: marketPreviousDaySummaryHash requires marketSnapshotHash"
+        )
+    row["marketSnapshotHash"] = snapshot_hash
+    row["marketPreviousDaySummaryHash"] = previous_hash
     return row
 
 
 def _load_rows_with_metadata(
     input_dir: Path | Sequence[Path],
+    branch_policy: str = "latest",
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]], Dict[str, int]]:
+    if branch_policy not in BRANCH_POLICIES:
+        raise DatasetError(
+            f"branchPolicy must be one of: {', '.join(BRANCH_POLICIES)}"
+        )
     try:
         normalized_inputs = normalize_dataset_inputs(input_dir, DATASET_ID)
     except TrainingInputError as failure:
@@ -175,10 +217,10 @@ def _load_rows_with_metadata(
         len(normalized_inputs) > 1
         or len({entry.scope for entry in normalized_inputs}) > 1
     )
-    rows_by_key: Dict[Tuple[str, str, int, int], Dict[str, Any]] = {}
-    recorded_at_by_key: Dict[Tuple[str, str, int, int], str] = {}
     sources: List[Dict[str, str]] = []
-    branch_candidates_resolved = 0
+    observations_by_exact: Dict[Tuple[Any, ...], _Observation] = {}
+    batch_payload: Dict[Tuple[Any, ...], bytes] = {}
+    snapshot_payload: Dict[Tuple[Any, ...], bytes] = {}
     duplicate_rows = 0
     for normalized in normalized_inputs:
         documents = _load_documents(normalized.path)
@@ -201,38 +243,156 @@ def _load_rows_with_metadata(
             for index, raw in enumerate(document["records"]):
                 row = _parse_record(path, document, raw, index)
                 row["generationId"] = exported_generation
-                key = (
+                identity = (
                     row["generationId"],
                     row["companyId"],
+                    row["instrumentId"],
                     row["dayId"],
                     row["tick"],
                 )
-                existing = rows_by_key.get(key)
+                canonical = (
+                    json.dumps(
+                        row,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                ).encode("utf-8")
+                batch_key = identity + (recorded_at,)
+                previous_batch = batch_payload.get(batch_key)
+                if previous_batch is not None and previous_batch != canonical:
+                    raise DatasetError(
+                        f"{path.name}: conflicting duplicate record {identity}"
+                    )
+                batch_payload[batch_key] = canonical
+
+                snapshot_hash = row["marketSnapshotHash"]
+                if snapshot_hash is not None:
+                    snapshot_key = identity + (snapshot_hash,)
+                    previous_snapshot = snapshot_payload.get(snapshot_key)
+                    if (
+                        previous_snapshot is not None
+                        and previous_snapshot != canonical
+                    ):
+                        raise DatasetError(
+                            f"{path.name}: conflicting company observations share "
+                            f"market snapshot {snapshot_hash} for {identity}"
+                        )
+                    snapshot_payload[snapshot_key] = canonical
+
+                exact_key = identity + (
+                    snapshot_hash or "",
+                    row["marketPreviousDaySummaryHash"] or "",
+                    canonical,
+                )
+                observation = _Observation(
+                    row=row,
+                    recorded_at=recorded_at,
+                    branch_snapshot_hash=snapshot_hash,
+                    branch_previous_hash=row["marketPreviousDaySummaryHash"] or "",
+                )
+                existing = observations_by_exact.get(exact_key)
                 if existing is None:
-                    rows_by_key[key] = row
-                    recorded_at_by_key[key] = recorded_at
+                    observations_by_exact[exact_key] = observation
                     continue
-                if existing == row:
-                    duplicate_rows += 1
-                    continue
-                previous_recorded_at = recorded_at_by_key[key]
-                if recorded_at == previous_recorded_at:
-                    raise DatasetError(f"{path.name}: conflicting duplicate record {key}")
-                if recorded_at > previous_recorded_at:
-                    rows_by_key[key] = row
-                    recorded_at_by_key[key] = recorded_at
-                branch_candidates_resolved += 1
-    rows = sorted(
-        rows_by_key.values(),
+                duplicate_rows += 1
+                if recorded_at and (
+                    not existing.recorded_at or recorded_at < existing.recorded_at
+                ):
+                    observations_by_exact[exact_key] = _Observation(
+                        row=existing.row,
+                        recorded_at=recorded_at,
+                        branch_snapshot_hash=existing.branch_snapshot_hash,
+                        branch_previous_hash=existing.branch_previous_hash,
+                    )
+
+    grouped: Dict[
+        Tuple[str, str, str],
+        List[_Observation],
+    ] = {}
+    for observation in observations_by_exact.values():
+        row = observation.row
+        key = (row["generationId"], row["companyId"], row["instrumentId"])
+        grouped.setdefault(key, []).append(observation)
+
+    rows: List[Dict[str, Any]] = []
+    series_with_multiple_leaves = 0
+    leaf_paths_discovered = 0
+    leaf_paths_selected = 0
+    legacy_synthetic_nodes = 0
+    for (generation_id, company_id, instrument_id), observations in sorted(
+        grouped.items()
+    ):
+        nodes: List[BranchNode[_Observation]] = []
+        for observation in observations:
+            row = observation.row
+            snapshot_hash = observation.branch_snapshot_hash
+            if snapshot_hash is None:
+                legacy_synthetic_nodes += 1
+                legacy_payload = json.dumps(
+                    row,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                snapshot_hash = "legacy-" + hashlib.sha256(
+                    legacy_payload
+                ).hexdigest()[:32]
+            nodes.append(
+                BranchNode(
+                    day=int(row["dayId"]),
+                    tick=int(row["tick"]),
+                    snapshot_hash=snapshot_hash,
+                    previous_hash=observation.branch_previous_hash,
+                    recorded_at=observation.recorded_at,
+                    payload=observation,
+                )
+            )
+        try:
+            paths = paths_to_leaves(
+                nodes,
+                "company_disruption "
+                f"generation={generation_id} company={company_id} instrument={instrument_id}",
+            )
+        except ValueError as failure:
+            raise DatasetError(str(failure)) from failure
+        paths.sort(key=branch_rank)
+        leaf_paths_discovered += len(paths)
+        if branch_policy == "latest":
+            selected_paths = [paths[-1]]
+        else:
+            selected_paths = paths
+        leaf_paths_selected += len(selected_paths)
+        if len(paths) > 1:
+            series_with_multiple_leaves += 1
+        for path in selected_paths:
+            exported_generation = generation_id
+            if branch_policy == "all" and len(paths) > 1:
+                branch_digest = hashlib.sha256(
+                    "\n".join(node.snapshot_hash for node in path).encode("utf-8")
+                ).hexdigest()[:12]
+                exported_generation = f"{generation_id}::branch-{branch_digest}"
+            for node in path:
+                row = dict(node.payload.row)
+                row["generationId"] = exported_generation
+                rows.append(row)
+
+    rows.sort(
         key=lambda item: (
             item["generationId"],
             item["dayId"],
             item["tick"],
             item["companyId"],
-        ),
+            item["instrumentId"],
+        )
     )
     stats = {
-        "branchCandidatesResolvedByLatestRecordedAt": branch_candidates_resolved,
+        "policy": branch_policy,
+        "seriesWithMultipleLeafPaths": series_with_multiple_leaves,
+        "leafPathsDiscovered": leaf_paths_discovered,
+        "leafPathsSelected": leaf_paths_selected,
+        "legacySyntheticNodes": legacy_synthetic_nodes,
         "duplicateRowsRemoved": duplicate_rows,
     }
     return rows, sources, stats
@@ -240,8 +400,9 @@ def _load_rows_with_metadata(
 
 def load_rows(
     input_dir: Path | Sequence[Path],
+    branch_policy: str = "latest",
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
-    rows, sources, _stats = _load_rows_with_metadata(input_dir)
+    rows, sources, _stats = _load_rows_with_metadata(input_dir, branch_policy)
     return rows, sources
 
 
@@ -253,7 +414,7 @@ def _manifest_payload(
     output_path: Path,
     rows: List[Dict[str, Any]],
     sources: List[Dict[str, str]],
-    branch_stats: Mapping[str, int],
+    branch_stats: Mapping[str, Any],
 ) -> Dict[str, Any]:
     complete_rows = sum(1 for row in rows if _is_complete(row))
     contract = training_contract.domain_by_id(DOMAIN_ID)
@@ -275,8 +436,14 @@ def _manifest_payload(
     }
 
 
-def export_dataset(input_dir: Path | Sequence[Path], output_path: Path) -> Dict[str, Any]:
-    rows, sources, branch_stats = _load_rows_with_metadata(input_dir)
+def export_dataset(
+    input_dir: Path | Sequence[Path],
+    output_path: Path,
+    branch_policy: str = "latest",
+) -> Dict[str, Any]:
+    rows, sources, branch_stats = _load_rows_with_metadata(
+        input_dir, branch_policy
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(CSV_COLUMNS), lineterminator="\n")
@@ -312,9 +479,19 @@ def main() -> int:
         ),
     )
     parser.add_argument("--output", required=True, type=Path, help="output CSV path")
+    parser.add_argument(
+        "--branch-policy",
+        choices=BRANCH_POLICIES,
+        default="latest",
+        help="latest keeps the newest observed leaf path; all exports every leaf path",
+    )
     arguments = parser.parse_args()
     try:
-        manifest = export_dataset(arguments.input, arguments.output)
+        manifest = export_dataset(
+            arguments.input,
+            arguments.output,
+            arguments.branch_policy,
+        )
     except (DatasetError, OSError, json.JSONDecodeError) as failure:
         print(f"error: {failure}", file=sys.stderr)
         return 1
