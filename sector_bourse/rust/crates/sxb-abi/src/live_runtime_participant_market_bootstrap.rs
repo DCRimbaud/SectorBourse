@@ -853,15 +853,15 @@ mod tests {
         assert_eq!(response["result"]["event"]["pressureDeltaBps"], -800_000);
         assert_eq!(
             response["result"]["flowMetrics"]["flowPressureBps"],
-            -100_000
+            -500_000
         );
         assert_eq!(
             response["result"]["stateHash"],
-            "9173e27f57f7717313afa8c3edb9c18a8a929bea20d30907488b51156f7ae444"
+            "99bd0f116274a811599f8bb922db9a27e7337a11a847e0a98ee5f5d5d8861b24"
         );
         assert_eq!(
             response["result"]["contextHash"],
-            "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b"
+            "5d21a2657145115ced2817967473aefff81dc8648e20ad9324ba1536f70390ef"
         );
         assert_eq!(
             response["result"]["sourceSignals"][0]["sourceHash"],
@@ -892,7 +892,7 @@ mod tests {
         );
         assert_eq!(
             response["result"]["contextHash"],
-            "e70767e0c571547955f7433e5681ea06c7483a2ecc2f8fb2317fbf56a098d5c5"
+            "0bdccae167d2809b071cefd31c8e9d60e718bd798655a673946f71cb2123e0c9"
         );
     }
 

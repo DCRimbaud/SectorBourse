@@ -1,7 +1,11 @@
-//! 参与者市场开盘前的日初状态转移与稳定身份规划。
+//! 参与者市场开盘前的日初状态转移与稳定身份规划（participant-flow-v3）。
 //!
-//! 职责：衰减上一日状态、合并当前事件增量、推进版本并派生开盘与 tick 的稳定身份。
+//! 职责：按有限记忆衰减上一日情绪、关注度、机构估值缺口与冲突压力；合并当前公开
+//! 事件；在注意力高时允许情绪正反馈，再由机构估值缺口生成多日目标敞口，最后推进
+//! 状态版本并派生开盘/tick 稳定身份。
 //! 边界：只消费显式整数与哈希事实，不读取游戏、市场报价、账户、订单或持久化状态。
+//! 兼容：v3 不增加持久结构字段，旧档 v2 状态仍按原字段读取；升级后只在下一市场日
+//! 以当前字段重新计算 v3 状态，不伪造旧日历史，也不改动已有快照哈希。
 
 use sha2::{Digest, Sha256};
 use sxb_types::{RATE_BPS_MAX_MINOR_UNITS, RATE_PPM_MAX, RATE_PPM_UNIT_DENOMINATOR};
@@ -18,7 +22,26 @@ const VALUATION_PRESSURE_DIVISOR: i64 = 200;
 const EXPOSURE_PRESSURE_DIVISOR: i64 = 400;
 const REBALANCE_ATTENTION_DIVISOR: i64 = 10;
 const FACTION_TARGET_ACTIVATION_DIVISOR: i64 = 2;
-const DECAY_HALVING_STEPS: i64 = 63;
+/// 零售关注度每个缺失市场日保留 3/4，形成数日而非当日的消息记忆。
+const ATTENTION_RETENTION_NUMERATOR: i64 = 3;
+/// 零售关注度保留率分母。
+const ATTENTION_RETENTION_DENOMINATOR: i64 = 4;
+/// 机构估值缺口每个市场日保留 7/8，表达有限套利下的缓慢再定价。
+const VALUATION_RETENTION_NUMERATOR: i64 = 7;
+/// 机构估值缺口保留率分母。
+const VALUATION_RETENTION_DENOMINATOR: i64 = 8;
+/// 势力战略压力每个市场日保留 7/8，避免事件结束后瞬间消失。
+const FACTION_RETENTION_NUMERATOR: i64 = 7;
+/// 势力战略压力保留率分母。
+const FACTION_RETENTION_DENOMINATOR: i64 = 8;
+/// 强情绪对关注度的附加显著度除数；情绪越高，越多人继续关注。
+const SENTIMENT_SALIENCE_DIVISOR: i64 = 8;
+/// 注意力放大已有情绪的定点分母；上限由后续夹紧保证无溢出、无无限反馈。
+const SENTIMENT_HERDING_DIVISOR: i64 = 4_000_000;
+/// 估值缺口到机构目标敞口的缩放除数，保持估值与仓位同向且可解释。
+const TARGET_EXPOSURE_GAP_DIVISOR: i64 = 2;
+/// 状态衰减最多迭代市场日数；超过该值在定点精度下已收敛至稳定边界。
+const MAX_DECAY_STEPS: i64 = 512;
 
 /// 参与者日初规划输入或算术结果不合法。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -163,13 +186,30 @@ pub fn prepare_participant_market_day_plan(
     let (previous_attention, previous_sentiment, previous_valuation_gap, previous_faction_pressure) =
         match &fact.previous_context {
             Some(context) => (
-                decay_by_halvings(context.state.retail_attention_ppm, metric.gap_days),
-                decay_by_halvings(context.state.retail_sentiment_ppm, metric.gap_days),
-                decay_by_halvings(context.state.institution_valuation_gap_ppm, metric.gap_days),
-                decay_by_halvings(
+                decay_by_ratio(
+                    context.state.retail_attention_ppm,
+                    metric.gap_days,
+                    ATTENTION_RETENTION_NUMERATOR,
+                    ATTENTION_RETENTION_DENOMINATOR,
+                )?,
+                decay_by_ratio(
+                    context.state.retail_sentiment_ppm,
+                    metric.gap_days,
+                    ATTENTION_RETENTION_NUMERATOR,
+                    ATTENTION_RETENTION_DENOMINATOR,
+                )?,
+                decay_by_ratio(
+                    context.state.institution_valuation_gap_ppm,
+                    metric.gap_days,
+                    VALUATION_RETENTION_NUMERATOR,
+                    VALUATION_RETENTION_DENOMINATOR,
+                )?,
+                decay_by_ratio(
                     context.state.faction_strategic_pressure_bps,
                     metric.gap_days,
-                ),
+                    FACTION_RETENTION_NUMERATOR,
+                    FACTION_RETENTION_DENOMINATOR,
+                )?,
             ),
             None => (0, 0, 0, 0),
         };
@@ -190,18 +230,32 @@ pub fn prepare_participant_market_day_plan(
         ),
         None => (0, 0, 0, 0),
     };
-    let retail_attention = clamp_unit(checked_add(previous_attention, attention)?);
-    let retail_sentiment = clamp_signed_ppm(checked_add(
+    // 注意力与情绪采用有限记忆：没有新消息时逐步衰减，但不会一天清零。强关注会
+    // 放大既有情绪，形成现实市场常见的羊群反馈；所有反馈项都有界并在下一步夹紧。
+    let sentiment_salience =
+        checked_div(checked_abs(previous_sentiment)?, SENTIMENT_SALIENCE_DIVISOR)?;
+    let retail_attention = clamp_unit(checked_add(
+        checked_add(previous_attention, attention)?,
+        sentiment_salience,
+    )?);
+    let sentiment_herding = mul_div_floor(
         previous_sentiment,
+        previous_attention,
+        SENTIMENT_HERDING_DIVISOR,
+    )?;
+    let retail_sentiment = clamp_signed_ppm(checked_add(
+        checked_add(previous_sentiment, sentiment_herding)?,
         checked_div(pressure, SENTIMENT_PRESSURE_DIVISOR)?,
     )?);
     let valuation_gap = clamp_signed_ppm(checked_add(
         previous_valuation_gap,
         checked_div(pressure, VALUATION_PRESSURE_DIVISOR)?,
     )?);
+    // 机构目标敞口由持续估值缺口派生，而不是只跟随当天新闻；估值缺口每次衰减
+    // 7/8，使机构多日分批再平衡，体现真实资金的反应不足与有限套利。
     let target_exposure = clamp_unit(checked_add(
         NEUTRAL_EXPOSURE_PPM,
-        checked_div(pressure, EXPOSURE_PRESSURE_DIVISOR)?,
+        checked_div(valuation_gap, TARGET_EXPOSURE_GAP_DIVISOR)?,
     )?);
     let rebalance_rate = clamp_unit(checked_add(
         BASE_REBALANCE_RATE_PPM,
@@ -331,16 +385,25 @@ fn valid_event(event: ParticipantMarketEventFactV1) -> bool {
         && (0..=RATE_PPM_UNIT_DENOMINATOR).contains(&event.liquidity_reduction_ppm)
 }
 
-fn decay_by_halvings(value: i64, days: i64) -> i64 {
-    let mut result = value;
-    let halvings = days.clamp(0, DECAY_HALVING_STEPS);
-    for _ in 0..halvings {
+fn decay_by_ratio(
+    value: i64,
+    days: i64,
+    numerator: i64,
+    denominator: i64,
+) -> Result<i64, ParticipantMarketDayPlanErrorV1> {
+    // 使用 i128 中间值逐日按固定分数衰减，全程有界且对负值保持同一方向。
+    let mut result = i128::from(value);
+    for _ in 0..days.clamp(0, MAX_DECAY_STEPS) {
         if result == 0 {
             break;
         }
-        result /= 2;
+        result = result
+            .checked_mul(i128::from(numerator))
+            .ok_or(ParticipantMarketDayPlanErrorV1::Overflow)?
+            .checked_div(i128::from(denominator))
+            .ok_or(ParticipantMarketDayPlanErrorV1::Overflow)?;
     }
-    result
+    i64::try_from(result).map_err(|_| ParticipantMarketDayPlanErrorV1::Overflow)
 }
 
 fn clamp_unit(value: i64) -> i64 {
@@ -405,6 +468,27 @@ fn checked_add(left: i64, right: i64) -> Result<i64, ParticipantMarketDayPlanErr
 fn checked_div(left: i64, right: i64) -> Result<i64, ParticipantMarketDayPlanErrorV1> {
     left.checked_div(right)
         .ok_or(ParticipantMarketDayPlanErrorV1::Overflow)
+}
+
+fn checked_abs(value: i64) -> Result<i64, ParticipantMarketDayPlanErrorV1> {
+    value
+        .checked_abs()
+        .ok_or(ParticipantMarketDayPlanErrorV1::Overflow)
+}
+
+fn mul_div_floor(
+    left: i64,
+    right: i64,
+    denominator: i64,
+) -> Result<i64, ParticipantMarketDayPlanErrorV1> {
+    if denominator <= 0 {
+        return Err(ParticipantMarketDayPlanErrorV1::InvalidInput);
+    }
+    let result = i128::from(left)
+        .checked_mul(i128::from(right))
+        .and_then(|value| value.checked_div(i128::from(denominator)))
+        .ok_or(ParticipantMarketDayPlanErrorV1::Overflow)?;
+    i64::try_from(result).map_err(|_| ParticipantMarketDayPlanErrorV1::Overflow)
 }
 
 #[cfg(test)]
@@ -501,10 +585,32 @@ mod tests {
         let result = prepare_participant_market_day_plan(&input).expect("decayed");
         assert_eq!(11, result.state_version);
         assert_eq!(11, result.instrument_state_version);
-        assert_eq!(48, result.retail_attention_ppm);
-        assert_eq!(0, result.retail_sentiment_ppm);
-        assert_eq!(0, result.institution_valuation_gap_ppm);
-        assert_eq!(9, result.faction_strategic_pressure_bps);
+        assert_eq!(2_814, result.retail_attention_ppm);
+        assert_eq!(4, result.retail_sentiment_ppm);
+        assert_eq!(11, result.institution_valuation_gap_ppm);
+        assert_eq!(2_629, result.faction_strategic_pressure_bps);
+    }
+
+    #[test]
+    fn high_attention_sustains_sentiment_before_gradual_decay() {
+        let previous = previous_context(
+            10,
+            1,
+            ParticipantPreviousFlowStateFactV1 {
+                state_version: 1,
+                retail_attention_ppm: 700_000,
+                retail_sentiment_ppm: 600_000,
+                institution_valuation_gap_ppm: 0,
+                faction_strategic_pressure_bps: 0,
+            },
+        );
+        let mut input = fact(Some(previous), None);
+        input.day_id = 11;
+        let result = prepare_participant_market_day_plan(&input).expect("herding day");
+        assert_eq!(581_250, result.retail_attention_ppm);
+        assert_eq!(509_062, result.retail_sentiment_ppm);
+        assert!(result.retail_sentiment_ppm.abs() < 600_000);
+        assert!(result.retail_sentiment_ppm > 450_000);
     }
 
     #[test]

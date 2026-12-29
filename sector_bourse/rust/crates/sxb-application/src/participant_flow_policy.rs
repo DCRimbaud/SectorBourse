@@ -1,6 +1,8 @@
 //! 参与者资金流默认策略与规范哈希。
 //!
-//! 职责：集中持有版本、模型身份、权重、上限和外部流影响，并按固定标签顺序派生 SHA-256。
+//! 职责：集中持有 v3 版本、模型身份、权重、压力上限和外部流影响，并按固定标签
+//! 顺序派生 SHA-256。压力上限从旧版 10 bps 提升到 50 bps，用于让情绪反馈能形成
+//! 可观察但仍受日开 5% 总护栏约束的多日超调；旧档保留其自身 v2 策略哈希，不重写。
 //! 边界：只返回显式不可变策略事实，不读取游戏、市场、账户、订单或持久化状态。
 
 use sxb_canonical::{CanonicalError, CanonicalWriter};
@@ -75,15 +77,17 @@ pub fn default_participant_flow_policy(
     let mut policy = ParticipantFlowPolicyProjectionV1 {
         schema_version: 1,
         canonical_encoding_version: 1,
-        participant_policy_version: 2,
-        model_version: "participant-flow-v2".to_owned(),
+        participant_policy_version: 3,
+        model_version: "participant-flow-v3".to_owned(),
         retail_sentiment_weight_ppm: 500_000,
         institution_rebalance_weight_ppm: 800_000,
         faction_activation_weight_ppm: 700_000,
         retail_pressure_weight_bps: 5_000,
         institution_pressure_weight_bps: 4_000,
         faction_pressure_weight_bps: 3_000,
-        pressure_cap_bps: 100_000,
+        // 50 bps 是单日公开参与者资金压力的玩法边界：足够表达情绪挤兑与超调，
+        // 又远低于日开价格 5% 的最终护栏；旧档中的 10 bps 策略继续按其旧哈希解读。
+        pressure_cap_bps: 500_000,
         base_liquidity_stress_ppm: 50_000,
         retail_stress_weight_ppm: 200_000,
         institution_stress_weight_ppm: 250_000,
@@ -176,13 +180,13 @@ mod tests {
         let policy = default_participant_flow_policy().expect("default policy");
         assert_eq!(1, policy.schema_version);
         assert_eq!(1, policy.canonical_encoding_version);
-        assert_eq!(2, policy.participant_policy_version);
-        assert_eq!("participant-flow-v2", policy.model_version);
+        assert_eq!(3, policy.participant_policy_version);
+        assert_eq!("participant-flow-v3", policy.model_version);
         assert_eq!(500_000, policy.retail_sentiment_weight_ppm);
-        assert_eq!(100_000, policy.pressure_cap_bps);
+        assert_eq!(500_000, policy.pressure_cap_bps);
         assert_eq!(10_000, policy.faction_budget_cap_units);
         assert_eq!(
-            "004d8e075ac1304c2aae5c32144acf2dbc32917a178dede5e6a1db45c178cd8d",
+            "99cb6e1d1af26a5cebfdaf7c85380d8f3189a24b2f62fcfb8f1c1be018205903",
             policy.policy_hash
         );
     }

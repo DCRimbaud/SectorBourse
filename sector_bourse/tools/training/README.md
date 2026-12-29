@@ -191,7 +191,7 @@ market snapshot lineage. 新记录可完整重建回档分支；旧记录没有�
 
 MATLAB 文件按三层命名和存放，打开 `tools/training` 根目录时只需关注 `TOP_*.m`：
 
-- `TOP_*.m`：用户/研究者直接调用的顶层入口，共 7 个；
+- `TOP_*.m`：用户/研究者直接调用的顶层入口，共 8 个；
 - `internal/sxb_train_internal_*.m`：共享数值、校验和绘图实现，不直接调用；
 - `tests/test_*.m`：离线回归测试。
 
@@ -306,7 +306,7 @@ overlays = TOP_plot_prediction_overlays( ...
 运行 MATLAB 定向回归：
 
 ```powershell
-matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_training_core_helpers; test_analyze_long_horizon; test_calibrate_underlying_model; test_compare_director_levels; test_plot_prediction_overlays; test_simulate_director_profit;"
+matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_training_core_helpers; test_analyze_long_horizon; test_calibrate_underlying_model; test_compare_director_levels; test_plot_prediction_overlays; test_plot_participant_behavior; test_simulate_director_profit;"
 ```
 
 ### 滚动窗口实测结论
@@ -333,6 +333,44 @@ PCR、 Logistic 方向分类、方向分类×幅度回归、波动率归一化�
 融合带来不足 0.1 个百分点的方向波动外，没有任何方法改善 RMSE；PCR 与 Logistic 明显
 退化。因此当前保留简单、可复现的强正则岭回归，不把这些试验性复杂度塞进生产路径；下一步
 需要更多独立岁月/市场状态或真正新的外部特征，而不是继续在同一批数据上堆算法。
+
+### 参与者行为模型 v3 与数据采集
+
+市场内核的参与者日初状态已升级为 `participant-flow-v3`。它不新增存档结构字段，所以旧存档仍可
+直接读取；旧日已经提交的快照哈希与 v2 策略保持原值，下一次市场日才按新递推生成 v3 状态。
+当前递推遵循以下现实行为约束：
+
+- 散户关注度每个缺失日保留 `3/4`，强情绪额外增加关注度；情绪至少保留数日而不是一天清零。
+- 散户情绪在注意力高时获得非线性羊群反馈，压力消息改变情绪；无新消息时逐步衰减并被边界夹紧。
+- 机构估值缺口按 `7/8` 慢衰减，目标敞口由持续估值缺口派生，形成多日分批再平衡而不是一天到位。
+- 势力战略压力按 `7/8` 保留，资金流仍受策略权重和 `50 bps` 单日压力上限约束，最终日开价格
+  仍经过生产 `5%` 总护栏。
+- 所有字段为有界定点整数；旧状态 v2 与旧策略哈希继续可读，不能在未说明的情况下混算哈希。
+
+`market-dataset-v1` 的参与者观察现在额外导出可验证的日初资金流观测：
+`retailFlowPpm`、`institutionFlowPpm`、`factionFlowPpm`、`flowPressureBps`。这些字段只在
+新采集记录中出现；旧记录缺失保持空值，不伪造为 0。散户流与机构流直接由提交后的状态、
+策略和噪声身份重建，始终可精确复现；势力流还要除以流动性缩放前的原始活动量，而开盘快照
+只保存缩放后的日预算，取整后无法无损反推。因此当 `factionActivityDeltaPpm != 0` 时，
+`factionFlowPpm` 与依赖它的 `flowPressureBps` 写为 `null`，导出器保留为空字段，不把重建值
+冒充当日真实开盘冲击。它们已加入 `TOP_training_feature_columns().participant`，用于让预测
+模型观察可验证的公开情绪反馈和资金足迹，而不会读取任何隐藏内部状态。导出器按整个数据集
+检查这四列：只有全部有效参与者行都具备该字段时才写入 CSV；旧档或存在显式空值时整列从
+CSV 省略，源 JSON 仍保留，避免 MATLAB 的“任一特征缺失即整行无效”规则把旧样本丢掉。
+
+生成确定性 Rust 行为轨迹并画中文叠线图：
+
+```powershell
+cd rust
+cargo run --locked -p sxb-sim --example participant_behavior -- ..\build\training\participant-behavior.csv
+cd ..
+matlab -batch "addpath('tools/training'); TOP_plot_participant_behavior('build/training/participant-behavior.csv','build/training/participant-behavior-plot');"
+```
+
+`participant-behavior-v3.png` 用收盘价收益、相对无消息基线的价格偏离、资金压力、散户情绪/
+关注度和机构目标敞口叠线比较无消息、单日利好、连续亢奋、连续恐慌与正负交替五种情景。
+价格映射调用生产 `apply_market_reference_move` 和 `apply_participant_flow_pressure`；
+MATLAB 仅做格式化与绘图。
 
 ### 交易总监策略、容量与杠杆模拟
 
@@ -403,14 +441,21 @@ profit = TOP_simulate_director_profit( ...
 
 `净值盈亏 = 干净价毛利 - 价差成本 - 冲击成本 - 融资费`。
 
-融资费按 cohort 每日负现金余额收取 1 bp 单利，实际未借入时不会收费。模拟器不把自身冲击
-推高的账面价格重复算成利润，也没有声称完整复现逐日保证金追缴、强平、真实订单簿排队和
-盘中成交。上述结果属于离线容量证据，不能替代实机影子运行。
+融资费按 cohort 每日负现金余额收取 1 bp 单利，实际未借入时不会收费。风险审计另外按真实
+日线成交路径逐日盯市重建现金、持仓市值、总敞口与生产强平阈值，输出
+`intraperiodMaxDrawdownPpm`、`marginBreachCount` 和 `minMarginRatioPpm`；当前仍是**只多做多
+加杠杆**模拟，未把做空借券费、空头分红、逐日强平实际成交与订单簿排队接入，不能把
+`marginBreachCount=0` 当成完整风控证明。模拟器不把自身冲击推高的账面价格重复算成利润；
+上述结果属于离线容量与风险观察，不能替代实机影子运行。
+
+`Leverages` 只接受生产支持的 `1.0–5.0` 倍半档（`1.0、1.5、…、5.0`）。生产强平线以
+**初始保证金**为基数直接取 `46%`，维持线取 `60%`；例如 5 倍杠杆为初始 `20%`、维持
+`12%`、硬强平 `9.2%`，不是 `20% × 60% × 46%`。
 
 运行交易总监模拟回归：
 
 ```powershell
-matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_simulate_director_profit;"
+matlab -batch "addpath('tools/training'); addpath('tools/training/internal'); addpath('tools/training/tests'); test_plot_participant_behavior; test_simulate_director_profit;"
 ```
 
 ### 模型升级边界

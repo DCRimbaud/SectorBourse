@@ -1,7 +1,8 @@
 //! 开发者模式市场数据集录制的 ABI158 handle 投影。
 //!
 //! 职责：从当前 committed market handle 生成 `market-dataset-v1` JSON、维护 manifest、
-//! 按内容哈希原子写入不可变观察文件，并写入 Java 提供的战役训练归档目录。
+//! 按内容哈希原子写入不可变观察文件，并写入 Java 提供的战役训练归档目录；v3 参与者
+//! 上下文还会同步导出零售/机构/势力实现流与净资金压力，供训练和图表直接消费。
 //! 边界：不修改 handle、账户、订单、账本或存档状态；不读取游戏 API；所有 JSON 字段映射与写入
 //! 规则都在 Rust 单源完成。
 
@@ -15,7 +16,11 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use sxb_application::LiveMarketStateV1;
+use sxb_application::{
+    project_participant_flow, LiveMarketStateV1, ParticipantFlowEventFactV1,
+    ParticipantFlowOpenFactV1, ParticipantFlowPolicyFactV1, ParticipantFlowProjectionFactV1,
+    ParticipantFlowStateFactV1,
+};
 use sxb_corporate::{CompanyLifecycleStateV1, IndustryDisruptionLedgerSnapshotV1};
 use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_market::ParticipantMarketContextV1;
@@ -230,6 +235,16 @@ struct MarketDatasetParticipant {
     institution_participation_ppm: i64,
     faction_participation_ppm: i64,
     external_flow_pressure_bps: i64,
+    /// 日初 tick 0 按当前状态和公开事件重算的零售实现流（ppm）。
+    retail_flow_ppm: i64,
+    /// 日初 tick 0 的机构实现流（ppm）。
+    institution_flow_ppm: i64,
+    /// 日初 tick 0 的势力实现流（ppm）；无势力激活时为精确 0，无法精确重建时为
+    /// `null`，不得用提交后缩量快照伪造生产开盘压力。
+    faction_flow_ppm: Option<i64>,
+    /// 三类实现流加权并受策略上限约束后的净资金压力（bps 原始单位）；依赖势力
+    /// 实现流分母时与 `faction_flow_ppm` 一起置空。
+    flow_pressure_bps: Option<i64>,
     attention_ppm: i64,
     liquidity_stress_ppm: i64,
     borrow_supply_hint_units: i64,
@@ -1284,7 +1299,11 @@ fn build_market_record(
         previous_clean_mark_raw,
         recent_clean_marks,
         company_fundamentals,
-        participant: participant.map(build_participant_record).transpose()?,
+        participant: participant
+            .map(|context| {
+                build_participant_record(context, snapshot.base_volume_at_open().units())
+            })
+            .transpose()?,
     })
 }
 
@@ -1446,10 +1465,79 @@ fn build_company_fundamentals<'a>(
 
 fn build_participant_record(
     context: &ParticipantMarketContextV1,
+    synthetic_activity_units: i64,
 ) -> Result<MarketDatasetParticipant, LiveFailure> {
     let open = context.open_input();
     let state = context.flow_state();
     let policy = context.flow_policy();
+    let event = (open.attention_ppm != 0
+        || open.external_flow_pressure_bps != 0
+        || open.faction_activity_delta_ppm != 0)
+        .then_some(ParticipantFlowEventFactV1 {
+            attention_delta_ppm: open.attention_ppm,
+            pressure_delta_bps: open.external_flow_pressure_bps,
+            faction_activation_ppm: open.faction_activity_delta_ppm,
+        });
+    let flow_metrics = project_participant_flow(&ParticipantFlowProjectionFactV1 {
+        open: ParticipantFlowOpenFactV1 {
+            input_hash: open.input_hash.clone(),
+            instrument_id: open.instrument_id.clone(),
+            day_id: i64::try_from(open.day_id).map_err(|_| {
+                LiveFailure::diagnostic(
+                    "SXB-DATASET-PARTICIPANT-FLOW",
+                    "participant day id exceeds i64",
+                )
+            })?,
+            retail_participation_ppm: open.retail_participation_ppm,
+            institution_participation_ppm: open.institution_participation_ppm,
+            faction_participation_ppm: open.faction_participation_ppm,
+        },
+        state: ParticipantFlowStateFactV1 {
+            retail_attention_ppm: state.retail_attention_ppm,
+            retail_sentiment_ppm: state.retail_sentiment_ppm,
+            institution_valuation_gap_ppm: state.institution_valuation_gap_ppm,
+            institution_target_exposure_ppm: state.institution_target_exposure_ppm,
+            institution_rebalance_rate_ppm: state.institution_rebalance_rate_ppm,
+            faction_budget_units: state.faction_budget_units,
+            faction_strategic_target_ppm: state.faction_strategic_target_ppm,
+            faction_strategic_pressure_bps: state.faction_strategic_pressure_bps,
+        },
+        policy: ParticipantFlowPolicyFactV1 {
+            policy_hash: policy.policy_hash.clone(),
+            retail_sentiment_weight_ppm: policy.retail_sentiment_weight_ppm,
+            institution_rebalance_weight_ppm: policy.institution_rebalance_weight_ppm,
+            faction_activation_weight_ppm: policy.faction_activation_weight_ppm,
+            retail_pressure_weight_bps: policy.retail_pressure_weight_bps,
+            institution_pressure_weight_bps: policy.institution_pressure_weight_bps,
+            faction_pressure_weight_bps: policy.faction_pressure_weight_bps,
+            pressure_cap_bps: policy.pressure_cap_bps,
+            base_liquidity_stress_ppm: policy.base_liquidity_stress_ppm,
+            retail_stress_weight_ppm: policy.retail_stress_weight_ppm,
+            institution_stress_weight_ppm: policy.institution_stress_weight_ppm,
+            faction_stress_weight_ppm: policy.faction_stress_weight_ppm,
+            stress_cap_ppm: policy.stress_cap_ppm,
+            institution_rebalance_rate_cap_ppm: policy.institution_rebalance_rate_cap_ppm,
+            faction_budget_cap_units: policy.faction_budget_cap_units,
+        },
+        event,
+        tick: 0,
+        synthetic_activity_units,
+    })
+    .map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-PARTICIPANT-FLOW",
+            format!(
+                "participant flow projection failed: {}",
+                error.diagnostic_code()
+            ),
+        )
+    })?;
+    // `project_participant_flow` 只有势力流使用 synthetic_activity 作为预算分母。
+    // 生产 bootstrap 用流动性缩放前的原始活动量，而存档快照只保留参与者压力后的
+    // 日预算，经过取整后不能无损反推。势力未激活时势力流恒为 0，与分母无关；
+    // 一旦激活就只导出可精确复现的散户/机构流，并把依赖隐藏原始分母的势力流与
+    // 总压力写为 null，避免训练集把重建值误标成当日真实开盘冲击。
+    let faction_flow_reconstructible = open.faction_activity_delta_ppm == 0;
     let source_signals = context
         .source_signals()
         .iter()
@@ -1484,6 +1572,10 @@ fn build_participant_record(
         institution_participation_ppm: open.institution_participation_ppm,
         faction_participation_ppm: open.faction_participation_ppm,
         external_flow_pressure_bps: open.external_flow_pressure_bps,
+        retail_flow_ppm: flow_metrics.retail_flow_ppm,
+        institution_flow_ppm: flow_metrics.institution_flow_ppm,
+        faction_flow_ppm: faction_flow_reconstructible.then_some(flow_metrics.faction_flow_ppm),
+        flow_pressure_bps: faction_flow_reconstructible.then_some(flow_metrics.flow_pressure_bps),
         attention_ppm: open.attention_ppm,
         liquidity_stress_ppm: open.liquidity_stress_ppm,
         borrow_supply_hint_units: open.borrow_supply_hint_units,
@@ -1850,7 +1942,7 @@ mod tests {
         "inventoryPressureCapBps",
         "previousCleanMarkRaw",
     ];
-    const PARTICIPANT_NUMERIC_FIELDS: [&str; 21] = [
+    const PARTICIPANT_NUMERIC_FIELDS: [&str; 25] = [
         "seed",
         "retailAttentionPpm",
         "retailSentimentPpm",
@@ -1869,11 +1961,15 @@ mod tests {
         "institutionParticipationPpm",
         "factionParticipationPpm",
         "externalFlowPressureBps",
+        "retailFlowPpm",
+        "institutionFlowPpm",
+        "factionFlowPpm",
+        "flowPressureBps",
         "attentionPpm",
         "liquidityStressPpm",
         "borrowSupplyHintUnits",
     ];
-    const PARTICIPANT_FIELDS: [&str; 33] = [
+    const PARTICIPANT_FIELDS: [&str; 37] = [
         "contextHash",
         "openInputId",
         "seed",
@@ -1902,6 +1998,10 @@ mod tests {
         "institutionParticipationPpm",
         "factionParticipationPpm",
         "externalFlowPressureBps",
+        "retailFlowPpm",
+        "institutionFlowPpm",
+        "factionFlowPpm",
+        "flowPressureBps",
         "attentionPpm",
         "liquidityStressPpm",
         "borrowSupplyHintUnits",
@@ -1996,6 +2096,12 @@ mod tests {
     }
 
     fn participant_fixture() -> Result<ParticipantMarketContextV1, Box<dyn std::error::Error>> {
+        participant_fixture_with_faction_activity(3_000)
+    }
+
+    fn participant_fixture_with_faction_activity(
+        faction_activity_delta_ppm: i64,
+    ) -> Result<ParticipantMarketContextV1, Box<dyn std::error::Error>> {
         let policy_source = sxb_application::default_participant_flow_policy()
             .map_err(|error| error.diagnostic_code().to_owned())?;
         let mut policy = ParticipantFlowPolicyV1 {
@@ -2060,7 +2166,7 @@ mod tests {
             1,
             RatePpm::from_ppm(1_000)?,
             RatePpm::from_ppm(2_000)?,
-            RatePpm::from_ppm(3_000)?,
+            RatePpm::from_ppm(faction_activity_delta_ppm)?,
             RatePpm::from_unit_interval(100_000)?,
             RatePpm::from_unit_interval(200_000)?,
             RatePpm::from_unit_interval(300_000)?,
@@ -2377,7 +2483,7 @@ mod tests {
     fn participant_and_source_signal_serialize_closed_legacy_camel_case_fields(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let context = participant_fixture()?;
-        let participant = build_participant_record(&context)
+        let participant = build_participant_record(&context, 1_000_000)
             .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
         let value = serde_json::to_value(&participant)?;
         let object = value
@@ -2390,7 +2496,9 @@ mod tests {
             .iter()
             .filter(|field| object.get(**field).and_then(Value::as_i64).is_some())
             .count();
-        assert_eq!(numeric_keys, 21);
+        assert_eq!(numeric_keys, 23);
+        assert!(value["factionFlowPpm"].is_null());
+        assert!(value["flowPressureBps"].is_null());
         assert_eq!(
             value["participantPolicyVersion"],
             context.flow_policy().participant_policy_version
@@ -2419,6 +2527,23 @@ mod tests {
             .and_then(Value::as_i64)
             .unwrap_or(0);
         assert_eq!(liquidity_reduction_ppm, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn participant_flow_fields_remain_numeric_without_faction_activation(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let context = participant_fixture_with_faction_activity(0)?;
+        let participant = build_participant_record(&context, 1_000_000)
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        let value = serde_json::to_value(&participant)?;
+        let numeric_keys = PARTICIPANT_NUMERIC_FIELDS
+            .iter()
+            .filter(|field| value.get(**field).and_then(Value::as_i64).is_some())
+            .count();
+        assert_eq!(numeric_keys, 25);
+        assert_eq!(value["factionFlowPpm"], 0);
+        assert!(value["flowPressureBps"].is_i64());
         Ok(())
     }
 

@@ -20,8 +20,9 @@ function result = TOP_simulate_director_profit( ...
 %   - 每个 generation 的连续测试段按目标周期取不重叠 cohort；
 %   - 单日成交受基础活动量比例、tick 预算、日预算和整手约束；
 %   - 每笔成交应用生产 liquidity-impact-v2 和当时真实 bid/ask 价差；
-%   - 杠杆借款按日对 cohort 的负现金余额收取 1 bp 单利，价格不利但未触发
-%     强平时不会凭空扩大盈亏；本模拟不替代完整保证金强平引擎；
+%   - 杠杆借款按日对 cohort 的负现金余额收取 1 bp 单利；除收盘权益外，还按真实
+%     日线逐日盯市重建持仓现金、市值和强平线，记录持仓期最大回撤和强平触线次数；
+%     当前只覆盖多头策略，不把尚未接线的做空/借券费/空头分红说成已覆盖；
 %   - 自身冲击只作为执行成本扣除，不把“自己推高价格”的浮盈再次算成收益；
 %   - 不另收佣金或手续费，因为当前生产普通订单费用率为 0；现行成本只有
 %     价差、冲击与融资费。
@@ -110,8 +111,8 @@ end
 baseEntryDays = min(baseEntryDays, horizonDays);
 stagedWindow = staged_windows(horizonDays, opts.maxLegDays);
 
-scenarioRows = cell(0, 29);
-curveRows = cell(0, 15);
+scenarioRows = cell(0, 32);
+curveRows = cell(0, 17);
 scenarioIndex = 0;
 for capital = opts.capitalScales(:)'
     for leverage = opts.leverages(:)'
@@ -141,7 +142,9 @@ for capital = opts.capitalScales(:)'
                 metrics.annualizedProxyPpm, metrics.foldCount, ...
                 metrics.ladderReleaseDays, metrics.processedCohortCount, ...
                 executionPlan.entryDays, executionPlan.exitDays, ...
-                executionPlan.accumulationDays, executionPlan.stagedExitDays};
+                executionPlan.accumulationDays, executionPlan.stagedExitDays, ...
+                metrics.intraperiodMaxDrawdownPpm, metrics.marginBreachCount, ...
+                metrics.minMarginRatioPpm};
             for curveIndex = 1:height(scenario.curve)
                 row = scenario.curve(curveIndex, :);
                 curveRows(end + 1, :) = { ... %#ok<AGROW>
@@ -149,7 +152,8 @@ for capital = opts.capitalScales(:)'
                     row.cohortIndex, row.anchorDay, row.targetDay, ...
                     row.equity, row.netPnl, row.grossCleanPnl, ...
                     row.spreadCost, row.impactCost, row.financingCost, ...
-                    row.activePositions, row.deployedCleanCredits};
+                    row.activePositions, row.deployedCleanCredits, ...
+                    row.intraperiodMaxDrawdownPpm, row.marginBreach};
             end
         end
     end
@@ -165,13 +169,14 @@ summaryTable = cell2table(scenarioRows, 'VariableNames', { ...
     'avgNetPerCohortPpm', 'maxDrawdownPpm', 'annualizedProxyPpm', ...
     'foldCount', 'ladderReleaseDays', 'processedCohortCount', ...
     'baselineEntryDays', 'baselineExitDays', ...
-    'stagedAccumulationDays', 'stagedExitDays'});
+    'stagedAccumulationDays', 'stagedExitDays', ...
+    'intraperiodMaxDrawdownPpm', 'marginBreachCount', 'minMarginRatioPpm'});
 curveTable = cell2table(curveRows, 'VariableNames', { ...
     'scenarioId', 'policyName', 'initialCapitalCredits', 'leverage', ...
     'cohortIndex', 'anchorDay', 'targetDay', 'equityAfterCloseCredits', ...
     'netPnlCredits', 'grossCleanPnlCredits', 'spreadCostCredits', ...
     'impactCostCredits', 'financingCostCredits', 'activePositions', ...
-    'deployedCleanCredits'});
+    'deployedCleanCredits', 'intraperiodMaxDrawdownPpm', 'marginBreach'});
 
 if ~exist(outputDir, 'dir')
     mkdir(outputDir);
@@ -213,6 +218,9 @@ result.assumptions = struct( ...
     'profitLadderLevels', opts.profitLadderLevels, ...
     'profitLadderReleases', opts.profitLadderReleases, ...
     'maxProfitReleasePerDay', opts.maxProfitReleasePerDay, ...
+    'coverage', 'LONG_ONLY_LEVERED_WITH_INTRAPERIOD_MARGIN_OBSERVATION', ...
+    'marginRiskModel', ['daily mark-to-market with production margin thresholds; ' ...
+        'records breaches but does not execute a full forced-liquidation replay'], ...
     'execution', ['capacity-limited staged entry/exit using observed daily prices; ' ...
         'scout_ladder requires trend confirmation before adding'], ...
     'selfImpactTreatment', ['charged as execution cost; not double-counted ' ...
@@ -342,6 +350,9 @@ exitImpactSamples = [];
 maxPressure = 0;
 activeCohorts = 0;
 ladderReleaseDays = 0;
+intraperiodMaxDrawdownPpm = 0;
+marginBreachCount = 0;
+minMarginRatioPpm = Inf;
 annualizationPeriods = 365 / horizonDays;
 isStaged = strcmp(policyName, 'scout_ladder');
 processedCohorts = 0;
@@ -373,6 +384,9 @@ for cohortIndex = 1:numel(cohorts)
     cohortLadderReleaseDays = 0;
     allFillDays = zeros(0, 1);
     allCashFlows = zeros(0, 1);
+    positionEvidence = struct( ...
+        'series', {}, 'anchorCleanRaw', {}, 'fillDays', {}, ...
+        'fillUnits', {}, 'cashFlow', {});
 
     if ~isempty(candidates)
         priorWeights = policy_prior_weights(policyName, candidates, opts);
@@ -412,6 +426,12 @@ for cohortIndex = 1:numel(cohorts)
             exitImpactSamples(end + 1, 1) = trade.exit.weightedImpact; %#ok<AGROW>
             allFillDays = [allFillDays; trade.entry.fillDays; trade.exit.fillDays]; %#ok<AGROW>
             allCashFlows = [allCashFlows; trade.entry.cashFlow; trade.exit.cashFlow]; %#ok<AGROW>
+            positionEvidence(end + 1) = struct( ...
+                'series', candidate.series, ...
+                'anchorCleanRaw', candidate.anchorBar.cleanRaw, ...
+                'fillDays', [trade.entry.fillDays; trade.exit.fillDays], ...
+                'fillUnits', [trade.entry.fillUnits; trade.exit.fillUnits], ...
+                'cashFlow', [trade.entry.cashFlow; trade.exit.cashFlow]); %#ok<AGROW>
             activePositions = activePositions + 1;
             tradeCount = tradeCount + 1;
             cohortLadderReleaseDays = cohortLadderReleaseDays + trade.ladderReleaseDays;
@@ -419,6 +439,7 @@ for cohortIndex = 1:numel(cohorts)
     end
 
     financing = financing_cost(equity, allFillDays, allCashFlows);
+    cohortRisk = intraperiod_margin_risk(equity, positionEvidence, leverage);
     netPnl = cohortExitValue - cohortEntryValue - financing;
     grossPnl = cohortExitClean - cohortEntryClean;
     tradingNet = cohortExitValue - cohortEntryValue;
@@ -449,6 +470,11 @@ for cohortIndex = 1:numel(cohorts)
         end
     end
     equity = equity + netPnl;
+    intraperiodMaxDrawdownPpm = max( ...
+        intraperiodMaxDrawdownPpm, cohortRisk.maxDrawdownPpm);
+    maxDrawdownPpm = max(maxDrawdownPpm, cohortRisk.maxDrawdownPpm);
+    marginBreachCount = marginBreachCount + double(cohortRisk.marginBreach);
+    minMarginRatioPpm = min(minMarginRatioPpm, cohortRisk.minMarginRatioPpm);
     peakEquity = max(peakEquity, equity);
     if peakEquity > 0
         drawdown = max(0, (peakEquity - equity) / peakEquity * 1000000);
@@ -457,10 +483,12 @@ for cohortIndex = 1:numel(cohorts)
     row = table( ...
         cohortIndex, cohort.anchorDay, cohort.targetDay, equity, netPnl, ...
         grossPnl, cohortSpread, cohortImpact, financing, ...
-        activePositions, cohortEntryClean, ...
+        activePositions, cohortEntryClean, cohortRisk.maxDrawdownPpm, ...
+        double(cohortRisk.marginBreach), ...
         'VariableNames', {'cohortIndex', 'anchorDay', 'targetDay', ...
         'equity', 'netPnl', 'grossCleanPnl', 'spreadCost', 'impactCost', ...
-        'financingCost', 'activePositions', 'deployedCleanCredits'});
+        'financingCost', 'activePositions', 'deployedCleanCredits', ...
+        'intraperiodMaxDrawdownPpm', 'marginBreach'});
     if isempty(curve)
         curve = row;
     else
@@ -514,6 +542,13 @@ else
 end
 summary.foldCount = foldCount;
 summary.ladderReleaseDays = ladderReleaseDays;
+summary.intraperiodMaxDrawdownPpm = intraperiodMaxDrawdownPpm;
+summary.marginBreachCount = marginBreachCount;
+if isfinite(minMarginRatioPpm)
+    summary.minMarginRatioPpm = minMarginRatioPpm;
+else
+    summary.minMarginRatioPpm = NaN;
+end
 scenario = struct('summary', summary, 'curve', curve);
 end
 
@@ -981,6 +1016,7 @@ else
     execution.cashFlow(end + 1, 1) = cashMagnitude;
 end
 execution.fillDays(end + 1, 1) = day;
+execution.fillUnits(end + 1, 1) = sideSign * quantity;
 execution.value = execution.value + cashMagnitude;
 execution.cleanValue = execution.cleanValue + cleanValue;
 execution.spreadCost = execution.spreadCost + spreadCost;
@@ -1006,7 +1042,8 @@ execution = struct( ...
     'filledUnits', 0, 'pressure', initialPressure, 'lastFillDay', initialLastFillDay, ...
     'maxPressureAbs', abs(initialPressure), 'weightedNumerator', 0, ...
     'weightedDenominator', 0, 'weightedImpact', NaN, ...
-    'fillDays', zeros(0, 1), 'cashFlow', zeros(0, 1));
+    'fillDays', zeros(0, 1), 'fillUnits', zeros(0, 1), ...
+    'cashFlow', zeros(0, 1));
 end
 
 function [capacityUnits, capacityValue] = window_capacity( ...
@@ -1058,6 +1095,82 @@ for dayIndex = 1:span
     borrowed = max(0, -cash);
     financing = financing + borrowed * (1 / 10000);
 end
+end
+
+function risk = intraperiod_margin_risk(initialEquity, positions, leverage)
+%INTRAPERIOD_MARGIN_RISK 按真实日线路径逐日盯市并检测保证金强平线。
+%
+% 旧实现只在 cohort 收盘看权益，会漏掉持仓期间先暴跌后反弹和杠杆触线。
+% 本函数用每笔成交日和 signed units 重建逐日现金、持仓市值与总敞口，按生产
+% MarginLeverageV1 的 60% 维持/46% 强平比例判断是否触线，并计入逐日 1 bp
+% 融资计提。它只报告风险证据，不假装已经执行完整逐笔强平引擎。
+risk = struct('maxDrawdownPpm', 0, 'marginBreach', false, ...
+    'minMarginRatioPpm', Inf);
+if isempty(positions)
+    return;
+end
+allDays = vertcat(positions.fillDays);
+if isempty(allDays)
+    return;
+end
+firstDay = min(allDays);
+lastDay = max(allDays);
+positionCount = numel(positions);
+units = zeros(positionCount, 1);
+marks = zeros(positionCount, 1);
+for positionIndex = 1:positionCount
+    marks(positionIndex) = positions(positionIndex).anchorCleanRaw;
+end
+cash = initialEquity;
+peakEquity = initialEquity;
+maxDrawdownPpm = 0;
+marginBreach = false;
+minRatio = Inf;
+halfUnits = max(2, round(2 * leverage));
+initialMarginPpm = ceil(2000000 / halfUnits);
+% 生产规则对“初始保证金”直接取 46% 作为强硬平线，不是在 60% 维持线上再乘 46%。
+% 例如 5 倍杠杆：初始 20%、维持 12%、强平 9.2%，不能用 5.52% 提前报触线。
+liquidationMarginPpm = floor(initialMarginPpm * 46 / 100);
+for day = firstDay:lastDay
+    for positionIndex = 1:positionCount
+        evidence = positions(positionIndex);
+        fillMask = evidence.fillDays == day;
+        if any(fillMask)
+            cash = cash + sum(evidence.cashFlow(fillMask));
+            units(positionIndex) = units(positionIndex) ...
+                + sum(evidence.fillUnits(fillMask));
+        end
+        if units(positionIndex) ~= 0
+            bar = lookup_bar(evidence.series, day);
+            if ~isempty(bar)
+                marks(positionIndex) = bar.cleanRaw;
+            elseif marks(positionIndex) <= 0
+                error('SectorBourse:Training:MissingRiskMark', ...
+                    '持仓在第 %d 日缺少可用的盯市价格', day);
+            end
+        end
+    end
+    borrowed = max(0, -cash);
+    cash = cash - borrowed * (1 / 10000);
+    marketValue = sum(units .* marks) / 10000;
+    markedEquity = cash + marketValue;
+    grossExposure = sum(abs(units) .* marks) / 10000;
+    peakEquity = max(peakEquity, markedEquity);
+    if peakEquity > 0
+        drawdown = max(0, (peakEquity - markedEquity) / peakEquity * 1000000);
+        maxDrawdownPpm = max(maxDrawdownPpm, drawdown);
+    end
+    if grossExposure > 0
+        marginRatioPpm = markedEquity / grossExposure * 1000000;
+        minRatio = min(minRatio, marginRatioPpm);
+        if markedEquity <= 0 || marginRatioPpm <= liquidationMarginPpm
+            marginBreach = true;
+        end
+    end
+end
+risk.maxDrawdownPpm = maxDrawdownPpm;
+risk.marginBreach = marginBreach;
+risk.minMarginRatioPpm = minRatio;
 end
 
 function windows = staged_windows(horizonDays, maxLegDays)
@@ -1168,8 +1281,10 @@ if isempty(opts.capitalScales) || any(~isfinite(opts.capitalScales)) ...
     error('SectorBourse:Training:InvalidInput', 'CapitalScales 必须为正数');
 end
 if isempty(opts.leverages) || any(~isfinite(opts.leverages)) ...
-        || any(opts.leverages <= 0)
-    error('SectorBourse:Training:InvalidInput', 'Leverages 必须为正数');
+        || any(opts.leverages < 1 | opts.leverages > 5) ...
+        || any(abs(2 * opts.leverages - round(2 * opts.leverages)) > 1e-9)
+    error('SectorBourse:Training:InvalidInput', ...
+        'Leverages 必须是生产支持的 1.0–5.0 倍半档杠杆');
 end
 if ~isscalar(opts.topFraction) || ~isfinite(opts.topFraction) ...
         || opts.topFraction <= 0 || opts.topFraction > 1
@@ -1320,7 +1435,7 @@ xtickangle(ax4, 20);
 xlabel(ax4, '交易总监策略');
 ylabel(ax4, '最大回撤（占初始权益 %）');
 title(ax4, sprintf( ...
-    '%s资金：最大回撤占初始权益比例（柱越矮越稳；需与收益和部署率合看）', ...
+    '%s资金：含逐日盯市的最大回撤（柱越矮越稳；需与收益和部署率合看）', ...
     format_capital(focusCapital)));
 legend(ax4, arrayfun(@(value) sprintf('%d倍', value), leverages, ...
     'UniformOutput', false), 'Location', 'north', 'Orientation', 'horizontal');
@@ -1348,9 +1463,9 @@ rightGuide = sprintf([ ...
     '【读图顺序、成本与边界】\n' ...
     '1. 上排先横向比较同一资金处哪条策略收益高，再往右看资金变大后曲线是否骤降。\n' ...
     '2. 左下看实际部署率；试探加仓偏低通常不是容量不足，而是趋势确认未满足。\n' ...
-    '3. 右下只比较同资金、同杠杆的回撤；低回撤可能只是仓位低，必须结合上排收益。\n' ...
+    '3. 右下只比较同资金、同杠杆的逐日盯市回撤；低回撤可能只是仓位低，必须结合上排收益。\n' ...
     '4. 成本闭合：净盈亏=干净价毛利-价差-冲击-融资；融资按每日负现金余额收取万分之一单利。\n' ...
-    '5. 普通订单手续费为0。此处未模拟逐日保证金强平和真实订单簿排队。\n' ...
+    '5. 当前仅做多并记录保证金触线；尚未接做空、借券费和完整强平回放。\n' ...
     '6. 结果来自单份594天离线归档，只是容量证据，不代表未来或稳定实盘收益。']);
 text(leftGuideAxes, 0.00, 0.98, leftGuide, ...
     'Units', 'normalized', 'VerticalAlignment', 'top', ...

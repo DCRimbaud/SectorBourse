@@ -1412,23 +1412,23 @@ mod tests {
         assert!(result.event.is_none());
         assert!(result.source_signals.is_empty());
         assert_eq!(
-            "b8547b83906da64025e16550df22a1b4cb6e1916e3fc9f79cc960d37b084b2ec",
+            "a8b6052d418c8fb6e3510eb8cf6176599f42d030b263a47b679d97337457ddf2",
             result.state_hash
         );
         assert_eq!(
-            "c180c7e2b28778592af4d93e9f1722ca89ae91125fc502684c46ad016adf38aa",
+            "686dfa82dd71aa9cf5ede25f2bb891b638c51b3aef720c52b8293cd89e2d0e72",
             result.open_input_hash
         );
         assert_eq!(
-            "54089ad27fc34df85355af13f761324863d1add65c36eec592d45ea45af6db3a",
+            "ced996a5f2e4062f4dcd55b1941e99f88dd95e2f5d284244276f21833183a23f",
             result.coverage_hash
         );
         assert_eq!(
-            "d70bb35d8cf9a13cfda9428cb82b256e2fedcfae7bf27c2e0cd4163c7ac9cd0a",
+            "bb1f13652346ce16e1e26ae3f95f0aa52a0c343f0aeb7bee7f1dcb4628115d2e",
             result.observation_hash
         );
         assert_eq!(
-            "ded2168e963fe66b02ea80f205a326c915451da3c8955e60b9a57144cfc93681",
+            "1ff867e58c0338133784027ef07d796d7deb0a0f4c14f0a815872640a924ddde",
             result.liquidity_input_hash
         );
         assert_eq!(
@@ -1436,10 +1436,10 @@ mod tests {
             result.conflict_state_hash
         );
         assert_eq!(
-            "76493ca33ab2074a9768fb77f391737202bdfe3252e90b972d6820f9b414f809",
+            "34095729de206214d7e6b300c04671e4e01ffb8a547c57ad8b97cefbca6ede3f",
             result.context_hash
         );
-        assert_eq!(-184, result.flow_metrics.flow_pressure_bps);
+        assert_eq!(187, result.flow_metrics.flow_pressure_bps);
         assert_eq!(
             default_participant_flow_policy()
                 .expect("policy")
@@ -1467,11 +1467,11 @@ mod tests {
             first.event.as_ref().expect("event").event_id
         );
         assert_eq!(
-            "9173e27f57f7717313afa8c3edb9c18a8a929bea20d30907488b51156f7ae444",
+            "99bd0f116274a811599f8bb922db9a27e7337a11a847e0a98ee5f5d5d8861b24",
             first.state_hash
         );
         assert_eq!(
-            "34a936c5688db869caf85d571a6ca09bf0d27ab67bbe060af1c51e82aaebbff1",
+            "5876264c18f38c1ffd81f75c9b5d8e2b8a1d97c87fe698cee3360ed3d0d66b48",
             first.open_input_hash
         );
         assert_eq!(
@@ -1479,19 +1479,19 @@ mod tests {
             first.event_input_hash
         );
         assert_eq!(
-            "8fda42380ec948ae79bfef7b41fb89e8e24b8c675332db7299f34281131629cc",
+            "597a38d06a1655c8163b43d69e48080e7d2fd187bc6b2e6d287c2da96f002bbe",
             first.coverage_hash
         );
         assert_eq!(
-            "9e7d0877b209fe01b4255d4271185d7386edddc8164e3d812aefed5a53e0c9f3",
+            "e7dcd6a1e55cbe192a8b1b261695ffc73071481e18e93267646617442061d16b",
             first.observation_hash
         );
         assert_eq!(
-            "c7c0cd8b6558200393d44b9512f59a39cfd9df54592e37bee5edddbfb898352b",
+            "90a1c4a9c003a6d5ac192f6fe48085fc8e1165cb7e82d1d63e87bbb3ba9c5923",
             first.liquidity_input_hash
         );
         assert_eq!(
-            "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b",
+            "5d21a2657145115ced2817967473aefff81dc8648e20ad9324ba1536f70390ef",
             first.context_hash
         );
     }

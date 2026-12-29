@@ -1,7 +1,7 @@
-//! 市场日线波形的确定性动力学模型。
+//! 市场日线波形的确定性动力学模型（market-wave-v1）。
 //!
 //! 职责：从已提交的日线收盘序列推导下一交易日的动量、波动状态和价格偏移，
-//! 并为日线蜡烛生成模型隐含的日内高/低点。
+//! 并为日线蜡烛生成模型隐含的日内高/低点；公开包装器供离线仿真复用同一结果。
 //! 边界：只做规范整数定点运算与确定性哈希，不读取游戏、UI、订单或持久化；
 //! 高/低点是已提交的日线模型证据，不代表可成交的分钟行情。
 
@@ -227,6 +227,43 @@ pub(crate) fn derive_market_wave_move_v1(
         momentum_bps,
         volatility_bps,
     }
+}
+
+/// 返回公开、稳定的日线波形偏移（基点），供仿真和图表复用生产模型。
+///
+/// 生产日开路径仍使用完整结构读取动量与波动诊断；外部仿真只需要实际作用于价格的
+/// 合成偏移。本包装器不改变算法，避免 MATLAB 或测试复制一份可能漂移的波形公式。
+#[must_use]
+pub fn market_wave_move_bps_v1(
+    instrument_id: &str,
+    generation_id: &str,
+    day_id: i64,
+    daily_closes: &[i64],
+) -> i64 {
+    derive_market_wave_move_v1(instrument_id, generation_id, day_id, daily_closes).move_bps
+}
+
+/// 返回一根生产模型日线蜡烛的 `(high, low)`，供仿真与图表复用隐式影线规则。
+///
+/// 该函数只读取调用方提供的开盘、收盘和历史收盘；不读取未来价格。输出满足影线
+/// 包住实体且位于规范价格内，MATLAB 不再自行编造高低点。
+#[must_use]
+pub fn market_session_range_v1(
+    instrument_id: &str,
+    generation_id: &str,
+    day_id: u64,
+    open_raw: i64,
+    close_raw: i64,
+    daily_closes: &[i64],
+) -> (i64, i64) {
+    derive_session_range_v1(
+        instrument_id,
+        generation_id,
+        day_id,
+        open_raw,
+        close_raw,
+        daily_closes,
+    )
 }
 
 /// 推导一根日线蜡烛的模型高/低点。

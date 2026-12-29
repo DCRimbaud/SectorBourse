@@ -160,11 +160,11 @@ mod tests {
         let policy = &response["policy"];
         assert_eq!(policy["schemaVersion"], 1);
         assert_eq!(policy["canonicalEncodingVersion"], 1);
-        assert_eq!(policy["participantPolicyVersion"], 2);
-        assert_eq!(policy["modelVersion"], "participant-flow-v2");
+        assert_eq!(policy["participantPolicyVersion"], 3);
+        assert_eq!(policy["modelVersion"], "participant-flow-v3");
         assert_eq!(
             policy["policyHash"],
-            "004d8e075ac1304c2aae5c32144acf2dbc32917a178dede5e6a1db45c178cd8d"
+            "99cb6e1d1af26a5cebfdaf7c85380d8f3189a24b2f62fcfb8f1c1be018205903"
         );
     }
 

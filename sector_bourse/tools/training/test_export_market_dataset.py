@@ -51,6 +51,10 @@ EXPECTED_PARTICIPANT_COLUMNS = (
     "institutionParticipationPpm",
     "factionParticipationPpm",
     "externalFlowPressureBps",
+    "retailFlowPpm",
+    "institutionFlowPpm",
+    "factionFlowPpm",
+    "flowPressureBps",
     "attentionPpm",
     "liquidityStressPpm",
     "borrowSupplyHintUnits",
@@ -122,6 +126,10 @@ EXPECTED_FULL_PARTICIPANT = {
     "institutionParticipationPpm": "210000",
     "factionParticipationPpm": "310000",
     "externalFlowPressureBps": "45",
+    "retailFlowPpm": "-1234",
+    "institutionFlowPpm": "5678",
+    "factionFlowPpm": "42",
+    "flowPressureBps": "-89",
     "attentionPpm": "400000",
     "liquidityStressPpm": "90000",
     "borrowSupplyHintUnits": "777",
@@ -191,6 +199,10 @@ def _record(
         "institutionParticipationPpm": 200000,
         "factionParticipationPpm": 300000,
         "externalFlowPressureBps": 5000,
+        "retailFlowPpm": -1234,
+        "institutionFlowPpm": 5678,
+        "factionFlowPpm": 42,
+        "flowPressureBps": -89,
         "attentionPpm": 400000,
         "liquidityStressPpm": 100000,
         "borrowSupplyHintUnits": 500,
@@ -603,6 +615,75 @@ class ExportMarketDatasetTest(unittest.TestCase):
                 self.assertEqual(expected, row[column], column)
             for column in EXPECTED_SIGNAL_COLUMNS:
                 self.assertEqual("0", row[column], column)
+
+    def test_optional_faction_flow_fields_accept_null_and_reject_wrong_types(self) -> None:
+        def export_single(document: dict) -> dict:
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "observations-generation-full-a-10-42.json").write_text(
+                    json.dumps(document),
+                    encoding="utf-8",
+                )
+                output = root / "training.csv"
+                exporter.export_dataset(root, output, (1,))
+                with output.open("r", encoding="utf-8", newline="") as handle:
+                    return next(csv.DictReader(handle))
+
+        absent = copy.deepcopy(_fixture_document(10))
+        absent["records"][0]["participant"]["factionFlowPpm"] = None
+        absent["records"][0]["participant"]["flowPressureBps"] = None
+        row = export_single(absent)
+        self.assertNotIn("factionFlowPpm", row)
+        self.assertNotIn("flowPressureBps", row)
+        self.assertEqual("-1234", row["retailFlowPpm"])
+        self.assertEqual("5678", row["institutionFlowPpm"])
+
+        for column in ("factionFlowPpm", "flowPressureBps"):
+            for label, invalid_value in (
+                ("string", "42"),
+                ("float", 42.0),
+                ("boolean", True),
+            ):
+                with self.subTest(column=column, label=label):
+                    invalid = copy.deepcopy(_fixture_document(10))
+                    invalid["records"][0]["participant"][column] = invalid_value
+                    with self.assertRaisesRegex(
+                        exporter.DatasetError,
+                        column + r" must be an integer",
+                    ):
+                        export_single(invalid)
+
+    def test_legacy_participant_rows_omit_new_flow_columns_without_dropping_sample(
+        self,
+    ) -> None:
+        legacy = copy.deepcopy(_fixture_document(10))
+        participant = legacy["records"][0]["participant"]
+        for column in (
+            "retailFlowPpm",
+            "institutionFlowPpm",
+            "factionFlowPpm",
+            "flowPressureBps",
+        ):
+            participant.pop(column)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "observations-generation-full-a-10-42.json").write_text(
+                json.dumps(legacy),
+                encoding="utf-8",
+            )
+            output = root / "training.csv"
+            manifest = exporter.export_dataset(root, output, (1,))
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                row = next(csv.DictReader(handle))
+        for column in (
+            "retailFlowPpm",
+            "institutionFlowPpm",
+            "factionFlowPpm",
+            "flowPressureBps",
+        ):
+            self.assertNotIn(column, row)
+            self.assertNotIn(column, manifest["columns"])
+        self.assertEqual("150000", row["retailAttentionPpm"])
 
     def test_optional_liquidity_reduction_extension_aggregates_and_rejects_invalid_values(
         self,

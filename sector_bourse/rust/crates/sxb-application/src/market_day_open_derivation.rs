@@ -1,7 +1,9 @@
 //! 市场日开原始观察的唯一派生实现。
 //!
 //! 职责：根据已提交 lane 或无前日状态的显式入口，从原始观察派生流动性预算、价差、
-//! 参与者输入、tick 分配、市场价格基准与完整日开事实。
+//! 参与者输入、tick 分配、市场价格基准与完整日开事实；公开
+//! `apply_market_reference_move` 和 `apply_participant_flow_pressure` 让离线仿真复用
+//! 同一条“波形/冲击 → 基本面收敛 → 公开资金压力”价格映射。
 //! 边界：只做纯值计算，不读取或修改市场状态，不接收最终报价、预算或已派生哈希。
 
 use crate::fundamental_price_anchor::daily_anchor_convergence_ppm;
@@ -372,14 +374,14 @@ fn derive_observed_day_open_lane(
             ));
         }
     }
-    let expected_war_risk = observed.participant.expected_war_risk_bps.minor_units();
-    let flow_pressure = observed
-        .participant
-        .liquidity
-        .flow_pressure_bps
-        .minor_units();
-    let adjusted_reference =
-        participant_adjusted_reference(opening_reference, flow_pressure, expected_war_risk)?;
+    let expected_war_risk_rate = observed.participant.expected_war_risk_bps;
+    let flow_pressure_rate = observed.participant.liquidity.flow_pressure_bps;
+    let expected_war_risk = expected_war_risk_rate.minor_units();
+    let adjusted_reference = apply_participant_flow_pressure(
+        opening_reference,
+        flow_pressure_rate,
+        expected_war_risk_rate,
+    )?;
     let base_spread_bps = observed
         .liquidity_policy
         .total_spread_rate()
@@ -618,10 +620,30 @@ fn derive_observed_opening_reference(
         .open_price_move_raw_bps();
     let wave = derive_market_wave_move_v1(instrument_id, generation_id, day_id, daily_closes);
     let wave_raw_bps = wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS);
-    let moved = move_price_by_raw_bps(
+    apply_market_reference_move(
         before.snapshot().clean_mark(),
+        external_reference,
         impact_move.saturating_add(wave_raw_bps),
-    )?;
+    )
+}
+
+/// 将市场波形/玩家影响的原始基点位移与基本面锚收敛合成为开盘参考价。
+///
+/// 生产路径和离线仿真必须共用本函数：先把上一收盘按原始基点移动，再按价格相对
+/// 基本面锚的位置决定向上/向下收敛比例。原始位移会限制在单日允许范围内，避免异常
+/// 输入产生越界价格；收敛结果仍由价格值类型做最终边界校验。
+pub fn apply_market_reference_move(
+    reference: Price,
+    external_reference: Price,
+    raw_bps_move: i64,
+) -> Result<Price, LiveRuntimeError> {
+    let bounded_move = raw_bps_move.clamp(
+        MAX_PARTICIPANT_PRICE_MOVE_RAW_BPS
+            .checked_neg()
+            .unwrap_or(i64::MIN),
+        MAX_PARTICIPANT_PRICE_MOVE_RAW_BPS,
+    );
+    let moved = move_price_by_raw_bps(reference, bounded_move)?;
     let convergence_ppm = daily_anchor_convergence_ppm(moved.raw(), external_reference.raw());
     let converged =
         converge_fundamental_price(moved.raw(), external_reference.raw(), convergence_ppm)
@@ -783,11 +805,18 @@ fn derive_day_open_tick_allocation(
     })
 }
 
-fn participant_adjusted_reference(
+/// 将已提交参与者资金流压力和战争风险应用于开盘参考价。
+///
+/// 这是市场日开阶段对公开参与者行为的唯一价格映射，生产派生和离线仿真都必须调用
+/// 本函数，避免测试模型复制一份不同步的冲击公式。战争风险只能为非负 RateBps；结果
+/// 被限制在单日参与者影响上限内，超限不会溢出或产生无界价格跳变。
+pub fn apply_participant_flow_pressure(
     reference: Price,
-    flow_pressure_raw_bps: i64,
-    expected_war_risk_raw_bps: i64,
+    flow_pressure_bps: RateBps,
+    expected_war_risk_bps: RateBps,
 ) -> Result<Price, LiveRuntimeError> {
+    let flow_pressure_raw_bps = flow_pressure_bps.minor_units();
+    let expected_war_risk_raw_bps = expected_war_risk_bps.minor_units();
     if expected_war_risk_raw_bps < 0 {
         return Err(failure(
             LiveRuntimeErrorCode::InvalidCommand,

@@ -16,7 +16,7 @@ public final class TestParticipantMarketDayPlanPortV1 {
       new TestParticipantMarketDayPlanPortV1();
 
   private static final String DEFAULT_POLICY_HASH =
-      "004d8e075ac1304c2aae5c32144acf2dbc32917a178dede5e6a1db45c178cd8d";
+      "99cb6e1d1af26a5cebfdaf7c85380d8f3189a24b2f62fcfb8f1c1be018205903";
 
   private TestParticipantMarketDayPlanPortV1() {}
 
@@ -25,15 +25,15 @@ public final class TestParticipantMarketDayPlanPortV1 {
     return ParticipantFlowPolicyV1.fromRustProjection(
         1,
         1,
-        2L,
-        "participant-flow-v2",
+        3L,
+        "participant-flow-v3",
         RatePpm.ofPpm(500_000L),
         RatePpm.ofUnitInterval(800_000L),
         RatePpm.ofUnitInterval(700_000L),
         RateBps.ofMinorUnits(5_000L),
         RateBps.ofMinorUnits(4_000L),
         RateBps.ofMinorUnits(3_000L),
-        RateBps.ofMinorUnits(100_000L),
+        RateBps.ofMinorUnits(500_000L),
         RatePpm.ofUnitInterval(50_000L),
         RatePpm.ofUnitInterval(200_000L),
         RatePpm.ofUnitInterval(250_000L),

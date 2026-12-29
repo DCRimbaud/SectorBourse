@@ -413,6 +413,9 @@ pub use live_termination::{
     LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
 };
 pub use market_activity_projection::project_market_activity_tick_units_v1;
+pub use market_day_open_derivation::{
+    apply_market_reference_move, apply_participant_flow_pressure,
+};
 pub use market_performance_period::{parse_market_performance_period, MarketPerformancePeriodV1};
 pub use market_period_return::{
     market_period_reference_price_raw, MarketPeriodPriceSampleV1, MarketPeriodReturnErrorV1,
@@ -429,6 +432,7 @@ pub use market_session_codec::{
     encode_market_impact_policy, encode_market_impact_policy_binary, encode_market_session_clock,
     encode_market_session_clock_binary, market_advance_request_hash,
 };
+pub use market_wave_dynamics::{market_session_range_v1, market_wave_move_bps_v1};
 pub use merged_settings_json::{
     parse_merged_settings_json, MergedCommodityContractSettingsV1, MergedCompanyNamesSettingsV1,
     MergedCompanySettingsV1, MergedMarketSettingsV1, MergedOrderSettingsV1,

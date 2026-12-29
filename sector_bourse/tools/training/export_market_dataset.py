@@ -74,9 +74,20 @@ PARTICIPANT_COLUMNS = (
     "institutionParticipationPpm",
     "factionParticipationPpm",
     "externalFlowPressureBps",
+    "retailFlowPpm",
+    "institutionFlowPpm",
+    "factionFlowPpm",
+    "flowPressureBps",
     "attentionPpm",
     "liquidityStressPpm",
     "borrowSupplyHintUnits",
+)
+
+# v3 新增四列必须对旧归档保持兼容；势力流和总压力在公开事件激活势力资金时还需要
+# 流动性缩放前的活动量作分母，而提交后快照无法无损反推，因此 Rust 会写 null。这里
+# 保留空值，禁止补成 0；仅在本次全部有效参与者行都具备该列时才把它发布到 CSV。
+OPTIONAL_PARTICIPANT_COLUMNS = frozenset(
+    ("retailFlowPpm", "institutionFlowPpm", "factionFlowPpm", "flowPressureBps")
 )
 
 SIGNAL_COLUMNS = (
@@ -470,11 +481,12 @@ def _flatten_record(record: Mapping[str, Any], generation: str, instrument: str)
         _require_mapping(participant, "participant") if participant is not None else None
     )
     for column in PARTICIPANT_COLUMNS:
-        row[column] = (
-            _require_int(participant_mapping.get(column), column)
-            if participant_mapping is not None and column in participant_mapping
-            else ""
-        )
+        if participant_mapping is None or column not in participant_mapping:
+            row[column] = ""
+        elif column in OPTIONAL_PARTICIPANT_COLUMNS:
+            row[column] = _optional_int(participant_mapping, column)
+        else:
+            row[column] = _require_int(participant_mapping[column], column)
     row.update(_signal_features(participant_mapping))
     company_raw = record.get("companyFundamentals")
     company = (
@@ -737,7 +749,31 @@ def _longest_consecutive_run(records: Sequence[Mapping[str, Any]]) -> int:
     return longest
 
 
-def _column_order(horizons: Sequence[int]) -> List[str]:
+def _selected_participant_columns(rows: Sequence[Mapping[str, Any]]) -> List[str]:
+    """只发布在全部有效参与者行中完整的参与者列。
+
+    旧归档没有 v3 资金流列；公开事件激活时 `factionFlowPpm` 与 `flowPressureBps`
+    也可能是显式空值。MATLAB 特征矩阵把任一缺失值视为整行无效，因此这里整列省略
+    可选列，保留这些样本已有的稳定特征，而不是补零或让旧数据整行被过滤。
+    """
+    participant_rows = [
+        row for row in rows if row.get("retailAttentionPpm", "") != ""
+    ]
+    complete = {
+        column
+        for column in OPTIONAL_PARTICIPANT_COLUMNS
+        if participant_rows and all(row.get(column, "") != "" for row in participant_rows)
+    }
+    return [
+        column
+        for column in PARTICIPANT_COLUMNS
+        if column not in OPTIONAL_PARTICIPANT_COLUMNS or column in complete
+    ]
+
+
+def _column_order(
+    horizons: Sequence[int], participant_columns: Sequence[str]
+) -> List[str]:
     columns = [
         "generationId",
         "instrumentId",
@@ -751,7 +787,7 @@ def _column_order(horizons: Sequence[int]) -> List[str]:
         "availability",
     ]
     columns.extend(CORE_COLUMNS)
-    columns.extend(PARTICIPANT_COLUMNS)
+    columns.extend(participant_columns)
     columns.extend(SIGNAL_COLUMNS)
     columns.extend(COMPANY_FUNDAMENTAL_COLUMNS)
     columns.extend(DERIVED_COLUMNS)
@@ -902,7 +938,8 @@ def export_dataset(
         rows.extend(emitted[day] for day in sorted(emitted))
 
     output_csv.parent.mkdir(parents=True, exist_ok=True)
-    columns = _column_order(checked_horizons)
+    participant_columns = _selected_participant_columns(rows)
+    columns = _column_order(checked_horizons, participant_columns)
     with output_csv.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
@@ -948,7 +985,7 @@ def export_dataset(
         "schema": training_contract.dataset_schema(
             checked_horizons,
             CORE_COLUMNS,
-            PARTICIPANT_COLUMNS,
+            participant_columns,
             SIGNAL_COLUMNS,
             COMPANY_FUNDAMENTAL_COLUMNS,
             DERIVED_COLUMNS,
