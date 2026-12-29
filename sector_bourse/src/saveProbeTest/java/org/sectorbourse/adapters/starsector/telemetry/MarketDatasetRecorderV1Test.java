@@ -292,20 +292,18 @@ class MarketDatasetRecorderV1Test {
   }
 
   @Test
-  void saveScopeRootStaysInsideTheCurrentSaveSlot() {
+  void scopeRootUsesSharedTrainingArchiveInsteadOfOneSaveSlot() {
     Optional<String> root =
-        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor(
-            "C:\\saves", "save_Rimbaud_42", "ds-0123456789abcdef");
+        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor("C:\\saves", "ds-0123456789abcdef");
     assertTrue(root.isPresent());
     Path path = Paths.get(root.get());
     assertTrue(path.isAbsolute());
-    assertTrue(
-        path.endsWith(
-            Paths.get("save_Rimbaud_42", "sector_bourse", "datasets", "ds-0123456789abcdef")));
+    assertTrue(path.endsWith(Paths.get("sector_bourse_training", "ds-0123456789abcdef")));
+    assertFalse(path.toString().contains("save_Rimbaud_42"));
     assertFalse(
-        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor(
-                "C:\\saves", "..\\other-save", "ds-0123456789abcdef")
+        StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor("C:\\saves", "..\\other-scope")
             .isPresent());
+    assertFalse(StarsectorSaveMarketDatasetDirectoryV1.scopeRootFor("C:\\saves", "..").isPresent());
   }
 
   @Test
@@ -325,8 +323,7 @@ class MarketDatasetRecorderV1Test {
     result.setOutcome(outcome);
     result.setAlreadyRecorded(alreadyRecorded);
     result.setDatasetRoot(
-        "C:\\saves\\save_Rimbaud_42\\sector_bourse\\datasets\\ds-test\\"
-            + MarketDatasetRecorderV1.ROOT_PATH);
+        "C:\\saves\\sector_bourse_training\\ds-test\\" + MarketDatasetRecorderV1.ROOT_PATH);
     result.setManifestPath(result.getDatasetRoot() + "\\dataset.json");
     result.setObservationPath(result.getDatasetRoot() + "\\observations-0000000007-4-2.json");
     result.setGenerationId("0000000007");

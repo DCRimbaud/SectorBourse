@@ -1,12 +1,13 @@
 //! 开发者模式市场数据集录制的 ABI158 handle 投影。
 //!
 //! 职责：从当前 committed market handle 生成 `market-dataset-v1` JSON、维护 manifest、
-//! 校验同 generation/day/tick 的幂等文件，并原子写入 Java 提供的当前存档作用域目录。
+//! 按内容哈希原子写入不可变观察文件，并写入 Java 提供的战役训练归档目录。
 //! 边界：不修改 handle、账户、订单、账本或存档状态；不读取游戏 API；所有 JSON 字段映射与写入
 //! 规则都在 Rust 单源完成。
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -28,6 +29,8 @@ const DATASET_RELATIVE_ROOT: &str = "market-dataset-v1";
 const COMPANY_DISRUPTION_DATASET_ID: &str = "company-disruption-observation-v1";
 const COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT: &str = "company-disruption-observation-v1";
 const MANIFEST_FILE: &str = "dataset.json";
+const ARCHIVE_MANIFEST_FILE: &str = "training-archive.json";
+const ARCHIVE_FORMAT: &str = "sector-bourse-training-archive-v1";
 const MANIFEST_FORMAT: &str = "one JSON document per committed generation/day/tick";
 const MANIFEST_RECORDS: &str = "one market observation per instrument";
 const COMPANY_MANIFEST_RECORDS: &str = "one disruption observation per company";
@@ -264,6 +267,14 @@ struct MarketDatasetManifest {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct TrainingArchiveManifest {
+    schema_version: u32,
+    format: &'static str,
+    dataset_scope_id: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct CompanyDisruptionDatasetDocument {
     schema_version: u32,
     dataset: &'static str,
@@ -332,7 +343,6 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
         };
         let dataset_root = dataset_root(&dataset_scope_root);
         let manifest_path = dataset_root.join(MANIFEST_FILE);
-        let observation_path = observation_path(&dataset_root, &observation);
         match action {
             DatasetRecordingAction::Enqueue => {
                 let capture = DatasetWriteCapture {
@@ -347,7 +357,8 @@ pub(crate) fn op_158_record_market_dataset_live_typed(
                     &DatasetPaths {
                         dataset_root: &dataset_root,
                         manifest_path: &manifest_path,
-                        observation_path: &observation_path,
+                        // 入队阶段不序列化观察；实际内容寻址路径要等到保存成功批量落盘时才能确定。
+                        observation_path: &manifest_path,
                     },
                     DatasetWriteSummary {
                         outcome: queued_outcome,
@@ -416,9 +427,9 @@ struct PendingDatasetState {
     blocked_handles: BTreeSet<u64>,
 }
 
-// 训练数据是当前存档的伴随数据，但只在游戏保存成功回调中落盘。这里只保存本次会话尚未落盘的
-// 观察：保存失败或退出未保存时不写盘，句柄关闭时整批丢弃；成功保存时写到当前存档作用域目录，
-// 因而删除、备份或迁移该存档时训练集随存档一起流转，而不是写入全局 saves/common。
+// 训练数据按战役作用域写入独立共享归档，但只在游戏保存成功回调中落盘。这里只保存本次会话
+// 尚未落盘的观察：保存失败或退出未保存时不写盘，句柄关闭时整批丢弃；成功保存时追加到当前
+// 战役归档，因此自动/手动存档、另存为和覆盖旧档共享同一份历史，删除任一存档槽也不会误删。
 static PENDING_DATASET_WRITES: OnceLock<Mutex<PendingDatasetState>> = OnceLock::new();
 
 fn pending_dataset_writes() -> &'static Mutex<PendingDatasetState> {
@@ -455,7 +466,7 @@ fn enqueue_pending_dataset_write_with_limit(
     // 每个回合只允许一条 generation/day/tick 观察；重复推进不增加副本，这里也不触碰磁盘。
     let mut state = lock_pending_dataset_writes();
     if state.blocked_handles.contains(&handle_id) {
-        // 已确认分支冲突/损坏的 handle 永久停止采集，避免不同存档时间线混写；待写队列已清空。
+        // 已确认内容指纹文件损坏或清单损坏的 handle 永久停止采集，避免覆盖证据；待写队列已清空。
         return Ok(STATUS_SKIPPED);
     }
     if let Some(existing) = state.pending.iter().find(|entry| {
@@ -628,8 +639,8 @@ fn flush_pending_dataset_writes(
             }
             Err(failure) => {
                 if permanent_dataset_failure(failure.code) {
-                    // 同一 generation/day/tick 已有不可覆盖的旧分支数据，或旧 manifest 已损坏：
-                    // 整体丢弃本 handle 的待写队列并封锁后续采集，防止训练集混入不同存档分支或无限重试。
+                    // 同一内容指纹文件被外部改坏，或归档/数据集 manifest 已损坏：
+                    // 整体丢弃本 handle 的待写队列并封锁后续采集，防止覆盖证据或每次保存无限重试。
                     block_diverged_dataset_handle(handle_id);
                     return Err(failure);
                 }
@@ -671,13 +682,15 @@ fn execute_dataset_job(
 ) -> Result<RecordMarketDatasetResult, LiveFailure> {
     let dataset_root = dataset_root(dataset_scope_root);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
-    let observation_path = observation_path(&dataset_root, &capture.observation);
     let document = build_document(
         &capture.market,
         capture.company_day.as_deref(),
         &capture.observation,
         recorded_at,
     )?;
+    let fingerprint = document_fingerprint(&document, "SXB-DATASET-SERIALIZE")?;
+    let observation_path = observation_path(&dataset_root, &capture.observation, &fingerprint);
+    ensure_archive_manifest(dataset_scope_root)?;
     fs::create_dir_all(&dataset_root)
         .map_err(|error| write_failure("create dataset directory", &dataset_root, error))?;
     if observation_path.exists() {
@@ -769,7 +782,8 @@ fn record_company_disruption_dataset(
         build_company_disruption_document(observation, shared, &clean_marks, recorded_at)?;
     let dataset_root = dataset_scope_root.join(COMPANY_DISRUPTION_DATASET_RELATIVE_ROOT);
     let manifest_path = dataset_root.join(MANIFEST_FILE);
-    let observation_path = observation_path(&dataset_root, observation);
+    let fingerprint = document_fingerprint(&document, "SXB-DISRUPTION-DATASET-SERIALIZE")?;
+    let observation_path = observation_path(&dataset_root, observation, &fingerprint);
     fs::create_dir_all(&dataset_root).map_err(|error| {
         write_failure("create disruption dataset directory", &dataset_root, error)
     })?;
@@ -1074,7 +1088,7 @@ fn validate_request(
 }
 
 fn validate_dataset_scope_root(value: &str) -> Result<PathBuf, LiveFailure> {
-    // ABI158 的线字段名仍是 commonRoot；当前语义是 Java 已解析好的当前存档作用域根。
+    // ABI158 的线字段名仍是 commonRoot；当前语义是 Java 已解析好的当前战役共享归档根。
     if value.trim().is_empty() || value.contains('\0') {
         return Err(LiveFailure::diagnostic(
             "SXB-DATASET-ROOT",
@@ -1099,13 +1113,45 @@ fn dataset_root(dataset_scope_root: &Path) -> PathBuf {
     dataset_scope_root.join(DATASET_RELATIVE_ROOT)
 }
 
-fn observation_path(dataset_root: &Path, observation: &Observation) -> PathBuf {
+fn observation_path(
+    dataset_root: &Path,
+    observation: &Observation,
+    content_fingerprint: &str,
+) -> PathBuf {
     dataset_root.join(format!(
-        "observations-{}-{}-{}.json",
+        "observations-{}-{}-{}-{}.json",
         safe_token(&observation.generation),
         observation.day_id,
-        observation.tick
+        observation.tick,
+        content_fingerprint
     ))
+}
+
+/// 对除记录时间外的完整文档计算稳定内容指纹。
+///
+/// `recordedAt` 只表示这次保存尝试的时间；重载同一状态或复制归档会生成不同时间，
+/// 不能让它产生重复文件。反过来，同一 generation/day/tick 下任何业务字段变化都会得到
+/// 新指纹，从而保留回档重玩产生的另一条分支，而不是覆盖旧分支或因同名冲突停止录制。
+fn document_fingerprint<T: Serialize>(
+    document: &T,
+    serialize_error_code: &'static str,
+) -> Result<String, LiveFailure> {
+    let mut value = serde_json::to_value(document)
+        .map_err(|error| LiveFailure::diagnostic(serialize_error_code, error.to_string()))?;
+    let object = value.as_object_mut().ok_or_else(|| {
+        LiveFailure::diagnostic(serialize_error_code, "dataset document is not an object")
+    })?;
+    object.remove("recordedAt");
+    // serde_json::Map 默认按 BTreeMap 排序键，因此同一 JSON 语义在任意平台得到相同字节。
+    let canonical = serde_json::to_vec(&value)
+        .map_err(|error| LiveFailure::diagnostic(serialize_error_code, error.to_string()))?;
+    let digest = Sha256::digest(&canonical);
+    let mut fingerprint = String::with_capacity(32);
+    for byte in digest.iter().take(16) {
+        use std::fmt::Write as _;
+        let _ = write!(&mut fingerprint, "{byte:02x}");
+    }
+    Ok(fingerprint)
 }
 
 fn safe_token(value: &str) -> String {
@@ -1468,6 +1514,74 @@ fn ensure_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFailure> {
         validate_manifest(path)?;
     }
     Ok(created)
+}
+
+fn ensure_archive_manifest(dataset_scope_root: &Path) -> Result<bool, LiveFailure> {
+    let path = dataset_scope_root.join(ARCHIVE_MANIFEST_FILE);
+    if path.exists() {
+        validate_archive_manifest(&path)?;
+        return Ok(false);
+    }
+    let dataset_scope_id = dataset_scope_root
+        .file_name()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| {
+            LiveFailure::diagnostic(
+                "SXB-DATASET-MANIFEST",
+                "dataset scope root has no stable directory name",
+            )
+        })?
+        .to_owned();
+    let manifest = TrainingArchiveManifest {
+        schema_version: SCHEMA_VERSION,
+        format: ARCHIVE_FORMAT,
+        dataset_scope_id,
+    };
+    let bytes = serde_json::to_vec(&manifest)
+        .map_err(|error| LiveFailure::diagnostic("SXB-DATASET-SERIALIZE", error.to_string()))?;
+    let created = write_new_atomic(&path, &bytes)
+        .map_err(|error| write_failure("write archive manifest", &path, error))?;
+    if !created {
+        validate_archive_manifest(&path)?;
+    }
+    Ok(created)
+}
+
+fn validate_archive_manifest(path: &Path) -> Result<(), LiveFailure> {
+    let bytes = fs::read(path).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-MANIFEST",
+            format!("read archive manifest: {error}"),
+        )
+    })?;
+    let value: Value = serde_json::from_slice(&bytes).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-MANIFEST",
+            format!("parse archive manifest: {error}"),
+        )
+    })?;
+    let object = value.as_object().ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-DATASET-MANIFEST",
+            "archive manifest is not a JSON object",
+        )
+    })?;
+    if object.get("schemaVersion").and_then(Value::as_u64) != Some(u64::from(SCHEMA_VERSION))
+        || object.get("format").and_then(Value::as_str) != Some(ARCHIVE_FORMAT)
+        || object
+            .get("datasetScopeId")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .is_none()
+    {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DATASET-MANIFEST",
+            "archive manifest fields do not match sector-bourse-training-archive-v1",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_manifest(path: &Path) -> Result<(), LiveFailure> {
@@ -2040,6 +2154,21 @@ mod tests {
                 .as_deref()
                 .ok_or("observationPath is missing")?,
         );
+        let observation_name = observation_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .ok_or("observation file name is missing")?;
+        assert!(
+            observation_name.starts_with(&format!(
+                "observations-{}-{}-{}-",
+                observation.generation, observation.day_id, observation.tick
+            )),
+            "observation file must be content addressed: {observation_name}"
+        );
+        assert!(observation_path
+            .parent()
+            .and_then(Path::parent)
+            .is_some_and(|scope_root| scope_root.join(ARCHIVE_MANIFEST_FILE).is_file()));
         let manifest_path = PathBuf::from(
             flushed_result
                 .manifest_path
@@ -2103,6 +2232,49 @@ mod tests {
         assert_eq!(first_bytes, fs::read(&observation_path)?);
         discard_pending_dataset_writes(handle_id);
         let _ = fs::remove_dir_all(root);
+        Ok(())
+    }
+
+    #[test]
+    fn document_fingerprint_ignores_recorded_at_but_detects_content_changes(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let first = serde_json::json!({
+            "schemaVersion": 1,
+            "dataset": DATASET_ID,
+            "recordedAt": "2026-01-01T00:00:00.000Z",
+            "generationId": "0000000001",
+            "dayId": 7,
+            "tick": 0,
+            "records": [{"instrumentId": "equity:a", "cleanMarkRaw": 100}]
+        });
+        let same_content = serde_json::json!({
+            "schemaVersion": 1,
+            "dataset": DATASET_ID,
+            "recordedAt": "2026-01-02T00:00:00.000Z",
+            "generationId": "0000000001",
+            "dayId": 7,
+            "tick": 0,
+            "records": [{"instrumentId": "equity:a", "cleanMarkRaw": 100}]
+        });
+        let replay_branch = serde_json::json!({
+            "schemaVersion": 1,
+            "dataset": DATASET_ID,
+            "recordedAt": "2026-01-02T00:00:00.000Z",
+            "generationId": "0000000001",
+            "dayId": 7,
+            "tick": 0,
+            "records": [{"instrumentId": "equity:a", "cleanMarkRaw": 101}]
+        });
+        let first_fingerprint = document_fingerprint(&first, "SXB-DATASET-SERIALIZE")
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        let same_fingerprint = document_fingerprint(&same_content, "SXB-DATASET-SERIALIZE")
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        let branch_fingerprint = document_fingerprint(&replay_branch, "SXB-DATASET-SERIALIZE")
+            .map_err(|failure| format!("{}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(first_fingerprint, same_fingerprint);
+        assert_ne!(first_fingerprint, branch_fingerprint);
+        assert_eq!(32, first_fingerprint.len());
+        assert_eq!("5362dd9f077b18ea7ea0d6e36467288e", first_fingerprint);
         Ok(())
     }
 
@@ -2254,7 +2426,7 @@ mod tests {
             .expect_err("modified observation must conflict");
         assert_eq!(failure.code, "SXB-DATASET-CONFLICT");
         assert_eq!(fs::read(&observation_path)?, modified);
-        // 不可覆盖的分支冲突会清空本会话待写队列并封锁后续入队，避免永久卡在每次保存。
+        // 同一内容指纹文件被改坏会清空本会话待写队列并封锁后续入队，避免永久卡在每次保存。
         assert_eq!(pending_dataset_write_count(handle_id), 0);
         let skipped = op_158_record_market_dataset_live_typed(
             handle_id,

@@ -92,7 +92,7 @@ LunaLib 中以下开关职责分离：
 | `display.developerMode` | 打开开发者日志、更完整异常堆栈与诊断工作区信息；不改变交易规则 |
 | `display.uiLoggingEnabled` | 控制普通诊断日志；默认开启 |
 | `display.uiLoggingDetailed` | 增加高开销的详细 UI 诊断；排查完成后应关闭 |
-| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制，不等同于开发者模式；成功保存后写入当前存档槽的 `sector_bourse/datasets/<scopeId>/` |
+| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制，不等同于开发者模式；成功保存后写入当前战役的 `sector_bourse_training/<scopeId>/` 共享归档 |
 
 ### 3.2 关键日志码
 

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 import export_market_dataset as exporter
+from training_inputs import dataset_scope_for
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "market-dataset-v1"
 
@@ -162,7 +163,15 @@ def _write_fixture_dataset(directory: Path, suffix: str) -> list[Path]:
     return written
 
 
-def _record(generation: str, instrument: str, day: int, tick: int, mark: int, digest: str) -> dict:
+def _record(
+    generation: str,
+    instrument: str,
+    day: int,
+    tick: int,
+    mark: int,
+    digest: str,
+    previous_digest: str | None = None,
+) -> dict:
     participant = {
         "seed": 42,
         "retailAttentionPpm": 100000,
@@ -191,6 +200,9 @@ def _record(generation: str, instrument: str, day: int, tick: int, mark: int, di
                 "attentionDeltaPpm": 10000,
             }
         ],
+        "previousDaySummaryHash": (
+            previous_digest * 64 if previous_digest is not None else ""
+        ),
     }
     return {
         "generationId": generation,
@@ -218,7 +230,12 @@ def _record(generation: str, instrument: str, day: int, tick: int, mark: int, di
     }
 
 
-def _write_dataset(directory: Path, records: list[dict], suffix: str = ".json") -> None:
+def _write_dataset(
+    directory: Path,
+    records: list[dict],
+    suffix: str = ".json",
+    recorded_at: str | None = None,
+) -> None:
     by_day: dict[int, list[dict]] = {}
     for record in records:
         by_day.setdefault(record["dayId"], []).append(record)
@@ -231,11 +248,185 @@ def _write_dataset(directory: Path, records: list[dict], suffix: str = ".json") 
             "tick": 0,
             "records": day_records,
         }
+        if recorded_at is not None:
+            document["recordedAt"] = recorded_at
         path = directory / f"observations-generation-a-{day}-0{suffix}"
         path.write_text(json.dumps(document), encoding="utf-8")
 
 
+def _write_document(
+    directory: Path,
+    filename: str,
+    records: list[dict],
+    recorded_at: str,
+) -> None:
+    document = {
+        "schemaVersion": 1,
+        "dataset": "market-dataset-v1",
+        "recordedAt": recorded_at,
+        "generationId": records[0]["generationId"],
+        "dayId": records[0]["dayId"],
+        "tick": records[0]["tick"],
+        "records": records,
+    }
+    (directory / filename).write_text(json.dumps(document), encoding="utf-8")
+
+
 class ExportMarketDatasetTest(unittest.TestCase):
+    def test_multiple_campaign_scopes_namespace_identical_generations(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            input_a = (
+                root
+                / "saves"
+                / "save-a"
+                / "sector_bourse"
+                / "datasets"
+                / "ds-one"
+                / "market-dataset-v1"
+            )
+            input_b = (
+                root
+                / "saves"
+                / "save-b"
+                / "sector_bourse"
+                / "datasets"
+                / "ds-two"
+                / "market-dataset-v1"
+            )
+            input_a.mkdir(parents=True)
+            input_b.mkdir(parents=True)
+            _write_dataset(
+                input_a,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
+                    _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                ],
+            )
+            _write_dataset(
+                input_b,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 2000000, "c"),
+                    _record("generation-a", "equity:a", 11, 0, 2200000, "d"),
+                ],
+            )
+            output = root / "training.csv"
+            manifest = exporter.export_dataset([input_a, input_b], output, (1,))
+
+            # 两个存档的 generationId 都是 generation-a，直接合并会冲突；多输入必须前缀作用域名，
+            # 让 walk-forward 把不同存档当成独立时间序列而不是同一条行情的重复记录。
+            self.assertEqual(2, manifest["seriesCount"])
+            self.assertEqual(4, manifest["rowCount"])
+            self.assertEqual(
+                {"ds-one", "ds-two"},
+                {entry["scope"] for entry in manifest["inputFiles"]},
+            )
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(
+                [
+                    "ds-one::generation-a",
+                    "ds-one::generation-a",
+                    "ds-two::generation-a",
+                    "ds-two::generation-a",
+                ],
+                [row["generationId"] for row in rows],
+            )
+
+    def test_same_scope_inputs_merge_across_save_slots_and_deduplicate_overlap(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            save_a = (
+                root / "saves" / "save-a" / "sector_bourse" / "datasets" / "ds-shared"
+            )
+            save_b = (
+                root / "saves" / "save-b" / "sector_bourse" / "datasets" / "ds-shared"
+            )
+            input_a = save_a / "market-dataset-v1"
+            input_b = save_b / "market-dataset-v1"
+            input_a.mkdir(parents=True)
+            input_b.mkdir(parents=True)
+            _write_dataset(
+                input_a,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
+                    _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                ],
+            )
+            _write_dataset(
+                input_b,
+                [
+                    _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                    _record("generation-a", "equity:a", 12, 0, 1200000, "c"),
+                ],
+            )
+            output = root / "training.csv"
+            manifest = exporter.export_dataset([input_a, input_b], output, (1,))
+
+            # 相同 dataset_scope 表示同一战役的不同存档槽：day11 的相同哈希只保留一份，
+            # day10/11/12 则拼回一条连续序列并恢复跨槽的 1 日标签。
+            self.assertEqual(1, manifest["seriesCount"])
+            self.assertEqual(3, manifest["rowCount"])
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual({"generation-a"}, {row["generationId"] for row in rows})
+            self.assertEqual(["10", "11", "12"], [row["dayId"] for row in rows])
+            self.assertNotEqual("", rows[0]["future_return_ppm_1"])
+            self.assertNotEqual("", rows[1]["future_return_ppm_1"])
+            self.assertEqual("", rows[2]["future_return_ppm_1"])
+
+    def test_same_scope_conflicting_overlap_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            save_a = (
+                root / "saves" / "save-a" / "sector_bourse" / "datasets" / "ds-shared"
+            )
+            save_b = (
+                root / "saves" / "save-b" / "sector_bourse" / "datasets" / "ds-shared"
+            )
+            input_a = save_a / "market-dataset-v1"
+            input_b = save_b / "market-dataset-v1"
+            input_a.mkdir(parents=True)
+            input_b.mkdir(parents=True)
+            _write_dataset(
+                input_a,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
+                    _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                ],
+            )
+            _write_dataset(
+                input_b,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 2000000, "c"),
+                    _record("generation-a", "equity:a", 11, 0, 2200000, "d"),
+                ],
+            )
+
+            # 两份输入在同一战役同一天出现不同状态，却缺少能把后继连接到前驱的分支摘要；
+            # 这时不能猜哪份属于同一时间线，必须在建图阶段失败关闭。
+            with self.assertRaisesRegex(
+                exporter.DatasetError, "cannot disambiguate branch predecessor"
+            ):
+                exporter.export_dataset([input_a, input_b], root / "training.csv", (1,))
+
+    def test_duplicate_input_path_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            input_a = root / "ds-shared" / "market-dataset-v1"
+            input_a.mkdir(parents=True)
+            _write_dataset(
+                input_a,
+                [
+                _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
+                _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                ],
+            )
+            with self.assertRaisesRegex(
+                exporter.DatasetError, "duplicate market dataset input directory"
+            ):
+                exporter.export_dataset([input_a, input_a], root / "training.csv", (1,))
+
     def test_full_recorder_fixture_exports_stable_columns_manifest_and_signal_features(self) -> None:
         full_day = _fixture_document(10)
         full_record = full_day["records"][0]
@@ -668,18 +859,171 @@ class ExportMarketDatasetTest(unittest.TestCase):
             self.assertEqual("", rows[0]["future_return_ppm_2"])
             self.assertEqual("", rows[1]["future_return_ppm_1"])
 
-    def test_duplicate_tick_requires_identical_snapshot(self) -> None:
+    def test_same_snapshot_hash_with_different_payload_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             _write_dataset(
                 root,
                 [
                     _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
-                    _record("generation-a", "equity:a", 10, 0, 1000000, "b"),
+                    _record("generation-a", "equity:a", 10, 0, 1000001, "a"),
                 ],
             )
-            with self.assertRaises(exporter.DatasetError):
+            with self.assertRaisesRegex(exporter.DatasetError, "conflicting records"):
                 exporter.export_dataset(root, root / "training.csv", (1,))
+
+    def test_replay_branches_are_preserved_and_latest_path_is_default(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            # day10 为共同前缀；随后 A/B 两条路径在同一 generation 下分叉。
+            _write_document(
+                root,
+                "observations-branch-a-10-0.json",
+                [_record("generation-a", "equity:a", 10, 0, 1000000, "a")],
+                "2026-01-01T00:00:00.000Z",
+            )
+            for day, digest, previous, mark in (
+                (11, "b", "a", 1100000),
+                (12, "c", "b", 1200000),
+                (13, "d", "c", 1300000),
+            ):
+                _write_document(
+                    root,
+                    f"observations-branch-a-{day}-0.json",
+                    [
+                        _record(
+                            "generation-a",
+                            "equity:a",
+                            day,
+                            0,
+                            mark,
+                            digest,
+                            previous,
+                        )
+                    ],
+                    "2026-01-01T00:00:00.000Z",
+                )
+            for day, digest, previous, mark in (
+                (11, "e", "a", 900000),
+                (12, "f", "e", 800000),
+            ):
+                _write_document(
+                    root,
+                    f"observations-branch-b-{day}-0.json",
+                    [
+                        _record(
+                            "generation-a",
+                            "equity:a",
+                            day,
+                            0,
+                            mark,
+                            digest,
+                            previous,
+                        )
+                    ],
+                    "2026-01-02T00:00:00.000Z",
+                )
+
+            latest_output = root / "latest.csv"
+            latest_manifest = exporter.export_dataset(
+                root, latest_output, (1,), branch_policy="latest"
+            )
+            with latest_output.open("r", encoding="utf-8", newline="") as handle:
+                latest_rows = list(csv.DictReader(handle))
+            self.assertEqual(["1000000", "900000", "800000"], [
+                row["cleanMarkRaw"] for row in latest_rows
+            ])
+            self.assertEqual(1, latest_manifest["seriesCount"])
+            self.assertEqual(2, latest_manifest["quality"]["branching"]["leafPathsDiscovered"])
+            self.assertEqual(1, latest_manifest["quality"]["branching"]["leafPathsSelected"])
+
+            all_output = root / "all.csv"
+            all_manifest = exporter.export_dataset(
+                root, all_output, (1,), branch_policy="all"
+            )
+            with all_output.open("r", encoding="utf-8", newline="") as handle:
+                all_rows = list(csv.DictReader(handle))
+            generations = sorted({row["generationId"] for row in all_rows})
+            self.assertEqual(2, all_manifest["seriesCount"])
+            self.assertEqual(7, len(all_rows))
+            self.assertEqual(2, len(generations))
+            self.assertTrue(all("::branch-" in value for value in generations))
+            self.assertEqual(
+                ["-100000", "100000"],
+                sorted(
+                    row["future_return_ppm_1"]
+                    for row in all_rows
+                    if row["dayId"] == "10"
+                ),
+            )
+
+    def test_portable_archive_root_is_discovered_and_manifest_scope_wins(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "received-training-folder"
+            # 收件人重命名了作用域目录；内容清单中的稳定作用域仍然必须优先。
+            scope_dir = archive / "renamed-by-recipient"
+            dataset_dir = scope_dir / "market-dataset-v1"
+            dataset_dir.mkdir(parents=True)
+            (scope_dir / "training-archive.json").write_text(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "format": "sector-bourse-training-archive-v1",
+                        "datasetScopeId": "ds-original",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            _write_dataset(
+                dataset_dir,
+                [
+                    _record("generation-a", "equity:a", 10, 0, 1000000, "a"),
+                    _record("generation-a", "equity:a", 11, 0, 1100000, "b"),
+                ],
+                recorded_at="2026-01-01T00:00:00.000Z",
+            )
+            output = Path(temporary) / "training.csv"
+            manifest = exporter.export_dataset(archive, output, (1,))
+            self.assertEqual(2, manifest["rowCount"])
+            self.assertEqual("ds-original", dataset_scope_for(dataset_dir))
+
+    def test_portable_archive_with_two_campaigns_namespaces_identical_generations(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "sector_bourse_training"
+            for scope, mark in (("ds-one", 1000000), ("ds-two", 2000000)):
+                dataset_dir = archive / scope / "market-dataset-v1"
+                dataset_dir.mkdir(parents=True)
+                (archive / scope / "training-archive.json").write_text(
+                    json.dumps(
+                        {
+                            "schemaVersion": 1,
+                            "format": "sector-bourse-training-archive-v1",
+                            "datasetScopeId": scope,
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                _write_dataset(
+                    dataset_dir,
+                    [
+                        _record("generation-a", "equity:a", 10, 0, mark, "a"),
+                        _record("generation-a", "equity:a", 11, 0, mark + 10000, "b"),
+                    ],
+                    recorded_at="2026-01-01T00:00:00.000Z",
+                )
+            output = Path(temporary) / "training.csv"
+            manifest = exporter.export_dataset(archive, output, (1,))
+            with output.open("r", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+
+            self.assertEqual(2, manifest["seriesCount"])
+            self.assertEqual(4, manifest["rowCount"])
+            self.assertEqual(
+                {"ds-one::generation-a", "ds-two::generation-a"},
+                {row["generationId"] for row in rows},
+            )
 
     def test_window_does_not_use_future_rows_outside_the_window(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -893,6 +1237,10 @@ class ExportMarketDatasetTest(unittest.TestCase):
             self.assertEqual("10000", rows[1]["companyEconomicFlowDelta1dPpm"])
             self.assertEqual("1000", rows[1]["pastReturn1dPpm"])
             self.assertTrue(rows[20]["realizedVolatility20dPpm"])
+            # 每个声明的派生列都必须在完整历史行真正有值；列名拼错会让 director_forecast
+            # 因“全列缺失”过滤掉所有训练行，必须在导出器测试中直接拦住。
+            for column in exporter.DERIVED_COLUMNS:
+                self.assertNotEqual("", rows[20][column], column)
             self.assertNotIn("factionId", rows[0])
             self.assertNotIn("companyId", rows[0])
             self.assertIn(

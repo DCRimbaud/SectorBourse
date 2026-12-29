@@ -2,8 +2,8 @@ function [folds, config] = walk_forward_folds(generation, dayId, horizonDays, va
 %WALK_FORWARD_FOLDS 生成严格不泄漏的滚动时间切分。
 %
 % 输入：
-%   generation   每个样本所属的连续数据序列标识（字符串或字符串数组）
-%   dayId        每个样本对应的游戏日 ID（必须是从小到大连续的非负整数）
+%   generation   每个样本所属的数据序列标识（字符串或字符串数组）
+%   dayId        每个样本对应的已观察游戏日 ID；允许记录中断造成的缺口
 %   horizonDays  预测未来多少天；训练标签会看到 trainEnd 之后的 horizonDays 天，
 %                所以必须留出至少同样长的隔离带，防止训练标签碰到验证/测试日期
 %
@@ -24,7 +24,8 @@ function [folds, config] = walk_forward_folds(generation, dayId, horizonDays, va
 %   config  最终生效的切分参数与折数
 %
 % 关键不变量：
-%   1. 同一 generation 的 dayId 必须连续，否则裁掉缺失日期会破坏时间顺序；
+%   1. 同一 generation 按实际观察到的 dayId 排序切折，不补造缺失日期；缺口处的标签与
+%      滞后特征已由导出器截断，真实 dayId 的隔离检查在跨缺口时只会更严格；
 %   2. trainEnd 的未来标签不能进入 validationStart；
 %   3. validationEnd 的未来标签不能进入 testStart；
 %   4. 标准化和拟合只能在当前折的 trainMask 内完成，绝不能触碰验证/测试样本。
@@ -112,10 +113,8 @@ for generationIndex = 1:numel(generations)
         error('SectorBourse:Training:InvalidInput', ...
             'dayId must contain non-negative integers');
     end
-    if numel(days) > 1 && any(diff(days) ~= 1)
-        error('SectorBourse:Training:InvalidInput', ...
-            'dayIds must be consecutive within each generation');
-    end
+    % 录制可能因关闭采集或未保存而出现缺口；这里保留实际观察日序列，不补零也不伪造日期。
+    % validateFold 仍按真实 dayId 检查 purge 与 embargo，段内步长 1、跨段间隔更大。
 
     testStartIndex = initialTrainDays + gap + validationDays + gap;
     foldIndex = 0;
@@ -159,7 +158,7 @@ end
 if isempty(foldCells)
     minimum = initialTrainDays + 2 * gap + validationDays + testDays;
     error('SectorBourse:Training:NoFolds', ...
-        ['No complete walk-forward folds fit: need at least %d consecutive ', ...
+        ['No complete walk-forward folds fit: need at least %d observed ', ...
          'daily points for horizon=%d purge=%d embargo=%d'], ...
         minimum, horizonDays, purgeDays, embargoDays);
 end

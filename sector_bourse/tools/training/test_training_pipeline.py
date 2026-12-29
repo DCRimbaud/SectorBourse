@@ -168,18 +168,26 @@ class WalkForwardSplitTest(unittest.TestCase):
                 max_train_days=19,
             )
 
-    def test_rejects_nonconsecutive_days_and_insufficient_history(self) -> None:
-        with self.assertRaisesRegex(
-            walk_forward.TrainingSplitError, "must be consecutive"
-        ):
-            walk_forward.walk_forward_folds(
-                {"generation-a": [0, 1, 3, 4]},
-                horizon_days=1,
-                initial_train_days=1,
-                validation_days=1,
-                test_days=1,
-                embargo_days=0,
-            )
+    def test_accepts_observed_day_gaps_and_rejects_insufficient_history(self) -> None:
+        # 记录缺口不能被补成虚构交易日；折应在实际观察到的日序列上切分，并继续用真实
+        # dayId 检查标签隔离。这里的三段分别是 0..2、10..12、20..22。
+        folds = walk_forward.walk_forward_folds(
+            {"generation-a": [0, 1, 2, 10, 11, 12, 20, 21, 22]},
+            horizon_days=1,
+            initial_train_days=2,
+            validation_days=2,
+            test_days=2,
+            step_days=2,
+            purge_days=1,
+            embargo_days=0,
+        )
+        self.assertGreaterEqual(len(folds), 1)
+        first = folds[0]
+        self.assertEqual((0, 1), (first.train_start, first.train_end))
+        self.assertEqual((10, 11), (first.validation_start, first.validation_end))
+        self.assertEqual((20, 21), (first.test_start, first.test_end))
+        for fold in folds:
+            walk_forward.validate_fold_isolation(fold)
         with self.assertRaisesRegex(
             walk_forward.TrainingSplitError, "no complete walk-forward folds fit"
         ):

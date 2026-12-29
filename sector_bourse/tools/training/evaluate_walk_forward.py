@@ -16,7 +16,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 import training_contract
 import training_walk_forward as walk_forward
 
-TOOL_VERSION = "sector-bourse-walk-forward-evaluator-v1"
+TOOL_VERSION = "sector-bourse-walk-forward-evaluator-v2"
 MIN_STD = 1e-12
 PIVOT_EPSILON = 1e-12
 
@@ -212,9 +212,9 @@ def select_feature_columns(
             "factionMarketDelta1d",
             "factionEconomicFlowDelta5dPpm",
             "factionAssetDelta5dPpm",
-            "factionMarketDelta5dPpm",
+            "factionMarketDelta5d",
             "factionAssetDelta20dPpm",
-            "factionMarketDelta20dPpm",
+            "factionMarketDelta20d",
             "sectorEconomicFlowDelta1dPpm",
             "sectorAssetDelta1dPpm",
             "sectorEconomicFlowDelta5dPpm",

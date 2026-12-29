@@ -53,4 +53,15 @@ catch failureInfo
         'SectorBourse:Training:InvalidInput');
 end
 assert(failure);
+
+% 记录中断允许保留观察日缺口；折必须在观察到的日序列上生成，并用真实 dayId 保持隔离。
+gapDays = [(0:20)'; (30:50)'];
+gapGeneration = repmat("generation-gap", numel(gapDays), 1);
+gapFolds = walk_forward_folds(gapGeneration, gapDays, 1, ...
+    'InitialTrainDays', 5, 'ValidationDays', 3, 'TestDays', 3, ...
+    'StepDays', 3, 'PurgeDays', 1, 'EmbargoDays', 0);
+assert(~isempty(gapFolds));
+assert(all([gapFolds.trainEnd] + 1 < [gapFolds.validationStart]));
+assert(all([gapFolds.validationEnd] + 1 < [gapFolds.testStart]));
+
 disp('MATLAB_TRAINING_ANALYSIS_TEST=PASS');

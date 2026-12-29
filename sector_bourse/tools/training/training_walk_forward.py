@@ -146,11 +146,10 @@ def walk_forward_folds(
                 raise TrainingSplitError(
                     f"generation {generation_id} contains invalid dayId"
                 )
-        for previous, current in zip(days, days[1:]):
-            if current != previous + 1:
-                raise TrainingSplitError(
-                    f"generation {generation_id} dayIds must be consecutive"
-                )
+        # 录制可能因为关闭采集或未保存而出现缺口。这里按“实际观察到的日序列”切分，
+        # 不补造缺失日期；导出器已在缺口处截断未来标签和滞后特征，所以折界只需保持
+        # 观察顺序。validate_fold_isolation 仍用真实 dayId 校验 purge/embargo，段内相邻
+        # 日差为 1，跨段日差只会更大，因而不会因忽略缺口而放宽隔离。
 
         test_start_index = initial + gap + validation + gap
         fold_index = 0
@@ -206,7 +205,7 @@ def walk_forward_folds(
         minimum = initial + 2 * gap + validation + test
         raise TrainingSplitError(
             "no complete walk-forward folds fit; "
-            f"need at least {minimum} consecutive daily points for "
+            f"need at least {minimum} observed daily points for "
             f"horizon={horizon}, purge={purge}, embargo={embargo}"
         )
     fits = sorted(folds, key=lambda value: (value.fold_index, value.generation_id))

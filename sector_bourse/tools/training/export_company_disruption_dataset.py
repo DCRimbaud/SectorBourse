@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """公司停产观察数据集导出器。
 
-职责：把 `company-disruption-observation-v1` JSON 文件整理为确定 CSV 和 manifest，
-并校验缺失证据不会被伪造成零值。
-边界：只读离线数据集，不启动游戏、不读取存档、不训练模型。
+职责：从便携训练归档、作用域目录或旧存档数据集中发现 `company-disruption-observation-v1`，
+整理为确定 CSV 和 manifest，并校验缺失证据不会被伪造成零值。
+边界：只读离线 JSON，不启动游戏、不修改源数据、不训练模型。该数据集当前没有市场观察的
+前日摘要链接，因此同一身份出现不同保存时间时确定性选择较新的保存观察，原始分支全部保留。
+失败语义：输入损坏、同一保存批次出现冲突值或必需列缺失时立即失败关闭。
 """
 
 from __future__ import annotations
@@ -14,13 +16,14 @@ import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import training_contract
+from training_inputs import TrainingInputError, normalize_dataset_inputs
 
 DATASET_ID = "company-disruption-observation-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-company-disruption-export-v2"
+SCRIPT_VERSION = "sector-bourse-company-disruption-export-v3"
 DOMAIN_ID = "company_disruption_valuation"
 REQUIRED_COLUMNS = tuple(training_contract.domain_by_id(DOMAIN_ID).required_columns)
 IDENTITY_COLUMNS = ("generationId", "companyId", "instrumentId", "dayId", "tick")
@@ -161,19 +164,64 @@ def _parse_record(
     return row
 
 
-def load_rows(input_dir: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
-    documents = _load_documents(input_dir)
+def _load_rows_with_metadata(
+    input_dir: Path | Sequence[Path],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]], Dict[str, int]]:
+    try:
+        normalized_inputs = normalize_dataset_inputs(input_dir, DATASET_ID)
+    except TrainingInputError as failure:
+        raise DatasetError(str(failure)) from failure
+    include_scope_metadata = (
+        len(normalized_inputs) > 1
+        or len({entry.scope for entry in normalized_inputs}) > 1
+    )
     rows_by_key: Dict[Tuple[str, str, int, int], Dict[str, Any]] = {}
+    recorded_at_by_key: Dict[Tuple[str, str, int, int], str] = {}
     sources: List[Dict[str, str]] = []
-    for path, document in documents:
-        sources.append({"file": path.name, "sha256": _hash_file(path)})
-        for index, raw in enumerate(document["records"]):
-            row = _parse_record(path, document, raw, index)
-            key = (row["generationId"], row["companyId"], row["dayId"], row["tick"])
-            existing = rows_by_key.get(key)
-            if existing is not None and existing != row:
-                raise DatasetError(f"{path.name}: conflicting duplicate record {key}")
-            rows_by_key[key] = row
+    branch_candidates_resolved = 0
+    duplicate_rows = 0
+    for normalized in normalized_inputs:
+        documents = _load_documents(normalized.path)
+        for path, document in documents:
+            source = {"file": path.name, "sha256": _hash_file(path)}
+            if include_scope_metadata:
+                source["scope"] = normalized.scope
+            sources.append(source)
+            recorded_at_value = document.get("recordedAt")
+            recorded_at = (
+                recorded_at_value.strip()
+                if isinstance(recorded_at_value, str)
+                else ""
+            )
+            exported_generation = (
+                f"{normalized.namespace_scope}::{document['generationId']}"
+                if normalized.namespace_scope is not None
+                else str(document["generationId"])
+            )
+            for index, raw in enumerate(document["records"]):
+                row = _parse_record(path, document, raw, index)
+                row["generationId"] = exported_generation
+                key = (
+                    row["generationId"],
+                    row["companyId"],
+                    row["dayId"],
+                    row["tick"],
+                )
+                existing = rows_by_key.get(key)
+                if existing is None:
+                    rows_by_key[key] = row
+                    recorded_at_by_key[key] = recorded_at
+                    continue
+                if existing == row:
+                    duplicate_rows += 1
+                    continue
+                previous_recorded_at = recorded_at_by_key[key]
+                if recorded_at == previous_recorded_at:
+                    raise DatasetError(f"{path.name}: conflicting duplicate record {key}")
+                if recorded_at > previous_recorded_at:
+                    rows_by_key[key] = row
+                    recorded_at_by_key[key] = recorded_at
+                branch_candidates_resolved += 1
     rows = sorted(
         rows_by_key.values(),
         key=lambda item: (
@@ -183,6 +231,17 @@ def load_rows(input_dir: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, str
             item["companyId"],
         ),
     )
+    stats = {
+        "branchCandidatesResolvedByLatestRecordedAt": branch_candidates_resolved,
+        "duplicateRowsRemoved": duplicate_rows,
+    }
+    return rows, sources, stats
+
+
+def load_rows(
+    input_dir: Path | Sequence[Path],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
+    rows, sources, _stats = _load_rows_with_metadata(input_dir)
     return rows, sources
 
 
@@ -194,6 +253,7 @@ def _manifest_payload(
     output_path: Path,
     rows: List[Dict[str, Any]],
     sources: List[Dict[str, str]],
+    branch_stats: Mapping[str, int],
 ) -> Dict[str, Any]:
     complete_rows = sum(1 for row in rows if _is_complete(row))
     contract = training_contract.domain_by_id(DOMAIN_ID)
@@ -210,12 +270,13 @@ def _manifest_payload(
         "completeRowCount": complete_rows,
         "incompleteRowCount": len(rows) - complete_rows,
         "sourceFiles": sources,
+        "branchResolution": dict(branch_stats),
         "outputSha256": _hash_file(output_path),
     }
 
 
-def export_dataset(input_dir: Path, output_path: Path) -> Dict[str, Any]:
-    rows, sources = load_rows(input_dir)
+def export_dataset(input_dir: Path | Sequence[Path], output_path: Path) -> Dict[str, Any]:
+    rows, sources, branch_stats = _load_rows_with_metadata(input_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(CSV_COLUMNS), lineterminator="\n")
@@ -227,7 +288,7 @@ def export_dataset(input_dir: Path, output_path: Path) -> Dict[str, Any]:
                     for column in CSV_COLUMNS
                 }
             )
-    manifest = _manifest_payload(output_path, rows, sources)
+    manifest = _manifest_payload(output_path, rows, sources, branch_stats)
     manifest_path = output_path.with_name(output_path.name + ".manifest.json")
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
@@ -240,7 +301,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Export company-disruption-observation-v1 JSON into deterministic CSV."
     )
-    parser.add_argument("--input", required=True, type=Path, help="dataset directory")
+    parser.add_argument(
+        "--input",
+        required=True,
+        action="append",
+        type=Path,
+        help=(
+            "company disruption dataset dir, campaign scope dir, shared training "
+            "archive, or saves root; repeatable"
+        ),
+    )
     parser.add_argument("--output", required=True, type=Path, help="output CSV path")
     arguments = parser.parse_args()
     try:

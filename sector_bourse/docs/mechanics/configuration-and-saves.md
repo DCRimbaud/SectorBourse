@@ -27,7 +27,7 @@
 | `display.showEconomyPreview` / `showParticipantAttribution` | 是否展示经济预览与参与者归因 |
 | `display.reduceMotion` | 降低动画/动态效果 |
 | `display.developerMode` / `uiLoggingEnabled` / `uiLoggingDetailed` | 诊断与日志开关（普通玩家可保持关闭） |
-| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制；只在游戏保存成功后写入当前存档目录 |
+| `display.marketDatasetRecordingEnabled` | 独立控制训练数据集录制；只在游戏保存成功后写入当前战役的共享训练归档 |
 | `wallet.extendCreditLimitTo64Bit` | 允许钱包信用点上限扩展到 64 位范围 |
 
 ### 交易与账户默认值
@@ -102,16 +102,28 @@ fallback 价格 `1,000` 信用点，每手 `100` 股。
 ### 训练数据与存档绑定
 
 - 训练采集不使用业务快照的 `generationId` 充当跨存档身份；每个存档在 `persistent-data` 中维护独立的
-  非业务元数据键 `sector_bourse.dataset_scope.v1`，只用于隔离采集目录。
-- 数据集写入当前实际保存的存档目录：
-  `<saves>/<saveDir>/sector_bourse/datasets/<scopeId>/market-dataset-v1/`；公司停产观察位于同级
-  `company-disruption-observation-v1/`。自动保存和“另存为”按保存回调当时的目标存档目录落盘。
+  非业务元数据键 `sector_bourse.dataset_scope.v1`，只用于把同一战役的多次保存归入同一训练
+  作用域。新开局会生成新的 `ds-...`；复制存档或“另存为”保留原作用域，因而仍视为同一战役。
+- 数据集写入独立于存档槽的共享目录：
+  `<saves>/sector_bourse_training/<scopeId>/market-dataset-v1/`；公司停产观察位于同级
+  `company-disruption-observation-v1/`。作用域根中的 `training-archive.json` 保存稳定
+  `datasetScopeId`，即使整个文件夹被改名或复制，导出器仍能识别原战役。
+- 自动保存、手动保存、“另存为”、覆盖旧档和换用多个存档槽都只向同一作用域归档追加；删除某个
+  存档槽、重开新档或只复制分享 `sector_bourse_training/<scopeId>` 都不会丢掉归档本身。多个战役
+  可以并存于同一个 `sector_bourse_training` 根目录，导出时按作用域隔离。
 - 启用 `display.marketDatasetRecordingEnabled` 的旧存档首次读入且尚无作用域键时，会自动补建作用域；
   已经带有作用域键的同一存档再次读档不会重复排队当日观察，避免同日交易后再保存触发伪分支冲突。
 - 日常推进只在内存排队，成功保存后的 `afterGameSave` 才整批写入；保存失败、退出未保存或进程崩溃会丢弃
   未落盘队列。关闭采集开关只丢弃待写队列，不删除既有的已保存文件。
-- 数据位于存档槽自己的目录，删除该存档会连同训练集一并删除；也可以只删除其中的 `sector_bourse`
-  子目录而不影响 `campaign.xml`、`descriptor.xml` 与业务快照。
+- 观察文件按“移除 `recordedAt` 后的完整文档内容”生成 SHA-256 指纹并写入不可变文件名。
+  重复读档、复制同一归档或重复保存同一状态会自动去重；同一 `generation/day/tick` 出现不同内容时
+  会保存为不同文件，因此回档重玩形成的多条时间线不会互相覆盖，也不会因同名冲突停止录制。
+- 导出器使用 `previousDaySummaryHash -> snapshotHash` 重建分支。默认导出最新末端路径；显式
+  `--branch-policy all` 才把每个末端路径作为独立序列，具体命令和边界见
+  [训练数据导出与归档](../../tools/training/README.md)。
+- 旧版本位于 `<save>/sector_bourse/datasets/<scopeId>/` 的数据不会在运行时自动搬移，也不会
+  被删除；可用 `tools/training/collect_training_archive.py` 按内容去重合并到共享归档。
+  新版本运行时不会把旧存档槽目录当作写入目标，避免再次把同一战役拆回多个存档槽。
 
 ## 6. 建议的配置流程
 

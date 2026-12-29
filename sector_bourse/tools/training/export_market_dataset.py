@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Export market-dataset-v1 JSON files into a labeled, reproducible CSV."""
+"""把 market-dataset-v1 观察导出为可复现的带标签 CSV。
+
+职责：发现便携训练归档或旧存档内的市场观察，按战役作用域和分支链去重/选路，生成连续
+窗口、历史特征、未来标签与校验清单。
+边界：只读离线 JSON，不启动游戏、不修改源数据；默认选择最新末端分支，全部末端分支必须
+显式请求，避免在未说明的情况下重复共享前缀。
+失败语义：输入损坏、作用域冲突、分支前驱无法判定或同一快照内容不一致时立即失败关闭。
+"""
 
 from __future__ import annotations
 
@@ -10,19 +17,26 @@ import json
 import math
 import sys
 from collections import defaultdict
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 import training_contract
+from training_inputs import (
+    DatasetInput,
+    TrainingInputError,
+    normalize_dataset_inputs,
+)
 
 DATASET_ID = "market-dataset-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-training-export-v4"
+SCRIPT_VERSION = "sector-bourse-training-export-v6"
 MAX_HORIZON_DAYS = 365
 MAX_WINDOW_DAYS = MAX_HORIZON_DAYS + 1
 DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS
 DEFAULT_WINDOW_STRIDE_DAYS = 365
 DEFAULT_HORIZONS = training_contract.DEFAULT_HORIZONS
+BRANCH_POLICIES = ("latest", "all")
 
 CORE_COLUMNS = (
     "cleanMarkRaw",
@@ -110,9 +124,9 @@ DERIVED_COLUMNS = (
     "factionMarketDelta1d",
     "factionEconomicFlowDelta5dPpm",
     "factionAssetDelta5dPpm",
-    "factionMarketDelta5dPpm",
+    "factionMarketDelta5d",
     "factionAssetDelta20dPpm",
-    "factionMarketDelta20dPpm",
+    "factionMarketDelta20d",
     "sectorEconomicFlowDelta1dPpm",
     "sectorAssetDelta1dPpm",
     "sectorEconomicFlowDelta5dPpm",
@@ -170,6 +184,23 @@ def _observation_paths(input_dir: Path) -> List[Path]:
     return [selected[name] for name in sorted(selected)]
 
 
+def _normalize_input_dirs(
+    input_dirs: Path | Sequence[Path],
+) -> List[DatasetInput]:
+    """把单个或多个输入根展开为唯一的数据集目录和作用域。
+
+    真实游戏会把同一战役的观察分散到多个存档槽：每个槽都在
+    `<saves>/<saveDir>/sector_bourse/datasets/<scope>/market-dataset-v1` 下保存旧数据；
+    新版本则把同一战役的观察写入独立归档 `<saves>/sector_bourse_training/<scope>`。
+    输入可以是任一数据集目录、作用域目录、分享归档根或 saves 根，递归发现后按稳定作用域
+    合并。不同作用域才给 generationId 加前缀，避免两个战役的 `0000000001` 串档。
+    """
+    try:
+        return normalize_dataset_inputs(input_dirs, DATASET_ID)
+    except TrainingInputError as failure:
+        raise DatasetError(str(failure)) from failure
+
+
 def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
     paths = _observation_paths(input_dir)
     if not paths:
@@ -188,13 +219,71 @@ def _load_documents(input_dir: Path) -> List[Tuple[Path, Mapping[str, Any]]]:
     return documents
 
 
-def _collect_series(
-    documents: Sequence[Tuple[Path, Mapping[str, Any]]]
-) -> Dict[Tuple[str, str], List[Mapping[str, Any]]]:
-    by_identity: Dict[Tuple[str, str, int], Mapping[str, Any]] = {}
-    for path, document in documents:
+@dataclass(frozen=True)
+class _RecordNode:
+    """分支图中的一个不可变市场快照节点。"""
+
+    scope: str
+    generation: str
+    instrument: str
+    day: int
+    tick: int
+    snapshot_hash: str
+    previous_hash: str
+    record: Mapping[str, Any]
+    recorded_at: str
+
+    @property
+    def key(self) -> Tuple[str, str, str, int, int, str]:
+        return (
+            self.scope,
+            self.generation,
+            self.instrument,
+            self.day,
+            self.tick,
+            self.snapshot_hash,
+        )
+
+
+def _canonical_record_bytes(record: Mapping[str, Any]) -> bytes:
+    return (
+        json.dumps(
+            record,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        + "\n"
+    ).encode("utf-8")
+
+
+def _previous_day_summary_hash(record: Mapping[str, Any]) -> str:
+    participant = record.get("participant")
+    if not isinstance(participant, Mapping):
+        return ""
+    value = participant.get("previousDaySummaryHash")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _collect_nodes(
+    documents: Sequence[Tuple[str, str | None, Path, Mapping[str, Any]]]
+) -> Dict[Tuple[str, str, str], List[_RecordNode]]:
+    """按快照身份收集节点并按作用域/代际/标的拆分时间线。
+
+    同一 `snapshotHash` 在两份复制归档里出现时必须逐字段一致；只忽略保存时间
+    `recordedAt`。同一 day/tick 下不同 snapshotHash 是回档重玩产生的候选分支，不能在这里
+    当成重复记录丢弃。
+    """
+    by_key: Dict[Tuple[str, str, str, int, int, str], Tuple[_RecordNode, bytes]] = {}
+    for dataset_scope, _namespace_scope, path, document in documents:
         document_generation = _require_text(
             document.get("generationId"), f"{path.name}.generationId"
+        )
+        recorded_at_value = document.get("recordedAt")
+        recorded_at = (
+            recorded_at_value.strip()
+            if isinstance(recorded_at_value, str)
+            else ""
         )
         records = document.get("records")
         if not isinstance(records, list):
@@ -211,24 +300,230 @@ def _collect_series(
             )
             day = _require_int(record.get("dayId"), f"{path.name}.records[{index}].dayId")
             tick = _require_int(record.get("tick"), f"{path.name}.records[{index}].tick")
-            key = (generation, instrument, day)
-            existing = by_identity.get(key)
-            if existing is None or tick > _require_int(existing.get("tick"), "existing.tick"):
-                by_identity[key] = record
+            snapshot_hash = _require_text(
+                record.get("snapshotHash"),
+                f"{path.name}.records[{index}].snapshotHash",
+            )
+            node = _RecordNode(
+                scope=dataset_scope,
+                generation=generation,
+                instrument=instrument,
+                day=day,
+                tick=tick,
+                snapshot_hash=snapshot_hash,
+                previous_hash=_previous_day_summary_hash(record),
+                record=record,
+                recorded_at=recorded_at,
+            )
+            key = node.key
+            canonical = _canonical_record_bytes(record)
+            existing_entry = by_key.get(key)
+            if existing_entry is None:
+                by_key[key] = (node, canonical)
                 continue
-            if tick == _require_int(existing.get("tick"), "existing.tick"):
-                existing_hash = _require_text(existing.get("snapshotHash"), "snapshotHash")
-                current_hash = _require_text(record.get("snapshotHash"), "snapshotHash")
-                if existing_hash != current_hash:
-                    raise DatasetError(
-                        f"conflicting records for generation={generation} "
-                        f"instrument={instrument} day={day} tick={tick}"
-                    )
+            existing, existing_bytes = existing_entry
+            if canonical != existing_bytes:
+                raise DatasetError(
+                    f"conflicting records for scope={dataset_scope} "
+                    f"generation={generation} instrument={instrument} "
+                    f"day={day} tick={tick} snapshot={snapshot_hash}"
+                )
+            # 多份副本合并时保留最早记录时间，防止复制归档把旧节点伪装成新分支。
+            if recorded_at and (
+                not existing.recorded_at or recorded_at < existing.recorded_at
+            ):
+                by_key[key] = (replace(existing, recorded_at=recorded_at), canonical)
 
-    result: Dict[Tuple[str, str], List[Mapping[str, Any]]] = defaultdict(list)
-    for (generation, instrument, _day), record in sorted(by_identity.items()):
-        result[(generation, instrument)].append(record)
-    return dict(result)
+    grouped: Dict[Tuple[str, str, str], List[_RecordNode]] = defaultdict(list)
+    for node, _canonical in by_key.values():
+        grouped[(node.scope, node.generation, node.instrument)].append(node)
+    for values in grouped.values():
+        values.sort(key=lambda item: (item.day, item.tick, item.snapshot_hash))
+    return dict(grouped)
+
+
+def _paths_to_leaves(
+    scope: str,
+    generation: str,
+    instrument: str,
+    nodes: List[_RecordNode],
+) -> List[List[_RecordNode]]:
+    """用前日摘要哈希重建连续分支，并返回从根到每个末端的完整路径。"""
+    by_hash: Dict[str, List[_RecordNode]] = defaultdict(list)
+    by_day: Dict[int, List[_RecordNode]] = defaultdict(list)
+    by_key = {node.key: node for node in nodes}
+    for node in nodes:
+        by_hash[node.snapshot_hash].append(node)
+        by_day[node.day].append(node)
+
+    parents: Dict[
+        Tuple[str, str, str, int, int, str],
+        Tuple[str, str, str, int, int, str] | None,
+    ] = {}
+    child_count: Dict[Tuple[str, str, str, int, int, str], int] = defaultdict(int)
+    processed: List[_RecordNode] = []
+    for node in sorted(nodes, key=lambda item: (item.day, item.tick, item.snapshot_hash)):
+        parent: _RecordNode | None = None
+        if node.previous_hash:
+            linked = [
+                candidate
+                for candidate in by_hash.get(node.previous_hash, [])
+                if candidate.day < node.day
+            ]
+            if linked:
+                parent = max(linked, key=lambda item: (item.day, item.tick))
+        if parent is None:
+            previous_day = by_day.get(node.day - 1, [])
+            distinct_hashes = {candidate.snapshot_hash for candidate in previous_day}
+            if len(distinct_hashes) == 1:
+                # 兼容旧夹具和早期记录：缺少 previousDaySummaryHash 时，唯一前日状态可无歧义续接。
+                parent = max(previous_day, key=lambda item: item.tick)
+            else:
+                open_tails = [
+                    candidate
+                    for candidate in processed
+                    if child_count[candidate.key] == 0
+                    and candidate.day < node.day
+                ]
+                if len(open_tails) == 1:
+                    # 关闭采集、漏记某些天或旧数据缺口后，只有一个未分叉尾节点时仍沿用该序列；
+                    # 标签层会因真实 dayId 不连续而停止，不会伪造跨缺口收益。
+                    parent = open_tails[0]
+                elif len(open_tails) > 1:
+                    raise DatasetError(
+                        "cannot disambiguate branch predecessor for "
+                        f"scope={scope} generation={generation} instrument={instrument} "
+                        f"day={node.day} snapshot={node.snapshot_hash}: multiple open "
+                        "branch tails exist and previousDaySummaryHash did not match"
+                    )
+            if len(distinct_hashes) > 1 and parent is None:
+                raise DatasetError(
+                    "cannot disambiguate branch predecessor for "
+                    f"scope={scope} generation={generation} instrument={instrument} "
+                    f"day={node.day} snapshot={node.snapshot_hash}: previous day has "
+                    f"{len(distinct_hashes)} states and previousDaySummaryHash did not match"
+                )
+        parents[node.key] = None if parent is None else parent.key
+        if parent is not None:
+            child_count[parent.key] += 1
+        processed.append(node)
+
+    # 同一父节点和同日出现多个 tick 时，只保留最高 tick 的最终状态；若低 tick 节点仍有后继
+    # 则保留它，避免破坏已记录成链的旧数据。
+    parent_keys = {parent for parent in parents.values() if parent is not None}
+    groups_by_parent_day: Dict[
+        Tuple[Tuple[str, str, str, int, int, str] | None, int],
+        List[_RecordNode],
+    ] = defaultdict(list)
+    for node in nodes:
+        groups_by_parent_day[(parents[node.key], node.day)].append(node)
+    kept_keys = set(parent_keys)
+    for same_parent_nodes in groups_by_parent_day.values():
+        highest_tick = max(node.tick for node in same_parent_nodes)
+        for node in same_parent_nodes:
+            if node.tick == highest_tick:
+                kept_keys.add(node.key)
+
+    kept_nodes = [node for node in nodes if node.key in kept_keys]
+    kept_parents = {
+        node.key: parents[node.key]
+        for node in kept_nodes
+    }
+    kept_child_count: Dict[Tuple[str, str, str, int, int, str], int] = defaultdict(int)
+    for parent_key in kept_parents.values():
+        if parent_key is not None:
+            kept_child_count[parent_key] += 1
+    leaves = [node for node in kept_nodes if kept_child_count[node.key] == 0]
+
+    paths: List[List[_RecordNode]] = []
+    for leaf in leaves:
+        reversed_path: List[_RecordNode] = []
+        current_key = leaf.key
+        while True:
+            current = by_key[current_key]
+            reversed_path.append(current)
+            parent_key = kept_parents[current_key]
+            if parent_key is None:
+                break
+            current_key = parent_key
+        paths.append(list(reversed(reversed_path)))
+    return paths
+
+
+def _branch_rank(path: Sequence[_RecordNode]) -> Tuple[str, int, int, int, str]:
+    leaf = path[-1]
+    # 最近实际保存的路径优先；旧数据没有 recordedAt 时自然退化到终点日和 tick。
+    return (
+        leaf.recorded_at,
+        leaf.day,
+        leaf.tick,
+        len(path),
+        leaf.snapshot_hash,
+    )
+
+
+def _collect_series(
+    documents: Sequence[Tuple[str, str | None, Path, Mapping[str, Any]]],
+    branch_policy: str = "latest",
+) -> Tuple[
+    Dict[Tuple[str, str], List[Mapping[str, Any]]],
+    Dict[str, Any],
+]:
+    """选择线性或全部分支，并返回可导出的序列及分支摘要。"""
+    if branch_policy not in BRANCH_POLICIES:
+        raise DatasetError(
+            f"branchPolicy must be one of: {', '.join(BRANCH_POLICIES)}"
+        )
+    grouped = _collect_nodes(documents)
+    namespace_by_scope = {
+        document[0]: document[1]
+        for document in documents
+        if document[1] is not None
+    }
+    result: Dict[Tuple[str, str], List[Mapping[str, Any]]] = {}
+    series_with_multiple_leaves = 0
+    leaf_paths_discovered = 0
+    leaf_paths_selected = 0
+    for (scope, generation, instrument), nodes in sorted(grouped.items()):
+        namespace_scope = namespace_by_scope.get(scope)
+        base_generation = (
+            f"{namespace_scope}::{generation}"
+            if namespace_scope is not None
+            else generation
+        )
+        paths = _paths_to_leaves(scope, generation, instrument, nodes)
+        if not paths:
+            continue
+        paths.sort(key=_branch_rank)
+        leaf_paths_discovered += len(paths)
+        if branch_policy == "latest":
+            selected_paths = [paths[-1]]
+        else:
+            selected_paths = paths
+        leaf_paths_selected += len(selected_paths)
+        if len(paths) > 1:
+            series_with_multiple_leaves += 1
+        for path in selected_paths:
+            exported_generation = base_generation
+            if branch_policy == "all" and len(paths) > 1:
+                path_digest = hashlib.sha256(
+                    "\n".join(node.snapshot_hash for node in path).encode("ascii")
+                ).hexdigest()[:12]
+                exported_generation = f"{base_generation}::branch-{path_digest}"
+            records = [node.record for node in path]
+            series_key = (exported_generation, instrument)
+            if series_key in result:
+                raise DatasetError(
+                    f"duplicate exported series identity: {exported_generation}/{instrument}"
+                )
+            result[series_key] = records
+    branching = {
+        "policy": branch_policy,
+        "seriesWithMultipleLeafPaths": series_with_multiple_leaves,
+        "leafPathsDiscovered": leaf_paths_discovered,
+        "leafPathsSelected": leaf_paths_selected,
+    }
+    return result, branching
 
 
 def _signal_features(participant: Mapping[str, Any] | None) -> Dict[str, int]:
@@ -607,14 +902,15 @@ def _write_json_atomic(path: Path, value: Mapping[str, Any]) -> None:
 
 
 def export_dataset(
-    input_dir: Path,
+    input_dir: Path | Sequence[Path],
     output_csv: Path,
     horizons: Sequence[int] = DEFAULT_HORIZONS,
     window_days: int = DEFAULT_WINDOW_DAYS,
     window_stride_days: int = DEFAULT_WINDOW_STRIDE_DAYS,
     require_min_days_per_series: int = 0,
+    branch_policy: str = "latest",
 ) -> Dict[str, Any]:
-    """Export all observation files and write a manifest sidecar."""
+    """导出输入根下发现的全部分支快照，并写入可复核的 manifest 伴随文件。"""
     checked_horizons = tuple(sorted(set(int(value) for value in horizons)))
     if (
         not checked_horizons
@@ -628,8 +924,26 @@ def export_dataset(
         raise DatasetError("windowStrideDays must be positive")
     if require_min_days_per_series < 0:
         raise DatasetError("requireMinDaysPerSeries must be non-negative")
-    documents = _load_documents(input_dir)
-    series = _collect_series(documents)
+    if branch_policy not in BRANCH_POLICIES:
+        raise DatasetError(
+            f"branchPolicy must be one of: {', '.join(BRANCH_POLICIES)}"
+        )
+    normalized_inputs = _normalize_input_dirs(input_dir)
+    include_scope_metadata = (
+        len(normalized_inputs) > 1
+        or len({entry.scope for entry in normalized_inputs}) > 1
+    )
+    documents: List[Tuple[str, str | None, Path, Mapping[str, Any]]] = []
+    for normalized in normalized_inputs:
+        try:
+            loaded = _load_documents(normalized.path)
+        except DatasetError as failure:
+            raise DatasetError(f"{normalized.scope}: {failure}") from failure
+        for path, document in loaded:
+            documents.append(
+                (normalized.scope, normalized.namespace_scope, path, document)
+            )
+    series, branching = _collect_series(documents, branch_policy)
     series_runs = {
         key: _longest_consecutive_run(records)
         for key, records in series.items()
@@ -723,7 +1037,12 @@ def export_dataset(
         "windowDays": window_days,
         "windowStrideDays": window_stride_days,
         "inputFiles": [
-            {"name": path.name, "sha256": _hash_file(path)} for path, _document in documents
+            {
+                **({"scope": dataset_scope} if include_scope_metadata else {}),
+                "name": path.name,
+                "sha256": _hash_file(path),
+            }
+            for dataset_scope, _namespace_scope, path, _document in documents
         ],
         "outputCsv": output_csv.name,
         "outputSha256": _hash_file(output_csv),
@@ -740,6 +1059,7 @@ def export_dataset(
                 )
                 for horizon in checked_horizons
             },
+            "branching": branching,
         },
         "columns": columns,
         "schema": training_contract.dataset_schema(
@@ -764,7 +1084,16 @@ def export_dataset(
 
 def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="market-dataset-v1 directory")
+    parser.add_argument(
+        "--input",
+        required=True,
+        action="append",
+        type=Path,
+        help=(
+            "market-dataset-v1 dir, campaign scope dir, shared training archive, "
+            "or saves root; repeat to pool independent inputs"
+        ),
+    )
     parser.add_argument("--output", required=True, type=Path, help="destination CSV")
     parser.add_argument(
         "--horizons",
@@ -781,6 +1110,15 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default=0,
         help="fail export if any instrument series has fewer consecutive days",
     )
+    parser.add_argument(
+        "--branch-policy",
+        choices=BRANCH_POLICIES,
+        default="latest",
+        help=(
+            "latest follows the newest observed leaf path; all exports every "
+            "leaf path as a separate generationId (shared prefixes are repeated)"
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -795,6 +1133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.window_days,
             args.window_stride_days,
             args.require_min_days_per_series,
+            args.branch_policy,
         )
     except (DatasetError, OSError, json.JSONDecodeError) as failure:
         print(f"training export failed: {failure}", file=sys.stderr)
