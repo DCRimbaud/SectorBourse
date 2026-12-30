@@ -22,7 +22,7 @@ use sxb_corporate::{
 };
 
 /// 当前运行时命名与准入策略版本。
-pub const COMPANY_RUNTIME_NAMING_POLICY_VERSION_V1: &str = "company-runtime-naming-v1";
+pub const COMPANY_RUNTIME_NAMING_POLICY_VERSION_V1: &str = "company-runtime-naming-v2";
 /// 运行时生成目录条目的来源标签。
 pub const COMPANY_RUNTIME_GENERATED_CATALOG_SOURCE_V1: &str = "RUNTIME_GENERATED";
 /// 运行时生成目录条目的初始展示状态。
@@ -113,8 +113,24 @@ const BRAND_CLASS_ROOT_V1: u8 = 2;
 const BRAND_CLASS_PLACE_V1: u8 = 4;
 const BRAND_CLASS_FACILITY_V1: u8 = 8;
 const MAX_GENERATED_CHINESE_CHARS: usize = 9;
+const MIN_GENERATED_CHINESE_CHARS: usize = 4;
 const MAX_GENERATED_ENGLISH_CHARS: usize = 64;
 const MAX_GENERATED_ENGLISH_SYLLABLES: u32 = 12;
+const THEME_TAG_COUNT_V1: usize = THEME_TAGS_V1.len();
+// 命名证据必须区分“势力为什么存在”和“它现在碰巧拥有什么产业”。以下权重让名称、背景描述
+// 与产业标签分别贡献，并对重复出现封顶，避免长文本或大量殖民地把单一主题无限放大。
+const DISPLAY_NAME_THEME_WEIGHT_V1: u16 = 20;
+const DESCRIPTION_THEME_HIT_WEIGHT_V1: u16 = 6;
+const DESCRIPTION_THEME_HIT_LIMIT_V1: u16 = 4;
+const INDUSTRY_TAG_HIT_WEIGHT_V1: u16 = 3;
+const INDUSTRY_TAG_HIT_LIMIT_V1: u16 = 4;
+const COMPOUND_THEME_PENALTY_V1: u16 = 10;
+const GENERIC_FALLBACK_FORM_IDS_V1: [&str; 4] = [
+    "form.company",
+    "form.generic_holdings",
+    "form.generic_group",
+    "form.generic_enterprises",
+];
 
 /// 单个势力显式公司政策。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -349,9 +365,51 @@ struct CompanyFormV1 {
 
 #[derive(Clone, Debug)]
 struct ThemeAliasV1 {
+    tag_index: usize,
     tag_bit: u128,
-    tag: String,
     alias: String,
+}
+
+/// 一次势力观察得到的主题证据。
+///
+/// `mask` 只表达是否命中，供诊断和中性兜底判断；真正参与候选排序的是 `weights` 中按来源
+/// 累加并封顶的证据分。显示名高于背景描述，背景描述又高于当前产业标签，防止某座农场或
+/// 矿场压过势力的长期身份。结构非空、无业务上限，所有累计均使用饱和加法避免异常长文本溢出。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ThemeEvidenceV1 {
+    mask: u128,
+    weights: [u16; THEME_TAG_COUNT_V1],
+}
+
+impl Default for ThemeEvidenceV1 {
+    fn default() -> Self {
+        Self {
+            mask: 0,
+            weights: [0; THEME_TAG_COUNT_V1],
+        }
+    }
+}
+
+impl ThemeEvidenceV1 {
+    /// 为一个已经由受控词库解析出下标的主题累计权重，并同步记录命中位。
+    fn record(&mut self, tag_index: usize, tag_bit: u128, weight: u16) {
+        self.mask |= tag_bit;
+        self.weights[tag_index] = self.weights[tag_index].saturating_add(weight);
+    }
+
+    /// 返回候选标签中属于指定类别亲和集合的证据总和。
+    fn score(&self, candidate_tags: u128) -> u16 {
+        let mut remaining = candidate_tags;
+        let mut score = 0_u16;
+        while remaining != 0 {
+            let tag_index = remaining.trailing_zeros() as usize;
+            if let Some(weight) = self.weights.get(tag_index) {
+                score = score.saturating_add(*weight);
+            }
+            remaining &= remaining - 1;
+        }
+        score
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -362,7 +420,9 @@ enum CandidateKeyV1 {
 
 #[derive(Clone, Copy, Debug)]
 struct CandidatePropertiesV1 {
-    tag_mask: u128,
+    /// 原子词根只使用第一项；组合词分别保存修饰词和中心词掩码，供组合评分避免简单叠标签。
+    scoring_masks: [u128; 2],
+    compound: bool,
     neutral: bool,
     rhythm_score: i32,
 }
@@ -395,11 +455,14 @@ fn production_lexicon() -> Result<&'static CompiledLexiconV1, &'static str> {
     }
 }
 
-fn tag_bit(tag: &str) -> Option<u128> {
+fn tag_index(tag: &str) -> Option<usize> {
     THEME_TAGS_V1
         .iter()
         .position(|candidate| *candidate == tag)
-        .and_then(|index| 1_u128.checked_shl(u32::try_from(index).ok()?))
+}
+
+fn tag_bit(tag: &str) -> Option<u128> {
+    tag_index(tag).and_then(|index| 1_u128.checked_shl(u32::try_from(index).ok()?))
 }
 
 fn category_index(category: &str) -> Option<usize> {
@@ -720,13 +783,16 @@ fn build_lexicon(
         }
         let tag = columns[0].trim();
         let alias = columns[1].trim().to_lowercase();
-        let tag_bit = tag_bit(tag).ok_or_else(|| format!("unknown alias tag: {tag}"))?;
+        let tag_index = tag_index(tag).ok_or_else(|| format!("unknown alias tag: {tag}"))?;
+        let tag_bit = 1_u128
+            .checked_shl(u32::try_from(tag_index).map_err(|_| "theme tag index overflow")?)
+            .ok_or_else(|| "theme tag bit overflow".to_owned())?;
         if tag == "neutral" || alias.is_empty() {
             return Err(format!("theme alias row {} is invalid", line_index + 1));
         }
         aliases.push(ThemeAliasV1 {
+            tag_index,
             tag_bit,
-            tag: tag.to_owned(),
             alias,
         });
     }
@@ -759,7 +825,8 @@ fn build_lexicon(
         let words = english_words(&root.en);
         let syllables: u32 = words.iter().map(|word| english_syllables(word)).sum();
         let properties = CandidatePropertiesV1 {
-            tag_mask: root.tag_mask,
+            scoring_masks: [root.tag_mask, 0],
+            compound: false,
             neutral: root.tag_mask & neutral_bit != 0,
             rhythm_score: candidate_rhythm_score(&root.pinyin, &root.en, words.len(), syllables),
         };
@@ -797,6 +864,22 @@ fn build_lexicon(
             let modifier_index =
                 u32::try_from(modifier_index).map_err(|_| "modifier index overflow")?;
             let head_index = u32::try_from(head_index).map_err(|_| "head index overflow")?;
+            // 两个都带明确语义的部件必须“相关但不等义”：零交集会拼出“神经 + 交易所”
+            // 这类跨域词堆，交集占并集一半及以上又会拼出“神经 + 智脑”这类同义重复。
+            // 中性部件仍可自由充当品牌锚点。
+            let modifier_theme_tags = modifier.tag_mask & !neutral_bit;
+            let head_theme_tags = head.tag_mask & !neutral_bit;
+            if modifier_theme_tags != 0 && head_theme_tags != 0 {
+                let shared_tags = modifier_theme_tags & head_theme_tags;
+                if shared_tags == 0 {
+                    continue;
+                }
+                let shared_count = shared_tags.count_ones();
+                let union_count = (modifier_theme_tags | head_theme_tags).count_ones();
+                if shared_count.saturating_mul(2) >= union_count {
+                    continue;
+                }
+            }
             let mut combined_pinyin = Vec::with_capacity(modifier.pinyin.len() + head.pinyin.len());
             combined_pinyin.extend(modifier.pinyin.iter().cloned());
             combined_pinyin.extend(head.pinyin.iter().cloned());
@@ -804,7 +887,8 @@ fn build_lexicon(
             let words = english_words(&combined_en);
             let syllables: u32 = words.iter().map(|word| english_syllables(word)).sum();
             let properties = CandidatePropertiesV1 {
-                tag_mask: modifier.tag_mask | head.tag_mask,
+                scoring_masks: [modifier.tag_mask, head.tag_mask],
+                compound: true,
                 neutral: modifier.tag_mask & neutral_bit != 0 && head.tag_mask & neutral_bit != 0,
                 rhythm_score: candidate_rhythm_score(
                     &combined_pinyin,
@@ -838,53 +922,140 @@ fn normalize_lookup(value: &str) -> String {
     value.trim().to_lowercase()
 }
 
-fn matches_alias(text: &str, alias: &str) -> bool {
+fn is_ascii_word_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+/// 统计一个词库别名在规范化文本中的有效出现次数。
+///
+/// 纯 ASCII 词或短语按 ASCII 单词边界匹配：边界只看 ASCII 字母数字和下划线，因此
+/// “AI领域”里的 `ai` 能命中，而英文 `revolutionary` 不会误命中 `revolution`。
+/// 中文等非 ASCII 别名没有天然分词边界，按子串出现次数统计；调用方必须为容易产生
+/// 词性误判的词使用更具体的短语，而不是把单字泛词直接放入词库。
+fn alias_occurrence_count(text: &str, alias: &str) -> usize {
     if alias.is_empty() {
-        return false;
+        return 0;
     }
     let ascii_word = alias
         .chars()
         .all(|ch| ch.is_ascii_alphanumeric() || ch == ' ' || ch == '-' || ch == '_');
     if !ascii_word {
-        return text.contains(alias);
+        return text.match_indices(alias).count();
     }
+    let mut count = 0_usize;
     for (index, _) in text.match_indices(alias) {
         let before = text[..index].chars().next_back();
         let after = text[index + alias.len()..].chars().next();
-        let left_ok = before.is_none_or(|ch| !(ch.is_alphanumeric() || ch == '_'));
-        let right_ok = after.is_none_or(|ch| !(ch.is_alphanumeric() || ch == '_'));
+        let left_ok = before.is_none_or(|ch| !is_ascii_word_char(ch));
+        let right_ok = after.is_none_or(|ch| !is_ascii_word_char(ch));
         if left_ok && right_ok {
-            return true;
+            count = count.saturating_add(1);
         }
     }
-    false
+    count
 }
 
-fn collect_theme_tags(
+fn matches_alias(text: &str, alias: &str) -> bool {
+    alias_occurrence_count(text, alias) > 0
+}
+
+/// 按证据来源汇总一个势力的主题权重。
+///
+/// 显示名每个主题只记一次最高来源权重；背景描述按同一主题的全部别名总出现次数计分并封顶；
+/// 产业标签先按原始标签去重，再按每个主题命中的不同原始标签数计分并封顶，避免多个市场
+/// 重复报告同一座基础产业时人为放大权重。该函数只读输入，不写持久化状态，也不改变诊断里
+/// 对外暴露的 `matched_tags` 集合定义。
+fn collect_theme_evidence(
     lexicon: &CompiledLexiconV1,
     observation: &FactionNamingObservationV1,
-) -> (Vec<String>, u128) {
-    let mut text = String::new();
-    text.push_str(&observation.display_name);
-    text.push(' ');
-    text.push_str(&observation.description);
-    for industry in &observation.industries {
-        text.push(' ');
-        for tag in &industry.tags {
-            text.push_str(tag);
-            text.push(' ');
-        }
-    }
-    let normalized = normalize_lookup(&text);
-    let mut mask = 0_u128;
-    let mut tags = BTreeSet::new();
+) -> ThemeEvidenceV1 {
+    let mut evidence = ThemeEvidenceV1::default();
+    let display_name = normalize_lookup(&observation.display_name);
+    let description = normalize_lookup(&observation.description);
+
+    let mut display_matched = [false; THEME_TAG_COUNT_V1];
     for alias in &lexicon.aliases {
-        if matches_alias(&normalized, &alias.alias) {
-            mask |= alias.tag_bit;
-            tags.insert(alias.tag.clone());
+        if !display_matched[alias.tag_index] && matches_alias(&display_name, &alias.alias) {
+            display_matched[alias.tag_index] = true;
+            evidence.record(
+                alias.tag_index,
+                alias.tag_bit,
+                DISPLAY_NAME_THEME_WEIGHT_V1,
+            );
         }
     }
-    (tags.into_iter().collect(), mask)
+
+    let mut description_counts = [0_u16; THEME_TAG_COUNT_V1];
+    for alias in &lexicon.aliases {
+        let hits = alias_occurrence_count(&description, &alias.alias);
+        if hits == 0 {
+            continue;
+        }
+        let contribution = u16::try_from(hits).unwrap_or(u16::MAX);
+        description_counts[alias.tag_index] =
+            description_counts[alias.tag_index].saturating_add(contribution);
+    }
+    for (tag_index, count) in description_counts.into_iter().enumerate() {
+        let capped = count.min(DESCRIPTION_THEME_HIT_LIMIT_V1);
+        if capped == 0 {
+            continue;
+        }
+        let tag_bit = 1_u128 << tag_index;
+        evidence.record(
+            tag_index,
+            tag_bit,
+            capped.saturating_mul(DESCRIPTION_THEME_HIT_WEIGHT_V1),
+        );
+    }
+
+    let mut unique_industry_tags = BTreeSet::new();
+    for industry in &observation.industries {
+        for raw_tag in &industry.tags {
+            let normalized = normalize_lookup(raw_tag);
+            if !normalized.is_empty() {
+                unique_industry_tags.insert(normalized);
+            }
+        }
+    }
+    let mut industry_counts = [0_u16; THEME_TAG_COUNT_V1];
+    for raw_tag in unique_industry_tags {
+        let mut matched_in_tag = [false; THEME_TAG_COUNT_V1];
+        for alias in &lexicon.aliases {
+            if !matched_in_tag[alias.tag_index] && matches_alias(&raw_tag, &alias.alias) {
+                matched_in_tag[alias.tag_index] = true;
+                industry_counts[alias.tag_index] =
+                    industry_counts[alias.tag_index].saturating_add(1);
+            }
+        }
+    }
+    for (tag_index, count) in industry_counts.into_iter().enumerate() {
+        let capped = count.min(INDUSTRY_TAG_HIT_LIMIT_V1);
+        if capped == 0 {
+            continue;
+        }
+        let tag_bit = 1_u128 << tag_index;
+        evidence.record(
+            tag_index,
+            tag_bit,
+            capped.saturating_mul(INDUSTRY_TAG_HIT_WEIGHT_V1),
+        );
+    }
+    evidence
+}
+
+fn matched_theme_tags(evidence: &ThemeEvidenceV1) -> Vec<String> {
+    THEME_TAGS_V1
+        .iter()
+        .enumerate()
+        .filter_map(|(index, tag)| {
+            let bit = 1_u128.checked_shl(u32::try_from(index).ok()?)?;
+            (evidence.mask & bit != 0).then(|| (*tag).to_owned())
+        })
+        .collect()
+}
+
+fn is_generic_fallback_form_id(form_id: &str) -> bool {
+    GENERIC_FALLBACK_FORM_IDS_V1.contains(&form_id)
 }
 
 fn category_affinity_mask(category: &str) -> u128 {
@@ -911,7 +1082,20 @@ fn category_affinity_mask(category: &str) -> u128 {
             "medical",
             "medicine",
             "pharmaceuticals",
+            "biotech",
+            "research",
             "academic",
+            "high_tech",
+            "electronics",
+            "robotics",
+            "manufacturing",
+            "shipbuilding",
+            "industrial",
+            "defense",
+            "military",
+            "navy",
+            "domain",
+            "ancient",
             "independence",
             "diaspora",
             "nomad",
@@ -930,6 +1114,8 @@ fn category_affinity_mask(category: &str) -> u128 {
             "gas_giant",
             "industrial",
             "manufacturing",
+            "heavy_industry",
+            "shipbuilding",
             "logistics",
             "salvage",
             "repair",
@@ -950,16 +1136,18 @@ fn category_affinity_mask(category: &str) -> u128 {
             "robotics",
             "industrial",
             "energy",
+            "energy_grid",
             "defense",
+            "military",
+            "navy",
             "repair",
             "salvage",
             "mining",
             "refining",
             "logistics",
-            "military",
-            "navy",
             "orbital",
             "research",
+            "domain",
         ],
         "medical_research" => &[
             "medicine",
@@ -995,6 +1183,12 @@ fn category_affinity_mask(category: &str) -> u128 {
             "logistics",
             "trade",
             "navy",
+            "shipbuilding",
+            "high_tech",
+            "electronics",
+            "robotics",
+            "research",
+            "industrial",
             "independence",
             "diaspora",
             "nomad",
@@ -1004,6 +1198,31 @@ fn category_affinity_mask(category: &str) -> u128 {
     tags.iter()
         .filter_map(|tag| tag_bit(tag))
         .fold(0_u128, |mask, bit| mask | bit)
+}
+
+/// 计算一个候选在当前类别中的主题分。
+///
+/// 原子词根的整词标签全部计入；组合词分别计算两侧证据，只取较强一侧，并给较弱一侧四分之一
+/// 的补充分，再扣除固定复合惩罚。这样“整词品牌”不会因为组合词多拼了两个标签就被机械复
+/// 合词压过，同时保留两侧语义都强时的有限加分，避免出现“投资 + 市 + 商会”这类标签数量
+/// 虚高的词堆。
+fn candidate_theme_score(
+    evidence: &ThemeEvidenceV1,
+    properties: &CandidatePropertiesV1,
+    category_affinity: u128,
+) -> u16 {
+    let first = evidence.score(properties.scoring_masks[0] & category_affinity);
+    let second = evidence.score(properties.scoring_masks[1] & category_affinity);
+    let stronger = first.max(second);
+    let weaker = first.min(second);
+    let raw_score = stronger.saturating_add(weaker / 4);
+    if properties.compound && raw_score > 0 {
+        raw_score
+            .saturating_sub(COMPOUND_THEME_PENALTY_V1)
+            .max(1)
+    } else {
+        raw_score
+    }
 }
 
 fn english_words(value: &str) -> Vec<String> {
@@ -1072,10 +1291,17 @@ fn full_name_rhythm_score(
     chinese_name: &str,
     english_name: &str,
 ) -> Option<i32> {
-    if chinese_name.chars().count() > MAX_GENERATED_CHINESE_CHARS
+    let chinese_length = chinese_name.chars().count();
+    if !(MIN_GENERATED_CHINESE_CHARS..=MAX_GENERATED_CHINESE_CHARS).contains(&chinese_length)
         || english_name.chars().count() > MAX_GENERATED_ENGLISH_CHARS
     {
         return None;
+    }
+    let brand_characters: Vec<char> = brand_zh.chars().collect();
+    for (index, left) in brand_characters.iter().enumerate() {
+        if brand_characters.iter().skip(index + 1).any(|right| right == left) {
+            return None;
+        }
     }
     if brand_zh
         .chars()
@@ -1513,36 +1739,30 @@ fn generate_with_lexicon(
             continue;
         }
 
-        let (matched_tags, matched_mask) = collect_theme_tags(lexicon, &faction);
+        let theme_evidence = collect_theme_evidence(lexicon, &faction);
+        let matched_tags = matched_theme_tags(&theme_evidence);
         let mut generated_categories = Vec::new();
         let mut still_missing = Vec::new();
-        let mut neutral_fallback = matched_mask == 0;
+        let mut neutral_fallback = theme_evidence.mask == 0;
         let mut used_brand_keys: BTreeSet<CandidateKeyV1> = BTreeSet::new();
         for category in missing {
             let Some(category_index_value) = category_index(category) else {
                 continue;
             };
             let category_mask = 1_u8 << category_index_value;
-            let category_matched_mask = matched_mask & category_affinity_mask(category);
-            let mut themed_candidates: Vec<(CandidateKeyV1, u8, i32)> = Vec::new();
-            let mut neutral_candidates: Vec<(CandidateKeyV1, u8, i32)> = Vec::new();
+            let category_affinity = category_affinity_mask(category);
+            let mut themed_candidates: Vec<(CandidateKeyV1, u16, i32)> = Vec::new();
+            let mut neutral_candidates: Vec<(CandidateKeyV1, u16, i32)> = Vec::new();
+            // 候选排序只使用“候选自身标签 ∩ 当前类别可接受主题”的加权证据。产业标签只能
+            // 在对应类别中加分，不能用矿业或农业分数替所有类别选同一个品牌词。
             if let Some(candidates) = lexicon.candidates_by_category.get(&category_index_value) {
                 for (key, properties) in candidates {
-                    if category_matched_mask == 0 {
-                        if properties.neutral {
-                            neutral_candidates.push((*key, 0, properties.rhythm_score));
-                        }
-                    } else {
-                        let score = (properties.tag_mask & category_matched_mask).count_ones();
-                        if score > 0 {
-                            themed_candidates.push((
-                                *key,
-                                u8::try_from(score).unwrap_or(255),
-                                properties.rhythm_score,
-                            ));
-                        } else if properties.neutral {
-                            neutral_candidates.push((*key, 0, properties.rhythm_score));
-                        }
+                    let score =
+                        candidate_theme_score(&theme_evidence, properties, category_affinity);
+                    if score > 0 {
+                        themed_candidates.push((*key, score, properties.rhythm_score));
+                    } else if properties.neutral {
+                        neutral_candidates.push((*key, 0, properties.rhythm_score));
                     }
                 }
             }
@@ -1553,7 +1773,7 @@ fn generate_with_lexicon(
                 if candidate_pool.is_empty() {
                     continue;
                 }
-                let mut ranked: Vec<(u8, i32, u64, CandidateKeyV1)> = candidate_pool
+                let mut ranked: Vec<(u16, i32, u64, CandidateKeyV1)> = candidate_pool
                     .into_iter()
                     .filter(|(key, _, _)| !used_brand_keys.contains(key))
                     .map(|(key, score, rhythm)| {
@@ -1589,6 +1809,11 @@ fn generate_with_lexicon(
                         .filter_map(|form_index| {
                             let form = lexicon.forms.get(*form_index)?;
                             if form.category_mask & category_mask == 0 {
+                                return None;
+                            }
+                            // 类别没有任何主题证据时，中性品牌只能搭配通用公司形式；否则会凭空
+                            // 生成“某某生物科技”或“某某研究所”，把未观察到的业务写进玩家目录。
+                            if is_fallback && !is_generic_fallback_form_id(&form.id) {
                                 return None;
                             }
                             if form.accepted_brand_classes & view.brand_class == 0 {
@@ -1887,6 +2112,157 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         assert_eq!(result, Err(CompanyRuntimeNamingErrorV1::InvalidInput));
     }
 
+    #[test]
+    fn ascii_word_boundaries_handle_cjk_neighbors_without_matching_inflections() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let mut observation = faction(
+            "mod-a",
+            "boundary-check",
+            "次-德尔塔AI领域与革命性的技术，以及 revolutionary technology。",
+        );
+        observation.display_name = "边界测试".to_owned();
+        let evidence = collect_theme_evidence(lexicon, &observation);
+        let tags = matched_theme_tags(&evidence);
+
+        assert!(tags.iter().any(|tag| tag == "high_tech"), "tags={tags:?}");
+        assert!(!tags.iter().any(|tag| tag == "revolution"), "tags={tags:?}");
+        assert_eq!(alias_occurrence_count(&normalize_lookup("AI领域"), "ai"), 1);
+        assert_eq!(alias_occurrence_count("revolutionary", "revolution"), 0);
+        assert!(matches_alias("革命军", "革命军"));
+    }
+
+    #[test]
+    fn core_description_outweighs_incidental_industry_tags() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let mut observation = faction(
+            "mod-a",
+            "neutrinocorp",
+            "人之领企业，发展人工智能、自动化无人机、星际飞船、货运物流、民用产品和防御计划；股东财务稳健，但绝不涉及政治革命。",
+        );
+        observation.display_name = "中微子".to_owned();
+        observation.industries = vec![qualifying_industry(&[
+            "farming",
+            "mining",
+            "refining",
+            "industry",
+            "industrial",
+            "military",
+            "population",
+        ])];
+        let evidence = collect_theme_evidence(lexicon, &observation);
+        let high_tech = tag_bit("high_tech").expect("high_tech bit");
+        let robotics = tag_bit("robotics").expect("robotics bit");
+        let agriculture = tag_bit("agriculture").expect("agriculture bit");
+        let hospitality = tag_bit("hospitality").expect("hospitality bit");
+
+        assert!(evidence.score(high_tech) > evidence.score(agriculture));
+        assert!(evidence.score(robotics) > evidence.score(agriculture));
+        assert_eq!(evidence.score(hospitality), 0);
+
+        let result = generate_with_lexicon(request(vec![observation]), lexicon)
+            .expect("production generation");
+        let civil = result
+            .catalog
+            .find_by_faction_category("neutrinocorp", "civil")
+            .expect("civil company");
+        assert!(!civil.chinese_name().contains("酒香"), "{civil:?}");
+        assert!(!civil.english_name().contains("Brewmist"), "{civil:?}");
+    }
+
+    #[test]
+    fn unsupported_category_uses_only_a_generic_company_form() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let observation = faction(
+            "mod-a",
+            "mining_only",
+            "A mining and refining company focused only on ore extraction and furnaces.",
+        );
+        let result = generate_with_lexicon(request(vec![observation]), lexicon)
+            .expect("production generation");
+        let medical = result
+            .catalog
+            .find_by_faction_category("mining_only", "medical_research")
+            .expect("medical_research fallback company");
+        let english = medical.english_name();
+        let allowed_suffixes = [
+            " Company",
+            " Capital Holdings",
+            " Group",
+            " Enterprises",
+        ];
+        assert!(
+            allowed_suffixes
+                .iter()
+                .any(|suffix| english.ends_with(suffix)),
+            "unexpected fallback form: {medical:?}"
+        );
+        assert!(!english.contains("Biotech"), "{medical:?}");
+    }
+
+    #[test]
+    fn expanded_lore_aliases_cover_diaspora_technology_and_entertainment() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let hiigaran = collect_theme_evidence(
+            lexicon,
+            &faction(
+                "hiigaran_descendants",
+                "hiigaran_descendants",
+                "来自希格拉的后裔，在大流放期间离开故乡，流落边境并延续文明。",
+            ),
+        );
+        let hiigaran_tags = matched_theme_tags(&hiigaran);
+        assert!(hiigaran_tags.iter().any(|tag| tag == "diaspora"));
+        assert!(hiigaran_tags.iter().any(|tag| tag == "frontier"));
+
+        let mem = collect_theme_evidence(
+            lexicon,
+            &faction(
+                "MechExpansionModule",
+                "mem_miles",
+                "机甲设计制造与军工集团，提供安保服务，并经营游戏、旅游和影视作品。",
+            ),
+        );
+        let mem_tags = matched_theme_tags(&mem);
+        for required in [
+            "manufacturing",
+            "military",
+            "defense",
+            "services",
+            "entertainment",
+            "hospitality",
+        ] {
+            assert!(
+                mem_tags.iter().any(|tag| tag == required),
+                "missing {required}: {mem_tags:?}"
+            );
+        }
+
+        let neutrino = collect_theme_evidence(
+            lexicon,
+            &faction(
+                "Neutrino SLEEPYFISH AKA NOSTALGIA",
+                "neutrinocorp",
+                "人之领企业，发展人工智能、自动化无人机、星际飞船、货运物流和股东财务；技术革命性十足。",
+            ),
+        );
+        let neutrino_tags = matched_theme_tags(&neutrino);
+        for required in [
+            "domain",
+            "corporate",
+            "high_tech",
+            "robotics",
+            "shipbuilding",
+            "logistics",
+            "finance",
+        ] {
+            assert!(
+                neutrino_tags.iter().any(|tag| tag == required),
+                "missing {required}: {neutrino_tags:?}"
+            );
+        }
+        assert!(!neutrino_tags.iter().any(|tag| tag == "revolution"));
+    }
+
     /// 测试夹具需显式列出全部目录字段，避免为一个样例额外引入生产抽象。
     #[allow(clippy::too_many_arguments)]
     fn catalog_entry(
@@ -2064,6 +2440,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             assert!(zh.insert(entry.chinese_name().to_owned()));
             assert!(en.insert(entry.english_name().to_lowercase()));
             assert!(tickers.insert(entry.ticker().to_owned()));
+            assert!(entry.chinese_name().chars().count() >= MIN_GENERATED_CHINESE_CHARS);
         }
     }
 
@@ -2077,13 +2454,14 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             include_str!("../data/company_naming/theme_aliases.tsv"),
         )
         .expect("production lexicon");
-        assert!(lexicon.roots.len() >= 160, "roots={}", lexicon.roots.len());
+        assert!(lexicon.roots.len() >= 210, "roots={}", lexicon.roots.len());
         assert!(
-            lexicon.modifiers.len() >= 140,
+            lexicon.modifiers.len() >= 360,
             "modifiers={}",
             lexicon.modifiers.len()
         );
-        assert!(lexicon.forms.len() >= 40, "forms={}", lexicon.forms.len());
+        assert!(lexicon.heads.len() >= 140, "heads={}", lexicon.heads.len());
+        assert!(lexicon.forms.len() >= 60, "forms={}", lexicon.forms.len());
         let combo_count: usize = lexicon
             .candidates_by_category
             .values()
@@ -2094,7 +2472,41 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
                     .count()
             })
             .sum();
-        assert!(combo_count >= 15_000, "comboCount={combo_count}");
+        assert!(combo_count >= 30_000, "comboCount={combo_count}");
+        for form_id in GENERIC_FALLBACK_FORM_IDS_V1 {
+            assert!(
+                lexicon.forms.iter().any(|form| form.id == form_id),
+                "missing generic form {form_id}"
+            );
+        }
+        let forbidden_legacy = [
+            "祖传", "驿站", "当铺", "仓廪", "古卷", "残灯", "药圃", "杏林", "暗渠", "驿路",
+            "格物", "寨", "邸", "圩", "酒窖", "稻浪", "麦浪", "青禾", "渔火", "桑田",
+            "谷雨", "芒种", "霜葡", "茶岭",
+        ];
+        for token in forbidden_legacy {
+            assert!(
+                lexicon.roots.iter().all(|root| root.zh != token)
+                    && lexicon.modifiers.iter().all(|item| item.zh != token)
+                    && lexicon.heads.iter().all(|item| item.zh != token),
+                "legacy token still present: {token}"
+            );
+        }
+        let forbidden_transliterations =
+            ["埃克索", "维西恩", "赛诺瓦", "奥瑞克", "诺瓦提", "菲诺瓦"];
+        for token in forbidden_transliterations {
+            assert!(
+                lexicon.roots.iter().all(|root| root.zh != token),
+                "transliterated token still present: {token}"
+            );
+        }
+        assert!(
+            lexicon
+                .roots
+                .iter()
+                .all(|root| root.zh.chars().count() >= 2),
+            "single-character roots are no longer allowed"
+        );
         let lex = production_lexicon().expect("cached production lexicon");
         let mut observation = faction(
             "amc",

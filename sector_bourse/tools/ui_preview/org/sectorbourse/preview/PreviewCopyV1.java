@@ -160,6 +160,7 @@ final class PreviewCopyV1 {
     put(map, "交易总监", "Desk");
     put(map, "舷窗", "Porthole");
     put(map, "关闭  [ESC]", "Close [ESC]");
+    put(map, "关闭", "Close");
     put(map, "观景台", "Observation Deck");
     put(map, "观景控制", "Controls");
     put(map, "舷窗模式", "Porthole");
@@ -191,8 +192,8 @@ final class PreviewCopyV1 {
     put(map, "当前星系", "Current System");
     put(map, "本地市场", "Local Market");
     put(map, "游戏时间", "Game Time");
-    put(map, "公司研究 · 霸主前沿产业集团", "Company Research · Hegemony Frontier Industries");
-    put(map, "霸主前沿产业集团", "Hegemony Frontier Industries");
+    put(map, "公司研究 · 霸主前沿产业集团", "Company Research · Hegemony Frontier");
+    put(map, "霸主前沿产业集团", "Hegemony Frontier");
     put(map, "公司研究 · 科尔文材料集团", "Company Research · Corvin Materials");
     put(map, "最新 1367.70", "Last 1367.70");
     put(
@@ -267,7 +268,7 @@ final class PreviewCopyV1 {
     put(map, "重型机械", "Machinery");
 
     put(map, "公司列表", "Companies");
-    put(map, "搜索公司、行业或势力", "Search company, sector, faction");
+    put(map, "搜索公司、行业或势力", "Search name/sector");
     put(map, "搜索公司 / 行业 / 势力", "Search company / sector / faction");
     put(map, "势力", "Faction");
     put(map, "行业", "Industry");
@@ -369,12 +370,12 @@ final class PreviewCopyV1 {
     put(map, "OFW · 工业", "OFW · Industry");
 
     put(map, "账户权益", "Account Equity");
-    put(map, "现金余额", "Cash Balance");
+    put(map, "现金余额", "Cash balance");
     put(map, "持仓市值", "Position Value");
     put(map, "今日盈亏", "Today's P&L");
-    put(map, "净资产", "Net Assets");
-    put(map, "总负债", "Debt");
-    put(map, "可用保证金", "Avail. Margin");
+    put(map, "净资产", "Net assets");
+    put(map, "总负债", "Liabilities");
+    put(map, "可用保证金", "Avail. margin");
     put(map, "可用现金", "Available Cash");
     put(map, "订单预占", "Order Reserve");
     put(map, "订单冻结", "Order Reserve");
@@ -667,8 +668,8 @@ final class PreviewCopyV1 {
     put(map, "预估", "Est.");
 
     // 以下为预览仪表盘中的紧凑英文文案；财务术语优先使用母语市场常见写法与常用缩写。
-    put(map, "现金余额", "Cash Balance");
-    put(map, "可用保证金", "Avail. Margin");
+    put(map, "现金余额", "Cash balance");
+    put(map, "可用保证金", "Avail. margin");
     put(map, "74% 可用", "74% free");
     put(map, "数据覆盖", "Coverage");
     put(map, "主要供给", "Main supply");
@@ -844,6 +845,156 @@ final class PreviewCopyV1 {
         map,
         "待迁移公司 12    已可移植 228    独立市场不变 4    缺少目录条目 3",
         "Migrate 12 · Portable 228 · Standalone 4 · Missing 3");
+
+    // 生产 retained 只读页、账户活动页与公司侧栏的完整句子必须整句映射后再交给字体测量；
+    // 否则英文预览会按中文宽度切行，再把半截中文片段当作缺失翻译报告。
+    put(map, "浮动盈亏  +15.75K cr  (+3.93%)", "Unrealized P&L +15.75K cr (+3.93%)");
+    put(
+        map,
+        "健康   保证金比例 184.2%   保证金权益 1.24M cr   可用保证金 612.40K cr",
+        "Healthy · Margin 184.2% · Equity 1.24M cr · Avail. 612.40K cr");
+    put(
+        map,
+        "总敞口 21.80K cr   净敞口 8.20K cr   初始保证金 4.80K cr   维持保证金 2.70K cr",
+        "Gross 21.80K cr · Net 8.20K cr · Initial 4.80K cr · Maint. 2.70K cr");
+    put(
+        map,
+        "融资借款 0.0000 cr   无担保债务 0.0000 cr   已确认应付 0.0000 cr   风险缓冲 967.40K cr",
+        "Margin loan 0.0000 cr · Unsecured 0.0000 cr · Payable 0.0000 cr · Buffer 967.40K cr");
+    put(
+        map,
+        "召回 0   强制买券 0   活动风险订单 1   熔断状态 0",
+        "Recalled 0 · Buy-in 0 · Risk orders 1 · Breakers 0");
+    put(
+        map,
+        "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40",
+        "Trade settlement · 206-01-10 · Tick 9 · Cash +3.65K cr · Realized +36.0000 cr · Corvin x40");
+    put(
+        map,
+        "借券费  206-01-09  市场点 8  可用现金 -1.2000 cr  费用 +1.2000 cr",
+        "Borrow fee · 206-01-09 · Tick 8 · Cash -1.2000 cr · Fee +1.2000 cr");
+    put(
+        map,
+        "融资利息  206-01-08  市场点 7  可用现金 -18.4000 cr  费用 +18.4000 cr",
+        "Margin interest · 206-01-08 · Tick 7 · Cash -18.4000 cr · Fee +18.4000 cr");
+    put(
+        map,
+        "月度股息  206-01-05  市场点 4  可用现金 +24.0000 cr  股息 +24.0000 cr",
+        "Monthly dividend · 206-01-05 · Tick 4 · Cash +24.0000 cr · Dividend +24.0000 cr");
+    put(map, "市场  206-03-14  市场点 240  警告  风险预警", "Market · 206-03-14 · Tick 240 · Warning · Alert");
+    put(map, "订单  206-03-13  市场点 239  信息  活动中", "Order · 206-03-13 · Tick 239 · Info · Active");
+    put(
+        map,
+        "市场  206-03-12  市场点 238  信息  已暂停 · 暂停交易  深锚资源系统",
+        "Market · 206-03-12 · Tick 238 · Info · Halted · Deep Anchor");
+    put(
+        map,
+        "风险  206-03-11  市场点 237  信息  无风险敞口",
+        "Risk · 206-03-11 · Tick 237 · Info · No exposure");
+    put(map, "视图：活动 >", "View: Active >");
+    put(map, "状态：全部  >", "Filter: All >");
+    put(
+        map,
+        "现金余额 824.20K cr   订单预占 12.45K cr\n可提取 612.40K cr",
+        "Cash 824.20K cr · Held 12.45K cr\nAvailable 612.40K cr");
+    put(map, "现金余额 824.20K cr   订单预占 12.45K cr", "Cash 824.20K cr · Held 12.45K cr");
+    put(map, "存入 1.00K cr", "Deposit 1.00K cr");
+    put(map, "提取 1.00K cr", "Withdraw 1.00K cr");
+    put(map, "持仓价值 318.09K cr   活动订单 7", "Position value 318.09K cr · Active orders 7");
+    put(map, "活动委托 7   买入 4   卖出 3", "7 active · 4 buy · 3 sell");
+    put(map, "订单预占 12.45K cr   现金余额 824.20K cr", "Reserved 12.45K cr · Cash 824.20K cr");
+    put(map, "买入  限价  活动中", "Buy · Limit · Active");
+    put(map, "数量 40/100   已成交 60", "Qty 40/100 · Filled 60");
+    put(map, "触发 91.20   有效期 当日有效", "Trigger 91.20 · Valid today");
+    put(map, "订单预占 3.65K cr", "Reserved 3.65K cr");
+    put(map, "所属势力 霸主   行业 采矿", "Faction Hegemony · Industry Mining");
+    put(map, "上市状态 正常   已上市   覆盖市场 6", "Status Normal · Listed · Markets 6");
+    put(map, "当前市值 13.68B cr   公司资产（估算） 8.21B cr", "Market cap 13.68B cr · Est. assets 8.21B cr");
+    put(
+        map,
+        "当前市值 13.68B cr   公司资产（估算） 8.21B cr   月经营收入（估算） 513.00M cr   覆盖市场 6",
+        "Market cap 13.68B cr · Assets 8.21B cr · Monthly revenue 513.00M cr · Markets 6");
+    put(map, "经营快报 偏多 +171.00M cr   估值空间 偏多 +10.2%", "Ops bull +171.00M cr · Upside bull +10.2%");
+    put(
+        map,
+        "经营快报 偏多 (+171.00M cr)   估值空间 偏多 (+10.2%, 基本面参考价 1,688.00, 单日收敛 +0.51%)",
+        "Ops bull +171.00M cr · Upside bull +10.2% · Fair value 1,688.00 · Daily +0.51%");
+    put(
+        map,
+        "公司结构 行业财团   上市状态 已上市   有效观察期 12   数据覆盖率 92.4%",
+        "Structure Sector group · Listed · Window 12 · Coverage 92.4%");
+    put(
+        map,
+        "行业 采矿   主要供给商品 铁矿石、精炼金属、重型机械、稀土、精炼燃料、合金、舰船部件、精密仪器",
+        "Mining · Main supply: iron ore, refined metal, machinery, rare earths, fuel, alloys, ship parts, precision gear");
+    put(
+        map,
+        "阿斯克尼亚、深锚站、奥斯提亚港、风蚀中枢、晨星港、赫拉特站",
+        "Acharnia, Deep Anchor, Ostia Port, Wind-Eroded Hub, Morningstar Port, Herat");
+    put(map, "最近观察 206-03-07   数据限制 无", "Last seen 206-03-07 · No data limits");
+    put(map, "数据限制 无", "No data limits");
+    put(map, "22 条未显示   资讯", "22 more items · News");
+    put(
+        map,
+        "科尔文材料集团  已公告  公告日 206-02-20  记录日 206-03-02  支付日 206-03-12  每股 0.2400 cr",
+        "Corvin Materials · Announced · 206-02-20 · Record 206-03-02 · Pay 206-03-12 · 0.2400 cr/sh");
+    put(
+        map,
+        "哈尔登民生集团  已公告  公告日 206-02-14  记录日 206-02-24  支付日 206-03-06  每股 0.1800 cr",
+        "Halden Consumer · Announced · 206-02-14 · Record 206-02-24 · Pay 206-03-06 · 0.1800 cr/sh");
+    put(
+        map,
+        "科尔文材料集团  应收  数量 100  24.0000 cr  记录日 206-03-02",
+        "Corvin Materials · Receivable · Qty 100 · 24.0000 cr · Record 206-03-02");
+    put(
+        map,
+        "科尔文材料集团  应收  剩余 24.0000 cr  可支付。",
+        "Corvin Materials · Receivable · 24.0000 cr left · Payable");
+    put(map, "支付 科尔文材料集团 24.0000 cr", "Pay Corvin Materials 24.0000 cr");
+    put(map, "206 年 3 月", "Year 206 · Month 3");
+    put(
+        map,
+        "206-03-14  已实现 +2.4K  股息 +0  费用 -120  净额 +2.28K  事件 3",
+        "206-03-14 · Realized +2.4K · Dividend +0 · Fees -120 · Net +2.28K · Events 3");
+    put(
+        map,
+        "行业 采矿   主要供给商品 铁矿石、精炼金属、重型机械、稀土、精炼燃料、合金、舰船部件、精密仪器、基础化工、消费品、农产、电子元件",
+        "Mining · Supply: iron ore, refined metal, machinery, rare earths, fuel, alloys, ship parts, precision gear, chemicals, consumer goods, crops, electronics");
+    put(map, "公司财务", "Company financials");
+    put(map, "当前价 × 总股本", "Last price × shares");
+    put(map, "公司资产", "Company assets");
+    put(map, "市值 60%", "Market cap 60%");
+    put(map, "参考价 1,688.00", "Reference 1,688.00");
+    put(map, "月经营收入", "Monthly revenue");
+    put(map, "6/6 项", "6/6 items");
+    put(map, "月经营维护", "Monthly OpEx");
+    put(map, "月经营结果", "Monthly result");
+    put(map, "完整", "Complete");
+    put(map, "9.77M cr (部分覆盖)", "9.77M cr (partial)");
+    put(map, "1/2 个设施", "1/2 facilities");
+    put(map, "162.86K cr (部分覆盖)", "162.86K cr (partial)");
+    put(map, "19.54M cr (部分覆盖)", "19.54M cr (partial)");
+    put(map, "暂无", "None");
+    put(map, "覆盖市场 6   数据限制 无", "Markets 6 · No data limits");
+    put(
+        map,
+        "经营收入 513.00M cr · 经营维护 342.00M cr · 6/6 个来源",
+        "Revenue 513.00M cr · OpEx 342.00M cr · 6/6 sources");
+    put(map, "基本面参考价 1,688.00 · 单日收敛 +0.51%", "Fair value 1,688.00 · Daily pull +0.51%");
+    put(map, "页 1/2   6 条事件   3 条未显示", "Page 1/2 · 6 events · 3 hidden");
+    put(map, "霸主卡西安军医", "Hegemony Cassian Med");
+    put(map, "蓝流渔业合作社", "Blue Current Fish");
+    put(map, "真知消费集团", "Veritas Consumer");
+    put(map, "速子科技前沿产业集团", "Tri-Tach Frontier");
+    put(map, "速子三相生医", "Tri-Tach Trident Bio");
+    put(map, "英仙萨耳珀东生医", "Persean Sarpedon Bio");
+    put(map, "英仙子午线新业", "Persean Meridian Ventures");
+    put(map, "辛达普拉克斯新业", "Sindrian Praxis Ventures");
+    put(map, "卢德慈誓医疗", "Luddic Mercy Health");
+    put(map, "自由医师合作社", "Free Physicians Co-op");
+    put(map, "天工螺旋生医", "Tiangong Helix Bio");
+    put(map, "结构 目录候选   上市状态 候选", "Structure Catalog candidate · Status Candidate");
+    put(map, "上市状态 候选 / 产业未覆盖", "Status Candidate / Industry uncovered");
     mergeLocalizationMessages(map);
     return Collections.unmodifiableMap(map);
   }

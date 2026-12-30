@@ -72,7 +72,7 @@ $actualToolScripts = @(
 )
 Add-MissingAndUnexpected -Label 'root tool script' -Expected $expectedToolScripts -Actual $actualToolScripts
 
-$expectedToolDirectories = @('native_probe', 'training', 'training_replay', 'ui_preview')
+$expectedToolDirectories = @('native_probe', 'naming', 'training', 'training_replay', 'ui_preview')
 $actualToolDirectories = @(
     Get-ChildItem -LiteralPath $toolsRoot -Directory |
         Where-Object {

@@ -519,6 +519,12 @@ class GameEntryContractTest {
     assertTrue(companyObserver.contains("prepareObservation("));
     assertTrue(companyObserver.contains("long gameDay, CompanyDailyObservationContextV1 context"));
     assertFalse(companyObserver.contains("readDailyObservationContext()"));
+    // 延迟 bootstrap 会先注册时钟脚本、后安装 Rust 随机目录；观察器必须惰性读取当前
+    // canonical 目录，不能把构造时的静态目录固化进下一次 ABI117 请求。
+    assertTrue(companyObserver.contains("Supplier<CompanyCatalogV1> companyCatalogLoader"));
+    assertTrue(companyObserver.contains("companyCatalogLoader.get()"));
+    assertFalse(
+        companyObserver.contains("this.companyCatalog = Objects.requireNonNull(companyCatalog"));
     String tradingAuthority =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
@@ -1505,7 +1511,8 @@ class GameEntryContractTest {
     assertFalse(dialog.contains("private void buildStaleInspectorSnapshot("));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.draw("));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.ordersContent("));
-    assertTrue(preview.contains("PreviewReadOnlyDataV1.accountContent("));
+    assertTrue(
+        preview.contains("PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode())"));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.drawStaleInspector("));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));
     assertFalse(preview.contains("private static void drawOrdersMain("));
@@ -3563,8 +3570,10 @@ class GameEntryContractTest {
             .contains("boolean candidate"));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.unifiedTrayContent("));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));
-    assertTrue(previewData.contains("Arrays.asList(\"账本流水\", \"成交\", \"风险事件\")"));
+    assertTrue(
+        previewData.contains("translated(Arrays.asList(\"账本流水\", \"交易日历\", \"成交\", \"风险事件\"))"));
     assertTrue(previewData.contains("\"账本流水\""));
+    assertTrue(previewData.contains("\"交易日历\""));
     assertTrue(previewData.contains("\"风险事件\""));
   }
 
@@ -4080,8 +4089,8 @@ class GameEntryContractTest {
     assertTrue(terminal.contains("OPTION_CUSTOM_DEPOSIT"));
     assertTrue(terminal.contains("OPTION_CUSTOM_WITHDRAW"));
     assertTrue(preview.contains("PreviewTradingControlsV1.drawWalletTicket("));
-    assertTrue(controls.contains("\"自定义存入\""));
-    assertTrue(controls.contains("\"自定义提取\""));
+    assertTrue(controls.contains("\"存入金额\""));
+    assertTrue(controls.contains("\"提取金额\""));
   }
 
   @Test
@@ -4195,6 +4204,10 @@ class GameEntryContractTest {
     assertFalse(source.contains("EconomyCompanyProjectionService"));
     assertTrue(source.contains("CompanyCatalogIdentityModeV1.catalogMarketSet"));
     assertTrue(source.contains("CompanyCatalogV1 activeCatalog"));
+    // 市场日来源同样逐日读取 canonical 目录，避免目录同步或新档延迟 bootstrap 后保留旧快照。
+    assertTrue(source.contains("Supplier<CompanyCatalogV1> companyCatalogLoader"));
+    assertTrue(source.contains("companyCatalogLoader.get()"));
+    assertFalse(source.contains("this.companyCatalog = CompanyCatalogSettings.loadCanonical()"));
     assertTrue(source.contains("StarsectorNpcEquityBootstrapClientV1"));
     assertTrue(source.contains("currentInstrumentIds"));
     assertTrue(source.contains("campaignStartConfiguration"));

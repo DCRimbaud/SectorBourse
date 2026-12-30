@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
@@ -77,7 +78,9 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final int ticksPerDay;
   private final StarsectorEconomyObserver economyObserver;
   private final StarsectorEconomyCompanyProjectionAdapterV1 projectionPort;
-  private final CompanyCatalogV1 companyCatalog;
+  // 恢复、延迟新档 bootstrap 和 ABI162 目录同步都可能替换当前会话 canonical 目录；
+  // 日开来源每次采集都读取当前缓存，禁止在构造时固化一份可能过期或缺少随机条目的目录。
+  private final Supplier<CompanyCatalogV1> companyCatalogLoader;
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final long bootstrapSharesOutstandingUnits;
   private final Price bootstrapFallbackPrice;
@@ -99,8 +102,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     this.ticksPerDay = configuration.ticksPerDay();
     this.economyObserver = new StarsectorEconomyObserver();
     this.projectionPort = StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE;
-    // 日观察请求中的目录会参与 Rust 身份闭包与快照比较，必须使用不含显示覆盖的 canonical 视图。
-    this.companyCatalog = CompanyCatalogSettings.loadCanonical();
+    // 日观察请求中的目录会参与 Rust 身份闭包与快照比较，必须逐日解析不含显示覆盖的当前 canonical 视图。
+    this.companyCatalogLoader = CompanyCatalogSettings::loadCanonical;
     this.projectionPolicy =
         Objects.requireNonNull(configuration.companyProjectionPolicy(), "companyProjectionPolicy");
     this.bootstrapSharesOutstandingUnits = configuration.bootstrapSharesOutstandingUnits();
@@ -250,6 +253,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
       Map<String, Long> mobileIncomeAdjustments) {
     long startedNanos = System.nanoTime();
+    CompanyCatalogV1 companyCatalog =
+        Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);

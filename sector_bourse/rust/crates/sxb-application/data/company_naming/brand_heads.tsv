@@ -4,13 +4,10 @@ head.bay	湾	Bay	neutral	C;R;I;M;F	PLACE	wan1
 head.plain	原	Plain	neutral	C;R;I;M;F	PLACE	yuan2
 head.city	城	City	neutral	C;R;I;M;F	PLACE	cheng2
 head.town	镇	Town	neutral	C;R;I;M;F	PLACE	zhen4
-head.village	村	Hamlet	neutral	C;R;I;M;F	PLACE	cun1
 head.station	站	Station	neutral	C;R;I;M;F	PLACE	zhan4
-head.post	驿	Post	neutral	C;R;I;M;F	PLACE	yi4
 head.bridge	桥	Bridge	neutral	C;R;I;M;F	PLACE	qiao2
 head.gate	门	Gate	neutral	C;R;I;M;F	PLACE	men2
 head.ring	环	Ring	neutral	C;R;I;M;F	PLACE	huan2
-head.stair	阶	Stair	neutral	C;R;I;M;F	NONE	jie1
 head.way	路	Way	neutral	C;R;I;M;F	PLACE	lu4
 head.isle	洲	Isle	neutral	C;R;I;M;F	PLACE	zhou1
 head.islet	屿	Islet	neutral	C;R;I;M;F	PLACE	yu3
@@ -22,16 +19,12 @@ head.marsh	泽	Marsh	neutral	C;R;I;M;F	PLACE	ze2
 head.sea	海	Sea	neutral	C;R;I;M;F	PLACE	hai3
 head.void	空	Void	neutral	C;R;I;M;F	PLACE	kong1
 head.reach	域	Reach	neutral	C;R;I;M;F	PLACE	yu4
-head.wall	垣	Wall	neutral	C;R;I;M;F	PLACE	yuan2
 head.arcade	廊	Arcade	neutral	C;R;I;M;F	NONE	lang2
 head.court	庭	Court	neutral	C;R;I;M;F	PLACE	ting2
 head.garden	园	Garden	neutral	C;R;I;M;F	PLACE	yuan2
 head.depot	仓	Depot	neutral	C;R;I;M;F	FACILITY	cang1
 head.nest	巢	Nest	neutral	C;R;I;M;F	PLACE	chao2
-head.bastion	垒	Bastion	neutral	C;R;I;M;F	PLACE	lei3
 head.anchor	锚	Anchor	neutral	C;R;I;M;F	PLACE	mao2
-head.helm	舵	Helm	neutral	C;R;I;M;F	NONE	duo4
-head.sail	帆	Sail	neutral	C;R;I;M;F	NONE	fan1
 head.wheel	轮	Wheel	neutral	C;R;I;M;F	NONE	lun2
 head.rail	轨	Rail	neutral	C;R;I;M;F	NONE	gui3
 head.core	芯	Core	neutral	C;R;I;M;F	FACILITY	xin1
@@ -40,35 +33,24 @@ head.vein	脉	Vein	neutral	C;R;I;M;F	FACILITY	mai4
 head.weave	织	Weave	neutral	C;R;I;M;F	FACILITY	zhi1
 head.chord	弦	Chord	neutral	C;R;I;M;F	FACILITY	xian2
 head.spire	塔	Spire	neutral	C;R;I;M;F	FACILITY	ta3
-head.pavilion	阁	Pavilion	neutral	C;R;I;M;F	FACILITY	ge2
-head.hall	堂	Hall	neutral	C;R;I;M;F	FACILITY	tang2
 head.chamber	厅	Chamber	neutral	C;R;I;M;F	FACILITY	ting1
-head.quarter	坊	Quarter	neutral	C;R;I;M;F	PLACE	fang1
-head.shop	铺	Shop	neutral	C;R;I;M;F	PLACE	pu4
 head.vault	库	Vault	neutral	C;R;I;M;F	FACILITY	ku4
-head.cellar	窖	Cellar	neutral	C;R;I;M;F	NONE	jiao4
-head.plot	圃	Plot	neutral	C;R;I;M;F	PLACE	pu3
 head.field	田	Field	neutral	C;R;I;M;F	PLACE	tian2
-head.crossing	渡	Crossing	neutral	C;R;I;M;F	PLACE	du4
 head.shoal	滩	Shoal	neutral	C;R;I;M;F	PLACE	tan1
 head.reef	礁	Reef	neutral	C;R;I;M;F	PLACE	jiao1
 head.island	岛	Island	neutral	C;R;I;M;F	PLACE	dao3
 head.land	陆	Land	neutral	C;R;I;M;F	PLACE	lu4
-head.dome	穹	Dome	neutral	C;R;I;M;F	NONE	qiong2
-head.sphere	宇	Sphere	neutral	C;R;I;M;F	NONE	yu3
+head.dome	穹顶	Dome	neutral	C;R;I;M;F	NONE	qiong2 ding3
+head.sphere	寰宇	Sphere	neutral	C;R;I;M;F	NONE	huan2 yu3
 head.orb	辰	Orb	neutral	C;R;I;M;F	NONE	chen2
 head.gleam	光	Gleam	neutral	C;R;I;M;F	NONE	guang1
 head.shade	影	Shade	neutral	C;R;I;M;F	NONE	ying3
 head.echo	响	Echo	neutral	C;R;I;M;F	NONE	xiang3
 head.seal	印	Seal	neutral	C;R;I;M;F	NONE	yin4
-head.stele	碑	Stele	neutral	C;R;I;M;F	NONE	bei1
-head.scroll	卷	Scroll	neutral	C;R;I;M;F	NONE	juan3
 head.atlas	图	Atlas	neutral	C;R;I;M;F	NONE	tu2
 head.needle	针	Needle	neutral	C;R;I;M;F	NONE	zhen1
 head.rule	尺	Rule	neutral	C;R;I;M;F	NONE	chi3
 head.balance	衡	Balance	neutral	C;R;I;M;F	NONE	heng2
-head.bell	钟	Bell	neutral	C;R;I;M;F	NONE	zhong1
-head.lantern	灯	Lantern	neutral	C;R;I;M;F	NONE	deng1
 head.flame	焰	Flame	neutral	C;R;I;M;F	NONE	yan4
 head.fire	火	Fire	neutral	C;R;I;M;F	NONE	huo3
 head.thunder	雷	Thunder	neutral	C;R;I;M;F	NONE	lei2
@@ -110,21 +92,56 @@ head.scale	鳞	Scale	neutral	C;R;I;M;F	NONE	lin2
 head.wing	翼	Wing	neutral	C;R;I;M;F	NONE	yi4
 head.horn	角	Horn	neutral	C;R;I;M;F	NONE	jiao3
 head.talon	爪	Talon	neutral	C;R;I;M;F	NONE	zhao3
-head.wharf	埠	Wharf	neutral	C;R;I;M;F	PLACE	bu4
-head.ford	津	Ford	neutral	C;R;I;M;F	PLACE	jin1
-head.terrace	坪	Terrace	neutral	C;R;I;M;F	PLACE	ping2
-head.hollow	坳	Hollow	neutral	C;R;I;M;F	PLACE	ao4
-head.slope	坡	Slope	neutral	C;R;I;M;F	PLACE	po1
-head.dam	坝	Dam	neutral	C;R;I;M;F	PLACE	ba4
-head.landing	栈	Landing	neutral	C;R;I;M;F	PLACE	zhan4
-head.manor	邸	Manor	neutral	C;R;I;M;F	PLACE	di3
-head.hold	寨	Hold	neutral	C;R;I;M;F	PLACE	zhai4
-head.dyke	圩	Dyke	neutral	C;R;I;M;F	PLACE	wei2
-head.canal	渠	Canal	neutral	C;R;I;M;F	PLACE	qu2
-head.gorge	涧	Gorge	neutral	C;R;I;M;F	PLACE	jian4
-head.bluff	崖	Bluff	neutral	C;R;I;M;F	PLACE	ya2
-head.outskirts	郊	Outskirts	neutral	C;R;I;M;F	PLACE	jiao1
-head.grove	林	Grove	neutral	C;R;I;M;F	PLACE	lin2
-head.pass	塞	Pass	neutral	C;R;I;M;F	PLACE	sai1
-head.cay	汀	Cay	neutral	C;R;I;M;F	PLACE	ting1
-head.shingle	坻	Shingle	neutral	C;R;I;M;F	PLACE	chi2
+head.nexus	中枢	Nexus	neutral	C;R;I;M;F	PLACE	zhong1 shu1
+head.node	节点	Node	neutral	C;R;I;M;F	PLACE	jie2 dian3
+head.link	链	Link	neutral	C;R;I;M;F	PLACE	lian4
+head.grid	网	Grid	neutral	C;R;I;M;F	PLACE	wang3
+head.vertex	顶点	Vertex	neutral	C;R;I;M;F	PLACE	ding3 dian3
+head.axis	轴	Axis	neutral	C;R;I;M;F	PLACE	zhou2
+head.signal	信号	Signal	electronics;high_tech;research	industry;medical_research	PLACE	xin4 hao4
+head.relay	中继	Relay	electronics;logistics;orbital	industry;frontier	FACILITY	zhong1 ji4
+head.shipyard	船坞	Shipyard	shipbuilding;repair;military	industry	FACILITY	chuan2 wu4
+head.arsenal	防务	Defense	defense;military;shipbuilding	industry;frontier	PLACE	fang2 wu4
+head.citadel	堡垒	Citadel	defense;military;order	industry;frontier	PLACE	bao3 lei3
+head.outpost	前哨	Outpost	frontier;military;logistics	frontier;industry	PLACE	qian2 shao4
+head.beacon	信标	Beacon	defense;frontier;energy	frontier;industry	FACILITY	xin4 biao1
+head.observatory	观测	Observatory	research;orbital;exploration	medical_research;frontier	FACILITY	guan1 ce4
+head.biome	生境	Biome	biotech;research;agriculture	medical_research;resources	PLACE	sheng1 jing4
+head.clinic	诊疗	Clinic	medicine;services;research	medical_research	FACILITY	zhen3 liao2
+head.smelter	熔炉	Smelter	heavy_industry;refining;manufacturing	industry;resources	FACILITY	rong2 lu2
+head.expanse	荒境	Expanse	frontier;colonization;remote	frontier	PLACE	huang1 jing4
+head.horizon	视界	Horizon	frontier;exploration;orbital	frontier;medical_research	PLACE	shi4 jie4
+head.energy	能源	Energy	energy;fuel;energy_grid	resources;industry	FACILITY	neng2 yuan2
+head.data	数据	Data	high_tech;electronics;services	civil;industry;medical_research	FACILITY	shu4 ju4
+head.cognicore	智脑	Cognicore	high_tech;robotics;electronics	industry;medical_research	FACILITY	zhi4 nao3
+head.biotech	生物	Biotech	biotech;medicine;research	medical_research	FACILITY	sheng1 wu4
+head.orbit	轨道	Orbit	orbital;logistics;exploration	civil;industry;frontier	PLACE	gui3 dao4
+head.hub	枢纽	Hub	neutral	C;R;I;M;F	PLACE	shu1 niu3
+head.platform	平台	Platform	neutral	C;R;I;M;F	FACILITY	ping2 tai2
+head.terminal	终端	Terminal	high_tech;electronics;logistics	civil;industry;frontier	FACILITY	zhong1 duan1
+head.matrix	矩阵	Matrix	high_tech;electronics;robotics	industry;medical_research;civil	FACILITY	ju3 zhen4
+head.array	阵列	Array	electronics;energy;high_tech	industry;resources	FACILITY	zhen4 lie4
+head.lab	实验室	Laboratory	research;biotech;medicine	medical_research;industry	FACILITY	shi2 yan4 shi4
+head.center	中心	Center	services;research;medicine	civil;medical_research	FACILITY	zhong1 xin1
+head.campus	园区	Campus	corporate;research;services	civil;industry;medical_research	PLACE	yuan2 qu1
+head.base	基地	Base	military;logistics;industrial	industry;frontier	PLACE	ji1 di4
+head.logistics	物流	Logistics	logistics;trade;industrial	civil;resources;industry	FACILITY	wu4 liu2
+head.aerospace	航天	Aerospace	shipbuilding;orbital;high_tech	industry;frontier	PLACE	hang2 tian1
+head.hangar	机库	Hangar	orbital;shipbuilding;military	industry;frontier	FACILITY	ji1 ku4
+head.reactor	反应堆	Reactor	energy;fuel;high_tech	resources;industry	FACILITY	fan3 ying4 dui1
+head.circuit	电路	Circuit	electronics;high_tech;robotics	industry;medical_research;civil	FACILITY	dian4 lu4
+head.bioscience	生科	Bioscience	biotech;medicine;research	medical_research	FACILITY	sheng1 ke1
+head.genome	基因	Genome	biotech;research;medicine	medical_research	FACILITY	ji1 yin1
+head.security	安保	Security	defense;military;services	civil;industry;frontier	FACILITY	an1 bao3
+head.telecom	通信	Telecom	electronics;high_tech;services	civil;industry;medical_research	FACILITY	tong1 xin4
+head.dynamics	动力	Dynamics	energy;manufacturing;shipbuilding	industry;resources;frontier	FACILITY	dong4 li4
+head.robotics	机器人	Robotics	robotics;manufacturing;high_tech	industry;medical_research;civil	FACILITY	ji1 qi4 ren2
+head.analytics	分析	Analytics	research;finance;high_tech	civil;medical_research;industry	FACILITY	fen1 xi1
+head.distribution	分发	Distribution	logistics;trade;industrial	civil;resources;industry	FACILITY	fen1 fa1
+head.starport	星港	Starport	orbital;logistics;shipbuilding	civil;industry;frontier	PLACE	xing1 gang3
+head.drydock	干坞	Drydock	shipbuilding;repair;military	industry;frontier	FACILITY	gan1 wu4
+head.biolab	生研	Biolab	biotech;research;medicine	medical_research;industry	FACILITY	sheng1 yan2
+head.medcore	医芯	Medcore	medicine;biotech;services	medical_research;civil	FACILITY	yi1 xin1
+head.fintech	金科	Fintech	finance;high_tech;services	civil	PLACE	jin1 ke1
+head.smartport	智港	Smartport	high_tech;logistics;trade	civil;industry;frontier	PLACE	zhi4 gang3
+head.datacore	数心	Datacore	high_tech;electronics;services	civil;industry;medical_research	FACILITY	shu4 xin1

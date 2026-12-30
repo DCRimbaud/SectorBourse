@@ -52,7 +52,7 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 公司目录通过 Rust ABI155 定向校验：重复 `CompanyId`、重复 `(FactionId, CategoryId)`、空/非法字段或与文件来源不一致的 `SourceModId` 都会被拒绝。不会把坏分片的部分行零散合入。
 
-同一 Mod 分片可以在相同 `SourceModId` 下登记该 Mod 的多个势力（包括中途抵达的分裂势力），每个势力各自提供五类公司记录。手工分片和外部覆盖仍优先；没有专属分片的公开合格势力由 Rust `company-runtime-naming-v1` 根据势力名称、描述、公开标签与实际产业证据补齐缺失类别，并生成稳定的中英文名和诊断。`NO_COMPANY`、隐藏势力、没有合格运营产业的势力不会生成公司。
+同一 Mod 分片可以在相同 `SourceModId` 下登记该 Mod 的多个势力（包括中途抵达的分裂势力），每个势力各自提供五类公司记录。手工分片和外部覆盖仍优先；没有专属分片的公开合格势力由 Rust `company-runtime-naming-v2` 根据势力名称、背景描述、公开标签与实际产业证据补齐缺失类别，并生成稳定的中英文名和诊断。背景描述与名称证据的权重高于当前产业标签；类别没有对应主题证据时只使用通用公司形式，不生成未经观察的“生物科技/研究所”等业务后缀。`NO_COMPANY`、隐藏势力、没有合格运营产业的势力不会生成公司。
 
 ## 3. Mod ID 匹配与兼容
 

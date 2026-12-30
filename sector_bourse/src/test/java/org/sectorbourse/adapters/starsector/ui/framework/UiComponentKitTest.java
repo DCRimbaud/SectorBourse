@@ -1753,26 +1753,33 @@ class UiComponentKitTest {
 
     assertTrue(view.children().get(2) instanceof Grid);
     List<UiNode> cells = ((Grid) view.children().get(2)).children();
-    assertEquals(8, cells.size());
+    assertEquals(10, cells.size());
     Text firstLabel = (Text) cells.get(0);
     Text firstValue = (Text) cells.get(1);
-    Text secondLabel = (Text) cells.get(2);
-    Text secondValue = (Text) cells.get(3);
-    Text thirdLabel = (Text) cells.get(4);
-    Text thirdValue = (Text) cells.get(5);
-    Text fourthLabel = (Text) cells.get(6);
-    Text fourthValue = (Text) cells.get(7);
+    Text secondLabel = (Text) cells.get(3);
+    Text secondValue = (Text) cells.get(4);
+    Text thirdLabel = (Text) cells.get(5);
+    Text thirdValue = (Text) cells.get(6);
+    Text fourthLabel = (Text) cells.get(8);
+    Text fourthValue = (Text) cells.get(9);
 
     assertEquals(firstLabel.bounds().x(), thirdLabel.bounds().x(), 0.5f);
     assertEquals(firstValue.bounds().right(), thirdValue.bounds().right(), 0.5f);
     assertEquals(secondLabel.bounds().x(), fourthLabel.bounds().x(), 0.5f);
     assertEquals(secondValue.bounds().right(), fourthValue.bounds().right(), 0.5f);
+    // 资金格不是四列独立数据：每行由两组“标签+数值”组成，组间必须保留清晰列距，
+    // 否则英文数值会紧贴下一项标签，在截图里看起来像一个连续字符串。
+    assertTrue(secondLabel.bounds().x() - firstValue.bounds().right() >= 10f);
+    assertTrue(fourthLabel.bounds().x() - thirdValue.bounds().right() >= 10f);
     assertEquals(UiTextAlignment.LEFT, firstLabel.textStyle().alignment());
     assertEquals(UiTextAlignment.RIGHT, firstValue.textStyle().alignment());
     assertEquals(UiTextAlignment.LEFT, secondLabel.textStyle().alignment());
     assertEquals(UiTextAlignment.RIGHT, secondValue.textStyle().alignment());
     for (UiNode cell : cells) {
-      assertFalse(((Text) cell).textLayout().truncated());
+      Text text = (Text) cell;
+      if (!text.text().isEmpty()) {
+        assertFalse(text.textLayout().truncated());
+      }
     }
 
     TradingWorkstationHeaderViewV1 englishView =
@@ -1785,10 +1792,8 @@ class UiComponentKitTest {
                 Arrays.asList(
                     new TradingWorkstationHeaderViewV1.FundsMetricV1("Net assets", "128.24M cr"),
                     new TradingWorkstationHeaderViewV1.FundsMetricV1("Cash balance", "98.92M cr"),
-                    new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                        "Total liabilities", "312.40M cr"),
-                    new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                        "Available margin", "0.00 cr")),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Liabilities", "312.40M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Avail. margin", "0.00 cr")),
                 "Close [ESC]",
                 UiComponentKitTest::noOp,
                 navigation));
@@ -1797,6 +1802,9 @@ class UiComponentKitTest {
     List<UiNode> englishCells = ((Grid) englishView.children().get(2)).children();
     for (UiNode cell : englishCells) {
       Text text = (Text) cell;
+      if (text.text().isEmpty()) {
+        continue;
+      }
       assertFalse(
           text.textLayout().truncated(),
           "English funds cell truncated: "

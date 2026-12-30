@@ -929,12 +929,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   String workstationCloseLabel() {
-    String close =
-        session()
-            .localization
-            .text(TerminalLocalization.KEY_CLOSE, "Close")
-            .toUpperCase(Locale.ROOT);
-    return close + "  [ESC]";
+    // 关闭槽固定为 108px 且内容左右各缩进，英文 "CLOSE [ESC]" 会触发省略号。
+    // 快捷键说明不再塞进按钮文案，只保留完整可读的本地化 Close/关闭。
+    return session()
+        .localization
+        .text(TerminalLocalization.KEY_CLOSE, "Close")
+        .toUpperCase(Locale.ROOT);
   }
 
   /** 顶部资金栏固定为两行四项：净资产、现金余额、总负债、可用保证金。 */
@@ -7346,7 +7346,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     TradingFormContentV1.ToneV1.POSITIVE,
                     () -> buttonPressed(TradingTerminalSessionController.OPTION_INLINE_DEPOSIT)),
                 1f,
-                56)));
+                // “Deposit” 是运行时标准英文按钮，56px 会把单词拆成两行；76px 仍为输入框
+                // 保留足够宽度，并让常见金融缩写/单词完整单行显示。
+                76)));
     String withdrawBeforeEdit = session().walletWithdrawalDraft;
     blocks.add(
         TradingFormContentV1.row(
@@ -7396,7 +7398,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     TradingFormContentV1.ToneV1.INFO,
                     () -> buttonPressed(TradingTerminalSessionController.OPTION_INLINE_WITHDRAW)),
                 1f,
-                56)));
+                76)));
     blocks.add(
         TradingFormContentV1.row(
             30,

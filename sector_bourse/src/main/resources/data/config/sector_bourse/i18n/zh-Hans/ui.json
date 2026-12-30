@@ -1541,11 +1541,11 @@
       "maxLength": 32
     },
     "sxb.ui.wallet.custom_deposit": {
-      "text": "自定义存入",
+      "text": "存入金额",
       "maxLength": 32
     },
     "sxb.ui.wallet.custom_withdraw": {
-      "text": "自定义提取",
+      "text": "提取金额",
       "maxLength": 32
     },
     "sxb.ui.wallet.recovery_section": {

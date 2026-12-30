@@ -236,6 +236,17 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       fundsText[index * 2 + 1] = value;
       fundsNodes.add(label);
       fundsNodes.add(value);
+      if ((index & 1) == 0) {
+        // 每行两项资金指标：用固定空白列隔开第一项数值与第二项标签。不能放大 Grid 的
+        // 统一间距，因为那会同时压缩两行文字高度，最终被 viewport evidence 判为纵向截断。
+        fundsNodes.add(
+            new Text(
+                UiStyle.of().fillWidth(true).fillHeight(true),
+                "",
+                LINE,
+                theme.colors().text(),
+                0f));
+      }
     }
     closeButton =
         new Button(
@@ -251,14 +262,18 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     UiProductionDataChainV1.bindControl(closeButton, "shell.close");
 
     Column timeColumn = new Column(UiStyle.of().padding(2).gap(0), clockDate, clockTime);
+    // 资金格按“标签、数值、固定间隔离、标签、数值”行优先排布。列宽必须同时容纳英文最长的
+    // Cash balance / Avail. margin 与金额；旧列宽把权重压在首列、值列过窄且没有组间隔，
+    // 英文实机渲染时会让数值与下一标签视觉粘连。
     Grid fundsGrid =
         new Grid(
             UiStyle.of().fillWidth(true).fillHeight(true).padding(2).gap(2),
             java.util.Arrays.asList(
-                GridTrack.weight(1.75f).min(42),
-                GridTrack.weight(0.70f).min(57),
-                GridTrack.weight(1.00f).min(78),
-                GridTrack.weight(0.75f).min(69)),
+                GridTrack.weight(1.00f).min(70),
+                GridTrack.weight(1.00f).min(66),
+                GridTrack.fixed(8),
+                GridTrack.weight(1.22f).min(86),
+                GridTrack.weight(1.00f).min(66)),
             java.util.Arrays.asList(GridTrack.weight(1f), GridTrack.weight(1f)),
             fundsNodes.toArray(new UiNode[0]));
     addChild(navigationView);

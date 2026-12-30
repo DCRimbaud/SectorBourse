@@ -10,6 +10,7 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
@@ -25,7 +26,9 @@ public final class StarsectorCompanyLifecycleObserver {
   private static final Logger LOG = Logger.getLogger(StarsectorCompanyLifecycleObserver.class);
   private final SectorAPI sector;
   private final StarsectorEconomyObserver economyObserver;
-  private final CompanyCatalogV1 companyCatalog;
+  // 新档延迟初始化时，时钟脚本可能先于 ABI155 运行时目录安装而创建；这里必须保存当前会话
+  // canonical 目录的惰性读取器，逐次观察再取最新已提交目录，不能在构造时固化静态目录。
+  private final Supplier<CompanyCatalogV1> companyCatalogLoader;
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final StarsectorCompanyDayObservationProjectionV1 observationProjection;
 
@@ -37,7 +40,7 @@ public final class StarsectorCompanyLifecycleObserver {
     this(
         sector,
         new StarsectorEconomyObserver(),
-        CompanyCatalogSettings.loadCanonical(),
+        CompanyCatalogSettings::loadCanonical,
         projectionPolicy,
         StarsectorCompanyDayObservationProjectionV1.INSTANCE);
   }
@@ -45,12 +48,13 @@ public final class StarsectorCompanyLifecycleObserver {
   StarsectorCompanyLifecycleObserver(
       SectorAPI sector,
       StarsectorEconomyObserver economyObserver,
-      CompanyCatalogV1 companyCatalog,
+      Supplier<CompanyCatalogV1> companyCatalogLoader,
       EconomyCompanyProjectionPolicyV1 projectionPolicy,
       StarsectorCompanyDayObservationProjectionV1 observationProjection) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.economyObserver = Objects.requireNonNull(economyObserver, "economyObserver");
-    this.companyCatalog = Objects.requireNonNull(companyCatalog, "companyCatalog");
+    this.companyCatalogLoader =
+        Objects.requireNonNull(companyCatalogLoader, "companyCatalogLoader");
     this.projectionPolicy = Objects.requireNonNull(projectionPolicy, "projectionPolicy");
     this.observationProjection =
         Objects.requireNonNull(observationProjection, "observationProjection");
@@ -68,6 +72,10 @@ public final class StarsectorCompanyLifecycleObserver {
   public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepareObservation(
       long gameDay, CompanyDailyObservationContextV1 context) {
     Objects.requireNonNull(context, "context");
+    // 延迟 bootstrap 完成后，当前会话缓存已由 Rust 目录替换；此处读取最新对象才能与
+    // 已提交 company day domain 的目录闭包逐字段一致，避免过日被 ABI 校验拒绝。
+    CompanyCatalogV1 companyCatalog =
+        Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
     long startedNanos = System.nanoTime();
     List<CompanyLifecycleStateV1> states = context.states();
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();

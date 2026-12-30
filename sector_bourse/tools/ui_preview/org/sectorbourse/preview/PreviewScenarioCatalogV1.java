@@ -1,5 +1,5 @@
 /*
- * 职责：集中声明 0.10.0 离线 UI 预览场景，并为渲染脚本和构建门禁提供同一份清单。
+ * 职责：集中声明 0.10.1 离线 UI 预览场景，并为渲染脚本和构建门禁提供同一份清单。
  * 边界：只描述预览名称、工作区、属性与额外参数，不构造业务状态，也不替代生产 retained 场景。
  * 不变量：名称唯一且可作为稳定文件名；玩家可见工作区、账户活动模式和公司研究页签都必须有场景。
  * 失败语义：清单自检或产物核验不通过时直接返回非零退出码，禁止缺失语言图或带诊断的图通过门禁。
@@ -64,28 +64,21 @@ public final class PreviewScenarioCatalogV1 {
   static List<ScenarioV1> scenarios() {
     List<ScenarioV1> output = new ArrayList<ScenarioV1>();
     output.add(scenario("account-ledger", "account", props("sxb.preview.accountTab=ledger")));
-    output.add(scenario("account-fills", "account", props("sxb.preview.accountTab=fills")));
-    output.add(scenario("account-risk-events", "account", props("sxb.preview.accountTab=risk")));
     output.add(
         scenario(
-            "account-calendar-month-amount",
+            "account-fills",
             "account",
-            props("sxb.preview.accountCalendar=month", "sxb.preview.calendarMetric=amount")));
+            props("sxb.preview.accountTab=fills", "sxb.preview.scroll=bottom")));
     output.add(
         scenario(
-            "account-calendar-month-percent",
+            "account-risk-events",
             "account",
-            props("sxb.preview.accountCalendar=month", "sxb.preview.calendarMetric=percent")));
+            props("sxb.preview.accountTab=risk", "sxb.preview.scroll=bottom")));
     output.add(
         scenario(
-            "account-calendar-year-amount",
+            "account-calendar-month",
             "account",
-            props("sxb.preview.accountCalendar=year", "sxb.preview.calendarMetric=amount")));
-    output.add(
-        scenario(
-            "account-calendar-year-percent",
-            "account",
-            props("sxb.preview.accountCalendar=year", "sxb.preview.calendarMetric=percent")));
+            props("sxb.preview.accountTab=calendar", "sxb.preview.scroll=bottom")));
     output.add(scenario("orders-active", "orders", props()));
     output.add(scenario("orders-history", "orders", props("sxb.preview.ordersHistory=true")));
     output.add(
@@ -214,11 +207,8 @@ public final class PreviewScenarioCatalogV1 {
 
   private static void verifyAccountActivityCoverage(List<String> failures) {
     for (AccountActivityModeV1 mode : AccountActivityModeV1.values()) {
-      // 日历模式由四种独立的月份/年份 × 金额/百分比场景覆盖，其余模式使用通用活动页签属性。
-      String selector =
-          mode == AccountActivityModeV1.CALENDAR
-              ? "sxb.preview.accountCalendar="
-              : "sxb.preview.accountTab=" + mode.id();
+      // 运行时的四种活动模式都由同一个生产枚举和页签承载；预览也必须逐一覆盖该枚举。
+      String selector = "sxb.preview.accountTab=" + mode.id();
       if (!anyScenarioPropertyStartsWith(selector)) {
         failures.add("localized account activity tab has no preview scenario: " + mode.id());
       }

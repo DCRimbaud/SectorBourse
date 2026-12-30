@@ -48,9 +48,8 @@ final class PreviewContextHeaderV1 {
       case "ORDERS":
         return ordersContent(orderHistory);
       case "ACCOUNT":
-        if (PreviewTradingCalendarRedesignV1.isActive()) {
-          return PreviewTradingCalendarRedesignV1.contextHeader();
-        }
+        // 账户日历已经是生产 ReadOnlyDataViewV1 的活动页签，页头继续使用同一账户摘要，
+        // 不再为预览日历另造一套只会在离线图片里出现的标题。
         return accountContent();
       case "PORTHOLE":
         return portholeContent();
@@ -69,8 +68,7 @@ final class PreviewContextHeaderV1 {
   private static ContextHeaderContentV1 tradingContent() {
     return ContextHeaderContentV1.builder()
         .leading(
-            t(PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE),
-            ContextHeaderContentV1.ToneV1.ACCENT)
+            t(PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE), ContextHeaderContentV1.ToneV1.ACCENT)
         .leadingHighlights(
             new UiTextHighlightV1(
                 PreviewCatalogSampleV1.DEFAULT_COMPANY, PlayerFactionColorPresetV1.PURPLE.argb()))
@@ -101,15 +99,9 @@ final class PreviewContextHeaderV1 {
     return ContextHeaderContentV1.builder()
         .leading(t("行情概览"), ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing(
-            t("82 家上市公司"),
-            t("51 上涨 / 27 下跌 / 4 平盘   待历史 0"),
-            ContextHeaderContentV1.ToneV1.INFO)
-        .detail(
-            t("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%"),
-            ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight(
-            t("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%"),
-            ContextHeaderContentV1.ToneV1.INFO)
+            t("82 家上市公司"), t("51 上涨 / 27 下跌 / 4 平盘   待历史 0"), ContextHeaderContentV1.ToneV1.INFO)
+        .detail(t("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%"), ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight(t("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%"), ContextHeaderContentV1.ToneV1.INFO)
         .detailRightHighlights(
             new UiTextHighlightV1("晶格材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
             new UiTextHighlightV1("天工集团", PlayerFactionColorPresetV1.BLUE.argb()))
@@ -120,10 +112,7 @@ final class PreviewContextHeaderV1 {
     if (orderHistory) {
       return ContextHeaderContentV1.builder()
           .leading(t("订单管理"), ContextHeaderContentV1.ToneV1.ACCENT)
-          .trailing(
-              t("126 笔订单历史"),
-              t("已完成 4 / 已撤销 2 / 已过期 1"),
-              ContextHeaderContentV1.ToneV1.INFO)
+          .trailing(t("126 笔订单历史"), t("已完成 4 / 已撤销 2 / 已过期 1"), ContextHeaderContentV1.ToneV1.INFO)
           .detail(t("历史订单只读 · 按创建顺序稳定显示"), ContextHeaderContentV1.ToneV1.MUTED)
           .detailRight(t("风险 健康"), ContextHeaderContentV1.ToneV1.SUCCESS)
           .build();

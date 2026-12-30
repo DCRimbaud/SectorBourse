@@ -237,11 +237,11 @@
       "maxLength": 24
     },
     "sxb.ui.runtime.available_margin": {
-      "text": "Available margin",
+      "text": "Avail. margin",
       "maxLength": 28
     },
     "sxb.ui.runtime.total_liabilities": {
-      "text": "Total liabilities",
+      "text": "Liabilities",
       "maxLength": 24
     },
     "sxb.ui.risk.dashboard": {
@@ -1541,11 +1541,11 @@
       "maxLength": 32
     },
     "sxb.ui.wallet.custom_deposit": {
-      "text": "Custom deposit",
+      "text": "Amount",
       "maxLength": 32
     },
     "sxb.ui.wallet.custom_withdraw": {
-      "text": "Custom withdrawal",
+      "text": "Amount",
       "maxLength": 32
     },
     "sxb.ui.wallet.recovery_section": {

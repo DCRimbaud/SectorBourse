@@ -19,12 +19,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
@@ -63,9 +65,29 @@ final class PreviewReadOnlyDataV1 {
       ReadOnlyDataContentV1 content,
       boolean allowPorthole,
       long animationTimeNanos) {
+    draw(graphics, x, y, width, height, content, allowPorthole, "", animationTimeNanos);
+  }
+
+  /**
+   * 使用生产 retained 只读视图绘制一个页面区域。
+   *
+   * <p>chainSurfaceHint 只用于没有动作可推断数据链表面的观景台页面；正常订单和账户页传空串， 继续由 ReadOnlyDataViewV1
+   * 根据页签、工具栏和表格自动推断，避免预览旁路生产绑定逻辑。
+   */
+  static void draw(
+      Graphics2D graphics,
+      float x,
+      float y,
+      float width,
+      float height,
+      ReadOnlyDataContentV1 content,
+      boolean allowPorthole,
+      String chainSurfaceHint,
+      long animationTimeNanos) {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
-    ReadOnlyDataViewV1 view = new ReadOnlyDataViewV1(viewWidth, viewHeight, content, allowPorthole);
+    ReadOnlyDataViewV1 view =
+        new ReadOnlyDataViewV1(viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint);
     UiRoot root = new UiRoot(view);
     Graphics2D viewGraphics = (Graphics2D) graphics.create();
     try {
@@ -73,8 +95,15 @@ final class PreviewReadOnlyDataV1 {
       viewGraphics.clipRect(0, 0, viewWidth, viewHeight);
       Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, animationTimeNanos);
       root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+      if ("bottom".equalsIgnoreCase(System.getProperty("sxb.preview.scroll", "").trim())) {
+        // 账户活动正文位于持仓和风险摘要之后。静态截图需要展示用户滚动到底后的真实视口；
+        // 这里只移动同一个 retained ScrollView，不复制一套“日历页”或伪造第二布局。
+        view.scrollView().scrollTo(Integer.MAX_VALUE);
+      }
       root.paint(context);
       if (allowPorthole) {
+        // 舷窗开口不是第二套业务页面：它直接清除 retained 视图测量出的剩余区域，
+        // 因此内容长短变化时，预览和运行时都会得到同一几何并同步收放。
         paintPorthole(viewGraphics, view.portholeBounds(), animationTimeNanos);
       }
     } finally {
@@ -260,10 +289,10 @@ final class PreviewReadOnlyDataV1 {
       rows.add(
           new ReadOnlyDataContentV1.RowV1(
               "preview-order-" + index,
-              Arrays.asList(row),
+              translated(row),
               tone,
               2,
-              row[2],
+              PreviewCopyV1.t(row[2]),
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
                   .argb()));
@@ -293,6 +322,19 @@ final class PreviewReadOnlyDataV1 {
   }
 
   static ReadOnlyDataContentV1 accountContent() {
+    return accountContent(AccountActivityModeV1.LEDGER);
+  }
+
+  /**
+   * 构造与运行时同一信息层级的账户页样本。
+   *
+   * <p>顶部持仓与风险摘要始终属于账户总览，活动区由生产枚举选择账本、交易日历、成交或风险事件。 预览不另画第二套账户卡片，只把确定性样本交给 ReadOnlyDataViewV1
+   * 的固定页签、滚动区和表格。
+   */
+  static ReadOnlyDataContentV1 accountContent(AccountActivityModeV1 mode) {
+    if (mode == null) {
+      throw new IllegalArgumentException("account activity mode must not be null");
+    }
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
     blocks.add(
         text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "持仓"));
@@ -327,26 +369,206 @@ final class PreviewReadOnlyDataV1 {
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.MUTED,
             "召回 0   强制买券 0   活动风险订单 1   熔断状态 0"));
+    List<ReadOnlyDataContentV1.ActionV1> toolbar =
+        mode == AccountActivityModeV1.CALENDAR
+            ? Arrays.asList(
+                action("account-calendar-previous", "<", true, false),
+                action("account-calendar-next", ">", true, false))
+            : Collections.<ReadOnlyDataContentV1.ActionV1>emptyList();
+    ReadOnlyDataContentV1.PagerV1 pager = null;
+    switch (mode) {
+      case LEDGER:
+        blocks.addAll(accountLedgerBlocks());
+        pager = accountPager();
+        break;
+      case CALENDAR:
+        blocks.addAll(accountCalendarBlocks());
+        break;
+      case FILLS:
+        blocks.add(accountFillsTable());
+        pager = accountPager();
+        break;
+      case RISK:
+        blocks.addAll(accountRiskEventBlocks());
+        pager = accountPager();
+        break;
+      default:
+        throw new IllegalArgumentException("unsupported account activity mode: " + mode.id());
+    }
+    // 页签固定由运行时枚举派生；日历必须是活动区的一种模式，不能再挤进侧栏形成双入口。
+    List<String> tabs = translated(Arrays.asList("账本流水", "交易日历", "成交", "风险事件"));
+    return new ReadOnlyDataContentV1(tabs, mode.index(), index -> noOp(), toolbar, blocks, pager);
+  }
+
+  private static List<ReadOnlyDataContentV1.BlockV1> accountLedgerBlocks() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
     blocks.add(
         ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.TEXT,
-            "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40",
-            "科尔文材料集团",
+            PreviewCopyV1.t(
+                "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40"),
+            PreviewCopyV1.t("科尔文材料集团"),
             PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.TEXT,
             "借券费  206-01-09  市场点 8  可用现金 -1.2000 cr  费用 +1.2000 cr"));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.TEXT,
+            "融资利息  206-01-08  市场点 7  可用现金 -18.4000 cr  费用 +18.4000 cr"));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.TEXT,
+            "月度股息  206-01-05  市场点 4  可用现金 +24.0000 cr  股息 +24.0000 cr"));
+    return blocks;
+  }
+
+  private static ReadOnlyDataContentV1.TableV1 accountFillsTable() {
+    List<ReadOnlyDataContentV1.ColumnV1> columns =
+        Arrays.asList(
+            column("方向", 0.10f, 52, UiTextAlignment.LEFT),
+            column("公司", 0.32f, 130, UiTextAlignment.LEFT),
+            column("数量", 0.12f, 56, UiTextAlignment.RIGHT),
+            column("价格", 0.14f, 64, UiTextAlignment.RIGHT),
+            column("费用", 0.14f, 64, UiTextAlignment.RIGHT),
+            column("盈亏", 0.18f, 80, UiTextAlignment.RIGHT));
+    String[][] fills = {
+      {"买入", "科尔文材料集团", "40", "1360.00", "1.36", "-"},
+      {"卖出", "哈尔登民生集团", "25", "1122.00", "0.84", "+1.28K cr"},
+      {"买入", "远洋系统集团", "30", "1026.00", "0.92", "-"},
+      {"卖出", "奥雷利安工业集团", "10", "1596.00", "0.48", "+420.00 cr"}
+    };
+    List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<>();
+    for (int index = 0; index < fills.length; index++) {
+      String[] row = fills[index];
+      rows.add(
+          new ReadOnlyDataContentV1.RowV1(
+              "preview-fill-" + index,
+              translated(row),
+              "卖出".equals(row[0])
+                  ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
+                  : ReadOnlyDataContentV1.ToneV1.POSITIVE,
+              1,
+              PreviewCopyV1.t(row[1]),
+              PlayerFactionColorPresetV1.values()[
+                  index % PlayerFactionColorPresetV1.values().length]
+                  .argb()));
+    }
+    return table("", columns, rows, "preview-fill-1", (selected, index) -> noOp());
+  }
+
+  private static List<ReadOnlyDataContentV1.BlockV1> accountRiskEventBlocks() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.WARNING,
+            "市场  206-03-14  市场点 240  警告  风险预警"));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.INFO,
+            "订单  206-03-13  市场点 239  信息  活动中"));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "市场  206-03-12  市场点 238  信息  已暂停 · 暂停交易  深锚资源系统"));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "风险  206-03-11  市场点 237  信息  无风险敞口"));
+    return blocks;
+  }
+
+  private static List<ReadOnlyDataContentV1.BlockV1> accountCalendarBlocks() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "206 年 3 月"));
+    blocks.add(
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("净额"), "+2.28K", ReadOnlyDataContentV1.ToneV1.POSITIVE),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("已实现"), "+2.40K", ReadOnlyDataContentV1.ToneV1.POSITIVE),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("股息"), "+0", ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("费用"), "120", ReadOnlyDataContentV1.ToneV1.WARNING))));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.POSITIVE,
+            "206-03-14  已实现 +2.4K  股息 +0  费用 -120  净额 +2.28K  事件 3"));
+    List<ReadOnlyDataContentV1.CalendarDayV1> days = new ArrayList<>(30);
+    for (int day = 1; day <= 30; day++) {
+      boolean observed = day <= 26 && day % 4 != 0;
+      String amount = day % 5 == 0 ? "-820" : day % 3 == 0 ? "0" : "+1.2K";
+      String label =
+          observed
+              ? String.format(Locale.ROOT, "%02d\n%s", day, amount)
+              : String.format(Locale.ROOT, "%02d\n--", day);
+      ReadOnlyDataContentV1.ToneV1 tone =
+          !observed
+              ? ReadOnlyDataContentV1.ToneV1.MUTED
+              : day % 5 == 0
+                  ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
+                  : day % 3 == 0
+                      ? ReadOnlyDataContentV1.ToneV1.TEXT
+                      : ReadOnlyDataContentV1.ToneV1.POSITIVE;
+      days.add(
+          new ReadOnlyDataContentV1.CalendarDayV1(
+              day, label, tone, day <= 26, day == 14, () -> noOp()));
+    }
+    blocks.add(ReadOnlyDataContentV1.calendar("", days));
+    return blocks;
+  }
+
+  private static ReadOnlyDataContentV1.PagerV1 accountPager() {
+    return new ReadOnlyDataContentV1.PagerV1(
+        PreviewCopyV1.t("页 1/2"), "<", ">", false, true, () -> noOp(), () -> noOp());
+  }
+
+  /** 构造独立观景台页面的指标条；正文剩余空间由共享视图测量后开成透明舷窗。 */
+  static ReadOnlyDataContentV1 portholeContent() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
+    blocks.add(
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("净资产"), "1.24M cr", ReadOnlyDataContentV1.ToneV1.FOCUS),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("现金余额"), "824.20K cr", ReadOnlyDataContentV1.ToneV1.INFO),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("持仓"), "4", ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("风险"),
+                    PreviewCopyV1.t("健康"),
+                    ReadOnlyDataContentV1.ToneV1.SUCCESS))));
+    blocks.add(
+        text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "当前星区 · 实时实景"));
     return new ReadOnlyDataContentV1(
-        Arrays.asList("账本流水", "成交", "风险事件"),
+        Collections.<String>emptyList(),
         0,
-        index -> noOp(),
+        null,
         Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
         blocks,
-        new ReadOnlyDataContentV1.PagerV1(
-            "页 1/2", "<", ">", false, true, () -> noOp(), () -> noOp()));
+        null);
   }
 
   static ReadOnlyDataContentV1 diagnosticsContent() {
@@ -462,7 +684,7 @@ final class PreviewReadOnlyDataV1 {
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.TEXT,
-            PreviewCatalogSampleV1.DEFAULT_COMPANY,
+            PreviewCopyV1.t(PreviewCatalogSampleV1.DEFAULT_COMPANY),
             PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
         text(
@@ -545,12 +767,12 @@ final class PreviewReadOnlyDataV1 {
       rows.add(
           new ReadOnlyDataContentV1.RowV1(
               "preview-position-" + index,
-              Arrays.asList(positions[index]),
+              translated(positions[index]),
               positions[index][1].startsWith("-")
                   ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
                   : ReadOnlyDataContentV1.ToneV1.POSITIVE,
               0,
-              positions[index][0],
+              PreviewCopyV1.t(positions[index][0]),
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
                   .argb()));
@@ -560,18 +782,19 @@ final class PreviewReadOnlyDataV1 {
 
   private static ReadOnlyDataContentV1.TextV1 text(
       ReadOnlyDataContentV1.TextRoleV1 role, ReadOnlyDataContentV1.ToneV1 tone, String value) {
-    return ReadOnlyDataContentV1.text(role, tone, value);
+    return ReadOnlyDataContentV1.text(role, tone, PreviewCopyV1.t(value));
   }
 
   private static ReadOnlyDataContentV1.ActionV1 action(
       String id, String label, boolean enabled, boolean selected) {
     return new ReadOnlyDataContentV1.ActionV1(
-        id, label, enabled, selected, PreviewReadOnlyDataV1::noOp);
+        id, PreviewCopyV1.t(label), enabled, selected, PreviewReadOnlyDataV1::noOp);
   }
 
   private static ReadOnlyDataContentV1.ColumnV1 column(
       String header, float weight, int minimumWidth, UiTextAlignment alignment) {
-    return new ReadOnlyDataContentV1.ColumnV1(header, weight, minimumWidth, alignment);
+    return new ReadOnlyDataContentV1.ColumnV1(
+        PreviewCopyV1.t(header), weight, minimumWidth, alignment);
   }
 
   private static ReadOnlyDataContentV1.TableV1 table(
@@ -580,7 +803,24 @@ final class PreviewReadOnlyDataV1 {
       List<ReadOnlyDataContentV1.RowV1> rows,
       String selectedRowId,
       Table.SelectionListener listener) {
-    return ReadOnlyDataContentV1.table(title, columns, rows, selectedRowId, listener);
+    return ReadOnlyDataContentV1.table(
+        PreviewCopyV1.t(title), columns, rows, selectedRowId, listener);
+  }
+
+  private static List<String> translated(String[] values) {
+    List<String> result = new ArrayList<>(values.length);
+    for (String value : values) {
+      result.add(PreviewCopyV1.t(value));
+    }
+    return result;
+  }
+
+  private static List<String> translated(List<String> values) {
+    List<String> result = new ArrayList<>(values.size());
+    for (String value : values) {
+      result.add(PreviewCopyV1.t(value));
+    }
+    return result;
   }
 
   private static void noOp() {

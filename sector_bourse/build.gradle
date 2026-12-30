@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.10.0'
+version = '0.10.1'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -386,7 +386,7 @@ tasks.register('verifyUiPreviewArtifacts', JavaExec) {
   group = 'verification'
   description = 'Verifies both locale preview sets, gallery links, and zero-diagnostic evidence.'
   dependsOn tasks.named('compileUiPreviewJava')
-  inputs.dir layout.projectDirectory.dir('docs/assets/previews/v0.10.0-preview')
+  inputs.dir layout.projectDirectory.dir('docs/assets/previews/v0.10.1-preview')
   classpath = files(
     layout.buildDirectory.dir('classes/java/uiPreview'),
     sourceSets.uiFramework.output,
@@ -394,7 +394,7 @@ tasks.register('verifyUiPreviewArtifacts', JavaExec) {
   )
   mainClass = 'org.sectorbourse.preview.PreviewScenarioCatalogV1'
   args '--verify-artifacts', layout.projectDirectory.dir(
-    'docs/assets/previews/v0.10.0-preview'
+    'docs/assets/previews/v0.10.1-preview'
   ).asFile.absolutePath
 }
 

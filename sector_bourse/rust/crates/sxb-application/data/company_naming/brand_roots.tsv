@@ -126,47 +126,154 @@ root.elderlaw	古律	Elderlaw	VALUE	law;ancient;order	C;M	gu3 lv4
 root.exilewave	离潮	Exilewave	LANDSCAPE	diaspora;nomad;ocean	C;F	li2 chao2
 root.echoepath	遗路	Echoepath	LANDSCAPE	ancient;frontier;domain	F;M	yi2 lu4
 root.spiritpost	灵驿	Spiritpost	COMPOUND	religion;order;frontier	C;F	ling2 yi4
-root.xuan	玄	Umbrae	SINGLE_CHAR	neutral	C;R;I;M;F	xuan2
-root.yao	曜	Solis	SINGLE_CHAR	energy;luxury	C;R;I	yao4
-root.jin	烬	Cinderis	SINGLE_CHAR	energy;fuel;volcanic	R;I	jin4
-root.lan	岚	Mistrale	SINGLE_CHAR	nebula;remote;frontier	C;F	lan2
-root.li	砾	Gravelis	SINGLE_CHAR	mining;asteroid	R;I	li4
-root.qiong	穹	Vaultis	SINGLE_CHAR	orbital;frontier	F;I	qiong2
-root.shu	枢	Axialis	SINGLE_CHAR	finance;order;robotics	C;I;M	shu1
-root.xi	曦	Aurelis	SINGLE_CHAR	research;medicine;energy	M;R	xi1
-root.yue	岳	Crestmont	SINGLE_CHAR	defense;frontier;mining	I;F;R	yue4
-root.yuan	渊	Abyssal	SINGLE_CHAR	remote;ocean;frontier	F;R	yuan1
-root.sui	燧	Flintmark	SINGLE_CHAR	fuel;mining;energy	R;I	sui4
-root.jing	旌	Bannervale	SINGLE_CHAR	military;order;frontier	I;F	jing1
-root.ling	翎	Quillmark	SINGLE_CHAR	shipbuilding;high_tech;luxury	I;F	ling2
-root.zhen	砧	Anvilmark	SINGLE_CHAR	heavy_industry;manufacturing;industrial	I	zhen1
-root.kai	铠	Aegisward	SINGLE_CHAR	defense;military;heavy_industry	I;F	kai3
-root.po	珀	Amberin	SINGLE_CHAR	luxury;trade;consumer	C;R	po4
-root.chao	潮	Tidalis	SINGLE_CHAR	ocean;trade;logistics	C;R;F	chao2
-root.xi2	汐	Estuar	SINGLE_CHAR	ocean;aquaculture	R;C	xi1
-root.lan2	澜	Ripplemark	SINGLE_CHAR	ocean;logistics;services	C;F	lan2
-root.xiao	霄	Zenithar	SINGLE_CHAR	orbital;frontier;exploration	F;M	xiao1
-root.yin	垠	Verge	SINGLE_CHAR	frontier;exploration;colonization	F	yin2
-root.xu	墟	Ruinmark	SINGLE_CHAR	ancient;salvage;frontier	F;R	xu1
-root.astralis	星	Astralis	SINGLE_CHAR	orbital;exploration;frontier	F;M	xing1
-root.celestis	辰	Celestis	SINGLE_CHAR	orbital;trade;logistics	C;F	chen2
-root.zephyris	风	Zephyris	SINGLE_CHAR	energy;frontier;nebula	R;F	feng1
-root.nimbusis	云	Nimbusis	SINGLE_CHAR	nebula;remote;research	M;F	yun2
-root.tonitrus	雷	Tonitrus	SINGLE_CHAR	energy;military;high_tech	I;R	lei2
-root.ignis	火	Ignis	SINGLE_CHAR	energy;fuel;volcanic	R;I	huo3
-root.glacius	冰	Glacius	SINGLE_CHAR	ice;frontier;aquaculture	R;F	bing1
-root.petrus	岩	Petrus	SINGLE_CHAR	mining;asteroid;industrial	R;I	yan2
-root.chalybs	钢	Chalybs	SINGLE_CHAR	heavy_industry;manufacturing;shipbuilding	I	gang1
-root.aurum	金	Aurum	SINGLE_CHAR	finance;mining;luxury	C;R	jin1
-root.argent	银	Argent	SINGLE_CHAR	finance;mining;electronics	C;R;I	yin2
-root.cuprum	铜	Cuprum	SINGLE_CHAR	electronics;manufacturing;energy	I;R	tong2
-root.jadis	玉	Jadis	SINGLE_CHAR	luxury;trade;consumer	C	yu4
-root.carbo	煤	Carbo	SINGLE_CHAR	fuel;mining;heavy_industry	R;I	mei2
-root.petrol	油	Petrol	SINGLE_CHAR	fuel;refining;energy	R;I	you2
-root.aether	气	Aether	SINGLE_CHAR	gas_giant;fuel;energy	R;M	qi4
-root.serica	丝	Serica	SINGLE_CHAR	light_industry;luxury;trade	C;I	si1
-root.silvan	木	Silvan	SINGLE_CHAR	agriculture;light_industry;frontier	R;C	mu4
-root.charta	纸	Charta	SINGLE_CHAR	light_industry;academic;finance	C;I;M	zhi3
-root.ossis	骨	Ossis	SINGLE_CHAR	medicine;biotech;research	M	gu3
-root.plumis	羽	Plumis	SINGLE_CHAR	shipbuilding;luxury;orbital	I;F	yu3
-root.alaris	翼	Alaris	SINGLE_CHAR	shipbuilding;frontier;orbital	I;F	yi4
+root.nexaris	联枢	Nexaris	VALUE	corporate;high_tech;logistics	C;I;F	lian2 shu1
+root.datavern	数流	Datavern	LANDSCAPE	high_tech;electronics;services	C;I;M	shu4 liu2
+root.cognatex	智衡	Cognatex	VALUE	high_tech;robotics;research	C;I;M	zhi4 heng2
+root.synaplex	联脉	Synaplex	COMPOUND	high_tech;robotics;electronics;biotech	C;I;M	lian2 mai4
+root.chipward	芯卫	Chipward	COMPOUND	electronics;high_tech;manufacturing	I;M;C	xin1 wei4
+root.quantiva	量擎	Quantiva	VALUE	high_tech;electronics;research	I;M;R	liang4 qing2
+root.orbitrail	穹航	Orbitrail	COMPOUND	orbital;shipbuilding;logistics	C;I;F	qiong2 hang2
+root.keelson	龙骨	Keelson	VALUE	shipbuilding;heavy_industry;military	I;F	long2 gu3
+root.dockwright	坞匠	Dockwright	COMPOUND	shipbuilding;repair;manufacturing	I;F	wu4 jiang4
+root.vectrix	矢衡	Vectrix	VALUE	robotics;electronics;manufacturing	I;C	shi3 heng2
+root.helivane	旋生	Helivane	LANDSCAPE	biotech;medicine;research	M;R	xuan2 sheng1
+root.geneloom	织因	Geneloom	COMPOUND	biotech;research;medicine	M	zhi1 yin1
+root.cellivane	胞芯	Cellivane	COMPOUND	biotech;medicine;pharmaceuticals	M	bao1 xin1
+root.vitalore	生工	Vitalore	COMPOUND	medicine;biotech;services	M;I	sheng1 gong1
+root.sanivane	净卫	Sanivane	VALUE	medicine;services;pharmaceuticals	M;C	jing4 wei4
+root.civicrest	民芯	Civicrest	COMPOUND	consumer;corporate;electronics	C;I	min2 xin1
+root.publicweave	民络	Publicweave	COMPOUND	consumer;services;logistics	C	min2 luo4
+root.urbivein	城联	Urbivein	COMPOUND	logistics;services;consumer	C;F	cheng2 lian2
+root.harborvane	港工	Harborvane	COMPOUND	logistics;shipbuilding;industrial	C;I;F	gang3 gong1
+root.marketspan	市域	Marketspan	LANDSCAPE	trade;logistics;corporate	C;F	shi4 yu4
+root.ledgerstone	账石	Ledgerstone	COMPOUND	finance;law;corporate	C	zhang4 shi2
+root.capitalis	资衡	Capitalis	VALUE	finance;corporate;trade	C	zi1 heng2
+root.insurane	保衡	Insurane	VALUE	finance;services;corporate	C	bao3 heng2
+root.arbitrane	裁衡	Arbitrane	VALUE	law;order;finance	C	cai2 heng2
+root.cinemaflux	影流	Cinemaflux	COMPOUND	entertainment;consumer;services	C	ying3 liu2
+root.playharbor	乐港	Playharbor	COMPOUND	entertainment;hospitality;consumer	C	le4 gang3
+root.travelmere	旅巢	Travelmere	COMPOUND	hospitality;services;consumer	C;F	lv3 chao2
+root.filmcrest	影工	Filmcrest	COMPOUND	entertainment;manufacturing;light_industry	C;I	ying3 gong1
+root.culturewave	文潮	Culturewave	LANDSCAPE	entertainment;consumer;services	C	wen2 chao2
+root.frontierline	疆线	Frontierline	COMPOUND	frontier;logistics;trade	F;C	jiang1 xian4
+root.farroamer	远行	Farroamer	COMPOUND	frontier;exploration;nomad	F;C	yuan3 xing2
+root.exilestar	离星	Exilestar	COMPOUND	diaspora;frontier;orbital	F;C	li2 xing1
+root.ancestara	祖星	Ancestara	VALUE	diaspora;ancient;domain	F;C;M	zu3 xing1
+root.relicarc	遗弧	Relicarc	COMPOUND	ancient;high_tech;research	M;I;F	yi2 hu2
+root.oldspan	古域	Oldspan	VALUE	ancient;domain;orbital	F;I	gu3 yu4
+root.forgemarch	熔疆	Forgemarch	COMPOUND	heavy_industry;military;manufacturing	I	rong2 jiang1
+root.precivia	精域	Precivia	VALUE	high_tech;manufacturing;electronics	I;M	jing1 yu4
+root.solaxis	日枢	Solaxis	VALUE	energy;high_tech;electronics	R;I	ri4 shu1
+root.cryodrill	冰钻	Cryodrill	COMPOUND	ice;mining;fuel	R;I	bing1 zuan1
+root.vapormar	汽海	Vapormar	VALUE	ocean;gas_giant;energy	R;F	qi4 hai3
+root.fertivale	沃原	Fertivale	LANDSCAPE	agriculture;consumer;frontier	R;C;F	wo4 yuan2
+root.tidalcore	潮芯	Tidalcore	VALUE	ocean;energy;electronics	R;I;C	chao2 xin1
+root.fusionvale	聚穹	Fusionvale	LANDSCAPE	energy;fuel;high_tech	R;I	ju4 qiong2
+root.ironstrata	铁脉	Ironstrata	COMPOUND	mining;heavy_industry;industrial	R;I	tie3 mai4
+root.oathfleet	星誓	Oathfleet	COMPOUND	navy;military;frontier	I;F	xing1 shi4
+root.cryovault	冰穹	Cryovault	COMPOUND	ice;remote;frontier	F;R	bing1 qiong2
+root.arcourt	弧庭	Arcourt	VALUE	services;corporate;order	C;F	hu2 ting2
+root.feathernest	羽巢	Feathernest	LANDSCAPE	agriculture;consumer;services	R;C	yu3 chao2
+root.mossgard	苔庭	Mossgard	LANDSCAPE	agriculture;services;frontier	C;R;F	tai2 ting2
+root.frostline	霜线	Frostline	LANDSCAPE	ice;logistics;consumer	C;R;F	shuang1 xian4
+root.emberspire	烬穗	Emberspire	COMPOUND	energy;agriculture;industrial	R;C;I	jin4 sui4
+root.soliton	孤波	Soliton	VALUE	research;remote;independence	C;F;M	gu1 bo1
+root.hoardwell	丰藏	Hoardwell	LANDSCAPE	agriculture;logistics;finance	C;R	feng1 cang2
+root.orderline	安序	Orderline	COMPOUND	order;law;logistics	C;I;F	an1 xu4
+root.hornline	航角	Hornline	COMPOUND	logistics;orbital;navy	C;I;F	hang2 jiao3
+root.vanta	暗幕	Vanta	VALUE	luxury;consumer;defense	C;I	an4 mu4
+root.refuge	归途	Refuge	VALUE	diaspora;frontier;logistics	C;F	gui1 tu2
+root.frostwall	霜垣	Frostwall	COMPOUND	ice;defense;frontier	R;I;F	shuang1 yuan2
+root.stonecourt	石庭	Stonecourt	COMPOUND	law;order;mining	C;R;I	shi2 ting2
+root.ripcurrent	逆潮	Ripcurrent	COMPOUND	ocean;aquaculture;trade	R;C	ni4 chao2
+root.glowmere	流光	Glowmere	LANDSCAPE	energy;light_industry;high_tech	I;C;R	liu2 guang1
+root.oathgrain	誓穗	Oathgrain	COMPOUND	agriculture;order;religion	R;C;M	shi4 sui4
+root.dronehive	机巢	Dronehive	COMPOUND	robotics;agriculture;high_tech	C;I;M	ji1 chao2
+root.nightreave	夜掠	Nightreave	VALUE	smuggling;trade;piracy	C;R	ye4 lve4
+root.blueluck	蓝运	Blueluck	VALUE	salvage;frontier;logistics	R;I;F	lan2 yun4
+root.redwheel	红轮	Redwheel	COMPOUND	logistics;labor;industrial	C;I;R	hong2 lun2
+root.warsun	战日	Warsun	COMPOUND	military;energy;industrial	I;F	zhan4 ri4
+root.lonekeep	孤垒	Lonekeep	COMPOUND	defense;frontier;order	C;I;F	gu1 lei3
+root.oldcourt	旧庭	Oldcourt	VALUE	ancient;law;domain	C;F;M	jiu4 ting2
+root.reorder	重序	Reorder	VALUE	order;industrial;logistics	I;F;C	chong2 xu4
+root.deeparchive	深档	Deeparchive	COMPOUND	research;ancient;high_tech	M;I;C	shen1 dang4
+root.aftermath	遗境	Aftermath	VALUE	frontier;salvage;remote	F;R	yi2 jing4
+root.rockhearth	岩灶	Rockhearth	LANDSCAPE	mining;services;consumer	R;C	yan2 zao4
+root.tidecity	潮城	Tidecity	LANDSCAPE	ocean;logistics;trade	I;C;F	chao2 cheng2
+root.orbitweave	穹轨	Orbitweave	COMPOUND	orbital;industrial;shipbuilding	I;F	qiong2 gui3
+root.deepanchor	深锚	Deepanchor	COMPOUND	logistics;mining;trade	R;C;F	shen1 mao2
+root.ravenmark	渡鸦	Ravenmark	COMPOUND	military;defense;order	I;F	du4 ya1
+root.guidingstar	极星	Guidingstar	LANDSCAPE	logistics;exploration;frontier	F;C	ji2 xing1
+root.cryovector	寒矢	Cryovector	COMPOUND	defense;high_tech;frontier	I;F	han2 shi3
+root.cloudgrid	云矩	Cloudgrid	VALUE	neutral	C;R;I;M;F	yun2 ju3
+root.orbitmark	轨标	Orbitmark	COMPOUND	neutral	C;R;I;M;F	gui3 biao1
+root.vectoris	矢域	Vectoris	VALUE	neutral	C;R;I;M;F	shi3 yu4
+root.lumenpoint	曜点	Lumenpoint	COMPOUND	neutral	C;R;I;M;F	yao4 dian3
+root.astralink	星枢	Astralink	COMPOUND	neutral	C;R;I;M;F	xing1 shu1
+root.novamark	新曜	Novamark	VALUE	neutral	C;R;I;M;F	xin1 yao4
+root.kinetisphere	动域	Kinetisphere	LANDSCAPE	neutral	C;R;I;M;F	dong4 yu4
+root.pulsegrid	脉网	Pulsegrid	COMPOUND	neutral	C;R;I;M;F	mai4 wang3
+root.deepcurrent	深流	Deepcurrent	LANDSCAPE	neutral	C;R;I;M;F	shen1 liu2
+root.equinoxis	均界	Equinoxis	VALUE	neutral	C;R;I;M;F	jun1 jie4
+root.meridian	子午	Meridian	LANDSCAPE	neutral	C;R;I;M;F	zi3 wu3
+root.horizonis	界标	Horizonis	VALUE	neutral	C;R;I;M;F	jie4 biao1
+root.zenithgrid	穹网	Zenithgrid	COMPOUND	neutral	C;R;I;M;F	qiong2 wang3
+root.novalink	新联	Novalink	COMPOUND	neutral	C;R;I;M;F	xin1 lian2
+root.wayline	航途	Wayline	COMPOUND	logistics;trade;high_tech	C;I;F	hang2 tu2
+root.worldroot	根界	Worldroot	COMPOUND	research;biotech;orbital	M;I;F	gen1 jie4
+root.trinity	三序	Trinity	VALUE	order;orbital;manufacturing	I;F;C	san1 xu4
+root.sovereign	主权	Sovereign	VALUE	independence;corporate;law	C;F	zhu3 quan2
+root.halo	光环	Halo	LANDSCAPE	orbital;energy;high_tech	R;I;F	guang1 huan2
+root.concord	协和	Concord	VALUE	order;trade;corporate	C;I	xie2 he2
+root.aetheric	以太	Aetheric	VALUE	high_tech;energy;research	I;M;R	yi3 tai4
+root.emberrest	余烬	Emberrest	LANDSCAPE	energy;salvage;frontier	R;I;F	yu2 jin4
+root.nexusgrid	序网	Nexusgrid	COMPOUND	neutral	C;R;I;M;F	xu4 wang3
+root.aerocom	航联	Aerocom	COMPOUND	neutral	C;R;I;M;F	hang2 lian2
+root.datapoint	数点	Datapoint	COMPOUND	neutral	C;R;I;M;F	shu4 dian3
+root.orbita	轨域	Orbita	LANDSCAPE	neutral	C;R;I;M;F	gui3 yu4
+root.pulsar	脉冲	Pulsar	VALUE	high_tech;energy;electronics	R;I;C	mai4 chong1
+root.zerophase	零相	Zerophase	COMPOUND	high_tech;research;electronics	I;M	ling2 xiang4
+root.deepfield	深域	Deepfield	LANDSCAPE	exploration;frontier;research	F;M	shen1 yu4
+root.orbitalis	轨道	Orbitalis	LANDSCAPE	orbital;logistics;shipbuilding	I;F;C	gui3 dao4
+root.vectorix	矢量	Vectorix	VALUE	manufacturing;high_tech;electronics	I;M	shi3 liang4
+root.machinix	机芯	Machinix	COMPOUND	manufacturing;robotics;high_tech	I;M	ji1 xin1
+root.nanotech	纳科	Nanotech	COMPOUND	high_tech;manufacturing;biotech	I;M	na4 ke1
+root.biomedic	生医	Biomedic	COMPOUND	medicine;biotech;research	M	sheng1 yi1
+root.cryomed	冰医	Cryomed	COMPOUND	medicine;biotech;ice	M;R	bing1 yi1
+root.finaxis	金轴	Finaxis	COMPOUND	finance;corporate;trade	C	jin1 zhou2
+root.datafin	数金	Datafin	COMPOUND	finance;high_tech;corporate	C	shu4 jin1
+root.mediawave	媒波	Mediawave	COMPOUND	entertainment;consumer;services	C	mei2 bo1
+root.starpath	星径	Starpath	LANDSCAPE	orbital;logistics;exploration	C;I;F	xing1 jing4
+root.cloudmap	云图	Cloudmap	COMPOUND	high_tech;electronics;services	C;I;M	yun2 tu2
+root.chiplink	芯联	Chiplink	COMPOUND	high_tech;electronics;manufacturing	I;M;C	xin1 lian2
+root.datachain	数链	Datachain	COMPOUND	high_tech;finance;logistics	C;I	shu4 lian4
+root.smartgrid	智网	Smartgrid	COMPOUND	energy;high_tech;services	R;I;C	zhi4 wang3
+root.blueprint	蓝图	Blueprint	VALUE	manufacturing;high_tech;research	I;M	lan2 tu2
+root.foresight	远见	Foresight	VALUE	finance;research;high_tech	C;M;I	yuan3 jian4
+root.fastline	快线	Fastline	COMPOUND	logistics;trade;corporate	C;I;F	kuai4 xian4
+root.linkfield	联域	Linkfield	COMPOUND	logistics;electronics;services	C;I	lian2 yu4
+root.medlogic	医理	Medlogic	COMPOUND	medicine;research;electronics	M	yi1 li3
+root.biofield	生域	Biofield	COMPOUND	biotech;agriculture;research	M;R	sheng1 yu4
+root.orbitworks	轨工	Orbitworks	COMPOUND	orbital;shipbuilding;manufacturing	I;F	gui3 gong1
+root.starlane	星道	Starlane	LANDSCAPE	frontier;logistics;orbital	F;C	xing1 dao4
+root.deepchart	深图	Deepchart	COMPOUND	exploration;research;orbital	F;M	shen1 tu2
+root.arcpower	弧能	Arcpower	COMPOUND	energy;electronics;high_tech	R;I	hu2 neng2
+root.mediaflow	媒流	Mediaflow	COMPOUND	entertainment;consumer;services	C	mei2 liu2
+root.medcare	康护	Medcare	COMPOUND	medicine;services;biotech	M;C	kang1 hu4
+root.agrigrid	农网	Agrigrid	COMPOUND	agriculture;services;biotech	R;C;M	nong2 wang3
+root.seapoint	海点	Seapoint	COMPOUND	ocean;aquaculture;logistics	R;C	hai3 dian3
+root.finwise	智财	Finwise	COMPOUND	finance;high_tech;corporate	C	zhi4 cai2
+root.primecore	元芯	Primecore	COMPOUND	high_tech;electronics;defense	I;M	yuan2 xin1
+root.sureline	稳联	Sureline	COMPOUND	logistics;services;corporate	C;I	wen3 lian2
+root.greengrid	绿网	Greengrid	COMPOUND	energy;agriculture;services	R;C;I	lv4 wang3
+root.buildwise	筑智	Buildwise	COMPOUND	manufacturing;high_tech;industrial	I;M	zhu4 zhi4
+root.routewise	途智	Routewise	COMPOUND	logistics;high_tech;trade	C;I;F	tu2 zhi4
+root.datawise	数智	Datawise	COMPOUND	high_tech;services;corporate	C;I;M	shu4 zhi4
+root.medwise	医智	Medwise	COMPOUND	medicine;high_tech;services	M	yi1 zhi4
+root.securenet	安网	Securenet	COMPOUND	defense;electronics;services	I;C;F	an1 wang3
+root.fastport	速港	Fastport	COMPOUND	logistics;trade;orbital	C;R;I	su4 gang3
+root.shipwise	舰智	Shipwise	COMPOUND	shipbuilding;high_tech;manufacturing	I	jian4 zhi4
+root.coreline	芯线	Coreline	COMPOUND	electronics;high_tech;manufacturing	I;M	xin1 xian4
+root.cloudbay	云湾	Cloudbay	COMPOUND	logistics;high_tech;services	C;I	yun2 wan1
+root.labnet	研联	Labnet	COMPOUND	research;biotech;electronics	M;I	yan2 lian2
+root.biopoint	生点	Biopoint	COMPOUND	biotech;medicine;research	M	sheng1 dian3

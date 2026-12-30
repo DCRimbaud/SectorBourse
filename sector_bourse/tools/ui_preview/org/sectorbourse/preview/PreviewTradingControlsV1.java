@@ -111,7 +111,7 @@ final class PreviewTradingControlsV1 {
     int panelHeight = NumericInputModalV1.panelHeightFor(shellHeight);
     NumericInputModalV1.Content content =
         new NumericInputModalV1.Content(
-            "自定义存入",
+            "存入金额",
             "1000",
             TextInputStateV1.ModeV1.POSITIVE_INTEGER,
             "输入整数信用点。",
@@ -873,50 +873,50 @@ final class PreviewTradingControlsV1 {
   private static TradingFormContentV1 orderSideContent(boolean history) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "订单控制"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.INFO,
             history ? "订单历史 126   已完成 4   已撤销 2" : "活动委托 7   买入 4   卖出 3"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.TEXT,
             "订单预占 12.45K cr   现金余额 824.20K cr"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.SUCCESS,
             "风险 健康   保证金比例 184.2%"));
     blocks.add(TradingFormContentV1.divider());
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "已选委托"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.TITLE,
             TradingFormContentV1.ToneV1.ACCENT,
             PreviewCatalogSampleV1.DEFAULT_COMPANY,
             PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.BODY,
             history ? TradingFormContentV1.ToneV1.MUTED : TradingFormContentV1.ToneV1.POSITIVE,
             history ? "买入  限价  已完成" : "买入  限价  活动中"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.TEXT,
             history ? "数量 100/100   已成交 100" : "数量 40/100   已成交 60"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.INFO,
             "触发 91.20   有效期 当日有效"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.MUTED,
             history ? "终态订单不可撤单，不产生新的预占" : "订单预占 3.65K cr"));
@@ -941,30 +941,29 @@ final class PreviewTradingControlsV1 {
   private static TradingFormContentV1 walletTicketContent() {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "账户"));
+        formText(TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "账户"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.VALUE,
             TradingFormContentV1.ToneV1.ACCENT,
             "920.20K cr"));
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.TEXT,
             "现金余额 824.20K cr   订单预占 12.45K cr\n可提取 612.40K cr"));
     blocks.add(TradingFormContentV1.divider());
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "资金划转"));
     blocks.add(
         TradingFormContentV1.row(
             TradingWorkstationMetricsV1.CONTROL_HEIGHT,
             4,
-            TradingFormContentV1.textCell(
+            formTextCell(
                     TradingFormContentV1.TextRoleV1.CAPTION,
                     TradingFormContentV1.ToneV1.MUTED,
-                    "自定义存入",
+                    "存入金额",
                     1f,
                     70,
                     UiTextAlignment.LEFT)
@@ -985,16 +984,16 @@ final class PreviewTradingControlsV1 {
                         false,
                         TradingFormContentV1.ToneV1.POSITIVE),
                     1f,
-                    56)
-                .withFixedWidth(56)));
+                    76)
+                .withFixedWidth(76)));
     blocks.add(
         TradingFormContentV1.row(
             TradingWorkstationMetricsV1.CONTROL_HEIGHT,
             4,
-            TradingFormContentV1.textCell(
+            formTextCell(
                     TradingFormContentV1.TextRoleV1.CAPTION,
                     TradingFormContentV1.ToneV1.MUTED,
-                    "自定义提取",
+                    "提取金额",
                     1f,
                     70,
                     UiTextAlignment.LEFT)
@@ -1015,8 +1014,8 @@ final class PreviewTradingControlsV1 {
                         false,
                         TradingFormContentV1.ToneV1.INFO),
                     1f,
-                    56)
-                .withFixedWidth(56)));
+                    76)
+                .withFixedWidth(76)));
     blocks.add(
         TradingFormContentV1.row(
             TradingWorkstationMetricsV1.CONTROL_HEIGHT,
@@ -1041,7 +1040,7 @@ final class PreviewTradingControlsV1 {
                 72)));
     blocks.add(TradingFormContentV1.divider());
     blocks.add(
-        TradingFormContentV1.text(
+        formText(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.INFO,
             "持仓价值 318.09K cr   活动订单 7"));
@@ -1055,7 +1054,31 @@ final class PreviewTradingControlsV1 {
       boolean selected,
       TradingFormContentV1.ToneV1 tone) {
     return new TradingFormContentV1.ActionV1(
-        id, label, enabled, selected, tone, PreviewTradingControlsV1::noOp);
+        id, PreviewCopyV1.t(label), enabled, selected, tone, PreviewTradingControlsV1::noOp);
+  }
+
+  private static TradingFormContentV1.TextBlockV1 formText(
+      TradingFormContentV1.TextRoleV1 role, TradingFormContentV1.ToneV1 tone, String value) {
+    return TradingFormContentV1.text(role, tone, PreviewCopyV1.t(value));
+  }
+
+  private static TradingFormContentV1.TextBlockV1 formText(
+      TradingFormContentV1.TextRoleV1 role,
+      TradingFormContentV1.ToneV1 tone,
+      String value,
+      int colorArgb) {
+    return TradingFormContentV1.text(role, tone, PreviewCopyV1.t(value), colorArgb);
+  }
+
+  private static TradingFormContentV1.CellV1 formTextCell(
+      TradingFormContentV1.TextRoleV1 role,
+      TradingFormContentV1.ToneV1 tone,
+      String value,
+      float fluidWeight,
+      int minimumWidth,
+      UiTextAlignment alignment) {
+    return TradingFormContentV1.textCell(
+        role, tone, PreviewCopyV1.t(value), fluidWeight, minimumWidth, alignment);
   }
 
   /** 仓位表标签锁定列宽，保证左右两组的数值起点逐行对齐。 */
@@ -1104,7 +1127,7 @@ final class PreviewTradingControlsV1 {
     return new TradingFormContentV1.TextInputSpecV1(
         id,
         initialValue,
-        placeholder,
+        PreviewCopyV1.t(placeholder),
         mode,
         true,
         new TradingFormContentV1.TextInputListenerV1() {

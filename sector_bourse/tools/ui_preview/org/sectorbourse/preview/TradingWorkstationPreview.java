@@ -32,6 +32,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeade
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationContrastV1;
@@ -193,14 +194,14 @@ public final class TradingWorkstationPreview {
   /**
    * 重做预览只能写入仓库的唯一版本目录，避免临时试验图与正式图集混在一起。
    *
-   * <p>允许从仓库根或 `sector_bourse` 子目录启动，但最终路径必须位于 `docs/assets/previews/v0.10.0-preview` 之下。
+   * <p>允许从仓库根或 `sector_bourse` 子目录启动，但最终路径必须位于 `docs/assets/previews/v0.10.1-preview` 之下。
    */
   private static void enforceCanonicalPreviewOutput(File output) throws IOException {
     Path normalizedOutput = output.toPath().toAbsolutePath().normalize();
     Path workingDirectory = Paths.get("").toAbsolutePath().normalize();
     Path[] allowedRoots = {
-      workingDirectory.resolve("docs/assets/previews/v0.10.0-preview").normalize(),
-      workingDirectory.resolve("sector_bourse/docs/assets/previews/v0.10.0-preview").normalize()
+      workingDirectory.resolve("docs/assets/previews/v0.10.1-preview").normalize(),
+      workingDirectory.resolve("sector_bourse/docs/assets/previews/v0.10.1-preview").normalize()
     };
     for (Path allowedRoot : allowedRoots) {
       if (normalizedOutput.startsWith(allowedRoot)) {
@@ -208,7 +209,7 @@ public final class TradingWorkstationPreview {
       }
     }
     throw new IOException(
-        "Redesign previews must be written under docs/assets/previews/v0.10.0-preview: "
+        "Redesign previews must be written under docs/assets/previews/v0.10.1-preview: "
             + normalizedOutput);
   }
 
@@ -270,7 +271,9 @@ public final class TradingWorkstationPreview {
         workspace == Workspace.EXIT_PLAN || isCompanyMigrationWorkspace(workspace)
             ? Workspace.TRADING
             : workspace;
-    boolean inspectorVisible = !drawerClosed;
+    // 观景台运行时由 TradingTerminalWorkstationLayoutV1.shouldShowInspector() 隐藏右侧检查器，
+    // 把整个剩余宽度让给舷窗。预览必须采用同一可见性规则，否则会预览出实机不存在的侧栏占位。
+    boolean inspectorVisible = !drawerClosed && shellWorkspace != Workspace.PORTHOLE;
     TradingWorkstationLayoutV1 layout;
     TradingWorkstationLayoutV1.Bounds inspectorBounds;
     try {
@@ -432,7 +435,43 @@ public final class TradingWorkstationPreview {
       boolean hoverNavigation,
       boolean hoverChart) {
     fillWindowBackground(graphics, layout, decorations, frameTimeNanos);
-    if (!REDESIGN_PREVIEW) {
+    if (REDESIGN_PREVIEW) {
+      // 生产 HeaderView 只负责文字、导航槽和焦点；命令栏的冷白装甲底板与时间/账户/关闭
+      // 小卡片由宿主壳层先画。这里复刻生产 drawHeaderSegments 的层级，避免深色正文落到
+      // 深色底盘上而看不见。
+      TradingWorkstationLayoutV1.Bounds header = layout.header();
+      PreviewRedesignPrimitivesV1.armorPanel(
+          graphics,
+          header.x() + 1f,
+          header.y() + 1f,
+          Math.max(1f, header.width() - 2f),
+          Math.max(1f, header.height() - 2f),
+          PreviewRedesignPrimitivesV1.CARD_ALT,
+          PreviewRedesignPrimitivesV1.LINE);
+      TradingWorkstationHeaderLayoutV1 segments =
+          TradingWorkstationHeaderLayoutV1.resolve(header.width(), header.height());
+      fillRoundedPanelSolid(
+          graphics,
+          PreviewRedesignPrimitivesV1.CARD,
+          segments.time(),
+          1f,
+          TradingWorkstationChromeV1.HEADER_RADIUS,
+          true);
+      fillRoundedPanelSolid(
+          graphics,
+          PreviewRedesignPrimitivesV1.CARD,
+          segments.account(),
+          1f,
+          TradingWorkstationChromeV1.HEADER_RADIUS,
+          true);
+      fillRoundedPanelSolid(
+          graphics,
+          PreviewRedesignPrimitivesV1.CARD,
+          segments.close(),
+          1f,
+          TradingWorkstationChromeV1.HEADER_RADIUS,
+          true);
+    } else {
       drawHeaderPanelFills(graphics, layout.header(), hoverNavigation);
     }
     if (layout.marketWatch().width() > 0f) {
@@ -501,19 +540,10 @@ public final class TradingWorkstationPreview {
       PreviewMarketRailV1.draw(
           graphics, layout.marketWatch(), grouped, workspace == Workspace.MARKETS, frameTimeNanos);
     } else if (isCompanyWorkspace(workspace)) {
-      if (REDESIGN_PREVIEW) {
-        PreviewCompanyRedesignV1.drawRail(
-            graphics,
-            layout.marketWatch(),
-            Boolean.getBoolean("sxb.preview.companyNews"),
-            frameTimeNanos);
-      } else {
-        PreviewCompanyRailV1.draw(
-            graphics,
-            layout.marketWatch(),
-            workspace == Workspace.COMPANY_CANDIDATE,
-            frameTimeNanos);
-      }
+      // 公司左栏无论普通预览还是重做版预览都只使用生产 CompanyRailViewV1 的适配入口；
+      // 搜索框、常驻筛选条、浮窗锚定与行高由同一 retained 树决定。
+      PreviewCompanyRailV1.draw(
+          graphics, layout.marketWatch(), workspace == Workspace.COMPANY_CANDIDATE, frameTimeNanos);
     }
     if (workspace == Workspace.TRADING || workspace == Workspace.INPUT) {
       PreviewContextHeaderV1.draw(
@@ -1083,10 +1113,8 @@ public final class TradingWorkstationPreview {
       boolean inspectorVisible,
       long frameTimeNanos,
       boolean hoverNavigation) {
-    if (REDESIGN_PREVIEW) {
-      PreviewRedesignHeaderV1.draw(graphics, layout.header(), workspace, frameTimeNanos);
-      return;
-    }
+    // 预览与运行时必须共用同一个 retained Header 树；禁止在这里维护第二套手绘命令栏，
+    // 否则页签间距、未来入口、时间/资金四列和英文省略都会与实机漂移。
     TradingWorkstationLayoutV1.Bounds header = layout.header();
     WorkspaceId selected = previewWorkspaceId(workspace);
     List<TradingNavigationViewV1.Item> primaryItems = new java.util.ArrayList<>();
@@ -1097,7 +1125,13 @@ public final class TradingWorkstationPreview {
       WorkspaceId.ACCOUNT,
       WorkspaceId.COMPANY_RESEARCH
     };
-    String[] labels = {"交易", "行情", "订单", "账户", "公司"};
+    String[] labels = {
+      PreviewCopyV1.t("交易"),
+      PreviewCopyV1.t("行情"),
+      PreviewCopyV1.t("订单"),
+      PreviewCopyV1.t("账户"),
+      PreviewCopyV1.t("公司")
+    };
     for (int index = 0; index < order.length; index++) {
       WorkspaceId item = order[index];
       primaryItems.add(
@@ -1108,66 +1142,54 @@ public final class TradingWorkstationPreview {
               workspace != Workspace.PORTHOLE && item == selected,
               () -> previewNoOp()));
     }
-    if (REDESIGN_PREVIEW) {
-      primaryItems.add(
-          new TradingNavigationViewV1.Item(
-              "porthole", "舷窗", true, workspace == Workspace.PORTHOLE, () -> previewNoOp()));
-    }
-    TradingNavigationViewV1.Item diagnostics =
-        REDESIGN_PREVIEW
-            ? new TradingNavigationViewV1.Item(
-                "trading-director", "交易总监", false, false, () -> previewNoOp())
-            : new TradingNavigationViewV1.Item(
-                WorkspaceId.DIAGNOSTICS.id(),
-                "诊断",
-                true,
-                selected == WorkspaceId.DIAGNOSTICS,
-                () -> previewNoOp());
-    TradingNavigationViewV1.Item inspector =
-        REDESIGN_PREVIEW
-            ? new TradingNavigationViewV1.Item("index", "指数", false, false, () -> previewNoOp())
-            : new TradingNavigationViewV1.Item(
-                "inspector",
-                "详情  " + (inspectorVisible ? "<" : ">"),
-                true,
-                inspectorVisible,
-                () -> previewNoOp());
-    TradingNavigationViewV1.Item pause =
-        REDESIGN_PREVIEW
-            ? null
-            : new TradingNavigationViewV1.Item(
-                "campaign_pause", "暂停", true, false, () -> previewNoOp());
+    // Navigation 的构造槽位名是历史命名；生产 Presenter 依次放入舷窗、交易总监和指数。
+    // 顺序必须与生产 workstationHeaderNavigation() 保持一致，不能把舷窗误塞进主导航列表。
+    TradingNavigationViewV1.Item porthole =
+        new TradingNavigationViewV1.Item(
+            WorkspaceId.PORTHOLE.id(),
+            PreviewCopyV1.t("舷窗"),
+            true,
+            workspace == Workspace.PORTHOLE,
+            () -> previewNoOp());
+    TradingNavigationViewV1.Item tradeDirector =
+        new TradingNavigationViewV1.Item(
+            "trade-director", PreviewCopyV1.t("交易总监"), false, false, () -> previewNoOp());
+    TradingNavigationViewV1.Item index =
+        new TradingNavigationViewV1.Item(
+            "index", PreviewCopyV1.t("指数"), false, false, () -> previewNoOp());
+    List<SectorBreadthTableViewV1.EntryV1> sectorEntries =
+        Arrays.asList(
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("农业"), "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("水产"), "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("采矿"), "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("精炼"), "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("能源加工"), "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("重工业"), "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("消费品"), "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE));
     TradingWorkstationHeaderViewV1.Content content =
         new TradingWorkstationHeaderViewV1.Content(
-            "3月 26日, 206",
+            PreviewCopyV1.t("3月 26日, 206"),
             "12:21",
             Arrays.asList(
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "1.24M cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "824.20K cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "428.60K cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "612.40K cr")),
-            "关闭  [ESC]",
+                new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                    PreviewCopyV1.t("净资产"), "1.24M cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                    PreviewCopyV1.t("现金余额"), "824.20K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                    PreviewCopyV1.t("总负债"), "428.60K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1(
+                    PreviewCopyV1.t("可用保证金"), "612.40K cr")),
+            PreviewCopyV1.t("关闭"),
             () -> previewNoOp(),
             new TradingWorkstationHeaderViewV1.Navigation(
-                primaryItems,
-                diagnostics,
-                inspector,
-                pause,
-                Arrays.asList(
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "农业", "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "水产", "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "采矿", "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "精炼", "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "能源加工", "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-                    new SectorBreadthTableViewV1.EntryV1(
-                        "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE))));
+                primaryItems, porthole, tradeDirector, index, sectorEntries));
     TradingWorkstationHeaderViewV1 view =
         new TradingWorkstationHeaderViewV1(
             Math.max(1, Math.round(header.width())),
@@ -1191,6 +1213,20 @@ public final class TradingWorkstationPreview {
     } finally {
       headerGraphics.dispose();
     }
+  }
+
+  /**
+   * 把预览属性映射到运行时账户活动枚举。
+   *
+   * <p>非法值直接失败，不悄悄回退到账本页；这样场景注册表、截图和测试才能及时发现拼写漂移。
+   */
+  private static AccountActivityModeV1 previewAccountActivityMode() {
+    String requested = System.getProperty("sxb.preview.accountTab", "ledger").trim();
+    AccountActivityModeV1 mode = AccountActivityModeV1.fromId(requested);
+    if (mode == null) {
+      throw new IllegalArgumentException("unknown account preview tab: " + requested);
+    }
+    return mode;
   }
 
   private static WorkspaceId previewWorkspaceId(Workspace workspace) {
@@ -1229,16 +1265,8 @@ public final class TradingWorkstationPreview {
               ? inspectorBounds.x() - TradingWorkstationLayoutV1.GUTTER
               : area.right();
       if (isCompanyWorkspace(workspace)) {
-        if (REDESIGN_PREVIEW) {
-          PreviewCompanyRedesignV1.drawMain(
-              clipped,
-              area.x(),
-              area.y(),
-              Math.max(1f, contentRight - area.x()),
-              area.height(),
-              Boolean.getBoolean("sxb.preview.companyNews"));
-          return;
-        }
+        // 公司正文固定复用生产 CompanyResearchViewV1，即使场景由 redesigned shell 生成也只替换
+        // 外壳配色，不再保留与实机不同的公司卡片、栏目或新闻排布。
         drawCompanyResearchView(
             clipped,
             area,
@@ -1253,11 +1281,8 @@ public final class TradingWorkstationPreview {
               clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
           return;
         case ORDERS:
-          if (REDESIGN_PREVIEW) {
-            PreviewOrdersRedesignV1.drawMain(
-                clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
-            return;
-          }
+          // 活动/历史委托均由运行时同一 ReadOnlyDataViewV1 表、工具栏和选中行承载；
+          // ordersContent 只切换确定性样本，不在预览侧重画委托卡片。
           PreviewReadOnlyDataV1.draw(
               clipped,
               area.x(),
@@ -1269,18 +1294,15 @@ public final class TradingWorkstationPreview {
               frameTimeNanos);
           return;
         case ACCOUNT:
-          if (REDESIGN_PREVIEW) {
-            PreviewAccountRedesignV1.drawMain(
-                clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
-            return;
-          }
+          // 账户四类活动页签共用同一 retained 页面；sxb.preview.accountTab 选择业务枚举，
+          // 而不是切换另一套手绘账户布局。
           PreviewReadOnlyDataV1.draw(
               clipped,
               area.x(),
               area.y(),
               Math.max(1f, contentRight - area.x()),
               area.height(),
-              PreviewReadOnlyDataV1.accountContent(),
+              PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode()),
               true,
               frameTimeNanos);
           return;
@@ -1296,8 +1318,18 @@ public final class TradingWorkstationPreview {
               frameTimeNanos);
           return;
         case PORTHOLE:
-          PreviewPortholeRedesignV1.drawMain(
-              clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
+          // 观景台沿用生产 ReadOnlyDataViewV1 + "porthole" 数据链表面提示：指标条位于顶部，
+          // 其余高度交给透明舷窗，并保留和运行时一致的 portholeBounds() 几何。
+          PreviewReadOnlyDataV1.draw(
+              clipped,
+              area.x(),
+              area.y(),
+              Math.max(1f, contentRight - area.x()),
+              area.height(),
+              PreviewReadOnlyDataV1.portholeContent(),
+              true,
+              "porthole",
+              frameTimeNanos);
           return;
         default:
           throw new IllegalArgumentException("workspace has no secondary main: " + workspace.id);
@@ -1785,20 +1817,10 @@ public final class TradingWorkstationPreview {
       boolean orderHistory,
       long animationTimeNanos) {
     if (workspace == Workspace.ORDERS) {
-      if (REDESIGN_PREVIEW) {
-        PreviewOrdersRedesignV1.drawInspector(
-            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
-        return;
-      }
       PreviewTradingControlsV1.drawOrderSide(graphics, ticket, orderHistory, animationTimeNanos);
       return;
     }
     if (workspace == Workspace.ACCOUNT) {
-      if (REDESIGN_PREVIEW) {
-        PreviewAccountRedesignV1.drawInspector(
-            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
-        return;
-      }
       PreviewTradingControlsV1.drawWalletTicket(graphics, ticket, animationTimeNanos);
       return;
     }
@@ -1813,22 +1835,12 @@ public final class TradingWorkstationPreview {
       return;
     }
     if (workspace == Workspace.COMPANY || workspace == Workspace.COMPANY_CANDIDATE) {
-      if (REDESIGN_PREVIEW) {
-        PreviewCompanyRedesignV1.drawInspector(
-            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
-        return;
-      }
       PreviewSecondarySidePanelsV1.drawCompany(
           graphics, ticket, workspace == Workspace.COMPANY_CANDIDATE, animationTimeNanos);
       return;
     }
     if (workspace == Workspace.DIAGNOSTICS) {
       PreviewSecondarySidePanelsV1.drawDiagnostics(graphics, ticket, animationTimeNanos);
-      return;
-    }
-    if (workspace == Workspace.PORTHOLE) {
-      PreviewPortholeRedesignV1.drawControls(
-          graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
       return;
     }
     throw new IllegalArgumentException("workspace has no secondary ticket: " + workspace.id);

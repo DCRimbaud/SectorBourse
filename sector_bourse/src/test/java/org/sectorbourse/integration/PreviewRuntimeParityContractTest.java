@@ -34,6 +34,8 @@ class PreviewRuntimeParityContractTest {
           + "TradingTerminalDialogPlugin.java";
   private static final String ZH =
       "src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json";
+  private static final String EN =
+      "src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json";
   private static final String CATALOG =
       "mod/sector_bourse/data/config/sector_bourse/company_catalog.csv";
   private static final String CATALOG_DIRECTORY =
@@ -172,7 +174,7 @@ class PreviewRuntimeParityContractTest {
         "trading workstation",
         workstation,
         "PreviewTradingControlsV1.drawTicket(",
-        "详情  ",
+        "new TradingWorkstationHeaderViewV1(",
         "SectorBreadthTableViewV1.EntryV1(",
         "\"采矿\"",
         "\"+0.70%\"",
@@ -180,7 +182,9 @@ class PreviewRuntimeParityContractTest {
         "\"+0.20%\"",
         "206-03-05",
         "342.00M cr",
-        "PreviewReadOnlyDataV1.accountContent()");
+        "PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode())");
+    // 预览顶栏必须复用生产 retained Header；手绘第二实现会让导航与英文布局和实机漂移。
+    assertFalse(workstation.contains("PreviewRedesignHeaderV1"));
     assertFalse(workstation.contains("本周广度"));
     assertFalse(workstation.contains("TradingNavigationViewV1.joinStatusItems("));
     assertFalse(workstation.contains("\"商业服务\""));
@@ -229,6 +233,61 @@ class PreviewRuntimeParityContractTest {
     assertTrue(screener.contains("晶格材料集团 - 采矿 - 有机物、矿石"));
     assertFalse(controls.contains("有效杠杆 2.00x  ·  预计触发价"));
     assertTrue(controls.contains("保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
+  }
+
+  @Test
+  void previewSecondaryPagesReuseProductionRetainedViewsWithoutParallelPainting()
+      throws IOException {
+    String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
+    String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
+    String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    String english = read(EN);
+    String allSources = allPreviewSources();
+
+    // 预览可以替换样例数据，但视觉组件只能走生产 retained 树；任一平行手绘入口复现都会让
+    // 发布截图再次与玩家实际看到的布局、字体度量和命中区域漂移。
+    assertContainsAll(
+        "preview retained page routing",
+        workstation,
+        "PreviewCompanyRailV1.draw(",
+        "drawCompanyResearchView(",
+        "PreviewSecondarySidePanelsV1.drawCompany(",
+        "PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode())",
+        "PreviewReadOnlyDataV1.portholeContent()",
+        "\"porthole\"",
+        "shellWorkspace != Workspace.PORTHOLE");
+    assertContainsAll(
+        "preview read-only page content",
+        readOnly,
+        "new ReadOnlyDataViewV1(",
+        "accountCalendarBlocks()",
+        "accountFillsTable()",
+        "accountRiskEventBlocks()");
+    assertFalse(allSources.contains("PreviewCompanyRedesignV1"));
+    assertFalse(allSources.contains("PreviewOrdersRedesignV1"));
+    assertFalse(allSources.contains("PreviewAccountRedesignV1"));
+    assertFalse(allSources.contains("PreviewPortholeRedesignV1"));
+    assertFalse(allSources.contains("PreviewTradingCalendarRedesignV1"));
+
+    // 英文钱包按钮与标签已在实机路径暴露换行问题；预览必须保留同样 76px 操作槽，
+    // 且运行时语言包使用常见单行词，契约测试防止后续压缩回会拆词的小宽度。
+    String walletRuntime =
+        methodBody(presenter, "TradingFormContentV1 accountActionTicketContent(");
+    assertTrue(
+        walletRuntime.split(Pattern.quote("76)))"), -1).length - 1 >= 2,
+        "runtime wallet submit buttons must retain a readable English width");
+    assertTrue(
+        controls.split(Pattern.quote(".withFixedWidth(76)"), -1).length - 1 >= 2,
+        "preview wallet submit buttons must match runtime width");
+    assertContainsAll(
+        "compact English wallet labels",
+        english,
+        "\"sxb.ui.wallet.custom_deposit\": { \"text\": \"Amount\", \"maxLength\": 32 }",
+        "\"sxb.ui.wallet.custom_withdraw\": { \"text\": \"Amount\", \"maxLength\": 32 }");
   }
 
   @Test

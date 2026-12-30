@@ -35,9 +35,9 @@ form.deep_space	深空探索	Deep Space	frontier	SHORT;ROOT;PLACE;FACILITY	shen1
 form.expeditionary	远征社	Expeditionary	frontier	SHORT;ROOT;PLACE;FACILITY	yuan3 zheng1 she4
 form.colonies	殖民公司	Colonies	frontier	SHORT;ROOT;PLACE;FACILITY	zhi2 min2 gong1 si1
 form.outposts	前哨集团	Outposts	frontier	SHORT;ROOT;PLACE;FACILITY	qian2 shao4 ji2 tuan2
-form.pioneers	拓荒者	Pioneers	frontier	SHORT;ROOT;PLACE;FACILITY	tuo4 huang1 zhe3
+form.pioneers	开拓公司	Pioneers	frontier	SHORT;ROOT;PLACE;FACILITY	kai1 tuo4 gong1 si1
 form.border_services	边疆服务	Border Services	frontier	SHORT;ROOT;PLACE;FACILITY	bian1 jiang1 fu2 wu4
-form.surveyors	勘测局	Surveyors	frontier	SHORT;ROOT;PLACE;FACILITY	kan1 ce4 ju2
+form.surveyors	勘测公司	Surveyors	frontier	SHORT;ROOT;PLACE;FACILITY	kan1 ce4 gong1 si1
 form.frontier_holdings	控股	Holdings	frontier	SHORT;ROOT;PLACE;FACILITY	kong4 gu3
 form.company	公司	Company	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 si1
 form.guild	商会	Guild	C	SHORT;ROOT;PLACE	shang1 hui4
@@ -46,3 +46,20 @@ form.ship_society	船社	Shipwrights	I	SHORT;ROOT;PLACE	chuan2 she4
 form.mining_house	矿社	Mining House	R	SHORT;ROOT;PLACE	kuang4 she4
 form.medical_society	医学会	Medical Society	M	SHORT;ROOT;PLACE	yi1 xue2 hui4
 form.frontier_corps	拓荒团	Frontier Corps	F	SHORT;ROOT;PLACE	tuo4 huang1 tuan2
+form.generic_holdings	控股公司	Capital Holdings	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	kong4 gu3 gong1 si1
+form.generic_group	集团	Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	ji2 tuan2
+form.generic_enterprises	实业企业	Enterprises	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	shi2 ye4 qi3 ye4
+form.tech_group	科技集团	Tech Group	C;I;M	SHORT;ROOT;PLACE;FACILITY	ke1 ji4 ji2 tuan2
+form.digital_network	数字网络	Digital Network	C;I	SHORT;ROOT;PLACE;FACILITY	shu4 zi4 wang3 luo4
+form.energy_group	能源集团	Energy Group	R;I	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 ji2 tuan2
+form.systems	系统	Systems	C;I;M;F	SHORT;ROOT;PLACE;FACILITY	xi4 tong3
+form.networks	网络	Networks	C;I	SHORT;ROOT;PLACE;FACILITY	wang3 luo4
+form.dynamics	动力系统	Dynamics	I;R	SHORT;ROOT;PLACE;FACILITY	dong4 li4 xi4 tong3
+form.robotic_systems	机器系统	Robotic Systems	I;M	SHORT;ROOT;PLACE;FACILITY	ji1 qi4 xi4 tong3
+form.aerospace	宇航	Aerospace	I;F	SHORT;ROOT;PLACE;FACILITY	yu3 hang2
+form.ship_systems	舰船系统	Ship Systems	I;F	SHORT;ROOT;PLACE;FACILITY	jian4 chuan2 xi4 tong3
+form.health_sciences	健康科学	Health Sciences	M	SHORT;ROOT;PLACE;FACILITY	jian4 kang1 ke1 xue2
+form.bio_engineering	生物工程	Bioengineering	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 gong1 cheng2
+form.development	开发集团	Development	F;C	SHORT;ROOT;PLACE;FACILITY	kai1 fa1 ji2 tuan2
+form.industrial_partners	产业合伙	Industrial Partners	C;I	SHORT;ROOT;PLACE;FACILITY	chan3 ye4 he2 huo3
+form.united_enterprises	联合实业	United Enterprises	C;R;I	SHORT;ROOT;PLACE;FACILITY	lian2 he2 shi2 ye4
