@@ -58,9 +58,9 @@ final class PreviewRedesignPrimitivesV1 {
   static final Color ACCENT_SOFT = new Color(0xffe1f1f9);
   static final Color INFO = new Color(0xff0f617e);
   // 固定红绿仅表示成功/危险等非行情状态；涨跌方向必须调用下方 positive/negative 主题方法。
-  static final Color GREEN = new Color(0xff13695f);
+  static final Color GREEN = new Color(0xff146b46);
   static final Color GREEN_SOFT = new Color(0xffe2f5f2);
-  static final Color RED = new Color(0xff9c3650);
+  static final Color RED = new Color(0xffa63735);
   static final Color RED_SOFT = new Color(0xfffbe8ec);
   static final Color AMBER = new Color(0xff7d4304);
   static final Color AMBER_SOFT = new Color(0xfffff4e3);
@@ -83,15 +83,13 @@ final class PreviewRedesignPrimitivesV1 {
   /** 正向/上涨实块色；三档量化由 UiTheme 统一提供，页面不得自造浅红浅绿。 */
   static Color positiveFill(float intensity, boolean pressed) {
     UiTheme.Colors colors = UiTheme.defaults().colors();
-    return new Color(
-        colors.directionalFill(UiSemanticToneV1.POSITIVE, intensity, pressed), true);
+    return new Color(colors.directionalFill(UiSemanticToneV1.POSITIVE, intensity, pressed), true);
   }
 
   /** 负向/下跌实块色；与 positiveFill 使用相同明度与对比度约束。 */
   static Color negativeFill(float intensity, boolean pressed) {
     UiTheme.Colors colors = UiTheme.defaults().colors();
-    return new Color(
-        colors.directionalFill(UiSemanticToneV1.NEGATIVE, intensity, pressed), true);
+    return new Color(colors.directionalFill(UiSemanticToneV1.NEGATIVE, intensity, pressed), true);
   }
 
   /** 正向标签的浅色底；仅用于小徽标，不用于热力图/日历大色块。 */
@@ -731,7 +729,20 @@ final class PreviewRedesignPrimitivesV1 {
       }
       if (!remaining.isEmpty() && !result.isEmpty()) {
         int lastIndex = result.size() - 1;
-        result.set(lastIndex, fit(g, result.get(lastIndex) + "...", maxWidth));
+        String fitted = fit(g, result.get(lastIndex) + "...", maxWidth);
+        result.set(lastIndex, fitted);
+        String report =
+            "TRUNCATED_PREVIEW_TEXT="
+                + escapeDiagnostic(text)
+                + " fitted="
+                + escapeDiagnostic(fitted)
+                + " maxWidth="
+                + String.format(Locale.ROOT, "%.1f", maxWidth)
+                + " maxLines="
+                + maxLines;
+        if (REPORTED_TRUNCATIONS.add(report)) {
+          System.err.println(report);
+        }
       }
     } finally {
       g.dispose();

@@ -31,6 +31,7 @@ public final class Button extends UiNode {
   private boolean hovered;
   private boolean grouped;
   private boolean selectionFillSuppressed;
+  private boolean calendarCell;
   private long clickPulseStartNanos = Long.MIN_VALUE;
   private UiTextLayoutV1 textLayout = UiTextLayoutV1.empty();
 
@@ -156,6 +157,15 @@ public final class Button extends UiNode {
     invalidate(bounds());
   }
 
+  /** 标记为盈亏日历格；使用方向软底与细描边，不复用普通按钮的实心选中态。 */
+  void setCalendarCell(boolean value) {
+    if (calendarCell == value) {
+      return;
+    }
+    calendarCell = value;
+    invalidate(bounds());
+  }
+
   @Override
   public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
     return measure(widthSpec, heightSpec, UiTextMeasureContext.FALLBACK);
@@ -197,7 +207,9 @@ public final class Button extends UiNode {
     try {
       float y = bounds().y() + Math.max(0f, (bounds().height() - textLayout.height()) * 0.5f);
       int color;
-      if (!enabled) {
+      if (calendarCell) {
+        color = calendarTextColor(theme);
+      } else if (!enabled) {
         color = theme.colors().mutedText();
       } else if (selected) {
         color = 0xffffffff;
@@ -285,6 +297,10 @@ public final class Button extends UiNode {
   }
 
   private void paintSurface(UiRenderContext context, UiTheme theme) {
+    if (calendarCell) {
+      paintCalendarSurface(context, theme);
+      return;
+    }
     UiTheme.Colors colors = theme.colors();
     float radius = UiRoundedGlassPaintV1.controlRadius(context);
     float inset = grouped ? 2f : 0.5f;
@@ -359,6 +375,71 @@ public final class Button extends UiNode {
         context, surface, colors.surfaceAlternate(), hovered ? 0.98f : 0.94f, radius);
     UiRoundedGlassPaintV1.fill(context, surface, textArgb, hovered ? 0.20f : 0.12f, radius);
     UiRoundedGlassPaintV1.outline(context, surface, textArgb, hovered ? 0.78f : 0.62f, 1f, radius);
+  }
+
+  /**
+   * 绘制盈亏日历格：有方向的活动日使用浅绿/浅红软底，无活动为中性色，选中日只加强调边框。
+   *
+   * <p>这里不写死红绿，而是调用活动主题的 `directionalSoftFill` 与语义文字色，因此 LunaLib
+   * 交换涨跌配色后日历格和文字一起翻转，且不会与高饱和热力图实块混用同一档表面。
+   */
+  private void paintCalendarSurface(UiRenderContext context, UiTheme theme) {
+    UiTheme.Colors colors = theme.colors();
+    float radius = Math.min(9f, UiRoundedGlassPaintV1.controlRadius(context));
+    UiRect surface =
+        UiRect.of(
+            bounds().x() + 1f,
+            bounds().y() + 1f,
+            Math.max(1f, bounds().width() - 2f),
+            Math.max(1f, bounds().height() - 2f));
+    boolean positive = textArgb == colors.positive();
+    boolean negative = textArgb == colors.negative();
+    int fill;
+    if (!enabled) {
+      fill = mixRgb(colors.surface(), colors.rail(), 0.42f);
+    } else if (positive) {
+      fill = colors.directionalSoftFill(UiSemanticToneV1.POSITIVE);
+    } else if (negative) {
+      fill = colors.directionalSoftFill(UiSemanticToneV1.NEGATIVE);
+    } else if (textArgb == colors.mutedText()
+        || textArgb == colors.border()
+        || textArgb == colors.rail()) {
+      fill = mixRgb(colors.surface(), colors.rail(), 0.34f);
+    } else {
+      fill = colors.surfaceAlternate();
+    }
+    if (pressed) {
+      fill = mixRgb(fill, 0xff000000, 0.07f);
+    } else if (hovered) {
+      fill = mixRgb(fill, 0xffffffff, 0.18f);
+    }
+    UiRoundedGlassPaintV1.fill(context, surface, fill, 0.98f, radius);
+    if (selected) {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.96f, 2f, radius);
+    } else if (hovered) {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.62f, 1f, radius);
+    } else {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.20f, 1f, radius);
+    }
+  }
+
+  private int calendarTextColor(UiTheme theme) {
+    UiTheme.Colors colors = theme.colors();
+    if (!enabled) {
+      return colors.mutedText();
+    }
+    if (textArgb == colors.positive()) {
+      return colors.positive();
+    }
+    if (textArgb == colors.negative()) {
+      return colors.negative();
+    }
+    if (textArgb == colors.mutedText()
+        || textArgb == colors.border()
+        || textArgb == colors.rail()) {
+      return colors.mutedText();
+    }
+    return colors.text();
   }
 
   private int selectedFillColor(UiTheme theme) {

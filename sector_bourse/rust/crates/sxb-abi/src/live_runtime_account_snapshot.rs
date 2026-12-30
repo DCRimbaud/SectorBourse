@@ -14,9 +14,11 @@
 //!   账户快照不再携带完整 canonical JSON；需要完整快照的调用方必须显式使用 SNAPSHOT 操作。
 //!   仓位成本是账面成本而非市值；生命周期事实仍由宿主从已提交市场/公司视图复制。
 //!
-//! 最近修改：2026-12-18
+//! 最近修改：2026-12-30
 //! SXB-RUST-FILE-HEADER:END
-use super::read_view::{fills_view, realized_pnl_view, FillSummary, RealizedPnlView};
+use super::read_view::{
+    event_game_day, fills_view, ledger_day_base, realized_pnl_view, FillSummary, RealizedPnlView,
+};
 #[cfg(test)]
 use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
 use super::{
@@ -494,6 +496,11 @@ fn ledger_events_view(
     account_id: &str,
     observation: &Observation,
 ) -> Result<Vec<AccountLedgerEventView>, LiveFailure> {
+    // 成交与账本必须使用同一套闭市基准日映射；把基准日提到循环外，既消除闭市哨兵下溢，
+    // 也避免长账本为每笔交易重复计算会话起始日。
+    let ledger_day_base = ledger_day_base(market, observation)?;
+    let current_ledger_tick = market.ledger_tick();
+    let ticks_per_day = market.ticks_per_day();
     let transactions = runtime
         .recent_ledger_transactions(account_id, usize::MAX)
         .map_err(|error| {
@@ -505,9 +512,9 @@ fn ledger_events_view(
         .map(|transaction| {
             ledger_event_view(
                 transaction,
-                market.day_id(),
-                market.ledger_tick(),
-                market.ticks_per_day(),
+                ledger_day_base,
+                current_ledger_tick,
+                ticks_per_day,
                 observation,
             )
         })
@@ -562,10 +569,8 @@ fn daily_history_view(
         )?;
         checked_accumulate(&mut entry.event_count, 1, 0, observation)?;
     }
-    let mut result = by_day
-        .into_iter()
-        .map(|(_, entry)| entry)
-        .collect::<Vec<_>>();
+    // BTreeMap 的 into_values 已按 game_day 升序，直接物化即可避免多余的键值解构。
+    let mut result = by_day.into_values().collect::<Vec<_>>();
     for entry in &mut result {
         let mut net = 0_i64;
         checked_accumulate(&mut net, entry.realized_pnl_minor_delta, 0, observation)?;
@@ -578,7 +583,7 @@ fn daily_history_view(
 
 fn ledger_event_view(
     transaction: &LedgerTransaction,
-    current_day_id: u64,
+    ledger_day_base: u64,
     current_tick: u64,
     ticks_per_day: u32,
     observation: &Observation,
@@ -634,7 +639,7 @@ fn ledger_event_view(
         (None, None)
     };
     let game_day = event_game_day(
-        current_day_id,
+        ledger_day_base,
         current_tick,
         transaction.tick(),
         ticks_per_day,
@@ -660,39 +665,6 @@ fn ledger_event_view(
         dividend_income_minor_delta,
         expense_minor_delta,
     })
-}
-
-fn event_game_day(
-    current_day_id: u64,
-    current_tick: u64,
-    event_tick: u64,
-    ticks_per_day: u32,
-    observation: &Observation,
-) -> Result<u64, LiveFailure> {
-    let divisor = u64::from(ticks_per_day);
-    if divisor == 0 || event_tick > current_tick {
-        return Err(
-            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-                .diagnostic_with("ledger tick cannot be mapped to a game day"),
-        );
-    }
-    let current_day_offset = current_tick.checked_div(divisor).ok_or_else(|| {
-        LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-            .diagnostic_with("current ledger day division failed")
-    })?;
-    let event_day_offset = event_tick.checked_div(divisor).ok_or_else(|| {
-        LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-            .diagnostic_with("event ledger day division failed")
-    })?;
-    let base_day = current_day_id
-        .checked_sub(current_day_offset)
-        .ok_or_else(|| {
-            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-                .diagnostic_with("ledger day baseline underflowed")
-        })?;
-    base_day
-        .checked_add(event_day_offset)
-        .ok_or_else(|| LiveFailure::with_observation("SXB-LIVE-OVERFLOW", observation.clone()))
 }
 
 fn checked_accumulate(

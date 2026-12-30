@@ -9467,6 +9467,44 @@ mod tests {
     }
 
     #[test]
+    fn account_snapshot_succeeds_at_closed_market_cursor_with_history(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let initialized = response(&initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let submitted = response(&submit(
+            handle_id,
+            &fenced_submission(0, "closed-snapshot-buy"),
+        ))?;
+        assert_eq!(submitted["status"], "APPLIED");
+
+        // 目标是当日闭市哨兵：时钟保留 day=1、localTick=2，而账本 tick 已推进到下一日边界。
+        // 账户快照必须仍能同时投影历史成交与日度账本，不得因基准日换算下溢而整体失败。
+        let closed = response(&advance_market_request(
+            handle_id,
+            1,
+            "closed-snapshot-close",
+            1,
+            2,
+            Vec::new(),
+        ))?;
+        assert_eq!(closed["status"], "APPLIED", "{closed}");
+        let account = response(&account_snapshot(
+            handle_id,
+            &account_snapshot_request(2, "acct-alpha"),
+        ))?;
+        assert_eq!(account["status"], "ACCOUNT_SNAPSHOT", "{account}");
+        assert!(account["result"]["recentFills"]
+            .as_array()
+            .is_some_and(|fills| !fills.is_empty()));
+        assert!(account["result"]["dailyHistory"]
+            .as_array()
+            .is_some_and(|history| !history.is_empty()));
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "account snapshot performance evidence; run explicitly"]
     fn account_snapshot_latency_evidence() -> Result<(), Box<dyn std::error::Error>> {
         use std::time::{Duration, Instant};

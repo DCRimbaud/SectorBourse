@@ -2,7 +2,7 @@
  * 职责：处理宿主生命周期、指针/键盘/滚轮/焦点路由、Modal 关闭策略和图表交互。
  * 边界：输入只转换为 UiRoot、Action 或 session 命令，不直接写业务状态。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -1085,7 +1085,15 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     }
     if (localStateChanged || snapshotChanged) {
       rebuildWorkstationRegion(WorkstationRegionId.QUOTE);
-      rebuildWorkstationRegion(WorkstationRegionId.CHART);
+      // 市场页只发生快照数据变化时优先原地更新热力图/表格；只有本地切换（视图、筛选、排序）
+      // 或结构变化（列、工具栏、分页器）才重建 CHART，避免每个市场 tick 重新分配整棵行情树。
+      boolean marketScreenerUpdatedInPlace =
+          !localStateChanged
+              && session().navigation.current() == WorkspaceId.MARKETS
+              && updateMarketScreenerView();
+      if (!marketScreenerUpdatedInPlace) {
+        rebuildWorkstationRegion(WorkstationRegionId.CHART);
+      }
       rebuildWorkstationRegion(WorkstationRegionId.TICKET);
     } else {
       refreshWorkstationQuoteRegion();

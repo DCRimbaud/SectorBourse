@@ -30,17 +30,19 @@ public final class UiTheme {
   /** Bourse Graphite 的完整 ARGB 颜色令牌。 */
   public static final class Colors {
     /**
-     * 方向实块通过把活动主题的 positive/negative 与当前 surface 混合得到。
+     * 热力图方向实块只使用高饱和的三档离散亮度，不把主题方向色和白色表面混成浅粉浅绿。
      *
-     * <p>三档只表达强度，不做连续渐变；方向交换由 {@link #positive}/{@link #negative}
-     * 决定，本类不再读取 RGB 通道猜测红绿含义，也不保存独立的方向表面常量。
+     * <p>色相始终来自活动主题的 positive/negative（含 LunaLib 交换后的 token），这里仅提升饱和度
+     * 与明度以接近行情热力图；三档仍保持离散，不形成连续渐变。日历软底另走 {@link #directionalSoftFill}，避免热力图与日历共用同一表面。
      */
-    private static final float DIRECTION_STRONG_SURFACE_MIX = 0.32f;
+    private static final float DIRECTION_STRONG_VALUE = 0.88f;
 
-    private static final float DIRECTION_MEDIUM_SURFACE_MIX = 0.40f;
-    private static final float DIRECTION_SOFT_SURFACE_MIX = 0.48f;
-    private static final float DIRECTION_PRESSED_SURFACE_BOOST = 0.05f;
-    private static final float DIRECTION_MAX_SURFACE_MIX = 0.56f;
+    private static final float DIRECTION_MEDIUM_VALUE = 0.82f;
+    private static final float DIRECTION_SOFT_VALUE = 0.74f;
+    private static final float DIRECTION_MIN_SATURATION = 0.78f;
+    private static final float DIRECTION_MAX_SATURATION = 0.92f;
+    private static final float DIRECTION_PRESSED_DARKEN = 0.08f;
+    private static final float DIRECTION_SOFT_SURFACE_MIX = 0.85f;
     private static final double MINIMUM_READABLE_CONTRAST = 4.5d;
 
     /** 最底层画布颜色。 */
@@ -210,39 +212,46 @@ public final class UiTheme {
     }
 
     /**
-     * 返回当前正负语义对应的平涂方向底色；强度只落入低/中/高三档。
+     * 返回热力图使用的高饱和方向实块；强度只落入低/中/高三档。
      *
-     * <p>底色严格由活动主题的 positive/negative 与 surface 混合，因此 LunaLib 交换方向或替换主题
-     * token 后自动跟随。输入强度越界属于调用方接线错误，直接失败而不是悄悄夹紧成另一档。
+     * <p>色相完全继承活动主题的 positive/negative，因此 LunaLib 交换方向或替换主题 token 后仍
+     * 自动跟随。这里把明度和饱和度从文字色提升到行情图块区间，不读取 RGB 猜测红绿含义。
      */
-    public int directionalFill(
-        UiSemanticToneV1 tone, float intensity, boolean pressed) {
-      UiSemanticToneV1 directional =
-          Objects.requireNonNull(tone, "tone").requireDirectional();
+    public int directionalFill(UiSemanticToneV1 tone, float intensity, boolean pressed) {
+      UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
       if (!Float.isFinite(intensity) || intensity < 0f || intensity > 1f) {
         throw new IllegalArgumentException("direction intensity must be finite and in [0, 1]");
       }
       int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
-      float surfaceMix;
+      float value;
       if (intensity >= 0.66f) {
-        surfaceMix = DIRECTION_STRONG_SURFACE_MIX;
+        value = DIRECTION_STRONG_VALUE;
       } else if (intensity >= 0.33f) {
-        surfaceMix = DIRECTION_MEDIUM_SURFACE_MIX;
+        value = DIRECTION_MEDIUM_VALUE;
       } else {
-        surfaceMix = DIRECTION_SOFT_SURFACE_MIX;
+        value = DIRECTION_SOFT_VALUE;
       }
       if (pressed) {
-        surfaceMix =
-            Math.min(DIRECTION_MAX_SURFACE_MIX, surfaceMix + DIRECTION_PRESSED_SURFACE_BOOST);
+        value = Math.max(0f, value - DIRECTION_PRESSED_DARKEN);
       }
-      return mixRgb(base, surface, surfaceMix);
+      return vividDirectionalFill(base, value);
+    }
+
+    /**
+     * 返回日历等浅色信息块使用的低饱和方向软底。
+     *
+     * <p>软底由活动方向色与白色按固定比例混合，不参与热力图的高饱和档位；这样不会让同一方向上 的热力图方块和盈亏日历单元格呈现两套互相冲突的视觉语义。
+     */
+    public int directionalSoftFill(UiSemanticToneV1 tone) {
+      UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
+      int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
+      return mixRgb(base, 0xffffffff, DIRECTION_SOFT_SURFACE_MIX);
     }
 
     /**
      * 为已经计算出的方向实块选择对比度最高的中性前景。
      *
-     * <p>先使用当前主题的正文色和画布色；若主题自身对比度不足，再退回纯黑/纯白，避免自定义色值
-     * 让文字融入色块。该选择只依赖填充明度，绝不重新判断涨跌方向。
+     * <p>先使用当前主题的正文色和画布色；若主题自身对比度不足，再退回纯黑/纯白，避免自定义色值 让文字融入色块。该选择只依赖填充明度，绝不重新判断涨跌方向。
      */
     public int directionalInk(int fillArgb) {
       int themed = betterContrast(fillArgb, text, background);
@@ -289,6 +298,80 @@ public final class UiTheme {
           Math.round(((first >>> 8) & 0xff) * (1f - clamped) + ((second >>> 8) & 0xff) * clamped);
       int blue = Math.round((first & 0xff) * (1f - clamped) + (second & 0xff) * clamped);
       return 0xff000000 | (red << 16) | (green << 8) | blue;
+    }
+
+    /**
+     * 保持主题色相不变，把方向文字色转换为热力图实块色。
+     *
+     * <p>RGB 先转到 HSV，只调整饱和度和明度，因此自定义蓝色/橙色主题仍保持蓝色/橙色，而不会 被固定红绿常量覆盖。结果由离散档位决定，不在同一档内插值。
+     */
+    private static int vividDirectionalFill(int baseArgb, float targetValue) {
+      float red = ((baseArgb >>> 16) & 0xff) / 255f;
+      float green = ((baseArgb >>> 8) & 0xff) / 255f;
+      float blue = (baseArgb & 0xff) / 255f;
+      float maximum = Math.max(red, Math.max(green, blue));
+      float minimum = Math.min(red, Math.min(green, blue));
+      float delta = maximum - minimum;
+      float hue;
+      if (delta <= 0.00001f) {
+        hue = 0f;
+      } else if (maximum == red) {
+        hue = ((green - blue) / delta) % 6f;
+      } else if (maximum == green) {
+        hue = (blue - red) / delta + 2f;
+      } else {
+        hue = (red - green) / delta + 4f;
+      }
+      hue = (hue / 6f + 1f) % 1f;
+      float saturation = maximum <= 0.00001f ? 0f : Math.min(1f, delta / maximum);
+      saturation =
+          Math.max(DIRECTION_MIN_SATURATION, Math.min(DIRECTION_MAX_SATURATION, saturation));
+      float value = Math.max(0f, Math.min(1f, targetValue));
+      float sector = hue * 6f;
+      int region = (int) Math.floor(sector) % 6;
+      float fraction = sector - (float) Math.floor(sector);
+      float p = value * (1f - saturation);
+      float q = value * (1f - saturation * fraction);
+      float t = value * (1f - saturation * (1f - fraction));
+      float outRed;
+      float outGreen;
+      float outBlue;
+      switch (region) {
+        case 0:
+          outRed = value;
+          outGreen = t;
+          outBlue = p;
+          break;
+        case 1:
+          outRed = q;
+          outGreen = value;
+          outBlue = p;
+          break;
+        case 2:
+          outRed = p;
+          outGreen = value;
+          outBlue = t;
+          break;
+        case 3:
+          outRed = p;
+          outGreen = q;
+          outBlue = value;
+          break;
+        case 4:
+          outRed = t;
+          outGreen = p;
+          outBlue = value;
+          break;
+        default:
+          outRed = value;
+          outGreen = p;
+          outBlue = q;
+          break;
+      }
+      int redByte = Math.max(0, Math.min(255, Math.round(outRed * 255f)));
+      int greenByte = Math.max(0, Math.min(255, Math.round(outGreen * 255f)));
+      int blueByte = Math.max(0, Math.min(255, Math.round(outBlue * 255f)));
+      return 0xff000000 | (redByte << 16) | (greenByte << 8) | blueByte;
     }
   }
 

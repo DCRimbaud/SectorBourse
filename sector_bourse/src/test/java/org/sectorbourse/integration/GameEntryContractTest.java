@@ -1569,8 +1569,12 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
     String method = methodBody(dialog, "private CompanyResearchContentV1 companyNewsContent(");
-    String tableMethod =
-        methodBody(dialog, "private CompanyResearchContentV1.TableBlockV1 companyNewsTable(");
+    String feedBlockMethod =
+        methodBody(dialog, "CompanyResearchContentV1.NewsFeedBlockV1 companyNewsFeedBlock(");
+    String cardMethod = methodBody(dialog, "CompanyResearchContentV1.NewsCardV1 companyNewsCard(");
+    String reportMethod =
+        methodBody(dialog, "CompanyResearchContentV1.NewsCardV1 companyReportCard(");
+    String reportAppendMethod = methodBody(dialog, "void appendCompanyReportCards(");
     String pressure = methodBody(dialog, "private String companySignalPressureText(");
     String archivedPressure = methodBody(dialog, "private String archivedSignalPressureText(");
     String feedMethod = methodBody(dialog, "private CompanyNewsFeedV1.FeedV1 companyNewsFeed(");
@@ -1584,8 +1588,10 @@ class GameEntryContractTest {
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
-    assertTrue(tableMethod.contains("CompanyResearchContentV1.RowV1"));
-    assertTrue(tableMethod.contains("companyTable("));
+    assertTrue(feedBlockMethod.contains("CompanyResearchContentV1.NewsCardV1"));
+    assertTrue(feedBlockMethod.contains("CompanyResearchContentV1.newsFeed("));
+    assertTrue(reportMethod.contains("CompanyNewsCopyV1.resolveReport("));
+    assertTrue(reportAppendMethod.contains("companyFinancialForDisplay("));
     assertTrue(newsFeed.contains("StarsectorCompanyNewsProjectionV1.INSTANCE.project("));
     assertTrue(pressure.contains("signal.effectivePressureDeltaBps().minorUnits()"));
     assertTrue(pressure.contains("archivedSignalPressureText("));
@@ -1593,10 +1599,10 @@ class GameEntryContractTest {
     assertTrue(newsFeed.contains("StarsectorCompanyNewsProjectionV1.INSTANCE.projectWithHistory("));
     assertFalse(newsFeed.contains("Collections.sort"));
     assertFalse(newsFeed.contains("signal.sourceDay()"));
-    assertTrue(tableMethod.contains("companySignalPressureText(signal)"));
-    assertTrue(tableMethod.contains("companySignalDirectionText(pressure)"));
-    assertTrue(tableMethod.contains("KindV1.ARCHIVED_SIGNAL"));
-    assertTrue(tableMethod.contains("KindV1.LIFECYCLE_EVENT"));
+    assertTrue(cardMethod.contains("companySignalPressureText(signal)"));
+    assertTrue(cardMethod.contains("companySignalDirectionText(pressure)"));
+    assertTrue(cardMethod.contains("KindV1.ARCHIVED_SIGNAL"));
+    assertTrue(cardMethod.contains("KindV1.LIFECYCLE_EVENT"));
     assertTrue(feedMethod.contains("projectWithHistory("));
     assertTrue(feedMethod.contains("companyNewsArchiveForDisplay()"));
     assertTrue(method.contains("companySignalBalanceBlock("));
@@ -2387,8 +2393,8 @@ class GameEntryContractTest {
     assertTrue(palette.contains("MUTED_TEXT = 0xff415a70"));
     assertTrue(palette.contains("ACCENT = 0xff125d86"));
     // 方向色只画文字、细边和短轨；这里锁定在白底/浅装甲面上仍达 4.5:1 的实色。
-    assertTrue(palette.contains("POSITIVE = 0xff13695f"));
-    assertTrue(palette.contains("NEGATIVE = 0xff9c3650"));
+    assertTrue(palette.contains("POSITIVE = 0xff146b46"));
+    assertTrue(palette.contains("NEGATIVE = 0xffa63735"));
     assertFalse(palette.contains("0xff140726"));
     assertFalse(palette.contains("0xff091222"));
     String glass =
@@ -3343,7 +3349,8 @@ class GameEntryContractTest {
 
     assertTrue(build.contains("workspace == WorkspaceId.DIAGNOSTICS"));
     assertTrue(build.contains("content = diagnosticsMainContent(current);"));
-    assertTrue(build.contains("buildReadOnlyDataView(visibleWidth, height, content, allowPorthole);"));
+    assertTrue(
+        build.contains("buildReadOnlyDataView(visibleWidth, height, content, allowPorthole);"));
     assertFalse(content.contains("TooltipMakerAPI"));
     assertFalse(dialog.contains("buildDiagnosticTicket("));
     assertFalse(dialog.contains("renderWorkstationDiagnostics("));

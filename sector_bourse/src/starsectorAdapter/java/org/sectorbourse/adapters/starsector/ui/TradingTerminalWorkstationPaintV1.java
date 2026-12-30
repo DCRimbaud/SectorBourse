@@ -2,7 +2,7 @@
  * 职责：执行 Starsector CustomPanel/OpenGL 背景、边框、图表和 retained 渲染上下文绘制。
  * 边界：不解释交易规则；布局几何和内容均来自父层，失败只影响当前 UI 生命周期。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ChartMode;
@@ -48,6 +49,7 @@ import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
+import org.sectorbourse.ui.TradingWorkstationScissorV1;
 import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
 import org.sectorbourse.ui.WorkspaceId;
 
@@ -147,7 +149,16 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength);
       } else {
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        fillChassisOutsideHoles(holeCount, width, height, strength);
+        // scissor 直接作用于 framebuffer 像素而不经过 GL 投影缩放；只在这里读取一次宿主缩放，
+        // 避免每个分带都查询配置，也防止 4K/高 DPI 下把逻辑坐标误当物理像素导致挖孔错位。
+        fillChassisOutsideHoles(
+            holeCount,
+            width,
+            height,
+            strength,
+            framebufferScaleMult(),
+            Math.max(1, Display.getWidth()),
+            Math.max(1, Display.getHeight()));
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
       }
       GL11.glEnable(GL11.GL_LINE_SMOOTH);
@@ -286,7 +297,14 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         && hole.bottom() <= height;
   }
 
-  private void fillChassisOutsideHoles(int holeCount, float width, float height, float strength) {
+  private void fillChassisOutsideHoles(
+      int holeCount,
+      float width,
+      float height,
+      float strength,
+      float framebufferScale,
+      int displayWidth,
+      int displayHeight) {
     int boundaryCount = 0;
     chassisBoundaries[boundaryCount++] = 0f;
     chassisBoundaries[boundaryCount++] = height;
@@ -336,28 +354,54 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         float holeLeft = clamp(hole.x(), 0f, width);
         float holeRight = clamp(hole.right(), 0f, width);
         if (holeLeft > cursorX + 0.05f) {
-          drawChassisClipRect(cursorX, y0, holeLeft, y1, strength);
+          drawChassisClipRect(
+              cursorX, y0, holeLeft, y1, strength, framebufferScale, displayWidth, displayHeight);
         }
         cursorX = Math.max(cursorX, holeRight);
       }
       if (cursorX < width - 0.05f) {
-        drawChassisClipRect(cursorX, y0, width, y1, strength);
+        drawChassisClipRect(
+            cursorX, y0, width, y1, strength, framebufferScale, displayWidth, displayHeight);
       }
     }
   }
 
-  private void drawChassisClipRect(float x0, float y0, float x1, float y1, float strength) {
-    float originX = workstationPosition.getX();
-    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
-    int left = Math.round(originX + scaled(x0));
-    int right = Math.round(originX + scaled(x1));
-    int top = Math.round(originTop - scaled(y1));
-    int bottom = Math.round(originTop - scaled(y0));
-    if (right <= left || bottom <= top) {
+  private void drawChassisClipRect(
+      float x0,
+      float y0,
+      float x1,
+      float y1,
+      float strength,
+      float framebufferScale,
+      int displayWidth,
+      int displayHeight) {
+    TradingWorkstationScissorV1 scissor =
+        TradingWorkstationScissorV1.fromLocalRect(
+            workstationPosition.getX(),
+            workstationPosition.getY() + workstationPosition.getHeight(),
+            workstationScale,
+            x0,
+            y0,
+            x1,
+            y1,
+            framebufferScale,
+            displayWidth,
+            displayHeight);
+    if (!scissor.isPositive()) {
       return;
     }
-    GL11.glScissor(left, top, right - left, bottom - top);
+    GL11.glScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height());
     drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength);
+  }
+
+  /** 读取宿主 framebuffer 缩放；宿主不可用时回退到 1，保持整帧失败边界内可预测。 */
+  private static float framebufferScaleMult() {
+    try {
+      float value = Global.getSettings().getScreenScaleMult();
+      return Float.isFinite(value) && value > 0f ? value : 1f;
+    } catch (RuntimeException | LinkageError ignored) {
+      return 1f;
+    }
   }
 
   /**

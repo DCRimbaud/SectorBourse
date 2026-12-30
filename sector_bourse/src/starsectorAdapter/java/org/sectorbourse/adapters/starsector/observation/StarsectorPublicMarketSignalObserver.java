@@ -19,6 +19,7 @@ import com.fs.starfarer.api.campaign.events.CampaignEventTarget;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,14 +34,22 @@ import org.apache.log4j.Logger;
 public final class StarsectorPublicMarketSignalObserver {
   private static final Logger LOG = Global.getLogger(StarsectorPublicMarketSignalObserver.class);
   private final GameObservationSourceProjectionV1 sourceProjection;
+  private final StarsectorPublicIntelObserverV1 intelObserver;
 
   /** 使用默认 ABI138 批量来源投影创建观察器。 */
   public StarsectorPublicMarketSignalObserver() {
-    this(new GameObservationSourceProjectionV1());
+    this(new GameObservationSourceProjectionV1(), new StarsectorPublicIntelObserverV1());
   }
 
   StarsectorPublicMarketSignalObserver(GameObservationSourceProjectionV1 sourceProjection) {
+    this(sourceProjection, new StarsectorPublicIntelObserverV1());
+  }
+
+  StarsectorPublicMarketSignalObserver(
+      GameObservationSourceProjectionV1 sourceProjection,
+      StarsectorPublicIntelObserverV1 intelObserver) {
     this.sourceProjection = Objects.requireNonNull(sourceProjection, "sourceProjection");
+    this.intelObserver = Objects.requireNonNull(intelObserver, "intelObserver");
   }
 
   private static final Comparator<GamePublicEventObservation> EVENT_ORDER =
@@ -120,10 +129,42 @@ public final class StarsectorPublicMarketSignalObserver {
         LOG.warn("Sector Bourse skipped an unreadable public campaign event.", failure);
       }
     }
-    return materialize(pending);
+    List<GamePublicEventObservation> intelObservations;
+    try {
+      intelObservations = intelObserver.observe(sector);
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn(
+          "Sector Bourse skipped Intel observations because the manager is unreadable.", failure);
+      intelObservations = Collections.emptyList();
+    }
+    // 原版战役事件与 Intel 可能描述同一场远征；已有战役事件的同一目标市场不再重复发新闻，
+    // 但不抑制其他市场或没有战役事件的独立 Intel 行动，避免双来源把同一事件叠加两次。
+    Set<String> managedEventMarkets = new HashSet<String>();
+    for (PendingEventV1 event : pending) {
+      if (event.marketId.isEmpty() || !isMarketMovingEvent(event.eventType)) {
+        continue;
+      }
+      String normalized = normalizedMarketId(event.marketId);
+      if (!normalized.isEmpty()) {
+        managedEventMarkets.add(normalized);
+      }
+    }
+    List<GamePublicEventObservation> additional = new ArrayList<GamePublicEventObservation>();
+    for (GamePublicEventObservation observation : intelObservations) {
+      if (observation == null) {
+        continue;
+      }
+      if (!observation.marketId().isEmpty()
+          && managedEventMarkets.contains(observation.marketId())) {
+        continue;
+      }
+      additional.add(observation);
+    }
+    return materialize(pending, additional);
   }
 
-  private List<GamePublicEventObservation> materialize(List<PendingEventV1> pending) {
+  private List<GamePublicEventObservation> materialize(
+      List<PendingEventV1> pending, List<GamePublicEventObservation> additional) {
     List<GamePriceUpdateObservation> unresolved = new ArrayList<GamePriceUpdateObservation>();
     for (PendingEventV1 event : pending) {
       unresolved.addAll(event.priceUpdates);
@@ -140,7 +181,7 @@ public final class StarsectorPublicMarketSignalObserver {
       }
     }
     List<GamePublicEventObservation> unprojected =
-        new ArrayList<GamePublicEventObservation>(pending.size());
+        new ArrayList<GamePublicEventObservation>(pending.size() + additional.size());
     int cursor = 0;
     for (PendingEventV1 event : pending) {
       List<GamePriceUpdateObservation> eventUpdates =
@@ -158,6 +199,7 @@ public final class StarsectorPublicMarketSignalObserver {
               event.relatedCommodityIds,
               eventUpdates));
     }
+    unprojected.addAll(additional);
     if (unprojected.isEmpty()) {
       return Collections.emptyList();
     }
@@ -172,6 +214,34 @@ public final class StarsectorPublicMarketSignalObserver {
     }
     Collections.sort(result, EVENT_ORDER);
     return Collections.unmodifiableList(result);
+  }
+
+  private static boolean isMarketMovingEvent(String eventType) {
+    String value = eventType == null ? "" : eventType.toLowerCase();
+    for (String token :
+        new String[] {
+          "hostility",
+          "war",
+          "blockade",
+          "attack",
+          "bombard",
+          "raid",
+          "interdiction",
+          "conflict",
+          "invasion",
+          "colony_lost",
+          "colony_established"
+        }) {
+      if (value.contains(token)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static String normalizedMarketId(String marketId) {
+    String normalized = StarsectorStableIdentityV1.marketId(marketId);
+    return normalized == null ? "" : normalized;
   }
 
   /**

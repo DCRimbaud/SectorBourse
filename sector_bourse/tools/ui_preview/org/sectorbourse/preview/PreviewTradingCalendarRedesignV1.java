@@ -30,8 +30,10 @@ final class PreviewTradingCalendarRedesignV1 {
   private static final String METRIC_PROPERTY = "sxb.preview.calendarMetric";
   private static final double RETURN_BASE = 180_000d;
 
-  private static final Color EMPTY_CELL = PreviewRedesignPrimitivesV1.CARD_SOFT;
-  private static final Color NO_DATA_CELL = PreviewRedesignPrimitivesV1.CARD_ALT;
+  private static final Color EMPTY_CELL = new Color(0xfff4f6f8);
+  private static final Color NO_DATA_CELL = new Color(0xfff4f6f8);
+  private static final Color SUMMARY_CARD = new Color(0xfff4f6f8);
+  private static final Color CALENDAR_ACCENT = new Color(0xff37b5ae);
   private static final Color OUTSIDE_TEXT = new Color(0xff78868c);
 
   private PreviewTradingCalendarRedesignV1() {}
@@ -474,8 +476,7 @@ final class PreviewTradingCalendarRedesignV1 {
             : observed ? EMPTY_CELL : NO_DATA_CELL;
     Color textTone =
         directional
-            ? new Color(
-                UiTheme.defaults().colors().directionalInk(fill.getRGB() & 0xffffffff), true)
+            ? pnl > 0d ? positiveTone() : negativeTone()
             : observed ? PreviewRedesignPrimitivesV1.TEXT : OUTSIDE_TEXT;
     PreviewRedesignPrimitivesV1.panelSoft(
         graphics,
@@ -484,13 +485,11 @@ final class PreviewTradingCalendarRedesignV1 {
         width,
         height,
         fill,
-        directional
-            ? PreviewRedesignPrimitivesV1.CHASSIS_DARK
-            : PreviewRedesignPrimitivesV1.LINE_SOFT);
+        directional ? null : PreviewRedesignPrimitivesV1.LINE_SOFT);
     if (today) {
       Graphics2D stroke = (Graphics2D) graphics.create();
       try {
-        stroke.setColor(PreviewRedesignPrimitivesV1.ACCENT);
+        stroke.setColor(CALENDAR_ACCENT);
         stroke.setStroke(new BasicStroke(2.4f));
         stroke.draw(
             new RoundRectangle2D.Float(
@@ -685,20 +684,13 @@ final class PreviewTradingCalendarRedesignV1 {
         directional
             ? pnl > 0d ? positiveFill() : negativeFill()
             : observed ? EMPTY_CELL : NO_DATA_CELL;
-    Color text =
-        directional
-            ? new Color(
-                UiTheme.defaults().colors().directionalInk(fill.getRGB() & 0xffffffff), true)
-            : observed ? PreviewRedesignPrimitivesV1.TEXT : OUTSIDE_TEXT;
+    Color text = directional ? (pnl > 0d ? positiveTone() : negativeTone()) : OUTSIDE_TEXT;
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       g.setColor(fill);
       g.fill(new RoundRectangle2D.Float(x, y, width, height, 8f, 8f));
-      g.setColor(PreviewRedesignPrimitivesV1.LINE_SOFT);
-      g.setStroke(new BasicStroke(0.8f));
-      g.draw(new RoundRectangle2D.Float(x + 0.4f, y + 0.4f, width - 0.8f, height - 0.8f, 8f, 8f));
       if (selected) {
-        g.setColor(PreviewRedesignPrimitivesV1.ACCENT);
+        g.setColor(CALENDAR_ACCENT);
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Float(x + 0.8f, y + 0.8f, width - 1.6f, height - 1.6f, 8f, 8f));
       }
@@ -938,13 +930,7 @@ final class PreviewTradingCalendarRedesignV1 {
   private static void drawMonthSummaryPanel(
       Graphics2D graphics, float x, float y, float width, float height) {
     PreviewRedesignPrimitivesV1.panel(
-        graphics,
-        x,
-        y,
-        width,
-        height,
-        PreviewRedesignPrimitivesV1.CARD_ALT,
-        PreviewRedesignPrimitivesV1.LINE);
+        graphics, x, y, width, height, SUMMARY_CARD, PreviewRedesignPrimitivesV1.LINE_SOFT);
     PreviewRedesignPrimitivesV1.text(
         graphics,
         copy("月度摘要", "Month Summary"),
@@ -1429,14 +1415,12 @@ final class PreviewTradingCalendarRedesignV1 {
 
   private static Color positiveFill() {
     UiTheme.Colors colors = UiTheme.defaults().colors();
-    return new Color(
-        colors.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false), true);
+    return new Color(colors.directionalSoftFill(UiSemanticToneV1.POSITIVE), true);
   }
 
   private static Color negativeFill() {
     UiTheme.Colors colors = UiTheme.defaults().colors();
-    return new Color(
-        colors.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false), true);
+    return new Color(colors.directionalSoftFill(UiSemanticToneV1.NEGATIVE), true);
   }
 
   private static Color toneForValue(double value) {

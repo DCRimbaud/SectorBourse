@@ -2,7 +2,7 @@
  * 职责：构建并局部刷新稳定 retained UiRoot、区域树、浮层和命中目标，维持唯一滚动与焦点 owner。
  * 边界：布局只消费 presenter Content 和 session 投影，不直接执行 OpenGL 或业务计算。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -1321,6 +1321,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             ? marketScreenerContent(session().displaySnapshot().get(), viewWidth, viewHeight)
             : unavailableMarketScreenerContent();
     marketScreenerWidth = viewWidth;
+    marketScreenerHeight = viewHeight;
     marketScreenerView = new MarketScreenerViewV1(viewWidth, viewHeight, content);
     marketScreenerUiRoot = attachDataChainHealth(new UiRoot(marketScreenerView));
     for (UiNode target : marketScreenerView.focusTargets()) {
@@ -1329,11 +1330,37 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     marketScreenerLayoutDirty = true;
   }
 
+  /**
+   * 在行情页结构与选择状态不变时原地刷新公司/行业热力图与排行数据。
+   *
+   * <p>市场 tick 会持续替换 committed 快照；若每次都重建整棵 MarketScreenerViewV1，公司数量越多，
+   * 分配与两层布局成本越高。这里只在同一视图模式下更新数据并返回 true；模式、工具栏、列或 分页结构变化时返回 false，由调用方回退到完整区域重建，避免保留半接线界面。
+   */
+  boolean updateMarketScreenerView() {
+    if (marketScreenerView == null
+        || marketScreenerUiRoot == null
+        || marketScreenerWidth <= 0f
+        || marketScreenerHeight <= 0f
+        || !session().displaySnapshot().isPresent()) {
+      return false;
+    }
+    int viewWidth = Math.max(1, Math.round(marketScreenerWidth));
+    int viewHeight = Math.max(1, Math.round(marketScreenerHeight));
+    MarketScreenerContentV1 next =
+        marketScreenerContent(session().displaySnapshot().get(), viewWidth, viewHeight);
+    if (!marketScreenerView.updateContent(next)) {
+      return false;
+    }
+    marketScreenerLayoutDirty = true;
+    return true;
+  }
+
   void clearMarketScreenerView() {
     marketScreenerUiRoot = null;
     marketScreenerView = null;
     marketScreenerLayoutDirty = false;
     marketScreenerWidth = 0f;
+    marketScreenerHeight = 0f;
   }
 
   void buildMarketInspectorView(float width, float height, CommittedSnapshotV1 current) {
@@ -1571,8 +1598,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       } else {
         content = diagnosticsMainContent(current);
       }
-      boolean allowPorthole =
-          workspace == WorkspaceId.PORTHOLE || workspace == WorkspaceId.ORDERS;
+      boolean allowPorthole = workspace == WorkspaceId.PORTHOLE || workspace == WorkspaceId.ORDERS;
       buildReadOnlyDataView(visibleWidth, height, content, allowPorthole);
       return;
     }
@@ -1892,9 +1918,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     ui.setParaSmallOrbitron();
     addFittedPara(
         ui,
-        session()
-            .label("sxb.ui.context.porthole", "VIEWING DECK")
-            .toUpperCase(Locale.ROOT),
+        session().label("sxb.ui.context.porthole", "VIEWING DECK").toUpperCase(Locale.ROOT),
         WORKSTATION_MUTED,
         0f);
     ui.setParaFontDefault();
@@ -1917,8 +1941,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     String chainSurfaceHint =
         session().navigation.current() == WorkspaceId.PORTHOLE ? "porthole" : "";
     readOnlyDataView =
-        new ReadOnlyDataViewV1(
-            viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint);
+        new ReadOnlyDataViewV1(viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint);
     readOnlyDataUiRoot = attachDataChainHealth(new UiRoot(readOnlyDataView));
     for (UiNode target : readOnlyDataView.focusTargets()) {
       readOnlyDataUiRoot.registerFocusTarget(target);
@@ -2058,10 +2081,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
     TooltipMakerAPI ui = addWorkstationElement(x, y, width, height, false, false);
     addFittedPara(
-        ui,
-        session().label("sxb.ui.context.porthole", "Viewing deck"),
-        WORKSTATION_ACCENT,
-        2f);
+        ui, session().label("sxb.ui.context.porthole", "Viewing deck"), WORKSTATION_ACCENT, 2f);
     addFittedPara(
         ui,
         session().label("sxb.ui.porthole.caption", "Live view from the current system"),

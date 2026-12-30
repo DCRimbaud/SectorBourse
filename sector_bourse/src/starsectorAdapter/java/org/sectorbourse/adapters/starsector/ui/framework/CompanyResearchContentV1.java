@@ -223,6 +223,97 @@ public final class CompanyResearchContentV1 {
     }
   }
 
+  /**
+   * 一条已格式化的公司新闻卡片。
+   *
+   * <p>标题和正文由调用方结合统一语言包与稳定事件身份生成；本 DTO 不拼接语言、不在绘制阶段 查表，也不修改公司或市场状态。`rowId` 只用于测试和稳定检索，不进入业务哈希。
+   */
+  public static final class NewsCardV1 {
+    private final String rowId;
+    private final String date;
+    private final String category;
+    private final String title;
+    private final String body;
+    private final String market;
+    private final String bias;
+    private final ToneV1 tone;
+
+    public NewsCardV1(
+        String rowId,
+        String date,
+        String category,
+        String title,
+        String body,
+        String market,
+        String bias,
+        ToneV1 tone) {
+      String checkedId = Objects.requireNonNull(rowId, "rowId").trim();
+      if (checkedId.isEmpty()) {
+        throw new IllegalArgumentException("news card rowId must not be blank");
+      }
+      this.rowId = checkedId;
+      this.date = Objects.requireNonNull(date, "date");
+      this.category = Objects.requireNonNull(category, "category");
+      this.title = requireText(title, "news card title");
+      this.body = requireText(body, "news card body");
+      this.market = Objects.requireNonNull(market, "market");
+      this.bias = Objects.requireNonNull(bias, "bias");
+      this.tone = Objects.requireNonNull(tone, "tone");
+    }
+
+    public String rowId() {
+      return rowId;
+    }
+
+    public String date() {
+      return date;
+    }
+
+    public String category() {
+      return category;
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public String body() {
+      return body;
+    }
+
+    public String market() {
+      return market;
+    }
+
+    public String bias() {
+      return bias;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 纵向排列的公司新闻卡片组；数量由调用方分页或预算决定，模型本身不设业务行上限。 */
+  public static final class NewsFeedBlockV1 extends BlockV1 {
+    private final List<NewsCardV1> cards;
+
+    private NewsFeedBlockV1(List<NewsCardV1> cards) {
+      if (cards == null) {
+        throw new IllegalArgumentException("news feed cards must not be null");
+      }
+      List<NewsCardV1> copied = new ArrayList<NewsCardV1>(cards.size());
+      for (NewsCardV1 card : cards) {
+        copied.add(Objects.requireNonNull(card, "news card"));
+      }
+      this.cards = Collections.unmodifiableList(copied);
+    }
+
+    public List<NewsCardV1> cards() {
+      return cards;
+    }
+  }
+
   /** 固定在正文底部的分页状态与动作。 */
   public static final class PagerV1 {
     private final String status;
@@ -332,6 +423,19 @@ public final class CompanyResearchContentV1 {
   /** 创建只保留两侧权重的多空 PK 条。 */
   public static SignalBalanceBlockV1 signalBalance(long bullishWeight, long bearishWeight) {
     return new SignalBalanceBlockV1(SignalBalanceContentV1.of(bullishWeight, bearishWeight));
+  }
+
+  /** 创建一组公司新闻卡片；空列表渲染为空组而不是伪造新闻。 */
+  public static NewsFeedBlockV1 newsFeed(List<NewsCardV1> cards) {
+    return new NewsFeedBlockV1(cards);
+  }
+
+  private static String requireText(String value, String label) {
+    String checked = Objects.requireNonNull(value, label).trim();
+    if (checked.isEmpty()) {
+      throw new IllegalArgumentException(label + " must not be blank");
+    }
+    return checked;
   }
 
   public List<String> tabLabels() {

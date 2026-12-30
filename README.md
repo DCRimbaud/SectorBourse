@@ -27,7 +27,7 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
 
 > [!NOTE]
 > 以下为 `0.10.0` 开发线的离线渲染预览，用于评审布局与视觉，不是游戏内实机截图。
-> 完整 34 张中英文预览见[预览图集](sector_bourse/docs/assets/previews/v0.10.0-preview/README.md)。
+> 完整 56 张预览（简体中文、英文各 28 张）见[预览图集](sector_bourse/docs/assets/previews/v0.10.0-preview/README.md)。
 
 <p align="center">
   <img src="sector_bourse/docs/assets/previews/v0.10.0-preview/zh-Hans/account-ledger.png" width="100%" alt="0.10.0 账户总览预览">

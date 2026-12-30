@@ -1,7 +1,7 @@
 {
   "schema": "sector_bourse.i18n.v1",
   "locale": "en-US",
-  "sourceRevision": "content:stage3-save-acceptance-2",
+  "sourceRevision": "content:company-news-0.10.0",
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.ui.readonly.banner": {
@@ -3712,6 +3712,26 @@
       "text": "Market replaced",
       "maxLength": 32
     },
+    "sxb.ui.company.news_lifecycle_ownership_started": {
+      "text": "Ownership change review",
+      "maxLength": 40
+    },
+    "sxb.ui.company.news_lifecycle_ownership_resolved": {
+      "text": "Ownership change confirmed",
+      "maxLength": 40
+    },
+    "sxb.ui.company.news_lifecycle_market_missing": {
+      "text": "Market missing",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_lifecycle_market_rebirth_review": {
+      "text": "Market rebirth review",
+      "maxLength": 40
+    },
+    "sxb.ui.company.news_lifecycle_market_reborn": {
+      "text": "Market restored",
+      "maxLength": 32
+    },
     "sxb.ui.company.news_lifecycle_economy_reset": {
       "text": "Economy reset",
       "maxLength": 32
@@ -3719,6 +3739,302 @@
     "sxb.ui.company.news_lifecycle_update": {
       "text": "Corporate update",
       "maxLength": 32
+    },
+    "sxb.ui.company.news_category.operations": {
+      "text": "Operations",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_category.risk": {
+      "text": "Risk",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_category.market": {
+      "text": "Markets",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_category.corporate": {
+      "text": "Corporate",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_category.report": {
+      "text": "Reports",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.format": {
+      "text": "%s %s",
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.period.quarter_1": {
+      "text": "Q1",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.quarter_2": {
+      "text": "Q2",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.quarter_3": {
+      "text": "Q3",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.quarter_4": {
+      "text": "Q4",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.half_1": {
+      "text": "H1",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.half_2": {
+      "text": "H2",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.period.annual_format": {
+      "text": "FY %s",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.status.profit": {
+      "text": "Profitable",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.status.loss": {
+      "text": "Loss-making",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.status.breakeven": {
+      "text": "Break-even",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.status.incomplete": {
+      "text": "Data incomplete",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.market_cap": {
+      "text": "Market cap",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.asset_base": {
+      "text": "Asset base",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.shares": {
+      "text": "Shares",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.operations": {
+      "text": "Current operating projection",
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.market_unit": {
+      "text": "markets",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.missing_market_unit": {
+      "text": "markets missing",
+      "maxLength": 16
+    },
+    "sxb.ui.company.report.note": {
+      "text": "Data as of %s; unaudited snapshot of current projections.",
+      "maxLength": 112
+    },
+    "sxb.ui.company.news_template.headline.0": {
+      "text": "{company} update: {event} affects {market} operations",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.1": {
+      "text": "{market} alert: {event} shapes {company} outlook",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.2": {
+      "text": "{company} alert: {event} draws focus in {market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.3": {
+      "text": "{event} emerges in {market}; {company} in focus",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.4": {
+      "text": "{company} business watch: {event} shifts {market} expectations",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.5": {
+      "text": "{market} new development: {event} brings {company} onto watch",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.6": {
+      "text": "{company} filing brief: {event} recorded for {market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.7": {
+      "text": "{event} puts {company} in view as {market} reassesses outlook",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.body.0": {
+      "text": "{company}'s latest public records for {market} include {event}. The source-weighted reading is a {bias} signal with {pressure} effective pressure; the market will watch follow-up trading, prices and operating data to judge whether the effect persists.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.1": {
+      "text": "Public information from {market} shows {event} among the recent business items on the watch list for {company}. The current bias is {bias} with {pressure} effective pressure; until more evidence arrives, investors are mainly focused on duration and the effect on supply and costs.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.2": {
+      "text": "News of {event} has brought {company} onto the watch list for {market}. Public data currently reads {bias} at {pressure} pressure; follow-up capacity plans, inventory changes and operating disclosures will shape the market's view.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.3": {
+      "text": "{event} is affecting expectations in {market} and touches {company}'s related business. The current signal is {bias} with {pressure} effective pressure; traders are also watching the price reaction, trading activity and whether fundamentals keep pace.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.4": {
+      "text": "Public records show {event} in {market}, with the change touching {company}'s business exposure. The reading is {bias} at {pressure} effective pressure; whether the event persists will depend on later notices and actual operating data.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.5": {
+      "text": "{event} has emerged in {market}, a market covered by {company}. Public information currently reads {bias} with {pressure} effective pressure; how the market weighs potential gains and risks will depend on supply, costs and demand.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.6": {
+      "text": "{event} has been added to {company}'s public news feed for {market}. The current reading is {bias} with {pressure} effective pressure; clues to watch include prices, trading activity, facility status and company notices.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.body.7": {
+      "text": "Public market records show {event} in {market}, drawing attention to {company}. The current signal is {bias} with {pressure} effective pressure; the effect on operations and valuation still needs confirmation from more data.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.0": {
+      "text": "Market participants said the impact of {event} will depend mainly on how long it lasts and how it is carried out. If supply or operations are materially disrupted, prices, inventories and shipping schedules in {market} may move first, with effects later feeding into expectations for {company}.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.1": {
+      "text": "At the company level, {event} ultimately shows up in utilization, procurement costs and cash flow. The larger {company}'s exposure to {market}, the more closely investors tend to watch its next financial report and operating disclosures, though the final size of the effect still depends on actual trading and costs.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.2": {
+      "text": "Public information is still developing, and investors are watching whether {event} persists and whether {company} changes production, inventory or sales plans. Evidence to watch includes prices and trading activity in {market}, facility status and company notices.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.3": {
+      "text": "Analysts said such events often move expectations before they reach reported financials. For {company}, supply-demand changes in {market}, the response of peers and the company's own operating resilience will determine whether {event} is a short-lived disruption or a longer-lasting effect.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.4": {
+      "text": "{event} has also drawn attention to the supply chain in {market}. If inventories, shipping or delivery cycles change, prices and orders may react before financial statements do; {company}'s purchasing and sales arrangements will be an important clue to the scale of the effect.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.5": {
+      "text": "The market is watching whether {event} changes the supply-demand balance in {market}. For {company}, shifts in revenue, upkeep and capital plans need to be read alongside later notices; one headline is not enough to capture long-term profitability.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.6": {
+      "text": "Peers may also feel the effects of {event}, changing the competitive picture in {market}. Investors will compare {company}'s capacity, inventory and risk controls with rivals to judge whether the change creates a relative advantage.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.context.7": {
+      "text": "Next, the market will wait for further disclosures from {company} and fuller price and trading data from {market}. If later information about {event} matches the current direction, the effect may broaden; otherwise, expectations could be reassessed.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 512
+    },
+    "sxb.ui.company.news_template.report.headline.0": {
+      "text": "{company} {period} operating report: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.1": {
+      "text": "{company} posts {period} operating summary: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.2": {
+      "text": "{period} review: {company} operations marked {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.3": {
+      "text": "{company} files {period} operating and scale data: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.4": {
+      "text": "{company} {period} snapshot: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.5": {
+      "text": "{company} updates {period} finances and market coverage: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.6": {
+      "text": "{period} watch: {company} marked {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.7": {
+      "text": "{company} releases {period} operating and scale overview: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.body.0": {
+      "text": "{company} released its {period} operating snapshot: it currently covers {markets} with {coverage} overall data coverage. {operations}. {scale}. The summary status is {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.1": {
+      "text": "In its {period} report, {company} disclosed the following operations: {operations}. On scale, {scale}; market coverage is {markets} with {coverage} data coverage. The current marker is {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.2": {
+      "text": "{period} tracking data shows {company} covering {markets} with {coverage} coverage. On operations, {operations}; on scale, {scale}. The report status is {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.3": {
+      "text": "{company}'s {period} operating summary marks the company {status}. Market coverage is {markets} ({coverage}); {operations}; {scale}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.4": {
+      "text": "{company} updated its {period} financial and operating profile: {operations}. For the same period, {scale}. The company covers {markets} with {coverage} overall data coverage, marked {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.5": {
+      "text": "{company}'s {period} report records a {status} operating status: {operations}. Company scale data shows {scale}. Business coverage is {markets} with {coverage} data coverage. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.6": {
+      "text": "The {period} overview shows {company} covering {markets} at {coverage} coverage. {operations}; {scale}. Based on committed data, the report is marked {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
+    },
+    "sxb.ui.company.news_template.report.body.7": {
+      "text": "{company} released its {period} operating and scale report: {scale}; {operations}. Market coverage is {markets} at {coverage}, with status {status}. {note}",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 640
     },
     "sxb.ui.company.session_change": {
       "text": "Session",

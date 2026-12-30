@@ -221,6 +221,23 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void heatmapUsesVividSurfacesWhileCalendarKeepsSoftReferenceTint() {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    for (UiSemanticToneV1 tone :
+        new UiSemanticToneV1[] {UiSemanticToneV1.POSITIVE, UiSemanticToneV1.NEGATIVE}) {
+      int heatmap = colors.directionalFill(tone, 0.5f, false);
+      int calendar = colors.directionalSoftFill(tone);
+      int red = (heatmap >>> 16) & 0xff;
+      int green = (heatmap >>> 8) & 0xff;
+      int blue = heatmap & 0xff;
+      int chroma = Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue));
+      assertTrue(chroma >= 120, "heatmap fill must be vivid rather than pastel");
+      assertNotEquals(heatmap, calendar);
+      assertTrue(contrast(calendar, 0xff000000) >= 4.5d);
+    }
+  }
+
+  @Test
   void directionColorConventionSwapsOnlyDirectionTokens() {
     try {
       UiTheme.activateDirectionConvention(PriceDirectionColorConvention.CHINESE, "zh-CN");

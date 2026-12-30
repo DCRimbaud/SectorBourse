@@ -2,7 +2,7 @@
  * 职责：把已提交快照、风险和公司投影转换为稳定的只读展示文本与图表/列表输入。
  * 边界：不执行命令、不触发持久化副作用；所有业务结果来自 Rust committed ViewModel。
  * 线程/生命周期：只由战役主线程上的 TradingTerminalSessionController 持有与释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -4093,22 +4093,22 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   String workspaceLabel(WorkspaceId workspace) {
     WorkspaceId canonical = WorkspaceId.canonicalForNavigation(workspace);
-    switch (canonical) {
-      case MARKETS:
-        return label(canonical.labelKey(), "Markets");
-      case INSTRUMENT:
-        return label(canonical.labelKey(), "Trade");
-      case ORDERS:
-        return label(canonical.labelKey(), "Orders");
-      case ACCOUNT:
-        return label(canonical.labelKey(), "Account");
-      case COMPANY_RESEARCH:
-        return label(canonical.labelKey(), "Company");
-      case DIAGNOSTICS:
-        return label(canonical.labelKey(), "Diagnostics");
-      default:
-        throw new IllegalStateException("unsupported workspace: " + workspace);
-    }
+    // 穷尽式 switch 让新增 WorkspaceId 在编译期就必须补齐导航文案；此前默认分支漏掉
+    // PORTHOLE 会直接阻断终端标题栏构造，且离线预览使用独立硬编码导航无法暴露该错误。
+    String fallback =
+        switch (canonical) {
+          case MARKETS -> "Markets";
+          case INSTRUMENT -> "Trade";
+          case ORDERS -> "Orders";
+          case ACCOUNT -> "Account";
+          case COMPANY_RESEARCH -> "Company";
+          case PORTHOLE -> "Porthole";
+          case DIAGNOSTICS -> "Diagnostics";
+          case OVERVIEW ->
+              throw new IllegalStateException(
+                  "OVERVIEW must be canonicalized before navigation labeling");
+        };
+    return label(canonical.labelKey(), fallback);
   }
 
   String workspaceNavigationLabel(WorkspaceId workspace) {

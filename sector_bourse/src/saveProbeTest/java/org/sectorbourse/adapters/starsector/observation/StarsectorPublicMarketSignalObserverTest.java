@@ -13,13 +13,18 @@ import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
+import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin;
+import com.fs.starfarer.api.campaign.comm.IntelManagerAPI;
 import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.events.CampaignEventManagerAPI;
 import com.fs.starfarer.api.campaign.events.CampaignEventPlugin;
+import com.fs.starfarer.api.impl.campaign.intel.group.FleetGroupIntel;
+import com.fs.starfarer.api.impl.campaign.intel.punitive.PunitiveExpeditionIntel;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -122,16 +127,115 @@ class StarsectorPublicMarketSignalObserverTest {
     assertEquals("hegemony", observed.get(0).factionId());
   }
 
+  @Test
+  void intelObserverQueriesOnlyTargetedClassIndexesWithoutFullScan() {
+    List<Class<?>> requestedClasses = new ArrayList<Class<?>>();
+    int[] fullScanCount = new int[] {0};
+    SectorAPI sector = sectorWithIntel(null, requestedClasses, fullScanCount);
+
+    List<GamePublicEventObservation> observed =
+        new StarsectorPublicIntelObserverV1().observe(sector);
+
+    assertTrue(observed.isEmpty());
+    assertEquals(
+        Arrays.<Class<?>>asList(FleetGroupIntel.class, PunitiveExpeditionIntel.class),
+        requestedClasses);
+    assertEquals(0, fullScanCount[0]);
+    assertEquals(
+        "intel_invasion_takeover",
+        StarsectorPublicIntelObserverV1.fleetGroupEventType(true, true, true));
+    assertEquals(
+        "intel_invasion_blockade",
+        StarsectorPublicIntelObserverV1.fleetGroupEventType(false, true, true));
+    assertEquals(
+        "intel_invasion_raid",
+        StarsectorPublicIntelObserverV1.fleetGroupEventType(false, false, true));
+  }
+
+  @Test
+  void managedCampaignEventDeduplicatesIntelForSameTargetMarket() {
+    MarketAPI target = market("market-a", "hegemony");
+    CampaignEventPlugin campaign =
+        event(
+            "invasion",
+            "event-a",
+            target,
+            Collections.<String>emptyList(),
+            Collections.<CampaignEventPlugin.PriceUpdatePlugin>emptyList());
+    SectorAPI sector = sector(campaign);
+
+    List<GamePublicEventObservation> observed =
+        observer(
+                intelReturning(
+                    new GamePublicEventObservation(
+                        "intel_invasion_takeover",
+                        "intel_fleet_group:test:market-a",
+                        "prepare",
+                        "market-a",
+                        "",
+                        Collections.<String>emptyList())))
+            .observe(sector);
+
+    assertEquals(1, observed.size());
+    assertEquals("event-a", observed.get(0).eventId());
+    assertEquals("invasion", observed.get(0).eventType());
+  }
+
+  @Test
+  void intelForAnotherMarketIsPreservedAlongsideCampaignEvent() {
+    MarketAPI campaignTarget = market("market-a", "hegemony");
+    CampaignEventPlugin campaign =
+        event(
+            "invasion",
+            "event-a",
+            campaignTarget,
+            Collections.<String>emptyList(),
+            Collections.<CampaignEventPlugin.PriceUpdatePlugin>emptyList());
+    SectorAPI sector = sector(campaign);
+
+    List<GamePublicEventObservation> observed =
+        observer(
+                intelReturning(
+                    new GamePublicEventObservation(
+                        "intel_invasion_takeover",
+                        "intel_fleet_group:test:market-b",
+                        "travel",
+                        "market-b",
+                        "",
+                        Collections.<String>emptyList())))
+            .observe(sector);
+
+    assertEquals(2, observed.size());
+    assertTrue(observed.stream().anyMatch(event -> "market-b".equals(event.marketId())));
+  }
+
   private static StarsectorPublicMarketSignalObserver observer() {
-    GameObservationSourceProjectionV1 projector =
-        new GameObservationSourceProjectionV1(
-            (operation, typedBody, origin, key) -> {
-              SxbOp138AssembleEconomyObservationRequestV1T request =
-                  (SxbOp138AssembleEconomyObservationRequestV1T) typedBody;
-              return projectedSourceResponse(
-                  request.getPriceUpdates().length, request.getEvents().length);
-            });
-    return new StarsectorPublicMarketSignalObserver(projector);
+    return new StarsectorPublicMarketSignalObserver(projector());
+  }
+
+  private static StarsectorPublicMarketSignalObserver observer(
+      StarsectorPublicIntelObserverV1 intelObserver) {
+    return new StarsectorPublicMarketSignalObserver(projector(), intelObserver);
+  }
+
+  private static GameObservationSourceProjectionV1 projector() {
+    return new GameObservationSourceProjectionV1(
+        (operation, typedBody, origin, key) -> {
+          SxbOp138AssembleEconomyObservationRequestV1T request =
+              (SxbOp138AssembleEconomyObservationRequestV1T) typedBody;
+          return projectedSourceResponse(
+              request.getPriceUpdates().length, request.getEvents().length);
+        });
+  }
+
+  private static StarsectorPublicIntelObserverV1 intelReturning(
+      final GamePublicEventObservation... observations) {
+    return new StarsectorPublicIntelObserverV1() {
+      @Override
+      List<GamePublicEventObservation> observe(SectorAPI sector) {
+        return Arrays.asList(observations);
+      }
+    };
   }
 
   private static ResponseEnvelopeV1T projectedSourceResponse(int updateCount, int eventCount) {
@@ -174,6 +278,58 @@ class StarsectorPublicMarketSignalObserverTest {
             CampaignEventManagerAPI.class,
             values("getOngoingEvents", Collections.singletonList(event)));
     return proxy(SectorAPI.class, values("getEventManager", manager));
+  }
+
+  private static SectorAPI sectorWithIntel(
+      CampaignEventPlugin event, List<Class<?>> requestedClasses, int[] fullScanCount) {
+    CampaignEventManagerAPI eventManager =
+        proxy(
+            CampaignEventManagerAPI.class,
+            values(
+                "getOngoingEvents",
+                event == null
+                    ? Collections.<CampaignEventPlugin>emptyList()
+                    : Collections.singletonList(event)));
+    IntelManagerAPI intelManager = intelManager(requestedClasses, fullScanCount);
+    Map<String, Object> values = new HashMap<String, Object>();
+    values.put("getEventManager", eventManager);
+    values.put("getIntelManager", intelManager);
+    return proxy(SectorAPI.class, values);
+  }
+
+  private static IntelManagerAPI intelManager(
+      final List<Class<?>> requestedClasses, final int[] fullScanCount) {
+    InvocationHandler handler =
+        new InvocationHandler() {
+          @Override
+          public Object invoke(Object proxy, Method method, Object[] arguments) {
+            if ("equals".equals(method.getName()) && arguments != null && arguments.length == 1) {
+              return proxy == arguments[0];
+            }
+            if ("hashCode".equals(method.getName())) {
+              return System.identityHashCode(proxy);
+            }
+            if ("toString".equals(method.getName())) {
+              return "Proxy(IntelManagerAPI)";
+            }
+            if ("getIntel".equals(method.getName())) {
+              if (arguments == null || arguments.length == 0) {
+                fullScanCount[0]++;
+                return Collections.<IntelInfoPlugin>emptyList();
+              }
+              if (arguments.length == 1 && arguments[0] instanceof Class<?>) {
+                requestedClasses.add((Class<?>) arguments[0]);
+              }
+              return Collections.<IntelInfoPlugin>emptyList();
+            }
+            return defaultValue(method.getReturnType());
+          }
+        };
+    return IntelManagerAPI.class.cast(
+        Proxy.newProxyInstance(
+            IntelManagerAPI.class.getClassLoader(),
+            new Class<?>[] {IntelManagerAPI.class},
+            handler));
   }
 
   private static CampaignEventPlugin event(

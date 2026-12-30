@@ -1,7 +1,7 @@
 /*
  * 职责：把行业或公司权重布局为 squarified treemap，并以离散方向色绘制紧凑热力块。
  * 输入/输出：不可变 HeatmapTileV1 列表输出随 tile 数量增长的纵向高度、矩形边界与点击选择。
- * 不变量：矩形面积只由权重决定，不设会歪曲权重的业务面积下限；矩形互不重叠；
+ * 不变量：矩形面积只由权重决定，不设会歪曲权重的业务面积下限；方块无圆角且互不重叠；
  *         方向色只来自当前 UiTheme（含 LunaLib 涨跌配色约定），文本使用深色中性前景；
  *         名称完整显示，放不下时整段省略文字但保留色块，绝不会用省略号冒充完整名称。
  * 边界：本节点只负责单页热力布局；全部公司的一次性滚动由外层 MarketScreenerView ScrollView 承担。
@@ -34,7 +34,8 @@ public final class SectorHeatmapV1 extends UiNode {
   private static final String UI_FONT = "insignia15LTaa";
   private static final String COMPACT_FONT = "default";
 
-  private final List<MarketScreenerContentV1.HeatmapTileV1> tiles;
+  // 同一视图模式内快照刷新只替换不可变 tile 列表并复用当前节点；结构切换仍由外层重建整棵树。
+  private List<MarketScreenerContentV1.HeatmapTileV1> tiles;
   private final MarketScreenerContentV1.HeatmapListener listener;
   private List<UiRect> tileBounds = Collections.emptyList();
   private int hoveredIndex = -1;
@@ -63,23 +64,37 @@ public final class SectorHeatmapV1 extends UiNode {
       List<MarketScreenerContentV1.HeatmapTileV1> tiles,
       MarketScreenerContentV1.HeatmapListener listener) {
     super(style);
-    if (tiles == null) {
-      throw new IllegalArgumentException("heatmap tiles must not be null");
-    }
-    List<MarketScreenerContentV1.HeatmapTileV1> copied =
-        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(tiles.size());
-    int selected = -1;
-    for (int index = 0; index < tiles.size(); index++) {
-      MarketScreenerContentV1.HeatmapTileV1 tile =
-          Objects.requireNonNull(tiles.get(index), "heatmap tile");
-      copied.add(tile);
-      if (tile.selected() && selected < 0) {
-        selected = index;
+    List<MarketScreenerContentV1.HeatmapTileV1> copied = copyTiles(tiles);
+    this.tiles = copied;
+    this.listener = listener;
+    focusIndex = initialFocusIndex(copied);
+  }
+
+  /**
+   * 原地替换同结构热力块，复用当前绘制节点与滚动视口。
+   *
+   * <p>行情快照变化可能同时改变权重、涨跌色与选中公司；这里先完整校验并复制候选列表，再一次性 替换，避免失败时留下半更新数据。焦点优先保持在同一 sectorId，其次落到新选中项或首项；
+   * 旧几何立即清空，下一帧按新权重重算 treemap，期间点击不会命中过期矩形。
+   */
+  void updateTiles(List<MarketScreenerContentV1.HeatmapTileV1> nextTiles) {
+    List<MarketScreenerContentV1.HeatmapTileV1> copied = copyTiles(nextTiles);
+    String focusedSectorId =
+        focusIndex >= 0 && focusIndex < tiles.size() ? tiles.get(focusIndex).sectorId() : "";
+    int selected = initialFocusIndex(copied);
+    if (!focusedSectorId.isEmpty()) {
+      for (int index = 0; index < copied.size(); index++) {
+        if (copied.get(index).sectorId().equals(focusedSectorId)) {
+          selected = index;
+          break;
+        }
       }
     }
-    this.tiles = Collections.unmodifiableList(copied);
-    this.listener = listener;
-    focusIndex = selected >= 0 ? selected : (this.tiles.isEmpty() ? -1 : 0);
+    tiles = copied;
+    focusIndex = selected;
+    hoveredIndex = -1;
+    pressedIndex = -1;
+    tileBounds = Collections.emptyList();
+    invalidateLayout();
   }
 
   /** 按可用宽度返回稳定列数；母版与整图缩放共用同一结构。 */
@@ -287,8 +302,6 @@ public final class SectorHeatmapV1 extends UiNode {
     boolean hovered = index == hoveredIndex;
     boolean pressed = index == pressedIndex;
     UiSemanticToneV1 semantic = tile.tone().semanticTone();
-    float radius =
-        Math.min(UiRoundedGlassPaintV1.CARD_RADIUS, Math.min(rect.width(), rect.height()) * 0.22f);
     boolean directional = semantic.isDirectional();
     // 方向实块完全由活动主题派生；三档离散强度只表达幅度，不做连续渐变。
     int baseFill =
@@ -298,11 +311,11 @@ public final class SectorHeatmapV1 extends UiNode {
                 ? colors.background()
                 : emphasized || hovered ? colors.surfaceAlternate() : colors.surface();
     int directionalInk = directional ? colors.directionalInk(baseFill) : colors.text();
-    context.fillRounded(rect, radius, baseFill, 1f);
+    // 行情热力图采用交易所式直角色块，圆角只保留给普通卡片与控件。
+    context.fill(rect, baseFill, 1f);
     if (rect.width() >= 2f && rect.height() >= 2f) {
-      context.strokeRounded(
+      context.stroke(
           rect,
-          radius,
           emphasized ? colors.focus() : colors.border(),
           emphasized ? 2f : hovered ? 1.4f : 1f,
           emphasized ? 1f : 0.78f);
@@ -406,8 +419,7 @@ public final class SectorHeatmapV1 extends UiNode {
   /**
    * 在树图几何上按方向寻找最近的相邻 tile。
    *
-   * <p>树图不再有固定行列，不能再用 index ± columns 导航；得分同时惩罚沿轴距离与垂直偏离，
-   * 没有同方向候选时保持原焦点。
+   * <p>树图不再有固定行列，不能再用 index ± columns 导航；得分同时惩罚沿轴距离与垂直偏离， 没有同方向候选时保持原焦点。
    */
   private void moveFocus(int directionX, int directionY) {
     if (tiles.isEmpty()) {
@@ -596,6 +608,28 @@ public final class SectorHeatmapV1 extends UiNode {
       index += Character.charCount(codePoint);
     }
     return false;
+  }
+
+  private static List<MarketScreenerContentV1.HeatmapTileV1> copyTiles(
+      List<MarketScreenerContentV1.HeatmapTileV1> source) {
+    if (source == null) {
+      throw new IllegalArgumentException("heatmap tiles must not be null");
+    }
+    List<MarketScreenerContentV1.HeatmapTileV1> copied =
+        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(source.size());
+    for (MarketScreenerContentV1.HeatmapTileV1 tile : source) {
+      copied.add(Objects.requireNonNull(tile, "heatmap tile"));
+    }
+    return Collections.unmodifiableList(copied);
+  }
+
+  private static int initialFocusIndex(List<MarketScreenerContentV1.HeatmapTileV1> values) {
+    for (int index = 0; index < values.size(); index++) {
+      if (values.get(index).selected()) {
+        return index;
+      }
+    }
+    return values.isEmpty() ? -1 : 0;
   }
 
   private static void squarify(

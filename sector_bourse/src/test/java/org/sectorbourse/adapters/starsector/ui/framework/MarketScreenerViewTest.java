@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +98,168 @@ class MarketScreenerViewTest {
   }
 
   @Test
+  void sameStructureSnapshotUpdateReusesRetainedNodesAndRefreshesData() {
+    List<MarketScreenerContentV1.ColumnV1> columns =
+        Arrays.asList(
+            new MarketScreenerContentV1.ColumnV1("公司", 0.5f, 120, UiTextAlignment.LEFT),
+            new MarketScreenerContentV1.ColumnV1("周期涨跌", 0.5f, 90, UiTextAlignment.RIGHT));
+    List<MarketScreenerContentV1.ActionV1> firstToolbar =
+        Arrays.asList(
+            new MarketScreenerContentV1.ActionV1(
+                "sort-change",
+                "涨跌",
+                true,
+                true,
+                () -> {
+                  return;
+                }),
+            new MarketScreenerContentV1.ActionV1(
+                "sort-cap",
+                "市值",
+                true,
+                false,
+                () -> {
+                  return;
+                }));
+    List<MarketScreenerContentV1.ActionV1> nextToolbar =
+        Arrays.asList(
+            new MarketScreenerContentV1.ActionV1(
+                "sort-change",
+                "涨跌",
+                true,
+                false,
+                () -> {
+                  return;
+                }),
+            new MarketScreenerContentV1.ActionV1(
+                "sort-cap",
+                "市值",
+                true,
+                true,
+                () -> {
+                  return;
+                }));
+    MarketScreenerContentV1 initial =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(
+                MarketScreenerContentV1.ViewV1.HEATMAP,
+                index -> {
+                  return;
+                })
+            .toolbar(firstToolbar)
+            .summary("82 家上市公司", "旧摘要")
+            .list(
+                "公司排行",
+                columns,
+                Arrays.asList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Arrays.asList("旧公司", "+1.00%"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE),
+                    new MarketScreenerContentV1.RowV1(
+                        "row-b",
+                        Arrays.asList("旧公司二", "-1.00%"),
+                        MarketScreenerContentV1.ToneV1.NEGATIVE)),
+                "row-b",
+                (row, index) -> {
+                  return;
+                })
+            .heatmap(
+                "公司热力图",
+                Arrays.asList(
+                    weightedTile("company-a", "+1.00%", 2d),
+                    weightedTile("company-b", "-1.00%", 1d)),
+                sectorId -> {
+                  return;
+                })
+            .build();
+    MarketScreenerContentV1 updated =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(
+                MarketScreenerContentV1.ViewV1.HEATMAP,
+                index -> {
+                  return;
+                })
+            .toolbar(nextToolbar)
+            .summary("83 家上市公司", "新摘要")
+            .list(
+                "公司排行",
+                columns,
+                Arrays.asList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Arrays.asList("新公司", "+9.99%"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE),
+                    new MarketScreenerContentV1.RowV1(
+                        "row-c",
+                        Arrays.asList("新公司二", "-2.00%"),
+                        MarketScreenerContentV1.ToneV1.NEGATIVE)),
+                "row-c",
+                (row, index) -> {
+                  return;
+                })
+            .heatmap(
+                "公司热力图",
+                Arrays.asList(
+                    weightedTile("company-a", "+9.99%", 3d),
+                    weightedTile("company-b", "-2.00%", 1d)),
+                sectorId -> {
+                  return;
+                })
+            .build();
+
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 600, initial);
+    Table retainedTable = view.table();
+    SectorHeatmapV1 retainedHeatmap = view.heatmap();
+    ScrollView retainedScroll = view.scrollView();
+
+    assertTrue(view.updateContent(updated));
+    assertSame(retainedTable, view.table());
+    assertSame(retainedHeatmap, view.heatmap());
+    assertSame(retainedScroll, view.scrollView());
+    assertEquals("row-c", view.table().selectedRowId());
+    assertEquals("row-c", view.table().rows().get(1).rowId());
+    assertEquals("+9.99%", view.heatmap().tiles().get(0).returnText());
+    assertTrue(view.action("sort-cap").isSelected());
+
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 600f), context);
+    root.paint(context);
+    assertTrue(
+        context.texts().stream().anyMatch(text -> text.contains("新摘要")),
+        context.texts().toString());
+    assertTrue(
+        context.texts().stream().anyMatch(text -> text.contains("新公司")),
+        context.texts().toString());
+
+    MarketScreenerContentV1 structuralChange =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(
+                MarketScreenerContentV1.ViewV1.LIST,
+                index -> {
+                  return;
+                })
+            .toolbar(nextToolbar)
+            .summary("83 家上市公司", "新摘要")
+            .list(
+                "公司排行",
+                columns,
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Arrays.asList("新公司", "+9.99%"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE)),
+                "row-a",
+                (row, index) -> {
+                  return;
+                })
+            .build();
+    assertFalse(view.updateContent(structuralChange));
+  }
+
+  @Test
   void heatmapTilesDoNotOverlapAndRespondToPointerAndKeyboard() {
     List<String> selectedSectors = new ArrayList<String>();
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
@@ -181,8 +344,7 @@ class MarketScreenerViewTest {
             weightedTile("large", "+1.00%", 8d),
             weightedTile("medium", "+0.50%", 2d),
             weightedTile("small", "-0.20%", 1d));
-    SectorHeatmapV1 heatmap =
-        new SectorHeatmapV1(UiStyle.fixed(900, 360), tiles, ignored -> { });
+    SectorHeatmapV1 heatmap = new SectorHeatmapV1(UiStyle.fixed(900, 360), tiles, ignored -> {});
     UiRoot root = new UiRoot(heatmap);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -216,7 +378,7 @@ class MarketScreenerViewTest {
               weight));
     }
     SectorHeatmapV1 heatmap =
-        new SectorHeatmapV1(UiStyle.of().fillWidth(true), tiles, ignored -> { });
+        new SectorHeatmapV1(UiStyle.of().fillWidth(true), tiles, ignored -> {});
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     MeasureResult measured =
@@ -253,7 +415,7 @@ class MarketScreenerViewTest {
             4d);
     SectorHeatmapV1 heatmap =
         new SectorHeatmapV1(
-        UiStyle.fixed(150, 120), Collections.singletonList(tile), ignored -> { });
+            UiStyle.fixed(150, 120), Collections.singletonList(tile), ignored -> {});
     UiRoot root = new UiRoot(heatmap);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -269,10 +431,8 @@ class MarketScreenerViewTest {
     try {
       UiTheme.activateDirectionConvention(PriceDirectionColorConvention.CHINESE, "en-US");
       UiTheme.Colors chinese = UiTheme.defaults().colors();
-      int chineseUp =
-          chinese.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
-      int chineseDown =
-          chinese.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
+      int chineseUp = chinese.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
+      int chineseDown = chinese.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
       assertTrue(
           red(chineseUp) > green(chineseUp), "Chinese override must stay red-up even in en-US");
       assertTrue(
@@ -281,18 +441,15 @@ class MarketScreenerViewTest {
 
       UiTheme.activateDirectionConvention(PriceDirectionColorConvention.INTERNATIONAL, "zh-CN");
       UiTheme.Colors international = UiTheme.defaults().colors();
-      int internationalUp =
-          international.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
-      int internationalDown =
-          international.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
+      int internationalUp = international.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
+      int internationalDown = international.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
       assertTrue(
           green(internationalUp) > red(internationalUp),
           "International override must stay green-up");
       assertTrue(
           red(internationalDown) > green(internationalDown),
           "International override must stay red-down");
-      assertTrue(
-          contrast(internationalUp, international.directionalInk(internationalUp)) >= 4.5d);
+      assertTrue(contrast(internationalUp, international.directionalInk(internationalUp)) >= 4.5d);
       assertTrue(
           contrast(internationalDown, international.directionalInk(internationalDown)) >= 4.5d);
     } finally {
@@ -317,14 +474,11 @@ class MarketScreenerViewTest {
     root.requestFocus(heatmap);
     root.paint(context);
 
-    assertEquals(2, context.roundedStrokes().size());
-    assertTrue(context.strokes().isEmpty());
-    for (String stroke : context.roundedStrokes()) {
-      assertTrue(stroke.contains(":r=14.0:"));
-    }
-    // 中深色实块是热力编码本体，不再叠加第二条色杠或装饰填充。
-    assertEquals(2, context.roundedFills().size());
-    assertEquals(context.roundedFills().size(), context.fillBounds().size());
+    assertTrue(context.roundedStrokes().isEmpty());
+    assertEquals(2, context.strokes().size());
+    // 热力图采用直角色块；实心填充是唯一热力编码，不再叠加圆角或第二条色杠。
+    assertTrue(context.roundedFills().isEmpty());
+    assertEquals(2, context.fillBounds().size());
     for (UiRect fill : context.fillBounds()) {
       assertTrue(fill.equals(heatmap.tileBounds(0)) || fill.equals(heatmap.tileBounds(1)));
     }

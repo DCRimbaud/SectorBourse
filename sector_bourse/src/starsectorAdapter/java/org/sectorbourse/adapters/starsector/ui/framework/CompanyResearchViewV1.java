@@ -74,6 +74,8 @@ public final class CompanyResearchViewV1 extends UiContainer {
         body.addChild(
             new SignalBalanceViewV1(
                 ((CompanyResearchContentV1.SignalBalanceBlockV1) block).content()));
+      } else if (block instanceof CompanyResearchContentV1.NewsFeedBlockV1) {
+        addNewsFeedBlock(body, (CompanyResearchContentV1.NewsFeedBlockV1) block);
       } else {
         throw new IllegalArgumentException("unsupported company research block");
       }
@@ -190,7 +192,8 @@ public final class CompanyResearchViewV1 extends UiContainer {
   /** 与运行时和预览共用的资讯可见行预算。 */
   public static int newsPageCapacity(int viewportHeight) {
     int available = Math.max(0, viewportHeight - TAB_HEIGHT - PAGER_HEIGHT - 64);
-    return Math.max(2, Math.min(8, available / 24));
+    // 卡片正文完整换行后高度远高于旧表格行；按真实卡片高度预算，避免单页堆满后滚轮尺度失衡。
+    return Math.max(1, Math.min(3, available / 164));
   }
 
   @Override
@@ -298,6 +301,18 @@ public final class CompanyResearchViewV1 extends UiContainer {
             28,
             null);
     body.addChild(table);
+  }
+
+  /**
+   * 把新闻卡片组加入公司正文列。
+   *
+   * <p>每张卡片保持完整标题和正文；外层 ScrollView 负责纵向滚动，卡片不自行裁剪，也不把长文案 重新压缩成单行。卡片数量由调用方分页控制，因而不会在长期游玩后一次性构造无限节点。
+   */
+  private static void addNewsFeedBlock(
+      Column body, CompanyResearchContentV1.NewsFeedBlockV1 block) {
+    for (CompanyResearchContentV1.NewsCardV1 card : block.cards()) {
+      body.addChild(new CompanyNewsCardViewV1(card));
+    }
   }
 
   private static TextRole role(CompanyResearchContentV1.TextRoleV1 role) {

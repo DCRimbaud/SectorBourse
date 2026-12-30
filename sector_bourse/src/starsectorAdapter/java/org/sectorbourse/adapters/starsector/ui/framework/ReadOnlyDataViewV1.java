@@ -63,8 +63,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   /**
    * 创建只读页面视图，并允许内容模型显式声明数据链表面。
    *
-   * <p>大多数页面可从动作、页签和表格推断表面；只有指标卡等无动作页面必须由调用方明确传入
-   * {@code chainSurfaceHint}，避免把观景台错误归入诊断数据链。
+   * <p>大多数页面可从动作、页签和表格推断表面；只有指标卡等无动作页面必须由调用方明确传入 {@code chainSurfaceHint}，避免把观景台错误归入诊断数据链。
    */
   public ReadOnlyDataViewV1(
       int width,
@@ -541,8 +540,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   /**
    * 把只读指标块构造为共享指标条。
    *
-   * <p>指标卡只展示调用方已经格式化好的文字；布局宽度按当前只读面板宽度估算，行数由指标数量
-   * 自然增长，不设固定业务上限。
+   * <p>指标卡只展示调用方已经格式化好的文字；布局宽度按当前只读面板宽度估算，行数由指标数量 自然增长，不设固定业务上限。
    */
   private void addMetricsBlock(Column body, ReadOnlyDataContentV1.MetricsV1 block) {
     if (!block.title().isEmpty()) {
@@ -588,17 +586,18 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
           new Button(
               UiStyle.of().fillWidth(true).fillHeight(true).padding(4),
               day.label(),
-              UiTextStyle.singleLine("default", 13)
+              UiTextStyle.singleLine("default", 14)
                   .alignment(UiTextAlignment.CENTER)
                   .wrap(true, 2)
                   .ellipsize(false)
-                  .lineGap(0),
+                  .lineGap(2),
               day.tone().argb(),
               UiTheme.defaults().colors().focus(),
               ignored -> {
                 day.activation().run();
                 return true;
               });
+      button.setCalendarCell(true);
       button.setEnabled(day.enabled());
       button.setSelected(day.selected());
       // 月历日期是 retained 交互控件；绑定必须先于入树完成，漏登记由构造期门禁直接拒绝。

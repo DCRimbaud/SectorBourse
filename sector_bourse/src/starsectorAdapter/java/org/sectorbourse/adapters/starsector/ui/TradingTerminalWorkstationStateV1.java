@@ -349,6 +349,9 @@ abstract class TradingTerminalWorkstationStateV1
 
   float marketScreenerWidth;
 
+  // 与宽度一起冻结当前 retained 视图视口，供同结构快照刷新复用而不重新猜测布局尺寸。
+  float marketScreenerHeight;
+
   UiRoot priceChartUiRoot;
 
   PriceChartViewV1 priceChartView;

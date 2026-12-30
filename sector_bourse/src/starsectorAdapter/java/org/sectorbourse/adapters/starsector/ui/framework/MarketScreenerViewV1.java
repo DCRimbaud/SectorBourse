@@ -42,12 +42,14 @@ public final class MarketScreenerViewV1 extends UiContainer {
   private final Text summaryLead;
   private final Text summaryDetail;
   private final ScrollView scrollView;
-  private final Table table;
-  private final SectorHeatmapV1 heatmap;
+  private Table table;
+  private SectorHeatmapV1 heatmap;
   private final Button previousButton;
   private final Text pagerStatus;
   private final Button nextButton;
   private final MarketScreenerContentV1.PagerV1 pager;
+  // 保存最近一次已安装内容只用于判断原地更新是否保持同一树结构；业务真相仍来自 Presenter。
+  private MarketScreenerContentV1 content;
 
   /** 使用已格式化行情内容构建完整 retained 视图。 */
   public MarketScreenerViewV1(int width, int height, MarketScreenerContentV1 content) {
@@ -56,6 +58,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
       throw new IllegalArgumentException("market screener view requires positive size");
     }
     MarketScreenerContentV1 checked = Objects.requireNonNull(content, "content");
+    this.content = checked;
     this.width = width;
     this.height = height;
     this.pager = checked.pager();
@@ -199,6 +202,52 @@ public final class MarketScreenerViewV1 extends UiContainer {
       addChild(pagerStatus);
       addChild(nextButton);
     }
+  }
+
+  /**
+   * 在同一视图模式下原地更新行情数据、树图 tile、排行行与分页状态。
+   *
+   * <p>快照刷新不改变页签、工具栏动作身份、列定义、正文块结构或分页器有无时，复用现有 `Tabs`、`Button`、`Table`、`ScrollView` 与
+   * `SectorHeatmapV1` 实例，避免每个市场 tick 重建整棵 retained 树和重新挂接焦点/数据链观察器。结构变化返回 {@code false}，由宿主重建；
+   * 此方法在返回前完成候选行校验，不留下半更新节点。
+   */
+  public boolean updateContent(MarketScreenerContentV1 next) {
+    MarketScreenerContentV1 checked = Objects.requireNonNull(next, "next");
+    if (!sameStructure(content, checked)) {
+      return false;
+    }
+    // 行转换会校验单元格数量；先构造完整候选行，再替换到已有 Table，避免后续步骤失败时半更新。
+    List<Table.Row> replacementRows = tableRows(checked);
+    if (table != null) {
+      table.setRows(replacementRows);
+      if (!checked.selectedRowId().isEmpty()) {
+        table.selectRowId(checked.selectedRowId());
+      }
+    }
+    if (heatmap != null) {
+      heatmap.updateTiles(checked.heatTiles());
+    }
+    summaryLead.setText(checked.summaryLead());
+    summaryDetail.setText(checked.summaryDetail());
+    for (int index = 0; index < toolbarButtons.size(); index++) {
+      MarketScreenerContentV1.ActionV1 action = checked.toolbarActions().get(index);
+      Button button = toolbarButtons.get(index);
+      button.setLabel(action.label());
+      button.setEnabled(action.enabled());
+      button.setSelected(action.selected());
+    }
+    if (pager != null) {
+      MarketScreenerContentV1.PagerV1 nextPager = checked.pager();
+      previousButton.setLabel(nextPager.previousLabel());
+      previousButton.setEnabled(nextPager.previousEnabled());
+      pagerStatus.setText(nextPager.status());
+      nextButton.setLabel(nextPager.nextLabel());
+      nextButton.setEnabled(nextPager.nextEnabled());
+    }
+    tabs.selectSilently(checked.selectedView().ordinal());
+    content = checked;
+    invalidateLayout();
+    return true;
   }
 
   /** 列表页每页可完整显示的固定高度行数。 */
@@ -437,17 +486,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
           new Table.Column(
               column.header(), column.weight(), column.minimumWidth(), column.alignment()));
     }
-    List<Table.Row> rows = new ArrayList<Table.Row>(content.rows().size());
-    for (MarketScreenerContentV1.RowV1 row : content.rows()) {
-      rows.add(
-          new Table.Row(
-              row.rowId(),
-              row.cells(),
-              row.tone().argb(),
-              row.highlightColumnIndex(),
-              row.highlightText(),
-              row.highlightColorArgb()));
-    }
+    List<Table.Row> rows = tableRows(content);
     Table created =
         new Table(
             UiStyle.of().fillWidth(true),
@@ -468,6 +507,86 @@ public final class MarketScreenerViewV1 extends UiContainer {
       created.selectRowId(content.selectedRowId());
     }
     return created;
+  }
+
+  private static List<Table.Row> tableRows(MarketScreenerContentV1 content) {
+    List<Table.Row> rows = new ArrayList<Table.Row>(content.rows().size());
+    for (MarketScreenerContentV1.RowV1 row : content.rows()) {
+      rows.add(
+          new Table.Row(
+              row.rowId(),
+              row.cells(),
+              row.tone().argb(),
+              row.highlightColumnIndex(),
+              row.highlightText(),
+              row.highlightColorArgb()));
+    }
+    return rows;
+  }
+
+  /**
+   * 判断新旧内容能否复用同一 retained 节点树；仅允许快照数据、文本和数值变化。
+   *
+   * <p>页签文案/模式、工具栏动作序列、列定义、正文块有无以及分页器存在性任一变化都必须由宿主 重建，因为现有节点不提供替换回调或改变子节点结构的路径。
+   */
+  private static boolean sameStructure(
+      MarketScreenerContentV1 current, MarketScreenerContentV1 next) {
+    if (current.selectedView() != next.selectedView()
+        || !current.viewLabels().equals(next.viewLabels())
+        || !sameActions(current.toolbarActions(), next.toolbarActions())
+        || !sameColumns(current.columns(), next.columns())
+        || (current.pager() == null) != (next.pager() == null)
+        || !current.listTitle().equals(next.listTitle())
+        || !current.heatmapTitle().equals(next.heatmapTitle())
+        || !current.emptyMessage().equals(next.emptyMessage())
+        || !current.footnote().equals(next.footnote())) {
+      return false;
+    }
+    boolean currentSummaryVisible =
+        !current.summaryLead().isEmpty() || !current.summaryDetail().isEmpty();
+    boolean nextSummaryVisible = !next.summaryLead().isEmpty() || !next.summaryDetail().isEmpty();
+    boolean currentTableVisible = !current.columns().isEmpty() && !current.rows().isEmpty();
+    boolean nextTableVisible = !next.columns().isEmpty() && !next.rows().isEmpty();
+    boolean currentHeatmapVisible =
+        current.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
+            && !current.heatTiles().isEmpty();
+    boolean nextHeatmapVisible =
+        next.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
+            && !next.heatTiles().isEmpty();
+    return currentSummaryVisible == nextSummaryVisible
+        && currentTableVisible == nextTableVisible
+        && currentHeatmapVisible == nextHeatmapVisible;
+  }
+
+  private static boolean sameActions(
+      List<MarketScreenerContentV1.ActionV1> current, List<MarketScreenerContentV1.ActionV1> next) {
+    if (current.size() != next.size()) {
+      return false;
+    }
+    for (int index = 0; index < current.size(); index++) {
+      if (!current.get(index).id().equals(next.get(index).id())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean sameColumns(
+      List<MarketScreenerContentV1.ColumnV1> current, List<MarketScreenerContentV1.ColumnV1> next) {
+    if (current.size() != next.size()) {
+      return false;
+    }
+    for (int index = 0; index < current.size(); index++) {
+      MarketScreenerContentV1.ColumnV1 left = current.get(index);
+      MarketScreenerContentV1.ColumnV1 right = next.get(index);
+      if (!left.header().equals(right.header())
+          || Float.compare(left.weight(), right.weight()) != 0
+          || left.minimumWidth() != right.minimumWidth()
+          || left.alignment() != right.alignment()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static SectorHeatmapV1 createHeatmap(MarketScreenerContentV1 content) {

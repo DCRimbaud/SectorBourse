@@ -57,6 +57,18 @@ class TradingTerminalWorkstationLayoutV1Test {
     assertTrue(tone.contains("CompanyRailContentV1.ToneV1.MUTED"));
   }
 
+  @Test
+  void marketSnapshotRefreshUsesInPlaceScreenerUpdateBeforeFullRegionRebuild() throws Exception {
+    String input = readUi("TradingTerminalWorkstationInputV1.java");
+    String layout = readUi("TradingTerminalWorkstationLayoutV1.java");
+
+    // 市场 tick 只更新数据时必须先尝试原地刷新；只有结构/本地状态变化才允许重建 CHART。
+    assertTrue(input.contains("&& updateMarketScreenerView()"));
+    assertTrue(input.contains("if (!marketScreenerUpdatedInPlace)"));
+    assertTrue(layout.contains("boolean updateMarketScreenerView()"));
+    assertTrue(layout.contains("marketScreenerView.updateContent(next)"));
+  }
+
   private static String readUi(String fileName) throws Exception {
     return new String(
         Files.readAllBytes(

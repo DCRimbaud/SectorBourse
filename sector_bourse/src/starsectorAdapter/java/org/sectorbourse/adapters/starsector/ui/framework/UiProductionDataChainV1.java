@@ -41,6 +41,7 @@ public final class UiProductionDataChainV1 {
       immutableTypes(
           Button.class,
           CompanyFilterPopoverV1.class,
+          CompanyNewsCardViewV1.class,
           CompanyRailViewV1.class,
           ContextHeaderViewV1.class,
           GlyphButton.class,
@@ -108,8 +109,7 @@ public final class UiProductionDataChainV1 {
   /**
    * 把动态字段绑定到真实绘制节点并登记到当前清单收集器。
    *
-   * <p>生产清单收集作用域内字段契约必须存在，否则立即失败，禁止让无来源/无消费者的节点进入
-   * retained 树后才由运行时观察器发现。独立组件单测在作用域外仍可使用合成节点。
+   * <p>生产清单收集作用域内字段契约必须存在，否则立即失败，禁止让无来源/无消费者的节点进入 retained 树后才由运行时观察器发现。独立组件单测在作用域外仍可使用合成节点。
    */
   public static void bindField(UiNode node, String id) {
     FieldSpec spec = FIELDS.get(id);
@@ -173,8 +173,7 @@ public final class UiProductionDataChainV1 {
   /**
    * 判断真实动作路由是否由任一生产控件契约声明。
    *
-   * <p>运行时动作白名单只从本注册表派生，不再在诊断类里维护第二份 OPTION 常量列表；新增控件只要
-   * 绑定到本注册表就会自动获得合法路由，漏登记则在构造期和离线场景清单阶段失败。
+   * <p>运行时动作白名单只从本注册表派生，不再在诊断类里维护第二份 OPTION 常量列表；新增控件只要 绑定到本注册表就会自动获得合法路由，漏登记则在构造期和离线场景清单阶段失败。
    */
   public static boolean handlesAction(String actionId) {
     if (actionId == null || actionId.trim().isEmpty()) {

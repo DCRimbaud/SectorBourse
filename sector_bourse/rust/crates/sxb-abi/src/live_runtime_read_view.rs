@@ -12,7 +12,7 @@
 //! 已知风险：
 //!   当前订单仍是摘要而非完整 reservation/event 历史；不包含市场和公司读模型。
 //!
-//! 最近修改：2026-12-11
+//! 最近修改：2026-12-30
 //! SXB-RUST-FILE-HEADER:END
 #[cfg(test)]
 use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
@@ -374,6 +374,11 @@ pub(super) fn fills_view(
     observation: &Observation,
 ) -> Result<Vec<FillSummary>, LiveFailure> {
     let orders = runtime.orders().snapshot().orders();
+    // 账本 tick 从会话首个观察日开始累计，而不是直接等于绝对游戏日乘每日 tick；
+    // 闭市游标比 clock.day_id() 多推进了一个整日边界，因此基准日必须只计算一次并供全部成交复用。
+    let ledger_day_base = ledger_day_base(market, observation)?;
+    let current_ledger_tick = market.ledger_tick();
+    let ticks_per_day = market.ticks_per_day();
     let mut fills = Vec::new();
     for evidence in runtime.orders().snapshot().fills() {
         let command = evidence.command();
@@ -391,10 +396,10 @@ pub(super) fn fills_view(
         }
         let transaction_tick_global = command.transaction_tick();
         let game_day = event_game_day(
-            observation.day_id,
-            observation.ledger_tick,
+            ledger_day_base,
+            current_ledger_tick,
             transaction_tick_global,
-            market.ticks_per_day(),
+            ticks_per_day,
             observation,
         )?;
         let (fee_minor_units, realized_pnl_minor_units, position_effect) =
@@ -407,7 +412,7 @@ pub(super) fn fills_view(
             game_day: checked_long(game_day, "gameDay", observation)?,
             transaction_tick: checked_local_tick(
                 transaction_tick_global,
-                market.ticks_per_day(),
+                ticks_per_day,
                 "transactionTick",
                 observation,
             )?,
@@ -516,8 +521,59 @@ fn position_effect_from_postings(
     }
 }
 
-fn event_game_day(
+/// 计算账本 tick 零点对应的绝对游戏日。
+///
+/// <p>`market.ledger_tick()` 从会话开始日累计，因此开放状态下直接减去
+/// `ledger_tick / ticksPerDay` 即可得到会话基准日；闭市哨兵状态会把交易日时钟留在已结束日，
+/// 但账本 tick 已跨过下一日边界，必须额外减一，否则基准日会倒退一天并在首日下溢。
+fn ledger_day_base_from_parts(
     current_day_id: u64,
+    current_tick: u64,
+    current_clock_closed: bool,
+    ticks_per_day: u32,
+    observation: &Observation,
+) -> Result<u64, LiveFailure> {
+    let divisor = u64::from(ticks_per_day);
+    if divisor == 0 {
+        return Err(
+            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
+                .diagnostic_with("ticksPerDay is zero while deriving ledger day baseline"),
+        );
+    }
+    let mut current_day_offset = current_tick.checked_div(divisor).ok_or_else(|| {
+        LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
+            .diagnostic_with("current ledger day division failed")
+    })?;
+    if current_clock_closed {
+        current_day_offset = current_day_offset.checked_sub(1).ok_or_else(|| {
+            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
+                .diagnostic_with("closed ledger cursor has no completed day boundary")
+        })?;
+    }
+    current_day_id
+        .checked_sub(current_day_offset)
+        .ok_or_else(|| {
+            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
+                .diagnostic_with("ledger day baseline underflowed")
+        })
+}
+
+pub(super) fn ledger_day_base(
+    market: LiveMarketViewV1<'_>,
+    observation: &Observation,
+) -> Result<u64, LiveFailure> {
+    ledger_day_base_from_parts(
+        market.day_id(),
+        market.ledger_tick(),
+        market.clock().is_closed(),
+        market.ticks_per_day(),
+        observation,
+    )
+}
+
+/// 把会话相对账本 tick 映射为绝对游戏日；越界 tick 与算术溢出均失败关闭。
+pub(super) fn event_game_day(
+    ledger_day_base: u64,
     current_tick: u64,
     event_tick: u64,
     ticks_per_day: u32,
@@ -530,21 +586,11 @@ fn event_game_day(
                 .diagnostic_with("ledger tick cannot be mapped to a game day"),
         );
     }
-    let current_day_offset = current_tick.checked_div(divisor).ok_or_else(|| {
-        LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-            .diagnostic_with("current ledger day division failed")
-    })?;
     let event_day_offset = event_tick.checked_div(divisor).ok_or_else(|| {
         LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
             .diagnostic_with("event ledger day division failed")
     })?;
-    let base_day = current_day_id
-        .checked_sub(current_day_offset)
-        .ok_or_else(|| {
-            LiveFailure::with_observation("SXB-LIVE-INTERNAL", observation.clone())
-                .diagnostic_with("ledger day baseline underflowed")
-        })?;
-    base_day
+    ledger_day_base
         .checked_add(event_day_offset)
         .ok_or_else(|| LiveFailure::with_observation("SXB-LIVE-OVERFLOW", observation.clone()))
 }
@@ -572,10 +618,22 @@ fn read_failure(code: &'static str, observation: &Observation) -> LiveFailure {
 
 #[cfg(test)]
 mod tests {
-    use super::position_effect_from_postings;
+    use super::{event_game_day, ledger_day_base_from_parts, position_effect_from_postings};
+    use crate::live_runtime_handle::Observation;
     use sxb_ledger::{AccountCode, LedgerPosting};
     use sxb_orders::OrderSide;
     use sxb_types::Money;
+
+    fn observation() -> Observation {
+        Observation {
+            sequence: 1,
+            generation: "generation-test".to_owned(),
+            day_id: 11,
+            tick: 4,
+            ledger_tick: 8,
+            state_hash: "00".repeat(32),
+        }
+    }
 
     fn position_posting(account: AccountCode, debit: i64, credit: i64) -> LedgerPosting {
         LedgerPosting::new(
@@ -637,6 +695,38 @@ mod tests {
             ),
             "CLOSE_LONG"
         );
+    }
+
+    #[test]
+    fn closed_cursor_maps_ledger_ticks_without_rewinding_the_finished_day() {
+        let observation = observation();
+        // 会话从第 10 日开始、每日 4 tick；第 11 日闭市时账本 tick 已推进到 8，
+        // 但 clock.day_id() 仍为 11，基准日必须保持在 10。
+        let base = ledger_day_base_from_parts(11, 8, true, 4, &observation)
+            .unwrap_or_else(|_| panic!("closed cursor baseline"));
+        assert_eq!(base, 10);
+        assert_eq!(
+            event_game_day(base, 8, 3, 4, &observation)
+                .unwrap_or_else(|_| panic!("first day event")),
+            10
+        );
+        assert_eq!(
+            event_game_day(base, 8, 7, 4, &observation)
+                .unwrap_or_else(|_| panic!("second day event")),
+            11
+        );
+
+        // 首日闭市曾因 current_day_id(0) - offset(1) 下溢而失败；闭市修正后应稳定落在第 0 日。
+        let mut first_day = observation.clone();
+        first_day.day_id = 0;
+        first_day.tick = 2;
+        first_day.ledger_tick = 2;
+        assert_eq!(
+            ledger_day_base_from_parts(0, 2, true, 2, &first_day)
+                .unwrap_or_else(|_| panic!("first day baseline")),
+            0
+        );
+        assert!(ledger_day_base_from_parts(0, 0, true, 2, &first_day).is_err());
     }
 }
 

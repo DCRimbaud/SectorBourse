@@ -19,10 +19,10 @@ public final class TradingWorkstationPaletteV1 {
   public static final int MUTED_TEXT = 0xff415a70;
   public static final int ACCENT = 0xff125d86;
   public static final int INFO = 0xff0f617e;
-  // 方向色只用于文字、边线和短标记，不整块铺满卡片。文字要跨多种白色装甲面
-  // 保持 4.5:1 对比度，因此保留足够深的红绿，而不是靠大面积深色块强化方向。
-  public static final int POSITIVE = 0xff13695f;
-  public static final int NEGATIVE = 0xff9c3650;
+  // 方向文字色在白色装甲面上保持 4.5:1 对比度；热力图实块由 UiTheme 按同一语义 token
+  // 派生出更明亮的离散档位，既不复制语言规则，也不让深色文字色直接压暗大面积色块。
+  public static final int POSITIVE = 0xff146b46;
+  public static final int NEGATIVE = 0xffa63735;
   public static final int WARNING = 0xff7d4304;
   public static final int CHART_WARM = 0xffb45309;
   public static final int CHART_MA5 = 0xffb45309;
