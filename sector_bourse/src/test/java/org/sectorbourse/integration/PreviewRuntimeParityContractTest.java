@@ -140,7 +140,7 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "trading controls",
         controls,
-        "\"常用比例\"",
+        "\"快捷幅度\"",
         "\"100% / 100 股\"",
         "\"撤单前有效\"",
         "1367.70",
@@ -156,7 +156,12 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "market screener",
         screener,
-        "当前持仓 0   活动委托 0   市场状态 可交易",
+        "ReadOnlyDataContentV1.metrics(",
+        "PreviewCopyV1.t(\"行情快照\")",
+        "PreviewCopyV1.t(\"买卖报价\")",
+        "PreviewCopyV1.t(\"公司与持仓\")",
+        "preview-market-position",
+        "preview-market-status",
         "\"页 1/\" + pageCount",
         "\"周期涨跌\"",
         "晶格材料集团 - 采矿 - 有机物、矿石");
@@ -191,7 +196,7 @@ class PreviewRuntimeParityContractTest {
         "\"text\": \"保证金比例\"",
         "\"text\": \"撤单前有效\"",
         "\"text\": \"当日有效\"",
-        "\"text\": \"常用比例\"",
+        "\"text\": \"快捷幅度\"",
         "\"text\": \"输入整数信用点。\"",
         "\"text\": \"提交\"");
   }
@@ -333,7 +338,9 @@ class PreviewRuntimeParityContractTest {
         methodBody(dialog, "private TradingFormContentV1 positionCardContent("),
         "presenter.activeAutoBatchCount",
         "presenter.selectedPositionHasPosition",
-        "appendPositionExitPriceBlocks(blocks, presenter)",
+        "positionTableRow(",
+        "position-close-ratio-",
+        "appendPositionExitPriceBlocks(blocks, presenter, labelWidth)",
         "OPTION_POSITION_EXIT_PLAN",
         "OPTION_TICKET_CANCEL_AUTO_BATCH",
         "buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)");

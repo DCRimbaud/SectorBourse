@@ -40,6 +40,9 @@ public final class TradingWorkstationMetricsV1 {
   /** 钱包和退出计划较长标签列宽。 */
   public static final int FORM_LONG_LABEL_WIDTH = 72;
 
+  /** 模态面板中英文长标签列宽；容纳简明英文与完整中文标签而不换行。 */
+  public static final int FORM_WIDE_LABEL_WIDTH = 104;
+
   /** 数量加减步进按钮宽度。 */
   public static final int STEP_BUTTON_WIDTH = 28;
 

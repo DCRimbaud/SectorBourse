@@ -882,6 +882,9 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       case EXIT_PLAN_PERCENT:
         session().numericInputDraft = session().exitPlanPercentDraft;
         break;
+      case EXIT_PLAN_QUANTITY_PERCENT:
+        session().numericInputDraft = Integer.toString(session().exitPlanQuantityPercentage);
+        break;
       case CREDITS_DEPOSIT:
         session().numericInputDraft =
             Long.toString(session().tradingSettings.walletDepositCredits());

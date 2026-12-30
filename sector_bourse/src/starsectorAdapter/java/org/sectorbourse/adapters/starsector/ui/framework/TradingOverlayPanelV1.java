@@ -4,7 +4,7 @@
  * 不变量：面板尺寸与内部滚动区一致；背景先于子节点绘制；图标不依赖外部字体或纹理。
  * 边界：不选择绝对坐标、不打开层栈、不读取业务状态；宿主负责 Modal/Popover 放置和输入。
  * 失败语义：非正尺寸或重复 ID 由构造期和 TradingPanelViewV1 拒绝。
- * 最近修改：2026-12-17。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -34,7 +34,10 @@ public final class TradingOverlayPanelV1 extends UiContainer {
 
   /** 根据根视口计算退出计划面板宽度；运行时和预览共用。 */
   public static int exitPlanWidthFor(float rootWidth) {
-    return modalWidthFor(rootWidth);
+    return Math.round(
+        Math.max(
+            1f,
+            Math.min(Math.max(1f, rootWidth), Math.min(600f, Math.max(460f, rootWidth - 56f)))));
   }
 
   /** 根据根视口计算共享 Modal 面板宽度；运行时和预览共用。 */
@@ -47,7 +50,12 @@ public final class TradingOverlayPanelV1 extends UiContainer {
 
   /** 根据根视口计算退出计划面板高度；运行时和预览共用。 */
   public static int exitPlanHeightFor(float rootHeight) {
-    return modalHeightFor(rootHeight);
+    // 分组后的退出计划实际内容约 490 逻辑像素；固定到 620 会在按钮下方留下
+    // 大块空白。保留 496–520 的内容预算，极端小视口仍由面板内部 ScrollView 兜底。
+    return Math.round(
+        Math.max(
+            1f,
+            Math.min(Math.max(1f, rootHeight), Math.min(520f, Math.max(496f, rootHeight - 72f)))));
   }
 
   /** 根据根视口计算共享 Modal 面板高度；运行时和预览共用。 */

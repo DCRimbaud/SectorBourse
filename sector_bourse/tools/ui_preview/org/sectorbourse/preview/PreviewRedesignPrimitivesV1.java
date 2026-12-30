@@ -2,7 +2,7 @@
  * 职责：为“组件化重做”示意提供共享的 Java2D 面板、文字、标签、进度条和迷你图表绘制原语。
  * 输入/输出：逻辑坐标和固定示意数据输出 PNG 像素；只服务于预览，不读取业务状态。
  * 边界：不实现正式 UI，不替代 retained 组件和游戏内 GL/字体/输入验收。
- * 最近修改：2026-12-29。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.preview;
 
@@ -716,9 +716,14 @@ final class PreviewRedesignPrimitivesV1 {
         if (count <= 1 && metrics.stringWidth(remaining) > maxWidth) {
           count = Math.max(1, remaining.length());
         }
-        int breakAt = remaining.lastIndexOf(' ', count);
-        if (breakAt > Math.max(2, count / 2)) {
-          count = breakAt;
+        // 只有当本行因宽度不足尚未吃完整段时才需要回退到词边界。
+        // 整段可放入 maxWidth 时 count 已等于 remaining.length()，继续找最后一个空格
+        // 会把末尾单词误留到下一行，并在 maxLines=1 时错误报告为截断。
+        if (count < remaining.length()) {
+          int breakAt = remaining.lastIndexOf(' ', count);
+          if (breakAt > Math.max(2, count / 2)) {
+            count = breakAt;
+          }
         }
         String line = remaining.substring(0, count).trim();
         if (line.isEmpty()) {

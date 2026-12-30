@@ -2297,11 +2297,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(current);
     boolean hasDisplayedPosition = presenter.selectedPositionHasPosition;
     boolean compactHeight = height < 560f;
-    int positionCardHeight =
-        height < 560f
-            ? hasDisplayedPosition ? 204 : 138
-            : Math.round(
-                Math.min(236f, Math.max(hasDisplayedPosition ? 214f : 142f, height * 0.31f)));
+    // 仓位卡只按实际表格行数占用高度：五行主表、自动退出摘要、分隔线、比例与动作行
+    // 合计约 208px；存在智能委托时再增加一行。剩余高度直接留给票据滚动区和舷窗，
+    // 不再把卡片拉满到固定大高度后留下空白。
+    int desiredPositionCardHeight =
+        hasDisplayedPosition ? (presenter.activeAutoBatchCount > 0 ? 228 : 208) : 126;
+    int positionCardHeight = desiredPositionCardHeight;
     String instrumentId = market.snapshot().instrumentId();
     int activeBatchCount = presenter.activeAutoBatchCount;
     boolean insufficientCashForTicket = presenter.ticketCashReservationShortfallMinorUnits > 0L;

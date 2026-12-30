@@ -1338,7 +1338,7 @@ final class PreviewCompanyRedesignV1 {
         copy("科尔文材料集团2026年第一季度经营快报：盈利", "Corvin Materials Q1 2026 brief: Profitable"),
         copy(
             "覆盖 6 个市场，数据覆盖率 92.4%；经营收入与产能利用率同步改善。",
-            "Coverage reached 92.4% across six markets as income and utilization improved."),
+            "92.4% coverage across six markets; income and utilization rose."),
         copy("盈利", "Profitable"),
         copy("2026 年第一季度", "Q1 2026")
       },
@@ -1348,7 +1348,7 @@ final class PreviewCompanyRedesignV1 {
         copy("红条誓言者集结舰队，目标指向阿克斯尼亚", "Red Oath gathers fleet toward Acharnia"),
         copy(
             "远征进入准备阶段，目标市场及其产业链公司风险敞口上升。",
-            "The expedition is in preparation, raising risk exposure for the target market."),
+            "Expedition preparations raise risk for the target market."),
         copy("偏空 -0.0108%", "Bearish -0.0108%"),
         "阿克斯尼亚"
       },
@@ -1356,9 +1356,7 @@ final class PreviewCompanyRedesignV1 {
         "03-22",
         copy("公司行动", "Corporate"),
         copy("科尔文材料集团完成上市观察", "Corvin Materials completes listing review"),
-        copy(
-            "公司进入挂牌状态，后续交易与披露按上市规则执行。",
-            "The company is now listed and begins regular disclosures."),
+        copy("公司进入挂牌状态，后续交易与披露按上市规则执行。", "Now listed; regular disclosures begin."),
         copy("中性", "Neutral"),
         copy("公司", "Corporate")
       }
@@ -1417,7 +1415,9 @@ final class PreviewCompanyRedesignV1 {
         copy("科尔文材料集团2026年第一季度经营快报：盈利", "Corvin Materials Q1 2026 brief: Profitable"),
         copy(
             "公司目前覆盖 6 个市场，整体数据覆盖率 92.4%。经营收入保持增长，资产基础为 18.6B cr，总股本 10.00M 股；本报告为未审计的当前投影快照。",
-            "Corvin covers six markets with 92.4% data coverage. Operating income is rising, the asset base is 18.6B cr and shares outstanding total 10.00M; this is an unaudited snapshot of current projections."),
+            "Corvin covers six markets with 92.4% data coverage. Operating income is rising, the"
+                + " asset base is 18.6B cr and shares outstanding total 10.00M; this is an"
+                + " unaudited snapshot of current projections."),
         copy("盈利", "Profitable"),
         copy("2026 年第一季度", "Q1 2026")
       },
@@ -1427,7 +1427,9 @@ final class PreviewCompanyRedesignV1 {
         copy("红条誓言者集结舰队，目标指向阿克斯尼亚", "Red Oath gathers fleet toward Acharnia"),
         copy(
             "原版 Intel 显示一支远征舰队正在准备封锁并尝试占领目标星球，阿克斯尼亚及当地有产业的公司面临风险敞口。行动仍可能被防御力量或谈判中止。",
-            "Vanilla Intel shows an expedition preparing a blockade and potential takeover of the target planet, creating risk exposure for Acharnia and companies with local industry. Defenders or talks could still stop the operation."),
+            "Vanilla Intel shows an expedition preparing a blockade and potential takeover of the"
+                + " target planet, creating risk exposure for Acharnia and companies with local"
+                + " industry. Defenders or talks could still stop the operation."),
         copy("偏空 -0.0108%", "Bearish -0.0108%"),
         "阿克斯尼亚"
       },
@@ -1437,7 +1439,9 @@ final class PreviewCompanyRedesignV1 {
         copy("科尔文材料集团完成第二轮上市观察", "Corvin Materials clears second listing review"),
         copy(
             "公司完成两轮完整观察并进入挂牌交易状态。上市状态变化会先反映到公司新闻与覆盖权重，实际经营影响仍需后续营收、产能和现金流数据确认。",
-            "The company completed two full reviews and entered listed trading. The status change reaches company news and coverage weights first; operating effects still need confirmation from revenue, capacity and cash flow data."),
+            "The company completed two full reviews and entered listed trading. The status change"
+                + " reaches company news and coverage weights first; operating effects still need"
+                + " confirmation from revenue, capacity and cash flow data."),
         copy("中性", "Neutral"),
         copy("公司", "Corporate")
       },
@@ -1447,7 +1451,9 @@ final class PreviewCompanyRedesignV1 {
         copy("阿克斯尼亚重型机械产线完成升级", "Heavy machinery line upgraded in Acharnia"),
         copy(
             "产线升级提高了单位产出效率，市场将关注后续产能利用率与订单兑现。对相关材料公司而言，设备投资能否转化为持续现金流比单日涨幅更重要。",
-            "The upgrade raises output efficiency and investors will watch utilization and order delivery. For materials companies, whether capex turns into recurring cash flow matters more than the one-day move."),
+            "The upgrade raises output efficiency and investors will watch utilization and order"
+                + " delivery. For materials companies, whether capex turns into recurring cash flow"
+                + " matters more than the one-day move."),
         copy("偏多 +0.0160%", "Bullish +0.0160%"),
         "阿克斯尼亚"
       },
@@ -1457,7 +1463,9 @@ final class PreviewCompanyRedesignV1 {
         copy("风蚀中枢护航费率上升，物流成本承压", "Escort rates rise and freight costs weigh on Wind-Eroded Hub"),
         copy(
             "区域冲突提高了运输与保险成本，相关商品交付周期可能拉长。价格和成交会先于财报反映压力，后续仍需核对库存、航线与公司披露。",
-            "Regional conflict is lifting transport and insurance costs and may stretch delivery times. Prices and trading activity will react before statements do; inventories, routes and company notices still need checking."),
+            "Regional conflict is lifting transport and insurance costs and may stretch delivery"
+                + " times. Prices and trading activity will react before statements do;"
+                + " inventories, routes and company notices still need checking."),
         copy("偏空 -0.0252%", "Bearish -0.0252%"),
         "风蚀中枢"
       },
@@ -1467,7 +1475,9 @@ final class PreviewCompanyRedesignV1 {
         copy("深锚站至阿克斯尼亚航线恢复", "Deep Anchor–Acharnia route resumes"),
         copy(
             "航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。市场将观察实际成交能否维持，以及库存回补是否转化为持续订单。",
-            "The reopened route shortens delivery times and supports restocking, improving supply expectations along the corridor. The market will watch whether trading holds and restocking becomes sustained orders."),
+            "The reopened route shortens delivery times and supports restocking, improving supply"
+                + " expectations along the corridor. The market will watch whether trading holds"
+                + " and restocking becomes sustained orders."),
         copy("偏多 +0.0122%", "Bullish +0.0122%"),
         "深锚站"
       },
@@ -1477,7 +1487,9 @@ final class PreviewCompanyRedesignV1 {
         copy("科尔文材料集团确定本期股权登记日", "Corvin Materials sets record date"),
         copy(
             "本期股息登记日已经确定，持有 120 股的投资者预计对应 184.00 信用点。登记与派息安排会进入公司行动档案，实际金额以结算记录为准。",
-            "The record date is set, with 120 shares corresponding to an estimated 184.00 credits in dividends. The event enters the corporate-action archive and final amounts follow settlement records."),
+            "The record date is set, with 120 shares corresponding to an estimated 184.00 credits"
+                + " in dividends. The event enters the corporate-action archive and final amounts"
+                + " follow settlement records."),
         copy("中性", "Neutral"),
         copy("公司", "Corporate")
       },
@@ -1487,7 +1499,9 @@ final class PreviewCompanyRedesignV1 {
         copy("主力精炼设施维护成本上升", "Main refinery maintenance costs climb"),
         copy(
             "阿克斯尼亚精炼设施维护支出增加，市场下调了季度利润率预期。后续需要关注停工时长、替代供给和公司是否调整产量或售价。",
-            "Maintenance spending at the Acharnia refinery has increased and quarterly margin expectations were cut. Watch downtime, substitute supply and whether the company adjusts output or prices."),
+            "Maintenance spending at the Acharnia refinery has increased and quarterly margin"
+                + " expectations were cut. Watch downtime, substitute supply and whether the"
+                + " company adjusts output or prices."),
         copy("偏空 -0.0084%", "Bearish -0.0084%"),
         "阿克斯尼亚"
       }

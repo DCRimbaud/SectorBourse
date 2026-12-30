@@ -1,7 +1,7 @@
 {
   "schema": "sector_bourse.i18n.v1",
   "locale": "zh-Hans",
-  "sourceRevision": "content:company-news-0.10.0",
+  "sourceRevision": "content:localized-news-0.10.0",
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.ui.readonly.banner": {
@@ -741,7 +741,7 @@
       "maxLength": 16
     },
     "sxb.ui.position.exit_plan": {
-      "text": "止盈/止损",
+      "text": "自动退出",
       "maxLength": 16
     },
     "sxb.ui.position.cancel_auto_batch": {
@@ -749,39 +749,79 @@
       "maxLength": 20
     },
     "sxb.ui.position.exit_prices_empty": {
-      "text": "止盈 -- / 止损 --",
+      "text": "自动退出：未设置",
       "maxLength": 32
     },
+    "sxb.ui.position.exit_plans_none": {
+      "text": "未设置",
+      "maxLength": 16
+    },
+    "sxb.ui.position.exit_plans_more": {
+      "text": "另有 %d 项",
+      "maxLength": 24
+    },
+    "sxb.ui.position.exit_plans_prefix": {
+      "text": "自动退出",
+      "maxLength": 16
+    },
+    "sxb.ui.position.exit_tag.take_profit": {
+      "text": "止盈",
+      "maxLength": 8
+    },
+    "sxb.ui.position.exit_tag.stop_loss": {
+      "text": "止损",
+      "maxLength": 8
+    },
+    "sxb.ui.position.exit_tag.trailing": {
+      "text": "追踪",
+      "maxLength": 12
+    },
     "sxb.ui.exit_plan.title": {
-      "text": "仓位止盈 / 止损计划",
+      "text": "仓位退出计划",
       "maxLength": 40
     },
     "sxb.ui.exit_plan.subtitle": {
-      "text": "计划只在触发条件成立后提交退出订单，不会提前卖出持仓。",
+      "text": "仅在触发后提交退出订单。",
       "maxLength": 96
+    },
+    "sxb.ui.exit_plan.section.mode": {
+      "text": "计划类型",
+      "maxLength": 24
+    },
+    "sxb.ui.exit_plan.section.trigger": {
+      "text": "触发条件",
+      "maxLength": 24
+    },
+    "sxb.ui.exit_plan.section.execution": {
+      "text": "执行设置",
+      "maxLength": 24
     },
     "sxb.ui.exit_plan.trigger": {
       "text": "触发价",
       "maxLength": 16
     },
+    "sxb.ui.exit_plan.activation_price": {
+      "text": "激活价",
+      "maxLength": 20
+    },
     "sxb.ui.exit_plan.trigger_basis": {
-      "text": "触发方式",
+      "text": "触发依据",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.basis.percent": {
-      "text": "保证金收益",
+      "text": "收益 %",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.basis.price": {
-      "text": "绝对价格",
+      "text": "指定价格",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.return_percent": {
-      "text": "保证金收益率",
+      "text": "目标幅度 (%)",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.presets": {
-      "text": "常用比例",
+      "text": "快捷幅度",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.percent_prompt": {
@@ -797,12 +837,28 @@
       "maxLength": 144
     },
     "sxb.ui.exit_plan.distance": {
-      "text": "距现价",
+      "text": "回撤幅度",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.quantity": {
       "text": "退出比例",
       "maxLength": 16
+    },
+    "sxb.ui.exit_plan.quantity_all": {
+      "text": "全部",
+      "maxLength": 8
+    },
+    "sxb.ui.exit_plan.quantity_custom": {
+      "text": "自定义",
+      "maxLength": 12
+    },
+    "sxb.ui.exit_plan.quantity_prompt": {
+      "text": "输入 1 到 100 的退出比例。",
+      "maxLength": 64
+    },
+    "sxb.ui.exit_plan.quantity_title": {
+      "text": "退出比例 (%)",
+      "maxLength": 24
     },
     "sxb.ui.exit_plan.mode.take_profit": {
       "text": "固定止盈",
@@ -817,15 +873,15 @@
       "maxLength": 20
     },
     "sxb.ui.exit_plan.take_profit_help": {
-      "text": "标记价达到触发价后，按所选比例提交受保护卖出。",
+      "text": "标记价达到目标价后，按所选比例提交保护性卖单。",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.stop_loss_help": {
-      "text": "标记价跌到触发价后，按所选比例提交受保护卖出。",
+      "text": "标记价跌到止损价后，按所选比例提交保护性卖单。",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.trailing_help": {
-      "text": "达到激活价后跟踪有利价格；回撤 %s%% 触发卖出。",
+      "text": "激活价 %s；达到后跟踪有利价格，回撤 %s%% 触发卖出。",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.oco_unavailable": {
@@ -869,8 +925,16 @@
       "maxLength": 112
     },
     "sxb.ui.position.close": {
+      "text": "填入平仓单",
+      "maxLength": 20
+    },
+    "sxb.ui.position.close_ratio_short": {
       "text": "平仓",
-      "maxLength": 16
+      "maxLength": 12
+    },
+    "sxb.ui.position.close_all_short": {
+      "text": "全部",
+      "maxLength": 12
     },
     "sxb.ui.position.close_submit": {
       "text": "平仓",
@@ -1059,6 +1123,26 @@
     "sxb.ui.market.inspector.title": {
       "text": "市场信息",
       "maxLength": 24
+    },
+    "sxb.ui.market.inspector.snapshot": {
+      "text": "行情快照",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.quote_book": {
+      "text": "买卖报价",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.profile": {
+      "text": "公司与持仓",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.metric": {
+      "text": "项目",
+      "maxLength": 16
+    },
+    "sxb.ui.market.inspector.value": {
+      "text": "数据",
+      "maxLength": 16
     },
     "sxb.ui.market.today_change": {
       "text": "今日",
@@ -2785,7 +2869,7 @@
       "maxLength": 16
     },
     "sxb.ui.account.calendar.no_activity": {
-      "text": "当日无已提交账户变动",
+      "text": "当日无账户变动记录",
       "maxLength": 96
     },
     "sxb.ui.account.activity.page": {
@@ -3740,6 +3824,14 @@
       "text": "公司更新",
       "maxLength": 32
     },
+    "sxb.ui.company.news_corporate_filings": {
+      "text": "公司公告",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_pressure_na": {
+      "text": "不适用",
+      "maxLength": 16
+    },
     "sxb.ui.company.news_category.operations": {
       "text": "经营",
       "maxLength": 16
@@ -3821,140 +3913,200 @@
       "maxLength": 16
     },
     "sxb.ui.company.report.operations": {
-      "text": "当前经营投影",
+      "text": "当前经营",
       "maxLength": 24
     },
     "sxb.ui.company.report.market_unit": {
-      "text": "个市场",
-      "maxLength": 16
+      "text": "覆盖市场",
+      "maxLength": 24
     },
     "sxb.ui.company.report.missing_market_unit": {
-      "text": "个市场缺失",
-      "maxLength": 16
+      "text": "缺失市场",
+      "maxLength": 24
     },
     "sxb.ui.company.report.note": {
-      "text": "数据截至 %s；本报告为未审计的当前投影快照。",
+      "text": "截至 %s；未经审计的快照。",
       "maxLength": 96
     },
     "sxb.ui.company.news_template.headline.0": {
-      "text": "{company}最新公告：{event}影响{market}业务",
+      "text": "{company}动态：{event}影响{market}预期",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.1": {
-      "text": "{market}快讯：{event}牵动{company}经营预期",
+      "text": "{company}受关注：{event}在{market}出现新进展",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.2": {
-      "text": "{company}盘中消息：{event}成为{market}关注焦点",
+      "text": "{market}观察：{event}对{company}意味着什么",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.3": {
-      "text": "{event}现身{market}，{company}业务受关注",
+      "text": "{company}进入观察名单：{event}波及{market}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.4": {
-      "text": "{company}业务跟踪：{event}改变{market}预期",
+      "text": "新动向：{market}出现{event}，{company}业务受关注",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.5": {
-      "text": "{market}新动态：{event}进入{company}观察范围",
+      "text": "{event}令{company}再度受到关注，{market}同步观察",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.6": {
-      "text": "{company}公告速递：{event}已记录在{market}",
+      "text": "{event}在{market}展开，{company}前景成为焦点",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.7": {
-      "text": "{event}牵动{company}，{market}市场重新评估预期",
+      "text": "{market}消息：{event}与{company}需要关注什么",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.8": {
+      "text": "{event}在{market}发酵，{company}受到重点关注",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.9": {
+      "text": "{company}跟踪{event}，{market}环境出现变化",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.10": {
+      "text": "观察名单：{company}、{event}与{market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.headline.11": {
+      "text": "{company}、{event}与{market}：当前值得关注的变化",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.body.0": {
-      "text": "{company}在{market}的最新公开记录中出现{event}。按来源权重折算，该事件当前为{bias}信号，有效压力为{pressure}；市场将结合后续成交、价格和经营数据判断影响是否持续。",
+      "text": "据{market}公开消息，{event}已成为影响{company}经营预期的一项新变化。当前方向读数显示为{bias}，模型压力读数为{pressure}。多位市场观察人士指出，消息公布后的第一轮价格反应更多体现情绪与仓位调整，尚不足以判断事件能否进入公司的订单、成本或现金流。接下来需要对照后续公告、实际成交与经营披露；若证据沿着同一方向累积，市场可能上调该事件在估值中的权重，若数据很快回落，则更可能被视为短期扰动。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.1": {
-      "text": "{market}公开信息显示，{event}已成为{company}近期业务跟踪事项。当前方向为{bias}，有效压力为{pressure}；在更多证据出现前，投资者主要关注事件持续时间及其对供需和成本的影响。",
+      "text": "来自{market}的最新信息表明，围绕{event}的讨论正在影响{company}的业务预期。目前市场给出的方向判断为{bias}，压力读数为{pressure}。交易员关注的焦点已经从事项本身转向可验证的经营影响：订单是否增加、供应是否收紧、成本是否抬升，以及管理层是否调整安排。公告后的短线波动只能说明资金如何理解消息，真正的趋势仍要等待后续披露与成交数据确认；在此之前，市场对任何新增信息都可能快速修正。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.2": {
-      "text": "围绕{company}的{event}消息已进入{market}观察名单。现有公开数据给出{bias}、压力{pressure}的读数；公司后续的产能安排、库存变化和经营披露将影响市场判断。",
+      "text": "{market}披露的新线索把{event}与{company}重新放到同一张观察表上。现阶段方向读数为{bias}，模型压力为{pressure}。市场参与者正在拆分该事件的短期影响与中期影响：前者通常先反映在报价和成交活跃度上，后者则取决于产能利用率、库存周转、交付节奏和利润空间。若接下来几轮公开数据保持一致，相关预期可能逐步上移或下移；若证据彼此矛盾，资金更可能选择暂时观望。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.3": {
-      "text": "{event}正在影响{market}的市场预期，并与{company}的相关业务形成关联。当前信号为{bias}，有效压力为{pressure}；交易员同时关注价格反应、成交活跃度及公司基本面能否跟上。",
+      "text": "围绕{event}的关注正在{market}扩散，{company}相关业务因此进入投资者视野。当前公开信号为{bias}，压力读数为{pressure}。分析人士提醒，消息面对估值的作用往往取决于能否落实到经营数字。市场会继续比对供需变化、合同执行、成本结构和现金流表现；如果影响仅停留在情绪层面，预期可能很快恢复，如果持续体现在订单和利润中，该事项才可能被纳入更长期的价格判断。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.4": {
-      "text": "公开档案记录了{market}发生的{event}，相关变化涉及{company}的业务敞口。系统折算方向为{bias}，有效压力为{pressure}；该事件是否延续，仍要看后续公告和实际经营数据。",
+      "text": "{market}的公开记录显示，{event}正在成为影响{company}前景的新变量。现阶段方向为{bias}，压力读数为{pressure}。机构与个人投资者都在等待更多细节，以确认这一变化是局部扰动还是足以改变盈利路径的事件。观察重点包括后续公告是否给出明确数量、相关成本是否可控、成交是否配合，以及同业公司是否出现类似变化。只有多项证据形成闭环，市场才会明显调整对公司的估值假设。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.5": {
-      "text": "{company}所覆盖的{market}出现{event}。从目前公开信息看，事件方向为{bias}，有效压力为{pressure}；市场对潜在收益与风险的评价，将取决于供给、成本和需求端的变化。",
+      "text": "{company}因{event}在{market}出现新进展而再次受到关注。当前方向读数显示为{bias}，压力读数为{pressure}。从盘面看，首轮反应主要由预期变化和仓位调整推动，尚不能代表基本面已经完成重估。投资者接下来会关注订单流向、库存水平、运输与采购安排，以及下一份经营更新能否给出量化说明。若后续证据支持当前方向，波动可能延续；若信息不足，价格也可能迅速回到原有区间。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.6": {
-      "text": "{event}已被写入{company}的公开资讯流，关联市场为{market}。当前读数显示{bias}、有效压力{pressure}；接下来可关注的线索包括价格走势、成交情况、产能状态和公司披露。",
+      "text": "{market}的最新通报使{event}成为{company}经营评估中的一项重要议题。市场目前将其解读为{bias}，压力指标为{pressure}。与单纯的消息交易不同，机构更关心该事项能否改变收入节奏、成本曲线或资本开支计划。未来几个交易日，成交结构、价格强弱与公司披露将共同决定预期方向；在硬数据出现之前，任何单一指标都只能提供有限参考，市场仍会保留重新定价的空间。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.7": {
-      "text": "据公开市场记录，{market}出现{event}，{company}因此受到关注。现阶段信号方向为{bias}，有效压力为{pressure}；该消息对经营和估值的影响仍待更多数据验证。",
+      "text": "{event}经{market}进入市场视野后，{company}的相关风险与机会成为讨论重点。当前模型方向为{bias}，压力读数为{pressure}。部分资金已经围绕消息调整仓位，但更广泛的投资者仍在等待确认，包括事件涉及的范围、持续时间以及公司能否通过经营安排消化影响。若后续数据证明冲击可控，市场可能降低风险溢价；若影响扩散到供应链或交付端，估值和短期波动都可能继续调整。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1400
+    },
+    "sxb.ui.company.news_template.body.8": {
+      "text": "市场参与者正在评估{event}对{market}及{company}的连锁影响。现阶段公开读数为{bias}，压力读数为{pressure}。初步反应通常集中在报价、成交和情绪指标上，而经营层面的变化会稍晚显现。投资者将重点核对库存、运输、采购成本、产能安排与现金回笼速度，并与历史情况作比较。若多项指标同步偏离原有水平，说明事件具备持续性；若只是局部波动，市场可能在确认后迅速收敛。",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1400
+    },
+    "sxb.ui.company.news_template.body.9": {
+      "text": "{market}的新条目让{event}进入{company}的跟踪清单。当前方向判断为{bias}，压力读数为{pressure}。市场人士指出，现在更需要区分已知事实、管理层的可能应对与投资者的主观推演。后续公告若提供明确时间表或量化影响，预期会更快形成一致；若信息仍停留在原则性表述，交易端可能继续以短线思路处理，并等待经营数据验证这一事项究竟属于一次性扰动还是中长期变化。",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1400
+    },
+    "sxb.ui.company.news_template.body.10": {
+      "text": "{market}传来的新消息使{event}成为{company}当前需要解释的一项变化。即时方向为{bias}，压力读数为{pressure}。市场正在同时观察价格强弱、成交活跃度和产业链反馈，希望确认各条线索是否指向同一结论。若公司后续披露能够印证订单、成本或产能方面的变化，事件在估值中的权重可能提高；若公告内容与盘面表现出现分歧，投资者可能先降低仓位，再等待更清晰的数据。",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1400
+    },
+    "sxb.ui.company.news_template.body.11": {
+      "text": "一条来自{market}的新信息正在把{event}带入{company}的核心讨论范围。目前方向为{bias}，压力读数为{pressure}。市场尚未就影响幅度形成一致判断，因此更关注可以量化的证据，例如供给是否受限、订单是否转移、成本是否上升，以及公司是否调整经营计划。后续披露越具体，资金对事件的定价就越稳定；若缺少进一步确认，消息带来的变化更可能停留在短期预期层面。",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1400
     },
     "sxb.ui.company.news_template.context.0": {
-      "text": "多位市场人士表示，{event}的影响将主要取决于持续时间与后续执行。若供应或运营受到实质扰动，{market}的价格、库存与运输安排可能先出现变化，相关影响也可能进一步传导至{company}的经营预期。",
+      "text": "接下来首先要看影响能否延续。若价格、成交和{company}的经营数据继续指向同一方向，{event}对{market}的影响可能扩散；若证据很快减弱，预期也会迅速调整。市场通常不会只凭一条消息完成重估，而是等待连续确认。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.1": {
-      "text": "从公司层面看，{event}最终会反映在产能利用率、采购成本和现金流上。{company}在{market}的业务敞口越大，市场对其后续财报与经营披露的关注通常越高；不过具体幅度仍要看实际成交和成本变化。",
+      "text": "投资者正在把围绕{event}的初步消息与可核实数据区分开来。对{company}而言，{market}后续披露尤其重要，尤其是供给、成本和产能安排。短期扰动与持续变化对应的估值含义不同，因此公司指引、实际成交和现场经营数据仍是下一阶段最关键的观察对象。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.2": {
-      "text": "目前公开信息仍处于跟踪阶段，投资者关注{event}能否持续，以及{company}是否会调整生产、库存或销售安排。后续需要留意的证据包括{market}的价格走势、成交活跃度、产能状态和公司公告。",
+      "text": "市场不会只看{market}的第一反应。对{company}来说，真正重要的是{event}是否改变订单、库存或生产计划，而不只是带来一两天情绪波动。价格与成交可以快速变化，但经营数据才会决定影响能否持久，并最终反映到盈利预期和估值区间。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.3": {
-      "text": "分析人士指出，这类事件往往先影响市场预期，再逐步进入企业财务数据。对{company}而言，{market}的供需变化、同业反应和自身经营韧性将决定{event}是短期扰动还是更长期的影响。",
+      "text": "分析人士会把{event}的新信息与后续更新、{market}数据逐项对照。若影响短暂，{company}的中期预期大体不变；若持续存在，才会逐步反映到盈利模型、现金流假设和估值中。这个过程通常需要多份公告和连续交易数据相互印证。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.4": {
-      "text": "{event}也让{market}的供应链受到关注。若库存、运输或交付周期出现变化，价格与订单可能先于财报作出反应；{company}的采购与销售安排将是判断影响范围的重要线索。",
+      "text": "关注点会沿着{event}的传导链条展开。{market}的价格往往先于财报反应，因此运输、库存和采购数据可以作为{company}的早期观察指标。这些指标变化越明确，市场对初步信号的评估就越接近可落地的经营影响。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.5": {
-      "text": "市场关注{event}会否改变{market}的供需平衡。对{company}来说，收入、维护支出与资本安排的变化需要结合后续公告观察，单条消息尚不足以完整反映公司的长期盈利能力。",
+      "text": "即时反应只是{event}影响的一部分。对{company}而言，关键检验在于管理层是否维持原计划，还是会根据{market}变化调整产能、成本和资本开支。下一份更新将帮助投资者判断公司是在主动应对，还是被动承受外部扰动。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.6": {
-      "text": "同业公司也可能受到{event}影响，进而改变{market}的竞争格局。投资者将比较{company}与同行的产能、库存和风险控制表现，判断这次变化是否带来相对优势。",
+      "text": "同行和供应商也可能受到{event}波及。它们的应对会改变{market}的竞争格局，并帮助判断{company}获得的是相对优势，还是只是暂时吸收一次扰动。比较各家的产能、库存和风险控制，有助于区分个体问题与行业共同压力。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.7": {
-      "text": "接下来，市场将等待{company}的进一步披露，以及{market}更完整的价格与成交数据。若后续信息支持{event}当前方向，事件影响可能继续扩散；反之则可能被重新评估。",
+      "text": "下一批证据预计来自与{event}相关的价格、成交和公司公告。{company}的方向预期可能先于{market}基本面变化，因此确认非常重要。若后续信息支持当前判断，主题可能保持关注；若证据不足，市场通常会快速降低其定价权重。",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 384
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.context.8": {
+      "text": "市场正在观察{event}是否具有持续性。若后续报告支持{company}当前读数，这一主题在{market}可能继续受到关注；若证据不足，资金也会转向其他线索。后续披露的时间、频率和量化程度，将决定预期修正的速度。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.context.9": {
+      "text": "真正需要回答的是，{event}的影响能否从最初披露传导到{company}的经营和现金流。在{market}数据给出确认前，消息面的权重仍高于基本面。若收入、成本或库存出现明确联系，信号才更可能从短线题材转为中期变量。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.context.10": {
+      "text": "短线交易者与长期持有者关注{event}的时间维度不同。{market}的资金流向可能最先反应，而{company}的持久影响仍取决于需求、供给和执行情况。市场会同时观察盘面反馈与下一份经营更新，以判断两者是否相互印证。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.context.11": {
+      "text": "目前关于{event}的信息仍在逐步展开。{market}后续的公告和经营数据，将说明它对{company}只是单次事项，还是会成为投资逻辑的一部分。在这些证据出现前，当前信号应按待验证处理，并保留随新信息调整判断的余地。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.report.headline.0": {
       "text": "{company}{period}经营报告：{status}",
@@ -3962,79 +4114,179 @@
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.1": {
-      "text": "{company}发布{period}经营摘要，状态{status}",
+      "text": "{company}发布{period}经营摘要：{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.2": {
-      "text": "{period}观察：{company}经营表现{status}",
+      "text": "{period}回顾：{company}当前为{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.3": {
-      "text": "{company}披露{period}经营与规模数据：{status}",
+      "text": "{company}提交{period}经营更新：{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.4": {
-      "text": "{company}{period}业绩快照出炉：{status}",
+      "text": "{company}{period}经营快照：{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.5": {
-      "text": "{company}更新{period}财务与市场覆盖情况：{status}",
+      "text": "{company}更新{period}财务与市场覆盖：{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.6": {
-      "text": "{period}跟踪：{company}当前状态为{status}",
+      "text": "{period}观察：{company}状态为{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.7": {
-      "text": "{company}发布{period}经营与规模概览：{status}",
+      "text": "{company}发布{period}经营回顾：{status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.8": {
+      "text": "{company}{period}报告要点：{status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.9": {
+      "text": "{period}经营简报：{company} · {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.10": {
+      "text": "{company}披露{period}经营与规模：{status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 192
+    },
+    "sxb.ui.company.news_template.report.headline.11": {
+      "text": "{company}发布{period}业务更新：{status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.body.0": {
-      "text": "{company}公布{period}经营快照：当前覆盖 {markets}，整体数据覆盖率 {coverage}。{operations}；{scale}。摘要状态为{status}。{note}",
+      "text": "{company}发布{period}经营更新。{operations}。规模方面，{scale}。{markets}；整体数据覆盖率为 {coverage}。报告状态为{status}。{note} 本快照汇总截至当前已提交的最新数据，便于投资者从经营基础、资产规模和市场覆盖三个角度观察公司的当前形态。报告所列为时点估计，并非完整审计报表；后续披露若带来新数据，经营表现和估值判断仍需相应调整，市场也会结合成交与价格表现重新确认这些信息的权重。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.1": {
-      "text": "在{period}报告中，{company}披露的经营情况为：{operations}。公司规模方面，{scale}；市场覆盖为 {markets}，数据覆盖率 {coverage}。当前标记为{status}。{note}",
+      "text": "在{period}报告中，{company}披露当前经营情况：{operations}。规模数据：{scale}。{markets}；整体数据覆盖率为 {coverage}。报告状态为{status}。{note} 本次更新把经营基础、市场覆盖与资产规模放在同一视图中，并将未经审计的当前估计与已归档历史区分开来。投资者可据此比较收入、维护支出和资产基础之间的关系，同时留意市场覆盖变化是否与业务扩张节奏一致；若后续公告修正关键数据，本报告中的判断也应随之更新。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.2": {
-      "text": "{period}跟踪数据显示，{company}业务覆盖 {markets}，覆盖率 {coverage}。经营侧，{operations}；规模侧，{scale}。报告状态为{status}。{note}",
+      "text": "{company}的最新{period}报告聚焦经营情况：{operations}。规模概况为{scale}。{markets}，整体数据覆盖率为 {coverage}。状态：{status}。{note} 报告用于观察当前经营布局、市场覆盖和资产负债表规模之间的对应关系。对投资者而言，这份快照既提供了判断业务体量的基础，也提示哪些市场仍需补充数据；在缺少完整审计和更长历史序列的情况下，应把它作为当前经营状态的参考而不是最终结论。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.3": {
-      "text": "{company}的{period}经营摘要显示，公司状态为{status}。市场覆盖 {markets}（{coverage}）；{operations}；{scale}。{note}",
+      "text": "{company}的{period}回顾列出以下经营概况：{operations}。规模方面，{scale}。{markets}；数据覆盖率为 {coverage}。报告归类为{status}。{note} 投资者可将经营数据与市场覆盖、资产规模进行对照，并把未经审计的快照视为当前估计，而不是最终财报。后续若出现新的经营披露，收入和维护支出的结构变化将比单一时点数字更能说明公司是否正在扩张或收缩。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.4": {
-      "text": "{company}更新了{period}财务与经营概况：{operations}。同期，{scale}。公司目前覆盖 {markets}，整体数据覆盖率 {coverage}，摘要状态为{status}。{note}",
+      "text": "{company}最新{period}经营简报显示：{operations}。规模：{scale}。{markets}；整体覆盖率为 {coverage}。当前状态为{status}。{note} 本摘要将经营收入、维护支出、资产规模和市场覆盖汇总在一起，便于比较业务布局的变化。若公司正在扩大覆盖范围或调整资产配置，后续报告中的收入增速和维护成本将帮助判断扩张是否形成有效产出，而不仅停留在规模数字上。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.5": {
-      "text": "围绕{company}的{period}报告显示，经营结果为{status}，{operations}。公司规模数据为：{scale}。业务覆盖 {markets}，数据覆盖率 {coverage}。{note}",
+      "text": "{company}更新了{period}业务概况。经营：{operations}。规模：{scale}。{markets}，数据覆盖率为 {coverage}。当前状态：{status}。{note} 报告重点呈现经营基础、资产负债表规模与服务市场之间的关系，并未将其作为经审计财务报表列示。市场可将这份报告与后续公告和成交表现交叉核验，重点观察经营结果能否持续覆盖维护支出并支持资产扩张。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.6": {
-      "text": "{period}概览显示，{company}在 {markets} 的覆盖率为 {coverage}。{operations}；{scale}。基于当前已提交数据，报告标记为{status}。{note}",
+      "text": "{period}期间，{company}报告的经营概览如下：{operations}。规模概况为{scale}。{markets}，整体数据覆盖率为 {coverage}。状态为{status}。{note} 本次更新以结构化方式展示当前经营与市场布局，后续披露仍可能对相关数据作出修正。投资者在解读时应同时关注覆盖市场数量与数据完整度：即使规模保持稳定，若观察范围缩小或缺失市场增加，对经营趋势的信心也可能下降。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
     },
     "sxb.ui.company.news_template.report.body.7": {
-      "text": "{company}发布{period}经营与规模报告：{scale}；{operations}。市场覆盖 {markets}，覆盖率 {coverage}，当前状态{status}。{note}",
+      "text": "{company}的{period}报告清晰列出了当前经营情况：{operations}。规模方面，{scale}。{markets}；数据覆盖率为 {coverage}。报告标记为{status}。{note} 本快照适合跨期比较，重点放在经营结果、资产规模和市场覆盖，而不是短期价格波动。随着后续周期数据积累，投资者可以观察收入与维护支出的相对变化，判断公司经营质量是否改善，以及市场覆盖扩张是否转化为更稳定的现金流。",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.report.body.8": {
+      "text": "{company}{period}经营摘要显示：{operations}。规模：{scale}。{markets}。数据覆盖率为 {coverage}；报告状态为{status}。{note} 本摘要基于当前预测，帮助投资者跟踪经营基础规模、资产布局和业务覆盖范围。它更适合与相邻周期对照阅读，而非单独作为交易依据；当收入、维护成本和覆盖市场出现同向变化时，报告对判断公司扩张质量更有参考价值。",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.report.body.9": {
+      "text": "{company}汇总的{period}经营数据如下：{operations}。规模情况：{scale}。{markets}；整体覆盖率为 {coverage}。当前状态：{status}。{note} 本报告是时点快照，应结合后续公司披露和市场数据一起阅读。投资者可以重点比较三个维度：经营结果是否为正、资产基础是否足以支撑当前规模，以及市场覆盖是否与收入来源匹配；这些关系比单项指标更能揭示公司的实际经营状况。",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.report.body.10": {
+      "text": "{company}在最新{period}报告中说明了当前经营情况：{operations}，并列出{scale}。{markets}，整体数据覆盖率为 {coverage}。报告状态为{status}。{note} 本次更新将经营基础与公司规模、市场覆盖联系起来，便于快速识别业务布局变化。后续若公司继续扩大或收缩覆盖范围，投资者应结合新增市场的经营贡献和维护成本，判断扩张是否带来净收益，而非只关注资产规模增量。",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.report.body.11": {
+      "text": "{company}的{period}更新提供以下经营摘要：{operations}。公司规模：{scale}。{markets}；数据覆盖率为 {coverage}。状态：{status}。{note} 本快照用于快速了解当前业务形态，并将经营表现、资产规模和市场覆盖放在同一视图中。由于未经审计且数据覆盖仍可能变化，报告更适合作为跟踪起点：后续公告若能验证当前趋势，市场才会逐步提高对经营前景的确定性判断。",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.report.context.0": {
+      "text": "对{company}而言，{period}快照的意义不只在于{status}这一结论，而在于后续能否持续验证经营结果、资产规模与市场覆盖之间的关系。投资者最好把本期数据与相邻周期并列比较，观察收入、维护负担和覆盖范围是否同向变化，再决定是否调整估值权重；单期数据只能提供起点，连续披露才更有说服力。",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.1": {
+      "text": "这份报告也为观察{company}的扩张节奏提供了线索。新增市场能否贡献收入、资产基础是否带来更高维护压力、现金回收能否跟上，是下一阶段需要核对的重点。若{coverage}的数据覆盖继续改善且经营表现稳定，市场可能提高对增长的认可度；反之，扩展过快也可能增加执行风险。",
+      "params": {"company": "string", "coverage": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.2": {
+      "text": "市场接下来会重点比较{company}的{operations}与{scale}，判断收入增长是否建立在稳固的资产基础之上。若维护支出保持可控、覆盖市场继续带来有效需求，当前状态更容易获得估值支持；若规模扩大但经营改善有限，投资者通常会更谨慎地看待后续扩张计划。",
+      "params": {"company": "string", "operations": "string", "scale": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.3": {
+      "text": "从估值角度看，{period}报告提供了可继续追踪的基准。{markets}显示业务触达范围，但市场更关心这些区域能否转化为稳定订单和利润。后续公告若继续改善经营结果、降低维护压力并填补缺失数据，报告中的{status}判断才可能获得更多资金认同；否则，短线交易仍会占据主导。",
+      "params": {"period": "string", "markets": "string", "status": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.4": {
+      "text": "投资者还应注意报告口径的边界：它反映的是未经审计的当前状态，而不是完整会计周期。{company}后续若补充更细的产能、成本或现金流数据，市场会据此重新校准对{period}的判断。数据覆盖率维持在较高水平时，跨期比较更可靠；若覆盖范围缩小，则应降低单次结论的权重。",
+      "params": {"company": "string", "period": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.5": {
+      "text": "对短线交易者来说，报告首先提供的是预期锚点；对长期持有者而言，更重要的是{company}能否把当前资产基础转化为持续现金流。接下来可把{coverage}的数据完整度与{markets}的变化放在一起看：覆盖扩张若伴随经营改善，趋势可信度更高；若只有规模上升而回报停滞，则需留意扩张质量。",
+      "params": {"company": "string", "coverage": "string", "markets": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.6": {
+      "text": "报告中的{status}只是时点判断，后续仍要接受经营数据检验。市场会观察{company}下一期是否继续扩大或收缩业务布局，以及{operations}能否覆盖维护开支。若相邻周期保持同向变化，投资者对公司的预测会更稳定；若数字反复，则说明经营环境或数据口径仍存在较大不确定性。",
+      "params": {"status": "string", "company": "string", "operations": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.7": {
+      "text": "对{company}来说，这份{period}报告适合与成交表现和后续公告一起阅读。价格往往先反映预期变化，经营数据则决定预期能否落地。若{markets}对应的需求真实增强、{scale}没有被过高的维护成本侵蚀，市场才更可能把本轮改善视为中期趋势，而非短期数据波动。",
+      "params": {"company": "string", "period": "string", "markets": "string", "scale": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.8": {
+      "text": "接下来需要关注的是{company}能否维持{status}状态，并把现有资产转化为更稳定的经营表现。{coverage}的数据覆盖率越高，跨期比较越可信；投资者也应留意外部市场变化是否改变需求。若后续报告确认收入与覆盖范围同步改善，公司估值基础可能更扎实；反之则需重新评估扩张节奏。",
+      "params": {"company": "string", "status": "string", "coverage": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.9": {
+      "text": "这份{period}快照最适合作为跟踪起点，而不是一次性结论。{company}未来的公告若给出更明确的产销、成本或资本安排，市场会据此修正对规模和盈利的判断。投资者可把本期{operations}当作基准，观察下一期是否继续改善，同时留意{markets}的变化是否与收入增长相匹配。",
+      "params": {"period": "string", "company": "string", "operations": "string", "markets": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.10": {
+      "text": "从风险角度看，{company}的扩张既可能带来新增收入，也可能抬高维护和资金占用。{scale}反映当前体量，后续应观察经营现金流能否匹配资产增长。如果{period}之后的披露继续支持{status}判断，并且缺失市场逐步补齐，投资者对经营前景的信心才可能进一步增强；否则波动仍会延续。",
+      "params": {"company": "string", "scale": "string", "period": "string", "status": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.report.context.11": {
+      "text": "最终，市场会把这份报告与{company}的实际订单、成本和现金流逐项核对。报告提供了{period}的基准，但只有后续几个周期保持相似趋势，增长才更可能被确认。投资者同时应关注数据缺口：若覆盖范围下降，即便规模指标暂时亮眼，也不宜过早提高对长期盈利的预期。",
+      "params": {"company": "string", "period": "string"},
+      "maxLength": 1000
     },
     "sxb.ui.company.session_change": {
       "text": "当日",

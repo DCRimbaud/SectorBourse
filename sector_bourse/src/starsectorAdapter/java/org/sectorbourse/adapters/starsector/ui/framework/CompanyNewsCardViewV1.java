@@ -7,6 +7,8 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /** 公司新闻流中的单张只读信息卡片。 */
@@ -27,6 +29,9 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     super(UiStyle.of().fillWidth(true));
     this.card = Objects.requireNonNull(card, "card");
     UiTheme.Colors colors = UiTheme.defaults().colors();
+    // 高亮只保存“精确子串 → 颜色”映射，不拆分或改写原文本；绘制层在每行内命中，
+    // 因此换行、复制和语言切换后的正文内容保持不变，未命中的关键词也不会报错。
+    List<UiTextHighlightV1> highlights = resolveHighlights(card.bodyHighlights(), colors);
     Text meta =
         new Text(
             UiStyle.of().fillWidth(true),
@@ -40,7 +45,8 @@ final class CompanyNewsCardViewV1 extends UiContainer {
             card.title(),
             UiTextStyle.singleLine("insignia15LTaa", 18).wrap(true, 4).ellipsize(false).lineGap(1),
             colors.text(),
-            1f);
+            1f,
+            highlights);
     Text body =
         new Text(
             UiStyle.of().fillWidth(true),
@@ -50,7 +56,8 @@ final class CompanyNewsCardViewV1 extends UiContainer {
                 .ellipsize(false)
                 .lineGap(2),
             colors.mutedText(),
-            1f);
+            1f,
+            highlights);
     Text footer =
         new Text(
             UiStyle.of().fillWidth(true),
@@ -61,6 +68,28 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     content =
         new Column(UiStyle.of().fillWidth(true).padding(14).gap(7), meta, title, body, footer);
     addChild(content);
+  }
+
+  /** 将语义/显式高亮转换为绘制层色值；重复子串只保留先登记的语义，避免整段重复查找。 */
+  private static List<UiTextHighlightV1> resolveHighlights(
+      List<CompanyResearchContentV1.NewsHighlightV1> source, UiTheme.Colors colors) {
+    List<UiTextHighlightV1> resolved = new ArrayList<UiTextHighlightV1>();
+    for (CompanyResearchContentV1.NewsHighlightV1 highlight : source) {
+      int color =
+          highlight.colorArgb() != 0 ? highlight.colorArgb() : highlight.tone().argb(colors);
+      UiTextHighlightV1 candidate = new UiTextHighlightV1(highlight.text(), color);
+      boolean duplicate = false;
+      for (UiTextHighlightV1 existing : resolved) {
+        if (existing.text().equals(candidate.text())) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (!duplicate) {
+        resolved.add(candidate);
+      }
+    }
+    return resolved;
   }
 
   @Override

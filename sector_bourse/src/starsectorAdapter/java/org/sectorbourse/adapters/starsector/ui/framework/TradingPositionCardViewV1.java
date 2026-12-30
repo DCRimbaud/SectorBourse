@@ -1,10 +1,10 @@
 /*
- * 职责：为票据底部仓位卡提供统一背景、文字、平仓滑杆和动作按钮的 retained 容器。
+ * 职责：为票据底部仓位卡提供统一背景、结构化指标行、平仓比例按钮和动作按钮的 retained 容器。
  * 输入/输出：固定宽高与交易表单内容输出可聚焦卡片；不读取或计算仓位。
- * 不变量：卡片背景先于内容绘制；子节点全部限制在卡片 bounds 内；动作/滑杆身份由表单锁定。
+ * 不变量：卡片背景先于内容绘制；子节点全部限制在卡片 bounds 内；全部控件身份由表单锁定。
  * 边界：不滚动、不执行平仓、不构造订单；调用方负责按 committed 快照生成内容。
  * 失败语义：非正尺寸在构造期拒绝；空内容由 TradingFormViewV1 拒绝。
- * 最近修改：2026-12-17。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -26,7 +26,8 @@ public final class TradingPositionCardViewV1 extends UiContainer {
     }
     this.width = width;
     this.height = height;
-    form = new TradingFormViewV1(Objects.requireNonNull(content, "content"), 8, 3);
+    // 仓位卡空间有限，采用更紧凑但可扫描的内边距；内容超出高度时仍由父级票据约束，不创建第二个 ScrollView。
+    form = new TradingFormViewV1(Objects.requireNonNull(content, "content"), 6, 2);
     addChild(form);
   }
 

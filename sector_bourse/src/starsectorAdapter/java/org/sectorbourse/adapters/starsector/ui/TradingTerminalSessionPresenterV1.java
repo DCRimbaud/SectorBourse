@@ -167,9 +167,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     String action = (String) optionData;
     return action.startsWith(OPTION_EXIT_PLAN_MODE_PREFIX)
         || action.startsWith(OPTION_EXIT_PLAN_BASIS_PREFIX)
+        || action.startsWith(OPTION_EXIT_PLAN_PERCENT_PRESET_PREFIX)
+        || action.startsWith(OPTION_EXIT_PLAN_RATIO_PREFIX)
         || action.startsWith(OPTION_EXIT_PLAN_DISTANCE_PREFIX)
         || OPTION_EXIT_PLAN_PRICE_EDIT.equals(action)
         || OPTION_EXIT_PLAN_PERCENT_EDIT.equals(action)
+        || OPTION_EXIT_PLAN_QUANTITY_EDIT.equals(action)
         || OPTION_EXIT_PLAN_TIF_DAY.equals(action)
         || OPTION_EXIT_PLAN_TIF_GTC.equals(action)
         || OPTION_EXIT_PLAN_APPLY.equals(action)
@@ -549,6 +552,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   SessionMarketProjectionV1 sessionMarketProjection(CommittedSnapshotV1 snapshot) {
     TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
+    if (sessionMarketProjectionRuntime != runtime) {
+      // 运行时切换可能来自读档或新战役；即使两个存档恰好处于同一游戏月，也不能沿用上一会话的树图面积。
+      marketHeatmapWeightProfile.clear();
+    }
     String key = sessionMarketProjectionKey(snapshot);
     if (sessionMarketProjection != null
         && sessionMarketProjectionSnapshot == snapshot
@@ -1300,6 +1307,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       return Collections.emptyMap();
     }
     SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
+    marketHeatmapWeightProfile.enterGameDay(snapshot.observation().dayId());
     Map<String, Double> weights = new LinkedHashMap<String, Double>();
     for (String instrumentId : ids) {
       TradingRuntimeSessionV1.ScreenerRowV1 projected =
@@ -1310,6 +1318,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                   && projected.marketCapMinorUnits > 0L
               ? (double) projected.marketCapMinorUnits
               : 1d;
+      // 行业面积只汇总各公司当月冻结权重；区间收益、涨跌色和领涨公司仍来自当前快照。
+      weight = marketHeatmapWeightProfile.companyWeight(instrumentId, weight);
       String sectorId = instrumentSectorKey(instrumentId);
       weights.put(sectorId, weights.getOrDefault(sectorId, 0d) + weight);
     }
@@ -1349,6 +1359,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       return Collections.emptyList();
     }
     SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
+    marketHeatmapWeightProfile.enterGameDay(snapshot.observation().dayId());
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(ids.size());
     for (String instrumentId : ids) {
@@ -1378,6 +1389,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                 ? (double) projected.marketCapMinorUnits
                 : 1d;
       }
+      // 面积权重按月冻结；同月后续快照仍刷新名称、涨跌幅、强度和选中态，但不会重复重排面积。
+      weight = marketHeatmapWeightProfile.companyWeight(instrumentId, weight);
       tiles.add(
           new MarketScreenerContentV1.HeatmapTileV1(
               instrumentId,

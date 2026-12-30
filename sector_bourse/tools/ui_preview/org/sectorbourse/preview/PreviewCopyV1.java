@@ -87,7 +87,11 @@ final class PreviewCopyV1 {
     }
     matcher = Pattern.compile("^上涨 (\\d+)   下跌 (\\d+)   平盘 (\\d+)$").matcher(text);
     if (matcher.matches()) {
-      return "Up " + matcher.group(1) + " · Down " + matcher.group(2) + " · Flat "
+      return "Up "
+          + matcher.group(1)
+          + " · Down "
+          + matcher.group(2)
+          + " · Flat "
           + matcher.group(3);
     }
     matcher = Pattern.compile("^领涨 (.+) ([+-]?[0-9.]+%)$").matcher(text);
@@ -191,39 +195,53 @@ final class PreviewCopyV1 {
     put(map, "霸主前沿产业集团", "Hegemony Frontier Industries");
     put(map, "公司研究 · 科尔文材料集团", "Company Research · Corvin Materials");
     put(map, "最新 1367.70", "Last 1367.70");
-    put(map, "所属势力 霸主   行业 采矿   上市状态 正常   统计周期 12   覆盖市场 6",
+    put(
+        map,
+        "所属势力 霸主   行业 采矿   上市状态 正常   统计周期 12   覆盖市场 6",
         "Faction Hegemony   Industry Mining   Status Listed   Periods 12   Covered Markets 6");
-    put(map, "所属势力 霸主   行业 边疆   目录状态 候选 / 产业未覆盖",
+    put(
+        map,
+        "所属势力 霸主   行业 边疆   目录状态 候选 / 产业未覆盖",
         "Faction Hegemony   Industry Frontier   Catalog Candidate / Uncovered");
     put(map, "当前存档暂无上市标的", "No listed instrument in this save");
     put(map, "数据覆盖率 92.4%", "Data Coverage 92.4%");
     put(map, "科尔文材料集团 - 采矿 - 有机物、矿石", "Corvin Materials - Mining - Organics, Ore");
-    put(map, "买入 1367.10   卖出 1368.30   价差 1.20   现金余额 824.20K cr",
+    put(
+        map,
+        "买入 1367.10   卖出 1368.30   价差 1.20   现金余额 824.20K cr",
         "Bid 1367.10   Ask 1368.30   Spread 1.20   Cash 824.20K cr");
-    put(map, "持仓 100   持仓均价 1326.00   风险 健康   保证金比例 184.2%",
+    put(
+        map,
+        "持仓 100   持仓均价 1326.00   风险 健康   保证金比例 184.2%",
         "Position 100   Avg Cost 1326.00   Risk Healthy   Margin 184.2%");
     put(map, "移除自选", "Remove Watchlist");
     put(map, "行情概览", "Market Overview");
     put(map, "82 家上市公司", "82 listed companies");
-    put(map, "51 上涨 / 27 下跌 / 4 平盘   待历史 0",
-        "51 Up / 27 Down / 4 Flat · Pending 0");
-    put(map, "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%",
+    put(map, "51 上涨 / 27 下跌 / 4 平盘   待历史 0", "51 Up / 27 Down / 4 Flat · Pending 0");
+    put(
+        map,
+        "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%",
         "Period 1W · Sectors: Consumer -2.10% · Defense +1.40%");
-    put(map, "领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%",
+    put(
+        map,
+        "领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%",
         "Leader Lattice Materials +4.80% · Laggard Tiangong Group -2.10%");
     put(map, "订单管理", "Order Management");
     put(map, "126 笔订单历史", "126 order history");
     put(map, "已完成 4 / 已撤销 2 / 已过期 1", "Filled 4 / Cancelled 2 / Expired 1");
-    put(map, "历史订单只读 · 按创建顺序稳定显示",
-        "Historical orders are read-only and creation-ordered");
+    put(map, "历史订单只读 · 按创建顺序稳定显示", "Historical orders are read-only and creation-ordered");
     put(map, "风险 健康", "Risk Healthy");
     put(map, "7 笔活动委托", "7 active orders");
-    put(map, "买入 4   卖出 3   订单预占 12.45K cr   现金余额 824.20K cr",
+    put(
+        map,
+        "买入 4   卖出 3   订单预占 12.45K cr   现金余额 824.20K cr",
         "Buy 4 / Sell 3 · Reserved 12.45K cr · Cash 824.20K cr");
     put(map, "账户与风险", "Account & Risk");
     put(map, "净资产 1.24M cr", "Net Assets 1.24M cr");
     put(map, "可提取 612.40K cr", "Withdrawable 612.40K cr");
-    put(map, "现金余额 824.20K cr   订单预占 12.45K cr   持仓价值 415.80K cr",
+    put(
+        map,
+        "现金余额 824.20K cr   订单预占 12.45K cr   持仓价值 415.80K cr",
         "Cash 824.20K cr · Reserved 12.45K cr · Position Value 415.80K cr");
     put(map, "风险 健康   保证金比例 184.2%", "Risk Healthy · Margin Ratio 184.2%");
 
@@ -365,7 +383,7 @@ final class PreviewCopyV1 {
     put(map, "持仓价值", "Position Value");
     put(map, "持仓", "Book");
     put(map, "风险状态", "Risk Status");
-    put(map, "保证金率", "Margin Ratio");
+    put(map, "保证金率", "Margin ratio");
     put(map, "风险刻度", "Risk Scale");
     put(map, "强平缓冲", "Liq. Buffer");
     put(map, "最大可买", "Max Buy");
@@ -513,16 +531,41 @@ final class PreviewCopyV1 {
     put(map, "奥斯蒂亚港", "Ostia Port");
     put(map, "风蚀中枢", "Wind-Eroded Hub");
     put(map, "深锚站新增产线，季度供给能力上调", "Deep Anchor adds a line; quarterly supply raised");
-    put(map, "深锚站新增产线，季度供给能力上调，模型把年度经营贡献上调 4.8%。", "Deep Anchor adds capacity; model raises annual operating contribution by 4.8%.");
+    put(
+        map,
+        "深锚站新增产线，季度供给能力上调，模型把年度经营贡献上调 4.8%。",
+        "Deep Anchor adds capacity; model raises annual operating contribution by 4.8%.");
     put(map, "奥斯蒂亚港设备维护延期 6 日", "Ostia Port maintenance delayed 6 days");
-    put(map, "奥斯蒂亚港设备维护延期 6 日，相关商品供给缺口扩大，恢复窗口推后。", "Ostia Port maintenance delayed 6 days; supply gap widens and recovery is pushed back.");
-    put(map, "科尔文材料集团完成第二轮完整观察，正式进入挂牌交易状态。", "Corvin Materials completes its second full review and lists for trading.");
+    put(
+        map,
+        "奥斯蒂亚港设备维护延期 6 日，相关商品供给缺口扩大，恢复窗口推后。",
+        "Ostia Port maintenance delayed 6 days; supply gap widens and recovery is pushed back.");
+    put(
+        map,
+        "科尔文材料集团完成第二轮完整观察，正式进入挂牌交易状态。",
+        "Corvin Materials completes its second full review and lists for trading.");
     put(map, "完成两轮完整观察，进入挂牌状态", "Second full review complete; now listed");
-    put(map, "重型机械产线完成升级，单位产出效率提升，下一交易日进入价格锚。", "Heavy machinery line upgraded; output efficiency rises and enters the price anchor next session.");
-    put(map, "区域护航费率上升，物流成本抬升，市场风险偏好回落。", "Regional escort rates rise, lifting logistics costs and weighing on risk appetite.");
-    put(map, "深锚站至阿克斯尼亚航线恢复，运输周期缩短并带动补库。", "Deep Anchor–Acharnia route reopens; shorter cycles support restocking.");
-    put(map, "本期股息登记日确定，持有 120 股预计对应 184.00 信用点。", "Record date set; 120 sh corresponds to an estimated 184.00 credits.");
-    put(map, "主力精炼设施维护成本增加，季度利润率预测下调 0.7%。", "Main refinery maintenance costs rise; quarterly margin forecast cut 0.7%.");
+    put(
+        map,
+        "重型机械产线完成升级，单位产出效率提升，下一交易日进入价格锚。",
+        "Heavy machinery line upgraded; output efficiency rises and enters the price anchor next"
+            + " session.");
+    put(
+        map,
+        "区域护航费率上升，物流成本抬升，市场风险偏好回落。",
+        "Regional escort rates rise, lifting logistics costs and weighing on risk appetite.");
+    put(
+        map,
+        "深锚站至阿克斯尼亚航线恢复，运输周期缩短并带动补库。",
+        "Deep Anchor–Acharnia route reopens; shorter cycles support restocking.");
+    put(
+        map,
+        "本期股息登记日确定，持有 120 股预计对应 184.00 信用点。",
+        "Record date set; 120 sh corresponds to an estimated 184.00 credits.");
+    put(
+        map,
+        "主力精炼设施维护成本增加，季度利润率预测下调 0.7%。",
+        "Main refinery maintenance costs rise; quarterly margin forecast cut 0.7%.");
     put(map, "远洋系统集团接近预警线", "Oceanic Systems nears warning line");
 
     put(map, "↑ 0.09% 当日", "↑ 0.09% today");
@@ -682,8 +725,10 @@ final class PreviewCopyV1 {
         "82 listed · Up 51 · Down 27 · Flat 4 · Pending 0");
     put(
         map,
-        "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%   采矿 +0.70%   商业服务 -0.70%   能源加工 -0.60%   重工业 -0.59%",
-        "1W · Consumer -2.10% · Defense +1.40% · Mining +0.70% · Services -0.70% · Energy -0.60% · Heavy Ind. -0.59%");
+        "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%   采矿 +0.70%   商业服务 -0.70%   能源加工 -0.60%   重工业"
+            + " -0.59%",
+        "1W · Consumer -2.10% · Defense +1.40% · Mining +0.70% · Services -0.70% · Energy -0.60% ·"
+            + " Heavy Ind. -0.59%");
     put(map, "市场信息", "Market info");
     put(map, "加入自选", "Add to Watchlist");
     put(map, "晶格材料集团 - 采矿 - 有机物、矿石", "Lattice Materials - Mining - Organics, Ore");
@@ -707,6 +752,7 @@ final class PreviewCopyV1 {
         "Runs daily with up to 10% of volume; the remainder rolls over.");
     put(map, "智能 买入", "Auto Buy");
     put(map, "持仓 100   持仓均价 1326.00", "Position 100 · Avg cost 1326.00");
+    put(map, "杠杆", "Leverage");
     put(map, "多  数量 100   盈亏 +4.17K cr", "Long 100 · P&L +4.17K cr");
     put(map, "回报率 ", "Return ");
     put(
@@ -715,6 +761,7 @@ final class PreviewCopyV1 {
         "Margin 68.39K · Leverage 2.00x · Margin 184.20%");
     put(map, "开仓 1326.00   标记 1367.70   强平 无", "Entry 1326.00 · Mark 1367.70 · Liq. none");
     put(map, "固定止盈 1535.00 (+12.23%)", "Take-profit 1535.00 (+12.23%)");
+    put(map, "止盈 1535.00 +12.23%", "TP 1535.00 +12.23%");
     put(map, "平仓比例 100%", "Close 100%");
     put(map, "可平 100 股", "100 sh to close");
     put(map, "100% / 100 股", "100% / 100 sh");
@@ -762,11 +809,11 @@ final class PreviewCopyV1 {
         "会话编号 00000041   日 240  市场时点 0   数据 已提交",
         "Session 00000041 · Day 240 · Market tick 0 · Committed");
     put(map, "最近读取失败 系统正常", "Last read failed · System OK");
+    put(map, "状态 ACTIVE  允许写入 可写  映射身份 映射稳定", "State ACTIVE · Writable · Stable identity map");
     put(
         map,
-        "状态 ACTIVE  允许写入 可写  映射身份 映射稳定",
-        "State ACTIVE · Writable · Stable identity map");
-    put(map, "上市 51   停牌 27   退市 4   结算 0   其他 0", "Listed 51 · Halted 27 · Delisted 4 · Settling 0 · Other 0");
+        "上市 51   停牌 27   退市 4   结算 0   其他 0",
+        "Listed 51 · Halted 27 · Delisted 4 · Settling 0 · Other 0");
     put(map, "市场点 240   风险   警告   风险预警", "Tick 240 · Risk · Warning · Alert");
     put(map, "市场点 240   订单   信息   活动中", "Tick 240 · Order · Info · Active");
     put(
@@ -786,7 +833,8 @@ final class PreviewCopyV1 {
     put(
         map,
         "驱动  市场压力  风蚀中枢 / 燃料  206-03-13  来源压力 -0.014%  原值 -0.014%  权重 1x",
-        "Driver · Pressure · Wind-Eroded Hub / Fuel · 206-03-13 · Source -0.014% · Raw -0.014% · 1x");
+        "Driver · Pressure · Wind-Eroded Hub / Fuel · 206-03-13 · Source -0.014% · Raw -0.014% ·"
+            + " 1x");
 
     put(
         map,
@@ -807,11 +855,25 @@ final class PreviewCopyV1 {
   private static void mergeLocalizationMessages(Map<String, String> map) {
     Path zhPath =
         Paths.get(
-            "src", "main", "resources", "data", "config", "sector_bourse", "i18n", "zh-Hans",
+            "src",
+            "main",
+            "resources",
+            "data",
+            "config",
+            "sector_bourse",
+            "i18n",
+            "zh-Hans",
             "ui.json");
     Path enPath =
         Paths.get(
-            "src", "main", "resources", "data", "config", "sector_bourse", "i18n", "en-US",
+            "src",
+            "main",
+            "resources",
+            "data",
+            "config",
+            "sector_bourse",
+            "i18n",
+            "en-US",
             "ui.json");
     if (!Files.isRegularFile(zhPath) || !Files.isRegularFile(enPath)) {
       return;

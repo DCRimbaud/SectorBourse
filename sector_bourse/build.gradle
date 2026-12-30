@@ -910,6 +910,21 @@ tasks.register('auditRepositoryHygiene', Exec) {
   )
 }
 
+tasks.register('probeRuntimeSelfTest', Exec) {
+  group = 'verification'
+  description = 'Self-tests the read-only runtime log, metrics, incident store, and offline probe.'
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/probe-runtime.ps1',
+    '-SelfTest'
+  )
+}
+
 tasks.register('verifyJavaBoundaryInventory', Exec) {
   group = 'verification'
   description = 'Requires every production Java file to match the reviewed host/Rust boundary inventory.'
@@ -1249,6 +1264,7 @@ tasks.named('check') {
   dependsOn tasks.named('auditDocs')
   dependsOn tasks.named('auditSourceComments')
   dependsOn tasks.named('auditRepositoryHygiene')
+  dependsOn tasks.named('probeRuntimeSelfTest')
   dependsOn tasks.named('verifyJavaBoundaryInventory')
   dependsOn tasks.named('uiFrameworkTest')
   dependsOn tasks.named('uiFrameworkJavadoc')

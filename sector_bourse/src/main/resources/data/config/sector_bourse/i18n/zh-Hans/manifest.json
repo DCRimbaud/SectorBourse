@@ -1,7 +1,7 @@
 {
   "schema": "sector_bourse.i18n.manifest.v1",
   "locale": "zh-Hans",
-  "sourceRevision": "content:company-news-0.10.0",
+  "sourceRevision": "content:localized-news-0.10.0",
   "fallbackLocale": "en-US",
   "fragments": [
     "common.json",

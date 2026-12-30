@@ -750,7 +750,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("createCustomWithAdvanced("));
     assertTrue(dialog.contains("AdvancedOrderSpecV1.takeProfit("));
     assertTrue(dialog.contains("AdvancedOrderSpecV1.trailingStop("));
-    assertTrue(dialog.contains("oco_unavailable"));
+    assertFalse(dialog.contains("exit-plan-oco-disabled"));
     assertFalse(dialog.contains("drawModalAsciiBorder("));
     assertFalse(dialog.contains("drawModalElectricBorder("));
     assertFalse(dialog.contains("TradingModalPaletteV1"));
@@ -3072,6 +3072,11 @@ class GameEntryContractTest {
     assertFalse(wallet.contains("OPTION_CUSTOM_WITHDRAW"));
     assertTrue(exitPlan.contains("\"exit-plan-percent-input\""));
     assertTrue(exitPlan.contains("\"exit-plan-price-input\""));
+    assertTrue(exitPlan.contains("\"exit-plan-ratio-\" + ratio"));
+    assertTrue(exitPlan.contains("OPTION_EXIT_PLAN_RATIO_PREFIX + ratio"));
+    assertTrue(exitPlan.contains("\"exit-plan-quantity-edit\""));
+    assertFalse(exitPlan.contains("\"exit-plan-ratio-slider\""));
+    assertFalse(exitPlan.contains("\"exit-plan-oco-disabled\""));
     assertFalse(exitPlan.contains("\"exit-plan-percent-edit\""));
     assertFalse(exitPlan.contains("\"exit-plan-price-edit\""));
 
@@ -3083,7 +3088,11 @@ class GameEntryContractTest {
     assertFalse(previewWallet.contains("\"preview-wallet-custom-deposit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-withdraw\""));
     assertTrue(previewExit.contains("\"preview-exit-percent-input\""));
+    assertTrue(previewExit.contains("\"preview-exit-ratio-100\""));
+    assertTrue(previewExit.contains("\"preview-exit-quantity-edit\""));
+    assertFalse(previewExit.contains("\"preview-exit-ratio-slider\""));
     assertFalse(previewExit.contains("\"preview-exit-percent-edit\""));
+    assertTrue(dialog.contains("case EXIT_PLAN_QUANTITY_PERCENT ->"));
   }
 
   @Test

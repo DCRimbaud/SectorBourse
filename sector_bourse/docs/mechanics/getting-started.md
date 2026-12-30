@@ -1,6 +1,6 @@
 # 三分钟上手
 
-适用范围：Starsector `0.98a-RC8`，Sector Bourse `0.9.x-preview` 测试线。
+适用范围：Starsector `0.98a-RC8`，Sector Bourse `0.10.x` 测试线。
 
 本页只讲怎么安装、怎么打开、第一笔交易怎么做，以及进入游戏后最容易迷路的几个地方。机制原理请看对应专题页。
 

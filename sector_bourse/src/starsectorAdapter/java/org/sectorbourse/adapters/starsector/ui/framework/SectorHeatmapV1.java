@@ -38,6 +38,9 @@ public final class SectorHeatmapV1 extends UiNode {
   private List<MarketScreenerContentV1.HeatmapTileV1> tiles;
   private final MarketScreenerContentV1.HeatmapListener listener;
   private List<UiRect> tileBounds = Collections.emptyList();
+  // 记录最近一次树图几何的来源，用于同权重行情刷新时跳过重复 squarify；只比较布局身份与面积权重。
+  private List<MarketScreenerContentV1.HeatmapTileV1> laidOutTiles = Collections.emptyList();
+  private UiRect laidOutContent = UiRect.EMPTY;
   private int hoveredIndex = -1;
   private int pressedIndex = -1;
   private int focusIndex;
@@ -73,11 +76,12 @@ public final class SectorHeatmapV1 extends UiNode {
   /**
    * 原地替换同结构热力块，复用当前绘制节点与滚动视口。
    *
-   * <p>行情快照变化可能同时改变权重、涨跌色与选中公司；这里先完整校验并复制候选列表，再一次性 替换，避免失败时留下半更新数据。焦点优先保持在同一 sectorId，其次落到新选中项或首项；
-   * 旧几何立即清空，下一帧按新权重重算 treemap，期间点击不会命中过期矩形。
+   * <p>行情快照变化可能同时改变涨跌色、选中公司和涨跌幅，而月和月内权重保持一致。此处先完整 校验并复制候选列表，再一次性替换；只有 tile 顺序、数量或权重改变时才清空几何并请求重排，
+   * 否则沿用现有矩形并只更新文字与颜色，避免每个市场 tick 重复执行 squarify。焦点优先保持 在同一 sectorId，其次落到新选中项或首项。
    */
   void updateTiles(List<MarketScreenerContentV1.HeatmapTileV1> nextTiles) {
     List<MarketScreenerContentV1.HeatmapTileV1> copied = copyTiles(nextTiles);
+    boolean geometryChanged = !sameGeometry(tiles, copied);
     String focusedSectorId =
         focusIndex >= 0 && focusIndex < tiles.size() ? tiles.get(focusIndex).sectorId() : "";
     int selected = initialFocusIndex(copied);
@@ -91,10 +95,22 @@ public final class SectorHeatmapV1 extends UiNode {
     }
     tiles = copied;
     focusIndex = selected;
-    hoveredIndex = -1;
-    pressedIndex = -1;
-    tileBounds = Collections.emptyList();
-    invalidateLayout();
+    if (geometryChanged) {
+      hoveredIndex = -1;
+      pressedIndex = -1;
+      tileBounds = Collections.emptyList();
+      laidOutTiles = Collections.emptyList();
+      laidOutContent = UiRect.EMPTY;
+      invalidateLayout();
+    } else {
+      // 几何不变且数量相同，鼠标仍停在同一矩形上时可以保留悬停/按压态，避免行情刷新造成闪烁。
+      if (hoveredIndex >= tiles.size()) {
+        hoveredIndex = -1;
+      }
+      if (pressedIndex >= tiles.size()) {
+        pressedIndex = -1;
+      }
+    }
   }
 
   /** 按可用宽度返回稳定列数；母版与整图缩放共用同一结构。 */
@@ -146,6 +162,15 @@ public final class SectorHeatmapV1 extends UiNode {
     UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
     if (tiles.isEmpty() || !content.isPositive()) {
       tileBounds = Collections.emptyList();
+      laidOutTiles = Collections.emptyList();
+      laidOutContent = UiRect.EMPTY;
+      return;
+    }
+    UiRect contentBounds = UiRect.of(content.x(), content.y(), content.width(), content.height());
+    if (tileBounds.size() == tiles.size()
+        && laidOutContent.equals(contentBounds)
+        && sameGeometry(laidOutTiles, tiles)) {
+      // 父级可能因摘要或排行文字变化重新布局，但热力块数量、顺序、权重和可用矩形都未变时可复用结果。
       return;
     }
     List<TreemapItem> items = new ArrayList<TreemapItem>(tiles.size());
@@ -179,6 +204,8 @@ public final class SectorHeatmapV1 extends UiNode {
       laidOut.set(index, insetTreemapRect(laidOut.get(index)));
     }
     tileBounds = Collections.unmodifiableList(laidOut);
+    laidOutTiles = tiles;
+    laidOutContent = contentBounds;
   }
 
   @Override
@@ -621,6 +648,28 @@ public final class SectorHeatmapV1 extends UiNode {
       copied.add(Objects.requireNonNull(tile, "heatmap tile"));
     }
     return Collections.unmodifiableList(copied);
+  }
+
+  /**
+   * 判断两份 tile 列表是否会产生相同树图几何。
+   *
+   * <p>布局只看有序身份与权重；名称、收益、颜色和选中态均可在不移动矩形的前提下原地替换。
+   */
+  private static boolean sameGeometry(
+      List<MarketScreenerContentV1.HeatmapTileV1> current,
+      List<MarketScreenerContentV1.HeatmapTileV1> next) {
+    if (current.size() != next.size()) {
+      return false;
+    }
+    for (int index = 0; index < current.size(); index++) {
+      MarketScreenerContentV1.HeatmapTileV1 left = current.get(index);
+      MarketScreenerContentV1.HeatmapTileV1 right = next.get(index);
+      if (!left.sectorId().equals(right.sectorId())
+          || Double.compare(left.weight(), right.weight()) != 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static int initialFocusIndex(List<MarketScreenerContentV1.HeatmapTileV1> values) {

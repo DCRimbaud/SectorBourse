@@ -1401,13 +1401,6 @@ public final class UiProductionDataChainV1 {
         "position.close");
     addControl(
         result,
-        "position-close-slider",
-        "trading",
-        "position.close",
-        "sxb.position.close.ratio",
-        "position.close");
-    addControl(
-        result,
         "position-card-left-action",
         "trading",
         "position.exit_plan",
@@ -1450,17 +1443,10 @@ public final class UiProductionDataChainV1 {
         "exit_plan.price");
     addControl(
         result,
-        "exit-plan-percent-slider",
-        "overlay",
-        "exit_plan.percent",
-        "sxb.exit.plan.percent.slider",
-        "exit_plan.percent");
-    addControl(
-        result,
-        "exit-plan-ratio-slider",
+        "exit-plan-quantity-edit",
         "overlay",
         "exit_plan.ratio",
-        "sxb.exit.plan.ratio.slider",
+        "sxb.exit.plan.quantity.edit",
         "exit_plan.ratio");
     addControl(
         result,
@@ -1518,13 +1504,6 @@ public final class UiProductionDataChainV1 {
         "exit_plan.tif",
         "sxb.exit.plan.tif.gtc",
         "exit_plan.tif");
-    addControl(
-        result,
-        "exit-plan-oco-disabled",
-        "overlay",
-        "exit_plan.summary",
-        "sxb.exit.plan.oco.disabled",
-        "exit_plan.summary");
     addControl(
         result,
         "exit-plan-cancel",
@@ -1797,6 +1776,36 @@ public final class UiProductionDataChainV1 {
             "exit_plan.mode",
             "sxb.exit.plan.mode.*",
             "exit_plan.mode"));
+    result.add(
+        controlSpec(
+            "position-close-ratio-",
+            "trading",
+            "position.close",
+            "sxb.position.close.ratio.*",
+            "position.close"));
+    // 退出比例与幅度档位是动态生成的按钮组：前缀契约把具体档位 ID 归一到
+    // 同一业务处理器与源字段，运行时新增档位无需再复制整套控件注册表。
+    result.add(
+        controlSpec(
+            "sxb.exit.plan.percent.preset.",
+            "overlay",
+            "exit_plan.percent",
+            "sxb.exit.plan.percent.preset.*",
+            "exit_plan.percent"));
+    result.add(
+        controlSpec(
+            "exit-plan-percent-preset-",
+            "overlay",
+            "exit_plan.percent",
+            "sxb.exit.plan.percent.preset.*",
+            "exit_plan.percent"));
+    result.add(
+        controlSpec(
+            "exit-plan-ratio-",
+            "overlay",
+            "exit_plan.ratio",
+            "sxb.exit.plan.ratio.*",
+            "exit_plan.ratio"));
     result.add(
         controlSpec(
             "sxb.exit.plan.distance.",

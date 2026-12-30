@@ -108,7 +108,24 @@ LunaLib 中以下开关职责分离：
 
 错误响应同时包含面向玩家的 `playerMessageKey` 与面向开发者的稳定原因码；排错时记录完整故障链，不要只截取“失败”两个字。
 
-### 3.3 玩家问题报告的最小材料
+### 3.3 只读运行时探针与离线回放
+
+`tools/probe-runtime.ps1` 只读取日志、`saves/common/sector_bourse/diagnostics` 和只读遥测，不启动或操控游戏，也不写正式存档。它默认只分析最近一次启动对应的日志片段，汇总 `[SXB][DIAG]`、SXB 警告、通用致命异常、保存诊断、慢日/慢阶段样本、`latest-runtime-metrics.json` 指标、incident 索引与 `flight.sxb` 校验状态；通过 `-Json` 可输出机器可读结果。
+
+```powershell
+# 游戏运行中或关闭后都可执行；仅读当前日志与诊断目录
+.\tools\probe-runtime.ps1 -GameRoot <Starsector 目录> -Offline
+
+# 把超过阈值的性能指标也视为失败，适合发布前长时间运行检查
+.\tools\probe-runtime.ps1 -GameRoot <Starsector 目录> -Offline -Strict
+
+# 不依赖游戏和本机存档：用临时合成日志、指标和损坏索引运行离线自检
+.\tools\probe-runtime.ps1 -SelfTest
+```
+
+探针把已知启动过渡态（`GAME_LOAD` 尚未绑定、基金延迟初始化、目录策略拒绝）从错误中分离出来；`-IncludeHostErrors` 可额外列出其他 Mod 的宿主 `ERROR` 行用于对照，但默认不把第三方加载器噪声当作本模组失败。默认仅在存在错误级问题时返回非零；`-Strict` 同时把性能或损坏警告提升为失败。`gradlew probeRuntimeSelfTest` 运行同一离线自检，`gradlew check` 已包含该门禁。
+
+### 3.4 玩家问题报告的最小材料
 
 1. Starsector 版本、Sector Bourse 版本、语言与安装的 Mod 列表；
 2. 是否新开 Campaign、是否从旧档读入、是否开启时间加速/加速 Mod；

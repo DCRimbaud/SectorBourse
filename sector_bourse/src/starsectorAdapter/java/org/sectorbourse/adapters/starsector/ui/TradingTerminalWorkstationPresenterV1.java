@@ -2,7 +2,7 @@
  * 职责：把已提交会话投影组织为 retained 页面、票据、上下文条、侧栏和只读表格 Content 规格。
  * 边界：只构造不可变内容模型，不直接写像素或提交交易命令。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -49,7 +49,6 @@ import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.TradingSliderV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationProductionSceneV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
@@ -482,6 +481,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             TradingFormContentV1.TextRoleV1.TITLE,
             TradingFormContentV1.ToneV1.ACCENT,
             session().label("sxb.ui.exit_plan.title", "仓位止盈 / 止损计划")));
+    blocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.MUTED,
+            session().label("sxb.ui.exit_plan.subtitle", "仅在触发后提交退出订单。")));
     ExitPlanMode[] modes = {
       ExitPlanMode.TAKE_PROFIT, ExitPlanMode.STOP_LOSS, ExitPlanMode.TRAILING_STOP
     };
@@ -504,54 +508,70 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               72));
     }
     blocks.add(
-        TradingFormContentV1.row(32, 4, modeCells.toArray(new TradingFormContentV1.CellV1[0])));
-    boolean basisEnabled = session().exitPlanMode != ExitPlanMode.TRAILING_STOP;
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    session().label("sxb.ui.exit_plan.trigger_basis", "触发方式"),
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.buttonCell(
-                new TradingFormContentV1.ActionV1(
-                    "exit-plan-basis-percent",
-                    session().label("sxb.ui.exit_plan.basis.percent", "盈亏 %"),
-                    basisEnabled,
-                    session().exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT,
-                    session().exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT
-                        ? TradingFormContentV1.ToneV1.ACCENT
-                        : TradingFormContentV1.ToneV1.TEXT,
-                    () ->
-                        buttonPressed(
-                            TradingTerminalSessionController.OPTION_EXIT_PLAN_BASIS_PREFIX
-                                + ExitPlanTriggerBasis.RETURN_PERCENT.name())),
-                1f,
-                76),
-            TradingFormContentV1.buttonCell(
-                new TradingFormContentV1.ActionV1(
-                    "exit-plan-basis-price",
-                    session().label("sxb.ui.exit_plan.basis.price", "绝对价格"),
-                    true,
-                    session().exitPlanTriggerBasis == ExitPlanTriggerBasis.ABSOLUTE_PRICE,
-                    session().exitPlanTriggerBasis == ExitPlanTriggerBasis.ABSOLUTE_PRICE
-                        ? TradingFormContentV1.ToneV1.ACCENT
-                        : TradingFormContentV1.ToneV1.TEXT,
-                    () ->
-                        buttonPressed(
-                            TradingTerminalSessionController.OPTION_EXIT_PLAN_BASIS_PREFIX
-                                + ExitPlanTriggerBasis.ABSOLUTE_PRICE.name())),
-                1f,
-                76)));
+        TradingFormContentV1.group(
+            "exit-plan-mode-group",
+            TradingFormContentV1.ToneV1.ACCENT,
+            TradingFormContentV1.text(
+                TradingFormContentV1.TextRoleV1.CAPTION,
+                TradingFormContentV1.ToneV1.MUTED,
+                session().label("sxb.ui.exit_plan.section.mode", "计划类型")),
+            TradingFormContentV1.row(
+                32, 4, modeCells.toArray(new TradingFormContentV1.CellV1[0]))));
+    List<TradingFormContentV1.BlockV1> triggerBlocks =
+        new ArrayList<TradingFormContentV1.BlockV1>();
+    triggerBlocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.MUTED,
+            session().label("sxb.ui.exit_plan.section.trigger", "触发条件")));
+    if (session().exitPlanMode != ExitPlanMode.TRAILING_STOP) {
+      triggerBlocks.add(
+          TradingFormContentV1.row(
+              30,
+              4,
+              TradingFormContentV1.textCell(
+                      TradingFormContentV1.TextRoleV1.CAPTION,
+                      TradingFormContentV1.ToneV1.MUTED,
+                      session().label("sxb.ui.exit_plan.trigger_basis", "触发方式"),
+                      0.72f,
+                      62,
+                      UiTextAlignment.LEFT)
+                  .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+              TradingFormContentV1.buttonCell(
+                  new TradingFormContentV1.ActionV1(
+                      "exit-plan-basis-percent",
+                      session().label("sxb.ui.exit_plan.basis.percent", "盈亏 %"),
+                      true,
+                      session().exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT,
+                      session().exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT
+                          ? TradingFormContentV1.ToneV1.ACCENT
+                          : TradingFormContentV1.ToneV1.TEXT,
+                      () ->
+                          buttonPressed(
+                              TradingTerminalSessionController.OPTION_EXIT_PLAN_BASIS_PREFIX
+                                  + ExitPlanTriggerBasis.RETURN_PERCENT.name())),
+                  1f,
+                  76),
+              TradingFormContentV1.buttonCell(
+                  new TradingFormContentV1.ActionV1(
+                      "exit-plan-basis-price",
+                      session().label("sxb.ui.exit_plan.basis.price", "绝对价格"),
+                      true,
+                      session().exitPlanTriggerBasis == ExitPlanTriggerBasis.ABSOLUTE_PRICE,
+                      session().exitPlanTriggerBasis == ExitPlanTriggerBasis.ABSOLUTE_PRICE
+                          ? TradingFormContentV1.ToneV1.ACCENT
+                          : TradingFormContentV1.ToneV1.TEXT,
+                      () ->
+                          buttonPressed(
+                              TradingTerminalSessionController.OPTION_EXIT_PLAN_BASIS_PREFIX
+                                  + ExitPlanTriggerBasis.ABSOLUTE_PRICE.name())),
+                  1f,
+                  76)));
+    }
     boolean percentBasis = session().exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT;
     String exitPlanValueBeforeEdit =
         percentBasis ? session().exitPlanPercentDraft : session().exitPlanPriceDraft;
-    blocks.add(
+    triggerBlocks.add(
         TradingFormContentV1.row(
             30,
             4,
@@ -560,11 +580,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     TradingFormContentV1.ToneV1.MUTED,
                     percentBasis
                         ? session().label("sxb.ui.exit_plan.return_percent", "盈亏 %")
-                        : session().label("sxb.ui.exit_plan.trigger", "触发价"),
+                        : session().exitPlanMode == ExitPlanMode.TRAILING_STOP
+                            ? session().label("sxb.ui.exit_plan.activation_price", "激活价")
+                            : session().label("sxb.ui.exit_plan.trigger", "触发价"),
                     0.72f,
                     62,
                     UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
+                .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
             TradingFormContentV1.textFieldCell(
                 new TradingFormContentV1.TextInputSpecV1(
                     percentBasis ? "exit-plan-percent-input" : "exit-plan-price-input",
@@ -619,7 +641,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   0.72f,
                   62,
                   UiTextAlignment.LEFT)
-              .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH));
+              .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH));
       for (int bps : presets) {
         boolean active = session().exitPlanTrailingDistanceBps == bps;
         presetCells.add(
@@ -637,88 +659,111 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 1f,
                 48));
       }
-      blocks.add(
+      triggerBlocks.add(
           TradingFormContentV1.row(28, 5, presetCells.toArray(new TradingFormContentV1.CellV1[0])));
     } else {
-      blocks.add(
-          TradingFormContentV1.row(
-              30,
-              5,
-              TradingFormContentV1.textCell(
-                      TradingFormContentV1.TextRoleV1.CAPTION,
-                      TradingFormContentV1.ToneV1.MUTED,
-                      session().label("sxb.ui.exit_plan.presets", "常用比例"),
-                      0.72f,
-                      62,
-                      UiTextAlignment.LEFT)
-                  .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-              TradingFormContentV1.sliderCell(
-                  new TradingFormContentV1.SliderSpecV1(
-                      "exit-plan-percent-slider",
-                      100,
-                      20_000,
-                      1,
-                      currentExitPlanSliderBps(),
-                      TradingSliderV1.evenMarkers(100, 20_000, 8),
-                      TradingFormContentV1.ToneV1.ACCENT,
-                      true,
-                      (value, committed) -> {
-                        session().setExitPlanPercentBps(value);
-                        if (exitPlanPanelView != null
-                            && exitPlanPanelView.form().hasTextField("exit-plan-percent-input")) {
-                          exitPlanPanelView
-                              .form()
-                              .textField("exit-plan-percent-input")
-                              .setText(session().exitPlanPercentDraft);
-                        }
-                        if (committed) {
-                          renderLocal();
-                        }
-                      }),
-                  2.2f,
-                  100)));
+      int[] presets = {500, 1000, 2000, 5000};
+      List<TradingFormContentV1.CellV1> presetCells = new ArrayList<TradingFormContentV1.CellV1>();
+      presetCells.add(
+          TradingFormContentV1.textCell(
+                  TradingFormContentV1.TextRoleV1.CAPTION,
+                  TradingFormContentV1.ToneV1.MUTED,
+                  session().label("sxb.ui.exit_plan.presets", "快捷幅度"),
+                  0.72f,
+                  62,
+                  UiTextAlignment.LEFT)
+              .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH));
+      int currentBps = currentExitPlanPercentBps();
+      for (int bps : presets) {
+        boolean active = percentBasis && currentBps == bps;
+        presetCells.add(
+            TradingFormContentV1.buttonCell(
+                new TradingFormContentV1.ActionV1(
+                    "exit-plan-percent-preset-" + bps,
+                    (bps / 100) + "%",
+                    true,
+                    active,
+                    active ? TradingFormContentV1.ToneV1.ACCENT : TradingFormContentV1.ToneV1.TEXT,
+                    () ->
+                        buttonPressed(
+                            TradingTerminalSessionController.OPTION_EXIT_PLAN_PERCENT_PRESET_PREFIX
+                                + bps)),
+                1f,
+                42));
+      }
+      triggerBlocks.add(
+          TradingFormContentV1.row(28, 4, presetCells.toArray(new TradingFormContentV1.CellV1[0])));
     }
+    triggerBlocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.TEXT,
+            exitPlanDescription()));
     blocks.add(
-        TradingFormContentV1.row(
-            28,
-            5,
-            TradingFormContentV1.textCell(
+        TradingFormContentV1.group(
+            "exit-plan-trigger-group", TradingFormContentV1.ToneV1.INFO, triggerBlocks));
+    List<TradingFormContentV1.BlockV1> executionBlocks =
+        new ArrayList<TradingFormContentV1.BlockV1>();
+    executionBlocks.add(
+        TradingFormContentV1.text(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.MUTED,
+            session().label("sxb.ui.exit_plan.section.execution", "执行设置")));
+    int[] exitRatios = {25, 50, 75, 100};
+    List<TradingFormContentV1.CellV1> exitRatioCells = new ArrayList<TradingFormContentV1.CellV1>();
+    exitRatioCells.add(
+        TradingFormContentV1.textCell(
                 TradingFormContentV1.TextRoleV1.CAPTION,
                 TradingFormContentV1.ToneV1.MUTED,
                 session().label("sxb.ui.exit_plan.quantity", "退出比例"),
                 0.72f,
                 62,
-                UiTextAlignment.LEFT),
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "exit-plan-ratio-slider",
-                    TradingTerminalSessionController.POSITION_CLOSE_MIN_PERCENT,
-                    TradingTerminalSessionController.POSITION_CLOSE_MAX_PERCENT,
-                    1,
-                    session().exitPlanQuantityPercentage,
-                    TradingSliderV1.evenMarkers(
-                        TradingTerminalSessionController.POSITION_CLOSE_MIN_PERCENT,
-                        TradingTerminalSessionController.POSITION_CLOSE_MAX_PERCENT,
-                        4),
-                    TradingFormContentV1.ToneV1.ACCENT,
-                    true,
-                    (value, committed) -> {
-                      session().exitPlanQuantityPercentage = value;
-                      updateExitPlanQuantityLabel();
-                      if (committed) {
-                        renderLocal();
-                      }
-                    }),
-                2.2f,
-                80)));
-    blocks.add(
+                UiTextAlignment.LEFT)
+            .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH));
+    for (int ratio : exitRatios) {
+      boolean active = session().exitPlanQuantityPercentage == ratio;
+      exitRatioCells.add(
+          TradingFormContentV1.buttonCell(
+              new TradingFormContentV1.ActionV1(
+                  "exit-plan-ratio-" + ratio,
+                  ratio == 100
+                      ? session().label("sxb.ui.exit_plan.quantity_all", "全部")
+                      : ratio + "%",
+                  true,
+                  active,
+                  active ? TradingFormContentV1.ToneV1.ACCENT : TradingFormContentV1.ToneV1.TEXT,
+                  () ->
+                      buttonPressed(
+                          TradingTerminalSessionController.OPTION_EXIT_PLAN_RATIO_PREFIX + ratio)),
+              1f,
+              42));
+    }
+    exitRatioCells.add(
+        TradingFormContentV1.buttonCell(
+            new TradingFormContentV1.ActionV1(
+                "exit-plan-quantity-edit",
+                session().label("sxb.ui.exit_plan.quantity_custom", "自定义"),
+                true,
+                session().exitPlanQuantityPercentage != 25
+                    && session().exitPlanQuantityPercentage != 50
+                    && session().exitPlanQuantityPercentage != 75
+                    && session().exitPlanQuantityPercentage != 100,
+                TradingFormContentV1.ToneV1.INFO,
+                () ->
+                    buttonPressed(TradingTerminalSessionController.OPTION_EXIT_PLAN_QUANTITY_EDIT)),
+            0.9f,
+            48));
+    executionBlocks.add(
+        TradingFormContentV1.row(
+            28, 4, exitRatioCells.toArray(new TradingFormContentV1.CellV1[0])));
+    executionBlocks.add(
         TradingFormContentV1.text(
             "exit-plan-quantity",
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.ACCENT,
             exitPlanQuantityText(),
             UiTextAlignment.LEFT));
-    blocks.add(
+    executionBlocks.add(
         TradingFormContentV1.row(
             28,
             4,
@@ -754,32 +799,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 1f,
                 56)));
     blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.TEXT,
-            exitPlanDescription()));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            0,
-            TradingFormContentV1.buttonCell(
-                new TradingFormContentV1.ActionV1(
-                    "exit-plan-oco-disabled",
-                    session().label("sxb.ui.exit_plan.oco_unavailable", "止盈 + 止损 OCO：等待原子双订单接口"),
-                    false,
-                    false,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    () -> buttonPressed("sxb.exit.plan.oco.disabled")),
-                1f,
-                120)));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.exit_plan.oco_reason",
-                    "OCO 需要两条退出腿共享一次性持仓预占并原子提交；当前 ABI 尚未提供该入口，因此不会用两次普通提交伪造保护。")));
+        TradingFormContentV1.group(
+            "exit-plan-execution-group", TradingFormContentV1.ToneV1.ACCENT, executionBlocks));
     if (session().exitPlanError != null && !session().exitPlanError.isEmpty()) {
       blocks.add(
           TradingFormContentV1.text(
@@ -827,7 +848,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
   }
 
-  int currentExitPlanSliderBps() {
+  /** 读取当前草稿对应的百分比档位；无有效正数草稿时返回最低档，仅供快捷按钮选中态使用。 */
+  int currentExitPlanPercentBps() {
     try {
       return Math.max(
           100,
@@ -852,13 +874,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         + quantity
         + " "
         + session().label("sxb.ui.position.shares", "股");
-  }
-
-  void updateExitPlanQuantityLabel() {
-    if (exitPlanPanelView == null || !exitPlanPanelView.hasText("exit-plan-quantity")) {
-      return;
-    }
-    exitPlanPanelView.text("exit-plan-quantity").setText(exitPlanQuantityText());
   }
 
   String exitPlanDescription() {
@@ -891,7 +906,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       case TRAILING_STOP:
         return String.format(
             Locale.ROOT,
-            session().label("sxb.ui.exit_plan.trailing_help", "达到激活价后跟踪有利价格；回撤 %s%% 触发卖出。"),
+            session().label("sxb.ui.exit_plan.trailing_help", "激活价 %s；达到后跟踪有利价格，回撤 %s%% 触发卖出。"),
+            session().exitPlanPriceDraft.isEmpty() ? "-" : session().exitPlanPriceDraft,
             session().exitPlanTrailingDistanceBps / 100d);
       default:
         throw new AssertionError("unreachable exit plan mode");
@@ -1014,10 +1030,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session().label("sxb.ui.nav.trade_director", "Desk"),
             false,
             false,
-            () -> {});
+            TradingTerminalWorkstationPresenterV1::disabledNavigationAction);
     TradingNavigationViewV1.Item indexItem =
         new TradingNavigationViewV1.Item(
-            "index", session().label("sxb.ui.nav.index", "Indices"), false, false, () -> {});
+            "index",
+            session().label("sxb.ui.nav.index", "Indices"),
+            false,
+            false,
+            TradingTerminalWorkstationPresenterV1::disabledNavigationAction);
     sectorBreadthTickerSnapshot = session().displaySnapshot().orElse(null);
     sectorBreadthTickerEntries =
         sectorBreadthTickerSnapshot == null
@@ -1025,6 +1045,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             : session().sectorBreadthTickerEntries(sectorBreadthTickerSnapshot);
     return new TradingWorkstationHeaderViewV1.Navigation(
         primaryItems, portholeItem, tradeDirectorItem, indexItem, sectorBreadthTickerEntries);
+  }
+
+  /**
+   * 尚未启用的导航占位只保留不可点击状态，不绑定任何业务命令。
+   *
+   * <p>NavigationView 的项构造仍要求提供 Runnable；用命名方法表达“禁用占位”，比内联空 lambda 更便于数据链审计和源码契约检查。
+   */
+  private static void disabledNavigationAction() {
+    return;
   }
 
   CompanyRailContentV1 buildCompanyRailContent(int viewHeight) {
@@ -1513,83 +1542,122 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session().instrumentBusinessTitle(instrumentId),
             companyName,
             companyNameColor));
+    ReadOnlyDataContentV1.ToneV1 sessionTone =
+        session().marketReturnContentTone(current, instrumentId, true);
+    ReadOnlyDataContentV1.ToneV1 periodTone =
+        session().marketReturnContentTone(current, instrumentId, false);
+    // 顶部行情条只读当前 committed mark 与两个既定收益口径；切换周期时只替换指标值，
+    // 不在这里重新计算业务收益或修改所选公司。
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            session().marketReturnContentTone(current, instrumentId, true),
-            TradingTerminalSessionController.priceText(market.snapshot().cleanMark())));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            session().marketReturnContentTone(current, instrumentId, true),
-            session().label("sxb.ui.market.today_change", "今日")
-                + " "
-                + session().marketReturnText(sessionReturn)
-                + "   "
-                + session().marketPerformancePeriodText(session().marketPerformancePeriod)
-                + " "
-                + session().marketReturnText(period)));
+        ReadOnlyDataContentV1.metrics(
+            session().label("sxb.ui.market.inspector.snapshot", "行情快照"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.column.last_price", "最新价"),
+                    TradingTerminalSessionController.priceText(market.snapshot().cleanMark()),
+                    sessionTone),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.market.today_change", "今日"),
+                    session().marketReturnText(sessionReturn),
+                    sessionTone),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().marketPerformancePeriodText(session().marketPerformancePeriod),
+                    session().marketReturnText(period),
+                    periodTone))));
     String spreadText =
         presenter.hasSelectedSpreadRaw
             ? TradingTerminalSessionController.priceDeltaText(presenter.selectedSpreadRaw)
             : "-";
+    // 报价区使用固定三列表格，价差缺失时显式显示破折号，禁止用买价/卖价临时推算并冒充权威价差。
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            session().label("sxb.ui.market.bid", "买价")
-                + " "
-                + TradingTerminalSessionController.priceText(market.snapshot().bid())
-                + "   "
-                + session().label("sxb.ui.market.ask", "卖价")
-                + " "
-                + TradingTerminalSessionController.priceText(market.snapshot().ask())
-                + "   "
-                + session().label("sxb.ui.market.spread", "价差")
-                + " "
-                + spreadText));
+        ReadOnlyDataContentV1.table(
+            session().label("sxb.ui.market.inspector.quote_book", "报价"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.ColumnV1(
+                    session().label("sxb.ui.market.bid", "买价"), 1f, 54, UiTextAlignment.RIGHT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    session().label("sxb.ui.market.ask", "卖价"), 1f, 54, UiTextAlignment.RIGHT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    session().label("sxb.ui.market.spread", "价差"), 1f, 54, UiTextAlignment.RIGHT)),
+            Collections.singletonList(
+                new ReadOnlyDataContentV1.RowV1(
+                    "market-quote",
+                    Arrays.asList(
+                        TradingTerminalSessionController.priceText(market.snapshot().bid()),
+                        TradingTerminalSessionController.priceText(market.snapshot().ask()),
+                        spreadText),
+                    ReadOnlyDataContentV1.ToneV1.TEXT)),
+            "",
+            null));
     CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
+    List<ReadOnlyDataContentV1.RowV1> profileRows = new ArrayList<ReadOnlyDataContentV1.RowV1>();
     if (company != null) {
-      blocks.add(
-          ReadOnlyDataContentV1.text(
-              ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-              ReadOnlyDataContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.company.market_cap", "市值")
-                  + " "
-                  + session().companyMarketCapText(instrumentId, market)
-                  + "   "
-                  + session().label("sxb.ui.company.covered_markets", "覆盖市场")
-                  + " "
-                  + company.coveredMarketIds().size()
-                  + "   "
-                  + session().label("sxb.ui.company.last_observation", "最近观察")
-                  + " "
-                  + (company.lastValidObservationGameDay() < 0L
+      profileRows.add(
+          new ReadOnlyDataContentV1.RowV1(
+              "market-company-cap",
+              Arrays.asList(
+                  session().label("sxb.ui.company.market_cap", "市值"),
+                  session().companyMarketCapText(instrumentId, market)),
+              ReadOnlyDataContentV1.ToneV1.TEXT));
+      profileRows.add(
+          new ReadOnlyDataContentV1.RowV1(
+              "market-company-coverage",
+              Arrays.asList(
+                  session().label("sxb.ui.company.covered_markets", "覆盖市场"),
+                  Integer.toString(company.coveredMarketIds().size())),
+              ReadOnlyDataContentV1.ToneV1.TEXT));
+      profileRows.add(
+          new ReadOnlyDataContentV1.RowV1(
+              "market-company-observed",
+              Arrays.asList(
+                  session().label("sxb.ui.company.last_observation", "最近观察"),
+                  company.lastValidObservationGameDay() < 0L
                       ? session().label("sxb.ui.company.not_available", "暂无")
-                      : session().label("sxb.ui.company.observation_day", "观察日")
-                          + " "
-                          + StarsectorCampaignTime.gameDate(
-                              company.lastValidObservationGameDay()))));
+                      : StarsectorCampaignTime.gameDate(company.lastValidObservationGameDay())),
+              ReadOnlyDataContentV1.ToneV1.MUTED));
     }
     PositionAggregateV1 position = presenter.positionAggregatesById.get(instrumentId);
     String unitsText =
         position == null ? "0" : position.overflow ? "-" : Long.toString(position.signedUnits);
     int activeOrders = presenter.selectedActiveOrderCount;
+    // 公司与持仓表把生命周期投影、当前持仓和活动委托放在同一数据源顺序中；
+    // 即使公司画像缺失，持仓/订单/市场状态行仍保留，避免检查器无解释地整块消失。
+    profileRows.add(
+        new ReadOnlyDataContentV1.RowV1(
+            "market-position",
+            Arrays.asList(session().label("sxb.ui.company.position_units", "当前持仓"), unitsText),
+            ReadOnlyDataContentV1.ToneV1.TEXT));
+    profileRows.add(
+        new ReadOnlyDataContentV1.RowV1(
+            "market-orders",
+            Arrays.asList(
+                session().label("sxb.ui.company.active_orders", "活动委托"),
+                Integer.toString(activeOrders)),
+            ReadOnlyDataContentV1.ToneV1.TEXT));
+    profileRows.add(
+        new ReadOnlyDataContentV1.RowV1(
+            "market-status",
+            Arrays.asList(
+                session().label("sxb.ui.company.market_status", "市场状态"),
+                session().instrumentStatusText(market.instrumentStatus())),
+            ReadOnlyDataContentV1.ToneV1.INFO));
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            session().label("sxb.ui.company.position_units", "当前持仓")
-                + " "
-                + unitsText
-                + "   "
-                + session().label("sxb.ui.company.active_orders", "活动委托")
-                + " "
-                + activeOrders
-                + "   "
-                + session().label("sxb.ui.company.market_status", "市场状态")
-                + " "
-                + session().instrumentStatusText(market.instrumentStatus())));
+        ReadOnlyDataContentV1.table(
+            session().label("sxb.ui.market.inspector.profile", "公司与持仓"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.ColumnV1(
+                    session().label("sxb.ui.market.inspector.metric", "项目"),
+                    0.52f,
+                    92,
+                    UiTextAlignment.LEFT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    session().label("sxb.ui.market.inspector.value", "数据"),
+                    0.48f,
+                    92,
+                    UiTextAlignment.RIGHT)),
+            profileRows,
+            "",
+            null));
     List<ReadOnlyDataContentV1.ActionV1> actions = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
     actions.add(
         new ReadOnlyDataContentV1.ActionV1(
@@ -3496,8 +3564,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (includePeriodicReports) {
       appendCompanyReportCards(cards, instrumentId, companyName, market);
     }
+    int companyColorArgb = session().companyNameColor(instrumentId);
     for (CompanyNewsFeedV1.RowV1 feedRow : feedRows) {
-      CompanyResearchContentV1.NewsCardV1 card = companyNewsCard(feedRow, companyName);
+      CompanyResearchContentV1.NewsCardV1 card =
+          companyNewsCard(feedRow, companyName, companyColorArgb);
       if (card != null) {
         cards.add(card);
       }
@@ -3523,6 +3593,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     long gameDay = market.snapshot().dayId();
     Optional<CompanyFinancialProjectionReadViewV1> financial =
         session().companyFinancialForDisplay(instrumentId, market);
+    int companyColorArgb = session().companyNameColor(instrumentId);
     long cycle = gameDay / 360L;
     int month = (int) ((gameDay % 360L) / 30L) + 1;
     int quarter = Math.max(1, Math.min(4, (month - 1) / 3 + 1));
@@ -3560,6 +3631,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             quarterLabel,
             company,
             companyName,
+            companyColorArgb,
             financial,
             gameDay));
     cards.add(
@@ -3569,6 +3641,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             halfLabel,
             company,
             companyName,
+            companyColorArgb,
             financial,
             gameDay));
     cards.add(
@@ -3578,6 +3651,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             annualLabel,
             company,
             companyName,
+            companyColorArgb,
             financial,
             gameDay));
   }
@@ -3589,6 +3663,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       String periodLabel,
       CompanyLifecycleStateV1 company,
       String companyName,
+      int companyColorArgb,
       Optional<CompanyFinancialProjectionReadViewV1> financial,
       long gameDay) {
     String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
@@ -3618,7 +3693,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             ? session().signedMoney(operatingResult.getAsLong())
             : notAvailable;
     String operations =
-        session().label("sxb.ui.company.report.operations", "Current operating projection")
+        session().label("sxb.ui.company.report.operations", "Current operations")
             + ": "
             + session().label("sxb.ui.company.income", "Operating income")
             + " "
@@ -3660,25 +3735,22 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     int coveredMarkets = company.coveredMarketIds().size();
     int missingMarkets = company.missingMarketIds().size();
     String markets =
-        coveredMarkets
-            + " "
-            + session().label("sxb.ui.company.report.market_unit", "markets")
+        session().label("sxb.ui.company.report.market_unit", "Markets covered")
+            + ": "
+            + coveredMarkets
             + (missingMarkets > 0
                 ? " · "
-                    + missingMarkets
-                    + " "
                     + session()
-                        .label("sxb.ui.company.report.missing_market_unit", "markets missing")
+                        .label("sxb.ui.company.report.missing_market_unit", "Missing markets")
+                    + ": "
+                    + missingMarkets
                 : "");
     String coverage =
         BigDecimal.valueOf(company.coverage().ppm(), 4).stripTrailingZeros().toPlainString() + "%";
     String note =
         String.format(
             Locale.ROOT,
-            session()
-                .label(
-                    "sxb.ui.company.report.note",
-                    "Data as of %s; unaudited snapshot of current projections."),
+            session().label("sxb.ui.company.report.note", "As of %s; unaudited snapshot."),
             StarsectorCampaignTime.gameDate(gameDay));
     CompanyNewsCopyV1.CopyV1 copy =
         CompanyNewsCopyV1.resolveReport(
@@ -3694,6 +3766,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 operations,
                 note),
             session()::label);
+    List<CompanyResearchContentV1.NewsHighlightV1> highlights =
+        new ArrayList<CompanyResearchContentV1.NewsHighlightV1>();
+    addNewsHighlight(highlights, companyName, companyColorArgb);
+    addNewsHighlight(highlights, periodLabel, CompanyResearchContentV1.ToneV1.FOCUS);
+    addNewsHighlight(highlights, status, tone);
+    addNewsHighlight(highlights, coverage, CompanyResearchContentV1.ToneV1.INFO);
     return new CompanyResearchContentV1.NewsCardV1(
         "report-" + periodType.keySegment() + "-" + periodCode,
         StarsectorCampaignTime.gameDate(gameDay),
@@ -3702,7 +3780,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         copy.body(),
         periodLabel,
         status,
-        tone);
+        tone,
+        highlights);
   }
 
   /**
@@ -3712,7 +3791,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
    * 取事实，不从正文反推。
    */
   CompanyResearchContentV1.NewsCardV1 companyNewsCard(
-      CompanyNewsFeedV1.RowV1 feedRow, String companyName) {
+      CompanyNewsFeedV1.RowV1 feedRow, String companyName, int companyColorArgb) {
     String stableIdentity;
     String dayText;
     String marketName;
@@ -3759,7 +3838,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       CompanyNewsArchiveEntryV1 entry = feedRow.archiveEntry().get();
       stableIdentity = entry.entryId();
       dayText = StarsectorCampaignTime.gameDate(entry.gameDay());
-      marketName = session().label("sxb.ui.company.news_corporate", "Corporate");
+      marketName = session().label("sxb.ui.company.news_corporate_filings", "corporate filings");
       eventLabel = companyLifecycleNewsText(entry.lifecycleReason().get());
       biasText = session().label("sxb.ui.company.news_neutral", "Neutral");
       pressureText = "-";
@@ -3778,6 +3857,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       tone = companyDirectionTone(pressure);
     }
 
+    // 生命周期事件没有模型压力值；正文使用自然语言占位，底部元信息仍保持简洁的短横线。
+    String pressureForCopy =
+        "-".equals(pressureText)
+            ? session().label("sxb.ui.company.news_pressure_na", "n/a")
+            : pressureText;
     CompanyNewsCopyV1.CopyV1 copy =
         CompanyNewsCopyV1.resolve(
             new CompanyNewsCopyV1.RequestV1(
@@ -3787,8 +3871,17 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 marketName,
                 eventLabel,
                 biasText,
-                pressureText),
+                pressureForCopy),
             session()::label);
+    List<CompanyResearchContentV1.NewsHighlightV1> highlights =
+        new ArrayList<CompanyResearchContentV1.NewsHighlightV1>();
+    addNewsHighlight(highlights, companyName, companyColorArgb);
+    addNewsHighlight(highlights, marketName, CompanyResearchContentV1.ToneV1.INFO);
+    addNewsHighlight(highlights, eventLabel, CompanyResearchContentV1.ToneV1.TEXT);
+    addNewsHighlight(highlights, biasText, tone);
+    if (!"-".equals(pressureText)) {
+      addNewsHighlight(highlights, pressureText, tone);
+    }
     String rowId = companyNewsRowId(feedRow);
     return new CompanyResearchContentV1.NewsCardV1(
         rowId,
@@ -3798,7 +3891,40 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         copy.body(),
         marketName,
         biasText + (("-".equals(pressureText)) ? "" : " " + pressureText),
-        tone);
+        tone,
+        highlights);
+  }
+
+  /** 登记一个精确子串高亮；同一文本重复出现时保留首个语义，避免绘制阶段产生歧义。 */
+  private static void addNewsHighlight(
+      List<CompanyResearchContentV1.NewsHighlightV1> highlights,
+      String text,
+      CompanyResearchContentV1.ToneV1 tone) {
+    if (text == null || text.trim().isEmpty()) {
+      return;
+    }
+    String checked = text.trim();
+    for (CompanyResearchContentV1.NewsHighlightV1 existing : highlights) {
+      if (existing.text().equals(checked)) {
+        return;
+      }
+    }
+    highlights.add(new CompanyResearchContentV1.NewsHighlightV1(checked, tone));
+  }
+
+  /** 登记携带公司识别色的精确子串高亮。 */
+  private static void addNewsHighlight(
+      List<CompanyResearchContentV1.NewsHighlightV1> highlights, String text, int colorArgb) {
+    if (text == null || text.trim().isEmpty() || (colorArgb >>> 24) == 0) {
+      return;
+    }
+    String checked = text.trim();
+    for (CompanyResearchContentV1.NewsHighlightV1 existing : highlights) {
+      if (existing.text().equals(checked)) {
+        return;
+      }
+    }
+    highlights.add(new CompanyResearchContentV1.NewsHighlightV1(checked, colorArgb));
   }
 
   String companyNewsRowId(CompanyNewsFeedV1.RowV1 row) {
@@ -6778,34 +6904,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       int cardWidth,
       SessionPresenterProjectionV1 presenter) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.SECTION,
-            TradingFormContentV1.ToneV1.INFO,
-            session().label("sxb.ui.position.card", "POSITION").toUpperCase(Locale.ROOT)));
     int activeBatchCount = presenter.activeAutoBatchCount;
-    if (activeBatchCount > 0 && height >= 190f) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              activeBatchCount > 1
-                  ? TradingFormContentV1.ToneV1.NEGATIVE
-                  : TradingFormContentV1.ToneV1.ACCENT,
-              session().label("sxb.ui.position.auto_batch_progress", "智能委托")
-                  + " "
-                  + activeBatchCount
-                  + "  "
-                  + presenter.activeAutoBatchFilledUnits
-                  + "/"
-                  + presenter.activeAutoBatchRequestedUnits
-                  + " · "
-                  + session().label("sxb.ui.position.auto_batch_remaining", "剩余")
-                  + " "
-                  + presenter.activeAutoBatchRemainingUnits));
-    }
     boolean hasPosition = presenter.selectedPositionHasPosition;
     boolean longPosition = hasPosition && presenter.selectedPositionIsLong;
+    // 仓位卡改成四列键值表（左右两组标签与数值）：标签列锁定宽度、数值列按权重对齐，
+    // 窄宽度下每条指标都有固定扫描基线，不再把字段拼成难扫的长句。
+    int labelWidth = cardWidth >= 340 ? 72 : cardWidth >= 300 ? 64 : 56;
     if (!hasPosition) {
+      blocks.add(
+          TradingFormContentV1.inlineText(
+              "position-summary",
+              TradingFormContentV1.TextRoleV1.SECTION,
+              UiTextAlignment.LEFT,
+              TradingFormContentV1.span(
+                  session().label("sxb.ui.position.card", "POSITION").toUpperCase(Locale.ROOT),
+                  TradingFormContentV1.ToneV1.INFO)));
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
@@ -6819,20 +6932,26 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           longPosition
               ? session().label("sxb.ui.position.long", "LONG")
               : session().label("sxb.ui.position.short", "SHORT");
-      Color sideColor = longPosition ? session().directionBuy : session().directionSell;
+      TradingFormContentV1.ToneV1 sideTone =
+          longPosition
+              ? TradingFormContentV1.ToneV1.POSITIVE
+              : TradingFormContentV1.ToneV1.NEGATIVE;
       blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              formToneForColor(sideColor),
-              side
-                  + "  "
-                  + session().label("sxb.ui.position.units", "QTY")
-                  + " "
-                  + units
-                  + "   "
-                  + session().label("sxb.ui.position.pnl", "PNL")
-                  + " "
-                  + (presenter.hasSelectedPositionPnl ? session().signedMoney(pnl) : "-")));
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.card", "POSITION"),
+              side,
+              sideTone,
+              session().label("sxb.ui.position.units", "QTY"),
+              session().sharesText(units),
+              TradingFormContentV1.ToneV1.TEXT));
+      String pnlText = presenter.hasSelectedPositionPnl ? session().signedMoney(pnl) : "-";
+      TradingFormContentV1.ToneV1 pnlTone =
+          !presenter.hasSelectedPositionPnl || pnl == 0L
+              ? TradingFormContentV1.ToneV1.MUTED
+              : pnl > 0L
+                  ? TradingFormContentV1.ToneV1.POSITIVE
+                  : TradingFormContentV1.ToneV1.NEGATIVE;
       long roiPpm = presenter.selectedPositionRoiPpm;
       String roiText =
           presenter.hasSelectedPositionRoi
@@ -6845,39 +6964,29 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   ? TradingFormContentV1.ToneV1.POSITIVE
                   : TradingFormContentV1.ToneV1.NEGATIVE;
       blocks.add(
-          TradingFormContentV1.inlineText(
-              "position-return",
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              UiTextAlignment.LEFT,
-              TradingFormContentV1.span(
-                  session().label("sxb.ui.position.return", "ROE") + " ",
-                  TradingFormContentV1.ToneV1.MUTED),
-              TradingFormContentV1.span(roiText, roiTone)));
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.pnl", "PnL"),
+              pnlText,
+              pnlTone,
+              session().label("sxb.ui.position.return", "ROE"),
+              roiText,
+              roiTone));
+      String marginText = presenter.hasSelectedPositionMargin ? session().money(margin) : "-";
+      String leverageText =
+          presenter.hasSelectedPositionLeverage
+              ? BigDecimal.valueOf(presenter.selectedPositionLeverageHundredths, 2).toPlainString()
+                  + "x"
+              : "-";
       blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              TradingFormContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.position.margin", "MARGIN")
-                  + " "
-                  + (presenter.hasSelectedPositionMargin ? session().money(margin) : "-")
-                  + (cardWidth >= 260
-                      ? "   "
-                          + session().label("sxb.ui.position.leverage", "LEV")
-                          + " "
-                          + (!presenter.hasSelectedPositionLeverage
-                              ? "-"
-                              : BigDecimal.valueOf(presenter.selectedPositionLeverageHundredths, 2)
-                                      .toPlainString()
-                                  + "x")
-                      : "")
-                  + "   "
-                  + session().label("sxb.ui.position.margin_ratio", "RATIO")
-                  + " "
-                  + (presenter.selectedMarginRatioPresent
-                      ? String.format(
-                          Locale.ROOT, "%.2f%%", presenter.selectedMarginRatioPpm / 10_000d)
-                      : "-")));
-      String average = presenter.selectedPositionAverageCostText;
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.margin", "MARGIN"),
+              marginText,
+              TradingFormContentV1.ToneV1.TEXT,
+              session().label("sxb.ui.position.leverage", "LEV"),
+              leverageText,
+              TradingFormContentV1.ToneV1.TEXT));
       String liquidationText = "-";
       if (presenter.hasSelectedPositionMargin) {
         liquidationText =
@@ -6888,147 +6997,240 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     ? session().label("sxb.ui.position.liquidation_triggered", "Triggered")
                     : session().label("sxb.ui.position.liquidation_none", "None");
       }
+      String ratioText =
+          presenter.selectedMarginRatioPresent
+              ? String.format(Locale.ROOT, "%.2f%%", presenter.selectedMarginRatioPpm / 10_000d)
+              : "-";
       blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              TradingFormContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.position.entry", "ENTRY")
-                  + " "
-                  + average
-                  + "   "
-                  + session().label("sxb.ui.position.mark", "MARK")
-                  + " "
-                  + TradingTerminalSessionController.priceText(market.snapshot().cleanMark())
-                  + "   "
-                  + session().label("sxb.ui.position.liquidation", "LIQ")
-                  + " "
-                  + liquidationText));
-      if (height >= 200f) {
-        appendPositionExitPriceBlocks(blocks, presenter);
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.margin_ratio", "RATIO"),
+              ratioText,
+              TradingFormContentV1.ToneV1.TEXT,
+              session().label("sxb.ui.position.liquidation", "LIQ"),
+              liquidationText,
+              presenter.selectedPositionRequiresLiquidation
+                  ? TradingFormContentV1.ToneV1.NEGATIVE
+                  : TradingFormContentV1.ToneV1.TEXT));
+      String entry =
+          presenter.selectedPositionAverageCostText == null
+                  || presenter.selectedPositionAverageCostText.isEmpty()
+              ? "-"
+              : presenter.selectedPositionAverageCostText;
+      String mark = TradingTerminalSessionController.priceText(market.snapshot().cleanMark());
+      blocks.add(
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.entry", "ENTRY"),
+              entry,
+              TradingFormContentV1.ToneV1.TEXT,
+              session().label("sxb.ui.position.mark", "MARK"),
+              mark,
+              TradingFormContentV1.ToneV1.TEXT));
+      if (height >= 198f) {
+        appendPositionExitPriceBlocks(blocks, presenter, labelWidth);
       }
     }
-    blocks.add(
-        TradingFormContentV1.text(
-            "position-close-percentage",
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            hasPosition ? TradingFormContentV1.ToneV1.INFO : TradingFormContentV1.ToneV1.MUTED,
-            session().positionClosePercentageText(),
-            UiTextAlignment.LEFT));
-    blocks.add(
-        TradingFormContentV1.text(
-            "position-close-quantity",
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            session().positionCloseQuantityText(),
-            UiTextAlignment.LEFT));
-    blocks.add(
-        TradingFormContentV1.row(
-            26,
-            0,
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "position-close-slider",
-                    TradingTerminalSessionController.POSITION_CLOSE_MIN_PERCENT,
-                    TradingTerminalSessionController.POSITION_CLOSE_MAX_PERCENT,
-                    1,
-                    session().positionClosePercentageDraft,
-                    TradingSliderV1.evenMarkers(
-                        TradingTerminalSessionController.POSITION_CLOSE_MIN_PERCENT,
-                        TradingTerminalSessionController.POSITION_CLOSE_MAX_PERCENT,
-                        4),
-                    TradingFormContentV1.ToneV1.INFO,
-                    hasPosition,
-                    (value, committed) -> {
-                      session().positionClosePercentageDraft = value;
-                      updatePositionCloseCardLabels();
-                      if (committed) {
-                        session().preparePositionCloseDraft(value);
-                      }
-                    }),
-                1f,
-                80)));
-    String leftActionOption =
-        activeBatchCount == 0
-            ? TradingTerminalSessionController.OPTION_POSITION_EXIT_PLAN
-            : TradingTerminalSessionController.OPTION_TICKET_CANCEL_AUTO_BATCH;
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            4,
+    if (activeBatchCount > 0 && height >= 190f) {
+      blocks.add(
+          positionTableRow(
+              labelWidth,
+              session().label("sxb.ui.position.auto_batch_progress", "Auto batch"),
+              activeBatchCount
+                  + " · "
+                  + presenter.activeAutoBatchFilledUnits
+                  + "/"
+                  + presenter.activeAutoBatchRequestedUnits,
+              activeBatchCount > 1
+                  ? TradingFormContentV1.ToneV1.NEGATIVE
+                  : TradingFormContentV1.ToneV1.ACCENT,
+              session().label("sxb.ui.position.auto_batch_remaining", "left"),
+              session().sharesText(presenter.activeAutoBatchRemainingUnits),
+              TradingFormContentV1.ToneV1.TEXT));
+    }
+    if (hasPosition) {
+      blocks.add(TradingFormContentV1.divider());
+      int[] ratios = {25, 50, 75, 100};
+      List<TradingFormContentV1.CellV1> ratioCells = new ArrayList<TradingFormContentV1.CellV1>();
+      ratioCells.add(
+          TradingFormContentV1.textCell(
+                  TradingFormContentV1.TextRoleV1.CAPTION,
+                  TradingFormContentV1.ToneV1.MUTED,
+                  session().label("sxb.ui.position.close_ratio_short", "平仓"),
+                  0.64f,
+                  36,
+                  UiTextAlignment.LEFT)
+              .withFixedWidth(labelWidth));
+      for (int ratio : ratios) {
+        boolean active = session().positionClosePercentageDraft == ratio;
+        ratioCells.add(
             TradingFormContentV1.buttonCell(
                 new TradingFormContentV1.ActionV1(
-                    "position-card-left-action",
-                    activeBatchCount == 0
-                        ? session().label("sxb.ui.position.exit_plan", "止盈/止损")
-                        : session().label("sxb.ui.position.cancel_auto_batch", "撤销智能单"),
-                    activeBatchCount > 0 || longPosition,
-                    false,
-                    activeBatchCount > 0
-                        ? TradingFormContentV1.ToneV1.NEGATIVE
-                        : longPosition
-                            ? TradingFormContentV1.ToneV1.WARNING
-                            : TradingFormContentV1.ToneV1.MUTED,
-                    () -> buttonPressed(leftActionOption)),
+                    "position-close-ratio-" + ratio,
+                    ratio == 100
+                        ? session().label("sxb.ui.position.close_all_short", "全部")
+                        : ratio + "%",
+                    true,
+                    active,
+                    active ? TradingFormContentV1.ToneV1.ACCENT : TradingFormContentV1.ToneV1.TEXT,
+                    () ->
+                        buttonPressed(
+                            TradingTerminalSessionController.OPTION_POSITION_CLOSE_RATIO_PREFIX
+                                + ratio)),
                 1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                new TradingFormContentV1.ActionV1(
-                    "position-card-close",
-                    session().label("sxb.ui.position.close", "CLOSE"),
-                    hasPosition,
-                    false,
-                    TradingFormContentV1.ToneV1.ACCENT,
-                    () -> buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)),
-                1f,
-                72)));
+                34));
+      }
+      blocks.add(
+          TradingFormContentV1.row(26, 4, ratioCells.toArray(new TradingFormContentV1.CellV1[0])));
+      String leftActionOption =
+          activeBatchCount == 0
+              ? TradingTerminalSessionController.OPTION_POSITION_EXIT_PLAN
+              : TradingTerminalSessionController.OPTION_TICKET_CANCEL_AUTO_BATCH;
+      blocks.add(
+          TradingFormContentV1.row(
+              30,
+              4,
+              TradingFormContentV1.buttonCell(
+                  new TradingFormContentV1.ActionV1(
+                      "position-card-left-action",
+                      activeBatchCount == 0
+                          ? session().label("sxb.ui.position.exit_plan", "自动退出")
+                          : session().label("sxb.ui.position.cancel_auto_batch", "撤销智能单"),
+                      activeBatchCount > 0 || longPosition,
+                      false,
+                      activeBatchCount > 0
+                          ? TradingFormContentV1.ToneV1.NEGATIVE
+                          : longPosition
+                              ? TradingFormContentV1.ToneV1.WARNING
+                              : TradingFormContentV1.ToneV1.MUTED,
+                      () -> buttonPressed(leftActionOption)),
+                  1f,
+                  72),
+              TradingFormContentV1.buttonCell(
+                  new TradingFormContentV1.ActionV1(
+                      "position-card-close",
+                      session().label("sxb.ui.position.close", "填入平仓单"),
+                      true,
+                      false,
+                      TradingFormContentV1.ToneV1.ACCENT,
+                      () -> buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)),
+                  1.15f,
+                  84)));
+    }
     return new TradingFormContentV1(blocks);
   }
 
+  /** 构造一行四列键值表：左标签、左数值、右标签、右数值共享固定列宽与统一行高。 */
+  private TradingFormContentV1.BlockV1 positionTableRow(
+      int labelWidth,
+      String leftLabel,
+      String leftValue,
+      TradingFormContentV1.ToneV1 leftTone,
+      String rightLabel,
+      String rightValue,
+      TradingFormContentV1.ToneV1 rightTone) {
+    return TradingFormContentV1.row(
+        20,
+        6,
+        TradingFormContentV1.textCell(
+                TradingFormContentV1.TextRoleV1.CAPTION,
+                TradingFormContentV1.ToneV1.MUTED,
+                leftLabel,
+                1f,
+                labelWidth,
+                UiTextAlignment.LEFT)
+            .withFixedWidth(labelWidth),
+        TradingFormContentV1.textCell(
+            TradingFormContentV1.TextRoleV1.BODY,
+            leftTone,
+            leftValue,
+            1f,
+            48,
+            UiTextAlignment.RIGHT),
+        TradingFormContentV1.textCell(
+                TradingFormContentV1.TextRoleV1.CAPTION,
+                TradingFormContentV1.ToneV1.MUTED,
+                rightLabel,
+                1f,
+                labelWidth,
+                UiTextAlignment.LEFT)
+            .withFixedWidth(labelWidth),
+        TradingFormContentV1.textCell(
+            TradingFormContentV1.TextRoleV1.BODY,
+            rightTone,
+            rightValue,
+            1f,
+            48,
+            UiTextAlignment.RIGHT));
+  }
+
+  /**
+   * 向仓位卡追加自动退出摘要行。
+   *
+   * <p>摘要行延续主表的标签列与左侧数值起点；多个保护计划不把整张卡撑高，只显示首个 计划加剩余数量，完整明细仍由“自动退出”入口进入弹窗查看。
+   */
   void appendPositionExitPriceBlocks(
-      List<TradingFormContentV1.BlockV1> blocks, SessionPresenterProjectionV1 presenter) {
-    if (!presenter.hasSelectedTakeProfit
-        && !presenter.hasSelectedStopLoss
-        && !presenter.hasSelectedTrailingStop) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              TradingFormContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.position.exit_prices_empty", "止盈 -- / 止损 --")));
-      return;
-    }
+      List<TradingFormContentV1.BlockV1> blocks,
+      SessionPresenterProjectionV1 presenter,
+      int labelWidth) {
+    List<String> summaries = new ArrayList<String>();
     if (presenter.hasSelectedTakeProfit) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(
-                  directionColor(presenter.selectedTakeProfitMarginReturnPercentHundredths)),
-              exitPlanPriceSummary(
-                  session().label("sxb.ui.exit_plan.mode.take_profit", "固定止盈"),
-                  presenter.selectedTakeProfitRaw,
-                  presenter.selectedTakeProfitMarginReturnPercentHundredths)));
+      summaries.add(
+          exitPlanPriceSummary(
+              session().label("sxb.ui.position.exit_tag.take_profit", "止盈"),
+              presenter.selectedTakeProfitRaw,
+              presenter.selectedTakeProfitMarginReturnPercentHundredths));
     }
     if (presenter.hasSelectedStopLoss) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(
-                  directionColor(presenter.selectedStopLossMarginReturnPercentHundredths)),
-              exitPlanPriceSummary(
-                  session().label("sxb.ui.exit_plan.mode.stop_loss", "固定止损"),
-                  presenter.selectedStopLossRaw,
-                  presenter.selectedStopLossMarginReturnPercentHundredths)));
+      summaries.add(
+          exitPlanPriceSummary(
+              session().label("sxb.ui.position.exit_tag.stop_loss", "止损"),
+              presenter.selectedStopLossRaw,
+              presenter.selectedStopLossMarginReturnPercentHundredths));
     }
     if (presenter.hasSelectedTrailingStop) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(
-                  directionColor(presenter.selectedTrailingStopMarginReturnPercentHundredths)),
-              exitPlanPriceSummary(
-                  session().label("sxb.ui.exit_plan.mode.trailing", "移动止损"),
-                  presenter.selectedTrailingStopRaw,
-                  presenter.selectedTrailingStopMarginReturnPercentHundredths)));
+      summaries.add(
+          exitPlanPriceSummary(
+              session().label("sxb.ui.position.exit_tag.trailing", "追踪"),
+              presenter.selectedTrailingStopRaw,
+              presenter.selectedTrailingStopMarginReturnPercentHundredths));
     }
+    String summaryText;
+    TradingFormContentV1.ToneV1 summaryTone;
+    if (summaries.isEmpty()) {
+      summaryText = session().label("sxb.ui.position.exit_plans_none", "未设置");
+      summaryTone = TradingFormContentV1.ToneV1.MUTED;
+    } else {
+      summaryText = summaries.get(0);
+      if (summaries.size() > 1) {
+        summaryText +=
+            " · "
+                + String.format(
+                    Locale.ROOT,
+                    session().label("sxb.ui.position.exit_plans_more", "%d more"),
+                    summaries.size() - 1);
+      }
+      summaryTone = TradingFormContentV1.ToneV1.INFO;
+    }
+    blocks.add(
+        TradingFormContentV1.row(
+            20,
+            6,
+            TradingFormContentV1.textCell(
+                    TradingFormContentV1.TextRoleV1.CAPTION,
+                    TradingFormContentV1.ToneV1.MUTED,
+                    session().label("sxb.ui.position.exit_plan", "自动退出"),
+                    1f,
+                    labelWidth,
+                    UiTextAlignment.LEFT)
+                .withFixedWidth(labelWidth),
+            TradingFormContentV1.textCell(
+                TradingFormContentV1.TextRoleV1.BODY,
+                summaryTone,
+                summaryText,
+                1f,
+                120,
+                UiTextAlignment.LEFT)));
   }
 
   TradingFormContentV1.ToneV1 formToneForColor(Color color) {
@@ -7055,7 +7257,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         + " "
         + TradingTerminalSessionController.priceText(Price.ofRaw(triggerRaw))
         + " "
-        + String.format(Locale.ROOT, "(%+.2f%%)", marginReturnPercentHundredths / 100d);
+        + String.format(Locale.ROOT, "%+.2f%%", marginReturnPercentHundredths / 100d);
   }
 
   TradingFormContentV1 accountActionTicketContent(CommittedSnapshotV1 current) {

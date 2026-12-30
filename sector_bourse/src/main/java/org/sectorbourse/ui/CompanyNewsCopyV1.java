@@ -14,8 +14,12 @@ import java.util.Objects;
 
 /** 公司公开资讯的本地化多模板选择器。 */
 public final class CompanyNewsCopyV1 {
-  /** 每个事件大类拥有的标题/正文模板数量；资源键与语言包必须完整覆盖该集合。 */
-  public static final int VARIANT_COUNT = 8;
+  /**
+   * 标题、导语主体和背景解读各自拥有的模板数量。
+   *
+   * <p>三段独立选槽可形成 12 × 12 × 12 种组合；各槽位只改变措辞，事实始终来自同一组占位符。
+   */
+  public static final int VARIANT_COUNT = 12;
 
   private static final String TEMPLATE_PREFIX = "sxb.ui.company.news_template.";
   private static final String CATEGORY_PREFIX = "sxb.ui.company.news_category.";
@@ -162,7 +166,11 @@ public final class CompanyNewsCopyV1 {
     }
   }
 
-  /** 解析一条本地化多模板新闻；标题与正文使用独立哈希字节避免总是成对重复。 */
+  /**
+   * 解析一条本地化多模板新闻；标题、正文和背景使用独立哈希字节选择槽位。
+   *
+   * <p>12 套标题、12 套主体和 12 套背景组合后可得到 1728 种不同成稿，同一稳定事件身份在重绘、 读档和切换语言时仍保持完全相同的槽位，不依赖语言相关哈希或浮点随机数。
+   */
   public static CopyV1 resolve(RequestV1 request, LookupV1 lookup) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(lookup, "lookup");
@@ -202,6 +210,7 @@ public final class CompanyNewsCopyV1 {
    * 解析季度、半年度或年度经营报告模板。
    *
    * <p>报告卡片是当前已提交投影的只读快照，不写入历史档案；同一公司、同一周期和同一报告类型 使用稳定身份选槽，因此每日刷新只更新事实占位符，不会让标题模板随机跳动。
+   * 标题、主体和背景解读同样使用独立槽位，使季度、半年和年度报告在保持事实一致的同时拥有更完整的新闻写法。
    */
   public static CopyV1 resolveReport(ReportRequestV1 request, LookupV1 lookup) {
     Objects.requireNonNull(request, "request");
@@ -218,7 +227,14 @@ public final class CompanyNewsCopyV1 {
     String bodyFallback = request.operations + " · " + request.scale + " · " + request.markets;
     String title = renderReport(lookup.text(titleKey, titleFallback), request, false);
     String body = renderReport(lookup.text(bodyKey, bodyFallback), request, true);
-    return new CopyV1(category, title, body);
+    int contextIndex = Byte.toUnsignedInt(digest[2]) % VARIANT_COUNT;
+    String contextFallback = request.period + " · " + request.status + " · " + request.coverage;
+    String context =
+        renderReport(
+            lookup.text(TEMPLATE_PREFIX + "report.context." + contextIndex, contextFallback),
+            request,
+            true);
+    return new CopyV1(category, title, body + "\n\n" + context);
   }
 
   private static String render(String template, RequestV1 request, boolean includeDirection) {

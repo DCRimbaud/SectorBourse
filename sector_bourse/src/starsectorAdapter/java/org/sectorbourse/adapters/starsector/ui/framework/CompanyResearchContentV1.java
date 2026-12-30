@@ -4,7 +4,7 @@
  * 不变量：列规格与行单元格数量一致；页签索引和分页动作在构造期校验。
  * 边界：不读取工作区、市场、存档或本地化资源，不执行命令，不生成财务或新闻数据。
  * 失败语义：空页签、列数不一致、非法权重或空动作立即拒绝。
- * 最近修改：2026-12-14。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -223,10 +223,54 @@ public final class CompanyResearchContentV1 {
     }
   }
 
+  /** 新闻正文内需要独立着色的精确子串；显式 ARGB 优先，否则在绘制时解析语义主题色。 */
+  public static final class NewsHighlightV1 {
+    private final String text;
+    private final ToneV1 tone;
+    private final int colorArgb;
+
+    /** 创建跟随当前主题解析的语义高亮。 */
+    public NewsHighlightV1(String text, ToneV1 tone) {
+      this(text, tone, 0);
+    }
+
+    /** 创建携带公司/势力识别色的显式高亮。 */
+    public NewsHighlightV1(String text, int colorArgb) {
+      this(text, ToneV1.TEXT, colorArgb);
+    }
+
+    private NewsHighlightV1(String text, ToneV1 tone, int colorArgb) {
+      String checked = Objects.requireNonNull(text, "text").trim();
+      if (checked.isEmpty()) {
+        throw new IllegalArgumentException("news highlight text must not be blank");
+      }
+      this.text = checked;
+      this.tone = Objects.requireNonNull(tone, "tone");
+      if (colorArgb != 0 && (colorArgb >>> 24) == 0) {
+        throw new IllegalArgumentException("news highlight color must be visible");
+      }
+      this.colorArgb = colorArgb;
+    }
+
+    public String text() {
+      return text;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+
+    /** 返回显式 ARGB；零值表示绘制时从 tone 解析。 */
+    public int colorArgb() {
+      return colorArgb;
+    }
+  }
+
   /**
    * 一条已格式化的公司新闻卡片。
    *
-   * <p>标题和正文由调用方结合统一语言包与稳定事件身份生成；本 DTO 不拼接语言、不在绘制阶段 查表，也不修改公司或市场状态。`rowId` 只用于测试和稳定检索，不进入业务哈希。
+   * <p>标题、正文和高亮子串均由调用方结合统一语言包与稳定事件身份生成；本 DTO 不拼接语言、 不在绘制阶段查表，也不修改公司或市场状态。`rowId`
+   * 只用于测试和稳定检索，不进入业务哈希。
    */
   public static final class NewsCardV1 {
     private final String rowId;
@@ -237,6 +281,7 @@ public final class CompanyResearchContentV1 {
     private final String market;
     private final String bias;
     private final ToneV1 tone;
+    private final List<NewsHighlightV1> bodyHighlights;
 
     public NewsCardV1(
         String rowId,
@@ -247,6 +292,29 @@ public final class CompanyResearchContentV1 {
         String market,
         String bias,
         ToneV1 tone) {
+      this(
+          rowId,
+          date,
+          category,
+          title,
+          body,
+          market,
+          bias,
+          tone,
+          Collections.<NewsHighlightV1>emptyList());
+    }
+
+    /** 创建带精确子串高亮的新闻卡片；空列表保持普通纯色正文。 */
+    public NewsCardV1(
+        String rowId,
+        String date,
+        String category,
+        String title,
+        String body,
+        String market,
+        String bias,
+        ToneV1 tone,
+        List<NewsHighlightV1> bodyHighlights) {
       String checkedId = Objects.requireNonNull(rowId, "rowId").trim();
       if (checkedId.isEmpty()) {
         throw new IllegalArgumentException("news card rowId must not be blank");
@@ -259,6 +327,13 @@ public final class CompanyResearchContentV1 {
       this.market = Objects.requireNonNull(market, "market");
       this.bias = Objects.requireNonNull(bias, "bias");
       this.tone = Objects.requireNonNull(tone, "tone");
+      List<NewsHighlightV1> copied = new ArrayList<NewsHighlightV1>();
+      if (bodyHighlights != null) {
+        for (NewsHighlightV1 highlight : bodyHighlights) {
+          copied.add(Objects.requireNonNull(highlight, "news highlight"));
+        }
+      }
+      this.bodyHighlights = Collections.unmodifiableList(copied);
     }
 
     public String rowId() {
@@ -291,6 +366,11 @@ public final class CompanyResearchContentV1 {
 
     public ToneV1 tone() {
       return tone;
+    }
+
+    /** 返回正文和标题可复用的精确子串高亮；未命中的子串不会影响普通绘制。 */
+    public List<NewsHighlightV1> bodyHighlights() {
+      return bodyHighlights;
     }
   }
 

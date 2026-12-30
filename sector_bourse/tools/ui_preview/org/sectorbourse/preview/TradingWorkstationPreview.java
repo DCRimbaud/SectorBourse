@@ -495,7 +495,9 @@ public final class TradingWorkstationPreview {
     }
 
     drawHeader(graphics, layout, workspace, inspectorVisible, frameTimeNanos, hoverNavigation);
-    if (workspace == Workspace.TRADING || workspace == Workspace.MARKETS) {
+    if (workspace == Workspace.TRADING
+        || workspace == Workspace.INPUT
+        || workspace == Workspace.MARKETS) {
       PreviewMarketRailV1.draw(
           graphics, layout.marketWatch(), grouped, workspace == Workspace.MARKETS, frameTimeNanos);
     } else if (isCompanyWorkspace(workspace)) {

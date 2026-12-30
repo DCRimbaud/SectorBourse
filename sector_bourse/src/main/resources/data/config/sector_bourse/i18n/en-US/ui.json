@@ -1,7 +1,7 @@
 {
   "schema": "sector_bourse.i18n.v1",
   "locale": "en-US",
-  "sourceRevision": "content:company-news-0.10.0",
+  "sourceRevision": "content:localized-news-0.10.0",
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.ui.readonly.banner": {
@@ -677,7 +677,7 @@
       "maxLength": 16
     },
     "sxb.ui.position.auto_batch_remaining": {
-      "text": "left",
+      "text": "Left",
       "maxLength": 8
     },
     "sxb.ui.position.none": {
@@ -733,7 +733,7 @@
       "maxLength": 12
     },
     "sxb.ui.position.leverage": {
-      "text": "Leverage",
+      "text": "Lev",
       "maxLength": 16
     },
     "sxb.ui.position.stop": {
@@ -741,7 +741,7 @@
       "maxLength": 16
     },
     "sxb.ui.position.exit_plan": {
-      "text": "TP / SL",
+      "text": "Auto exit",
       "maxLength": 16
     },
     "sxb.ui.position.cancel_auto_batch": {
@@ -749,23 +749,63 @@
       "maxLength": 20
     },
     "sxb.ui.position.exit_prices_empty": {
-      "text": "TP -- / SL --",
+      "text": "Auto exit: Not set",
       "maxLength": 32
     },
+    "sxb.ui.position.exit_plans_none": {
+      "text": "Not set",
+      "maxLength": 16
+    },
+    "sxb.ui.position.exit_plans_more": {
+      "text": "%d more",
+      "maxLength": 24
+    },
+    "sxb.ui.position.exit_plans_prefix": {
+      "text": "Auto exit",
+      "maxLength": 16
+    },
+    "sxb.ui.position.exit_tag.take_profit": {
+      "text": "TP",
+      "maxLength": 8
+    },
+    "sxb.ui.position.exit_tag.stop_loss": {
+      "text": "SL",
+      "maxLength": 8
+    },
+    "sxb.ui.position.exit_tag.trailing": {
+      "text": "Trail",
+      "maxLength": 12
+    },
     "sxb.ui.exit_plan.title": {
-      "text": "Position TP / SL plan",
+      "text": "Exit plan",
       "maxLength": 40
     },
     "sxb.ui.exit_plan.subtitle": {
-      "text": "Submits the exit order only after the trigger. Nothing sells early.",
+      "text": "Submits an exit order only after the trigger.",
       "maxLength": 96
     },
-    "sxb.ui.exit_plan.trigger": {
+    "sxb.ui.exit_plan.section.mode": {
+      "text": "Plan type",
+      "maxLength": 24
+    },
+    "sxb.ui.exit_plan.section.trigger": {
       "text": "Trigger",
+      "maxLength": 24
+    },
+    "sxb.ui.exit_plan.section.execution": {
+      "text": "Execution",
+      "maxLength": 24
+    },
+    "sxb.ui.exit_plan.trigger": {
+      "text": "Trigger price",
       "maxLength": 16
     },
+    "sxb.ui.exit_plan.activation_price": {
+      "text": "Activation price",
+      "maxLength": 20
+    },
     "sxb.ui.exit_plan.trigger_basis": {
-      "text": "Trigger basis",
+      "text": "Trigger by",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.basis.percent": {
@@ -773,15 +813,15 @@
       "maxLength": 16
     },
     "sxb.ui.exit_plan.basis.price": {
-      "text": "Fixed price",
+      "text": "Set price",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.return_percent": {
-      "text": "Margin P/L",
+      "text": "Target %",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.presets": {
-      "text": "Presets",
+      "text": "Quick %",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.percent_prompt": {
@@ -797,35 +837,51 @@
       "maxLength": 144
     },
     "sxb.ui.exit_plan.distance": {
-      "text": "Distance",
+      "text": "Trail gap",
       "maxLength": 16
     },
     "sxb.ui.exit_plan.quantity": {
       "text": "Exit ratio",
       "maxLength": 16
     },
+    "sxb.ui.exit_plan.quantity_all": {
+      "text": "All",
+      "maxLength": 8
+    },
+    "sxb.ui.exit_plan.quantity_custom": {
+      "text": "Custom",
+      "maxLength": 12
+    },
+    "sxb.ui.exit_plan.quantity_prompt": {
+      "text": "Enter an exit percentage from 1 to 100.",
+      "maxLength": 64
+    },
+    "sxb.ui.exit_plan.quantity_title": {
+      "text": "Exit ratio (%)",
+      "maxLength": 24
+    },
     "sxb.ui.exit_plan.mode.take_profit": {
-      "text": "Fixed TP",
+      "text": "Take profit",
       "maxLength": 20
     },
     "sxb.ui.exit_plan.mode.stop_loss": {
-      "text": "Fixed SL",
+      "text": "Stop loss",
       "maxLength": 20
     },
     "sxb.ui.exit_plan.mode.trailing": {
-      "text": "Trailing",
+      "text": "Trailing stop",
       "maxLength": 20
     },
     "sxb.ui.exit_plan.take_profit_help": {
-      "text": "Submits a protected sell for the chosen portion when the mark reaches the trigger.",
+      "text": "When the mark reaches the target, a protected sell is submitted for the chosen portion.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.stop_loss_help": {
-      "text": "Submits a protected sell for the chosen portion when the mark drops to the trigger.",
+      "text": "When the mark falls to the stop, a protected sell is submitted for the chosen portion.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.trailing_help": {
-      "text": "Once active, follows the price and exits after a %s%% pullback.",
+      "text": "Activates at %s; then trails the best price and exits after a %s%% pullback.",
       "maxLength": 112
     },
     "sxb.ui.exit_plan.oco_unavailable": {
@@ -869,8 +925,16 @@
       "maxLength": 112
     },
     "sxb.ui.position.close": {
+      "text": "Prepare close",
+      "maxLength": 20
+    },
+    "sxb.ui.position.close_ratio_short": {
       "text": "Close",
-      "maxLength": 16
+      "maxLength": 12
+    },
+    "sxb.ui.position.close_all_short": {
+      "text": "All",
+      "maxLength": 12
     },
     "sxb.ui.position.close_submit": {
       "text": "Close position",
@@ -1059,6 +1123,26 @@
     "sxb.ui.market.inspector.title": {
       "text": "Market details",
       "maxLength": 24
+    },
+    "sxb.ui.market.inspector.snapshot": {
+      "text": "Market snapshot",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.quote_book": {
+      "text": "Quote book",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.profile": {
+      "text": "Company and position",
+      "maxLength": 32
+    },
+    "sxb.ui.market.inspector.metric": {
+      "text": "Item",
+      "maxLength": 16
+    },
+    "sxb.ui.market.inspector.value": {
+      "text": "Value",
+      "maxLength": 16
     },
     "sxb.ui.market.today_change": {
       "text": "Today",
@@ -2785,7 +2869,7 @@
       "maxLength": 16
     },
     "sxb.ui.account.calendar.no_activity": {
-      "text": "No committed account activity on this day",
+      "text": "No account activity recorded on this day",
       "maxLength": 96
     },
     "sxb.ui.account.activity.page": {
@@ -3740,6 +3824,14 @@
       "text": "Corporate update",
       "maxLength": 32
     },
+    "sxb.ui.company.news_corporate_filings": {
+      "text": "corporate filings",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_pressure_na": {
+      "text": "n/a",
+      "maxLength": 16
+    },
     "sxb.ui.company.news_category.operations": {
       "text": "Operations",
       "maxLength": 16
@@ -3821,140 +3913,200 @@
       "maxLength": 16
     },
     "sxb.ui.company.report.operations": {
-      "text": "Current operating projection",
+      "text": "Current operations",
       "maxLength": 32
     },
     "sxb.ui.company.report.market_unit": {
-      "text": "markets",
-      "maxLength": 16
+      "text": "Markets covered",
+      "maxLength": 24
     },
     "sxb.ui.company.report.missing_market_unit": {
-      "text": "markets missing",
-      "maxLength": 16
+      "text": "Missing markets",
+      "maxLength": 24
     },
     "sxb.ui.company.report.note": {
-      "text": "Data as of %s; unaudited snapshot of current projections.",
+      "text": "As of %s; unaudited snapshot.",
       "maxLength": 112
     },
     "sxb.ui.company.news_template.headline.0": {
-      "text": "{company} update: {event} affects {market} operations",
+      "text": "{company} update: {event} reshapes the {market} outlook",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.1": {
-      "text": "{market} alert: {event} shapes {company} outlook",
+      "text": "{company} in focus as {event} develops in {market}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.2": {
-      "text": "{company} alert: {event} draws focus in {market}",
+      "text": "What {event} in {market} means for {company}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.3": {
-      "text": "{event} emerges in {market}; {company} in focus",
+      "text": "{company} on watch after {event} reaches {market}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.4": {
-      "text": "{company} business watch: {event} shifts {market} expectations",
+      "text": "New developments: {event} in {market} and the read-through for {company}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.5": {
-      "text": "{market} new development: {event} brings {company} onto watch",
+      "text": "{event} draws fresh attention to {company} across {market}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.6": {
-      "text": "{company} filing brief: {event} recorded for {market}",
+      "text": "{company} outlook takes shape as {event} unfolds in {market}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.headline.7": {
-      "text": "{event} puts {company} in view as {market} reassesses outlook",
+      "text": "Update from {market}: {event} and what it means for {company}",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
+    "sxb.ui.company.news_template.headline.8": {
+      "text": "{event} in {market} puts {company} in the spotlight",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.9": {
+      "text": "{company} tracks {event} as {market} conditions shift",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.10": {
+      "text": "Watchlist: {event} and {company} in {market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.11": {
+      "text": "{company}, {event}, and the {market} story to watch",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
     "sxb.ui.company.news_template.body.0": {
-      "text": "{company}'s latest public records for {market} include {event}. The source-weighted reading is a {bias} signal with {pressure} effective pressure; the market will watch follow-up trading, prices and operating data to judge whether the effect persists.",
+      "text": "New disclosures from {market} have brought {event} into focus as a fresh factor shaping expectations for {company}. The current directional read is {bias}, while modelled pressure stands at {pressure}. Market participants caution that the first move in prices reflects positioning and sentiment as much as fundamentals; it does not yet establish whether the development will reach orders, costs, or cash flow. Investors will compare later notices, trading activity, and operating updates to see whether the evidence builds in one direction. If it does, the market may give the event greater weight in valuation; if the signal fades, it is more likely to be treated as a temporary disruption.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.1": {
-      "text": "Public information from {market} shows {event} among the recent business items on the watch list for {company}. The current bias is {bias} with {pressure} effective pressure; until more evidence arrives, investors are mainly focused on duration and the effect on supply and costs.",
+      "text": "The latest information from {market} shows that discussion around {event} is beginning to affect the business outlook for {company}. The prevailing directional call is {bias}, with pressure measured at {pressure}. Attention is shifting from the headline itself to the operating effects that can be verified: whether orders rise, supply tightens, costs increase, or management changes its plans. Price movement immediately after a notice reveals how capital is interpreting the news, but the durability of any trend will depend on follow-up disclosures and trading data. Until that confirmation arrives, the market is likely to revise its view quickly as new facts emerge.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.2": {
-      "text": "News of {event} has brought {company} onto the watch list for {market}. Public data currently reads {bias} at {pressure} pressure; follow-up capacity plans, inventory changes and operating disclosures will shape the market's view.",
+      "text": "A new disclosure from {market} has returned {event} and {company} to the same watch list. At this stage, the directional reading is {bias} and modelled pressure is {pressure}. Investors are separating the near-term and medium-term effects: the first usually appears in quotes and trading activity, while the second depends on capacity use, inventory turnover, delivery schedules, and profit margins. If several public data points continue to tell the same story, expectations may move steadily in one direction. If the evidence conflicts, many participants are likely to wait for clearer confirmation rather than commit to a single interpretation.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.3": {
-      "text": "{event} is affecting expectations in {market} and touches {company}'s related business. The current signal is {bias} with {pressure} effective pressure; traders are also watching the price reaction, trading activity and whether fundamentals keep pace.",
+      "text": "Attention around {event} is spreading through {market}, bringing the related operations of {company} into the investor spotlight. The current public signal is {bias}, with pressure at {pressure}. Analysts note that headlines affect valuation mainly when they translate into operating figures. The market will keep comparing supply and demand changes, contract execution, cost structure, and cash generation. If the effect remains confined to sentiment, expectations could recover quickly. If it continues to appear in orders and earnings, the issue may begin to carry more weight in longer-term pricing and investment decisions.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.4": {
-      "text": "Public records show {event} in {market}, with the change touching {company}'s business exposure. The reading is {bias} at {pressure} effective pressure; whether the event persists will depend on later notices and actual operating data.",
+      "text": "Public records from {market} identify {event} as a new variable affecting the outlook for {company}. The current direction is {bias}, with pressure at {pressure}. Institutional and retail investors are waiting for additional details to determine whether this is a local disturbance or an event capable of changing the earnings path. Points to watch include whether later notices provide measurable figures, whether related costs remain controlled, whether trading activity confirms the move, and whether peers report similar effects. The market is unlikely to adjust valuation assumptions materially until several independent pieces of evidence line up.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.5": {
-      "text": "{event} has emerged in {market}, a market covered by {company}. Public information currently reads {bias} with {pressure} effective pressure; how the market weighs potential gains and risks will depend on supply, costs and demand.",
+      "text": "{company} is back in focus after new developments around {event} emerged in {market}. The current directional reading is {bias}, with pressure at {pressure}. On the trading desk, the initial reaction is being attributed mainly to changing expectations and position adjustments rather than a completed reassessment of fundamentals. Investors will now watch order flow, inventory levels, shipping and procurement arrangements, and the next operating update for measurable detail. If later evidence supports the present direction, volatility may persist; if the information remains thin, prices could return quickly toward the prior range.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.6": {
-      "text": "{event} has been added to {company}'s public news feed for {market}. The current reading is {bias} with {pressure} effective pressure; clues to watch include prices, trading activity, facility status and company notices.",
+      "text": "The latest notice from {market} makes {event} an important item in the operating review of {company}. The market currently reads the development as {bias}, with a pressure indicator of {pressure}. Unlike pure headline trading, institutional investors are more concerned with whether the matter can alter revenue timing, the cost curve, or capital spending plans. Over the coming sessions, trading structure, price strength, and company disclosures will jointly shape expectations. Before hard data arrives, any single indicator offers only limited guidance, and the market is likely to keep room for another round of repricing.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.7": {
-      "text": "Public market records show {event} in {market}, drawing attention to {company}. The current signal is {bias} with {pressure} effective pressure; the effect on operations and valuation still needs confirmation from more data.",
+      "text": "After {event} entered the market view through {market}, the related risks and opportunities for {company} became a central topic. The current model direction is {bias}, with pressure at {pressure}. Some funds have already adjusted positions around the news, while a broader group of investors is waiting for confirmation about the scope, duration, and the company's ability to absorb the effect through operating measures. If later data shows the impact is manageable, the market may lower its risk premium. If disruption spreads to supply chains or deliveries, both valuation and short-term volatility could adjust further.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
-      "maxLength": 512
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.8": {
+      "text": "Market participants are assessing the chain of effects from {event} across {market} and {company}. The current public reading is {bias}, with pressure at {pressure}. Initial reactions tend to concentrate in quotes, trading activity, and sentiment indicators, while operating changes appear later. Investors will compare inventory, shipping, procurement costs, capacity plans, and cash conversion against historical norms. If several measures move away from their usual levels at the same time, the event is more likely to be persistent. If the change remains localized, expectations may settle again once the data confirm the limited scope.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.9": {
+      "text": "A new item from {market} has placed {event} on the tracking list for {company}. The current directional call is {bias}, with pressure at {pressure}. Market observers say the priority is to separate known facts, possible management responses, and investor speculation. If later notices provide a clear timetable or quantified impact, expectations can converge more quickly. If the language remains general, traders may continue to treat the issue as a short-term story while waiting for operating data to show whether it is a one-off disturbance or a medium-term change.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.10": {
+      "text": "News from {market} has made {event} a development that {company} now needs to explain. The immediate direction is {bias}, with pressure at {pressure}. The market is watching price strength, trading activity, and supply-chain feedback at the same time to see whether the signals point to the same conclusion. If later disclosures confirm changes in orders, costs, or capacity, the event may gain more weight in valuation. If public statements diverge from price behavior, investors may reduce exposure first and wait for cleaner evidence.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.11": {
+      "text": "A new report from {market} is bringing {event} into the core discussion around {company}. Direction currently reads {bias}, with pressure at {pressure}. The market has not yet formed a consensus on magnitude, so attention is focused on measurable evidence: whether supply is constrained, orders are shifting, costs are rising, or the company is changing its operating plans. The more specific follow-up disclosures are, the more stable the pricing response is likely to become. Without further confirmation, the effect may remain concentrated in short-term expectations.",
+      "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1800
     },
     "sxb.ui.company.news_template.context.0": {
-      "text": "Market participants said the impact of {event} will depend mainly on how long it lasts and how it is carried out. If supply or operations are materially disrupted, prices, inventories and shipping schedules in {market} may move first, with effects later feeding into expectations for {company}.",
+      "text": "The first thing to watch is follow-through. If prices, trading activity, and operating reports tied to {company} continue to point the same way after {event}, the effect on {market} could broaden. If the evidence fades, expectations may reset quickly. Markets rarely complete a reassessment on a single headline; they usually wait for a sequence of confirming data points before treating a move as durable.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.1": {
-      "text": "At the company level, {event} ultimately shows up in utilization, procurement costs and cash flow. The larger {company}'s exposure to {market}, the more closely investors tend to watch its next financial report and operating disclosures, though the final size of the effect still depends on actual trading and costs.",
+      "text": "Investors are separating the initial message about {event} from verifiable data. For {company}, later disclosures from {market} matter most, especially on supply, costs, and capacity. A short-lived disturbance and a persistent change carry very different valuation implications. Company guidance, actual trading activity, and operating data therefore remain the most important items to watch in the next phase.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.2": {
-      "text": "Public information is still developing, and investors are watching whether {event} persists and whether {company} changes production, inventory or sales plans. Evidence to watch includes prices and trading activity in {market}, facility status and company notices.",
+      "text": "The market is looking beyond the first move in {market}. What matters for {company} is whether {event} changes actual orders, inventories, or production plans rather than only shifting sentiment for a session or two. Prices and trading activity can react quickly, but operating data will decide whether the change lasts and how it feeds into earnings expectations and valuation ranges.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.3": {
-      "text": "Analysts said such events often move expectations before they reach reported financials. For {company}, supply-demand changes in {market}, the response of peers and the company's own operating resilience will determine whether {event} is a short-lived disruption or a longer-lasting effect.",
+      "text": "Analysts will compare the new information about {event} with later updates from {company} and market data from {market}. A temporary impact would leave medium-term expectations mostly intact. If the effect persists, it would gradually show up in earnings models, cash-flow assumptions, and valuation. That process usually requires multiple filings and a sustained run of trading evidence to reinforce one another.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.4": {
-      "text": "{event} has also drawn attention to the supply chain in {market}. If inventories, shipping or delivery cycles change, prices and orders may react before financial statements do; {company}'s purchasing and sales arrangements will be an important clue to the scale of the effect.",
+      "text": "Attention is likely to follow the chain of effects from {event}. Price action in {market} can react before financial statements do, so shipping, inventory, and purchasing data will be useful early indicators for {company}. The more clearly those figures move, the easier it becomes to translate the initial signal into a concrete assessment of operating impact.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.5": {
-      "text": "The market is watching whether {event} changes the supply-demand balance in {market}. For {company}, shifts in revenue, upkeep and capital plans need to be read alongside later notices; one headline is not enough to capture long-term profitability.",
+      "text": "The immediate reaction to {event} is only one part of the story. For {company}, the key test is whether management keeps its operating plans intact or revises capacity, costs, and capital spending in response to conditions in {market}. The next update will help investors determine whether the company is responding deliberately or simply absorbing an external shock.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.6": {
-      "text": "Peers may also feel the effects of {event}, changing the competitive picture in {market}. Investors will compare {company}'s capacity, inventory and risk controls with rivals to judge whether the change creates a relative advantage.",
+      "text": "Peer companies and suppliers may also feel the effects of {event}. Their response could change the competitive balance in {market} and help determine whether {company} gains a lasting advantage or merely absorbs a short-lived disruption. Comparing capacity, inventory, and risk controls across rivals helps separate company-specific issues from pressure shared across the industry.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.7": {
-      "text": "Next, the market will wait for further disclosures from {company} and fuller price and trading data from {market}. If later information about {event} matches the current direction, the effect may broaden; otherwise, expectations could be reassessed.",
+      "text": "The next round of evidence should come from prices, trading activity, and company notices tied to {event}. Directional expectations for {company} can move quickly before fundamentals in {market} catch up, so confirmation is essential. If later information supports the current reading, the theme could stay in focus. If the evidence is insufficient, the market will usually reduce how much weight it assigns to the story.",
       "params": {"company": "string", "market": "string", "event": "string"},
-      "maxLength": 512
+      "maxLength": 1300
+    },
+    "sxb.ui.company.news_template.context.8": {
+      "text": "Market participants are watching {event} for signs of persistence. If later reports support the current reading for {company}, the theme could remain important across {market}. If the evidence falls short, capital is likely to move on to other leads. The timing, frequency, and level of detail in follow-up disclosures will shape how quickly expectations are revised.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1300
+    },
+    "sxb.ui.company.news_template.context.9": {
+      "text": "The practical question is how far the effect of {event} travels from the first disclosure to operations and cash flow at {company}. Until figures from {market} confirm the change, the headline carries more weight than fundamentals. A clear link to revenue, costs, or inventory would make the signal more durable and more likely to matter beyond short-term trading.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1300
+    },
+    "sxb.ui.company.news_template.context.10": {
+      "text": "Traders and longer-term holders are looking at different time horizons around {event}. Short-term flows in {market} may react first, while the durable impact on {company} will depend on demand, supply conditions, and execution. The market will watch both the trading tape and the next operating update to see whether they confirm the same picture.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1300
+    },
+    "sxb.ui.company.news_template.context.11": {
+      "text": "So far, information about {event} is still developing. Further public notices and operating data from {market} will show whether it remains a one-off item for {company} or becomes part of the broader investment case. Until then, the signal should be treated as provisional rather than final, with room to adjust as new evidence arrives.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1300
     },
     "sxb.ui.company.news_template.report.headline.0": {
       "text": "{company} {period} operating report: {status}",
@@ -3962,17 +4114,17 @@
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.1": {
-      "text": "{company} posts {period} operating summary: {status}",
+      "text": "{company} posts {period} results: {status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.2": {
-      "text": "{period} review: {company} operations marked {status}",
+      "text": "{period} review: {company} marked {status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.3": {
-      "text": "{company} files {period} operating and scale data: {status}",
+      "text": "{company} files {period} operating update: {status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
@@ -3987,54 +4139,154 @@
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.6": {
-      "text": "{period} watch: {company} marked {status}",
+      "text": "{period} check: {company} listed as {status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
     "sxb.ui.company.news_template.report.headline.7": {
-      "text": "{company} releases {period} operating and scale overview: {status}",
+      "text": "{company} releases {period} operating review: {status}",
       "params": {"company": "string", "period": "string", "status": "string"},
       "maxLength": 192
     },
+    "sxb.ui.company.news_template.report.headline.8": {
+      "text": "{company} {period} report card: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.report.headline.9": {
+      "text": "{period} operating brief: {company} · {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.report.headline.10": {
+      "text": "{company} details {period} operations and scale: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.report.headline.11": {
+      "text": "{company} delivers {period} business update: {status}",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 220
+    },
     "sxb.ui.company.news_template.report.body.0": {
-      "text": "{company} released its {period} operating snapshot: it currently covers {markets} with {coverage} overall data coverage. {operations}. {scale}. The summary status is {status}. {note}",
+      "text": "{company} released its {period} operating update. {operations}. On scale, {scale}. {markets}; overall data coverage is {coverage}. The report is marked {status}. {note} The snapshot reflects the latest committed figures available for the period and gives investors a compact view of the company's operating base, balance-sheet scale, and market footprint. These figures are point-in-time estimates rather than a complete audited statement. If later disclosures change the picture, both operating expectations and valuation assumptions may need to be revised as the market weighs the new evidence against trading activity.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.1": {
-      "text": "In its {period} report, {company} disclosed the following operations: {operations}. On scale, {scale}; market coverage is {markets} with {coverage} data coverage. The current marker is {status}. {note}",
+      "text": "In its {period} report, {company} summarized current operations: {operations}. Scale data: {scale}. {markets}; overall data coverage is {coverage}. The report status is {status}. {note} The update places the operating base, market coverage, and asset scale in one view while keeping unaudited estimates separate from filed history. Investors can use the figures to compare income, upkeep, and the capital base. They should also watch whether changes in market coverage match the pace of expansion; if later notices revise key inputs, conclusions drawn from this snapshot will need to be updated.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.2": {
-      "text": "{period} tracking data shows {company} covering {markets} with {coverage} coverage. On operations, {operations}; on scale, {scale}. The report status is {status}. {note}",
+      "text": "A new {period} report from {company} puts operations in focus: {operations}. The scale profile shows {scale}. {markets}, with overall data coverage at {coverage}. Status: {status}. {note} The report is designed to show how the company's current operating footprint lines up with its market coverage and balance-sheet scale. For investors, the snapshot provides a baseline for judging business size and also highlights where additional market data is still missing. Without a full audit or a longer history, it should be read as a guide to current conditions rather than a final verdict.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.3": {
-      "text": "{company}'s {period} operating summary marks the company {status}. Market coverage is {markets} ({coverage}); {operations}; {scale}. {note}",
+      "text": "{company}'s {period} review lists the following operating picture: {operations}. On scale, {scale}. {markets}; data coverage stands at {coverage}. The report is classified as {status}. {note} Investors can compare operating figures with the company's market reach and asset base, while treating the unaudited snapshot as a current estimate rather than a final filing. Over successive periods, changes in revenue and upkeep should reveal whether the company is expanding or contracting. Those trends are more informative than any single point-in-time total.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.4": {
-      "text": "{company} updated its {period} financial and operating profile: {operations}. For the same period, {scale}. The company covers {markets} with {coverage} overall data coverage, marked {status}. {note}",
+      "text": "The latest {period} operating brief for {company} shows {operations}. Scale: {scale}. {markets}; overall coverage is {coverage}. Status: {status}. {note} This summary brings operating income, upkeep, balance-sheet scale, and market coverage into one view so changes in the business footprint are easier to compare. If the company is broadening its reach or reallocating assets, later reports will show whether revenue growth and maintenance costs turn that expansion into productive capacity. A larger base alone does not establish stronger earnings quality.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.5": {
-      "text": "{company}'s {period} report records a {status} operating status: {operations}. Company scale data shows {scale}. Business coverage is {markets} with {coverage} data coverage. {note}",
+      "text": "{company} updated its {period} business profile. Operations: {operations}. Scale: {scale}. {markets}, with data coverage at {coverage}. Current status: {status}. {note} The report highlights the relationship between the operating base, the balance-sheet scale, and the markets served without presenting the snapshot as an audited financial statement. The market can cross-check this view against later notices and trading activity, focusing on whether operating results continue to cover upkeep and support the asset base.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.6": {
-      "text": "The {period} overview shows {company} covering {markets} at {coverage} coverage. {operations}; {scale}. Based on committed data, the report is marked {status}. {note}",
+      "text": "For {period}, {company} reported the following operating picture: {operations}. The scale profile is {scale}. {markets}, with overall data coverage at {coverage}. Status: {status}. {note} The update gives a structured view of current operations and market presence while leaving room for later disclosures to revise the picture. Investors should read market count together with data coverage: even if asset scale is stable, a narrower observation set or more missing markets could weaken confidence in the operating trend.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
     },
     "sxb.ui.company.news_template.report.body.7": {
-      "text": "{company} released its {period} operating and scale report: {scale}; {operations}. Market coverage is {markets} at {coverage}, with status {status}. {note}",
+      "text": "{company}'s {period} filing gives a clear view of current operations: {operations}. On scale, {scale}. {markets}; data coverage is {coverage}. The report is marked {status}. {note} The snapshot is intended for quick comparison across periods and focuses on operating results, scale, and market coverage rather than short-term price moves. As more reports accumulate, investors can track whether income is growing faster than upkeep, and whether expansion into additional markets is translating into steadier cash generation.",
       "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
-      "maxLength": 640
+      "maxLength": 2600
+    },
+    "sxb.ui.company.news_template.report.body.8": {
+      "text": "The {period} operating summary for {company} shows {operations}. Scale: {scale}. {markets}. Data coverage is {coverage}; report status is {status}. {note} The summary is based on current projections and helps investors track the size of the operating base, the balance-sheet footprint, and the reach of the business. It is most useful when compared with adjacent periods rather than used in isolation. When income, upkeep, and market coverage move in the same direction, the report offers a stronger signal about the quality of expansion.",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2600
+    },
+    "sxb.ui.company.news_template.report.body.9": {
+      "text": "{company} summarized its {period} operations as follows: {operations}. The scale picture: {scale}. {markets}; overall coverage is {coverage}. Current status: {status}. {note} The report is a point-in-time snapshot and should be read alongside later company disclosures and market data. Investors can focus on three relationships: whether operating results are positive, whether the asset base can support current scale, and whether market coverage matches the company's revenue sources. Those links reveal more than any single indicator on its own.",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2600
+    },
+    "sxb.ui.company.news_template.report.body.10": {
+      "text": "A new {period} report from {company} details current operations: {operations}. It also lists {scale}. {markets}, with overall data coverage at {coverage}. The report status is {status}. {note} The update connects the operating base with company scale and market reach so that changes in the footprint are easier to identify at a glance. If the company continues to add or exit markets, later reports should be judged by the operating contribution and upkeep cost of each change, not simply by the size of the asset base.",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2600
+    },
+    "sxb.ui.company.news_template.report.body.11": {
+      "text": "{company}'s {period} update provides this operating summary: {operations}. Company scale: {scale}. {markets}; data coverage is {coverage}. Status: {status}. {note} The snapshot is meant to show the current shape of the business at a glance, with operating performance, scale, and market coverage presented together. Because the figures are unaudited and coverage may still change, the report works best as a starting point for tracking. If later notices confirm the current trend, the market can gradually raise its confidence in the operating outlook.",
+      "params": {"company": "string", "period": "string", "status": "string", "markets": "string", "coverage": "string", "scale": "string", "operations": "string", "note": "string"},
+      "maxLength": 2600
+    },
+    "sxb.ui.company.news_template.report.context.0": {
+      "text": "For {company}, the value of the {period} snapshot is not limited to the {status} label; it lies in whether later periods confirm the relationship between operating results, asset scale, and market reach. Investors should compare this report with adjacent periods and watch whether income, upkeep, and coverage move together before changing valuation assumptions. A single snapshot provides a starting point, while a sequence of consistent disclosures carries more weight.",
+      "params": {"company": "string", "period": "string", "status": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.1": {
+      "text": "The report also offers clues about the pace of expansion at {company}. Whether new markets contribute revenue, whether a larger asset base raises upkeep pressure, and whether cash generation keeps pace are the next points to verify. If data coverage at {coverage} improves further while operating performance remains stable, the market may give more credit to growth. Rapid expansion without sufficient execution would raise a different set of risks.",
+      "params": {"company": "string", "coverage": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.2": {
+      "text": "The market will compare {company}'s {operations} with {scale} to judge whether revenue growth rests on a sound asset base. If upkeep remains controlled and covered markets continue to generate real demand, the current position is more likely to support valuation. If scale expands while operating returns improve only slowly, investors will usually take a more cautious view of the next stage of expansion.",
+      "params": {"company": "string", "operations": "string", "scale": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.3": {
+      "text": "From a valuation perspective, the {period} report provides a baseline that can be tracked over time. {markets} shows the reach of the business, but the market cares more about whether those markets convert into steady orders and earnings. Later notices that improve operating results, ease upkeep pressure, and fill missing data would make the current {status} view easier to support; otherwise, short-term trading may remain dominant.",
+      "params": {"period": "string", "markets": "string", "status": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.4": {
+      "text": "Investors should also note the limits of the report: it describes an unaudited current state rather than a complete accounting period. If {company} later provides more detail on capacity, costs, or cash flow, the market will recalibrate its view of {period}. Higher data coverage makes comparisons across periods more reliable; if coverage narrows, the weight assigned to any single conclusion should be reduced.",
+      "params": {"company": "string", "period": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.5": {
+      "text": "For short-term traders, the report is primarily an expectations anchor. For longer-term holders, the more important question is whether {company} can turn its current asset base into sustained cash flow. Watch data completeness at {coverage} alongside changes in {markets}: expansion accompanied by better operations is more credible, while rising scale without improving returns calls the quality of growth into question.",
+      "params": {"company": "string", "coverage": "string", "markets": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.6": {
+      "text": "The {status} label is a point-in-time assessment that still has to pass an operating test. The market will watch whether {company} expands or narrows its footprint in the next period and whether {operations} can cover upkeep. Consistent movement across adjacent periods would make forecasts more stable. Repeated reversals would instead point to uncertainty in either the business environment or the data itself.",
+      "params": {"status": "string", "company": "string", "operations": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.7": {
+      "text": "For {company}, the {period} report is best read alongside trading activity and later announcements. Prices often reflect changing expectations first, while operating data determine whether those expectations can hold. If demand linked to {markets} genuinely strengthens and {scale} is not eroded by excessive upkeep, the market is more likely to treat the improvement as a medium-term trend rather than a single-period fluctuation.",
+      "params": {"company": "string", "period": "string", "markets": "string", "scale": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.8": {
+      "text": "The next question is whether {company} can sustain its {status} position and translate the existing asset base into steadier operating results. Data coverage of {coverage} makes cross-period comparison more reliable, and investors should also watch whether external market conditions alter demand. If later reports confirm both stronger income and broader coverage, the valuation base may become firmer; otherwise, the pace of expansion deserves another review.",
+      "params": {"company": "string", "status": "string", "coverage": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.9": {
+      "text": "This {period} snapshot works best as a tracking baseline rather than a final conclusion. If {company} later provides clearer production, cost, or capital plans, the market will revise its view of scale and profitability. Investors can treat {operations} as the current benchmark, watch whether the next period improves on it, and check whether changes in {markets} are matched by revenue growth.",
+      "params": {"period": "string", "company": "string", "operations": "string", "markets": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.10": {
+      "text": "From a risk perspective, expansion at {company} can bring additional revenue but may also raise upkeep and capital requirements. {scale} reflects the present size, so later reports should show whether operating cash flow keeps pace with asset growth. If disclosures after {period} continue to support the {status} view and missing markets are gradually covered, confidence in the outlook may improve; otherwise, volatility can persist.",
+      "params": {"company": "string", "scale": "string", "period": "string", "status": "string"},
+      "maxLength": 1600
+    },
+    "sxb.ui.company.news_template.report.context.11": {
+      "text": "Ultimately, the market will compare this report with actual orders, costs, and cash flow at {company}. The {period} figures provide a baseline, but growth becomes more convincing only if similar trends persist across several periods. Investors should also watch for data gaps: if coverage narrows, even temporarily strong scale figures should not be used to raise long-term earnings expectations too quickly.",
+      "params": {"company": "string", "period": "string"},
+      "maxLength": 1600
     },
     "sxb.ui.company.session_change": {
       "text": "Session",

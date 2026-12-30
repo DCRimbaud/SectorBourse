@@ -3,7 +3,7 @@
  * 输入/输出：标签和 Action 输出保留节点；按压/释放闭合为一次显式激活。
  * 不变量：禁用按钮不激活；释放点必须仍在按钮内；激活只发生一次。
  * 边界：按钮不执行交易校验，不读取业务状态，不创建透明 ButtonAPI 叠层。
- * 最近修改：2026-12-15。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -70,7 +70,8 @@ public final class Button extends UiNode {
     this(style, label, textStyle, textArgb, selectedTextArgb, activation, true);
   }
 
-  private Button(
+  /** 创建由宿主绘制底板、并允许单独指定选中文字色与 chrome 策略的按钮。 */
+  public Button(
       UiStyle style,
       String label,
       UiTextStyle textStyle,
@@ -212,7 +213,13 @@ public final class Button extends UiNode {
       } else if (!enabled) {
         color = theme.colors().mutedText();
       } else if (selected) {
-        color = 0xffffffff;
+        // 自绘底板的按钮没有 solid 选中chrome，必须使用调用方传入的选中文字色；
+        // 否则表格页签/工具项会在浅底上变成不可读的白字。
+        if (drawChrome) {
+          color = 0xffffffff;
+        } else {
+          color = selectedTextArgb;
+        }
       } else if (hovered
           && (textArgb == theme.colors().mutedText()
               || textArgb == theme.colors().border()

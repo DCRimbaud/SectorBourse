@@ -2,7 +2,7 @@
  * 职责：离屏绘制账户页的交易日历方案，覆盖月历、十二个月年历、金额/百分比切换和选中日详情。
  * 输入/输出：账户工作区逻辑边界输出 Java2D 示意像素；只使用确定性预览样本，不读取游戏、运行时或存档。
  * 边界：仅用于界面评审；顶部翻页和切换控件为静态示意，真实点击、滚动与本地化仍由正式 retained UI 实现。
- * 最近修改：2026-12-29。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.preview;
 
@@ -684,7 +684,11 @@ final class PreviewTradingCalendarRedesignV1 {
         directional
             ? pnl > 0d ? positiveFill() : negativeFill()
             : observed ? EMPTY_CELL : NO_DATA_CELL;
-    Color text = directional ? (pnl > 0d ? positiveTone() : negativeTone()) : OUTSIDE_TEXT;
+    // 日期固定留在左上角；有交易记录时再在右下角补当日金额或收益率，避免年历只靠底色编码后失去可读数值。
+    Color dayTone =
+        directional
+            ? pnl > 0d ? positiveTone() : negativeTone()
+            : observed ? PreviewRedesignPrimitivesV1.TEXT : OUTSIDE_TEXT;
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       g.setColor(fill);
@@ -704,7 +708,20 @@ final class PreviewTradingCalendarRedesignV1 {
         y + Math.min(12f, height - 4f),
         width - 8f,
         PreviewRedesignPrimitivesV1.font(11, selected),
-        text);
+        dayTone);
+    if (observed) {
+      // 零值不冒充方向信号；金额与百分比都走同一格内紧凑格式，并由预览截断门禁覆盖中英文最长样本。
+      String value = pnl == 0d ? (percentMode() ? "0%" : "0") : formatYearCellValue(pnl);
+      Color valueTone = directional ? dayTone : PreviewRedesignPrimitivesV1.TEXT;
+      PreviewRedesignPrimitivesV1.textRight(
+          graphics,
+          value,
+          x + width - 4f,
+          y + height - 4f,
+          width - 8f,
+          PreviewRedesignPrimitivesV1.font(10, directional),
+          valueTone);
+    }
   }
 
   private static void drawToolbar(

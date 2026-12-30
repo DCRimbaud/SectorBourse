@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -344,7 +345,11 @@ class MarketScreenerViewTest {
             weightedTile("large", "+1.00%", 8d),
             weightedTile("medium", "+0.50%", 2d),
             weightedTile("small", "-0.20%", 1d));
-    SectorHeatmapV1 heatmap = new SectorHeatmapV1(UiStyle.fixed(900, 360), tiles, ignored -> {});
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(
+            UiStyle.fixed(900, 360),
+            tiles,
+            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
     UiRoot root = new UiRoot(heatmap);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -365,6 +370,40 @@ class MarketScreenerViewTest {
   }
 
   @Test
+  void unchangedWeightContentRefreshReusesTreemapGeometryUntilWeightChanges() {
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(
+            UiStyle.fixed(900, 360),
+            Arrays.asList(
+                weightedTile("large", "+1.00%", 8d),
+                weightedTile("medium", "+0.50%", 2d),
+                weightedTile("small", "-0.20%", 1d)),
+            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
+    UiRoot root = new UiRoot(heatmap);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(900f, 360f), context);
+    UiRect originalLarge = heatmap.tileBounds(0);
+
+    heatmap.updateTiles(
+        Arrays.asList(
+            weightedTile("large", "-3.25%", 8d),
+            weightedTile("medium", "+4.50%", 2d),
+            weightedTile("small", "+0.10%", 1d)));
+    root.layout(UiRect.viewport(900f, 360f), context);
+    assertSame(originalLarge, heatmap.tileBounds(0), "同月同权重仅刷新涨跌色和文字时不得重新执行树图几何布局");
+    assertEquals("-3.25%", heatmap.tiles().get(0).returnText());
+
+    heatmap.updateTiles(
+        Arrays.asList(
+            weightedTile("large", "-3.25%", 12d),
+            weightedTile("medium", "+4.50%", 2d),
+            weightedTile("small", "+0.10%", 1d)));
+    root.layout(UiRect.viewport(900f, 360f), context);
+    assertNotSame(originalLarge, heatmap.tileBounds(0), "跨月权重改变后必须重新计算树图矩形");
+  }
+
+  @Test
   void hundredPlusCompaniesRemainOneScrollableTreemapWithoutOverlap() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
@@ -378,7 +417,10 @@ class MarketScreenerViewTest {
               weight));
     }
     SectorHeatmapV1 heatmap =
-        new SectorHeatmapV1(UiStyle.of().fillWidth(true), tiles, ignored -> {});
+        new SectorHeatmapV1(
+            UiStyle.of().fillWidth(true),
+            tiles,
+            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     MeasureResult measured =
@@ -415,7 +457,9 @@ class MarketScreenerViewTest {
             4d);
     SectorHeatmapV1 heatmap =
         new SectorHeatmapV1(
-            UiStyle.fixed(150, 120), Collections.singletonList(tile), ignored -> {});
+            UiStyle.fixed(150, 120),
+            Collections.singletonList(tile),
+            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
     UiRoot root = new UiRoot(heatmap);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -551,6 +595,11 @@ class MarketScreenerViewTest {
                 : MarketScreenerContentV1.ToneV1.MUTED,
         0.4f,
         selected);
+  }
+
+  /** 纯布局测试不触发热力图选中路由；若几何或命中区域回归导致误触，立即以区块 ID 暴露失败现场。 */
+  private static void rejectUnexpectedHeatmapSelection(String sectorId) {
+    throw new AssertionError("unexpected heatmap selection: " + sectorId);
   }
 
   private static MarketScreenerContentV1.HeatmapTileV1 weightedTile(

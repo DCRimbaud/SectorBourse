@@ -30,8 +30,8 @@ public final class MarketScreenerViewV1 extends UiContainer {
   private static final int PAGER_BUTTON_HEIGHT = TradingWorkstationMetricsV1.CONTROL_HEIGHT;
   private static final int PAGER_SIDE_PADDING = 12;
   private static final int PAGER_STATUS_GAP = 8;
-  private static final int CONTENT_PADDING = 12;
-  private static final int PAGE_SUMMARY_RESERVE = 104;
+  // 摘要卡可换成中英多行，另含滚动内边距、分节标题与表头；预留不足会让最后一整行被视口底边裁掉。
+  private static final int PAGE_SUMMARY_RESERVE = 168;
 
   private final int width;
   private final int height;

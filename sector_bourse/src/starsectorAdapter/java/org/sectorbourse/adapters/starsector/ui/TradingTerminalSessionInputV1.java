@@ -2,7 +2,7 @@
  * 职责：处理交易终端动作 ID、票据/钱包/公司/图表命令、模态草稿和 UI 刷新请求。
  * 边界：只把玩家意图转换为现有命令端口调用；校验、成交和持久化真值仍归 Rust。
  * 线程/生命周期：只由战役主线程上的 TradingTerminalSessionController 持有与释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -50,6 +50,7 @@ import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTrans
 import org.sectorbourse.diagnostics.RuntimeUiStageV1;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.AccountCalendarWindowV1;
+import org.sectorbourse.ui.ActionRouteParserV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
@@ -146,12 +147,17 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       exitPlanMode =
           ExitPlanMode.parse(
               ((String) optionData).substring(OPTION_EXIT_PLAN_MODE_PREFIX.length()));
-      exitPlanTriggerBasis =
-          exitPlanMode == ExitPlanMode.TRAILING_STOP
-              ? ExitPlanTriggerBasis.ABSOLUTE_PRICE
-              : ExitPlanTriggerBasis.RETURN_PERCENT;
       exitPlanError = null;
-      exitPlanPriceDraft = defaultExitPlanPriceText();
+      if (exitPlanMode == ExitPlanMode.TRAILING_STOP) {
+        // 移动止损同时依赖激活价和回撤距离；切换模式时立即按当前回撤档位重算激活价，
+        // 避免界面显示 5% 回撤却沿用固定止盈的旧触发价。
+        exitPlanTriggerBasis = ExitPlanTriggerBasis.ABSOLUTE_PRICE;
+        exitPlanPriceDraft = exitPlanPriceFromDistance(exitPlanTrailingDistanceBps);
+      } else {
+        // 固定止盈/止损默认回到保证金收益口径，并从当前百分比草稿重算触发价。
+        exitPlanTriggerBasis = ExitPlanTriggerBasis.RETURN_PERCENT;
+        restoreExitPlanPercentTrigger();
+      }
       ui().renderLocal();
       return;
     }
@@ -160,8 +166,31 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       exitPlanTriggerBasis =
           ExitPlanTriggerBasis.parse(
               ((String) optionData).substring(OPTION_EXIT_PLAN_BASIS_PREFIX.length()));
-      exitPlanPriceDraft = defaultExitPlanPriceText();
+      if (exitPlanTriggerBasis == ExitPlanTriggerBasis.RETURN_PERCENT) {
+        restoreExitPlanPercentTrigger();
+      } else {
+        exitPlanPriceDraft = defaultExitPlanPriceText();
+      }
       exitPlanError = null;
+      ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_EXIT_PLAN_PERCENT_PRESET_PREFIX)) {
+      // 快捷档位只更新当前退出计划草稿，不直接提交订单；范围守卫让损坏的动作字符串
+      // 失败关闭，不能把越界百分比写进状态。
+      Integer parsedBps =
+          ActionRouteParserV1.parseUnsignedIntSuffix(
+              (String) optionData, OPTION_EXIT_PLAN_PERCENT_PRESET_PREFIX);
+      if (parsedBps == null) {
+        return;
+      }
+      int bps = parsedBps.intValue();
+      if (bps < 100 || bps > 20_000) {
+        return;
+      }
+      exitPlanTriggerBasis = ExitPlanTriggerBasis.RETURN_PERCENT;
+      setExitPlanPercentBps(bps);
       ui().renderLocal();
       return;
     }
@@ -173,11 +202,38 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().openNumericInput(NumericInputTarget.EXIT_PLAN_PERCENT);
       return;
     }
+    if (OPTION_EXIT_PLAN_QUANTITY_EDIT.equals(optionData)) {
+      // 退出比例仍允许 1%–100% 的任意整数；常用档位走快捷按钮，自定义值复用数值输入层，
+      // 避免连续滑杆难精确命中且拖动过程中反复重建面板。
+      ui().openNumericInput(NumericInputTarget.EXIT_PLAN_QUANTITY_PERCENT);
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_EXIT_PLAN_RATIO_PREFIX)) {
+      Integer parsedPercent =
+          ActionRouteParserV1.parseUnsignedIntSuffix(
+              (String) optionData, OPTION_EXIT_PLAN_RATIO_PREFIX);
+      if (parsedPercent == null) {
+        return;
+      }
+      int percent = parsedPercent.intValue();
+      if (percent >= POSITION_CLOSE_MIN_PERCENT && percent <= POSITION_CLOSE_MAX_PERCENT) {
+        // 快捷比例只改退出计划草稿，提交仍由“创建自动退出计划”统一执行；
+        // 这样切换档位不会提前发送任何订单。
+        exitPlanQuantityPercentage = percent;
+        ui().renderLocal();
+      }
+      return;
+    }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_EXIT_PLAN_DISTANCE_PREFIX)) {
-      int bps =
-          Integer.parseInt(
-              ((String) optionData).substring(OPTION_EXIT_PLAN_DISTANCE_PREFIX.length()));
+      Integer parsedBps =
+          ActionRouteParserV1.parseUnsignedIntSuffix(
+              (String) optionData, OPTION_EXIT_PLAN_DISTANCE_PREFIX);
+      if (parsedBps == null) {
+        return;
+      }
+      int bps = parsedBps.intValue();
       exitPlanTrailingDistanceBps = bps;
       exitPlanPriceDraft = exitPlanPriceFromDistance(bps);
       exitPlanError = null;
@@ -200,7 +256,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_POSITION_CLOSE.equals(optionData)) {
-      preparePositionCloseDraft(100);
+      preparePositionCloseDraft(positionClosePercentageDraft);
       return;
     }
     if (optionData instanceof String
@@ -208,7 +264,12 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       int percent =
           Integer.parseInt(
               ((String) optionData).substring(OPTION_POSITION_CLOSE_RATIO_PREFIX.length()));
-      preparePositionCloseDraft(percent);
+      if (percent >= POSITION_CLOSE_MIN_PERCENT && percent <= POSITION_CLOSE_MAX_PERCENT) {
+        // 仓位卡上的比例按钮只更新待提交比例；只有点击“填入平仓单”才写入主票据，
+        // 让选择比例与实际填单成为两个清晰步骤，避免预览选择时悄悄改写票据。
+        positionClosePercentageDraft = percent;
+        ui().renderLocal();
+      }
       return;
     }
     if (OPTION_TICKET_SHORT.equals(optionData)) {
@@ -880,40 +941,29 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
   }
 
   String numericInputTitle() {
-    switch (numericInputTarget) {
-      case QUANTITY:
-        return label("sxb.ui.input.quantity_title", "ORDER QUANTITY");
-      case PRICE:
-        return ticketMode == TicketMode.STOP
-            ? label("sxb.ui.workstation.trigger_price", "TRIGGER PRICE")
-            : label("sxb.ui.workstation.limit_price", "LIMIT PRICE");
-      case EXIT_PLAN_PRICE:
-        return label("sxb.ui.exit_plan.trigger", "EXIT TRIGGER PRICE");
-      case EXIT_PLAN_PERCENT:
-        return label("sxb.ui.exit_plan.return_percent", "PROFIT / LOSS PERCENT");
-      case CREDITS_DEPOSIT:
-        return label("sxb.ui.wallet.custom_deposit", "CUSTOM DEPOSIT");
-      case CREDITS_WITHDRAW:
-        return label("sxb.ui.wallet.custom_withdraw", "CUSTOM WITHDRAWAL");
-      default:
-        throw new AssertionError("unreachable numeric input target");
-    }
+    // 使用穷举 switch 表达式而不是带 default 的语句：新增 NumericInputTarget 时
+    // 编译器会强制补齐标题，避免按钮能打开弹窗却在构建阶段才抛 AssertionError。
+    return switch (numericInputTarget) {
+      case QUANTITY -> label("sxb.ui.input.quantity_title", "ORDER QUANTITY");
+      case PRICE ->
+          ticketMode == TicketMode.STOP
+              ? label("sxb.ui.workstation.trigger_price", "TRIGGER PRICE")
+              : label("sxb.ui.workstation.limit_price", "LIMIT PRICE");
+      case EXIT_PLAN_PRICE -> label("sxb.ui.exit_plan.trigger", "EXIT TRIGGER PRICE");
+      case EXIT_PLAN_PERCENT -> label("sxb.ui.exit_plan.return_percent", "PROFIT / LOSS PERCENT");
+      case EXIT_PLAN_QUANTITY_PERCENT -> label("sxb.ui.exit_plan.quantity_title", "EXIT RATIO (%)");
+      case CREDITS_DEPOSIT -> label("sxb.ui.wallet.custom_deposit", "CUSTOM DEPOSIT");
+      case CREDITS_WITHDRAW -> label("sxb.ui.wallet.custom_withdraw", "CUSTOM WITHDRAWAL");
+    };
   }
 
   /** 数量和信用点只接受整数；价格与收益率允许一个小数点。 */
   TextInputStateV1.ModeV1 numericInputMode() {
-    switch (numericInputTarget) {
-      case QUANTITY:
-      case CREDITS_DEPOSIT:
-      case CREDITS_WITHDRAW:
-        return TextInputStateV1.ModeV1.POSITIVE_INTEGER;
-      case PRICE:
-      case EXIT_PLAN_PRICE:
-      case EXIT_PLAN_PERCENT:
-        return TextInputStateV1.ModeV1.POSITIVE_DECIMAL;
-      default:
-        throw new AssertionError("unreachable numeric input target");
-    }
+    return switch (numericInputTarget) {
+      case QUANTITY, CREDITS_DEPOSIT, CREDITS_WITHDRAW, EXIT_PLAN_QUANTITY_PERCENT ->
+          TextInputStateV1.ModeV1.POSITIVE_INTEGER;
+      case PRICE, EXIT_PLAN_PRICE, EXIT_PLAN_PERCENT -> TextInputStateV1.ModeV1.POSITIVE_DECIMAL;
+    };
   }
 
   void numericInputTextChanged(String value) {
@@ -923,24 +973,21 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
   }
 
   String numericInputPrompt() {
-    switch (numericInputTarget) {
-      case QUANTITY:
-        return label("sxb.ui.input.quantity_prompt", "Type digits, then press Enter.");
-      case PRICE:
-        return label("sxb.ui.input.price_prompt", "Type a price, then press Enter.");
-      case EXIT_PLAN_PRICE:
-        return label(
-            "sxb.ui.exit_plan.price_prompt", "Type a positive trigger price, then press Enter.");
-      case EXIT_PLAN_PERCENT:
-        return label(
-            "sxb.ui.exit_plan.percent_prompt",
-            "Type a positive position return percentage, then press Enter.");
-      case CREDITS_DEPOSIT:
-      case CREDITS_WITHDRAW:
-        return label("sxb.ui.input.credits_prompt", "Enter a whole number of credits.");
-      default:
-        throw new AssertionError("unreachable numeric input target");
-    }
+    return switch (numericInputTarget) {
+      case QUANTITY -> label("sxb.ui.input.quantity_prompt", "Type digits, then press Enter.");
+      case PRICE -> label("sxb.ui.input.price_prompt", "Type a price, then press Enter.");
+      case EXIT_PLAN_PRICE ->
+          label(
+              "sxb.ui.exit_plan.price_prompt", "Type a positive trigger price, then press Enter.");
+      case EXIT_PLAN_PERCENT ->
+          label(
+              "sxb.ui.exit_plan.percent_prompt",
+              "Type a positive position return percentage, then press Enter.");
+      case EXIT_PLAN_QUANTITY_PERCENT ->
+          label("sxb.ui.exit_plan.quantity_prompt", "Enter an exit percentage from 1 to 100.");
+      case CREDITS_DEPOSIT, CREDITS_WITHDRAW ->
+          label("sxb.ui.input.credits_prompt", "Enter a whole number of credits.");
+    };
   }
 
   void confirmNumericInput() {
@@ -976,6 +1023,17 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
           break;
         case EXIT_PLAN_PERCENT:
           setExitPlanPercentBps(PLAYER_NUMERIC_INPUT.parsePercentBps(numericInputDraft));
+          exitPlanError = null;
+          break;
+        case EXIT_PLAN_QUANTITY_PERCENT:
+          // 自定义退出比例复用整数键盘层；解析后仍严格限制在 1%–100%，
+          // 失败时不修改原值，成功时保留底层退出计划弹窗并在重绘后更新选中档位。
+          long exitPercent = PLAYER_NUMERIC_INPUT.parseQuantity(numericInputDraft);
+          if (exitPercent < POSITION_CLOSE_MIN_PERCENT
+              || exitPercent > POSITION_CLOSE_MAX_PERCENT) {
+            throw new IllegalArgumentException("exit-plan percentage must be within 1..100");
+          }
+          exitPlanQuantityPercentage = (int) exitPercent;
           exitPlanError = null;
           break;
         case CREDITS_DEPOSIT:
@@ -1657,6 +1715,19 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         java.math.BigDecimal.valueOf(bps, 2).stripTrailingZeros().toPlainString();
     exitPlanPriceDraft = exitPlanPriceFromPercent(bps);
     exitPlanError = null;
+  }
+
+  /** 以当前百分比草稿恢复收益型触发价；草稿无效时回落到界面默认 10%。 */
+  private void restoreExitPlanPercentTrigger() {
+    int bps = 1_000;
+    try {
+      bps =
+          Math.max(
+              100, Math.min(20_000, PLAYER_NUMERIC_INPUT.parsePercentBps(exitPlanPercentDraft)));
+    } catch (IllegalArgumentException failure) {
+      bps = 1_000;
+    }
+    setExitPlanPercentBps(bps);
   }
 
   void submitExitPlan() {

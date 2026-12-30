@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CompanyNewsCardViewV1Test {
@@ -59,5 +60,78 @@ class CompanyNewsCardViewV1Test {
     assertTrue(
         view.scrollView().contentHeight() >= 120,
         "wrapped news body must contribute real card height");
+  }
+
+  @Test
+  void newsBodyUsesSemanticAndCompanyHighlightsWithoutChangingWrappedText() {
+    List<CompanyResearchContentV1.NewsHighlightV1> highlights =
+        Arrays.asList(
+            new CompanyResearchContentV1.NewsHighlightV1("Corvin Materials", 0xff7c3aed),
+            new CompanyResearchContentV1.NewsHighlightV1(
+                "Deep Anchor", CompanyResearchContentV1.ToneV1.INFO),
+            new CompanyResearchContentV1.NewsHighlightV1(
+                "Bullish", CompanyResearchContentV1.ToneV1.POSITIVE),
+            new CompanyResearchContentV1.NewsHighlightV1(
+                "+1.25%", CompanyResearchContentV1.ToneV1.POSITIVE));
+    CompanyResearchContentV1 content =
+        new CompanyResearchContentV1(
+            Arrays.asList("概览", "资讯"),
+            1,
+            Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+                CompanyResearchContentV1.newsFeed(
+                    Collections.singletonList(
+                        new CompanyResearchContentV1.NewsCardV1(
+                            "signal-highlight",
+                            "206-03-26",
+                            "风险",
+                            "Corvin Materials under watch",
+                            "Corvin Materials operates in Deep Anchor. Current view is Bullish at"
+                                + " +1.25%.",
+                            "Deep Anchor",
+                            "Bullish +1.25%",
+                            CompanyResearchContentV1.ToneV1.POSITIVE,
+                            highlights)))),
+            null);
+    CompanyResearchViewV1 view =
+        new CompanyResearchViewV1(
+            760,
+            520,
+            content,
+            ignored -> {
+              return;
+            });
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(760, 520), context);
+    root.paint(context);
+
+    // RecordingRenderContext 按“文本:边界:字体:颜色:透明度:对齐”记录每段绘制；
+    // 高亮启用后正文会被拆成多个真实片段，因此必须检查拼接后的可见内容与片段颜色，
+    // 不能再用整段字符串相等来误判为未绘制。
+    String painted = String.join("\n", context.texts());
+    assertTrue(painted.contains("Corvin Materials"));
+    assertTrue(painted.contains("Deep Anchor"));
+    assertTrue(painted.contains("Bullish"));
+    assertTrue(painted.contains("+1.25%"));
+    assertTrue(
+        context.texts().stream()
+            .anyMatch(
+                value ->
+                    value.startsWith("Corvin Materials:")
+                        && value.contains(":" + Integer.toHexString(0xff7c3aed) + ":")));
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    assertTrue(
+        context.texts().stream()
+            .anyMatch(
+                value ->
+                    value.startsWith("Deep Anchor:")
+                        && value.contains(":" + Integer.toHexString(colors.info()) + ":")));
+    assertTrue(
+        context.texts().stream()
+            .anyMatch(
+                value ->
+                    value.startsWith("Bullish:")
+                        && value.contains(":" + Integer.toHexString(colors.positive()) + ":")));
   }
 }

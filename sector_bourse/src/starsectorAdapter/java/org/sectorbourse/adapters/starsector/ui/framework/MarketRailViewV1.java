@@ -4,7 +4,7 @@
  * 不变量：行槽与自选槽数量固定；行内容变化只重配现有控件；名称/价格/附加信息/涨跌列不重叠。
  * 边界：不读取运行时、不排序/筛选、不执行交易；滚轮只请求调用方更新可见窗口。
  * 失败语义：非正尺寸在构造期拒绝；页签/控制结构变化时 updateContent 拒绝并要求宿主重建。
- * 最近修改：2026-12-29。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -80,7 +80,9 @@ public final class MarketRailViewV1 extends UiContainer {
   private UiRect countBounds = UiRect.EMPTY;
   private UiRect nameHeaderBounds = UiRect.EMPTY;
   private UiRect priceHeaderBounds = UiRect.EMPTY;
+  private UiRect columnHeaderBounds = UiRect.EMPTY;
   private UiRect emptyMessageBounds = UiRect.EMPTY;
+  private UiRect emptyStateBounds = UiRect.EMPTY;
   private UiRect rowsAreaBounds = UiRect.EMPTY;
   private String hoveredRowId = "";
   private boolean scrollBarHovered;
@@ -114,8 +116,7 @@ public final class MarketRailViewV1 extends UiContainer {
     }
     controlButtons = Collections.unmodifiableList(createdControls);
 
-    int rowPoolSize =
-        Math.max(1, rowCapacity(height, !content.controls().isEmpty()));
+    int rowPoolSize = Math.max(1, rowCapacity(height, !content.controls().isEmpty()));
     List<Button> createdRows = new ArrayList<Button>(rowPoolSize);
     List<GlyphButton> createdToggles = new ArrayList<GlyphButton>(rowPoolSize);
     for (int index = 0; index < rowPoolSize; index++) {
@@ -282,7 +283,9 @@ public final class MarketRailViewV1 extends UiContainer {
     countBounds = UiRect.EMPTY;
     nameHeaderBounds = UiRect.EMPTY;
     priceHeaderBounds = UiRect.EMPTY;
+    columnHeaderBounds = UiRect.EMPTY;
     emptyMessageBounds = UiRect.EMPTY;
+    emptyStateBounds = UiRect.EMPTY;
     rowsAreaBounds = UiRect.EMPTY;
     nameBounds.clear();
     priceBounds.clear();
@@ -353,6 +356,12 @@ public final class MarketRailViewV1 extends UiContainer {
     nameHeaderBounds = UiRect.of(nameLeft, originY + headerTop, layoutLeftWidth, COLUMN_HEIGHT);
     priceHeaderBounds =
         UiRect.of(layoutValueLeft, originY + headerTop, layoutValueWidth, COLUMN_HEIGHT);
+    columnHeaderBounds =
+        UiRect.of(
+            originX + SIDE_PADDING,
+            originY + headerTop,
+            Math.max(1, viewWidth - SIDE_PADDING * 2),
+            COLUMN_HEIGHT);
     int rowsTop = originY + headerTop + COLUMN_HEIGHT + COLUMN_BOTTOM_GAP;
     rowsAreaBounds =
         UiRect.of(
@@ -418,12 +427,23 @@ public final class MarketRailViewV1 extends UiContainer {
       displayMeta.put(row.id(), shown);
     }
     if (content.rows().isEmpty()) {
-      emptyMessageBounds =
+      // 空列表不再把一行提示贴在表头下方；空状态卡片在剩余列表区域内垂直居中，
+      // 高度受 96px 上限约束，避免高侧栏出现夸张的大块空白容器。
+      int availableEmptyHeight = Math.max(44, viewHeight - (rowsTop - originY) - 10);
+      int panelHeight = Math.min(96, availableEmptyHeight);
+      int emptyTop = rowsTop + 4 + Math.max(0, (availableEmptyHeight - panelHeight - 8) / 2);
+      emptyStateBounds =
           UiRect.of(
               originX + SIDE_PADDING,
-              rowsTop + 6,
+              emptyTop,
               Math.max(1, viewWidth - SIDE_PADDING * 2),
-              Math.max(1, Math.min(48, viewHeight - (rowsTop - originY) - 10)));
+              panelHeight);
+      emptyMessageBounds =
+          UiRect.of(
+              emptyStateBounds.x() + 10f,
+              emptyStateBounds.y() + (emptyStateBounds.height() - 18f) * 0.5f,
+              Math.max(1f, emptyStateBounds.width() - 20f),
+              18f);
     }
   }
 
@@ -443,8 +463,7 @@ public final class MarketRailViewV1 extends UiContainer {
     if (scroll == null) {
       return false;
     }
-    if (event.kind() == UiInputEventV1.Kind.WHEEL
-        && bounds().contains(event.x(), event.y())) {
+    if (event.kind() == UiInputEventV1.Kind.WHEEL && bounds().contains(event.x(), event.y())) {
       int rows = Math.round(-event.wheelDelta() * SCROLL_ROWS_PER_NOTCH);
       if (rows == 0 && event.wheelDelta() != 0f) {
         rows = event.wheelDelta() > 0f ? -1 : 1;
@@ -479,18 +498,20 @@ public final class MarketRailViewV1 extends UiContainer {
     }
     context.pushClip(bounds());
     try {
-      UiButtonGroupTrackV1.paint(context, tabButtons, 0f);
-      UiButtonGroupTrackV1.paint(context, controlButtons, 0f);
+      paintTabSurfaces(context);
+      paintControlSurfaces(context);
       Button selectedTab = selectedTab();
       if (selectedTab != null) {
-        float radius = Math.max(1f, UiRoundedGlassPaintV1.controlRadius(context));
+        // 页签改为低圆角表格栏目标记，不再使用贯穿整行的胶囊凹槽；
+        // 选中滑块仍复用同一动画器，保持切换连续但不破坏表格横向基线。
+        float radius = 4f;
         int fill = context.theme().colors().focus();
-        UiRect target = groupedSurface(selectedTab.bounds());
+        UiRect target = railControlSurface(selectedTab.bounds());
         boolean animating;
         if (pendingTabFromIndex >= 0
             && pendingTabFromIndex < tabButtons.size()
             && tabButtons.get(pendingTabFromIndex) != selectedTab) {
-          UiRect from = groupedSurface(tabButtons.get(pendingTabFromIndex).bounds());
+          UiRect from = railControlSurface(tabButtons.get(pendingTabFromIndex).bounds());
           animating =
               tabSelectionHighlight.paintTransition(
                   context, selectedTab, from, target, pendingTabStartNanos, radius, fill, 0.97f);
@@ -592,10 +613,96 @@ public final class MarketRailViewV1 extends UiContainer {
     UiRect area = bounds();
     int headerTop = content.controls().isEmpty() ? TABS_TOP + 26 : CONTROLS_TOP + 26;
     float ruleY = area.y() + headerTop + COLUMN_HEIGHT + 1f;
+    if (!tabButtons.isEmpty()) {
+      // 页签栏和工具项各用一条细分隔线收口，形成清楚的表头层级，
+      // 避免原先多层圆角凹槽把左栏切成碎片。
+      context.fill(
+          UiRect.of(area.x() + 8f, area.y() + TABS_TOP + TABS_HEIGHT + 1f, area.width() - 16f, 1f),
+          colors.border(),
+          0.28f);
+    }
+    if (!controlButtons.isEmpty()) {
+      context.fill(
+          UiRect.of(
+              area.x() + 8f,
+              area.y() + CONTROLS_TOP + CONTROLS_HEIGHT + 1f,
+              area.width() - 16f,
+              1f),
+          colors.border(),
+          0.22f);
+    }
+    if (columnHeaderBounds.isPositive()) {
+      context.fillRounded(columnHeaderBounds, 4f, colors.surfaceAlternate(), 0.54f);
+      context.fill(
+          UiRect.of(
+              columnHeaderBounds.x(),
+              columnHeaderBounds.bottom() - 1f,
+              columnHeaderBounds.width(),
+              1f),
+          colors.border(),
+          0.28f);
+    }
+    if (emptyStateBounds.isPositive() && content.rows().isEmpty()) {
+      context.fillRounded(emptyStateBounds, 6f, colors.surfaceAlternate(), 0.34f);
+      context.strokeRounded(emptyStateBounds, 6f, colors.border(), 1f, 0.30f);
+      float accentWidth = Math.min(40f, Math.max(18f, emptyStateBounds.width() * 0.18f));
+      context.fillRounded(
+          UiRect.of(
+              emptyStateBounds.x() + (emptyStateBounds.width() - accentWidth) * 0.5f,
+              emptyStateBounds.y() + 14f,
+              accentWidth,
+              2f),
+          1f,
+          colors.focus(),
+          0.72f);
+    }
     context.fill(
         UiRect.of(area.x() + 8f, ruleY, Math.max(1f, area.width() - 16f), 1f),
         colors.border(),
         0.30f);
+  }
+
+  /** 绘制页签的静态底板；选中动画层在其上覆盖，保证非选中页签不再呈现厚胶囊。 */
+  private void paintTabSurfaces(UiRenderContext context) {
+    if (tabButtons.isEmpty()) {
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    for (int index = 0; index < tabButtons.size(); index++) {
+      Button button = tabButtons.get(index);
+      if (!button.bounds().isPositive()) {
+        continue;
+      }
+      UiRect surface = railControlSurface(button.bounds());
+      MarketRailContentV1.ActionV1 action = content.tabs().get(index);
+      if (!action.selected()) {
+        context.fillRounded(surface, 4f, colors.surface(), action.enabled() ? 0.42f : 0.18f);
+      }
+    }
+  }
+
+  /** 工具项以低圆角表格单元呈现；选中项只强调语义色边框与浅底，避免与页签抢层级。 */
+  private void paintControlSurfaces(UiRenderContext context) {
+    if (controlButtons.isEmpty()) {
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    for (int index = 0; index < controlButtons.size(); index++) {
+      Button button = controlButtons.get(index);
+      if (!button.bounds().isPositive()) {
+        continue;
+      }
+      UiRect surface = railControlSurface(button.bounds());
+      MarketRailContentV1.ActionV1 action = content.controls().get(index);
+      int tone = action.tone().argb(colors);
+      if (action.selected()) {
+        context.fillRounded(surface, 4f, tone, action.enabled() ? 0.15f : 0.07f);
+        context.strokeRounded(surface, 4f, tone, 1f, action.enabled() ? 0.62f : 0.28f);
+      } else {
+        context.fillRounded(surface, 4f, colors.surface(), action.enabled() ? 0.58f : 0.24f);
+        context.strokeRounded(surface, 4f, colors.border(), 1f, action.enabled() ? 0.38f : 0.18f);
+      }
+    }
   }
 
   private void paintHeaders(UiRenderContext context) {
@@ -610,7 +717,7 @@ public final class MarketRailViewV1 extends UiContainer {
           content.countText(),
           countBounds,
           BODY_FONT,
-          colors.mutedText(),
+          colors.text(),
           UiTextAlignment.RIGHT);
     }
     if (nameHeaderBounds.isPositive()) {
@@ -619,7 +726,7 @@ public final class MarketRailViewV1 extends UiContainer {
           content.nameHeader(),
           nameHeaderBounds,
           BODY_FONT,
-          colors.mutedText(),
+          colors.text(),
           UiTextAlignment.LEFT);
     }
     if (priceHeaderBounds.isPositive()) {
@@ -628,7 +735,7 @@ public final class MarketRailViewV1 extends UiContainer {
           headerRightText,
           priceHeaderBounds,
           layoutHeaderFont,
-          colors.mutedText(),
+          colors.text(),
           UiTextAlignment.RIGHT);
     }
     if (emptyMessageBounds.isPositive() && content.rows().isEmpty()) {
@@ -637,8 +744,8 @@ public final class MarketRailViewV1 extends UiContainer {
           content.emptyMessage(),
           emptyMessageBounds,
           BODY_FONT,
-          colors.mutedText(),
-          UiTextAlignment.LEFT);
+          colors.text(),
+          UiTextAlignment.CENTER);
     }
   }
 
@@ -659,18 +766,25 @@ public final class MarketRailViewV1 extends UiContainer {
               ROW_HEIGHT);
       boolean hovered = row.id().equals(hoveredRowId);
       if (row.selected()) {
-        context.fillRounded(rowRect, 14f, colors.surface(), 0.96f);
-        context.fillRounded(rowRect, 14f, colors.focus(), 0.10f);
+        context.fillRounded(rowRect, 5f, colors.surface(), 0.96f);
+        context.fillRounded(rowRect, 5f, colors.focus(), 0.10f);
         context.fillRounded(
-            UiRect.of(rowRect.x() + 5f, rowRect.y() + 6f, 4f, Math.max(1f, rowRect.height() - 12f)),
-            2f,
+            UiRect.of(rowRect.x() + 4f, rowRect.y() + 5f, 3f, Math.max(1f, rowRect.height() - 10f)),
+            1.5f,
             colors.focus(),
             0.94f);
       } else if (hovered) {
-        context.fillRounded(rowRect, 14f, colors.rail(), 0.54f);
-        context.strokeRounded(rowRect, 14f, colors.focus(), 1f, 0.22f);
+        context.fillRounded(rowRect, 5f, colors.rail(), 0.46f);
+        context.strokeRounded(rowRect, 5f, colors.focus(), 1f, 0.20f);
       } else if ((index & 1) == 1) {
-        context.fillRounded(rowRect, 14f, colors.surfaceAlternate(), 0.26f);
+        context.fillRounded(rowRect, 5f, colors.surfaceAlternate(), 0.28f);
+      }
+      if (!row.selected()) {
+        // 行分隔线承担表格扫描节奏，避免靠大圆角底板分隔每个条目。
+        context.fill(
+            UiRect.of(rowRect.x() + 4f, rowRect.bottom() - 1f, rowRect.width() - 8f, 1f),
+            colors.border(),
+            0.16f);
       }
       int tone = row.tone().argb();
       UiRect nameRect = nameBounds.get(row.id());
@@ -694,7 +808,8 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect tagRect = assetTagBounds.get(row.id());
       if (tagRect != null && !row.assetTag().isEmpty()) {
         int tagTone = row.assetTone().argb();
-        context.fillRounded(tagRect, 8f, tagTone, 0.13f);
+        context.fillRounded(tagRect, 3f, tagTone, 0.12f);
+        context.strokeRounded(tagRect, 3f, tagTone, 1f, 0.36f);
         context.pushClip(tagRect);
         try {
           context.drawText(
@@ -732,8 +847,7 @@ public final class MarketRailViewV1 extends UiContainer {
     }
     float trackHeight = Math.max(1f, rowsAreaBounds.height() - 2f);
     UiRect track =
-        UiRect.of(
-            bounds().right() - 5f, rowsAreaBounds.y() + 1f, SCROLL_BAR_WIDTH, trackHeight);
+        UiRect.of(bounds().right() - 5f, rowsAreaBounds.y() + 1f, SCROLL_BAR_WIDTH, trackHeight);
     context.fillRounded(track, 1.5f, context.theme().colors().border(), 0.32f);
     float thumbHeight =
         Math.max(18f, Math.min(trackHeight, trackHeight * scroll.visibleFraction()));
@@ -874,11 +988,16 @@ public final class MarketRailViewV1 extends UiContainer {
       MarketRailContentV1.ActionV1 action, int height, boolean tab) {
     UiTheme.Colors colors = UiTheme.defaults().colors();
     int textArgb;
+    int selectedTextArgb;
     if (tab) {
-      textArgb = action.selected() ? colors.focus() : colors.mutedText();
+      textArgb = action.selected() ? 0xffffffff : colors.text();
+      selectedTextArgb = 0xffffffff;
     } else {
       textArgb = action.tone().argb();
+      selectedTextArgb = action.tone().argb();
     }
+    // 页签与筛选工具项由 MarketRailViewV1 统一绘制低圆角表格底板；
+    // Button 只负责文字、焦点和真实命中，避免每项再套一层胶囊 chrome。
     Button button =
         new Button(
             UiStyle.of().height(height).padding(4),
@@ -888,17 +1007,14 @@ public final class MarketRailViewV1 extends UiContainer {
                 .wrap(true, 2)
                 .ellipsize(false),
             textArgb,
-            colors.focus(),
+            selectedTextArgb,
             ignored -> {
               action.activation().run();
               return true;
-            });
+            },
+            false);
     button.setEnabled(action.enabled());
     button.setSelected(action.selected());
-    button.setGrouped(true);
-    if (tab) {
-      button.setSelectionFillSuppressed(true);
-    }
     return button;
   }
 
@@ -911,12 +1027,12 @@ public final class MarketRailViewV1 extends UiContainer {
     return null;
   }
 
-  private static UiRect groupedSurface(UiRect bounds) {
+  private static UiRect railControlSurface(UiRect bounds) {
     return UiRect.of(
-        bounds.x() + 2f,
-        bounds.y() + 2f,
-        Math.max(1f, bounds.width() - 4f),
-        Math.max(1f, bounds.height() - 4f));
+        bounds.x() + 1f,
+        bounds.y() + 1f,
+        Math.max(1f, bounds.width() - 2f),
+        Math.max(1f, bounds.height() - 2f));
   }
 
   private static boolean sameActions(

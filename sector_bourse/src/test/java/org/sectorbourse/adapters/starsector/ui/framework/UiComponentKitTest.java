@@ -129,6 +129,30 @@ class UiComponentKitTest {
   }
 
   @Test
+  void selectedButtonWithoutChromeKeepsCallerSelectedTextColor() {
+    int selectedTextArgb = 0xff245b8a;
+    Button button =
+        new Button(
+            UiStyle.fixed(96, 28),
+            "TAB",
+            UiTextStyle.singleLine("test", 14).alignment(UiTextAlignment.CENTER),
+            UiTheme.defaults().colors().text(),
+            selectedTextArgb,
+            ignored -> true,
+            false);
+    button.setSelected(true);
+    UiRoot root = new UiRoot(button);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+
+    root.layout(UiRect.viewport(96f, 28f), context);
+    root.paint(context);
+
+    assertTrue(
+        context.texts().get(0).contains(":" + Integer.toHexString(selectedTextArgb) + ":"),
+        "自绘底板的选中按钮必须使用调用方传入的对比色，不能强制白字");
+  }
+
+  @Test
   void fixedHeightButtonKeepsFullVerticalClipForNativeBitmapFontInk() {
     Button button =
         new Button(
@@ -1494,8 +1518,8 @@ class UiComponentKitTest {
       TradingWorkstationLayoutV1.Bounds bounds = layout.ticket();
       int width = Math.round(bounds.width());
       int height = Math.round(bounds.height());
-      boolean compact = height < 560;
-      int cardHeight = compact ? 204 : Math.round(Math.min(236f, Math.max(214f, height * 0.31f)));
+      // 仓位卡预算由内容表格决定，与视口无关；剩余高度自动留给舷窗。
+      int cardHeight = 208;
       TradingTicketViewV1 view =
           new TradingTicketViewV1(
               width,

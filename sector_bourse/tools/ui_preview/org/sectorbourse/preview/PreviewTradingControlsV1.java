@@ -1,10 +1,10 @@
 /*
- * 职责：为 Java2D 示意构造共享数值输入 Modal 与滑杆 retained 视图并绘制同一节点树。
+ * 职责：为 Java2D 示意构造共享数值输入、退出计划、票据与仓位卡 retained 视图并绘制同一节点树。
  * 输入/输出：预览 Graphics2D、工作台布局和示意值输出像素；不读取游戏、存档或运行时。
- * 不变量：模态遮罩、面板、输入、按钮和滑杆全部由共享组件测量、布局和绘制。
+ * 不变量：模态遮罩、面板、输入、按钮和分段控件全部由共享组件测量、布局和绘制。
  * 边界：只用于 LAYOUT SCHEMATIC 预检，不证明真实字体、GL、IME 或命中。
  * 失败语义：共享视图拒绝非法尺寸时直接抛出，不能吞错生成伪通过图片。
- * 最近修改：2026-12-15。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.preview;
 
@@ -16,22 +16,21 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingModalScrimV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingOverlayPanelV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.TradingSliderV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingTicketViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
-import org.sectorbourse.adapters.starsector.ui.framework.UiStyle;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
-import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 
-/** 预览端的共享交易输入与滑杆示意入口。 */
+/** 预览端的共享交易输入与仓位面板示意入口。 */
 final class PreviewTradingControlsV1 {
+  private static final int PREVIEW_POSITION_LABEL_WIDTH = 72;
+
   private PreviewTradingControlsV1() {}
 
   static void drawExitPlanModal(
@@ -148,49 +147,6 @@ final class PreviewTradingControlsV1 {
     }
   }
 
-  static void drawSlider(
-      Graphics2D graphics,
-      float x,
-      float y,
-      float width,
-      float height,
-      int minimum,
-      int maximum,
-      int step,
-      int value,
-      int[] markers,
-      int activeArgb,
-      int trackArgb,
-      boolean enabled,
-      long animationTimeNanos) {
-    int sliderWidth = Math.max(1, Math.round(width));
-    int sliderHeight = Math.max(1, Math.round(height));
-    TradingSliderV1 slider =
-        new TradingSliderV1(
-            UiStyle.fixed(sliderWidth, sliderHeight),
-            minimum,
-            maximum,
-            step,
-            value,
-            markers,
-            activeArgb,
-            trackArgb,
-            UiTheme.defaults().colors().text(),
-            enabled,
-            (next, committed) -> noOp());
-    UiRoot root = new UiRoot(slider);
-    Graphics2D sliderGraphics = (Graphics2D) graphics.create();
-    try {
-      sliderGraphics.translate(Math.round(x), Math.round(y));
-      sliderGraphics.clipRect(0, 0, sliderWidth, sliderHeight);
-      Java2DUiRenderContext context = new Java2DUiRenderContext(sliderGraphics, animationTimeNanos);
-      root.layout(UiRect.viewport(sliderWidth, sliderHeight), context);
-      root.paint(context);
-    } finally {
-      sliderGraphics.dispose();
-    }
-  }
-
   private static void drawRetainedView(
       Graphics2D graphics,
       float x,
@@ -263,201 +219,252 @@ final class PreviewTradingControlsV1 {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
         TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.TITLE,
-            TradingFormContentV1.ToneV1.ACCENT,
-            "仓位止盈 / 止损计划"));
+            TradingFormContentV1.TextRoleV1.TITLE, TradingFormContentV1.ToneV1.ACCENT, "仓位退出计划"));
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.CAPTION,
             TradingFormContentV1.ToneV1.MUTED,
-            "计划只在触发条件成立后提交退出订单，不会提前卖出持仓。"));
+            "仅在触发后提交退出订单。"));
+    // 三组内容与生产 Presenter 保持同序：计划类型 → 触发条件 → 执行设置。
+    // 快捷档位是独立按钮，不再使用在窄宽度下难以精准拖动、且拖拽会反复重排的滑杆。
     blocks.add(
-        TradingFormContentV1.row(
-            32,
-            4,
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-mode-take-profit",
-                    "固定止盈",
-                    true,
-                    true,
-                    TradingFormContentV1.ToneV1.ACCENT),
-                1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-mode-stop-loss",
-                    "固定止损",
-                    true,
-                    false,
-                    TradingFormContentV1.ToneV1.TEXT),
-                1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-mode-trailing",
-                    "移动止损",
-                    true,
-                    false,
-                    TradingFormContentV1.ToneV1.TEXT),
-                1f,
-                72)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "触发方式",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-basis-percent",
-                    "保证金收益",
-                    true,
-                    true,
-                    TradingFormContentV1.ToneV1.ACCENT),
-                1f,
-                76),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-basis-price",
-                    "绝对价格",
-                    true,
-                    false,
-                    TradingFormContentV1.ToneV1.TEXT),
-                1f,
-                76)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "保证金收益率",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.textFieldCell(
-                textInput(
-                    "preview-exit-percent-input",
-                    "10",
-                    "10",
-                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL),
-                2.2f,
-                100)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            5,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "常用比例",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "preview-exit-percent-slider",
-                    100,
-                    20_000,
-                    1,
-                    1_000,
-                    TradingSliderV1.evenMarkers(100, 20_000, 8),
-                    TradingFormContentV1.ToneV1.ACCENT,
-                    true,
-                    (value, committed) -> noOp()),
-                2.2f,
-                100)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            5,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "退出比例",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "preview-exit-ratio-slider",
-                    1,
-                    100,
-                    1,
-                    100,
-                    TradingSliderV1.evenMarkers(1, 100, 4),
-                    TradingFormContentV1.ToneV1.ACCENT,
-                    true,
-                    (value, committed) -> noOp()),
-                2.2f,
-                80)));
-    blocks.add(
-        TradingFormContentV1.text(
-            "preview-exit-quantity",
-            TradingFormContentV1.TextRoleV1.CAPTION,
+        TradingFormContentV1.group(
+            "preview-exit-mode-group",
             TradingFormContentV1.ToneV1.ACCENT,
-            "100% / 100 股",
-            UiTextAlignment.LEFT));
+            TradingFormContentV1.text(
+                TradingFormContentV1.TextRoleV1.CAPTION, TradingFormContentV1.ToneV1.MUTED, "计划类型"),
+            TradingFormContentV1.row(
+                32,
+                4,
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-mode-take-profit",
+                        "固定止盈",
+                        true,
+                        true,
+                        TradingFormContentV1.ToneV1.ACCENT),
+                    1f,
+                    72),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-mode-stop-loss",
+                        "固定止损",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    72),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-mode-trailing",
+                        "移动止损",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    72))));
     blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "有效期",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-tif-day", "当日有效", true, false, TradingFormContentV1.ToneV1.TEXT),
-                1f,
-                56),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-tif-gtc",
-                    "撤单前有效",
-                    true,
-                    true,
-                    TradingFormContentV1.ToneV1.ACCENT),
-                1f,
-                56)));
+        TradingFormContentV1.group(
+            "preview-exit-trigger-group",
+            TradingFormContentV1.ToneV1.INFO,
+            TradingFormContentV1.text(
+                TradingFormContentV1.TextRoleV1.CAPTION, TradingFormContentV1.ToneV1.MUTED, "触发条件"),
+            TradingFormContentV1.row(
+                30,
+                4,
+                TradingFormContentV1.textCell(
+                        TradingFormContentV1.TextRoleV1.CAPTION,
+                        TradingFormContentV1.ToneV1.MUTED,
+                        "触发依据",
+                        0.72f,
+                        62,
+                        UiTextAlignment.LEFT)
+                    .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-basis-percent",
+                        "收益 %",
+                        true,
+                        true,
+                        TradingFormContentV1.ToneV1.ACCENT),
+                    1f,
+                    76),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-basis-price",
+                        "指定价格",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    76)),
+            TradingFormContentV1.row(
+                30,
+                4,
+                TradingFormContentV1.textCell(
+                        TradingFormContentV1.TextRoleV1.CAPTION,
+                        TradingFormContentV1.ToneV1.MUTED,
+                        "目标幅度 (%)",
+                        0.72f,
+                        62,
+                        UiTextAlignment.LEFT)
+                    .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+                TradingFormContentV1.textFieldCell(
+                    textInput(
+                        "preview-exit-percent-input",
+                        "10",
+                        "10",
+                        TextInputStateV1.ModeV1.POSITIVE_DECIMAL),
+                    2.2f,
+                    100)),
+            TradingFormContentV1.row(
+                28,
+                4,
+                TradingFormContentV1.textCell(
+                        TradingFormContentV1.TextRoleV1.CAPTION,
+                        TradingFormContentV1.ToneV1.MUTED,
+                        "快捷幅度",
+                        0.72f,
+                        62,
+                        UiTextAlignment.LEFT)
+                    .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-percent-preset-500",
+                        "5%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-percent-preset-1000",
+                        "10%",
+                        true,
+                        true,
+                        TradingFormContentV1.ToneV1.ACCENT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-percent-preset-2000",
+                        "20%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-percent-preset-5000",
+                        "50%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42)),
+            TradingFormContentV1.text(
+                TradingFormContentV1.TextRoleV1.CAPTION,
+                TradingFormContentV1.ToneV1.TEXT,
+                "保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。")));
     blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.TEXT,
-            "保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            0,
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-exit-oco",
-                    "同时设置止盈与止损（暂不可用）",
-                    false,
-                    false,
-                    TradingFormContentV1.ToneV1.MUTED),
-                1f,
-                120)));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            "同时设置止盈和止损需要一次性锁定同一笔持仓；当前版本暂不支持，请分别设置两项保护。"));
+        TradingFormContentV1.group(
+            "preview-exit-execution-group",
+            TradingFormContentV1.ToneV1.ACCENT,
+            TradingFormContentV1.text(
+                TradingFormContentV1.TextRoleV1.CAPTION, TradingFormContentV1.ToneV1.MUTED, "执行设置"),
+            TradingFormContentV1.row(
+                28,
+                4,
+                TradingFormContentV1.textCell(
+                        TradingFormContentV1.TextRoleV1.CAPTION,
+                        TradingFormContentV1.ToneV1.MUTED,
+                        "退出比例",
+                        0.72f,
+                        62,
+                        UiTextAlignment.LEFT)
+                    .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-ratio-25",
+                        "25%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-ratio-50",
+                        "50%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-ratio-75",
+                        "75%",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-ratio-100",
+                        "全部",
+                        true,
+                        true,
+                        TradingFormContentV1.ToneV1.ACCENT),
+                    1f,
+                    42),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-quantity-edit",
+                        "自定义",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.INFO),
+                    0.9f,
+                    48)),
+            TradingFormContentV1.text(
+                "preview-exit-quantity",
+                TradingFormContentV1.TextRoleV1.CAPTION,
+                TradingFormContentV1.ToneV1.ACCENT,
+                "100% / 100 股",
+                UiTextAlignment.LEFT),
+            TradingFormContentV1.row(
+                28,
+                4,
+                TradingFormContentV1.textCell(
+                        TradingFormContentV1.TextRoleV1.CAPTION,
+                        TradingFormContentV1.ToneV1.MUTED,
+                        "有效期",
+                        0.72f,
+                        62,
+                        UiTextAlignment.LEFT)
+                    .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-tif-day",
+                        "当日有效",
+                        true,
+                        false,
+                        TradingFormContentV1.ToneV1.TEXT),
+                    1f,
+                    56),
+                TradingFormContentV1.buttonCell(
+                    action(
+                        "preview-exit-tif-gtc",
+                        "撤单前有效",
+                        true,
+                        true,
+                        TradingFormContentV1.ToneV1.ACCENT),
+                    1f,
+                    56))));
     blocks.add(
         TradingFormContentV1.row(
             32,
@@ -481,7 +488,9 @@ final class PreviewTradingControlsV1 {
   private static TradingTicketViewV1.Content ticketContent(int width, int height) {
     boolean compact = height < 560;
     boolean marginTicket = Boolean.getBoolean("sxb.preview.marginTicket");
-    int cardHeight = compact ? 204 : Math.round(Math.min(236f, Math.max(214f, height * 0.31f)));
+    // 仓位卡只容纳五行键值表、自动退出摘要、比例与动作控件；固定按内容高度提交，
+    // 多出的垂直空间由 TradingTicketViewV1 自动归还给上方舷窗。
+    int cardHeight = 208;
     List<TradingFormContentV1.BlockV1> form = new ArrayList<TradingFormContentV1.BlockV1>();
     if (!compact) {
       form.add(
@@ -732,68 +741,109 @@ final class PreviewTradingControlsV1 {
             TradingFormContentV1.ToneV1.ACCENT,
             form.subList(orderEnd, form.size())));
 
+    // 仓位卡使用五行四列键值表；数值列右对齐，释放出的高度由上方票据滚动区和舷窗复用。
     List<TradingFormContentV1.BlockV1> card = new ArrayList<TradingFormContentV1.BlockV1>();
     card.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.INFO, "当前仓位"));
-    card.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
+        previewPositionRow(
+            "当前仓位",
+            "多",
             TradingFormContentV1.ToneV1.POSITIVE,
-            "多  数量 100   盈亏 +4.17K cr"));
+            "数量",
+            "100 股",
+            TradingFormContentV1.ToneV1.TEXT));
     card.add(
-        TradingFormContentV1.inlineText(
-            "preview-position-return",
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            UiTextAlignment.LEFT,
-            TradingFormContentV1.span("回报率 ", TradingFormContentV1.ToneV1.MUTED),
-            TradingFormContentV1.span("+6.29%", TradingFormContentV1.ToneV1.POSITIVE)));
-    card.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            "保证金 68.39K cr   杠杆 2.00x   保证金率 184.20%"));
-    card.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            "开仓 1326.00   标记 1367.70   强平 无"));
-    card.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
+        previewPositionRow(
+            "盈亏",
+            "+4.17K cr",
             TradingFormContentV1.ToneV1.POSITIVE,
-            "固定止盈 1535.00 (+12.23%)"));
+            "回报率",
+            "+6.29%",
+            TradingFormContentV1.ToneV1.POSITIVE));
     card.add(
-        TradingFormContentV1.text(
-            "preview-position-close-percentage",
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.INFO,
-            "平仓比例 100%",
-            UiTextAlignment.LEFT));
+        previewPositionRow(
+            "保证金",
+            "68.39K cr",
+            TradingFormContentV1.ToneV1.TEXT,
+            PreviewCopyV1.english() ? "Lev" : "杠杆",
+            "2.00x",
+            TradingFormContentV1.ToneV1.TEXT));
     card.add(
-        TradingFormContentV1.text(
-            "preview-position-close-quantity",
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            "可平 100 股",
-            UiTextAlignment.LEFT));
+        previewPositionRow(
+            PreviewCopyV1.english() ? "Ratio" : "保证金率",
+            "184.20%",
+            TradingFormContentV1.ToneV1.TEXT,
+            "强平价",
+            "无",
+            TradingFormContentV1.ToneV1.TEXT));
+    card.add(
+        previewPositionRow(
+            "开仓价",
+            "1326.00",
+            TradingFormContentV1.ToneV1.TEXT,
+            "标记价",
+            "1367.70",
+            TradingFormContentV1.ToneV1.TEXT));
+    card.add(
+        TradingFormContentV1.row(
+            20,
+            6,
+            previewPositionLabel("自动退出"),
+            TradingFormContentV1.textCell(
+                TradingFormContentV1.TextRoleV1.BODY,
+                TradingFormContentV1.ToneV1.INFO,
+                "止盈 1535.00 +12.23%",
+                1f,
+                120,
+                UiTextAlignment.LEFT)));
+    card.add(TradingFormContentV1.divider());
     card.add(
         TradingFormContentV1.row(
             26,
-            0,
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "preview-position-close-slider",
-                    1,
-                    100,
-                    1,
-                    100,
-                    TradingSliderV1.evenMarkers(1, 100, 4),
-                    TradingFormContentV1.ToneV1.INFO,
+            4,
+            TradingFormContentV1.textCell(
+                    TradingFormContentV1.TextRoleV1.CAPTION,
+                    TradingFormContentV1.ToneV1.MUTED,
+                    "平仓",
+                    0.64f,
+                    36,
+                    UiTextAlignment.LEFT)
+                .withFixedWidth(PREVIEW_POSITION_LABEL_WIDTH),
+            TradingFormContentV1.buttonCell(
+                action(
+                    "preview-position-close-ratio-25",
+                    "25%",
                     true,
-                    (value, committed) -> noOp()),
+                    false,
+                    TradingFormContentV1.ToneV1.TEXT),
                 1f,
-                80)));
+                34),
+            TradingFormContentV1.buttonCell(
+                action(
+                    "preview-position-close-ratio-50",
+                    "50%",
+                    true,
+                    false,
+                    TradingFormContentV1.ToneV1.TEXT),
+                1f,
+                34),
+            TradingFormContentV1.buttonCell(
+                action(
+                    "preview-position-close-ratio-75",
+                    "75%",
+                    true,
+                    false,
+                    TradingFormContentV1.ToneV1.TEXT),
+                1f,
+                34),
+            TradingFormContentV1.buttonCell(
+                action(
+                    "preview-position-close-ratio-100",
+                    "全部",
+                    true,
+                    true,
+                    TradingFormContentV1.ToneV1.ACCENT),
+                1f,
+                34)));
     card.add(
         TradingFormContentV1.row(
             28,
@@ -801,7 +851,7 @@ final class PreviewTradingControlsV1 {
             TradingFormContentV1.buttonCell(
                 action(
                     "preview-position-exit-plan",
-                    "止盈/止损",
+                    "自动退出",
                     true,
                     false,
                     TradingFormContentV1.ToneV1.WARNING),
@@ -810,7 +860,7 @@ final class PreviewTradingControlsV1 {
             TradingFormContentV1.buttonCell(
                 action(
                     "preview-position-close",
-                    "平仓",
+                    "填入平仓单",
                     true,
                     false,
                     TradingFormContentV1.ToneV1.ACCENT),
@@ -1006,6 +1056,47 @@ final class PreviewTradingControlsV1 {
       TradingFormContentV1.ToneV1 tone) {
     return new TradingFormContentV1.ActionV1(
         id, label, enabled, selected, tone, PreviewTradingControlsV1::noOp);
+  }
+
+  /** 仓位表标签锁定列宽，保证左右两组的数值起点逐行对齐。 */
+  private static TradingFormContentV1.CellV1 previewPositionLabel(String text) {
+    return TradingFormContentV1.textCell(
+            TradingFormContentV1.TextRoleV1.CAPTION,
+            TradingFormContentV1.ToneV1.MUTED,
+            text,
+            1f,
+            PREVIEW_POSITION_LABEL_WIDTH,
+            UiTextAlignment.LEFT)
+        .withFixedWidth(PREVIEW_POSITION_LABEL_WIDTH);
+  }
+
+  /** 预览仓位表的一行四列键值布局；数值统一右对齐，便于纵向比较。 */
+  private static TradingFormContentV1.BlockV1 previewPositionRow(
+      String leftLabel,
+      String leftValue,
+      TradingFormContentV1.ToneV1 leftTone,
+      String rightLabel,
+      String rightValue,
+      TradingFormContentV1.ToneV1 rightTone) {
+    return TradingFormContentV1.row(
+        20,
+        6,
+        previewPositionLabel(leftLabel),
+        TradingFormContentV1.textCell(
+            TradingFormContentV1.TextRoleV1.BODY,
+            leftTone,
+            leftValue,
+            1f,
+            48,
+            UiTextAlignment.RIGHT),
+        previewPositionLabel(rightLabel),
+        TradingFormContentV1.textCell(
+            TradingFormContentV1.TextRoleV1.BODY,
+            rightTone,
+            rightValue,
+            1f,
+            48,
+            UiTextAlignment.RIGHT));
   }
 
   private static TradingFormContentV1.TextInputSpecV1 textInput(

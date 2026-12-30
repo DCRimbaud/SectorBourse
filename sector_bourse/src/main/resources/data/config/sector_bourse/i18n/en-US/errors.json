@@ -1,7 +1,7 @@
 {
   "schema": "sector_bourse.i18n.v1",
   "locale": "en-US",
-  "sourceRevision": "content:company-news-0.10.0",
+  "sourceRevision": "content:localized-news-0.10.0",
   "fallbackLocale": "en-US",
   "messages": {
     "sxb.error.module.missing_dependency": {

@@ -56,6 +56,8 @@ final class PreviewMarketScreenerV1 {
             PlayerFactionColorPresetV1.PURPLE.argb()));
     String protagonistName = PreviewCopyV1.t("晶格材料集团");
     String protagonistDetail = PreviewCopyV1.t("晶格材料集团 - 采矿 - 有机物、矿石");
+    // 右侧检查器与运行时共用“指标条 → 报价表 → 公司与持仓表 → 操作”结构；
+    // 样本值与运行时字段一一对应，预览门禁会拒绝超出列宽的中英文文本。
     blocks.add(
         ReadOnlyDataContentV1.highlightedText(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -64,30 +66,67 @@ final class PreviewMarketScreenerV1 {
             protagonistName,
             PlayerFactionColorPresetV1.PURPLE.argb()));
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.POSITIVE,
-            "1692.00"));
+        ReadOnlyDataContentV1.metrics(
+            PreviewCopyV1.t("行情快照"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("最新价"), "1692.00", ReadOnlyDataContentV1.ToneV1.POSITIVE),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("今日"), "+2.10%", ReadOnlyDataContentV1.ToneV1.POSITIVE),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("周涨跌"), "+4.80%", ReadOnlyDataContentV1.ToneV1.POSITIVE))));
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.POSITIVE,
-            "今日 +2.10%   周涨跌 +4.80%"));
+        ReadOnlyDataContentV1.table(
+            PreviewCopyV1.t("买卖报价"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.ColumnV1(
+                    PreviewCopyV1.t("买价"), 1f, 54, UiTextAlignment.RIGHT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    PreviewCopyV1.t("卖价"), 1f, 54, UiTextAlignment.RIGHT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    PreviewCopyV1.t("价差"), 1f, 54, UiTextAlignment.RIGHT)),
+            java.util.Collections.singletonList(
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-quote",
+                    Arrays.asList("112.72", "112.88", "0.16"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT)),
+            "",
+            null));
     blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "买价 112.72   卖价 112.88   价差 0.16"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "资产规模（估算） 9.15M cr   覆盖市场 6   最近观察 206-03-05"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "当前持仓 0   活动委托 0   市场状态 可交易"));
+        ReadOnlyDataContentV1.table(
+            PreviewCopyV1.t("公司与持仓"),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.ColumnV1(
+                    PreviewCopyV1.t("项目"), 0.52f, 92, UiTextAlignment.LEFT),
+                new ReadOnlyDataContentV1.ColumnV1(
+                    PreviewCopyV1.t("数据"), 0.48f, 92, UiTextAlignment.RIGHT)),
+            Arrays.asList(
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-cap",
+                    Arrays.asList(PreviewCopyV1.t("当前市值"), "9.15M cr"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-coverage",
+                    Arrays.asList(PreviewCopyV1.t("覆盖市场"), "6"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-observed",
+                    Arrays.asList(PreviewCopyV1.t("最近更新"), "206-03-05"),
+                    ReadOnlyDataContentV1.ToneV1.MUTED),
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-position",
+                    Arrays.asList(PreviewCopyV1.t("当前持仓"), "0"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-orders",
+                    Arrays.asList(PreviewCopyV1.t("活动委托"), "0"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.RowV1(
+                    "preview-market-status",
+                    Arrays.asList(PreviewCopyV1.t("市场状态"), PreviewCopyV1.t("可交易")),
+                    ReadOnlyDataContentV1.ToneV1.INFO)),
+            "",
+            null));
     List<ReadOnlyDataContentV1.ActionV1> actions = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
     actions.add(
         new ReadOnlyDataContentV1.ActionV1(

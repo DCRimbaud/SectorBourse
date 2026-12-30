@@ -2,7 +2,7 @@
  * 职责：持有交易终端会话常量、只读投影缓存、草稿状态、枚举和 UI 刷新钩子。
  * 边界：不访问布局或 GL，不向外部暴露可写业务权威；视图只读取 Rust committed 快照。
  * 线程/生命周期：只由战役主线程上的 TradingTerminalSessionController 持有与释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -52,6 +51,7 @@ import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
 import org.sectorbourse.ui.CreditAmountFormatterPortV1;
+import org.sectorbourse.ui.MarketHeatmapWeightProfileV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.NavigationState;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
@@ -205,6 +205,11 @@ abstract class TradingTerminalSessionStateV1 {
   static final String OPTION_EXIT_PLAN_PRICE_EDIT = "sxb.exit.plan.price.edit";
 
   static final String OPTION_EXIT_PLAN_PERCENT_EDIT = "sxb.exit.plan.percent.edit";
+  static final String OPTION_EXIT_PLAN_PERCENT_PRESET_PREFIX = "sxb.exit.plan.percent.preset.";
+
+  static final String OPTION_EXIT_PLAN_QUANTITY_EDIT = "sxb.exit.plan.quantity.edit";
+
+  static final String OPTION_EXIT_PLAN_RATIO_PREFIX = "sxb.exit.plan.ratio.";
 
   static final String OPTION_EXIT_PLAN_DISTANCE_PREFIX = "sxb.exit.plan.distance.";
 
@@ -583,8 +588,7 @@ abstract class TradingTerminalSessionStateV1 {
   /**
    * 账户活动托盘当前模式。
    *
-   * <p>模式顺序、标题和分页策略统一由 {@link AccountActivityModeV1} 描述；该字段只保存当前选择，
-   * 不复制页签清单或展示规则。
+   * <p>模式顺序、标题和分页策略统一由 {@link AccountActivityModeV1} 描述；该字段只保存当前选择， 不复制页签清单或展示规则。
    */
   AccountActivityModeV1 accountActivityMode = AccountActivityModeV1.LEDGER;
 
@@ -699,6 +703,14 @@ abstract class TradingTerminalSessionStateV1 {
   String sessionMarketProjectionKey;
 
   TradingRuntimeSessionV1.SessionMarketProjectionV1 sessionMarketProjection;
+
+  /**
+   * 热力图面积权重缓存；同一游戏月只登记一次公司市值，月内行情文本和颜色仍随快照刷新。
+   *
+   * <p>缓存只属于当前运行时会话和 UI 展示层，不写入存档、账本或训练数据；切换运行时由 Presenter 清空，跨月或回档到其他月份由游戏日键自动清空。
+   */
+  final MarketHeatmapWeightProfileV1 marketHeatmapWeightProfile =
+      new MarketHeatmapWeightProfileV1();
 
   /** ABI149 账户/订单工作台上下文缓存；只在同一不可变快照和运行时上复用 Rust 投影。 */
   CommittedSnapshotV1 sessionWorkstationContextSnapshot;
@@ -872,7 +884,7 @@ abstract class TradingTerminalSessionStateV1 {
     return new Color(positive ? colors.positive() : colors.negative(), true);
   }
 
-  UiHooks ui = new UiHooks() {};
+  UiHooks ui = DetachedUiHooks.INSTANCE;
 
   /** 当前历史源和半开索引窗口只保留一份可见切片。 */
   static final class ChartWindowMemoV1 {
@@ -1288,6 +1300,7 @@ abstract class TradingTerminalSessionStateV1 {
     PRICE,
     EXIT_PLAN_PRICE,
     EXIT_PLAN_PERCENT,
+    EXIT_PLAN_QUANTITY_PERCENT,
     CREDITS_DEPOSIT,
     CREDITS_WITHDRAW
   }
@@ -1327,6 +1340,20 @@ abstract class TradingTerminalSessionStateV1 {
   enum MarketHeatmapScope {
     INDUSTRY,
     COMPANY
+  }
+
+  /**
+   * 宿主插件尚未调用 {@code attachUiHooks(UiHooks)} 时的隔离回调集合。
+   *
+   * <p>会话恢复、账本提交和自动化测试可以继续推进，但任何绘制或弹层请求都必须保持无副作用， 不能向内嵌宿主对话框发送尚未初始化的刷新、分页或关闭动作。
+   */
+  private static final class DetachedUiHooks implements UiHooks {
+    private static final DetachedUiHooks INSTANCE = new DetachedUiHooks();
+
+    @Override
+    public void render() {
+      return;
+    }
   }
 
   interface UiHooks {
