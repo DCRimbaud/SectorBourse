@@ -37,7 +37,7 @@
 //!   调用方必须保证二者来自同一保存代。商品 mark 已进入 book 风险证据，但尚未汇入股票强平风险
 //!   计算器，也没有商品专用强平。物理存档写入和跨进程恢复仍由外层适配器负责。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-30
 //! SXB-RUST-FILE-HEADER:END
 use crate::live_termination::{
     execute_termination_cash_settlement_with_loan_capacity, LiveTerminationReceiptStoreV1,
@@ -461,17 +461,17 @@ impl LiveCashStockRuntimeV1 {
     }
     /// 返回已提交账本 owner。
     #[must_use]
-    pub const fn ledger(&self) -> &InMemoryStagedLedger {
+    pub fn ledger(&self) -> &InMemoryStagedLedger {
         self.accounts.ledger()
     }
     /// 返回已提交持仓 owner。
     #[must_use]
-    pub const fn positions(&self) -> &InMemoryPositionLotStore {
+    pub fn positions(&self) -> &InMemoryPositionLotStore {
         self.accounts.positions()
     }
     /// 返回已提交订单 owner。
     #[must_use]
-    pub const fn orders(&self) -> &InMemoryOrderOwner {
+    pub fn orders(&self) -> &InMemoryOrderOwner {
         self.accounts.orders()
     }
     /// 返回多账户影子保证金容量 registry。

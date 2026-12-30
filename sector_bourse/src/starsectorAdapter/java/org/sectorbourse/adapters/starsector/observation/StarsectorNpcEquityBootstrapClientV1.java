@@ -127,8 +127,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     SxbOp126PlanNpcEquityBootstrapRequestV1T request =
         new SxbOp126PlanNpcEquityBootstrapRequestV1T();
     request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.Plan);
-    request.setClassifications(
-        StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(classifications));
+    request.setClassifications(TransitionClassificationWireCacheV1.encode(classifications));
     request.setPolicy(StarsectorEconomyCompanyProjectionAdapterV1.encodePolicy(projectionPolicy));
     request.setCatalog(StarsectorEconomyCompanyProjectionAdapterV1.encodeCatalog(companyCatalog));
     request.setListingGameDay(listingGameDay);

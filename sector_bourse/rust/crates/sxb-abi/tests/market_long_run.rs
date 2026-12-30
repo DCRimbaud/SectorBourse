@@ -21,7 +21,7 @@
 //!   ABI120/121 的私有 JNI 分派胶水由 `sxb-abi` 单元测试覆盖，本黑盒测试覆盖其依赖的生产
 //!   应用 owner、规范快照内容与真实磁盘存储；进程掉电和真实 Campaign 宿主仍属实机验收。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-30
 //! SXB-RUST-FILE-HEADER:END
 
 use serde::{Deserialize, Serialize};
@@ -30,10 +30,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs;
+use std::hint::black_box;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use sxb_application::pending_public_events::{
     PublicEventFactV1, PublicEventRecordOutcomeV1, PublicEventStoreV1, PublicPriceUpdateFactV1,
     PublicPriceUpdateStateV1,
@@ -69,15 +70,15 @@ const ACCOUNT_IDS: [&str; 2] = ["acct-long-run-a", "acct-long-run-b"];
 const ACCOUNT_CASH_MINOR_UNITS: i64 = 1_000_000_000_000_000;
 const PRICE_VARIATION_SEED: u64 = 0x5eed_2026_1222;
 const MAX_TEST_PRICE_RAW: i64 = 10_000_000_000;
-const EXPECTED_FINAL_PAYLOAD_BYTES: usize = 20_367_001;
-const EXPECTED_FINAL_CHUNK_COUNT: usize = 78;
+const EXPECTED_FINAL_PAYLOAD_BYTES: usize = 22_777_354;
+const EXPECTED_FINAL_CHUNK_COUNT: usize = 87;
 const EXPECTED_FINAL_LEDGER_TRANSACTIONS: usize = 402;
 const EXPECTED_FINAL_MARKET_STATE_HASH: &str =
-    "620c60591fa2bc060494f50e02e8a6a487b4dfbdea64bc15bb589f1569320bfa";
+    "dd6b7fa109e06ec533a93d05633df3332afe165b6217f3c8a3b446ed57f2e449";
 const EXPECTED_FINAL_RUNTIME_STATE_HASH: &str =
-    "42c560e352a0ff8f6d47b5b2e98a23aaf894db27158eddeec3d74ed62bcb4e3f";
+    "21a76922f92e508cd180cd2d27dcd43460010ef5e8e9b25ebdb97e1918ea7bbe";
 const EXPECTED_FINAL_COMMITTED_STATE_HASH: &str =
-    "a84863a04f73e48a230b8319d284399597726e5bbe2db6e72857711a2d7e5026";
+    "ac4ff9bd5730b9c6176b866454d7dcb827ce986f2101b241c236487b503f7e29";
 
 type TestResult<T> = Result<T, Box<dyn Error>>;
 
@@ -460,7 +461,15 @@ fn full_market_thousand_day_real_disk_recovery_is_deterministic() -> TestResult<
     );
     // 业务历史按设计增长，但保存/重载自身不得增加回执、事件或订单工作集；
     // 固定完整 1,000 日轨迹后，后续任何漂移都会在哈希或字节长度上暴露。
-    assert_eq!(last.payload_bytes, EXPECTED_FINAL_PAYLOAD_BYTES);
+    assert_eq!(
+        last.payload_bytes,
+        EXPECTED_FINAL_PAYLOAD_BYTES,
+        "actual chunks={} marketHash={} runtimeHash={} committedHash={}",
+        last.chunk_count,
+        last.market_state_hash,
+        last.runtime_state_hash,
+        last.committed_state_hash
+    );
     assert_eq!(last.chunk_count, EXPECTED_FINAL_CHUNK_COUNT);
     assert_eq!(last.market_state_hash, EXPECTED_FINAL_MARKET_STATE_HASH);
     assert_eq!(last.runtime_state_hash, EXPECTED_FINAL_RUNTIME_STATE_HASH);
@@ -472,8 +481,17 @@ fn full_market_thousand_day_real_disk_recovery_is_deterministic() -> TestResult<
         last.physical_files > 0 && last.physical_files == 1 + last.chunk_count,
         "manifest plus referenced chunks must equal physical files"
     );
+    let runtime_clone_ns = average_clone_nanos(&final_world.runtime, 8);
+    let market_clone_ns = average_clone_nanos(&final_world.market, 8);
+    let ledger_clone_ns = average_clone_nanos(final_world.runtime.ledger(), 8);
+    let positions_clone_ns = average_clone_nanos(final_world.runtime.positions(), 8);
+    let orders_clone_ns = average_clone_nanos(final_world.runtime.orders(), 8);
+    let runtime_hash_ns = average_result_nanos(|| final_world.runtime.state_hash(), 8);
+    let ledger_hash_ns = average_result_nanos(|| final_world.runtime.ledger().state_hash(), 8);
+    let positions_hash_ns =
+        average_result_nanos(|| final_world.runtime.positions().state_hash(), 8);
     println!(
-        "wp5-full-market-long-run instruments={} accounts={} days={} orders={} fills={} ledger_transactions={} checkpoints={} first_payload={} final_payload={} final_chunks={} final_physical_files={} receipts={} official_closes={} public_events={} market_state_hash={} runtime_state_hash={} committed_state_hash={}",
+        "wp5-full-market-long-run instruments={} accounts={} days={} orders={} fills={} ledger_transactions={} checkpoints={} first_payload={} final_payload={} final_chunks={} final_physical_files={} receipts={} official_closes={} public_events={} market_state_hash={} runtime_state_hash={} committed_state_hash={} runtime_clone_ns={} market_clone_ns={} ledger_clone_ns={} positions_clone_ns={} orders_clone_ns={} runtime_hash_ns={} ledger_hash_ns={} positions_hash_ns={}",
         FULL_MARKET_INSTRUMENTS,
         ACCOUNT_IDS.len(),
         LONG_RUN_DAYS,
@@ -490,11 +508,38 @@ fn full_market_thousand_day_real_disk_recovery_is_deterministic() -> TestResult<
         final_world.public_events.len(),
         last.market_state_hash,
         last.runtime_state_hash,
-        last.committed_state_hash
+        last.committed_state_hash,
+        runtime_clone_ns,
+        market_clone_ns,
+        ledger_clone_ns,
+        positions_clone_ns,
+        orders_clone_ns,
+        runtime_hash_ns,
+        ledger_hash_ns,
+        positions_hash_ns
     );
     drop(temporary_directory);
     assert!(!root.exists());
     Ok(())
+}
+
+fn average_clone_nanos<T: Clone>(value: &T, iterations: u32) -> u128 {
+    let started = Instant::now();
+    for _ in 0..iterations {
+        black_box(value.clone());
+    }
+    started.elapsed().as_nanos() / u128::from(iterations)
+}
+
+fn average_result_nanos<T, E>(
+    mut operation: impl FnMut() -> Result<T, E>,
+    iterations: u32,
+) -> u128 {
+    let started = Instant::now();
+    for _ in 0..iterations {
+        let _ = black_box(operation());
+    }
+    started.elapsed().as_nanos() / u128::from(iterations)
 }
 
 #[test]

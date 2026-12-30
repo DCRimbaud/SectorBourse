@@ -397,7 +397,7 @@ fn advance_live_market_session_from_source(
                     })?;
                     let (observation, admitted_new_instruments) =
                         prepare_raw_day_open_for_new_listings(
-                            &market_candidate.clock(),
+                            market_candidate.clock(),
                             observation,
                             &side_candidate,
                         )?;

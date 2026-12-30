@@ -945,7 +945,7 @@ mod tests {
         for _ in 0..65 {
             deep.push('[');
         }
-        deep.push_str("0");
+        deep.push('0');
         for _ in 0..65 {
             deep.push(']');
         }

@@ -6208,6 +6208,8 @@ mod tests {
         )?)
     }
 
+    /// 测试夹具保留全部结算字段，失败时可逐项对照终止命令契约。
+    #[allow(clippy::too_many_arguments)]
     fn settlement_command(
         company_id: &str,
         plan: &TerminationExecutionPlanV1,

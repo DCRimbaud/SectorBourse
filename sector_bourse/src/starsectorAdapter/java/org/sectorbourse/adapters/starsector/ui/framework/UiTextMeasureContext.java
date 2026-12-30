@@ -25,6 +25,15 @@ public interface UiTextMeasureContext {
   /** 返回指定字体键下文本的像素宽度。 */
   float textWidth(String text, String fontKey);
 
+  /**
+   * 返回进入换行计算前的显示文本。
+   *
+   * <p>生产后端保持原文；离线预览后端可在此切换语言样本，使宽度计算、换行和最终绘制使用同一份文本。
+   */
+  default String displayText(String text) {
+    return Objects.requireNonNull(text, "text");
+  }
+
   /** 返回单行文本的建议行高；默认值只用于无宿主字体的兼容路径。 */
   default int lineHeight(String fontKey) {
     Objects.requireNonNull(fontKey, "fontKey");

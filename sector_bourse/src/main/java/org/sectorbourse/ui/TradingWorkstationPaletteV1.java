@@ -5,23 +5,43 @@
  */
 package org.sectorbourse.ui;
 
-/** 浅色交易终端工作台共享色板：白底、浅灰分隔、深色文字、蓝色选中。 */
+/** 白色轨道交易工作站共享色板：冷白面板、深蓝结构、冰蓝选中与清晰方向色。 */
 public final class TradingWorkstationPaletteV1 {
-  public static final int BACKGROUND = 0xfff3f4f6;
-  public static final int HEADER = 0xffffffff;
-  public static final int NAV = 0xfff7f8fa;
-  public static final int PANEL = 0xffffffff;
-  public static final int PANEL_ALTERNATE = 0xfff7f8fa;
+  public static final int BACKGROUND = 0xffedf3f8;
+  public static final int HEADER = 0xfff8fbfe;
+  public static final int NAV = 0xffedf4f9;
+  public static final int PANEL = 0xfff7fafd;
+  public static final int PANEL_ALTERNATE = 0xffeaf2f8;
   public static final int CHART = 0xffffffff;
-  public static final int EDGE = 0xff6b7280;
-  public static final int GRID = 0xffe5e7eb;
-  public static final int TEXT = 0xff1f2329;
-  public static final int MUTED_TEXT = 0xff4b5563;
-  public static final int ACCENT = 0xff1d4ed8;
-  public static final int INFO = 0xff0a5cb0;
-  public static final int POSITIVE = 0xff0a6b48;
-  public static final int NEGATIVE = 0xffc0261c;
-  public static final int WARNING = 0xff9a4a06;
+  public static final int EDGE = 0xff557087;
+  public static final int GRID = 0xffd5e1eb;
+  public static final int TEXT = 0xff102030;
+  public static final int MUTED_TEXT = 0xff415a70;
+  public static final int ACCENT = 0xff125d86;
+  public static final int INFO = 0xff0f617e;
+  // 方向色只用于文字、边线和短标记，不整块铺满卡片。文字要跨多种白色装甲面
+  // 保持 4.5:1 对比度，因此保留足够深的红绿，而不是靠大面积深色块强化方向。
+  public static final int POSITIVE = 0xff13695f;
+  public static final int NEGATIVE = 0xff9c3650;
+  public static final int WARNING = 0xff7d4304;
+  public static final int CHART_WARM = 0xffb45309;
+  public static final int CHART_MA5 = 0xffb45309;
+  public static final int CHART_MA10 = 0xff2563eb;
+  public static final int CHART_MA20 = 0xff7c3aed;
+
+  /** 白色轨道工作站外壳：深海军蓝结构底、冷白复合装甲与克制的冰蓝迎光边。 */
+  public static final int SHELL_CHASSIS = 0xff091725;
+
+  public static final int SHELL_STRUCTURE_EDGE = 0xff223b54;
+  public static final int SHELL_EDGE_LIGHT = 0xff72bfd8;
+  public static final int SHELL_EDGE_GLOW = 0x3858c6e7;
+  public static final int ARMOR_RIM = 0xffdbe7f0;
+  public static final int ARMOR_HIGHLIGHT = 0xffffffff;
+  public static final int ARMOR_SHADE = 0xff89a2b8;
+  public static final int ARMOR_LIGHT = 0xff58c6e7;
+  public static final int ARMOR_LIGHT_HALO_OUTER = 0x2058c6e7;
+  public static final int ARMOR_LIGHT_HALO_INNER = 0x6658c6e7;
+  public static final int HEADER_CARD = 0xffeef5fb;
 
   private TradingWorkstationPaletteV1() {}
 }

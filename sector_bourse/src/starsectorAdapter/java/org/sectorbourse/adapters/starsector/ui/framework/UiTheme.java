@@ -29,6 +29,20 @@ public final class UiTheme {
 
   /** Bourse Graphite 的完整 ARGB 颜色令牌。 */
   public static final class Colors {
+    /**
+     * 方向实块通过把活动主题的 positive/negative 与当前 surface 混合得到。
+     *
+     * <p>三档只表达强度，不做连续渐变；方向交换由 {@link #positive}/{@link #negative}
+     * 决定，本类不再读取 RGB 通道猜测红绿含义，也不保存独立的方向表面常量。
+     */
+    private static final float DIRECTION_STRONG_SURFACE_MIX = 0.32f;
+
+    private static final float DIRECTION_MEDIUM_SURFACE_MIX = 0.40f;
+    private static final float DIRECTION_SOFT_SURFACE_MIX = 0.48f;
+    private static final float DIRECTION_PRESSED_SURFACE_BOOST = 0.05f;
+    private static final float DIRECTION_MAX_SURFACE_MIX = 0.56f;
+    private static final double MINIMUM_READABLE_CONTRAST = 4.5d;
+
     /** 最底层画布颜色。 */
     private final int background;
 
@@ -71,6 +85,15 @@ public final class UiTheme {
     /** 已确认成功状态色。 */
     private final int success;
 
+    /** K 线图表的强调/事件色。 */
+    private final int warm;
+
+    /** 五日、十日与二十日均线的图表系列色。 */
+    private final int ma5;
+
+    private final int ma10;
+    private final int ma20;
+
     public Colors(
         int background,
         int surface,
@@ -85,7 +108,11 @@ public final class UiTheme {
         int negative,
         int warning,
         int critical,
-        int success) {
+        int success,
+        int warm,
+        int ma5,
+        int ma10,
+        int ma20) {
       this.background = background;
       this.surface = surface;
       this.surfaceAlternate = surfaceAlternate;
@@ -100,6 +127,10 @@ public final class UiTheme {
       this.warning = warning;
       this.critical = critical;
       this.success = success;
+      this.warm = warm;
+      this.ma5 = ma5;
+      this.ma10 = ma10;
+      this.ma20 = ma20;
     }
 
     public int background() {
@@ -160,6 +191,104 @@ public final class UiTheme {
 
     public int success() {
       return success;
+    }
+
+    public int warm() {
+      return warm;
+    }
+
+    public int ma5() {
+      return ma5;
+    }
+
+    public int ma10() {
+      return ma10;
+    }
+
+    public int ma20() {
+      return ma20;
+    }
+
+    /**
+     * 返回当前正负语义对应的平涂方向底色；强度只落入低/中/高三档。
+     *
+     * <p>底色严格由活动主题的 positive/negative 与 surface 混合，因此 LunaLib 交换方向或替换主题
+     * token 后自动跟随。输入强度越界属于调用方接线错误，直接失败而不是悄悄夹紧成另一档。
+     */
+    public int directionalFill(
+        UiSemanticToneV1 tone, float intensity, boolean pressed) {
+      UiSemanticToneV1 directional =
+          Objects.requireNonNull(tone, "tone").requireDirectional();
+      if (!Float.isFinite(intensity) || intensity < 0f || intensity > 1f) {
+        throw new IllegalArgumentException("direction intensity must be finite and in [0, 1]");
+      }
+      int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
+      float surfaceMix;
+      if (intensity >= 0.66f) {
+        surfaceMix = DIRECTION_STRONG_SURFACE_MIX;
+      } else if (intensity >= 0.33f) {
+        surfaceMix = DIRECTION_MEDIUM_SURFACE_MIX;
+      } else {
+        surfaceMix = DIRECTION_SOFT_SURFACE_MIX;
+      }
+      if (pressed) {
+        surfaceMix =
+            Math.min(DIRECTION_MAX_SURFACE_MIX, surfaceMix + DIRECTION_PRESSED_SURFACE_BOOST);
+      }
+      return mixRgb(base, surface, surfaceMix);
+    }
+
+    /**
+     * 为已经计算出的方向实块选择对比度最高的中性前景。
+     *
+     * <p>先使用当前主题的正文色和画布色；若主题自身对比度不足，再退回纯黑/纯白，避免自定义色值
+     * 让文字融入色块。该选择只依赖填充明度，绝不重新判断涨跌方向。
+     */
+    public int directionalInk(int fillArgb) {
+      int themed = betterContrast(fillArgb, text, background);
+      if (contrastRatio(fillArgb, themed) >= MINIMUM_READABLE_CONTRAST) {
+        return themed;
+      }
+      return betterContrast(fillArgb, 0xffffffff, 0xff000000);
+    }
+
+    private static int betterContrast(int background, int first, int second) {
+      return contrastRatio(background, first) >= contrastRatio(background, second) ? first : second;
+    }
+
+    private static double contrastRatio(int first, int second) {
+      double light = relativeLuminance(first);
+      double dark = relativeLuminance(second);
+      if (light < dark) {
+        double swap = light;
+        light = dark;
+        dark = swap;
+      }
+      return (light + 0.05d) / (dark + 0.05d);
+    }
+
+    private static double relativeLuminance(int argb) {
+      double red = linearChannel((argb >>> 16) & 0xff);
+      double green = linearChannel((argb >>> 8) & 0xff);
+      double blue = linearChannel(argb & 0xff);
+      return 0.2126d * red + 0.7152d * green + 0.0722d * blue;
+    }
+
+    private static double linearChannel(int channel) {
+      double normalized = channel / 255d;
+      return normalized <= 0.03928d
+          ? normalized / 12.92d
+          : Math.pow((normalized + 0.055d) / 1.055d, 2.4d);
+    }
+
+    private static int mixRgb(int first, int second, float ratio) {
+      float clamped = Math.max(0f, Math.min(1f, ratio));
+      int red =
+          Math.round(((first >>> 16) & 0xff) * (1f - clamped) + ((second >>> 16) & 0xff) * clamped);
+      int green =
+          Math.round(((first >>> 8) & 0xff) * (1f - clamped) + ((second >>> 8) & 0xff) * clamped);
+      int blue = Math.round((first & 0xff) * (1f - clamped) + (second & 0xff) * clamped);
+      return 0xff000000 | (red << 16) | (green << 8) | blue;
     }
   }
 
@@ -555,10 +684,15 @@ public final class UiTheme {
             TradingWorkstationPaletteV1.NEGATIVE,
             TradingWorkstationPaletteV1.WARNING,
             TradingWorkstationPaletteV1.NEGATIVE,
-            TradingWorkstationPaletteV1.POSITIVE),
+            TradingWorkstationPaletteV1.POSITIVE,
+            TradingWorkstationPaletteV1.CHART_WARM,
+            TradingWorkstationPaletteV1.CHART_MA5,
+            TradingWorkstationPaletteV1.CHART_MA10,
+            TradingWorkstationPaletteV1.CHART_MA20),
         new Typography("default", 22, 26, 16, 20, 15, 19, 15, 19, 16, 20, 12, 15, true),
         new Metrics(4, 8, 12, 24, 28, 32, 48, 24, 24),
-        new Borders(1, 2, 16, 8, 20),
+        // 冷白轨道工作站采用更大的卡片圆角和胶囊化控件，保留细边框但弱化方盒感。
+        new Borders(1, 2, 18, 12, 22),
         new NumberFormats(4, 4, 0, 2, true));
   }
 
@@ -579,7 +713,11 @@ public final class UiTheme {
             colors.positive(),
             colors.warning(),
             colors.critical(),
-            colors.success());
+            colors.success(),
+            colors.warm(),
+            colors.ma5(),
+            colors.ma10(),
+            colors.ma20());
     return new UiTheme(
         base.id(),
         base.schemaVersion(),

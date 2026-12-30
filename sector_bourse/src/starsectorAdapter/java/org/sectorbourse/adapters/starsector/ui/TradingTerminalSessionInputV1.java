@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
+import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
@@ -46,6 +47,9 @@ import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
+import org.sectorbourse.diagnostics.RuntimeUiStageV1;
+import org.sectorbourse.ui.AccountActivityModeV1;
+import org.sectorbourse.ui.AccountCalendarWindowV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
@@ -460,6 +464,19 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       cycleMarketPerformancePeriod();
       return;
     }
+    if (OPTION_MARKET_HEATMAP_INDUSTRY.equals(optionData)
+        || OPTION_MARKET_HEATMAP_COMPANY.equals(optionData)) {
+      MarketHeatmapScope requested =
+          OPTION_MARKET_HEATMAP_COMPANY.equals(optionData)
+              ? MarketHeatmapScope.COMPANY
+              : MarketHeatmapScope.INDUSTRY;
+      if (requested != marketHeatmapScope) {
+        marketHeatmapScope = requested;
+        marketScreenerPage = 0;
+        ui().renderLocal();
+      }
+      return;
+    }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_MARKET_SCREENER_VIEW_PREFIX)) {
       MarketScreenerContentV1.ViewV1 requested =
@@ -506,7 +523,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_COMPANY_SEARCH_APPLY.equals(optionData)) {
-      companyListPage = 0;
+      companyListScrollRow = 0;
       if (ui().refreshCompanyRailContentInPlace()) {
         return;
       }
@@ -515,11 +532,41 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_COMPANY_FACTION_CYCLE.equals(optionData)) {
-      cycleCompanyFactionFilter();
+      // 会话层只决定“打开势力筛选”，宿主 UI hooks 负责把 retained 浮层锚定到真实按钮；
+      // 这样会话控制器不依赖具体布局树，也能被无宿主的契约测试直接驱动。
+      ui().openCompanyFilterPopover(true);
       return;
     }
     if (OPTION_COMPANY_INDUSTRY_CYCLE.equals(optionData)) {
-      cycleCompanyIndustryFilter();
+      ui().openCompanyFilterPopover(false);
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_COMPANY_FACTION_SELECT_PREFIX)) {
+      String value =
+          ((String) optionData).substring(OPTION_COMPANY_FACTION_SELECT_PREFIX.length()).trim();
+      ui().closeCompanyFilterPopover();
+      companyFactionFilterId = value.isEmpty() ? null : value;
+      companyListScrollRow = 0;
+      if (ui().refreshCompanyRailContentInPlace()) {
+        return;
+      }
+      marketRegionRebuildRequested = true;
+      ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_COMPANY_INDUSTRY_SELECT_PREFIX)) {
+      String value =
+          ((String) optionData).substring(OPTION_COMPANY_INDUSTRY_SELECT_PREFIX.length()).trim();
+      ui().closeCompanyFilterPopover();
+      companyIndustryFilterId = value.isEmpty() ? null : value;
+      companyListScrollRow = 0;
+      if (ui().refreshCompanyRailContentInPlace()) {
+        return;
+      }
+      marketRegionRebuildRequested = true;
+      ui().renderLocal();
       return;
     }
     if (OPTION_COMPANY_STATUS_CYCLE.equals(optionData)) {
@@ -532,7 +579,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       companyFactionFilterId = null;
       companyIndustryFilterId = null;
       companyStatusFilter = null;
-      companyListPage = 0;
+      companyListScrollRow = 0;
       ui().setCompanyRailSearchText("");
       if (ui().refreshCompanyRailContentInPlace()) {
         return;
@@ -571,6 +618,37 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().renderLocal();
       return;
     }
+    if (OPTION_ACCOUNT_CALENDAR_PREVIOUS.equals(optionData)) {
+      shiftAccountCalendarMonth(-1);
+      ui().renderLocal();
+      return;
+    }
+    if (OPTION_ACCOUNT_CALENDAR_NEXT.equals(optionData)) {
+      shiftAccountCalendarMonth(1);
+      ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_CALENDAR_DAY_PREFIX)) {
+      String raw = ((String) optionData).substring(OPTION_ACCOUNT_CALENDAR_DAY_PREFIX.length());
+      try {
+        long day = Long.parseLong(raw);
+        if (day >= 0L) {
+          long today = accountCalendarToday();
+          AccountCalendarWindowV1 window =
+              AccountCalendarWindowV1.normalize(
+                      accountCalendarCycle, accountCalendarMonth, accountCalendarSelectedDay, today)
+                  .select(day, today);
+          accountCalendarCycle = window.cycle();
+          accountCalendarMonth = window.month();
+          accountCalendarSelectedDay = window.selectedDay();
+          ui().renderLocal();
+        }
+      } catch (NumberFormatException ignored) {
+        // 非法选项文本不改变日历选择，保持当前只读视图。
+      }
+      return;
+    }
     if (OPTION_COMPANY_NEWS_PREVIOUS.equals(optionData)) {
       companyNewsPage = Math.max(0, companyNewsPage - 1);
       ui().renderLocal();
@@ -583,8 +661,8 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_ACCOUNT_ACTIVITY_PREFIX)) {
-      AccountActivityMode requested =
-          AccountActivityMode.fromId(
+      AccountActivityModeV1 requested =
+          AccountActivityModeV1.fromId(
               ((String) optionData).substring(OPTION_ACCOUNT_ACTIVITY_PREFIX.length()));
       if (requested != null) {
         accountActivityMode = requested;
@@ -1029,7 +1107,13 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (!force && now - lastEconomySnapshotRefreshNanos < ECONOMY_SNAPSHOT_REFRESH_INTERVAL_NANOS) {
       return;
     }
-    snapshot = snapshotProvider.get();
+    long startedNanos = System.nanoTime();
+    try {
+      snapshot = snapshotProvider.get();
+    } finally {
+      RuntimePerformanceTelemetryV1.recordUiStage(
+          RuntimeUiStageV1.ECONOMY_REFRESH, Math.max(0L, System.nanoTime() - startedNanos));
+    }
     lastEconomySnapshotRefreshNanos = now;
   }
 
@@ -1048,34 +1132,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (key.startsWith("catalog:")) {
       selectCatalogCompany(key.substring("catalog:".length()));
     }
-  }
-
-  void cycleCompanyFactionFilter() {
-    if (!displaySnapshot().isPresent()) {
-      return;
-    }
-    companyFactionFilterId =
-        nextFilterValue(companyFactionFilterId, companyFactionFilterIds(displaySnapshot().get()));
-    companyListPage = 0;
-    if (ui().refreshCompanyRailContentInPlace()) {
-      return;
-    }
-    marketRegionRebuildRequested = true;
-    ui().renderLocal();
-  }
-
-  void cycleCompanyIndustryFilter() {
-    if (!displaySnapshot().isPresent()) {
-      return;
-    }
-    companyIndustryFilterId =
-        nextFilterValue(companyIndustryFilterId, companyIndustryFilterIds(displaySnapshot().get()));
-    companyListPage = 0;
-    if (ui().refreshCompanyRailContentInPlace()) {
-      return;
-    }
-    marketRegionRebuildRequested = true;
-    ui().renderLocal();
   }
 
   void cycleCompanyStatusFilter() {
@@ -1098,7 +1154,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
           break;
       }
     }
-    companyListPage = 0;
+    companyListScrollRow = 0;
     if (ui().refreshCompanyRailContentInPlace()) {
       return;
     }
@@ -2033,7 +2089,8 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       default:
         return label(
             "sxb.ui.order.short_preview_rejected",
-            "Short selling is unavailable now. Check borrow availability, margin, and price limits.");
+            "Short selling is unavailable now. Check borrow availability, margin, and price"
+                + " limits.");
     }
   }
 

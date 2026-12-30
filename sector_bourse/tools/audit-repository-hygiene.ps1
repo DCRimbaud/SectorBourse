@@ -57,6 +57,7 @@ $expectedToolScripts = @(
     'audit-source-comments.ps1',
     'audit-wp0-baseline.ps1',
     'generate-training-replay.ps1',
+    'render-redesign-preview.ps1',
     'render-ui-preview.ps1',
     'update-java-file-headers.ps1',
     'update-rust-file-headers.ps1',

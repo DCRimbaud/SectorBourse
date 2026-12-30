@@ -21,6 +21,7 @@ final class RetainedOverlayHostPlugin extends BaseCustomUIPanelPlugin {
   private final UiRoot root;
   private final float contentScale;
   private PositionAPI position;
+  private StarsectorUiRenderContext renderContext;
 
   RetainedOverlayHostPlugin(UiRoot root) {
     this(root, 1f);
@@ -45,13 +46,16 @@ final class RetainedOverlayHostPlugin extends BaseCustomUIPanelPlugin {
       return;
     }
     float alpha = Math.max(0f, Math.min(1f, alphaMult));
-    StarsectorUiRenderContext context =
-        new StarsectorUiRenderContext(position, alpha, UiTheme.defaults(), contentScale);
+    if (renderContext == null) {
+      renderContext = new StarsectorUiRenderContext(position, alpha, UiTheme.defaults(), contentScale);
+    } else {
+      renderContext.resetForFrame(position, alpha, UiTheme.defaults(), contentScale);
+    }
     UiRect viewport =
         UiRect.viewport(
             Math.max(1f, position.getWidth() / contentScale),
             Math.max(1f, position.getHeight() / contentScale));
-    root.layout(viewport, context);
-    root.paint(context);
+    root.layout(viewport, renderContext);
+    root.paint(renderContext);
   }
 }

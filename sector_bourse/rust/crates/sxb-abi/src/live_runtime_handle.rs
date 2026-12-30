@@ -9344,6 +9344,30 @@ mod tests {
         assert!(account["result"]["recentLedgerEvents"]
             .as_array()
             .is_some_and(|events| events.len() >= 3));
+        let daily_history = account["result"]["dailyHistory"]
+            .as_array()
+            .ok_or("account daily history is missing")?;
+        assert!(!daily_history.is_empty());
+        let mut previous_day = -1_i64;
+        for entry in daily_history {
+            let day = entry["gameDay"].as_i64().ok_or("daily gameDay missing")?;
+            assert!(day > previous_day);
+            previous_day = day;
+            let realized = entry["realizedPnlMinorDelta"]
+                .as_i64()
+                .ok_or("daily realizedPnlMinorDelta missing")?;
+            let dividend = entry["dividendIncomeMinorDelta"]
+                .as_i64()
+                .ok_or("daily dividendIncomeMinorDelta missing")?;
+            let expense = entry["expenseMinorDelta"]
+                .as_i64()
+                .ok_or("daily expenseMinorDelta missing")?;
+            let net = entry["netPnlMinorDelta"]
+                .as_i64()
+                .ok_or("daily netPnlMinorDelta missing")?;
+            assert_eq!(net, realized + dividend - expense);
+            assert!(entry["eventCount"].as_i64().is_some_and(|count| count > 0));
+        }
         assert_eq!(
             account["result"]["evidence"]["snapshotStateHash"],
             account["stateHash"]

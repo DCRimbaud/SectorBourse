@@ -265,6 +265,8 @@ fn is_stock_instrument(instrument_id: &str) -> bool {
 #[derive(Clone, Debug)]
 pub struct InMemoryPositionLotStore {
     accounts: BTreeMap<String, AccountPositionSnapshotV1>,
+    // 持仓只在真实发布/回滚时变化；无变化的市场推进直接复用完整状态哈希。
+    state_hash: Option<String>,
 }
 
 impl InMemoryPositionLotStore {
@@ -273,6 +275,7 @@ impl InMemoryPositionLotStore {
     pub fn empty() -> Self {
         Self {
             accounts: BTreeMap::new(),
+            state_hash: None,
         }
     }
 
@@ -320,7 +323,10 @@ impl InMemoryPositionLotStore {
                 "restored position snapshot does not match",
             ));
         }
-        Ok(Self { accounts })
+        Ok(Self {
+            accounts,
+            state_hash: Some(snapshot.state_hash().to_owned()),
+        })
     }
 
     /// 捕获完整已提交快照。
@@ -328,8 +334,11 @@ impl InMemoryPositionLotStore {
         RuntimePositionSnapshotV1::new(self.accounts.clone())
     }
 
-    /// 直接从当前账户快照集合派生规范状态哈希，避免热路径复制全部持仓批次。
+    /// 返回当前持仓规范状态哈希；持仓未变化时复用已校验缓存。
     pub fn state_hash(&self) -> Result<String, PositionError> {
+        if let Some(cached) = self.state_hash.as_ref() {
+            return Ok(cached.clone());
+        }
         compute_state_hash(&self.accounts)
     }
 
@@ -446,6 +455,19 @@ impl InMemoryPositionLotStore {
         validate_candidate_lot_ids(&self.accounts, &candidate.account_id, candidate.next.lots())?;
         self.accounts
             .insert(candidate.account_id.clone(), candidate.next.clone());
+        match compute_state_hash(&self.accounts) {
+            Ok(state_hash) => self.state_hash = Some(state_hash),
+            Err(error) => {
+                // 哈希失败时恢复候选前账户快照，不能留下已发布持仓与旧汇总并存。
+                if let Some(previous) = &candidate.previous {
+                    self.accounts
+                        .insert(candidate.account_id.clone(), previous.clone());
+                } else {
+                    self.accounts.remove(&candidate.account_id);
+                }
+                return Err(error);
+            }
+        }
         candidate.published = true;
         Ok(())
     }
@@ -461,6 +483,7 @@ impl InMemoryPositionLotStore {
         } else {
             self.accounts.remove(&candidate.account_id);
         }
+        self.state_hash = None;
         candidate.published = false;
     }
 
@@ -1067,6 +1090,7 @@ mod tests {
         let mut store = InMemoryPositionLotStore::empty();
         let original = vec![lot("lot-1", 5, 100_000)?];
         store.commit("account", 1, original.clone())?;
+        assert_eq!(store.state_hash()?, store.capture_snapshot()?.state_hash());
         let mut replay = store.prepare_lots("account", 1, original.clone())?;
         assert!(replay.idempotent());
         store.publish_prepared(&mut replay)?;
@@ -1077,9 +1101,11 @@ mod tests {
         let mut candidate = store.prepare_lots("account", 2, vec![lot("lot-2", 4, 120_000)?])?;
         store.publish_prepared(&mut candidate)?;
         assert_eq!(store.committed_version("account"), 2);
+        assert_eq!(store.state_hash()?, store.capture_snapshot()?.state_hash());
         store.rollback_prepared(&mut candidate);
         assert_eq!(store.committed_version("account"), 1);
         assert_eq!(store.lots("account"), original.as_slice());
+        assert_eq!(store.state_hash()?, store.capture_snapshot()?.state_hash());
         Ok(())
     }
 

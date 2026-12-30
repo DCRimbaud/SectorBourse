@@ -226,7 +226,7 @@ fn store_publish_failure_preserves_observed_duplicate_history_across_recovery() 
         .flush()
         .flight_snapshot_hex
         .ok_or("missing snapshot after recovery")?;
-    assert!(decode_snapshot(&decode_hex(&bytes)?)?.len() > 0);
+    assert!(!decode_snapshot(&decode_hex(&bytes)?)?.is_empty());
     fs::remove_dir_all(&root)?;
     Ok(())
 }

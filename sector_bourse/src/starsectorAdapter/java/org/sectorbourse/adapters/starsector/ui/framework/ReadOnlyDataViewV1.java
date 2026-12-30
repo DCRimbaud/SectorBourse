@@ -1,5 +1,5 @@
 /*
- * 职责：把只读数据规格组合为页签、换行工具按钮、唯一滚动正文、表格、动作列表和分页。
+ * 职责：把只读数据规格组合为页签、换行工具按钮、唯一滚动正文、指标卡条、表格、动作列表、日历和分页。
  * 输入/输出：业务页面的内容规格输出版本化 retained 节点、稳定焦点顺序和动作按钮查询。
  * 不变量：正文只有一个 ScrollView；按钮按真实文本测量换行且不相互覆盖；行选择由稳定 ID 恢复。
  * 边界：不读取运行时或业务值，不执行交易；点击只调用内容规格注入的回调。
@@ -41,6 +41,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   private final List<UiRect> toolbarRowRects = new ArrayList<UiRect>();
   private final ScrollView scrollView;
   private final List<Table> tables;
+  private final List<Button> calendarButtons;
   private final Map<String, Button> actionButtons;
   private final Button previousButton;
   private final Text pagerStatus;
@@ -56,6 +57,21 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   /** 创建只读页面视图；{@code allowPorthole=true} 时允许在真实内容下方的剩余空间显示飞船舷窗。 */
   public ReadOnlyDataViewV1(
       int width, int height, ReadOnlyDataContentV1 content, boolean allowPorthole) {
+    this(width, height, content, allowPorthole, "");
+  }
+
+  /**
+   * 创建只读页面视图，并允许内容模型显式声明数据链表面。
+   *
+   * <p>大多数页面可从动作、页签和表格推断表面；只有指标卡等无动作页面必须由调用方明确传入
+   * {@code chainSurfaceHint}，避免把观景台错误归入诊断数据链。
+   */
+  public ReadOnlyDataViewV1(
+      int width,
+      int height,
+      ReadOnlyDataContentV1 content,
+      boolean allowPorthole,
+      String chainSurfaceHint) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0) {
       throw new IllegalArgumentException("read-only data view requires positive size");
@@ -65,9 +81,11 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     this.height = height;
     this.portholeEnabled = allowPorthole;
     this.pager = checked.pager();
-    this.chainSurface = inferChainSurface(checked);
+    String hint = chainSurfaceHint == null ? "" : chainSurfaceHint.trim();
+    this.chainSurface = hint.isEmpty() ? inferChainSurface(checked) : hint;
     bindReadOnlyFields(chainSurface);
     this.actionButtons = new HashMap<String, Button>();
+    this.calendarButtons = new ArrayList<Button>();
     if (checked.tabLabels().size() > 1) {
       tabs =
           new Tabs(
@@ -104,6 +122,10 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
         addTableBlock(body, (ReadOnlyDataContentV1.TableV1) block);
       } else if (block instanceof ReadOnlyDataContentV1.ActionListV1) {
         addActionListBlock(body, (ReadOnlyDataContentV1.ActionListV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.MetricsV1) {
+        addMetricsBlock(body, (ReadOnlyDataContentV1.MetricsV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.CalendarV1) {
+        addCalendarBlock(body, (ReadOnlyDataContentV1.CalendarV1) block);
       } else {
         throw new IllegalArgumentException("unsupported read-only data block");
       }
@@ -240,6 +262,11 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     return Collections.unmodifiableList(new ArrayList<Table>(tables));
   }
 
+  /** 返回月历的 30 个日期按钮，供焦点、点击和状态证据复用。 */
+  public List<Button> calendarButtons() {
+    return Collections.unmodifiableList(new ArrayList<Button>(calendarButtons));
+  }
+
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
       justification =
@@ -272,6 +299,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
       result.add(tabs);
     }
     result.addAll(toolbarButtons);
+    result.addAll(calendarButtons);
     result.add(scrollView);
     if (previousButton != null) {
       result.add(previousButton);
@@ -510,6 +538,79 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     }
   }
 
+  /**
+   * 把只读指标块构造为共享指标条。
+   *
+   * <p>指标卡只展示调用方已经格式化好的文字；布局宽度按当前只读面板宽度估算，行数由指标数量
+   * 自然增长，不设固定业务上限。
+   */
+  private void addMetricsBlock(Column body, ReadOnlyDataContentV1.MetricsV1 block) {
+    if (!block.title().isEmpty()) {
+      body.addChild(
+          new Text(
+              UiStyle.of().fillWidth(true),
+              block.title(),
+              role(ReadOnlyDataContentV1.TextRoleV1.SECTION).textStyle,
+              UiTheme.defaults().colors().mutedText(),
+              1f));
+    }
+    List<MetricStripViewV1.MetricV1> metrics =
+        new ArrayList<MetricStripViewV1.MetricV1>(block.metrics().size());
+    for (ReadOnlyDataContentV1.MetricV1 metric : block.metrics()) {
+      metrics.add(
+          new MetricStripViewV1.MetricV1(
+              metric.label(), metric.value(), metric.caption(), metric.tone().argb()));
+    }
+    body.addChild(new MetricStripViewV1(Math.max(1, width - 20), metrics));
+  }
+
+  private void addCalendarBlock(Column body, ReadOnlyDataContentV1.CalendarV1 block) {
+    if (!block.title().isEmpty()) {
+      body.addChild(
+          new Text(
+              UiStyle.of().fillWidth(true),
+              block.title(),
+              role(ReadOnlyDataContentV1.TextRoleV1.SECTION).textStyle,
+              UiTheme.defaults().colors().mutedText(),
+              1f));
+    }
+    List<GridTrack> columns = new ArrayList<GridTrack>(6);
+    for (int index = 0; index < 6; index++) {
+      columns.add(GridTrack.weight(1f).min(48));
+    }
+    List<GridTrack> rows = new ArrayList<GridTrack>(5);
+    for (int index = 0; index < 5; index++) {
+      rows.add(GridTrack.weight(1f).min(52));
+    }
+    List<UiNode> cells = new ArrayList<UiNode>(30);
+    for (ReadOnlyDataContentV1.CalendarDayV1 day : block.days()) {
+      Button button =
+          new Button(
+              UiStyle.of().fillWidth(true).fillHeight(true).padding(4),
+              day.label(),
+              UiTextStyle.singleLine("default", 13)
+                  .alignment(UiTextAlignment.CENTER)
+                  .wrap(true, 2)
+                  .ellipsize(false)
+                  .lineGap(0),
+              day.tone().argb(),
+              UiTheme.defaults().colors().focus(),
+              ignored -> {
+                day.activation().run();
+                return true;
+              });
+      button.setEnabled(day.enabled());
+      button.setSelected(day.selected());
+      // 月历日期是 retained 交互控件；绑定必须先于入树完成，漏登记由构造期门禁直接拒绝。
+      UiProductionDataChainV1.bindControl(button, "@account-calendar-day");
+      calendarButtons.add(button);
+      cells.add(button);
+    }
+    Grid grid =
+        new Grid(UiStyle.of().fillWidth(true).gap(4), columns, rows, cells.toArray(new UiNode[0]));
+    body.addChild(grid);
+  }
+
   private void bindReadOnlyFields(String surface) {
     if ("orders".equals(surface)) {
       UiProductionDataChainV1.bindField(this, "orders.rows");
@@ -523,6 +624,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
       UiProductionDataChainV1.bindField(this, "account.positions");
       UiProductionDataChainV1.bindField(this, "account.ledger");
       UiProductionDataChainV1.bindField(this, "account.fills");
+      UiProductionDataChainV1.bindField(this, "account.calendar");
       UiProductionDataChainV1.bindField(this, "account.activity.rows");
       UiProductionDataChainV1.bindField(this, "account.activity.total_count");
       UiProductionDataChainV1.bindField(this, "account.activity.visible_count");
@@ -535,6 +637,12 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
       UiProductionDataChainV1.bindField(this, "market.inspector");
       UiProductionDataChainV1.bindField(this, "watchlist.preferences");
       UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+    } else if ("porthole".equals(surface)) {
+      // 观景台只读取账户与运行时摘要；不复用诊断字段，也不写入任何资金或风险状态。
+      UiProductionDataChainV1.bindField(this, "workspace.header");
+      UiProductionDataChainV1.bindField(this, "account.summary");
+      UiProductionDataChainV1.bindField(this, "account.positions");
+      UiProductionDataChainV1.bindField(this, "account.wallet");
     } else {
       UiProductionDataChainV1.bindField(this, "diagnostics.runtime");
       UiProductionDataChainV1.bindField(this, "diagnostics.persistence");

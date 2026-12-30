@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证左侧自选/股票轨道的双行列宽、行/符号命中、动作、键盘焦点、裁剪和原地更新。
+ * 测试职责：验证左侧自选/股票轨道的双行列宽、行/符号命中、滚轮窗口、键盘焦点、裁剪和原地更新。
  * 边界：只使用记录绘制上下文和确定性内容，不启动游戏、不读取运行时会话或正式存档。
  * 失败诊断：先检查行、加减号和四字段边界，再检查动作回调、文本省略、clip 配对和内容结构拒绝。
  */
@@ -81,22 +81,24 @@ class MarketRailViewTest {
 
     int capacity = MarketRailViewV1.rowCapacity(300, true);
     assertTrue(capacity >= 1);
-    for (int index = 0; index < content.rows().size(); index++) {
+    for (int index = 0; index < capacity; index++) {
       String id = content.rows().get(index).id();
       UiRect row = view.rowButton(id).bounds();
-      if (index < capacity) {
-        assertTrue(row.isPositive());
-        assertInside(view.bounds(), row);
-        assertInside(view.bounds(), view.nameBounds(id));
-        assertInside(view.bounds(), view.priceBounds(id));
-        assertInside(view.bounds(), view.metaBounds(id));
-        assertInside(view.bounds(), view.changeBounds(id));
-        assertFalse(overlaps(view.nameBounds(id), view.priceBounds(id)));
-        assertFalse(overlaps(view.metaBounds(id), view.changeBounds(id)));
-      } else {
-        assertFalse(row.isPositive());
-        assertFalse(view.toggleButton(id).bounds().isPositive());
-      }
+      assertTrue(row.isPositive());
+      assertInside(view.bounds(), row);
+      assertInside(view.bounds(), view.nameBounds(id));
+      assertInside(view.bounds(), view.priceBounds(id));
+      assertInside(view.bounds(), view.metaBounds(id));
+      assertInside(view.bounds(), view.changeBounds(id));
+      assertFalse(overlaps(view.nameBounds(id), view.priceBounds(id)));
+      assertFalse(overlaps(view.metaBounds(id), view.changeBounds(id)));
+    }
+    for (int index = capacity; index < content.rows().size(); index++) {
+      String id = content.rows().get(index).id();
+      org.junit.jupiter.api.Assertions.assertThrows(
+          IllegalArgumentException.class, () -> view.rowButton(id));
+      org.junit.jupiter.api.Assertions.assertThrows(
+          IllegalArgumentException.class, () -> view.toggleButton(id));
     }
     assertTrue(context.texts().stream().anyMatch(value -> value.contains("...")));
     assertEquals(context.pushedClips().size(), context.popCount());
@@ -143,9 +145,10 @@ class MarketRailViewTest {
   }
 
   @Test
-  void updateContentKeepsRetainedButtonsAndRejectsFilterOrWatchStateChanges() {
+  void updateContentKeepsRetainedButtonsAndAppliesRowScrollUpdatesInPlace() {
     AtomicInteger events = new AtomicInteger();
-    MarketRailContentV1 initial = sampleContent(events, true);
+    List<Integer> scrollDeltas = new ArrayList<Integer>();
+    MarketRailContentV1 initial = sampleContent(events, true, scrollDeltas);
     MarketRailViewV1 view = new MarketRailViewV1(300, 500, initial);
     UiRoot root = new UiRoot(view);
     UiFrameworkTestSupport.RecordingRenderContext context = context();
@@ -162,14 +165,24 @@ class MarketRailViewTest {
     UiFrameworkTestSupport.RecordingRenderContext repaint = context();
     root.paint(repaint);
     assertTrue(repaint.texts().stream().anyMatch(value -> value.contains("更新后")));
-    assertTrue(repaint.texts().stream().anyMatch(value -> value.contains("1/3")));
 
     MarketRailContentV1 changedWatch = copyWith(initial, events, "changed", false, false, false);
-    assertFalse(view.updateContent(changedWatch));
+    assertTrue(view.updateContent(changedWatch));
+    assertEquals(GlyphButton.Kind.PLUS, originalToggle.kind());
     MarketRailContentV1 changedSelection = copyWith(initial, events, "changed", true, true, false);
-    assertFalse(view.updateContent(changedSelection));
+    assertTrue(view.updateContent(changedSelection));
+    assertTrue(originalRow.isSelected());
     MarketRailContentV1 changedTab = copyWith(initial, events, "changed", true, false, true);
     assertFalse(view.updateContent(changedTab));
+    assertTrue(view.updateContent(initial));
+    UiRect rowBounds = view.rowButton("row-0").bounds();
+    float rowX = rowBounds.x() + rowBounds.width() * 0.5f;
+    float rowY = rowBounds.y() + rowBounds.height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(rowX, rowY, -1f)));
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(rowX, rowY, 1f)));
+    root.requestFocus(view.rowButton("row-0"));
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_DOWN, 0)));
+    assertEquals(Arrays.asList(2, 1), scrollDeltas);
     MarketRailContentV1 empty =
         MarketRailContentV1.builder().title("自选行情").emptyMessage("当前没有可显示的自选标的").build();
     MarketRailViewV1 emptyView = new MarketRailViewV1(220, 160, empty);
@@ -182,6 +195,11 @@ class MarketRailViewTest {
 
   private static MarketRailContentV1 sampleContent(
       AtomicInteger events, boolean selectedSecondRow) {
+    return sampleContent(events, selectedSecondRow, new ArrayList<Integer>());
+  }
+
+  private static MarketRailContentV1 sampleContent(
+      AtomicInteger events, boolean selectedSecondRow, List<Integer> scrollDeltas) {
     List<MarketRailContentV1.ActionV1> tabs =
         Arrays.asList(
             action("tab-watch", "自选", true, true, events),
@@ -220,9 +238,7 @@ class MarketRailViewTest {
         .columns("公司", "最新", "周涨跌")
         .tabs(tabs)
         .controls(controls)
-        .pager(
-            new MarketRailContentV1.PagerV1(
-                "1/2", false, true, () -> events.incrementAndGet(), () -> events.incrementAndGet()))
+        .scroll(new RailScrollV1(0, rows.size(), 24, scrollDeltas::add))
         .rows(rows)
         .emptyMessage("当前没有可显示的自选标的")
         .build();
@@ -270,9 +286,7 @@ class MarketRailViewTest {
         .columns(source.nameHeader(), source.priceHeader(), source.changeHeader())
         .tabs(tabs)
         .controls(source.controls())
-        .pager(
-            new MarketRailContentV1.PagerV1(
-                "1/3", false, true, () -> events.incrementAndGet(), () -> events.incrementAndGet()))
+                .scroll(new RailScrollV1(0, rows.size(), 24, ignored -> { }))
         .rows(rows)
         .emptyMessage(source.emptyMessage())
         .build();

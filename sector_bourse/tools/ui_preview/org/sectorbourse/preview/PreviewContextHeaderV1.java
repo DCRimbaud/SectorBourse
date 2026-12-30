@@ -48,7 +48,12 @@ final class PreviewContextHeaderV1 {
       case "ORDERS":
         return ordersContent(orderHistory);
       case "ACCOUNT":
+        if (PreviewTradingCalendarRedesignV1.isActive()) {
+          return PreviewTradingCalendarRedesignV1.contextHeader();
+        }
         return accountContent();
+      case "PORTHOLE":
+        return portholeContent();
       case "COMPANY":
       case "COMPANY_CANDIDATE":
         return companyContent("COMPANY_CANDIDATE".equals(workspace));
@@ -64,7 +69,8 @@ final class PreviewContextHeaderV1 {
   private static ContextHeaderContentV1 tradingContent() {
     return ContextHeaderContentV1.builder()
         .leading(
-            PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE, ContextHeaderContentV1.ToneV1.ACCENT)
+            t(PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE),
+            ContextHeaderContentV1.ToneV1.ACCENT)
         .leadingHighlights(
             new UiTextHighlightV1(
                 PreviewCatalogSampleV1.DEFAULT_COMPANY, PlayerFactionColorPresetV1.PURPLE.argb()))
@@ -75,14 +81,15 @@ final class PreviewContextHeaderV1 {
                 + PreviewCatalogSampleV1.DEFAULT_DAY_CHANGE,
             ContextHeaderContentV1.ToneV1.POSITIVE)
         .detail(
-            "买入 1367.10   卖出 1368.30   价差 1.20   现金余额 824.20K cr",
+            t("买入 1367.10   卖出 1368.30   价差 1.20   现金余额 824.20K cr"),
             ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight(
-            "持仓 100   持仓均价 1326.00   风险 健康   保证金比例 184.2%", ContextHeaderContentV1.ToneV1.SUCCESS)
+            t("持仓 100   持仓均价 1326.00   风险 健康   保证金比例 184.2%"),
+            ContextHeaderContentV1.ToneV1.SUCCESS)
         .action(
             new ContextHeaderContentV1.ActionV1(
                 "preview-context-watchlist",
-                "移除自选",
+                t("移除自选"),
                 true,
                 false,
                 ContextHeaderContentV1.ToneV1.INFO,
@@ -92,10 +99,17 @@ final class PreviewContextHeaderV1 {
 
   private static ContextHeaderContentV1 marketsContent() {
     return ContextHeaderContentV1.builder()
-        .leading("行情概览", ContextHeaderContentV1.ToneV1.ACCENT)
-        .trailing("82 家上市公司", "51 上涨 / 27 下跌 / 4 平盘   待历史 0", ContextHeaderContentV1.ToneV1.INFO)
-        .detail("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%", ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%", ContextHeaderContentV1.ToneV1.INFO)
+        .leading(t("行情概览"), ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing(
+            t("82 家上市公司"),
+            t("51 上涨 / 27 下跌 / 4 平盘   待历史 0"),
+            ContextHeaderContentV1.ToneV1.INFO)
+        .detail(
+            t("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%"),
+            ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight(
+            t("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%"),
+            ContextHeaderContentV1.ToneV1.INFO)
         .detailRightHighlights(
             new UiTextHighlightV1("晶格材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
             new UiTextHighlightV1("天工集团", PlayerFactionColorPresetV1.BLUE.argb()))
@@ -105,29 +119,42 @@ final class PreviewContextHeaderV1 {
   private static ContextHeaderContentV1 ordersContent(boolean orderHistory) {
     if (orderHistory) {
       return ContextHeaderContentV1.builder()
-          .leading("订单管理", ContextHeaderContentV1.ToneV1.ACCENT)
-          .trailing("126 笔订单历史", "已完成 4 / 已撤销 2 / 已过期 1", ContextHeaderContentV1.ToneV1.INFO)
-          .detail("历史订单只读 · 按创建顺序稳定显示", ContextHeaderContentV1.ToneV1.MUTED)
-          .detailRight("风险 健康", ContextHeaderContentV1.ToneV1.SUCCESS)
+          .leading(t("订单管理"), ContextHeaderContentV1.ToneV1.ACCENT)
+          .trailing(
+              t("126 笔订单历史"),
+              t("已完成 4 / 已撤销 2 / 已过期 1"),
+              ContextHeaderContentV1.ToneV1.INFO)
+          .detail(t("历史订单只读 · 按创建顺序稳定显示"), ContextHeaderContentV1.ToneV1.MUTED)
+          .detailRight(t("风险 健康"), ContextHeaderContentV1.ToneV1.SUCCESS)
           .build();
     }
     return ContextHeaderContentV1.builder()
-        .leading("订单管理", ContextHeaderContentV1.ToneV1.ACCENT)
-        .trailing("7 笔活动委托", "126 笔订单历史", ContextHeaderContentV1.ToneV1.INFO)
+        .leading(t("订单管理"), ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing(t("7 笔活动委托"), t("126 笔订单历史"), ContextHeaderContentV1.ToneV1.INFO)
         .detail(
-            "买入 4   卖出 3   订单预占 12.45K cr   现金余额 824.20K cr", ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight("风险 健康", ContextHeaderContentV1.ToneV1.SUCCESS)
+            t("买入 4   卖出 3   订单预占 12.45K cr   现金余额 824.20K cr"),
+            ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight(t("风险 健康"), ContextHeaderContentV1.ToneV1.SUCCESS)
         .build();
   }
 
   private static ContextHeaderContentV1 accountContent() {
     return ContextHeaderContentV1.builder()
-        .leading("账户与风险", ContextHeaderContentV1.ToneV1.ACCENT)
-        .trailing("净资产 1.24M cr", "可提取 612.40K cr", ContextHeaderContentV1.ToneV1.ACCENT)
+        .leading(t("账户与风险"), ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing(t("净资产 1.24M cr"), t("可提取 612.40K cr"), ContextHeaderContentV1.ToneV1.ACCENT)
         .detail(
-            "现金余额 824.20K cr   订单预占 12.45K cr   持仓价值 415.80K cr",
+            t("现金余额 824.20K cr   订单预占 12.45K cr   持仓价值 415.80K cr"),
             ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight("风险 健康   保证金比例 184.2%", ContextHeaderContentV1.ToneV1.SUCCESS)
+        .detailRight(t("风险 健康   保证金比例 184.2%"), ContextHeaderContentV1.ToneV1.SUCCESS)
+        .build();
+  }
+
+  private static ContextHeaderContentV1 portholeContent() {
+    return ContextHeaderContentV1.builder()
+        .leading(t("观景台"), ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing(t("玛雅苏拉"), "206-03-26 12:21", ContextHeaderContentV1.ToneV1.ACCENT)
+        .detail(t("深锚站 · 本地市场正常交易"), ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight(t("动态光影 开启 · 玻璃反光 68%"), ContextHeaderContentV1.ToneV1.INFO)
         .build();
   }
 
@@ -135,10 +162,11 @@ final class PreviewContextHeaderV1 {
     ContextHeaderContentV1.BuilderV1 builder =
         ContextHeaderContentV1.builder()
             .leading(
-                "公司研究 · "
-                    + (candidate
-                        ? PreviewCatalogSampleV1.CANDIDATE_COMPANY
-                        : PreviewCatalogSampleV1.DEFAULT_COMPANY),
+                t(
+                    "公司研究 · "
+                        + (candidate
+                            ? PreviewCatalogSampleV1.CANDIDATE_COMPANY
+                            : PreviewCatalogSampleV1.DEFAULT_COMPANY)),
                 ContextHeaderContentV1.ToneV1.ACCENT)
             .leadingHighlights(
                 new UiTextHighlightV1(
@@ -149,32 +177,34 @@ final class PreviewContextHeaderV1 {
     if (candidate) {
       return builder
           .trailing(
-              PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS,
-              "当前存档暂无上市标的",
+              t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS),
+              t("当前存档暂无上市标的"),
               ContextHeaderContentV1.ToneV1.INFO)
           .detail(
-              "所属势力 "
-                  + PreviewCatalogSampleV1.CANDIDATE_FACTION
-                  + "   行业 "
-                  + PreviewCatalogSampleV1.CANDIDATE_CATEGORY
-                  + "   目录状态 "
-                  + PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS,
+              t(
+                  "所属势力 "
+                      + PreviewCatalogSampleV1.CANDIDATE_FACTION
+                      + "   行业 "
+                      + PreviewCatalogSampleV1.CANDIDATE_CATEGORY
+                      + "   目录状态 "
+                      + PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS),
               ContextHeaderContentV1.ToneV1.MUTED)
           .build();
     }
     return builder
         .trailing(
-            "最新 " + PreviewCatalogSampleV1.DEFAULT_PRICE,
+            t("最新 " + PreviewCatalogSampleV1.DEFAULT_PRICE),
             PreviewCatalogSampleV1.DEFAULT_DAY_CHANGE,
             ContextHeaderContentV1.ToneV1.POSITIVE)
         .detail(
-            "所属势力 "
-                + PreviewCatalogSampleV1.DEFAULT_FACTION
-                + "   行业 "
-                + PreviewCatalogSampleV1.DEFAULT_SECTOR
-                + "   上市状态 正常   统计周期 12   覆盖市场 6",
+            t(
+                "所属势力 "
+                    + PreviewCatalogSampleV1.DEFAULT_FACTION
+                    + "   行业 "
+                    + PreviewCatalogSampleV1.DEFAULT_SECTOR
+                    + "   上市状态 正常   统计周期 12   覆盖市场 6"),
             ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight("数据覆盖率 92.4%", ContextHeaderContentV1.ToneV1.INFO)
+        .detailRight(t("数据覆盖率 92.4%"), ContextHeaderContentV1.ToneV1.INFO)
         .build();
   }
 
@@ -189,5 +219,9 @@ final class PreviewContextHeaderV1 {
 
   private static void noOp() {
     return;
+  }
+
+  private static String t(String value) {
+    return PreviewCopyV1.t(value);
   }
 }

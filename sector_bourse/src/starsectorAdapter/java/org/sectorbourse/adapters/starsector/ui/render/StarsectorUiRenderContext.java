@@ -37,10 +37,12 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 /** Starsector 的框架绘制后端。 */
 public final class StarsectorUiRenderContext implements UiRenderContext {
   private static final Logger LOG = Logger.getLogger(StarsectorUiRenderContext.class);
-  private final PositionAPI position;
-  private final float alphaMult;
-  private final UiTheme theme;
-  private final float contentScale;
+  // 每个 retained 画布持有独立上下文；帧首通过 resetForFrame 切换宿主位置并清空单帧栈，
+  // 因此这些绑定字段只需保留在同一个主线程对象中，不能在帧内并发复用。
+  private PositionAPI position;
+  private float alphaMult;
+  private UiTheme theme;
+  private float contentScale;
   // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
   private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
   private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
@@ -69,6 +71,17 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   /** 创建按固定逻辑母版等比例缩放到宿主区域内的绘制上下文。 */
   public StarsectorUiRenderContext(
       PositionAPI position, float alphaMult, UiTheme theme, float contentScale) {
+    resetForFrame(position, alphaMult, theme, contentScale);
+  }
+
+  /**
+   * 在下一帧开始前复位同一个上下文，复用裁剪栈与透明度数组。
+   *
+   * <p>宿主主画布和每个 retained 浮层各自持有一个上下文；不同时持有多个 PositionAPI，
+   * 也禁止在帧内嵌套 reset，否则会清空父级 draw call 尚未弹出的状态。
+   */
+  public void resetForFrame(
+      PositionAPI position, float alphaMult, UiTheme theme, float contentScale) {
     this.position = Objects.requireNonNull(position, "position");
     this.alphaMult = Math.max(0f, Math.min(1f, alphaMult));
     this.theme = Objects.requireNonNull(theme, "theme");
@@ -76,6 +89,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       throw new IllegalArgumentException("contentScale must be finite and positive");
     }
     this.contentScale = contentScale;
+    clips.clear();
+    opacityDepth = 0;
+    scissorCacheValid = false;
+    screenScaleRead = false;
+    screenScaleAvailable = false;
+    screenScaleMult = 1f;
   }
 
   @Override

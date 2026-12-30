@@ -12,12 +12,13 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-23
+//! 最近修改：2026-12-30
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use std::sync::Arc;
 use sxb_ledger::{
     AtomicPublication, AtomicPublicationError, AtomicPublicationStatus, AtomicTransactionRequest,
     CommitResult, InMemoryStagedLedger, LedgerError, LedgerPartitionVersion, LedgerSnapshot,
@@ -765,9 +766,10 @@ pub enum ApplicationErrorCode {
 /// 由一个协调写者管理的内存 ACCOUNTS 运行时。
 #[derive(Clone, Debug)]
 pub struct AccountsRuntimeV1 {
-    ledger: InMemoryStagedLedger,
-    positions: InMemoryPositionLotStore,
-    orders: InMemoryOrderOwner,
+    // 三个账户子 owner 按需写时复制；跨日候选克隆只共享只读历史，首次真实写入才复制单域。
+    ledger: Arc<InMemoryStagedLedger>,
+    positions: Arc<InMemoryPositionLotStore>,
+    orders: Arc<InMemoryOrderOwner>,
 }
 
 impl AccountsRuntimeV1 {
@@ -778,19 +780,25 @@ impl AccountsRuntimeV1 {
         orders: &RuntimeCashOrderSnapshotV1,
     ) -> Result<Self, ApplicationError> {
         Ok(Self {
-            ledger: InMemoryStagedLedger::restore_snapshot(ledger)
-                .map_err(|failure| child_error(ApplicationErrorCode::Ledger, failure))?,
-            positions: InMemoryPositionLotStore::restore_snapshot(positions)
-                .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?,
-            orders: InMemoryOrderOwner::restore_snapshot(orders.clone())
-                .map_err(|failure| child_error(ApplicationErrorCode::Order, failure))?,
+            ledger: Arc::new(
+                InMemoryStagedLedger::restore_snapshot(ledger)
+                    .map_err(|failure| child_error(ApplicationErrorCode::Ledger, failure))?,
+            ),
+            positions: Arc::new(
+                InMemoryPositionLotStore::restore_snapshot(positions)
+                    .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?,
+            ),
+            orders: Arc::new(
+                InMemoryOrderOwner::restore_snapshot(orders.clone())
+                    .map_err(|failure| child_error(ApplicationErrorCode::Order, failure))?,
+            ),
         })
     }
 
     /// 返回已提交账本 owner。
     #[must_use]
-    pub const fn ledger(&self) -> &InMemoryStagedLedger {
-        &self.ledger
+    pub fn ledger(&self) -> &InMemoryStagedLedger {
+        self.ledger.as_ref()
     }
 
     /// 直接提交一笔经过完整校验的账本交易，不改变订单或持仓 owner。
@@ -798,23 +806,23 @@ impl AccountsRuntimeV1 {
         &mut self,
         transaction: LedgerTransaction,
     ) -> Result<CommitResult, LedgerError> {
-        self.ledger.commit_direct(transaction)
+        Arc::make_mut(&mut self.ledger).commit_direct(transaction)
     }
 
     /// 返回已提交持仓 owner。
     #[must_use]
-    pub const fn positions(&self) -> &InMemoryPositionLotStore {
-        &self.positions
+    pub fn positions(&self) -> &InMemoryPositionLotStore {
+        self.positions.as_ref()
     }
 
     /// 返回已提交订单 owner。
     #[must_use]
-    pub const fn orders(&self) -> &InMemoryOrderOwner {
-        &self.orders
+    pub fn orders(&self) -> &InMemoryOrderOwner {
+        self.orders.as_ref()
     }
 
     pub(crate) fn orders_mut(&mut self) -> &mut InMemoryOrderOwner {
-        &mut self.orders
+        Arc::make_mut(&mut self.orders)
     }
 
     /// 用已验证的账本 owner 和持仓快照一次性替换 ACCOUNTS 内的两个持久化投影。
@@ -828,8 +836,8 @@ impl AccountsRuntimeV1 {
     ) -> Result<(), ApplicationError> {
         let restored = InMemoryPositionLotStore::restore_snapshot(positions)
             .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?;
-        self.ledger = ledger;
-        self.positions = restored;
+        self.ledger = Arc::new(ledger);
+        self.positions = Arc::new(restored);
         Ok(())
     }
 
@@ -840,8 +848,8 @@ impl AccountsRuntimeV1 {
         candidate: InMemoryOrderOwner,
     ) -> sxb_ledger::AtomicPublicationResult {
         let mut publication =
-            OrderOwnerPublication::new(self.orders.clone(), candidate, &mut self.orders);
-        self.ledger.execute_atomic_batch_with_publication(
+            OrderOwnerPublication::new(Arc::clone(&self.orders), candidate, &mut self.orders);
+        Arc::make_mut(&mut self.ledger).execute_atomic_batch_with_publication(
             &[request],
             generation_id,
             &mut publication,
@@ -924,7 +932,7 @@ impl AccountsRuntimeV1 {
                 ),
             ));
         }
-        let mut candidate_orders = self.orders.clone();
+        let mut candidate_orders = self.orders.as_ref().clone();
         let order_result = candidate_orders
             .apply_fill(
                 command,
@@ -975,13 +983,13 @@ impl AccountsRuntimeV1 {
             LedgerPartitionVersion::from_count(current_ledger_version),
         );
         let mut publication = AccountsPublication::new(
-            self.orders.clone(),
+            Arc::clone(&self.orders),
             candidate_orders,
             &mut self.orders,
             &mut self.positions,
             position_candidate,
         );
-        let result = self.ledger.execute_atomic_batch_with_publication(
+        let result = Arc::make_mut(&mut self.ledger).execute_atomic_batch_with_publication(
             &[request],
             command.generation_id(),
             &mut publication,
@@ -1016,19 +1024,19 @@ impl AccountsRuntimeV1 {
 
 /// 在账本原子回调中执行的一次预构造订单、持仓发布。
 struct AccountsPublication<'a> {
-    previous_orders: Option<InMemoryOrderOwner>,
+    previous_orders: Option<Arc<InMemoryOrderOwner>>,
     candidate_orders: Option<InMemoryOrderOwner>,
-    current_orders: &'a mut InMemoryOrderOwner,
-    current_positions: &'a mut InMemoryPositionLotStore,
+    current_orders: &'a mut Arc<InMemoryOrderOwner>,
+    current_positions: &'a mut Arc<InMemoryPositionLotStore>,
     position_candidate: PositionLotCandidate,
 }
 
 impl<'a> AccountsPublication<'a> {
     fn new(
-        previous_orders: InMemoryOrderOwner,
+        previous_orders: Arc<InMemoryOrderOwner>,
         candidate_orders: InMemoryOrderOwner,
-        current_orders: &'a mut InMemoryOrderOwner,
-        current_positions: &'a mut InMemoryPositionLotStore,
+        current_orders: &'a mut Arc<InMemoryOrderOwner>,
+        current_positions: &'a mut Arc<InMemoryPositionLotStore>,
         position_candidate: PositionLotCandidate,
     ) -> Self {
         Self {
@@ -1043,7 +1051,7 @@ impl<'a> AccountsPublication<'a> {
 
 impl AtomicPublication for AccountsPublication<'_> {
     fn publish(&mut self) -> Result<(), AtomicPublicationError> {
-        self.current_positions
+        Arc::make_mut(self.current_positions)
             .publish_prepared(&mut self.position_candidate)
             .map_err(|failure| {
                 AtomicPublicationError::new(format!("position publication failed: {failure}"))
@@ -1052,7 +1060,7 @@ impl AtomicPublication for AccountsPublication<'_> {
             .candidate_orders
             .take()
             .ok_or_else(|| AtomicPublicationError::new("order publication candidate is missing"))?;
-        *self.current_orders = candidate;
+        *self.current_orders = Arc::new(candidate);
         Ok(())
     }
 
@@ -1061,23 +1069,22 @@ impl AtomicPublication for AccountsPublication<'_> {
             AtomicPublicationError::new("previous order owner is missing during rollback")
         })?;
         *self.current_orders = previous;
-        self.current_positions
-            .rollback_prepared(&mut self.position_candidate);
+        Arc::make_mut(self.current_positions).rollback_prepared(&mut self.position_candidate);
         Ok(())
     }
 }
 
 struct OrderOwnerPublication<'a> {
-    previous: Option<InMemoryOrderOwner>,
+    previous: Option<Arc<InMemoryOrderOwner>>,
     candidate: Option<InMemoryOrderOwner>,
-    current: &'a mut InMemoryOrderOwner,
+    current: &'a mut Arc<InMemoryOrderOwner>,
 }
 
 impl<'a> OrderOwnerPublication<'a> {
     fn new(
-        previous: InMemoryOrderOwner,
+        previous: Arc<InMemoryOrderOwner>,
         candidate: InMemoryOrderOwner,
-        current: &'a mut InMemoryOrderOwner,
+        current: &'a mut Arc<InMemoryOrderOwner>,
     ) -> Self {
         Self {
             previous: Some(previous),
@@ -1093,7 +1100,7 @@ impl AtomicPublication for OrderOwnerPublication<'_> {
             .candidate
             .take()
             .ok_or_else(|| AtomicPublicationError::new("order owner candidate is missing"))?;
-        *self.current = candidate;
+        *self.current = Arc::new(candidate);
         Ok(())
     }
 
@@ -1141,6 +1148,40 @@ mod tests {
 
     fn canonical_json(source: &str) -> &str {
         source.trim_end_matches(['\r', '\n'])
+    }
+
+    #[test]
+    fn accounts_clone_shares_history_until_a_subowner_is_written(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let ledger = decode_snapshot(canonical_json(BASE_LEDGER))?;
+        let positions = decode_position_snapshot(canonical_json(BASE_POSITIONS))?;
+        let orders = decode_order_snapshot(canonical_json(BASE_ORDERS))?;
+        let runtime = AccountsRuntimeV1::restore(&ledger, &positions, &orders)?;
+        let mut clone = runtime.clone();
+
+        assert!(Arc::ptr_eq(&runtime.ledger, &clone.ledger));
+        assert!(Arc::ptr_eq(&runtime.positions, &clone.positions));
+        assert!(Arc::ptr_eq(&runtime.orders, &clone.orders));
+        assert_eq!(runtime.ledger().state_hash()?, clone.ledger().state_hash()?);
+        assert_eq!(
+            runtime.positions().state_hash()?,
+            clone.positions().state_hash()?
+        );
+        assert_eq!(
+            runtime.orders().snapshot().state_hash(),
+            clone.orders().snapshot().state_hash()
+        );
+
+        let before_orders = runtime.orders().capture_snapshot();
+        let _ = clone.orders_mut();
+        let _ = Arc::make_mut(&mut clone.ledger);
+        let _ = Arc::make_mut(&mut clone.positions);
+        assert!(!Arc::ptr_eq(&runtime.ledger, &clone.ledger));
+        assert!(!Arc::ptr_eq(&runtime.positions, &clone.positions));
+        assert!(!Arc::ptr_eq(&runtime.orders, &clone.orders));
+        assert_eq!(runtime.orders().capture_snapshot(), before_orders);
+        assert_eq!(clone.orders().capture_snapshot(), before_orders);
+        Ok(())
     }
 
     #[test]
@@ -1202,14 +1243,15 @@ mod tests {
             .ok_or("missing position account")?
             .lots()
             .to_vec();
-        let mut current_positions = InMemoryPositionLotStore::empty();
-        let position_candidate = current_positions.prepare_lots("acct-cash-1", 1, lots.clone())?;
-        current_positions.commit("acct-cash-1", 1, lots)?;
-        let mut current_orders = InMemoryOrderOwner::restore_snapshot(base_orders)?;
+        let mut current_positions = Arc::new(InMemoryPositionLotStore::empty());
+        let position_candidate =
+            Arc::make_mut(&mut current_positions).prepare_lots("acct-cash-1", 1, lots.clone())?;
+        Arc::make_mut(&mut current_positions).commit("acct-cash-1", 1, lots)?;
+        let mut current_orders = Arc::new(InMemoryOrderOwner::restore_snapshot(base_orders)?);
         let expected_orders = current_orders.capture_snapshot();
         let mut publication = AccountsPublication::new(
-            current_orders.clone(),
-            current_orders.clone(),
+            Arc::clone(&current_orders),
+            current_orders.as_ref().clone(),
             &mut current_orders,
             &mut current_positions,
             position_candidate,

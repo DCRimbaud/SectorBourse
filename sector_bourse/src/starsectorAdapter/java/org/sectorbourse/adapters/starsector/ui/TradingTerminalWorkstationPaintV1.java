@@ -18,10 +18,10 @@ import java.util.OptionalLong;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
-import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.AccountActivityMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ChartMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ExitPlanMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ExitPlanTriggerBasis;
+import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketHeatmapScope;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.OrderFilter;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -33,6 +33,7 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnaps
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
 import org.sectorbourse.ui.PriceChartBarGeometryV1;
@@ -56,51 +57,387 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   private static final ArcUnit[] ARC_UNITS = buildArcUnits();
   private final float[] portholeRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
+  private final float[] armorPolygonScratch = new float[16];
+  private final float[] chassisBoundaries = new float[8];
+  private final UiRect[] chassisHoles = new UiRect[3];
+  private final int[] chassisActiveHoles = new int[3];
+  private StarsectorUiRenderContext retainedRenderContext;
 
   void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
     if (bounds == null || bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
-    drawWorkstationGlassRim(bounds, alpha, TradingWorkstationChromeV1.PANEL_RADIUS, 1f);
-  }
-
-  /** 外圈冷色细线、半透明浅蓝玻璃带与内侧白色高光组成统一的面板玻璃包边。 */
-  void drawWorkstationGlassRim(
-      TradingWorkstationLayoutV1.Bounds bounds, float alpha, float radius, float bandScale) {
     float strength = clamp01(alpha);
-    float scale = Math.max(0.6f, Math.min(1.2f, bandScale));
-    float outerInset = 0.55f;
-    float tintInset = 1.55f * scale;
-    float highlightInset = 2.75f * scale;
-    float safeRadius =
-        Math.max(1f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
+    float radius =
+        Math.max(
+            1f,
+            Math.min(
+                TradingWorkstationChromeV1.PANEL_RADIUS,
+                Math.min(bounds.width(), bounds.height()) * 0.5f));
     drawRoundedLocalOutline(
         WORKSTATION_EDGE,
-        bounds.x() + outerInset,
-        bounds.y() + outerInset,
-        Math.max(1f, bounds.width() - outerInset * 2f),
-        Math.max(1f, bounds.height() - outerInset * 2f),
-        Math.max(1f, safeRadius - outerInset),
-        strength * TradingWorkstationChromeV1.GLASS_RIM_OUTER_ALPHA,
-        TradingWorkstationChromeV1.GLASS_RIM_OUTER_WIDTH);
+        bounds.x() + 0.55f,
+        bounds.y() + 0.55f,
+        Math.max(1f, bounds.width() - 1.1f),
+        Math.max(1f, bounds.height() - 1.1f),
+        Math.max(1f, radius - 0.55f),
+        strength * 0.72f,
+        1f);
+    float highlightInset = 1.7f;
     drawRoundedLocalOutline(
-        WORKSTATION_RIM_TINT,
-        bounds.x() + tintInset,
-        bounds.y() + tintInset,
-        Math.max(1f, bounds.width() - tintInset * 2f),
-        Math.max(1f, bounds.height() - tintInset * 2f),
-        Math.max(1f, safeRadius - tintInset),
-        strength * TradingWorkstationChromeV1.GLASS_RIM_TINT_ALPHA,
-        TradingWorkstationChromeV1.GLASS_RIM_TINT_WIDTH * scale);
-    drawRoundedLocalOutline(
-        WORKSTATION_RIM_HIGHLIGHT,
+        WORKSTATION_ARMOR_HIGHLIGHT,
         bounds.x() + highlightInset,
         bounds.y() + highlightInset,
         Math.max(1f, bounds.width() - highlightInset * 2f),
         Math.max(1f, bounds.height() - highlightInset * 2f),
-        Math.max(1f, safeRadius - highlightInset),
-        strength * TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_ALPHA,
-        TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_WIDTH);
+        Math.max(1f, radius - highlightInset),
+        strength * 0.42f,
+        0.8f);
+  }
+
+  /**
+   * 绘制实心深石墨外壳，并在舷窗区域保留真实透明洞。
+   *
+   * <p>壳体先用 scissor 按舷窗包围盒划分出最多 7 条纵向带，每条带再按 x 区间跳过洞口； 洞外矩形统一写入同一个凸八边形三角扇。边框只落在外沿，不经过洞内；不创建临时集合。
+   */
+  void drawWorkstationChassis(
+      float alpha, UiRect chartHole, UiRect inspectorHole, UiRect railHole) {
+    float strength = clamp01(alpha);
+    if (!(strength > 0f) || workstationLayout == null || workstationPosition == null) {
+      return;
+    }
+    float width = Math.max(1f, workstationLayout.header().width());
+    float height = Math.max(1f, workstationLayout.windowHeight());
+    int holeCount = 0;
+    if (isChassisHole(chartHole, width, height)) {
+      chassisHoles[holeCount++] = chartHole;
+    }
+    if (isChassisHole(inspectorHole, width, height)) {
+      chassisHoles[holeCount++] = inspectorHole;
+    }
+    if (isChassisHole(railHole, width, height)) {
+      chassisHoles[holeCount++] = railHole;
+    }
+    buildArmorPolygon(
+        armorPolygonScratch,
+        0.5f,
+        0.5f,
+        Math.max(1f, width - 1f),
+        Math.max(1f, height - 1f),
+        TradingWorkstationChromeV1.SHELL_LARGE_CUT,
+        TradingWorkstationChromeV1.SHELL_SMALL_CUT,
+        TradingWorkstationChromeV1.SHELL_LARGE_CUT,
+        TradingWorkstationChromeV1.SHELL_SMALL_CUT);
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT
+            | GL11.GL_CURRENT_BIT
+            | GL11.GL_COLOR_BUFFER_BIT
+            | GL11.GL_LINE_BIT
+            | GL11.GL_SCISSOR_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      if (holeCount == 0) {
+        drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength);
+      } else {
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        fillChassisOutsideHoles(holeCount, width, height, strength);
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+      }
+      GL11.glEnable(GL11.GL_LINE_SMOOTH);
+      GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+      drawScratchPolygonOutline(WORKSTATION_SHELL_GLOW, strength * 0.22f, 4f);
+      drawScratchPolygonOutline(WORKSTATION_SHELL_LIGHT, strength * 0.96f, 1.25f);
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  /** 绘制命令栏复合装甲、深色衬底、冰蓝迎光边和内侧厚度线。 */
+  void drawArmorPanel(float x, float y, float width, float height, Color fill, float alpha) {
+    float strength = clamp01(alpha);
+    if (!(strength > 0f) || width <= 0f || height <= 0f || workstationPosition == null) {
+      return;
+    }
+    float shortSide = Math.min(width, height);
+    float largeCut =
+        Math.max(
+            3f, Math.min(TradingWorkstationChromeV1.HEADER_ARMOR_LARGE_CUT, shortSide * 0.11f));
+    float smallCut =
+        Math.max(
+            1f, Math.min(TradingWorkstationChromeV1.HEADER_ARMOR_SMALL_CUT, shortSide * 0.035f));
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      buildArmorPolygon(
+          armorPolygonScratch,
+          x + 1.2f,
+          y + 2.4f,
+          width,
+          height,
+          smallCut,
+          largeCut,
+          smallCut,
+          largeCut);
+      drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength * 0.88f);
+
+      buildArmorPolygon(
+          armorPolygonScratch, x, y, width, height, largeCut, smallCut, largeCut, smallCut);
+      drawScratchPolygonFill(WORKSTATION_ARMOR_RIM, strength);
+      drawScratchPolygonOutline(WORKSTATION_SHELL_EDGE, strength * 0.96f, 1.2f);
+
+      float inset = 2.4f;
+      buildArmorPolygon(
+          armorPolygonScratch,
+          x + inset,
+          y + inset,
+          Math.max(1f, width - inset * 2f),
+          Math.max(1f, height - inset * 2f),
+          Math.max(1f, largeCut - 1f),
+          Math.max(0.8f, smallCut - 0.6f),
+          Math.max(1f, largeCut - 1f),
+          Math.max(0.8f, smallCut - 0.6f));
+      drawScratchPolygonFill(fill, strength);
+      drawScratchPolygonOutline(WORKSTATION_EDGE, strength * 0.62f, 1f);
+
+      float outerInset = 1.1f;
+      drawLocalLine(
+          x + largeCut + outerInset,
+          y + outerInset,
+          x + width - smallCut - outerInset,
+          y + outerInset,
+          WORKSTATION_ARMOR_HALO_OUTER,
+          strength * 0.13f,
+          4.5f);
+      drawLocalLine(
+          x + largeCut + outerInset,
+          y + outerInset,
+          x + width - smallCut - outerInset,
+          y + outerInset,
+          WORKSTATION_ARMOR_HALO_INNER,
+          strength * 0.40f,
+          2.2f);
+      drawLocalLine(
+          x + largeCut + outerInset,
+          y + outerInset,
+          x + width - smallCut - outerInset,
+          y + outerInset,
+          WORKSTATION_ARMOR_LIGHT,
+          strength * 0.92f,
+          1.1f);
+      drawLocalLine(
+          x + outerInset,
+          y + largeCut + outerInset,
+          x + outerInset,
+          y + height - smallCut - outerInset,
+          WORKSTATION_ARMOR_HALO_OUTER,
+          strength * 0.13f,
+          4.5f);
+      drawLocalLine(
+          x + outerInset,
+          y + largeCut + outerInset,
+          x + outerInset,
+          y + height - smallCut - outerInset,
+          WORKSTATION_ARMOR_LIGHT,
+          strength * 0.82f,
+          1.1f);
+      float innerInset = 3.2f;
+      drawLocalLine(
+          x + largeCut + innerInset,
+          y + innerInset,
+          x + width - smallCut - innerInset,
+          y + innerInset,
+          WORKSTATION_ARMOR_HIGHLIGHT,
+          strength * 0.95f,
+          1f);
+      drawLocalLine(
+          x + smallCut + innerInset,
+          y + height - innerInset,
+          x + width - largeCut - innerInset,
+          y + height - innerInset,
+          WORKSTATION_ARMOR_SHADE,
+          strength * 0.86f,
+          1f);
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  private static boolean isChassisHole(UiRect hole, float width, float height) {
+    return hole != null
+        && hole.isPositive()
+        && hole.x() >= 0f
+        && hole.y() >= 0f
+        && hole.right() <= width
+        && hole.bottom() <= height;
+  }
+
+  private void fillChassisOutsideHoles(int holeCount, float width, float height, float strength) {
+    int boundaryCount = 0;
+    chassisBoundaries[boundaryCount++] = 0f;
+    chassisBoundaries[boundaryCount++] = height;
+    for (int index = 0; index < holeCount; index++) {
+      UiRect hole = chassisHoles[index];
+      chassisBoundaries[boundaryCount++] = clamp(hole.y(), 0f, height);
+      chassisBoundaries[boundaryCount++] = clamp(hole.bottom(), 0f, height);
+    }
+    for (int index = 1; index < boundaryCount; index++) {
+      float value = chassisBoundaries[index];
+      int cursor = index - 1;
+      while (cursor >= 0 && chassisBoundaries[cursor] > value) {
+        chassisBoundaries[cursor + 1] = chassisBoundaries[cursor];
+        cursor--;
+      }
+      chassisBoundaries[cursor + 1] = value;
+    }
+    for (int band = 0; band < boundaryCount; band++) {
+      if (band > 0 && Math.abs(chassisBoundaries[band] - chassisBoundaries[band - 1]) < 0.05f) {
+        continue;
+      }
+      if (band + 1 >= boundaryCount) {
+        continue;
+      }
+      float y0 = chassisBoundaries[band];
+      float y1 = chassisBoundaries[band + 1];
+      if (y1 - y0 < 0.05f) {
+        continue;
+      }
+      int activeCount = 0;
+      for (int holeIndex = 0; holeIndex < holeCount; holeIndex++) {
+        UiRect hole = chassisHoles[holeIndex];
+        if (hole.y() >= y1 - 0.05f || hole.bottom() <= y0 + 0.05f) {
+          continue;
+        }
+        int insert = activeCount;
+        while (insert > 0 && chassisHoles[chassisActiveHoles[insert - 1]].x() > hole.x()) {
+          chassisActiveHoles[insert] = chassisActiveHoles[insert - 1];
+          insert--;
+        }
+        chassisActiveHoles[insert] = holeIndex;
+        activeCount++;
+      }
+      float cursorX = 0f;
+      for (int active = 0; active < activeCount; active++) {
+        UiRect hole = chassisHoles[chassisActiveHoles[active]];
+        float holeLeft = clamp(hole.x(), 0f, width);
+        float holeRight = clamp(hole.right(), 0f, width);
+        if (holeLeft > cursorX + 0.05f) {
+          drawChassisClipRect(cursorX, y0, holeLeft, y1, strength);
+        }
+        cursorX = Math.max(cursorX, holeRight);
+      }
+      if (cursorX < width - 0.05f) {
+        drawChassisClipRect(cursorX, y0, width, y1, strength);
+      }
+    }
+  }
+
+  private void drawChassisClipRect(float x0, float y0, float x1, float y1, float strength) {
+    float originX = workstationPosition.getX();
+    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+    int left = Math.round(originX + scaled(x0));
+    int right = Math.round(originX + scaled(x1));
+    int top = Math.round(originTop - scaled(y1));
+    int bottom = Math.round(originTop - scaled(y0));
+    if (right <= left || bottom <= top) {
+      return;
+    }
+    GL11.glScissor(left, top, right - left, bottom - top);
+    drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength);
+  }
+
+  /**
+   * 把局部坐标的凸八边形装甲轮廓写入复用缓冲。
+   *
+   * <p>四个切角按 左上/右上/右下/左下 传入，y 轴向下；写入时转换成 GL 屏幕左下原点。
+   */
+  private void buildArmorPolygon(
+      float[] output,
+      float x,
+      float y,
+      float width,
+      float height,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft) {
+    float screenLeft = workstationPosition.getX();
+    float screenTop = workstationPosition.getY() + workstationPosition.getHeight();
+    writeArmorVertex(output, 0, x + topLeft, y, screenLeft, screenTop);
+    writeArmorVertex(output, 1, x + width - topRight, y, screenLeft, screenTop);
+    writeArmorVertex(output, 2, x + width, y + topRight, screenLeft, screenTop);
+    writeArmorVertex(output, 3, x + width, y + height - bottomRight, screenLeft, screenTop);
+    writeArmorVertex(output, 4, x + width - bottomRight, y + height, screenLeft, screenTop);
+    writeArmorVertex(output, 5, x + bottomLeft, y + height, screenLeft, screenTop);
+    writeArmorVertex(output, 6, x, y + height - bottomLeft, screenLeft, screenTop);
+    writeArmorVertex(output, 7, x, y + topLeft, screenLeft, screenTop);
+  }
+
+  private void writeArmorVertex(
+      float[] output, int index, float localX, float localY, float screenLeft, float screenTop) {
+    output[index * 2] = screenLeft + scaled(localX);
+    output[index * 2 + 1] = screenTop - scaled(localY);
+  }
+
+  private static void drawScratchPolygonFill(float[] polygon, Color color, float strength) {
+    setFillColor(color, strength);
+    GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+    for (int index = 0; index < polygon.length; index += 2) {
+      GL11.glVertex2f(polygon[index], polygon[index + 1]);
+    }
+    GL11.glEnd();
+  }
+
+  private void drawScratchPolygonFill(Color color, float strength) {
+    drawScratchPolygonFill(armorPolygonScratch, color, strength);
+  }
+
+  private void drawScratchPolygonOutline(
+      float[] polygon, Color color, float strength, float width) {
+    setFillColor(color, strength);
+    GL11.glLineWidth(runtimeLineWidth(scaled(width)));
+    GL11.glBegin(GL11.GL_LINE_LOOP);
+    for (int index = 0; index < polygon.length; index += 2) {
+      GL11.glVertex2f(polygon[index], polygon[index + 1]);
+    }
+    GL11.glEnd();
+  }
+
+  private void drawScratchPolygonOutline(Color color, float strength, float width) {
+    drawScratchPolygonOutline(armorPolygonScratch, color, strength, width);
+  }
+
+  private void drawLocalLine(
+      float x1, float y1, float x2, float y2, Color color, float strength, float width) {
+    if (!(strength > 0f)) {
+      return;
+    }
+    float originX = workstationPosition.getX();
+    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+    setFillColor(color, strength);
+    GL11.glLineWidth(runtimeLineWidth(scaled(width)));
+    GL11.glBegin(GL11.GL_LINES);
+    GL11.glVertex2f(originX + scaled(x1), originTop - scaled(y1));
+    GL11.glVertex2f(originX + scaled(x2), originTop - scaled(y2));
+    GL11.glEnd();
+  }
+
+  private static float clamp(float value, float minimum, float maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
   }
 
   void handleUiRenderFailure(String operation, Throwable failure) {
@@ -161,6 +498,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     clearMarketScreenerView();
     clearPriceChartView();
     session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
     workstationPosition = null;
@@ -264,10 +602,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     session().snapshot = Optional.empty();
     activeWorkstationRegion = null;
     session().marketPage = 0;
+    session().marketScrollRow = 0;
     session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
-    session().companyListPage = 0;
+    session().companyListScrollRow = 0;
     session().marketGroupByFaction = false;
     session().companySearchState = new CompanySearchStateV1();
     session().companyFactionFilterId = null;
@@ -276,16 +616,27 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     session().orderFilter = OrderFilter.ALL;
     session().terminalOrderHistory = false;
     session().selectedOrderId = null;
-    session().accountActivityMode = AccountActivityMode.LEDGER;
+    session().accountActivityMode = AccountActivityModeV1.LEDGER;
     session().accountActivityPage = 0;
+    session().accountCalendarCycle = Long.MIN_VALUE;
+    session().accountCalendarMonth = 1;
+    session().accountCalendarSelectedDay = Long.MIN_VALUE;
     session().uiRuntimeLog.flush();
     session().uiRuntimeLog.resetSessionBuffer();
     session().campaignDiagnostics = null;
+    retainedRenderContext = null;
   }
 
   StarsectorUiRenderContext renderContext(float alphaMult) {
-    return new StarsectorUiRenderContext(
-        workstationPosition, alphaMult, UiTheme.defaults(), workstationScale);
+    if (retainedRenderContext == null) {
+      retainedRenderContext =
+          new StarsectorUiRenderContext(
+              workstationPosition, alphaMult, UiTheme.defaults(), workstationScale);
+    } else {
+      retainedRenderContext.resetForFrame(
+          workstationPosition, alphaMult, UiTheme.defaults(), workstationScale);
+    }
+    return retainedRenderContext;
   }
 
   void updateHoveredWorkstationRegion() {
@@ -733,50 +1084,64 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
 
   /** 顶部四个组件共享圆角玻璃几何，但各自底板、hover 和轮廓独立。 */
   void drawHeaderSegments(float alpha) {
-    if (workstationHeaderLayout == null) {
+    if (workstationHeaderLayout == null || workstationLayout == null) {
       return;
     }
-    drawHeaderSegment(
-        workstationHeaderLayout.navigation(),
-        WORKSTATION_NAV,
-        TradingWorkstationSurfaceV1.HEADER_NAVIGATION * alpha);
-    drawHeaderSegment(
-        workstationHeaderLayout.time(),
-        WORKSTATION_HEADER,
-        TradingWorkstationSurfaceV1.HEADER_TIME * alpha);
-    drawHeaderSegment(
-        workstationHeaderLayout.account(),
-        WORKSTATION_HEADER,
-        TradingWorkstationSurfaceV1.HEADER_ACCOUNT * alpha);
-    drawHeaderSegment(
-        workstationHeaderLayout.close(),
+    TradingWorkstationLayoutV1.Bounds header = workstationLayout.header();
+    if (header.width() <= 0f || header.height() <= 0f) {
+      return;
+    }
+    // 整条命令栏是一块冷白复合装甲；导航凹槽和选中滑块由 retained 节点叠在其上。
+    drawArmorPanel(
+        header.x() + 1f,
+        header.y() + 1f,
+        Math.max(1f, header.width() - 2f),
+        Math.max(1f, header.height() - 2f),
         WORKSTATION_PANEL_ALT,
-        TradingWorkstationSurfaceV1.HEADER_CLOSE * alpha);
+        alpha);
+    drawHeaderCard(workstationHeaderLayout.time(), TradingWorkstationSurfaceV1.HEADER_TIME * alpha);
+    drawHeaderCard(
+        workstationHeaderLayout.account(), TradingWorkstationSurfaceV1.HEADER_ACCOUNT * alpha);
+    drawHeaderCard(
+        workstationHeaderLayout.close(), TradingWorkstationSurfaceV1.HEADER_CLOSE * alpha);
   }
 
-  void drawHeaderSegment(TradingWorkstationLayoutV1.Bounds bounds, Color fill, float alpha) {
-    drawRoundedHeaderFill(fill, bounds, clamp01(alpha));
-    drawWorkstationGlassRim(bounds, alpha, TradingWorkstationChromeV1.HEADER_RADIUS, 0.82f);
-  }
-
-  /** 四段命令栏各自绘制独立圆角玻璃底板，段间缝隙保持透明。 */
-  void drawRoundedHeaderFill(Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
-    if (bounds.width() <= 0f || bounds.height() <= 0f) {
+  /** 命令栏内时间/资金/关闭卡片：实心浅冷白、单一细边和内侧高光，无渐变、无透明。 */
+  void drawHeaderCard(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
+    float strength = clamp01(alpha);
+    if (bounds == null || bounds.width() <= 8f || bounds.height() <= 8f || !(strength > 0f)) {
       return;
     }
-    float x = workstationPosition.getX() + scaled(bounds.x());
-    float top = workstationPosition.getY() + workstationPosition.getHeight() - scaled(bounds.y());
-    drawRoundedScreenShape(
-        color,
+    float x = bounds.x() + 2f;
+    float y = bounds.y() + 4f;
+    float width = Math.max(1f, bounds.width() - 4f);
+    float height = Math.max(1f, bounds.height() - 8f);
+    drawRoundedLocalRect(
+        WORKSTATION_HEADER_CARD,
         x,
-        top,
-        scaled(bounds.width()),
-        scaled(bounds.height()),
-        scaled(TradingWorkstationChromeV1.HEADER_RADIUS),
-        clamp01(TradingWorkstationSurfaceV1.headerTopAlpha(alpha)),
-        clamp01(alpha),
-        true,
-        scaled(1f));
+        y,
+        width,
+        height,
+        TradingWorkstationChromeV1.HEADER_CARD_RADIUS,
+        strength);
+    drawRoundedLocalOutline(
+        WORKSTATION_EDGE,
+        x + 0.5f,
+        y + 0.5f,
+        Math.max(1f, width - 1f),
+        Math.max(1f, height - 1f),
+        Math.max(1f, TradingWorkstationChromeV1.HEADER_CARD_RADIUS - 0.5f),
+        strength * 0.58f,
+        1f);
+    drawRoundedLocalOutline(
+        WORKSTATION_ARMOR_HIGHLIGHT,
+        x + 1.5f,
+        y + 1.5f,
+        Math.max(1f, width - 3f),
+        Math.max(1f, height - 3f),
+        Math.max(1f, TradingWorkstationChromeV1.HEADER_CARD_RADIUS - 1.5f),
+        strength * 0.48f,
+        0.8f);
   }
 
   /** 覆盖式详情必须完全截断底层文字和装饰，不参与渐变。 */

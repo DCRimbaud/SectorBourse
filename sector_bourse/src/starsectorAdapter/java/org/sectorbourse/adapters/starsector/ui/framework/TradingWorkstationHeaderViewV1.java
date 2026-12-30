@@ -1,5 +1,5 @@
 /*
- * 职责：把单行命令栏的导航、时间、账户/风险、暂停、详情、诊断和关闭组合为同一 retained 树。
+ * 职责：把单行命令栏的导航工作区入口、时间、账户/风险和关闭组合为同一 retained 树。
  * 输入/输出：四段槽位内容输出可复用 HeaderView，运行时 GL 与离屏 Java2D 只替换 UiRenderContext。
  * 不变量：导航内嵌于 header 导航槽；子节点不越过各自圆角玻璃槽；动态刷新不重建导航节点。
  * 边界：不绘制行外面板、不读取运行时快照、不发起交易；动作只由真实 Button 激活。
@@ -189,7 +189,11 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     this.closeAction = checked.closeAction;
 
     Navigation navigation = checked.navigation;
-    pauseButtonId = navigation.pauseItem() == null ? null : navigation.pauseItem().id();
+    // 仅真正的暂停控件允许随时钟刷新标签；未来占位按钮不得被 setPauseControl 改写。
+    pauseButtonId =
+        navigation.pauseItem() == null || !"campaign_pause".equals(navigation.pauseItem().id())
+            ? null
+            : navigation.pauseItem().id();
     int navigationWidth = Math.max(1, Math.round(header.navigation().width()));
     int navigationHeight = Math.max(1, Math.round(header.navigation().height()));
     navigationView =

@@ -77,7 +77,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 163 个操作的 Java typed 请求/结果绑定。
 4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 102 个 wire
-   binding 文件，当前覆盖 859 个可达记录。
+   binding 文件，当前覆盖 863 个可达记录。
+
+`ACCOUNT_SNAPSHOT`（操作 11）在原有账户、持仓、成交和流水字段末尾追加
+`daily_history` 日度账本聚合。Java 只校验排序、净额等式和字段完整性，不在 Java 侧重算业务金额。
 
 生成物：
 

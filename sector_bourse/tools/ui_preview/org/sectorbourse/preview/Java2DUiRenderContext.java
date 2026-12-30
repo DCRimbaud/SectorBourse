@@ -53,8 +53,58 @@ final class Java2DUiRenderContext implements UiRenderContext {
 
   Java2DUiRenderContext(Graphics2D graphics, long animationTimeNanos) {
     this.graphics = Objects.requireNonNull(graphics, "graphics");
-    theme = UiTheme.defaults();
+    theme = previewTheme();
     this.animationTimeNanos = animationTimeNanos;
+  }
+
+  private static UiTheme previewTheme() {
+    UiTheme base = UiTheme.defaults();
+    UiTheme.Colors colors = base.colors();
+    UiTheme.Typography typography = base.typography();
+    UiTheme.Colors readableColors =
+        new UiTheme.Colors(
+            colors.background(),
+            colors.surface(),
+            colors.surfaceAlternate(),
+            colors.rail(),
+            colors.border(),
+            0xff101820,
+            0xff334155,
+            colors.focus(),
+            colors.info(),
+            colors.positive(),
+            colors.negative(),
+            colors.warning(),
+            colors.critical(),
+            colors.success(),
+            colors.warm(),
+            colors.ma5(),
+            colors.ma10(),
+            colors.ma20());
+    UiTheme.Typography readableType =
+        new UiTheme.Typography(
+            typography.fontFamily(),
+            typography.titleSize(),
+            typography.titleLineHeight(),
+            typography.sectionSize(),
+            typography.sectionLineHeight(),
+            Math.max(13, typography.bodySize() + 1),
+            Math.max(17, typography.bodyLineHeight() + 1),
+            Math.max(13, typography.tableSize() + 1),
+            Math.max(17, typography.tableLineHeight() + 1),
+            typography.numericSize(),
+            typography.numericLineHeight(),
+            Math.max(12, typography.microSize()),
+            Math.max(15, typography.microLineHeight()),
+            typography.tabularNumbers());
+    return new UiTheme(
+        base.id(),
+        base.schemaVersion(),
+        readableColors,
+        readableType,
+        base.metrics(),
+        base.borders(),
+        base.numberFormats());
   }
 
   @Override
@@ -77,9 +127,16 @@ final class Java2DUiRenderContext implements UiRenderContext {
   }
 
   @Override
+  public String displayText(String text) {
+    return PreviewCopyV1.t(text == null ? "" : text);
+  }
+
+  @Override
   public float textWidth(String text, String fontKey) {
     Font font = font(fontKey);
-    return graphics.getFontMetrics(font).stringWidth(text == null ? "" : text);
+    return graphics
+        .getFontMetrics(font)
+        .stringWidth(PreviewCopyV1.t(text == null ? "" : text));
   }
 
   @Override
@@ -232,10 +289,15 @@ final class Java2DUiRenderContext implements UiRenderContext {
     if (!bounds.isPositive() || text == null || text.isEmpty()) {
       return;
     }
+    String source = PreviewCopyV1.t(text);
+    PreviewCopyV1.reportEllipsis(source);
     Font font = font(fontKey);
     FontMetrics metrics = graphics.getFontMetrics(font);
-    int width = metrics.stringWidth(text);
-    textDraws.add(new TextDrawV1(text, bounds, fontKey, width, metrics.getHeight(), alignment));
+    int width = metrics.stringWidth(source);
+    if (width > bounds.width() + 0.5f) {
+      PreviewCopyV1.reportTruncation(source, bounds.width(), width);
+    }
+    textDraws.add(new TextDrawV1(source, bounds, fontKey, width, metrics.getHeight(), alignment));
     int x = Math.round(bounds.x());
     if (alignment == UiTextAlignment.CENTER) {
       x += Math.max(0, Math.round((bounds.width() - width) * 0.5f));
@@ -249,7 +311,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setFont(font);
     graphics.setColor(color(argb));
-    graphics.drawString(text, x, baseline);
+    graphics.drawString(source, x, baseline);
     graphics.setComposite(previous);
   }
 
@@ -359,8 +421,9 @@ final class Java2DUiRenderContext implements UiRenderContext {
       return cached;
     }
     UiLogicalFontV1.SpecV1 spec = UiLogicalFontV1.resolve(fontKey);
+    int previewSize = spec.pixelSize() <= 15 ? spec.pixelSize() + 1 : spec.pixelSize();
     Font created =
-        new Font(UiLogicalFontV1.FAMILY, spec.bold() ? Font.BOLD : Font.PLAIN, spec.pixelSize());
+        new Font(UiLogicalFontV1.FAMILY, spec.bold() ? Font.BOLD : Font.PLAIN, previewSize);
     fonts.put(fontKey, created);
     return created;
   }

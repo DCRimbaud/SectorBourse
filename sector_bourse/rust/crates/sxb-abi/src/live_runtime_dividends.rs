@@ -1126,7 +1126,7 @@ fn receipt_view(value: &DividendPaymentReceiptV1) -> DividendPaymentReceiptView 
 
 #[cfg(test)]
 fn payment_item_view(value: &DividendPaymentItemV1) -> Value {
-    serde_json::to_value(payment_item_view_typed(value)).unwrap_or_else(|_| Value::Null)
+    serde_json::to_value(payment_item_view_typed(value)).unwrap_or(Value::Null)
 }
 
 fn payment_item_view_typed(value: &DividendPaymentItemV1) -> DividendPaymentItemView {
@@ -2179,14 +2179,11 @@ mod tests {
             false,
         )
         .map_err(|failure| {
-            std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!(
-                    "{}: {}",
-                    failure.code,
-                    failure.diagnostic.unwrap_or_default()
-                ),
-            )
+            std::io::Error::other(format!(
+                "{}: {}",
+                failure.code,
+                failure.diagnostic.unwrap_or_default()
+            ))
         })?;
         assert_eq!(
             applied.policy_version.as_deref(),
@@ -2205,14 +2202,11 @@ mod tests {
             false,
         )
         .map_err(|failure| {
-            std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!(
-                    "{}: {}",
-                    failure.code,
-                    failure.diagnostic.unwrap_or_default()
-                ),
-            )
+            std::io::Error::other(format!(
+                "{}: {}",
+                failure.code,
+                failure.diagnostic.unwrap_or_default()
+            ))
         })?;
         assert_eq!(replayed.outcome.as_deref(), Some("REPLAYED"));
         assert_eq!(replayed.write_report, Some(true));
@@ -2258,14 +2252,11 @@ mod tests {
             true,
         )
         .map_err(|failure| {
-            std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!(
-                    "{}: {}",
-                    failure.code,
-                    failure.diagnostic.unwrap_or_default()
-                ),
-            )
+            std::io::Error::other(format!(
+                "{}: {}",
+                failure.code,
+                failure.diagnostic.unwrap_or_default()
+            ))
         })?;
         assert_eq!(preview.total_income_minor_units, Some(3_000_000));
         assert_eq!(preview.write_report, Some(false));

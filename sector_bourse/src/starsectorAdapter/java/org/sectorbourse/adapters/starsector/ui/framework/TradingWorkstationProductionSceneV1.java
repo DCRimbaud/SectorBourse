@@ -64,7 +64,7 @@ public final class TradingWorkstationProductionSceneV1 {
     }
   }
 
-  private static final ActionPortV1 NO_OP_ACTIONS = actionId -> {};
+  private static final ActionPortV1 NO_OP_ACTIONS = actionId -> { };
 
   private TradingWorkstationProductionSceneV1() {}
 
@@ -98,7 +98,7 @@ public final class TradingWorkstationProductionSceneV1 {
       String changeHeader,
       List<MarketRailContentV1.ActionV1> tabs,
       List<MarketRailContentV1.ActionV1> controls,
-      MarketRailContentV1.PagerV1 pager,
+      RailScrollV1 scroll,
       List<MarketRailContentV1.RowV1> rows,
       String emptyMessage) {
     return MarketRailContentV1.builder()
@@ -107,13 +107,13 @@ public final class TradingWorkstationProductionSceneV1 {
         .columns(nameHeader, priceHeader, changeHeader)
         .tabs(tabs)
         .controls(controls)
-        .pager(pager)
+        .scroll(scroll)
         .rows(rows)
         .emptyMessage(emptyMessage)
         .build();
   }
 
-  /** 公司轨道共享不可变 Content 构建器；保留生产 Presenter 的搜索、筛选和分页语义。 */
+  /** 公司轨道共享不可变 Content 构建器；保留生产 Presenter 的搜索、筛选和滚动语义。 */
   public static CompanyRailContentV1 buildCompanyRail(
       String title,
       String countText,
@@ -121,8 +121,9 @@ public final class TradingWorkstationProductionSceneV1 {
       String statusHeader,
       CompanyRailContentV1.SearchV1 search,
       List<CompanyRailContentV1.ActionV1> filters,
+      List<CompanyRailContentV1.SelectionV1> selections,
       CompanyRailContentV1.ActionV1 clearAction,
-      CompanyRailContentV1.PagerV1 pager,
+      RailScrollV1 scroll,
       List<CompanyRailContentV1.RowV1> rows,
       String emptyMessage) {
     return CompanyRailContentV1.builder()
@@ -131,8 +132,9 @@ public final class TradingWorkstationProductionSceneV1 {
         .columns(nameHeader, statusHeader)
         .search(search)
         .filters(filters)
+        .selections(selections)
         .clearAction(clearAction)
-        .pager(pager)
+        .scroll(scroll)
         .rows(rows)
         .emptyMessage(emptyMessage)
         .build();
@@ -242,6 +244,26 @@ public final class TradingWorkstationProductionSceneV1 {
         shell.chart(),
         new ReadOnlyDataViewV1(
             sizeWidth(shell.chart()), sizeHeight(shell.chart()), accountPageContent(actions)));
+    addSurface(
+        surfaces,
+        "account.calendar.page",
+        "account",
+        shell.chart(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            accountCalendarPageContent(actions)));
+    addSurface(
+        surfaces,
+        "porthole.page",
+        "porthole",
+        shell.chart(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            portholePageContent(),
+            true,
+            "porthole"));
     addSurface(
         surfaces,
         "account.ticket",
@@ -361,6 +383,32 @@ public final class TradingWorkstationProductionSceneV1 {
                 companyMigrationContent(actions),
                 10,
                 6)));
+    addSurface(
+        surfaces,
+        "overlay.company-filter",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new CompanyFilterPopoverV1(
+                240,
+                172,
+                "势力",
+                UiProductionDataChainV1.COMPANY_FILTER_OPTION_BINDING,
+                Arrays.asList(
+                    new CompanyFilterPopoverV1.OptionV1(
+                        "", "全部势力", true, () -> actions.press("sxb.company.faction.select:")),
+                    new CompanyFilterPopoverV1.OptionV1(
+                        "hegemony",
+                        "霸主",
+                        false,
+                        () -> actions.press("sxb.company.faction.select:hegemony")),
+                    new CompanyFilterPopoverV1.OptionV1(
+                        "persean",
+                        "英仙座联盟",
+                        false,
+                        () -> actions.press("sxb.company.faction.select:persean"))))));
     return new SceneV1(width, height, surfaces);
   }
 
@@ -417,12 +465,18 @@ public final class TradingWorkstationProductionSceneV1 {
             navItem("orders", "订单", false, actions),
             navItem("account", "账户", false, actions),
             navItem("company-research", "公司研究", false, actions));
-    TradingNavigationViewV1.Item diagnostics = navItem("diagnostics", "诊断", false, actions);
-    TradingNavigationViewV1.Item inspector = navItem("inspector", "详情", true, actions);
-    TradingNavigationViewV1.Item pause = navItem("campaign_pause", "暂停", false, actions);
+    TradingNavigationViewV1.Item porthole = navItem("porthole", "舷窗", false, actions);
+    TradingNavigationViewV1.Item tradeDirector =
+        new TradingNavigationViewV1.Item("trade-director", "交易总监", false, false, () -> { });
+    TradingNavigationViewV1.Item index =
+        new TradingNavigationViewV1.Item("index", "指数", false, false, () -> { });
     TradingWorkstationHeaderViewV1.Navigation navigation =
         new TradingWorkstationHeaderViewV1.Navigation(
-            primary, diagnostics, inspector, pause, "市场 51 上涨 · 27 下跌 · 风险健康");
+            primary,
+            porthole,
+            tradeDirector,
+            index,
+            "市场 51 上涨 · 27 下跌 · 风险健康");
     return new TradingWorkstationHeaderViewV1(
         sizeWidth(bounds),
         sizeHeight(bounds),
@@ -457,13 +511,6 @@ public final class TradingWorkstationProductionSceneV1 {
             railAction("sxb.market.sort.market_cap", "市值", false, actions),
             railAction("sxb.market.group.faction", "势力", true, actions),
             railAction("sxb.market.period.cycle", "周涨跌 >", false, actions));
-    MarketRailContentV1.PagerV1 pager =
-        new MarketRailContentV1.PagerV1(
-            "1/3",
-            false,
-            true,
-            () -> actions.press("sxb.market.page.previous"),
-            () -> actions.press("sxb.market.page.next"));
     List<MarketRailContentV1.RowV1> rows = new ArrayList<MarketRailContentV1.RowV1>();
     String[] names = {"科尔文材料集团", "晶格材料集团", "哈尔登民生集团", "三相基因集团"};
     String[] tickers = {"CMG", "LAT", "HAL", "TRI"};
@@ -490,7 +537,17 @@ public final class TradingWorkstationProductionSceneV1 {
               () -> actions.press("sxb.select-market:" + instrumentId),
               () -> actions.press("sxb.watchlist.toggle:" + instrumentId)));
     }
-    return buildMarketRail("自选行情", "82", "公司", "最新", "周期", tabs, controls, pager, rows, "自选列表为空。");
+    return buildMarketRail(
+        "自选行情",
+        "82",
+        "公司",
+        "最新",
+        "周期",
+        tabs,
+        controls,
+        new RailScrollV1(0, rows.size(), 8, TradingWorkstationProductionSceneV1::ignoreScrollRows),
+        rows,
+        "自选列表为空。");
   }
 
   private static MarketRailContentV1.ActionV1 railAction(
@@ -521,6 +578,10 @@ public final class TradingWorkstationProductionSceneV1 {
             companyFilter("sxb.company.faction.cycle", "势力", false, actions),
             companyFilter("sxb.company.industry.cycle", "行业", false, actions),
             companyFilter("sxb.company.status.cycle", "状态", true, actions));
+    List<CompanyRailContentV1.SelectionV1> selections =
+        Collections.singletonList(
+            new CompanyRailContentV1.SelectionV1(
+                "faction", "势力", "霸主", CompanyRailContentV1.ToneV1.ACCENT));
     List<CompanyRailContentV1.RowV1> rows =
         Arrays.asList(
             new CompanyRailContentV1.RowV1(
@@ -546,13 +607,9 @@ public final class TradingWorkstationProductionSceneV1 {
         "状态",
         search,
         filters,
+        selections,
         companyFilter("company-clear-filters", "清除", false, actions),
-        new CompanyRailContentV1.PagerV1(
-            "1/4",
-            false,
-            true,
-            () -> actions.press("sxb.market.page.previous"),
-            () -> actions.press("sxb.market.page.next")),
+        new RailScrollV1(0, rows.size(), 8, TradingWorkstationProductionSceneV1::ignoreScrollRows),
         rows,
         "没有匹配公司。");
   }
@@ -566,6 +623,10 @@ public final class TradingWorkstationProductionSceneV1 {
         selected,
         selected ? CompanyRailContentV1.ToneV1.ACCENT : CompanyRailContentV1.ToneV1.MUTED,
         () -> actions.press(id));
+  }
+
+  private static void ignoreScrollRows(int ignored) {
+    return;
   }
 
   private static ContextHeaderContentV1 contextHeaderContent(ActionPortV1 actions) {
@@ -609,12 +670,18 @@ public final class TradingWorkstationProductionSceneV1 {
   private static MarketScreenerContentV1 marketScreenerContent(
       ActionPortV1 actions, boolean heatmap) {
     List<MarketScreenerContentV1.ActionV1> toolbar =
+        new ArrayList<MarketScreenerContentV1.ActionV1>();
+    if (heatmap) {
+      toolbar.add(screenerAction("market-heat-scope-industry", "行业", true, actions));
+      toolbar.add(screenerAction("market-heat-scope-company", "公司", false, actions));
+    }
+    toolbar.addAll(
         Arrays.asList(
             screenerAction("market-sort-change", "涨跌", true, actions),
             screenerAction("market-sort-cap", "市值", false, actions),
             screenerAction("market-group-faction", "势力", true, actions),
             screenerAction("market-period", "周涨跌 >", false, actions),
-            screenerAction("market-clear-sector", "清除行业", false, actions));
+            screenerAction("market-clear-sector", "清除行业", false, actions)));
     MarketScreenerContentV1.PagerV1 pager =
         new MarketScreenerContentV1.PagerV1(
             "页 1/4",
@@ -667,7 +734,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 false,
                 "天工集团",
                 PlayerFactionColorPresetV1.BLUE.argb()));
-    return MarketScreenerContentV1.builder("列表", "板块热度")
+    return MarketScreenerContentV1.builder("列表", "热力图")
         .selectedView(
             heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST,
             index -> actions.press("sxb.market.screener.view:" + index))
@@ -697,15 +764,19 @@ public final class TradingWorkstationProductionSceneV1 {
   private static MarketScreenerContentV1.ActionV1 screenerAction(
       String id, String label, boolean selected, ActionPortV1 actions) {
     String route =
-        "market-sort-change".equals(id)
-            ? "sxb.market.sort.change"
-            : "market-sort-cap".equals(id)
-                ? "sxb.market.sort.market_cap"
-                : "market-group-faction".equals(id)
-                    ? "sxb.market.group.faction"
-                    : "market-period".equals(id)
-                        ? "sxb.market.period.cycle"
-                        : "sxb.market.screener.clear_sector";
+        "market-heat-scope-industry".equals(id)
+            ? "sxb.market.heatmap.industry"
+            : "market-heat-scope-company".equals(id)
+                ? "sxb.market.heatmap.company"
+                : "market-sort-change".equals(id)
+                    ? "sxb.market.sort.change"
+                    : "market-sort-cap".equals(id)
+                        ? "sxb.market.sort.market_cap"
+                        : "market-group-faction".equals(id)
+                            ? "sxb.market.group.faction"
+                            : "market-period".equals(id)
+                                ? "sxb.market.period.cycle"
+                                : "sxb.market.screener.clear_sector";
     return new MarketScreenerContentV1.ActionV1(
         id, label, true, selected, () -> actions.press(route));
   }
@@ -1299,6 +1370,101 @@ public final class TradingWorkstationProductionSceneV1 {
             () -> actions.press("sxb.account.activity.page.next")));
   }
 
+  /**
+   * 构造生产月历页的完整 retained 样板，确保日期格与其动作契约进入自动 inventory。
+   *
+   * <p>月历不是只在运行时临时出现的分支：清单门禁必须构造并布局同一套日期按钮，否则漏绑定或未来
+   * 新增控件语法会绕过静态检查，直到玩家切换页签才暴露。
+   */
+  private static ReadOnlyDataContentV1 accountCalendarPageContent(ActionPortV1 actions) {
+    List<ReadOnlyDataContentV1.ActionV1> toolbar =
+        Arrays.asList(
+            readOnlyAction(
+                "account-calendar-previous",
+                "<",
+                true,
+                false,
+                "sxb.account.calendar.previous",
+                actions),
+            readOnlyAction(
+                "account-calendar-next",
+                ">",
+                true,
+                false,
+                "sxb.account.calendar.next",
+                actions));
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "206 年 3 月"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.INFO,
+            "206-03-14  已实现 +2.4K  股息 +0  费用 -120  净额 +2.28K  事件 3"));
+    List<ReadOnlyDataContentV1.CalendarDayV1> days =
+        new ArrayList<ReadOnlyDataContentV1.CalendarDayV1>(30);
+    long gameDayBase = 206L * 360L + 2L * 30L;
+    for (int day = 1; day <= 30; day++) {
+      ReadOnlyDataContentV1.ToneV1 tone =
+          day % 5 == 0
+              ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
+              : day % 3 == 0
+                  ? ReadOnlyDataContentV1.ToneV1.TEXT
+                  : ReadOnlyDataContentV1.ToneV1.POSITIVE;
+      String amount = day % 5 == 0 ? "-820" : day % 3 == 0 ? "0" : "+1.2K";
+      long gameDay = gameDayBase + day - 1L;
+      days.add(
+          new ReadOnlyDataContentV1.CalendarDayV1(
+              day,
+              String.format(java.util.Locale.ROOT, "%02d\n%s", day, amount),
+              tone,
+              day <= 14,
+              day == 14,
+              () -> actions.press("sxb.account.calendar.day:" + gameDay)));
+    }
+    blocks.add(ReadOnlyDataContentV1.calendar("", days));
+    String[] activityIds = {"ledger", "calendar", "fills", "risk"};
+    return new ReadOnlyDataContentV1(
+        Arrays.asList("账本流水", "日历", "成交", "风险事件"),
+        1,
+        index -> actions.press("sxb.account.activity:" + activityIds[index]),
+        toolbar,
+        blocks,
+        null);
+  }
+
+  /** 构造生产观景台状态带样板，让指标卡条与透明开口路径同时进入自动 inventory。 */
+  private static ReadOnlyDataContentV1 portholePageContent() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    "净资产", "1.24M cr", ReadOnlyDataContentV1.ToneV1.FOCUS),
+                new ReadOnlyDataContentV1.MetricV1(
+                    "现金余额", "824.20K cr", ReadOnlyDataContentV1.ToneV1.INFO),
+                new ReadOnlyDataContentV1.MetricV1(
+                    "持仓", "4", ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    "风险", "健康", ReadOnlyDataContentV1.ToneV1.SUCCESS))));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "当前星区 · 实时实景"));
+    return new ReadOnlyDataContentV1(
+        Collections.<String>emptyList(),
+        0,
+        null,
+        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        null);
+  }
+
   private static TradingFormContentV1 ordersSideContent(ActionPortV1 actions) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(formText("订单控制 · 已选委托"));
@@ -1388,7 +1554,8 @@ public final class TradingWorkstationProductionSceneV1 {
         Arrays.asList("概览", "经营资产", "财务", "股东股本", "资讯"),
         4,
         blocks,
-        new CompanyResearchContentV1.PagerV1("页 1/2", "<", ">", false, true, () -> {}, () -> {}));
+        new CompanyResearchContentV1.PagerV1(
+            "页 1/2", "<", ">", false, true, () -> { }, () -> { }));
   }
 
   private static TradingFormContentV1 companySideContent(ActionPortV1 actions) {

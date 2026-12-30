@@ -607,6 +607,28 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
           CheckStatusV1.INFO,
           "no samples in this dialog session");
     }
+    StringBuilder uiEvidence = new StringBuilder();
+    for (RuntimePerformanceSamplerV1.UiStageSnapshotV1 stage : telemetry.uiStages()) {
+      if (stage.sampleCount() <= 0) {
+        continue;
+      }
+      if (uiEvidence.length() > 0) {
+        uiEvidence.append("; ");
+      }
+      uiEvidence
+          .append(stage.stage().code())
+          .append(" samples=")
+          .append(stage.sampleCount())
+          .append(" p95/99Ms=")
+          .append(nanosMs(stage.p95Nanos()))
+          .append("/")
+          .append(nanosMs(stage.p99Nanos()));
+    }
+    report.add(
+        "performance",
+        "ui-stages",
+        CheckStatusV1.INFO,
+        uiEvidence.length() == 0 ? "no samples in this dialog session" : uiEvidence.toString());
     StringBuilder jniEvidence = new StringBuilder();
     for (RuntimePerformanceSamplerV1.JniStageSnapshotV1 stage : telemetry.jniStages()) {
       if (stage.sampleCount() <= 0) {

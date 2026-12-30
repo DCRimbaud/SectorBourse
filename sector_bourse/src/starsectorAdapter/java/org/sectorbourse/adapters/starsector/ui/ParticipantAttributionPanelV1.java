@@ -275,6 +275,7 @@ final class ParticipantAttributionPanelV1 {
   }
 
   private String signalKindText(PublicMarketSignalKindV1 kind) {
+    // 每个公开信号分支都直接引用 en-US / zh-Hans 的稳定键，避免切换语言时退回本地硬编码文案。
     switch (kind) {
       case MARKET_STRESS:
         return productLabel("sxb.ui.attribution.kind.market_stress", "Market stress", "市场压力");
@@ -317,14 +318,16 @@ final class ParticipantAttributionPanelV1 {
       case GATEWAY_OPENED:
         return productLabel("sxb.ui.attribution.kind.gateway_opened", "Gateway opened", "星门启用");
       case TERRAFORMING_COMPLETED:
+        // 资源键必须保持 terraforming_completed 的规范拼写，防止双语静态审计或资源查找失配。
         return productLabel(
-            "sxb.ui.attribution.kind.terraform_completed", "Terraforming completed", "地貌改造完成");
+            "sxb.ui.attribution.kind.terraforming_completed", "Terraforming completed", "地貌改造完成");
       default:
         return productLabel("sxb.ui.attribution.kind.other", "Public event", "公开事件");
     }
   }
 
   private String productLabel(String key, String englishFallback, String chineseFallback) {
+    // 回退仅在资源加载失败时使用；正常语言包命中仍由统一本地化入口解析，不从业务代码判断资源内容。
     String fallback =
         labels.requestedLocale().toLowerCase(Locale.ROOT).startsWith("zh")
             ? chineseFallback

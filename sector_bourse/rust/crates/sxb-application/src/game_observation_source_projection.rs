@@ -951,7 +951,7 @@ mod tests {
         FIXTURE
             .lines()
             .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .filter_map(|line| line.split_once('=').map(|(key, value)| (key, value)))
+            .filter_map(|line| line.split_once('='))
             .map(|(key, value)| (key.to_owned(), value.to_owned()))
             .collect()
     }

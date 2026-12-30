@@ -379,7 +379,7 @@ pub(crate) fn op_159_read_company_observation_context_live_typed(
         )?;
         let committed = &entry.committed;
         let market = committed.market.view();
-        committed.market.validate().map_err(|error| {
+        committed.market.validate_for_read().map_err(|error| {
             failure(
                 "SXB-LIVE-MARKET",
                 &observation,
@@ -435,7 +435,7 @@ pub(crate) fn op_160_read_market_day_open_carry_live_typed(
         )?;
         let committed = &entry.committed;
         let market = committed.market.view();
-        committed.market.validate().map_err(|error| {
+        committed.market.validate_for_read().map_err(|error| {
             failure(
                 "SXB-LIVE-MARKET",
                 &observation,
@@ -486,7 +486,7 @@ pub(crate) fn op_161_read_company_news_archive_live_typed(
         )?;
         let committed = &entry.committed;
         let market = committed.market.view();
-        committed.market.validate().map_err(|error| {
+        committed.market.validate_for_read().map_err(|error| {
             failure(
                 "SXB-LIVE-MARKET",
                 &observation,
@@ -657,7 +657,7 @@ fn build_snapshot_result(
     let committed = &entry.committed;
     let runtime = &committed.runtime;
     let market = committed.market.view();
-    committed.market.validate().map_err(|error| {
+    committed.market.validate_for_read().map_err(|error| {
         failure(
             "SXB-LIVE-MARKET",
             observation,

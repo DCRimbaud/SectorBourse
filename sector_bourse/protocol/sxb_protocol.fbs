@@ -113,6 +113,15 @@ table SxbAccountSnapshotAccountLedgerEventViewV1 {
   expense_minor_delta: long;
 }
 
+table SxbAccountSnapshotAccountDailyHistoryEntryViewV1 {
+  game_day: long;
+  realized_pnl_minor_delta: long;
+  dividend_income_minor_delta: long;
+  expense_minor_delta: long;
+  net_pnl_minor_delta: long;
+  event_count: long;
+}
+
 table SxbAccountSnapshotAccountPositionViewV1 {
   instrument_id: string;
   quantity_units: long;
@@ -138,6 +147,7 @@ table SxbAccountSnapshotAccountSnapshotResultV1 {
   unrealized_pnl_summary: SxbAccountSnapshotUnrealizedPnlSummaryViewV1;
   lifecycle_terminal_statuses: [SxbAccountSnapshotLifecycleTerminalStatusViewV1];
   evidence: SxbAccountSnapshotLiveSnapshotEvidenceV1;
+  daily_history: [SxbAccountSnapshotAccountDailyHistoryEntryViewV1];
 }
 
 table SxbAccountSnapshotCashBucketsViewV1 {
@@ -7826,6 +7836,7 @@ table SxbOp011AccountSnapshotResultV1 {
   unrealized_pnl_summary: SxbAccountSnapshotUnrealizedPnlSummaryViewV1;
   lifecycle_terminal_statuses: [SxbAccountSnapshotLifecycleTerminalStatusViewV1];
   evidence: SxbAccountSnapshotLiveSnapshotEvidenceV1;
+  daily_history: [SxbAccountSnapshotAccountDailyHistoryEntryViewV1];
 }
 
 table SxbOp012OrderSnapshotRequestV1 {

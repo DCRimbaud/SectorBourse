@@ -35,6 +35,7 @@
 | [系统架构与边界](development/architecture.md) | Rust 单权威、Java 薄适配、共享 retained UI 与一次日切的完整数据流 |
 | [持久化、ABI 与恢复](development/persistence-and-abi.md) | FlatBuffers 传输、handle 栅栏、单键快照、哈希校验与失败语义 |
 | [测试与诊断](development/testing-and-diagnostics.md) | 测试分层、定向验证命令、开发日志码与可复现问题材料 |
+| [UI 扩展与数据链接入](development/ui-extension-contract.md) | 新增页面、页签、控件、本地化和生产清单的统一接线与门禁 |
 | [Mod 扩展指南](development/modding-extension.md) | 公司目录分片、语言元数据、匹配规则与扩展边界 |
 | [语言包接入指南](modding/localization.md) | 运行期词条、语言清单、校验与自动打包入口 |
 | [公司名称与适配目录](development/company-name-catalog.md) | 公司名称的代码入口、CSV 文件位置与已适配公司清单 |

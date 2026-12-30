@@ -263,7 +263,8 @@ public final class Table extends UiNode {
     context.pushClip(content.toRect());
     try {
       UiRect header = UiRect.of(content.x(), content.y(), content.width(), headerHeight);
-      UiRoundedGlassPaintV1.fill(context, header, theme.colors().rail(), 0.40f, 6f);
+      UiRoundedGlassPaintV1.fill(context, header, theme.colors().surfaceAlternate(), 0.78f, 14f);
+      UiRoundedGlassPaintV1.outline(context, header, theme.colors().border(), 0.16f, 1f, 14f);
       int y = content.y() + headerHeight;
       for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
         int height = rowHeights.get(rowIndex).intValue();
@@ -273,29 +274,20 @@ public final class Table extends UiNode {
           continue;
         }
         if (rowIndex == selectedIndex) {
+          // 选中行是本页少数铺满语义色的组件；白字由后续单元格颜色分支统一保证。
           UiRoundedGlassPaintV1.fill(
-              context, rowBounds, theme.colors().surfaceAlternate(), 0.54f, 4f);
-          UiRoundedGlassPaintV1.fill(context, rowBounds, theme.colors().focus(), 0.11f, 4f);
-          UiRoundedGlassPaintV1.fill(
-              context,
-              UiRect.of(
-                  rowBounds.x() + 1f,
-                  rowBounds.y() + 1f,
-                  3f,
-                  Math.max(1f, rowBounds.height() - 2f)),
-              theme.colors().focus(),
-              0.92f,
-              1.5f);
+              context, rowBounds.inset(1f), theme.colors().focus(), 0.94f, 12f);
         } else if (rowIndex == hoveredIndex) {
           UiRoundedGlassPaintV1.fill(
-              context, rowBounds, theme.colors().surfaceAlternate(), 0.42f, 4f);
-          UiRoundedGlassPaintV1.fill(context, rowBounds, theme.colors().focus(), 0.055f, 4f);
+              context, rowBounds.inset(1f), theme.colors().surface(), 0.92f, 10f);
+          UiRoundedGlassPaintV1.outline(
+              context, rowBounds.inset(1f), theme.colors().focus(), 0.24f, 1f, 10f);
         } else if ((rowIndex & 1) != 0) {
-          context.fill(rowBounds, theme.colors().surfaceAlternate(), 0.16f);
+          UiRoundedGlassPaintV1.fill(
+              context, rowBounds.inset(2f), theme.colors().surfaceAlternate(), 0.36f, 10f);
         }
         y += height;
       }
-      paintColumnDividers(context, content, theme);
       y = content.y() + headerHeight;
       int x = content.x();
       int rowY = y;
@@ -320,13 +312,18 @@ public final class Table extends UiNode {
                   Math.max(1, height - cellPadding * 2));
           if (context.intersectsClip(cellBounds)) {
             Row row = rows.get(rowIndex);
+            boolean selectedRow = rowIndex == selectedIndex;
             int color =
-                row.colorArgb == Integer.MIN_VALUE
-                    ? rowTextArgb
-                    : semanticColumn(columnIndex) ? row.colorArgb : rowTextArgb;
+                selectedRow
+                    ? 0xffffffff
+                    : row.colorArgb == Integer.MIN_VALUE
+                        ? rowTextArgb
+                        : semanticColumn(columnIndex) ? row.colorArgb : rowTextArgb;
             String highlightText = "";
             int highlightColor = 0;
-            if (columnIndex == row.highlightColumnIndex && row.highlightColorArgb != 0) {
+            if (!selectedRow
+                && columnIndex == row.highlightColumnIndex
+                && row.highlightColorArgb != 0) {
               if (row.highlightText.isEmpty()) {
                 color = row.highlightColorArgb;
               } else {
@@ -350,41 +347,9 @@ public final class Table extends UiNode {
       }
       int lineY = content.y() + headerHeight - 1;
       context.fill(
-          UiRect.of(content.x(), lineY, content.width(), 1f), theme.colors().border(), 0.42f);
-      for (int rowIndex = 0; rowIndex < rowHeights.size(); rowIndex++) {
-        lineY += rowHeights.get(rowIndex).intValue();
-        if (rowIndex + 1 == rowHeights.size()) {
-          break;
-        }
-        UiRect separator =
-            UiRect.of(content.x() + 2f, lineY, Math.max(1f, content.width() - 4f), 1f);
-        if (context.intersectsClip(separator)) {
-          context.fill(separator, theme.colors().border(), 0.18f);
-        }
-      }
+          UiRect.of(content.x(), lineY, content.width(), 1f), theme.colors().border(), 0.20f);
     } finally {
       context.popClip();
-    }
-  }
-
-  private void paintColumnDividers(UiRenderContext context, UiBoxes.Box content, UiTheme theme) {
-    if (columnWidths.length <= 1 || content.height() <= 0f) {
-      return;
-    }
-    float boundaryX = content.x();
-    float headerEnd = content.y() + headerHeight;
-    float bodyTop = Math.min(content.bottom(), headerEnd);
-    float bodyHeight = Math.max(0f, content.bottom() - bodyTop);
-    for (int columnIndex = 0; columnIndex + 1 < columnWidths.length; columnIndex++) {
-      boundaryX += columnWidths[columnIndex];
-      if (boundaryX <= content.x() || boundaryX >= content.right()) {
-        continue;
-      }
-      context.fill(
-          UiRect.of(boundaryX, content.y(), 1f, headerHeight), theme.colors().border(), 0.30f);
-      if (bodyHeight > 0f) {
-        context.fill(UiRect.of(boundaryX, bodyTop, 1f, bodyHeight), theme.colors().border(), 0.16f);
-      }
     }
   }
 

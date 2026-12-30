@@ -39,7 +39,10 @@ fn company_day_appends_catalog_strictly_and_preserves_existing_entries() -> Test
         "ELIGIBLE_UNLISTED".to_owned(),
     )?;
     let appended = empty.append_catalog_entries(vec![entry.clone()])?;
-    assert_eq!(appended.lifecycle().catalog().entries(), &[entry.clone()]);
+    assert_eq!(
+        appended.lifecycle().catalog().entries(),
+        std::slice::from_ref(&entry)
+    );
     assert!(appended.append_catalog_entries(vec![entry]).is_err());
     let restored = CompanyDayDomainV1::restore(
         appended.capture_snapshot()?,

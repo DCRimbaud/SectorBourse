@@ -310,6 +310,8 @@ mod tests {
         PriceChartTradeSideV1, PriceChartTradeSummaryErrorV1,
     };
 
+    /// 测试夹具逐项列出成交事实，便于在失败样例中只替换单个字段。
+    #[allow(clippy::too_many_arguments)]
     fn input(
         fill_id: &str,
         instrument_id: &str,
@@ -635,7 +637,7 @@ mod tests {
             PriceChartTradeEffectV1::OpenLong,
         );
         assert_eq!(
-            price_chart_trade_summaries(" ", &[base.clone()]),
+            price_chart_trade_summaries(" ", std::slice::from_ref(&base)),
             Err(PriceChartTradeSummaryErrorV1::InvalidInstrumentId)
         );
         let mut invalid = base.clone();

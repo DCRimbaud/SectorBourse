@@ -238,7 +238,8 @@ class PreviewRuntimeParityContractTest {
         "instrumentDisplayName(",
         "buttonPressed(TradingTerminalSessionController.OPTION_SELECT_MARKET_PREFIX",
         "toggleWatchlistInstrument(",
-        "buttonPressed(TradingTerminalSessionController.OPTION_MARKET_PREVIOUS_PAGE)");
+        "new RailScrollV1(",
+        "this::scrollMarketListRows");
     assertContainsAll(
         "company rail",
         methodBody(dialog, "private CompanyRailContentV1 buildCompanyRailContent(int viewHeight)"),
@@ -287,11 +288,31 @@ class PreviewRuntimeParityContractTest {
         "summary.returnPercentText()");
     assertContainsAll(
         "account activity",
-        methodBody(dialog, "private ReadOnlyDataContentV1 accountActivityContent("),
+        methodBody(dialog, "ReadOnlyDataContentV1 accountActivityContent("),
+        "ACCOUNT_ACTIVITY_TABS",
+        "ACCOUNT_ACTIVITY_TABS.routeId(",
+        "TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX",
+        "TradingListWindowV1.pageCount(body.itemCount",
+        "accountLedgerBody(snapshot, capacity)",
+        "accountRiskBody(snapshot, capacity)",
+        "accountFillBody(snapshot, capacity)",
+        "accountCalendarBody(snapshot)");
+    // 正文拆分后仍必须从同一 committed 快照读取账本、成交和风险，禁止页面各自维护第二份数据。
+    assertContainsAll(
+        "account ledger body",
+        methodBody(dialog, "AccountActivityBodyV1 accountLedgerBody("),
         "snapshot.account().recentLedgerEvents()",
+        "TradingListWindowV1.page(");
+    assertContainsAll(
+        "account fills body",
+        methodBody(dialog, "AccountActivityBodyV1 accountFillBody("),
         "snapshot.account().recentFills()",
+        "Collections.reverse(fills)");
+    assertContainsAll(
+        "account risk body",
+        methodBody(dialog, "AccountActivityBodyV1 accountRiskBody("),
         "riskTimeline(snapshot)",
-        "buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX");
+        "TradingListWindowV1.page(");
     assertContainsAll(
         "diagnostics",
         methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent("),

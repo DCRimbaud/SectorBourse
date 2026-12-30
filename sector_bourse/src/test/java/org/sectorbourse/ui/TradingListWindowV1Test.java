@@ -45,6 +45,20 @@ class TradingListWindowV1Test {
   }
 
   @Test
+  void windowClampsFirstRowAndKeepsRequestedVisibleBudget() {
+    List<Integer> values = new ArrayList<Integer>();
+    for (int index = 0; index < 10; index++) {
+      values.add(index);
+    }
+
+    assertEquals(Arrays.asList(2, 3, 4), TradingListWindowV1.window(values, 2, 3));
+    assertEquals(Arrays.asList(7, 8, 9), TradingListWindowV1.window(values, 99, 3));
+    assertTrue(TradingListWindowV1.window(new ArrayList<Integer>(), 0, 3).isEmpty());
+    assertThrows(
+        IllegalArgumentException.class, () -> TradingListWindowV1.window(values, -1, 3));
+  }
+
+  @Test
   void latestFirstReturnsNewestBoundedRowsInReverseOrder() {
     List<Integer> latest = TradingListWindowV1.latestFirst(Arrays.asList(1, 2, 3, 4, 5), 3);
 

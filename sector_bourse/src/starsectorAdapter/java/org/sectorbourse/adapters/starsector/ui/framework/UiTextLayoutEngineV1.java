@@ -25,10 +25,11 @@ public final class UiTextLayoutEngineV1 {
     Objects.requireNonNull(style, "style");
     UiTextMeasureContext measuredContext =
         context == null ? UiTextMeasureContext.FALLBACK : context;
+    String displayText = measuredContext.displayText(text);
     int widthLimit = Math.max(1, availableWidth);
     List<String> lines = new ArrayList<String>();
     boolean truncated = false;
-    String[] paragraphs = text.split("\\n", -1);
+    String[] paragraphs = displayText.split("\\n", -1);
     for (String paragraph : paragraphs) {
       if (!style.wraps()) {
         String line = paragraph;
@@ -57,7 +58,7 @@ public final class UiTextLayoutEngineV1 {
     }
     boolean overflow =
         style.wraps()
-            && totalLineCount(text, measuredContext, style.fontKey(), widthLimit)
+            && totalLineCount(displayText, measuredContext, style.fontKey(), widthLimit)
                 > style.maxLines();
     if (overflow) {
       truncated = true;
@@ -81,10 +82,11 @@ public final class UiTextLayoutEngineV1 {
       String text, UiTextStyle style, int availableWidth, UiTextMeasureContext context) {
     UiTextMeasureContext measuredContext =
         context == null ? UiTextMeasureContext.FALLBACK : context;
+    String displayText = measuredContext.displayText(text);
     if (!style.wraps()) {
-      return width(measuredContext, text, style.fontKey()) > Math.max(1, availableWidth);
+      return width(measuredContext, displayText, style.fontKey()) > Math.max(1, availableWidth);
     }
-    return totalLineCount(text, measuredContext, style.fontKey(), Math.max(1, availableWidth))
+    return totalLineCount(displayText, measuredContext, style.fontKey(), Math.max(1, availableWidth))
         > style.maxLines();
   }
 

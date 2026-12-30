@@ -1,0 +1,60 @@
+/*
+ * 测试职责：验证账户日历只会在真实存在的 360 日游戏历月份间移动。
+ * 边界：纯坐标测试，不读取游戏时钟、存档或账户资金。
+ */
+package org.sectorbourse.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+final class AccountCalendarWindowV1Test {
+  private static final long TODAY = 206L * 360L + 2L * 30L + 25L;
+
+  @Test
+  void firstOpenAlignsToCurrentCampaignMonthAndDay() {
+    AccountCalendarWindowV1 window =
+        AccountCalendarWindowV1.normalize(
+            AccountCalendarWindowV1.UNINITIALIZED_DAY, 1, Long.MIN_VALUE, TODAY);
+    assertEquals(206L, window.cycle());
+    assertEquals(3, window.month());
+    assertEquals(TODAY, window.selectedDay());
+    assertEquals(TODAY - 25L, window.monthStartDay());
+    assertFalse(window.canShiftNext(TODAY));
+  }
+
+  @Test
+  void monthShiftCrossesYearBoundaryAndStopsAtCurrentOrOriginMonth() {
+    AccountCalendarWindowV1 origin = AccountCalendarWindowV1.normalize(0L, 1, 0L, TODAY);
+    assertEquals(origin, origin.shift(-1, TODAY));
+
+    AccountCalendarWindowV1 firstMonthOfLaterYear =
+        AccountCalendarWindowV1.normalize(5L, 1, 5L * 360L, TODAY);
+    AccountCalendarWindowV1 previous = firstMonthOfLaterYear.shift(-1, TODAY);
+    assertEquals(4L, previous.cycle());
+    assertEquals(12, previous.month());
+    assertEquals(AccountCalendarWindowV1.UNINITIALIZED_DAY, previous.selectedDay());
+
+    AccountCalendarWindowV1 latest = AccountCalendarWindowV1.normalize(206L, 3, TODAY, TODAY);
+    assertEquals(latest.cycle(), latest.shift(1, TODAY).cycle());
+    assertEquals(latest.month(), latest.shift(1, TODAY).month());
+  }
+
+  @Test
+  void futureMonthIsClampedAndSelectionMustStayInsideWindow() {
+    AccountCalendarWindowV1 future = AccountCalendarWindowV1.normalize(207L, 1, 207L * 360L, TODAY);
+    assertEquals(206L, future.cycle());
+    assertEquals(3, future.month());
+    assertEquals(AccountCalendarWindowV1.UNINITIALIZED_DAY, future.selectedDay());
+
+    AccountCalendarWindowV1 window =
+        AccountCalendarWindowV1.normalize(206L, 2, Long.MIN_VALUE, TODAY);
+    AccountCalendarWindowV1 selected = window.select(206L * 360L + 30L + 10L, TODAY);
+    assertEquals(206L * 360L + 30L + 10L, selected.selectedDay());
+    assertEquals(selected, selected.select(TODAY, TODAY));
+    assertEquals(selected, selected.select(window.monthStartDay() - 1L, TODAY));
+    assertTrue(selected.canShiftNext(TODAY));
+  }
+}

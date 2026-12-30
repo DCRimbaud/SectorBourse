@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -19,6 +20,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -27,6 +29,7 @@ import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
 import org.sectorbourse.ui.UiDataChainBindingV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
+import org.sectorbourse.ui.WorkspaceId;
 
 class ProductionUiDataChainInventoryV1Test {
   @org.junit.jupiter.api.BeforeAll
@@ -57,15 +60,94 @@ class ProductionUiDataChainInventoryV1Test {
             "exit_plan.mode",
             "numeric_input.state",
             "orders.rows",
+            "account.calendar",
             "account.activity.rows",
             "account.fills",
             "risk.timeline",
             "market.view.tab",
             "ticket-leverage-slider",
             "exit-plan-apply",
-            "numeric.confirm")) {
+            "numeric.confirm",
+            "account.calendar.day")) {
       assertTrue(entry(inventory, required) != null, "missing production chain " + required);
     }
+  }
+
+  @Test
+  void everyProductionControlActionResolvesThroughSingleRegistry() {
+    UiDataChainInventoryV1 inventory = TradingWorkstationProductionSceneV1.productionInventory();
+    for (UiDataChainInventoryV1.Entry entry : inventory.entries()) {
+      if (entry.kind != UiDataChainInventoryV1.Kind.INTERACTIVE_CONTROL) {
+        continue;
+      }
+      String concrete = concreteActionSample(entry.actionId);
+      assertTrue(
+          UiProductionDataChainV1.handlesAction(concrete),
+          "registered control action cannot resolve runtime route: " + entry.id + " " + concrete);
+    }
+  }
+
+  @Test
+  void unknownProductionControlBindingFailsAtConstruction() {
+    Button button =
+        new Button(
+            UiStyle.of(),
+            "未登记",
+            UiTextStyle.singleLine("body", 14),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    UiDataChainCollectorV1 collector = new UiDataChainCollectorV1();
+    UiProductionDataChainV1.Scope scope = UiProductionDataChainV1.collect(collector);
+    try {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> UiProductionDataChainV1.bindControl(button, "@missing-production-control"));
+    } finally {
+      scope.close();
+    }
+  }
+
+  @Test
+  void rootReportsUnboundInteractiveControlWhenObserverIsInstalled() {
+    Button button =
+        new Button(
+            UiStyle.of(),
+            "未绑定",
+            UiTextStyle.singleLine("body", 14),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    UiRoot root = new UiRoot(button);
+    final int[] mismatches = {0};
+    root.setDataChainObserver(
+        new UiDataChainObserverV1() {
+          @Override
+          public void mismatch(String code, String detail) {
+            mismatches[0]++;
+          }
+
+          @Override
+          public void onFrame(UiRoot root, long frameRevision, java.util.Set<String> painted) {}
+
+          @Override
+          public void onAction(UiRoot root, UiNode node, UiDataChainBindingV1 binding) {}
+        });
+    assertEquals(1, mismatches[0], "observer installation must report before first paint");
+  }
+
+  @Test
+  void portholeWorkspaceLeavesMeasuredTransparentOpening() {
+    TradingWorkstationProductionSceneV1.SceneV1 scene =
+        TradingWorkstationProductionSceneV1.scene(1920, 1080, null);
+    TradingWorkstationProductionSceneV1.SurfaceV1 porthole = scene.surface("porthole.page");
+    ReadOnlyDataViewV1 view = (ReadOnlyDataViewV1) porthole.root.content();
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    porthole.root.layout(
+        UiRect.viewport(porthole.shellBounds.width(), porthole.shellBounds.height()), context);
+    UiRect opening = view.portholeBounds();
+    assertTrue(
+        opening.isPositive(), "dedicated porthole page must expose a real transparent opening");
+    assertTrue(opening.height() > porthole.shellBounds.height() * 0.45f, opening.toString());
   }
 
   @Test
@@ -81,6 +163,90 @@ class ProductionUiDataChainInventoryV1Test {
     String expected = new String(Files.readAllBytes(fixture), StandardCharsets.UTF_8);
     String actual = TradingWorkstationProductionSceneV1.productionInventory().toJson();
     assertEquals(expected.replace("\r\n", "\n"), actual.replace("\r\n", "\n"));
+  }
+
+  @Test
+  void everyProductionUiRootAttachesSharedDataChainHealthObserver() throws Exception {
+    Path uiRoot =
+        Paths.get(
+            "src",
+            "starsectorAdapter",
+            "java",
+            "org",
+            "sectorbourse",
+            "adapters",
+            "starsector",
+            "ui");
+    Pattern rootCreation = Pattern.compile("new\\s+UiRoot\\s*\\(");
+    List<Path> sources = new ArrayList<Path>();
+    try (Stream<Path> stream = Files.walk(uiRoot)) {
+      stream
+          .filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".java"))
+          .filter(path -> !path.toString().contains("\\framework\\"))
+          .filter(path -> !path.toString().contains("/framework/"))
+          .sorted()
+          .forEach(sources::add);
+    }
+    List<String> failures = new ArrayList<String>();
+    for (Path source : sources) {
+      String content = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+      Matcher matcher = rootCreation.matcher(content);
+      while (matcher.find()) {
+        int lineStart = content.lastIndexOf('\n', matcher.start()) + 1;
+        int lineEnd = content.indexOf('\n', matcher.end());
+        String line = content.substring(lineStart, lineEnd < 0 ? content.length() : lineEnd).trim();
+        if (!line.contains("attachDataChainHealth(new UiRoot(")) {
+          failures.add(uiRoot.relativize(source) + ": " + line);
+        }
+      }
+    }
+    assertTrue(
+        failures.isEmpty(),
+        "production UiRoot bypasses data-chain observer installation: "
+            + String.join("; ", failures));
+  }
+
+  @Test
+  void everyWorkspaceHasAProductionSurfaceGroup() {
+    TradingWorkstationProductionSceneV1.SceneV1 scene =
+        TradingWorkstationProductionSceneV1.scene(1920, 1080, null);
+    Set<String> groups = new java.util.TreeSet<String>();
+    for (TradingWorkstationProductionSceneV1.SurfaceV1 surface : scene.surfaces) {
+      groups.add(surface.group);
+    }
+    for (WorkspaceId workspace : WorkspaceId.values()) {
+      String expectedGroup;
+      switch (workspace) {
+        case OVERVIEW:
+        case INSTRUMENT:
+          expectedGroup = "trading";
+          break;
+        case MARKETS:
+          expectedGroup = "markets";
+          break;
+        case ORDERS:
+          expectedGroup = "orders";
+          break;
+        case ACCOUNT:
+          expectedGroup = "account";
+          break;
+        case COMPANY_RESEARCH:
+          expectedGroup = "company";
+          break;
+        case PORTHOLE:
+          expectedGroup = "porthole";
+          break;
+        case DIAGNOSTICS:
+          expectedGroup = "diagnostics";
+          break;
+        default:
+          throw new AssertionError(
+              "new WorkspaceId requires an explicit production surface group: " + workspace);
+      }
+      assertTrue(
+          groups.contains(expectedGroup),
+          "workspace " + workspace.id() + " lacks production surfaces in group " + expectedGroup);
+    }
   }
 
   @Test
@@ -284,17 +450,34 @@ class ProductionUiDataChainInventoryV1Test {
         Pattern.compile(
             "(?:new\\s+[A-Za-z0-9_.]*(?:ActionV1|SliderSpecV1|TextInputSpecV1)|readOnlyAction)"
                 + "\\s*\\(\\s*\"([^\"]+)\"");
-    for (String relative :
-        Arrays.asList(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationLayoutV1.java",
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPresenterV1.java")) {
-      String source = new String(Files.readAllBytes(Paths.get(relative)), StandardCharsets.UTF_8);
+    Path uiRoot =
+        Paths.get(
+            "src",
+            "starsectorAdapter",
+            "java",
+            "org",
+            "sectorbourse",
+            "adapters",
+            "starsector",
+            "ui");
+    List<Path> sources = new ArrayList<Path>();
+    try (Stream<Path> stream = Files.walk(uiRoot)) {
+      stream
+          .filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".java"))
+          .sorted()
+          .forEach(sources::add);
+    }
+    for (Path relative : sources) {
+      String source = new String(Files.readAllBytes(relative), StandardCharsets.UTF_8);
       Matcher matcher = pattern.matcher(source);
       while (matcher.find()) {
         String id = matcher.group(1);
         assertTrue(
             UiProductionDataChainV1.hasControl(id),
-            "literal production control lacks registered data-chain contract: " + id);
+            "literal production control lacks registered data-chain contract: "
+                + id
+                + " in "
+                + uiRoot.relativize(relative));
       }
     }
   }
@@ -312,7 +495,9 @@ class ProductionUiDataChainInventoryV1Test {
                         true,
                         true,
                         TradingFormContentV1.ToneV1.POSITIVE,
-                        () -> {}),
+                        () -> {
+                          return;
+                        }),
                     1f,
                     60))));
   }
@@ -334,5 +519,10 @@ class ProductionUiDataChainInventoryV1Test {
       }
     }
     return null;
+  }
+
+  private static String concreteActionSample(String expression) {
+    String first = expression.split("\\|", -1)[0].trim();
+    return first.endsWith("*") ? first.substring(0, first.length() - 1) + "sample" : first;
   }
 }

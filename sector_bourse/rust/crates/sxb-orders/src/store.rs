@@ -8,7 +8,7 @@
 //! 回调。现金/持仓容量、账本预占与释放、跨 owner 回滚仍由应用层完成；观察键必须使用共享
 //! `ObservationKeyV1` 规范编码，旧 NUL 分隔键会被拒绝。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-30
 
 use crate::error::error;
 use crate::{
@@ -21,19 +21,21 @@ use crate::{
     RuntimeCashOrderSnapshotV1, RuntimeOrderFillEvidenceV1, RuntimeOrderSubmissionEvidenceV1,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use sxb_ledger::{LedgerStatus, LedgerTransaction, LedgerTransactionKind};
 use sxb_types::{GenerationId, Money, Quantity};
 
 /// 内存中现金-订单 owner 带有已校验已提交 indexes。
 #[derive(Clone, Debug)]
 pub struct InMemoryOrderOwner {
-    snapshot: RuntimeCashOrderSnapshotV1,
-    orders: BTreeMap<String, OrderV2>,
-    reservations: BTreeMap<String, ReservationV1>,
-    events: BTreeMap<String, Vec<OrderEventV1>>,
-    submissions: BTreeMap<String, RuntimeOrderSubmissionEvidenceV1>,
-    fills: BTreeMap<String, RuntimeOrderFillEvidenceV1>,
-    fills_by_id: BTreeMap<String, RuntimeOrderFillEvidenceV1>,
+    // 订单历史只会在真实的提交/成交/撤单命令中重建；跨日候选克隆共享这些不可变索引。
+    snapshot: Arc<RuntimeCashOrderSnapshotV1>,
+    orders: Arc<BTreeMap<String, OrderV2>>,
+    reservations: Arc<BTreeMap<String, ReservationV1>>,
+    events: Arc<BTreeMap<String, Vec<OrderEventV1>>>,
+    submissions: Arc<BTreeMap<String, RuntimeOrderSubmissionEvidenceV1>>,
+    fills: Arc<BTreeMap<String, RuntimeOrderFillEvidenceV1>>,
+    fills_by_id: Arc<BTreeMap<String, RuntimeOrderFillEvidenceV1>>,
     allow_incomplete_oco_groups: bool,
 }
 
@@ -118,13 +120,13 @@ impl InMemoryOrderOwner {
             )?;
         }
         let owner = Self {
-            snapshot,
-            orders,
-            reservations,
-            events,
-            submissions,
-            fills,
-            fills_by_id,
+            snapshot: Arc::new(snapshot),
+            orders: Arc::new(orders),
+            reservations: Arc::new(reservations),
+            events: Arc::new(events),
+            submissions: Arc::new(submissions),
+            fills: Arc::new(fills),
+            fills_by_id: Arc::new(fills_by_id),
             allow_incomplete_oco_groups,
         };
         owner.validate()?;
@@ -133,14 +135,14 @@ impl InMemoryOrderOwner {
 
     /// 返回不可变已提交快照。
     #[must_use]
-    pub const fn snapshot(&self) -> &RuntimeCashOrderSnapshotV1 {
-        &self.snapshot
+    pub fn snapshot(&self) -> &RuntimeCashOrderSnapshotV1 {
+        self.snapshot.as_ref()
     }
 
     /// 返回独立 copy 的已提交快照。
     #[must_use]
     pub fn capture_snapshot(&self) -> RuntimeCashOrderSnapshotV1 {
-        self.snapshot.clone()
+        self.snapshot.as_ref().clone()
     }
 
     /// 返回一个订单。
@@ -539,16 +541,16 @@ impl InMemoryOrderOwner {
             command.account_id().to_owned(),
             order_id.clone(),
         )?;
-        let mut orders = self.orders.clone();
+        let mut orders = self.orders.as_ref().clone();
         orders.insert(
             order_key(order.account_id(), order.order_id()),
             order.clone(),
         );
-        let mut reservations = self.reservations.clone();
+        let mut reservations = self.reservations.as_ref().clone();
         reservations.insert(reservation.reservation_id().to_owned(), reservation.clone());
-        let mut events = self.events.clone();
+        let mut events = self.events.as_ref().clone();
         append_event(&mut events, order.account_id(), order.order_id(), event);
-        let mut submissions = self.submissions.clone();
+        let mut submissions = self.submissions.as_ref().clone();
         submissions.insert(
             account_identity_key(command.account_id(), command.idempotency_key()),
             evidence,
@@ -767,7 +769,7 @@ impl InMemoryOrderOwner {
                 ReservationState::Released
             })?
         };
-        let mut events = self.events.clone();
+        let mut events = self.events.as_ref().clone();
         let mut previous_status = order.status();
         for intermediate in &intermediates {
             let event = lifecycle_event(
@@ -823,17 +825,17 @@ impl InMemoryOrderOwner {
             resulting_lot_version,
             resulting_lots,
         )?;
-        let mut orders = self.orders.clone();
+        let mut orders = self.orders.as_ref().clone();
         orders.insert(
             order_key(final_order.account_id(), final_order.order_id()),
             final_order.clone(),
         );
-        let mut reservations = self.reservations.clone();
+        let mut reservations = self.reservations.as_ref().clone();
         reservations.insert(
             next_reservation.reservation_id().to_owned(),
             next_reservation,
         );
-        let mut fills = self.fills.clone();
+        let mut fills = self.fills.as_ref().clone();
         fills.insert(
             account_identity_key(command.account_id(), command.transaction_idempotency_key()),
             fill_evidence,
@@ -943,16 +945,16 @@ impl InMemoryOrderOwner {
             command.idempotency_key(),
             None,
         )?;
-        let mut orders = self.orders.clone();
+        let mut orders = self.orders.as_ref().clone();
         orders.insert(
             order_key(terminal.account_id(), terminal.order_id()),
             terminal.clone(),
         );
-        let mut reservations = self.reservations.clone();
+        let mut reservations = self.reservations.as_ref().clone();
         if let Some(value) = released {
             reservations.insert(value.reservation_id().to_owned(), value);
         }
-        let mut events = self.events.clone();
+        let mut events = self.events.as_ref().clone();
         append_event(
             &mut events,
             terminal.account_id(),
@@ -1099,12 +1101,12 @@ impl InMemoryOrderOwner {
             command.attempt_id(),
             Some(command.snapshot_hash().to_owned()),
         )?;
-        let mut orders = self.orders.clone();
+        let mut orders = self.orders.as_ref().clone();
         orders.insert(
             order_key(updated.account_id(), updated.order_id()),
             updated.clone(),
         );
-        let mut events = self.events.clone();
+        let mut events = self.events.as_ref().clone();
         append_event(&mut events, updated.account_id(), updated.order_id(), event);
         let mut observation_keys = self.snapshot.observation_keys().clone();
         observation_keys.insert(observation_key);
@@ -1259,14 +1261,14 @@ impl InMemoryOrderOwner {
             command.attempt_id(),
             Some(command.observation().snapshot_hash().to_owned()),
         )?;
-        let mut orders = self.orders.clone();
+        let mut orders = self.orders.as_ref().clone();
         orders.insert(
             order_key(updated.account_id(), updated.order_id()),
             updated.clone(),
         );
-        let mut events = self.events.clone();
+        let mut events = self.events.as_ref().clone();
         append_event(&mut events, updated.account_id(), updated.order_id(), event);
-        let mut reservations = self.reservations.clone();
+        let mut reservations = self.reservations.as_ref().clone();
         if triggered && terms.is_some() {
             terminate_oco_sibling(
                 &self.orders,
@@ -1405,9 +1407,9 @@ impl InMemoryOrderOwner {
                 None,
             );
         }
-        let mut orders = self.orders.clone();
-        let mut reservations = self.reservations.clone();
-        let mut events = self.events.clone();
+        let mut orders = self.orders.as_ref().clone();
+        let mut reservations = self.reservations.as_ref().clone();
+        let mut events = self.events.as_ref().clone();
         let mut expired = Vec::with_capacity(changing.len());
         for order in changing {
             let reason = if due_ids.contains(order.order_id()) {
@@ -1978,6 +1980,8 @@ impl InMemoryOrderOwner {
         advanced_clock_moment: u64,
         advanced_scheduler_state: Option<crate::AdvancedSchedulerStateV1>,
     ) -> Result<RuntimeCashOrderSnapshotV1, OrderError> {
+        // 订单写命令仍必须按冻结格式重排完整历史并重新派生规范哈希；跨日只读候选不进入本路径。
+        // 不能用局部状态哈希冒充这里的完整哈希，否则会破坏旧快照、重放与跨语言校验合同。
         let event_buckets = events
             .iter()
             .map(|(key, history)| {

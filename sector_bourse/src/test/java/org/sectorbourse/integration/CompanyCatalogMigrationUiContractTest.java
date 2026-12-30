@@ -68,7 +68,10 @@ class CompanyCatalogMigrationUiContractTest {
     assertTrue(launcher.contains("SectorBourseModPlugin.previewCompanyCatalogMigrationForUi("));
     assertTrue(launcher.contains("SectorBourseModPlugin.confirmCompanyCatalogMigrationForUi("));
     assertTrue(dialog.contains("new TradingOverlayPanelV1("));
-    assertTrue(dialog.contains("rebuildCompanyCatalogMigrationOverlay(width, height);"));
+    assertTrue(dialog.contains("rebuildCompanyCatalogMigrationOverlay("));
+    assertTrue(
+        dialog.contains(
+            "TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);"));
     assertTrue(dialog.contains("companyCatalogMigrationFormContent()"));
     assertTrue(dialog.contains("companyCatalogMigrationActions()"));
     assertTrue(dialog.contains("TradingFormContentV1.row("));

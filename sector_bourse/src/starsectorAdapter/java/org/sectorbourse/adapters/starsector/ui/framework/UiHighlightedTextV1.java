@@ -21,26 +21,31 @@ final class UiHighlightedTextV1 {
       UiTextAlignment alignment,
       String highlightText,
       int highlightColorArgb) {
+    Objects.requireNonNull(context, "context");
     if (text == null || text.isEmpty() || bounds == null || !bounds.isPositive()) {
       return;
     }
+    // 语言切换时整段文本和命中词都必须先取后端最终显示文本，再查找和着色。
+    String source = context.displayText(text);
+    String resolvedHighlight =
+        highlightText == null ? "" : context.displayText(highlightText);
     if (highlightText == null
-        || highlightText.isEmpty()
+        || resolvedHighlight.isEmpty()
         || (highlightColorArgb >>> 24) == 0
-        || text.indexOf(highlightText) < 0) {
-      context.drawText(text, bounds, font, baseColorArgb, opacity, alignment);
+        || source.indexOf(resolvedHighlight) < 0) {
+      context.drawText(source, bounds, font, baseColorArgb, opacity, alignment);
       return;
     }
     draw(
         context,
-        text,
+        source,
         bounds,
         font,
         baseColorArgb,
         opacity,
         alignment,
         java.util.Collections.singletonList(
-            new UiTextHighlightV1(highlightText, highlightColorArgb)));
+            new UiTextHighlightV1(resolvedHighlight, highlightColorArgb)));
   }
 
   static void draw(
@@ -56,22 +61,24 @@ final class UiHighlightedTextV1 {
     if (text == null || text.isEmpty() || bounds == null || !bounds.isPositive()) {
       return;
     }
-    if (highlights == null || highlights.isEmpty()) {
-      context.drawText(text, bounds, font, baseColorArgb, opacity, alignment);
+    String source = context.displayText(text);
+    List<UiTextHighlightV1> resolved = resolveHighlights(context, highlights);
+    if (resolved.isEmpty()) {
+      context.drawText(source, bounds, font, baseColorArgb, opacity, alignment);
       return;
     }
     boolean hasMatch = false;
-    for (UiTextHighlightV1 highlight : highlights) {
-      if (highlight != null && text.indexOf(highlight.text()) >= 0) {
+    for (UiTextHighlightV1 highlight : resolved) {
+      if (highlight != null && source.indexOf(highlight.text()) >= 0) {
         hasMatch = true;
         break;
       }
     }
     if (!hasMatch) {
-      context.drawText(text, bounds, font, baseColorArgb, opacity, alignment);
+      context.drawText(source, bounds, font, baseColorArgb, opacity, alignment);
       return;
     }
-    float measured = context.textWidth(text, font);
+    float measured = context.textWidth(source, font);
     float totalWidth = Float.isFinite(measured) && measured > 0f ? measured : 0f;
     float x;
     if (alignment == UiTextAlignment.RIGHT) {
@@ -82,14 +89,14 @@ final class UiHighlightedTextV1 {
       x = bounds.x();
     }
     int cursor = 0;
-    while (cursor < text.length()) {
+    while (cursor < source.length()) {
       int matchIndex = -1;
       UiTextHighlightV1 match = null;
-      for (UiTextHighlightV1 highlight : highlights) {
+      for (UiTextHighlightV1 highlight : resolved) {
         if (highlight == null) {
           continue;
         }
-        int index = text.indexOf(highlight.text(), cursor);
+        int index = source.indexOf(highlight.text(), cursor);
         if (index < 0) {
           continue;
         }
@@ -103,16 +110,45 @@ final class UiHighlightedTextV1 {
       if (match == null) {
         x =
             drawSegment(
-                context, text, cursor, text.length(), x, bounds, font, baseColorArgb, opacity);
+                context, source, cursor, source.length(), x, bounds, font, baseColorArgb, opacity);
         break;
       }
       if (matchIndex > cursor) {
-        x = drawSegment(context, text, cursor, matchIndex, x, bounds, font, baseColorArgb, opacity);
+        x = drawSegment(context, source, cursor, matchIndex, x, bounds, font, baseColorArgb, opacity);
       }
       int end = matchIndex + match.text().length();
-      x = drawSegment(context, text, matchIndex, end, x, bounds, font, match.colorArgb(), opacity);
+      x = drawSegment(context, source, matchIndex, end, x, bounds, font, match.colorArgb(), opacity);
       cursor = end;
     }
+  }
+
+  private static List<UiTextHighlightV1> resolveHighlights(
+      UiRenderContext context, List<UiTextHighlightV1> highlights) {
+    if (highlights == null || highlights.isEmpty()) {
+      return java.util.Collections.emptyList();
+    }
+    java.util.ArrayList<UiTextHighlightV1> resolved = null;
+    for (int index = 0; index < highlights.size(); index++) {
+      UiTextHighlightV1 highlight = highlights.get(index);
+      if (highlight == null) {
+        continue;
+      }
+      String translated = context.displayText(highlight.text());
+      if (translated.equals(highlight.text())) {
+        if (resolved != null) {
+          resolved.add(highlight);
+        }
+        continue;
+      }
+      if (resolved == null) {
+        resolved = new java.util.ArrayList<UiTextHighlightV1>(highlights.size());
+        for (int prior = 0; prior < index; prior++) {
+          resolved.add(highlights.get(prior));
+        }
+      }
+      resolved.add(new UiTextHighlightV1(translated, highlight.colorArgb()));
+    }
+    return resolved == null ? highlights : resolved;
   }
 
   private static float drawSegment(

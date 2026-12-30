@@ -1441,6 +1441,15 @@ impl LiveMarketStateV1 {
         Ok(())
     }
 
+    /// 校验已提交不可变市场 owner 的只读热路径闭合。
+    ///
+    /// <p>ABI 按需读取只在内存中的 committed owner 上执行，外部快照进入时已经过完整 `validate`
+    /// 或编解码校验。本入口仍重算组合哈希并检查价格路径、价格历史尾、回执水位和官方收盘最新边界，
+    /// 但不重复遍历完整日内历史与全部历史回执；读档、恢复和外部状态发布必须继续使用 `validate`。
+    pub fn validate_for_read(&self) -> Result<(), LiveRuntimeError> {
+        self.validate_for_advance()
+    }
+
     /// 复核运行中由已提交 owner 派生的候选状态。
     ///
     /// 历史回执在提交或恢复时已完成二进制载荷哈希校验；热路径只检查引用键与链关系，

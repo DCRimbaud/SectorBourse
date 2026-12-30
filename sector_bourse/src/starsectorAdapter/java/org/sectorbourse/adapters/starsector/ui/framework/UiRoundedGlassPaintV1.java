@@ -8,7 +8,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 /** 共享 retained 组件的扁平圆角绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
 final class UiRoundedGlassPaintV1 {
-  static final float CARD_RADIUS = 10f;
+  static final float CARD_RADIUS = 14f;
 
   private UiRoundedGlassPaintV1() {}
 

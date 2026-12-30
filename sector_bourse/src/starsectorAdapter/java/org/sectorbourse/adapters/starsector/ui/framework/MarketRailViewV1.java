@@ -1,13 +1,13 @@
 /*
- * 职责：把 MarketRailContentV1 组合为页签、控制按钮、真实列头、分页、双行信息和自选符号的 retained 轨道。
- * 输入/输出：固定宽高与不可变内容输出唯一 UiRoot 子树、稳定焦点顺序和局部行更新。
- * 不变量：真实可见行预算固定；名称/价格/附加信息/涨跌列不重叠；整行按钮与自选符号命中互不串扰；裁剪成对。
- * 边界：不读取运行时、不排序/筛选、不执行交易，也不保留原生 Tooltip、旧迷你图或第二套 toggle overlay。
- * 失败语义：非正尺寸在构造期拒绝；动作 ID、控制顺序或选择/自选语义变化时拒绝原地更新并要求宿主重建。
+ * 职责：把 MarketRailContentV1 组合为页签、控制按钮、列头、固定行槽、自选符号和滚动条。
+ * 输入/输出：固定宽高与不可变内容输出单一 UiRoot 子树、稳定焦点顺序和局部原地更新。
+ * 不变量：行槽与自选槽数量固定；行内容变化只重配现有控件；名称/价格/附加信息/涨跌列不重叠。
+ * 边界：不读取运行时、不排序/筛选、不执行交易；滚轮只请求调用方更新可见窗口。
+ * 失败语义：非正尺寸在构造期拒绝；页签/控制结构变化时 updateContent 拒绝并要求宿主重建。
+ * 最近修改：2026-12-29。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -34,10 +34,9 @@ public final class MarketRailViewV1 extends UiContainer {
   private static final int ROW_LEFT = 28;
   private static final int TOGGLE_LEFT = 4;
   private static final int TOGGLE_WIDTH = 20;
-  private static final int PAGER_BUTTON_WIDTH = 22;
-  private static final int PAGER_HEIGHT = 24;
-  private static final int PAGER_TEXT_WIDTH = 36;
   private static final int CONTROL_GAP = 4;
+  private static final int SCROLL_BAR_WIDTH = 3;
+  private static final int SCROLL_ROWS_PER_NOTCH = 2;
   private static final String TITLE_FONT = "insignia15LTaa";
   private static final String BODY_FONT = "default";
   private static final String VALUE_FONT = "insignia12bold";
@@ -55,12 +54,6 @@ public final class MarketRailViewV1 extends UiContainer {
   private final List<Button> controlButtons;
   private final List<Button> rowButtons;
   private final List<GlyphButton> toggleButtons;
-  private final Button previousButton;
-  private final Button nextButton;
-  private final Map<String, Button> tabById;
-  private final Map<String, Button> controlById;
-  private final Map<String, Button> rowById;
-  private final Map<String, GlyphButton> toggleById;
   private final List<UiNode> focusTargets;
   private final UiSlidingSelectionV1 tabSelectionHighlight = new UiSlidingSelectionV1();
   private int pendingTabFromIndex = -1;
@@ -85,11 +78,12 @@ public final class MarketRailViewV1 extends UiContainer {
   private MarketRailContentV1 content;
   private UiRect titleBounds = UiRect.EMPTY;
   private UiRect countBounds = UiRect.EMPTY;
-  private UiRect pagerTextBounds = UiRect.EMPTY;
   private UiRect nameHeaderBounds = UiRect.EMPTY;
   private UiRect priceHeaderBounds = UiRect.EMPTY;
   private UiRect emptyMessageBounds = UiRect.EMPTY;
+  private UiRect rowsAreaBounds = UiRect.EMPTY;
   private String hoveredRowId = "";
+  private boolean scrollBarHovered;
 
   public MarketRailViewV1(int width, int height, MarketRailContentV1 content) {
     super(UiStyle.fixed(width, height));
@@ -104,45 +98,28 @@ public final class MarketRailViewV1 extends UiContainer {
     UiProductionDataChainV1.bindField(this, "market.watchlist.visible_count");
     UiProductionDataChainV1.bindField(this, "market.rail.view");
     List<Button> createdTabs = new ArrayList<Button>();
-    Map<String, Button> createdTabsById = new LinkedHashMap<String, Button>();
     for (MarketRailContentV1.ActionV1 tab : content.tabs()) {
       Button button = createActionButton(tab, TABS_HEIGHT, true);
       UiProductionDataChainV1.bindControl(button, tab.id());
       createdTabs.add(button);
-      createdTabsById.put(tab.id(), button);
       addChild(button);
     }
     tabButtons = Collections.unmodifiableList(createdTabs);
-    tabById = Collections.unmodifiableMap(createdTabsById);
     List<Button> createdControls = new ArrayList<Button>();
-    Map<String, Button> createdControlsById = new LinkedHashMap<String, Button>();
     for (MarketRailContentV1.ActionV1 control : content.controls()) {
       Button button = createActionButton(control, CONTROLS_HEIGHT, false);
       UiProductionDataChainV1.bindControl(button, control.id());
       createdControls.add(button);
-      createdControlsById.put(control.id(), button);
       addChild(button);
     }
     controlButtons = Collections.unmodifiableList(createdControls);
-    controlById = Collections.unmodifiableMap(createdControlsById);
-    MarketRailContentV1.PagerV1 pager = content.pager();
-    previousButton = pager == null ? null : createPagerButton("<", pager.previousActivation());
-    nextButton = pager == null ? null : createPagerButton(">", pager.nextActivation());
-    if (previousButton != null) {
-      UiProductionDataChainV1.bindControl(previousButton, "@market-page-previous");
-      previousButton.setEnabled(pager.previousEnabled());
-      addChild(previousButton);
-    }
-    if (nextButton != null) {
-      UiProductionDataChainV1.bindControl(nextButton, "@market-page-next");
-      nextButton.setEnabled(pager.nextEnabled());
-      addChild(nextButton);
-    }
-    List<Button> createdRows = new ArrayList<Button>();
-    Map<String, Button> createdRowsById = new LinkedHashMap<String, Button>();
-    List<GlyphButton> createdToggles = new ArrayList<GlyphButton>();
-    Map<String, GlyphButton> createdTogglesById = new LinkedHashMap<String, GlyphButton>();
-    for (MarketRailContentV1.RowV1 row : content.rows()) {
+
+    int rowPoolSize =
+        Math.max(1, rowCapacity(height, !content.controls().isEmpty()));
+    List<Button> createdRows = new ArrayList<Button>(rowPoolSize);
+    List<GlyphButton> createdToggles = new ArrayList<GlyphButton>(rowPoolSize);
+    for (int index = 0; index < rowPoolSize; index++) {
+      final int slot = index;
       Button rowButton =
           new Button(
               UiStyle.of(),
@@ -150,43 +127,41 @@ public final class MarketRailViewV1 extends UiContainer {
               UiTextStyle.singleLine(BODY_FONT, 12).ellipsize(false),
               UiTheme.defaults().colors().text(),
               ignored -> {
+                MarketRailContentV1.RowV1 row = rowAt(slot);
+                if (row == null) {
+                  return false;
+                }
                 row.selectActivation().run();
                 return true;
               },
               false);
-      rowButton.setSelected(row.selected());
+      rowButton.setEnabled(false);
       UiProductionDataChainV1.bindControl(rowButton, "@market-row-select");
       createdRows.add(rowButton);
-      createdRowsById.put(row.id(), rowButton);
       addChild(rowButton);
-    }
-    for (MarketRailContentV1.RowV1 row : content.rows()) {
       GlyphButton toggle =
           new GlyphButton(
-              row.id(),
+              "market-row-toggle-" + index,
               TOGGLE_WIDTH,
               ROW_HEIGHT,
-              row.watched() ? GlyphButton.Kind.MINUS : GlyphButton.Kind.PLUS,
-              row.watched()
-                  ? UiTheme.defaults().colors().info()
-                  : UiTheme.defaults().colors().mutedText(),
+              GlyphButton.Kind.PLUS,
+              UiTheme.defaults().colors().mutedText(),
               1f,
               1.8f,
-              row.toggleWatchlistActivation()::run);
+              () -> {
+                MarketRailContentV1.RowV1 row = rowAt(slot);
+                if (row != null) {
+                  row.toggleWatchlistActivation().run();
+                }
+              });
+      toggle.setEnabled(false);
       UiProductionDataChainV1.bindControl(toggle, "@market-row-watchlist");
       createdToggles.add(toggle);
-      createdTogglesById.put(row.id(), toggle);
       addChild(toggle);
     }
     rowButtons = Collections.unmodifiableList(createdRows);
-    rowById = Collections.unmodifiableMap(createdRowsById);
     toggleButtons = Collections.unmodifiableList(createdToggles);
-    toggleById = Collections.unmodifiableMap(createdTogglesById);
     List<UiNode> targets = new ArrayList<UiNode>();
-    if (previousButton != null) {
-      targets.add(previousButton);
-      targets.add(nextButton);
-    }
     targets.addAll(tabButtons);
     targets.addAll(controlButtons);
     for (int index = 0; index < rowButtons.size(); index++) {
@@ -194,9 +169,10 @@ public final class MarketRailViewV1 extends UiContainer {
       targets.add(toggleButtons.get(index));
     }
     focusTargets = Collections.unmodifiableList(targets);
+    configureRows();
   }
 
-  /** 返回当前轨道可见行预算；运行时分页与组件布局共用同一公式。 */
+  /** 返回当前轨道可见行预算；运行时分页/滚动请求与组件布局共用同一公式。 */
   public static int rowCapacity(int height, boolean controlsVisible) {
     int headerTop = controlsVisible ? CONTROLS_TOP + 26 : TABS_TOP + 26;
     int rowsTop = headerTop + COLUMN_HEIGHT + COLUMN_BOTTOM_GAP;
@@ -204,7 +180,13 @@ public final class MarketRailViewV1 extends UiContainer {
   }
 
   public Button tabButton(String id) {
-    return requireButton(tabById, id, "tab");
+    for (int index = 0; index < tabButtons.size(); index++) {
+      MarketRailContentV1.ActionV1 action = content.tabs().get(index);
+      if (action.id().equals(id)) {
+        return tabButtons.get(index);
+      }
+    }
+    throw new IllegalArgumentException("unknown market rail tab: " + id);
   }
 
   /** 轨道重建时延续上一个页签的滑动起点。 */
@@ -216,33 +198,29 @@ public final class MarketRailViewV1 extends UiContainer {
   }
 
   public Button controlButton(String id) {
-    return requireButton(controlById, id, "control");
+    for (int index = 0; index < controlButtons.size(); index++) {
+      MarketRailContentV1.ActionV1 action = content.controls().get(index);
+      if (action.id().equals(id)) {
+        return controlButtons.get(index);
+      }
+    }
+    throw new IllegalArgumentException("unknown market rail control: " + id);
   }
 
   public Button rowButton(String id) {
-    return requireButton(rowById, id, "row");
+    int index = requireRowIndex(id);
+    if (index >= rowButtons.size()) {
+      throw new IllegalArgumentException("unknown market rail row: " + id);
+    }
+    return rowButtons.get(index);
   }
 
   public GlyphButton toggleButton(String id) {
-    GlyphButton button = toggleById.get(id);
-    if (button == null) {
+    int index = requireRowIndex(id);
+    if (index >= toggleButtons.size()) {
       throw new IllegalArgumentException("unknown market rail row: " + id);
     }
-    return button;
-  }
-
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP",
-      justification = "The view owns the optional retained pager buttons.")
-  public Button previousButton() {
-    return previousButton;
-  }
-
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP",
-      justification = "The view owns the optional retained pager buttons.")
-  public Button nextButton() {
-    return nextButton;
+    return toggleButtons.get(index);
   }
 
   public List<UiNode> focusTargets() {
@@ -266,26 +244,20 @@ public final class MarketRailViewV1 extends UiContainer {
   }
 
   /**
-   * 在不改变工作区、控制身份、行顺序、选择态或自选集合时原地更新文本与涨跌色。
+   * 在不改变页签/控制结构时原地更新可见行、价格、选中态与自选符号。
    *
-   * @return 是否成功原地更新
+   * <p>滚动时只替换当前窗口的行内容，固定行槽和符号槽实例保持不变，避免滚轮触发整棵树重建。
+   *
+   * @return 结构变化需要宿主重建时返回 false
    */
   public boolean updateContent(MarketRailContentV1 next) {
     MarketRailContentV1 checked = Objects.requireNonNull(next, "next");
-    if (!sameStructureAndState(content, checked)) {
+    if (!sameActions(content.tabs(), checked.tabs())
+        || !sameActions(content.controls(), checked.controls())) {
       return false;
     }
     content = checked;
-    for (int index = 0; index < tabButtons.size(); index++) {
-      tabButtons.get(index).setLabel(checked.tabs().get(index).label());
-    }
-    for (int index = 0; index < controlButtons.size(); index++) {
-      controlButtons.get(index).setLabel(checked.controls().get(index).label());
-    }
-    if (previousButton != null) {
-      previousButton.setEnabled(checked.pager().previousEnabled());
-      nextButton.setEnabled(checked.pager().nextEnabled());
-    }
+    configureRows();
     invalidateLayout();
     return true;
   }
@@ -308,10 +280,10 @@ public final class MarketRailViewV1 extends UiContainer {
     int viewHeight = Math.max(1, Math.round(assignedBounds.height()));
     titleBounds = UiRect.EMPTY;
     countBounds = UiRect.EMPTY;
-    pagerTextBounds = UiRect.EMPTY;
     nameHeaderBounds = UiRect.EMPTY;
     priceHeaderBounds = UiRect.EMPTY;
     emptyMessageBounds = UiRect.EMPTY;
+    rowsAreaBounds = UiRect.EMPTY;
     nameBounds.clear();
     priceBounds.clear();
     metaBounds.clear();
@@ -321,20 +293,7 @@ public final class MarketRailViewV1 extends UiContainer {
     headerRightText = "";
     int contentRight = originX + viewWidth - SIDE_PADDING;
     int headerRight = contentRight;
-    if (previousButton != null) {
-      int nextX = contentRight - PAGER_BUTTON_WIDTH;
-      int pagerTextX = nextX - 4 - PAGER_TEXT_WIDTH;
-      int previousX = pagerTextX - 4 - PAGER_BUTTON_WIDTH;
-      UiLayoutPass.layoutChild(
-          nextButton, UiRect.of(nextX, originY + 4, PAGER_BUTTON_WIDTH, PAGER_HEIGHT), context);
-      UiLayoutPass.layoutChild(
-          previousButton,
-          UiRect.of(previousX, originY + 4, PAGER_BUTTON_WIDTH, PAGER_HEIGHT),
-          context);
-      pagerTextBounds =
-          UiRect.of(pagerTextX, originY + HEADER_TOP, PAGER_TEXT_WIDTH, HEADER_HEIGHT);
-      headerRight = previousX - 6;
-    }
+
     int countTextWidth =
         content.countText().isEmpty()
             ? 0
@@ -395,14 +354,24 @@ public final class MarketRailViewV1 extends UiContainer {
     priceHeaderBounds =
         UiRect.of(layoutValueLeft, originY + headerTop, layoutValueWidth, COLUMN_HEIGHT);
     int rowsTop = originY + headerTop + COLUMN_HEIGHT + COLUMN_BOTTOM_GAP;
+    rowsAreaBounds =
+        UiRect.of(
+            originX + layoutSidePadding,
+            rowsTop,
+            Math.max(1, viewWidth - layoutSidePadding * 2),
+            Math.max(0, capacity * ROW_HEIGHT));
     for (int index = 0; index < rowButtons.size(); index++) {
       Button rowButton = rowButtons.get(index);
       GlyphButton toggleButton = toggleButtons.get(index);
       if (index >= capacity) {
+        rowButton.setEnabled(false);
+        toggleButton.setEnabled(false);
         UiLayoutPass.layoutChild(rowButton, UiRect.EMPTY, context);
         UiLayoutPass.layoutChild(toggleButton, UiRect.EMPTY, context);
         continue;
       }
+      rowButton.setEnabled(true);
+      toggleButton.setEnabled(true);
       MarketRailContentV1.RowV1 row = content.rows().get(index);
       int rowTop = rowsTop + index * ROW_HEIGHT;
       UiLayoutPass.layoutChild(
@@ -464,6 +433,34 @@ public final class MarketRailViewV1 extends UiContainer {
     if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
       String next = rowIdAt(event.y());
       setHoveredRowId(next);
+      setScrollBarHovered(
+          rowsAreaBounds.isPositive()
+              && event.x() >= bounds().right() - 9f
+              && rowsAreaBounds.contains(event.x(), event.y()));
+      return false;
+    }
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null) {
+      return false;
+    }
+    if (event.kind() == UiInputEventV1.Kind.WHEEL
+        && bounds().contains(event.x(), event.y())) {
+      int rows = Math.round(-event.wheelDelta() * SCROLL_ROWS_PER_NOTCH);
+      if (rows == 0 && event.wheelDelta() != 0f) {
+        rows = event.wheelDelta() > 0f ? -1 : 1;
+      }
+      scroll.scrollByRows(rows);
+      return true;
+    }
+    if (event.kind() == UiInputEventV1.Kind.KEY_DOWN) {
+      if (event.keyCode() == UiInputEventV1.KEY_UP) {
+        scroll.scrollByRows(-1);
+        return true;
+      }
+      if (event.keyCode() == UiInputEventV1.KEY_DOWN) {
+        scroll.scrollByRows(1);
+        return true;
+      }
     }
     return false;
   }
@@ -471,6 +468,7 @@ public final class MarketRailViewV1 extends UiContainer {
   @Override
   protected void onPointerExit() {
     setHoveredRowId("");
+    setScrollBarHovered(false);
   }
 
   @Override
@@ -517,9 +515,30 @@ public final class MarketRailViewV1 extends UiContainer {
       paintStructure(context);
       paintHeaders(context);
       paintRows(context);
+      paintScrollbar(context);
       super.paint(context);
     } finally {
       context.popClip();
+    }
+  }
+
+  private void configureRows() {
+    for (int index = 0; index < rowButtons.size(); index++) {
+      Button rowButton = rowButtons.get(index);
+      GlyphButton toggle = toggleButtons.get(index);
+      if (index >= content.rows().size()) {
+        rowButton.setEnabled(false);
+        rowButton.setSelected(false);
+        toggle.setEnabled(false);
+        continue;
+      }
+      MarketRailContentV1.RowV1 row = content.rows().get(index);
+      rowButton.setSelected(row.selected());
+      toggle.setKind(row.watched() ? GlyphButton.Kind.MINUS : GlyphButton.Kind.PLUS);
+      toggle.setColorArgb(
+          row.watched()
+              ? UiTheme.defaults().colors().info()
+              : UiTheme.defaults().colors().mutedText());
     }
   }
 
@@ -594,17 +613,6 @@ public final class MarketRailViewV1 extends UiContainer {
           colors.mutedText(),
           UiTextAlignment.RIGHT);
     }
-    if (pagerTextBounds.isPositive()
-        && content.pager() != null
-        && !content.pager().pageText().isEmpty()) {
-      drawText(
-          context,
-          content.pager().pageText(),
-          pagerTextBounds,
-          BODY_FONT,
-          colors.mutedText(),
-          UiTextAlignment.CENTER);
-    }
     if (nameHeaderBounds.isPositive()) {
       drawText(
           context,
@@ -651,14 +659,18 @@ public final class MarketRailViewV1 extends UiContainer {
               ROW_HEIGHT);
       boolean hovered = row.id().equals(hoveredRowId);
       if (row.selected()) {
-        context.fill(rowRect, colors.surfaceAlternate(), 0.74f);
-        context.fill(rowRect, colors.focus(), 0.12f);
-        context.fill(
-            UiRect.of(rowRect.x(), rowRect.y(), 2f, rowRect.height()), colors.focus(), 0.92f);
+        context.fillRounded(rowRect, 14f, colors.surface(), 0.96f);
+        context.fillRounded(rowRect, 14f, colors.focus(), 0.10f);
+        context.fillRounded(
+            UiRect.of(rowRect.x() + 5f, rowRect.y() + 6f, 4f, Math.max(1f, rowRect.height() - 12f)),
+            2f,
+            colors.focus(),
+            0.94f);
       } else if (hovered) {
-        context.fill(rowRect, colors.rail(), 0.26f);
+        context.fillRounded(rowRect, 14f, colors.rail(), 0.54f);
+        context.strokeRounded(rowRect, 14f, colors.focus(), 1f, 0.22f);
       } else if ((index & 1) == 1) {
-        context.fill(rowRect, colors.surfaceAlternate(), 0.18f);
+        context.fillRounded(rowRect, 14f, colors.surfaceAlternate(), 0.26f);
       }
       int tone = row.tone().argb();
       UiRect nameRect = nameBounds.get(row.id());
@@ -682,7 +694,7 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect tagRect = assetTagBounds.get(row.id());
       if (tagRect != null && !row.assetTag().isEmpty()) {
         int tagTone = row.assetTone().argb();
-        context.fillRounded(tagRect, 4f, tagTone, 0.13f);
+        context.fillRounded(tagRect, 8f, tagTone, 0.13f);
         context.pushClip(tagRect);
         try {
           context.drawText(
@@ -710,6 +722,42 @@ public final class MarketRailViewV1 extends UiContainer {
             row.tone() == MarketRailContentV1.ToneV1.TEXT ? colors.mutedText() : tone,
             UiTextAlignment.RIGHT);
       }
+    }
+  }
+
+  private void paintScrollbar(UiRenderContext context) {
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null || !scroll.scrollable() || !rowsAreaBounds.isPositive()) {
+      return;
+    }
+    float trackHeight = Math.max(1f, rowsAreaBounds.height() - 2f);
+    UiRect track =
+        UiRect.of(
+            bounds().right() - 5f, rowsAreaBounds.y() + 1f, SCROLL_BAR_WIDTH, trackHeight);
+    context.fillRounded(track, 1.5f, context.theme().colors().border(), 0.32f);
+    float thumbHeight =
+        Math.max(18f, Math.min(trackHeight, trackHeight * scroll.visibleFraction()));
+    float thumbY = track.y() + (trackHeight - thumbHeight) * scroll.scrollFraction();
+    context.fillRounded(
+        UiRect.of(track.x(), thumbY, track.width(), thumbHeight),
+        1.5f,
+        context.theme().colors().mutedText(),
+        scrollBarHovered ? 0.90f : 0.58f);
+    if (scroll.firstVisibleRow() > 0) {
+      context.fill(
+          UiRect.of(rowsAreaBounds.x(), rowsAreaBounds.y(), rowsAreaBounds.width(), 1f),
+          context.theme().colors().focus(),
+          0.20f);
+    }
+    if (scroll.firstVisibleRow() + scroll.visibleRowCount() < scroll.totalRowCount()) {
+      context.fill(
+          UiRect.of(
+              rowsAreaBounds.x(),
+              Math.max(rowsAreaBounds.y(), rowsAreaBounds.bottom() - 1f),
+              rowsAreaBounds.width(),
+              1f),
+          context.theme().colors().focus(),
+          0.20f);
     }
   }
 
@@ -763,7 +811,7 @@ public final class MarketRailViewV1 extends UiContainer {
     if (text == null || text.isEmpty() || bounds == null || !bounds.isPositive()) {
       return;
     }
-    String fitted = fitLine(context, text, font, bounds.width());
+    String fitted = UiSingleLineTextFitV1.fit(context, text, font, bounds.width());
     if (fitted.isEmpty()) {
       return;
     }
@@ -775,31 +823,31 @@ public final class MarketRailViewV1 extends UiContainer {
     }
   }
 
-  private static String fitLine(
-      UiRenderContext context, String text, String font, float maximumWidth) {
-    if (context.textWidth(text, font) <= maximumWidth) {
-      return text;
+  private MarketRailContentV1.RowV1 rowAt(int slot) {
+    if (slot < 0 || slot >= content.rows().size()) {
+      return null;
     }
-    String ellipsis = "...";
-    if (context.textWidth(ellipsis, font) >= maximumWidth) {
-      return "";
+    Button button = rowButtons.get(slot);
+    if (!button.isEnabled() || !button.bounds().isPositive()) {
+      return null;
     }
-    int end = text.length();
-    while (end > 0) {
-      end = text.offsetByCodePoints(end, -1);
-      String candidate = text.substring(0, end) + ellipsis;
-      if (context.textWidth(candidate, font) <= maximumWidth) {
-        return candidate;
+    return content.rows().get(slot);
+  }
+
+  private int requireRowIndex(String id) {
+    for (int index = 0; index < content.rows().size(); index++) {
+      if (content.rows().get(index).id().equals(id)) {
+        return index;
       }
     }
-    return ellipsis;
+    throw new IllegalArgumentException("unknown market rail row: " + id);
   }
 
   private String rowIdAt(float y) {
     for (int index = 0; index < rowButtons.size(); index++) {
       UiRect bounds = rowButtons.get(index).bounds();
       if (bounds.isPositive() && y >= bounds.y() && y < bounds.bottom()) {
-        return content.rows().get(index).id();
+        return index < content.rows().size() ? content.rows().get(index).id() : "";
       }
     }
     return "";
@@ -811,6 +859,14 @@ public final class MarketRailViewV1 extends UiContainer {
       return;
     }
     hoveredRowId = safe;
+    invalidate(bounds());
+  }
+
+  private void setScrollBarHovered(boolean next) {
+    if (scrollBarHovered == next) {
+      return;
+    }
+    scrollBarHovered = next;
     invalidate(bounds());
   }
 
@@ -863,53 +919,6 @@ public final class MarketRailViewV1 extends UiContainer {
         Math.max(1f, bounds.height() - 4f));
   }
 
-  private static Button createPagerButton(String label, Runnable activation) {
-    return new Button(
-        UiStyle.of().height(PAGER_HEIGHT).padding(2),
-        label,
-        UiTextStyle.singleLine(TITLE_FONT, 14)
-            .alignment(UiTextAlignment.CENTER)
-            .wrap(true, 1)
-            .ellipsize(false),
-        UiTheme.defaults().colors().info(),
-        ignored -> {
-          activation.run();
-          return true;
-        });
-  }
-
-  private static boolean sameStructureAndState(
-      MarketRailContentV1 current, MarketRailContentV1 next) {
-    if (!sameActions(current.tabs(), next.tabs())
-        || !sameActions(current.controls(), next.controls())) {
-      return false;
-    }
-    MarketRailContentV1.PagerV1 leftPager = current.pager();
-    MarketRailContentV1.PagerV1 rightPager = next.pager();
-    if ((leftPager == null) != (rightPager == null)) {
-      return false;
-    }
-    if (leftPager != null
-        && (leftPager.previousEnabled() != rightPager.previousEnabled()
-            || leftPager.nextEnabled() != rightPager.nextEnabled())) {
-      return false;
-    }
-    if (current.rows().size() != next.rows().size()) {
-      return false;
-    }
-    for (int index = 0; index < current.rows().size(); index++) {
-      MarketRailContentV1.RowV1 left = current.rows().get(index);
-      MarketRailContentV1.RowV1 right = next.rows().get(index);
-      if (!left.id().equals(right.id())
-          || left.selected() != right.selected()
-          || left.watched() != right.watched()
-          || left.nameColorArgb() != right.nameColorArgb()) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   private static boolean sameActions(
       List<MarketRailContentV1.ActionV1> left, List<MarketRailContentV1.ActionV1> right) {
     if (left.size() != right.size()) {
@@ -926,14 +935,6 @@ public final class MarketRailViewV1 extends UiContainer {
       }
     }
     return true;
-  }
-
-  private static Button requireButton(Map<String, Button> buttons, String id, String kind) {
-    Button button = buttons.get(id);
-    if (button == null) {
-      throw new IllegalArgumentException("unknown market rail " + kind + ": " + id);
-    }
-    return button;
   }
 
   private static UiRect boundsFrom(Map<String, UiRect> values, String id, String kind) {

@@ -5,7 +5,9 @@
 package org.sectorbourse.contracts.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,27 @@ class AccountLedgerEventV1Test {
     assertEquals(125L, view.recentLedgerEvents().get(0).cashFreeMinorDelta());
   }
 
+  @Test
+  void accountViewCopiesRustDailyHistoryAndEntryRejectsInvalidFields() {
+    AccountDailyHistoryEntryV1 first = new AccountDailyHistoryEntryV1(4L, -30L, 0L, 5L, -35L, 1L);
+    AccountDailyHistoryEntryV1 second =
+        new AccountDailyHistoryEntryV1(5L, 150L, 60L, 12L, 198L, 2L);
+    ArrayList<AccountDailyHistoryEntryV1> source =
+        new ArrayList<AccountDailyHistoryEntryV1>(Arrays.asList(first, second));
+    CashTradingAccountReadViewV1 view = viewWithHistory(source);
+
+    assertEquals(Arrays.asList(first, second), view.dailyHistory());
+    assertEquals(198L, view.dailyHistory().get(1).netPnlMinorDelta());
+    source.clear();
+    assertEquals(2, view.dailyHistory().size());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new AccountDailyHistoryEntryV1(-1L, 0L, 0L, 0L, 0L, 0L));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new AccountDailyHistoryEntryV1(1L, 0L, 0L, 0L, 0L, -1L));
+  }
+
   private static CashTradingAccountReadViewV1 view(
       java.util.List<AccountLedgerEventV1> ledgerEvents) {
     return new CashTradingAccountReadViewV1(
@@ -46,6 +69,30 @@ class AccountLedgerEventV1Test {
         null,
         null,
         ledgerEvents);
+  }
+
+  private static CashTradingAccountReadViewV1 viewWithHistory(
+      java.util.List<AccountDailyHistoryEntryV1> dailyHistory) {
+    return new CashTradingAccountReadViewV1(
+        new CashTradingObservationV1(GenerationId.of(1L), 1L, 2L, 0L, HASH),
+        "account-1",
+        Money.zero(),
+        Money.zero(),
+        Money.zero(),
+        Money.zero(),
+        Money.zero(),
+        Money.zero(),
+        Collections.<CashTradingAccountReadViewV1.PositionV1>emptyList(),
+        Collections.emptyList(),
+        Collections.<CashTradingAccountReadViewV1.FillV1>emptyList(),
+        CashTradingAccountReadViewV1.RealizedPnlV1.unavailable("TEST", "not-available"),
+        null,
+        null,
+        null,
+        Collections.<AccountLedgerEventV1>emptyList(),
+        AccountUnrealizedPnlReadViewV1.unavailable(),
+        Collections.<CompanyLifecycleTerminalStatusReadViewV1>emptyList(),
+        dailyHistory);
   }
 
   private static AccountLedgerEventV1 event(

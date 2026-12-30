@@ -692,6 +692,8 @@ mod tests {
         PriceChartViewportErrorV1, PriceChartViewportRangeV1, PriceChartViewportV1,
     };
 
+    /// 测试断言显式列出全部视口期望值，失败时能直接定位被破坏的字段。
+    #[allow(clippy::too_many_arguments)]
     fn assert_viewport(
         view: PriceChartViewportV1,
         total: i32,

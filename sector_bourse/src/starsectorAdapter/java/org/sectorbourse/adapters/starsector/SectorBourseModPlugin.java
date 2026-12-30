@@ -86,6 +86,7 @@ import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTrans
 import org.sectorbourse.diagnostics.DiagnosticCommandV1;
 import org.sectorbourse.diagnostics.DiagnosticReportV1;
 import org.sectorbourse.diagnostics.RuntimePersistenceStageV1;
+import org.sectorbourse.diagnostics.RuntimeUiStageV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 /**
@@ -731,6 +732,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (authority == null || clock == null) {
       return false;
     }
+    long startedNanos = System.nanoTime();
     try {
       int ticksPerDay = authority.ticksPerDay();
       long gameDay = StarsectorCampaignTime.gameDay(clock);
@@ -760,6 +762,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           LOG, "SXB-RUST-CLOCK-UI", "advance Rust market clock", failure);
       disableRustTradingAuthorityFor(authority);
       return false;
+    } finally {
+      RuntimePerformanceTelemetryV1.recordUiStage(
+          RuntimeUiStageV1.DAY_ADVANCE, Math.max(0L, System.nanoTime() - startedNanos));
     }
   }
 
@@ -1931,7 +1936,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               Global.getSector(), economy, committedCatalog, staticCatalog);
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn(
-          "[SXB][CATALOG] Runtime catalog generation failed during load; keeping committed catalog.",
+          "[SXB][CATALOG] Runtime catalog generation failed during load; keeping committed"
+              + " catalog.",
           failure);
       CompanyCatalogSettings.installRuntimeCatalog(committedCatalog);
       return;
@@ -1952,7 +1958,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         installed = restoredClient.appendCommittedCompanyCatalog(additions);
       } catch (LiveRuntimeClientException failure) {
         LOG.warn(
-            "[SXB][CATALOG] Runtime catalog append rejected during load; keeping committed catalog.",
+            "[SXB][CATALOG] Runtime catalog append rejected during load; keeping committed"
+                + " catalog.",
             failure);
         installed = committedCatalog;
       }

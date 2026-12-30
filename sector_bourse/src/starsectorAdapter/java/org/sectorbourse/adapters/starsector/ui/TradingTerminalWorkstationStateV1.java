@@ -69,15 +69,10 @@ import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
-import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.ui.WorkspaceId;
 
 abstract class TradingTerminalWorkstationStateV1
     implements InteractionDialogPlugin, CustomVisualDialogDelegate, CustomUIPanelPlugin {
-
-  static final Color WORKSTATION_HEADER = new Color(TradingWorkstationPaletteV1.HEADER, true);
-
-  static final Color WORKSTATION_NAV = new Color(TradingWorkstationPaletteV1.NAV, true);
 
   static final Color WORKSTATION_PANEL = new Color(TradingWorkstationPaletteV1.PANEL, true);
 
@@ -98,6 +93,38 @@ abstract class TradingTerminalWorkstationStateV1
 
   static final Color WORKSTATION_INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
 
+  static final Color WORKSTATION_SHELL_CHASSIS =
+      new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS, true);
+
+  static final Color WORKSTATION_SHELL_EDGE =
+      new Color(TradingWorkstationPaletteV1.SHELL_STRUCTURE_EDGE, true);
+
+  static final Color WORKSTATION_SHELL_LIGHT =
+      new Color(TradingWorkstationPaletteV1.SHELL_EDGE_LIGHT, true);
+
+  static final Color WORKSTATION_SHELL_GLOW =
+      new Color(TradingWorkstationPaletteV1.SHELL_EDGE_GLOW, true);
+
+  static final Color WORKSTATION_ARMOR_RIM = new Color(TradingWorkstationPaletteV1.ARMOR_RIM, true);
+
+  static final Color WORKSTATION_ARMOR_HIGHLIGHT =
+      new Color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, true);
+
+  static final Color WORKSTATION_ARMOR_SHADE =
+      new Color(TradingWorkstationPaletteV1.ARMOR_SHADE, true);
+
+  static final Color WORKSTATION_ARMOR_LIGHT =
+      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT, true);
+
+  static final Color WORKSTATION_ARMOR_HALO_OUTER =
+      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER, true);
+
+  static final Color WORKSTATION_ARMOR_HALO_INNER =
+      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER, true);
+
+  static final Color WORKSTATION_HEADER_CARD =
+      new Color(TradingWorkstationPaletteV1.HEADER_CARD, true);
+
   static final Color WORKSTATION_WARM = new Color(0xffb45309, true);
 
   static final Color TRANSPARENT_CONTROL = new Color(0, 0, 0, 0);
@@ -108,12 +135,6 @@ abstract class TradingTerminalWorkstationStateV1
 
   static final Color WORKSTATION_MA20 = new Color(124, 58, 237);
 
-  static final Color WORKSTATION_GLASS_TINT =
-      new Color(TradingWorkstationPortholeV1.GLASS_TINT_RGB);
-  static final Color WORKSTATION_RIM_TINT =
-      new Color(TradingWorkstationChromeV1.GLASS_RIM_TINT_RGB, true);
-  static final Color WORKSTATION_RIM_HIGHLIGHT =
-      new Color(TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_RGB, true);
   static final Color WORKSTATION_PORTHOLE_EDGE_LIGHT = new Color(0xffdff8fc);
   static final Color[] WORKSTATION_PORTHOLE_BAND_COLORS = {
     new Color(0xffd7dde5), new Color(0xffcdd4dc), new Color(0xffbcc5cf), new Color(0xffaeb7c2)
@@ -2059,6 +2080,7 @@ abstract class TradingTerminalWorkstationStateV1
     return workspace == WorkspaceId.ORDERS
         || workspace == WorkspaceId.ACCOUNT
         || workspace == WorkspaceId.COMPANY_RESEARCH
+        || workspace == WorkspaceId.PORTHOLE
         || workspace == WorkspaceId.DIAGNOSTICS;
   }
 

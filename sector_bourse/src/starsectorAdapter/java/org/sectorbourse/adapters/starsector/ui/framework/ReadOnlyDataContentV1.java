@@ -1,5 +1,5 @@
 /*
- * 职责：声明只读交易页面的页签、工具动作、文字、表格、动作列表和分页内容。
+ * 职责：声明只读交易页面的页签、工具动作、文字、指标卡条、表格、动作列表、日历和分页内容。
  * 输入/输出：业务读模型输出已格式化文字、列规格、稳定行 ID 与回调，供共享视图构造 retained 树。
  * 不变量：列数与行单元格一致；工具/列表动作 ID 唯一；行 ID 非空；分页动作非空。
  * 边界：不读取运行时、不格式化业务数值、不执行交易，也不拥有滚动或焦点状态。
@@ -18,40 +18,26 @@ import java.util.Set;
 /** 运行时和 Java2D 示意共同消费的只读数据页面规格。 */
 public final class ReadOnlyDataContentV1 {
   /** 冻结主题中的语义色。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    INFO,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    FOCUS,
-    SUCCESS,
-    CRITICAL;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    INFO(UiSemanticToneV1.INFO),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    FOCUS(UiSemanticToneV1.ACCENT),
+    SUCCESS(UiSemanticToneV1.SUCCESS),
+    CRITICAL(UiSemanticToneV1.CRITICAL);
 
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case INFO:
-          return colors.info();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case FOCUS:
-          return colors.focus();
-        case SUCCESS:
-          return colors.success();
-        case CRITICAL:
-          return colors.critical();
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 
@@ -158,6 +144,67 @@ public final class ReadOnlyDataContentV1 {
     /** 返回子串高亮颜色；零值表示未启用。 */
     public int highlightColorArgb() {
       return highlightColorArgb;
+    }
+  }
+
+  /** 单个只读指标卡：标签、已格式化数值、可选说明和语义色。 */
+  public static final class MetricV1 {
+    private final String label;
+    private final String value;
+    private final String caption;
+    private final ToneV1 tone;
+
+    public MetricV1(String label, String value, ToneV1 tone) {
+      this(label, value, "", tone);
+    }
+
+    public MetricV1(String label, String value, String caption, ToneV1 tone) {
+      this.label = requireText(label, "metric label");
+      this.value = requireText(value, "metric value");
+      this.caption = caption == null ? "" : caption.trim();
+      this.tone = Objects.requireNonNull(tone, "metric tone");
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public String value() {
+      return value;
+    }
+
+    public String caption() {
+      return caption;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 由共享指标条渲染的一组关键数值块；数量随内容自然换行，不做静默截断。 */
+  public static final class MetricsV1 extends BlockV1 {
+    private final String title;
+    private final List<MetricV1> metrics;
+
+    private MetricsV1(String title, List<MetricV1> metrics) {
+      this.title = title == null ? "" : title.trim();
+      if (metrics == null || metrics.isEmpty()) {
+        throw new IllegalArgumentException("metrics block requires at least one metric");
+      }
+      List<MetricV1> copied = new ArrayList<MetricV1>(metrics.size());
+      for (MetricV1 metric : metrics) {
+        copied.add(Objects.requireNonNull(metric, "metric"));
+      }
+      this.metrics = Collections.unmodifiableList(copied);
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public List<MetricV1> metrics() {
+      return metrics;
     }
   }
 
@@ -318,6 +365,88 @@ public final class ReadOnlyDataContentV1 {
     }
   }
 
+  /** 日历单格：显示日期与由 Rust 投影格式化的净额，不带业务计算。 */
+  public static final class CalendarDayV1 {
+    private final int dayOfMonth;
+    private final String label;
+    private final ToneV1 tone;
+    private final boolean enabled;
+    private final boolean selected;
+    private final Runnable activation;
+
+    public CalendarDayV1(
+        int dayOfMonth,
+        String label,
+        ToneV1 tone,
+        boolean enabled,
+        boolean selected,
+        Runnable activation) {
+      if (dayOfMonth < 1 || dayOfMonth > 30) {
+        throw new IllegalArgumentException("calendar day must be in 1..30");
+      }
+      this.dayOfMonth = dayOfMonth;
+      this.label = Objects.requireNonNull(label, "label");
+      this.tone = Objects.requireNonNull(tone, "tone");
+      this.enabled = enabled;
+      this.selected = selected;
+      this.activation = Objects.requireNonNull(activation, "activation");
+    }
+
+    public int dayOfMonth() {
+      return dayOfMonth;
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+
+    public boolean enabled() {
+      return enabled;
+    }
+
+    public boolean selected() {
+      return selected;
+    }
+
+    public Runnable activation() {
+      return activation;
+    }
+  }
+
+  /** 六列五行、固定 30 个游戏日的月历块。 */
+  public static final class CalendarV1 extends BlockV1 {
+    private final String title;
+    private final List<CalendarDayV1> days;
+
+    private CalendarV1(String title, List<CalendarDayV1> days) {
+      this.title = title == null ? "" : title;
+      if (days == null || days.size() != 30) {
+        throw new IllegalArgumentException("calendar block requires exactly 30 days");
+      }
+      List<CalendarDayV1> copied = new ArrayList<CalendarDayV1>(30);
+      for (int index = 0; index < days.size(); index++) {
+        CalendarDayV1 day = Objects.requireNonNull(days.get(index), "calendar day");
+        if (day.dayOfMonth() != index + 1) {
+          throw new IllegalArgumentException("calendar days must be ordered 1..30");
+        }
+        copied.add(day);
+      }
+      this.days = Collections.unmodifiableList(copied);
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public List<CalendarDayV1> days() {
+      return days;
+    }
+  }
+
   /** 纵向动作按钮块，例如活动托盘中逐单撤销。 */
   public static final class ActionListV1 extends BlockV1 {
     private final String title;
@@ -474,6 +603,11 @@ public final class ReadOnlyDataContentV1 {
     return new TextV1(role, tone, text, 0, highlightText, highlightColorArgb);
   }
 
+  /** 创建共享指标卡条块；标题为空时只渲染指标行。 */
+  public static MetricsV1 metrics(String title, List<MetricV1> metrics) {
+    return new MetricsV1(title, metrics);
+  }
+
   public static TableV1 table(
       String title,
       List<ColumnV1> columns,
@@ -485,6 +619,11 @@ public final class ReadOnlyDataContentV1 {
 
   public static ActionListV1 actionList(String title, List<ActionV1> actions) {
     return new ActionListV1(title, actions);
+  }
+
+  /** 创建固定 30 日的月历块。 */
+  public static CalendarV1 calendar(String title, List<CalendarDayV1> days) {
+    return new CalendarV1(title, days);
   }
 
   public List<String> tabLabels() {

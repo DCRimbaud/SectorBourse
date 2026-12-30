@@ -79,6 +79,7 @@ import org.sectorbourse.contracts.risk.StockBorrowContractStatusV1;
 import org.sectorbourse.contracts.risk.StockBorrowContractViewV1;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
+import org.sectorbourse.contracts.runtime.AccountDailyHistoryEntryV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
@@ -2134,6 +2135,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
         || result.getOpenReservations() == null
         || result.getRecentFills() == null
         || result.getRecentLedgerEvents() == null
+        || result.getDailyHistory() == null
         || result.getRealizedPnl() == null
         || result.getUnrealizedPnlSummary() == null
         || result.getLifecycleTerminalStatuses() == null
@@ -2293,6 +2295,42 @@ final class LiveRuntimeDomainTypedMappingV1 {
       previousLedgerEvent = event.eventId();
       ledgerEvents.add(event);
     }
+    List<AccountDailyHistoryEntryV1> dailyHistory =
+        new ArrayList<AccountDailyHistoryEntryV1>(result.getDailyHistory().length);
+    long previousHistoryDay = -1L;
+    for (sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T value :
+        result.getDailyHistory()) {
+      if (value == null) {
+        throw envelopeFailure("account daily history entry is missing");
+      }
+      long gameDay = requireTypedNonNegative(value.getGameDay(), "dailyHistory.gameDay");
+      long eventCount = requireTypedNonNegative(value.getEventCount(), "dailyHistory.eventCount");
+      if (previousHistoryDay >= 0L && gameDay <= previousHistoryDay) {
+        throw envelopeFailure("account daily history is not strictly ascending by game day");
+      }
+      long expectedNet;
+      try {
+        expectedNet =
+            Math.subtractExact(
+                Math.addExact(
+                    value.getRealizedPnlMinorDelta(), value.getDividendIncomeMinorDelta()),
+                value.getExpenseMinorDelta());
+      } catch (ArithmeticException overflow) {
+        throw envelopeFailure("account daily history net overflowed", overflow);
+      }
+      if (expectedNet != value.getNetPnlMinorDelta()) {
+        throw envelopeFailure("account daily history net does not match its components");
+      }
+      previousHistoryDay = gameDay;
+      dailyHistory.add(
+          new AccountDailyHistoryEntryV1(
+              gameDay,
+              value.getRealizedPnlMinorDelta(),
+              value.getDividendIncomeMinorDelta(),
+              value.getExpenseMinorDelta(),
+              value.getNetPnlMinorDelta(),
+              eventCount));
+    }
     CashTradingAccountReadViewV1.RealizedPnlV1 realizedPnl =
         typedCoreRealizedPnl(result.getRealizedPnl());
     AccountUnrealizedPnlReadViewV1 unrealized =
@@ -2340,7 +2378,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
           requireTypedText(cash.getLedgerHash(), "ledgerHash"),
           ledgerEvents,
           unrealized,
-          lifecycleStatuses);
+          lifecycleStatuses,
+          dailyHistory);
     } catch (RuntimeException failure) {
       throw envelopeFailure("account snapshot is inconsistent", failure);
     }
@@ -2884,6 +2923,7 @@ final class LiveRuntimeDomainTypedMappingV1 {
     result.setUnrealizedPnlSummary(source.getUnrealizedPnlSummary());
     result.setLifecycleTerminalStatuses(source.getLifecycleTerminalStatuses());
     result.setEvidence(source.getEvidence());
+    result.setDailyHistory(source.getDailyHistory());
     return result;
   }
 

@@ -64,6 +64,7 @@ pub(super) struct AccountSnapshotResult {
     open_reservations: Vec<ReservationView>,
     recent_fills: Vec<FillSummary>,
     recent_ledger_events: Vec<AccountLedgerEventView>,
+    daily_history: Vec<AccountDailyHistoryEntryView>,
     realized_pnl: RealizedPnlView,
     unrealized_pnl_summary: UnrealizedPnlSummaryView,
     lifecycle_terminal_statuses: Vec<LifecycleTerminalStatusView>,
@@ -119,6 +120,17 @@ struct AccountLedgerEventView {
     realized_pnl_minor_delta: i64,
     dividend_income_minor_delta: i64,
     expense_minor_delta: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountDailyHistoryEntryView {
+    game_day: i64,
+    realized_pnl_minor_delta: i64,
+    dividend_income_minor_delta: i64,
+    expense_minor_delta: i64,
+    net_pnl_minor_delta: i64,
+    event_count: i64,
 }
 
 #[derive(Serialize)]
@@ -266,6 +278,7 @@ fn build_result(
     open_reservations.sort_by(|left, right| left.reservation_id.cmp(&right.reservation_id));
     let recent_fills = fills_view(runtime, market, account_id, None, None, observation)?;
     let recent_ledger_events = ledger_events_view(runtime, market, account_id, observation)?;
+    let daily_history = daily_history_view(&recent_ledger_events, observation)?;
     let realized_pnl = realized_pnl_view(runtime, account_id, observation)?;
     let clean_marks = market
         .quotes()
@@ -287,6 +300,7 @@ fn build_result(
         open_reservations,
         recent_fills,
         recent_ledger_events,
+        daily_history,
         realized_pnl,
         unrealized_pnl_summary: unrealized_pnl_summary_view(unrealized_pnl_summary),
         lifecycle_terminal_statuses,
@@ -506,6 +520,60 @@ fn ledger_events_view(
             .then_with(|| right.event_id.cmp(&left.event_id))
     });
     Ok(events)
+}
+
+/// 按游戏日聚合账本事件，输出日历可消费的已实现盈亏、股息、费用与净额。
+///
+/// <p>只汇总已提交账本投影，不在 ABI 中推断未实现盈亏；所有金额累加使用 checked 运算，
+/// 溢出时整份投影失败关闭。结果按 `game_day` 升序排列，重复调用保持稳定。
+fn daily_history_view(
+    events: &[AccountLedgerEventView],
+    observation: &Observation,
+) -> Result<Vec<AccountDailyHistoryEntryView>, LiveFailure> {
+    let mut by_day = BTreeMap::<i64, AccountDailyHistoryEntryView>::new();
+    for event in events {
+        let entry = by_day
+            .entry(event.game_day)
+            .or_insert(AccountDailyHistoryEntryView {
+                game_day: event.game_day,
+                realized_pnl_minor_delta: 0,
+                dividend_income_minor_delta: 0,
+                expense_minor_delta: 0,
+                net_pnl_minor_delta: 0,
+                event_count: 0,
+            });
+        checked_accumulate(
+            &mut entry.realized_pnl_minor_delta,
+            event.realized_pnl_minor_delta,
+            0,
+            observation,
+        )?;
+        checked_accumulate(
+            &mut entry.dividend_income_minor_delta,
+            event.dividend_income_minor_delta,
+            0,
+            observation,
+        )?;
+        checked_accumulate(
+            &mut entry.expense_minor_delta,
+            event.expense_minor_delta,
+            0,
+            observation,
+        )?;
+        checked_accumulate(&mut entry.event_count, 1, 0, observation)?;
+    }
+    let mut result = by_day
+        .into_iter()
+        .map(|(_, entry)| entry)
+        .collect::<Vec<_>>();
+    for entry in &mut result {
+        let mut net = 0_i64;
+        checked_accumulate(&mut net, entry.realized_pnl_minor_delta, 0, observation)?;
+        checked_accumulate(&mut net, entry.dividend_income_minor_delta, 0, observation)?;
+        checked_accumulate(&mut net, 0, entry.expense_minor_delta, observation)?;
+        entry.net_pnl_minor_delta = net;
+    }
+    Ok(result)
 }
 
 fn ledger_event_view(
@@ -765,3 +833,78 @@ mod _sxb_wire_generated_live_runtime_account_snapshot;
 #[allow(unused_imports)]
 pub(crate) use _sxb_wire_generated_live_runtime_account_snapshot::*;
 // @sxb-wire-bindings-end live_runtime_account_snapshot.rs
+
+#[cfg(test)]
+mod daily_history_tests {
+    use super::*;
+
+    fn observation() -> Observation {
+        Observation {
+            sequence: 1,
+            generation: "gen-test".to_owned(),
+            day_id: 10,
+            tick: 100,
+            ledger_tick: 100,
+            state_hash: "00".repeat(32),
+        }
+    }
+
+    fn event(
+        event_id: &str,
+        game_day: i64,
+        realized: i64,
+        dividend: i64,
+        expense: i64,
+    ) -> AccountLedgerEventView {
+        AccountLedgerEventView {
+            event_id: event_id.to_owned(),
+            kind: "TRADE",
+            game_day,
+            transaction_tick: 0,
+            instrument_id: None,
+            quantity_units: None,
+            cash_minor_delta: 0,
+            cash_free_minor_delta: 0,
+            margin_loan_minor_delta: 0,
+            debt_minor_delta: 0,
+            realized_pnl_minor_delta: realized,
+            dividend_income_minor_delta: dividend,
+            expense_minor_delta: expense,
+        }
+    }
+
+    #[test]
+    fn aggregates_events_by_game_day_in_ascending_order() {
+        let events = vec![
+            event("e5", 5, 100, 20, 10),
+            event("e4", 4, -30, 0, 5),
+            event("e3", 5, 50, 40, 2),
+        ];
+        let history = match daily_history_view(&events, &observation()) {
+            Ok(value) => value,
+            Err(failure) => panic!("history failed: {}", failure.code),
+        };
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0].game_day, 4);
+        assert_eq!(history[0].realized_pnl_minor_delta, -30);
+        assert_eq!(history[0].expense_minor_delta, 5);
+        assert_eq!(history[0].net_pnl_minor_delta, -35);
+        assert_eq!(history[0].event_count, 1);
+        assert_eq!(history[1].game_day, 5);
+        assert_eq!(history[1].realized_pnl_minor_delta, 150);
+        assert_eq!(history[1].dividend_income_minor_delta, 60);
+        assert_eq!(history[1].expense_minor_delta, 12);
+        assert_eq!(history[1].net_pnl_minor_delta, 198);
+        assert_eq!(history[1].event_count, 2);
+    }
+
+    #[test]
+    fn overflow_fails_closed_instead_of_saturating() {
+        let events = vec![event("a", 1, i64::MAX, 0, 0), event("b", 1, 1, 0, 0)];
+        let failure = match daily_history_view(&events, &observation()) {
+            Err(failure) => failure,
+            Ok(_) => panic!("expected overflow failure"),
+        };
+        assert_eq!(failure.code, "SXB-LIVE-OVERFLOW");
+    }
+}

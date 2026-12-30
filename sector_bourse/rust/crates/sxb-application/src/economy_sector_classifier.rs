@@ -850,12 +850,18 @@ mod tests {
             )],
         );
         let source = observation("faction-a", "conflict_industry");
-        let first =
-            classify_economy_sectors(true, &[alpha.clone(), bravo.clone()], &[source.clone()])
-                .expect("first");
-        let reversed =
-            classify_economy_sectors(true, &[bravo.clone(), alpha.clone()], &[source.clone()])
-                .expect("reversed");
+        let first = classify_economy_sectors(
+            true,
+            &[alpha.clone(), bravo.clone()],
+            std::slice::from_ref(&source),
+        )
+        .expect("first");
+        let reversed = classify_economy_sectors(
+            true,
+            &[bravo.clone(), alpha.clone()],
+            std::slice::from_ref(&source),
+        )
+        .expect("reversed");
         assert_eq!(first, reversed);
         assert_eq!(
             first[0].candidate_rule_keys,

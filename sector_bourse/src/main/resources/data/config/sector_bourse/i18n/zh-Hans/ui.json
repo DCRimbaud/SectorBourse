@@ -1109,16 +1109,24 @@
       "maxLength": 32
     },
     "sxb.ui.market.heatmap_title": {
-      "text": "板块热度",
+      "text": "行业热力图",
       "maxLength": 32
+    },
+    "sxb.ui.market.company_heatmap_title": {
+      "text": "公司热力图",
+      "maxLength": 32
+    },
+    "sxb.ui.market.heatmap.scope.industry": {
+      "text": "行业",
+      "maxLength": 16
+    },
+    "sxb.ui.market.heatmap.scope.company": {
+      "text": "公司",
+      "maxLength": 16
     },
     "sxb.ui.market.page": {
       "text": "页",
       "maxLength": 16
-    },
-    "sxb.ui.market.sector_page": {
-      "text": "板块页",
-      "maxLength": 24
     },
     "sxb.ui.market.sector_empty": {
       "text": "当前行业筛选没有可比较的公司。",
@@ -1129,11 +1137,15 @@
       "maxLength": 16
     },
     "sxb.ui.market.view.heatmap": {
-      "text": "板块热度",
+      "text": "热力图",
       "maxLength": 24
     },
     "sxb.ui.market.sector_ranking": {
       "text": "板块排行",
+      "maxLength": 24
+    },
+    "sxb.ui.market.company_ranking": {
+      "text": "公司排行",
       "maxLength": 24
     },
     "sxb.ui.market.selection_hint": {
@@ -1279,6 +1291,22 @@
     "sxb.ui.market.filter.clear": {
       "text": "清除",
       "maxLength": 16
+    },
+    "sxb.ui.company.filter.faction": {
+      "text": "势力",
+      "maxLength": 24
+    },
+    "sxb.ui.company.filter.industry": {
+      "text": "行业",
+      "maxLength": 24
+    },
+    "sxb.ui.company.filter.all_factions": {
+      "text": "全部势力",
+      "maxLength": 32
+    },
+    "sxb.ui.company.filter.all_industries": {
+      "text": "全部行业",
+      "maxLength": 32
     },
     "sxb.ui.company.search.placeholder": {
       "text": "搜索公司、行业或势力",
@@ -1784,6 +1812,18 @@
       "text": "公司",
       "maxLength": 16
     },
+    "sxb.ui.nav.porthole": {
+      "text": "舷窗",
+      "maxLength": 16
+    },
+    "sxb.ui.nav.trade_director": {
+      "text": "交易总监",
+      "maxLength": 12
+    },
+    "sxb.ui.nav.index": {
+      "text": "指数",
+      "maxLength": 12
+    },
     "sxb.ui.sector.agriculture": {
       "text": "农业",
       "maxLength": 24
@@ -1900,6 +1940,10 @@
       "text": "公司研究",
       "maxLength": 24
     },
+    "sxb.ui.context.porthole": {
+      "text": "观景台",
+      "maxLength": 24
+    },
     "sxb.ui.context.diagnostics": {
       "text": "系统诊断",
       "maxLength": 24
@@ -1948,6 +1992,10 @@
       "text": "当前没有公司或研究事件",
       "maxLength": 72
     },
+    "sxb.ui.state.empty.porthole": {
+      "text": "当前无法显示舷窗外实景",
+      "maxLength": 64
+    },
     "sxb.ui.state.empty.diagnostics": {
       "text": "当前没有诊断事件",
       "maxLength": 64
@@ -1955,6 +2003,10 @@
     "sxb.ui.command.preview": {
       "text": "预览",
       "maxLength": 20
+    },
+    "sxb.ui.porthole.caption": {
+      "text": "当前星区 · 实时实景",
+      "maxLength": 48
     },
     "sxb.ui.command.preview.accessibility": {
       "text": "预览当前订单票据",
@@ -2696,6 +2748,10 @@
       "text": "账本流水",
       "maxLength": 32
     },
+    "sxb.ui.account.activity.calendar": {
+      "text": "交易日历",
+      "maxLength": 32
+    },
     "sxb.ui.account.activity.fills": {
       "text": "成交",
       "maxLength": 32
@@ -2703,6 +2759,34 @@
     "sxb.ui.account.activity.risk": {
       "text": "风险事件",
       "maxLength": 32
+    },
+    "sxb.ui.account.calendar.month_title": {
+      "text": "%s 年 %s 月",
+      "maxLength": 48
+    },
+    "sxb.ui.account.calendar.realized": {
+      "text": "已实现",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.dividend": {
+      "text": "股息",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.expense": {
+      "text": "费用",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.net": {
+      "text": "净额",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.events": {
+      "text": "笔数",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.no_activity": {
+      "text": "当日无已提交账户变动",
+      "maxLength": 96
     },
     "sxb.ui.account.activity.page": {
       "text": "页",

@@ -7,7 +7,7 @@
 //! 本模块不实现跨 owner 暂存发布、回调回滚或 StateStore 物理载荷。`InMemoryLedger` 不内建同步，
 //! 调用方必须提供单写者边界；生产解码还需在入口执行显式集合和长度上限。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-30
 
 use crate::contracts::{AccountCode, LedgerError, LedgerErrorCode, LedgerStatus};
 use crate::digest::transaction_order;
@@ -149,6 +149,8 @@ pub struct InMemoryLedger {
     projections: BTreeMap<String, AccountProjection>,
     last_tick_by_account: BTreeMap<String, u64>,
     revision: u64,
+    // 规范账本哈希覆盖完整历史；仅在交易真正提交时重算，市场跨日等只读路径直接复用。
+    state_hash: Option<String>,
 }
 
 /// 账户内规范交易顺序；读取最近流水时无需复制和重排全部历史。
@@ -246,8 +248,15 @@ impl InMemoryLedger {
         LedgerSnapshot::new(accounts)
     }
 
-    /// 直接从已排序索引派生快照状态哈希，避免热路径复制和重排全部历史交易。
+    /// 返回当前账本规范状态哈希；账本未变化时复用已校验缓存。
     pub fn state_hash(&self) -> Result<String, LedgerError> {
+        if let Some(cached) = self.state_hash.as_ref() {
+            return Ok(cached.clone());
+        }
+        self.compute_state_hash()
+    }
+
+    fn compute_state_hash(&self) -> Result<String, LedgerError> {
         compute_hash_from_iter(
             self.by_account_id.len(),
             self.by_account_id
@@ -355,6 +364,7 @@ impl InMemoryLedger {
                 Some("restored ledger snapshot does not match".to_owned()),
             ));
         }
+        restored.state_hash = Some(snapshot.state_hash().to_owned());
         Ok(restored)
     }
 
@@ -412,27 +422,66 @@ impl InMemoryLedger {
         }
 
         let next_revision = self.revision.checked_add(1).ok_or_else(overflow)?;
+        let transaction_id = transaction.transaction_id().to_owned();
+        let idempotency_key = transaction.idempotency_key().to_owned();
+        let account_id = transaction.account_id().to_owned();
+        let account_order = AccountTransactionOrder::from_transaction(&transaction);
+        let previous_projection = self.projections.get(&account_id).cloned();
+        let previous_tick = self.last_tick_by_account.get(&account_id).copied();
+        let previous_revision = self.revision;
         self.by_transaction_id
-            .insert(transaction.transaction_id().to_owned(), transaction.clone());
-        self.by_idempotency_key.insert(
-            transaction.idempotency_key().to_owned(),
-            transaction.clone(),
-        );
+            .insert(transaction_id.clone(), transaction.clone());
+        self.by_idempotency_key
+            .insert(idempotency_key.clone(), transaction.clone());
         self.by_account_id
-            .entry(transaction.account_id().to_owned())
+            .entry(account_id.clone())
             .or_default()
-            .insert(
-                AccountTransactionOrder::from_transaction(&transaction),
-                transaction.clone(),
-            );
+            .insert(account_order.clone(), transaction.clone());
         self.last_tick_by_account
-            .entry(transaction.account_id().to_owned())
+            .entry(account_id.clone())
             .and_modify(|last| *last = (*last).max(transaction.tick()))
             .or_insert(transaction.tick());
-        self.projections
-            .insert(transaction.account_id().to_owned(), projection);
+        self.projections.insert(account_id.clone(), projection);
         self.revision = next_revision;
-        Ok(CommitResult::Committed)
+        match self.compute_state_hash() {
+            Ok(state_hash) => {
+                self.state_hash = Some(state_hash);
+                Ok(CommitResult::Committed)
+            }
+            Err(error) => {
+                // 哈希生成在发布后失败时完整撤销本次追加，保持索引、投影和缓存一致。
+                self.by_transaction_id.remove(&transaction_id);
+                self.by_idempotency_key.remove(&idempotency_key);
+                let remove_account =
+                    self.by_account_id
+                        .get_mut(&account_id)
+                        .is_some_and(|transactions| {
+                            transactions.remove(&account_order);
+                            transactions.is_empty()
+                        });
+                if remove_account {
+                    self.by_account_id.remove(&account_id);
+                }
+                match previous_projection {
+                    Some(projection) => {
+                        self.projections.insert(account_id.clone(), projection);
+                    }
+                    None => {
+                        self.projections.remove(&account_id);
+                    }
+                }
+                match previous_tick {
+                    Some(tick) => {
+                        self.last_tick_by_account.insert(account_id, tick);
+                    }
+                    None => {
+                        self.last_tick_by_account.remove(&account_id);
+                    }
+                }
+                self.revision = previous_revision;
+                Err(error)
+            }
+        }
     }
 
     /// 返回账户投影。
@@ -650,6 +699,7 @@ mod tests {
         let mut ledger = InMemoryLedger::new();
         ledger.commit(transaction)?;
         let snapshot = ledger.capture_snapshot()?;
+        assert_eq!(ledger.state_hash()?, snapshot.state_hash());
         let account_id = value(fixture, "accountId")?;
         let projection = ledger.account_projection(account_id);
         assert_eq!(
@@ -681,7 +731,12 @@ mod tests {
 
         let mut restored = InMemoryLedger::restore_snapshot(&snapshot)?;
         assert_eq!(restored.capture_snapshot()?, snapshot);
+        assert_eq!(restored.state_hash()?, snapshot.state_hash());
         restored.commit(opening_for("account-b", 2, 5, "tx-b-2", "key-b-2")?)?;
+        assert_eq!(
+            restored.state_hash()?,
+            restored.capture_snapshot()?.state_hash()
+        );
         assert_eq!(
             restored
                 .account_projection("account-b")

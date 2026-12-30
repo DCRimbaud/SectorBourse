@@ -321,7 +321,7 @@ public final class ContextHeaderViewV1 extends UiContainer {
     if (text == null || text.isEmpty() || bounds.width() <= 0f) {
       return;
     }
-    String fitted = fitLine(context, text, font, bounds.width());
+    String fitted = UiSingleLineTextFitV1.fit(context, text, font, bounds.width());
     if (fitted.isEmpty()) {
       return;
     }
@@ -332,29 +332,6 @@ public final class ContextHeaderViewV1 extends UiContainer {
     } finally {
       context.popClip();
     }
-  }
-
-  private static String fitLine(
-      UiRenderContext context, String text, String font, float maximumWidth) {
-    if (maximumWidth <= 0f || text.isEmpty()) {
-      return "";
-    }
-    if (context.textWidth(text, font) <= maximumWidth) {
-      return text;
-    }
-    String ellipsis = "...";
-    if (context.textWidth(ellipsis, font) >= maximumWidth) {
-      return "";
-    }
-    int end = text.length();
-    while (end > 0) {
-      end = text.offsetByCodePoints(end, -1);
-      String candidate = text.substring(0, end) + ellipsis;
-      if (context.textWidth(candidate, font) <= maximumWidth) {
-        return candidate;
-      }
-    }
-    return ellipsis;
   }
 
   private static boolean sameActionContract(

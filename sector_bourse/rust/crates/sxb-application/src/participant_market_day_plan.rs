@@ -179,6 +179,14 @@ pub struct ParticipantMarketDayPlanProjectionV1 {
 }
 
 /// 计算一个市场日的参与者流状态与开盘原始投影。
+///
+/// 递推只读取调用方给出的前日快照、日期间隔和当日公开事件：关注度与情绪先按
+/// 有限记忆衰减，再加入事件、注意力显著度和有界羊群反馈；机构估值缺口慢衰减并
+/// 派生目标敞口与再平衡速率；势力压力合并事件后夹紧在规范 `RateBps` 内。所有
+/// 加法、乘除和取绝对值都使用受检运算或足够宽的中间值，结果按公开值域夹紧，
+/// 任一非法输入、倒退日期或溢出都整批拒绝，不返回部分状态。函数不读取时钟、
+/// 游戏对象或持久化，也不改写前日上下文；调用方负责把返回值连同版本号和哈希
+/// 一起提交到下一日上下文。
 pub fn prepare_participant_market_day_plan(
     fact: &ParticipantMarketDayPlanFactV1,
 ) -> Result<ParticipantMarketDayPlanProjectionV1, ParticipantMarketDayPlanErrorV1> {

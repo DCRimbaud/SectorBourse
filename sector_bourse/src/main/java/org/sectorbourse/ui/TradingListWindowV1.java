@@ -52,6 +52,19 @@ public final class TradingListWindowV1 {
     return Collections.unmodifiableList(new ArrayList<T>(values.subList(start, end)));
   }
 
+  /** 返回从指定零基首行开始的可见窗口；首行越界时夹到最后一个有效窗口。 */
+  public static <T> List<T> window(List<T> values, int firstRow, int maximumRows) {
+    if (values == null || values.isEmpty()) {
+      return Collections.emptyList();
+    }
+    if (firstRow < 0 || maximumRows <= 0) {
+      throw new IllegalArgumentException("window start and size must be valid");
+    }
+    int start = Math.min(firstRow, Math.max(0, values.size() - maximumRows));
+    int end = Math.min(values.size(), start + maximumRows);
+    return Collections.unmodifiableList(new ArrayList<T>(values.subList(start, end)));
+  }
+
   /** 返回最新的有限数量元素，并反转为基础列表的最近优先顺序。 */
   public static <T> List<T> latestFirst(List<T> values, int maximumRows) {
     if (values == null || values.isEmpty() || maximumRows <= 0) {

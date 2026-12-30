@@ -103,11 +103,18 @@ public final class MarketScreenerViewV1 extends UiContainer {
             theme.colors().text(),
             1f);
     Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(8));
-    if (!checked.summaryLead().isEmpty()) {
-      body.addChild(summaryLead);
-    }
-    if (!checked.summaryDetail().isEmpty()) {
-      body.addChild(summaryDetail);
+    if (!checked.summaryLead().isEmpty() || !checked.summaryDetail().isEmpty()) {
+      // 摘要是一块完整白色圆角卡，左侧压入一条满色焦点胶囊；少量铺满颜色，
+      // 其余保持冷白，避免整页每条信息都被装进独立盒子。
+      Column summaryContent = new Column(UiStyle.of().fillWidth(true).padding(12).gap(2));
+      if (!checked.summaryLead().isEmpty()) {
+        summaryContent.addChild(summaryLead);
+      }
+      if (!checked.summaryDetail().isEmpty()) {
+        summaryContent.addChild(summaryDetail);
+      }
+      SummaryBackdropV1 summaryBackdrop = new SummaryBackdropV1();
+      body.addChild(new Stack(UiStyle.of().fillWidth(true), summaryBackdrop, summaryContent));
     }
     table = createTable(checked);
     heatmap = createHeatmap(checked);
@@ -139,6 +146,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
               theme.colors().mutedText(),
               1f));
     }
+    // 摘要、热力图和下方排行属于同一个纵向 ScrollView；排行不是粘性底栏，会跟随全部色块一起滚动。
     scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(4), body);
     addChild(tabs);
     for (Button button : toolbarButtons) {
@@ -206,23 +214,6 @@ public final class MarketScreenerViewV1 extends UiContainer {
                 - PAGER_HEIGHT
                 - PAGE_SUMMARY_RESERVE);
     return Math.max(5, Math.min(24, available / TradingWorkstationMetricsV1.TABLE_ROW_HEIGHT));
-  }
-
-  /** 板块热度每页可完整显示的 tile 数。 */
-  public static int heatmapPageCapacity(int viewportWidth, int viewportHeight) {
-    int columns = SectorHeatmapV1.columnsForWidth(Math.max(1, viewportWidth - CONTENT_PADDING * 2));
-    int available =
-        Math.max(
-            1,
-            viewportHeight
-                - TAB_HEIGHT
-                - TAB_GAP
-                - TOOLBAR_BUTTON_HEIGHT
-                - TOOLBAR_GAP
-                - PAGER_HEIGHT
-                - PAGE_SUMMARY_RESERVE);
-    int rows = Math.max(1, available / (SectorHeatmapV1.TILE_HEIGHT + SectorHeatmapV1.TILE_GAP));
-    return Math.max(2, Math.min(32, columns * rows));
   }
 
   @SuppressFBWarnings(
@@ -519,5 +510,34 @@ public final class MarketScreenerViewV1 extends UiContainer {
       result[index] = values.get(index).floatValue();
     }
     return result;
+  }
+
+  /** 行情摘要的圆角白卡与压边焦点胶囊；作为独立叶子绘制，不改变 ScrollView 数据流。 */
+  private static final class SummaryBackdropV1 extends UiNode {
+    private SummaryBackdropV1() {
+      super(UiStyle.of().fillWidth(true).fillHeight(true));
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, 0, 0);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      UiRect bounds = bounds();
+      if (bounds == null || !bounds.isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 0.94f, 18f);
+      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.18f, 1f, 18f);
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(bounds.x() + 4f, bounds.y() + 11f, 4f, Math.max(1f, bounds.height() - 22f)),
+          colors.focus(),
+          0.94f,
+          2f);
+    }
   }
 }

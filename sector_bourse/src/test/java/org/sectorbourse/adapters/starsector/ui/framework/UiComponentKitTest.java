@@ -703,6 +703,65 @@ class UiComponentKitTest {
   }
 
   @Test
+  void accountCalendarRendersThirtyRetainedDaysAndRoutesOnlyEnabledClicks() {
+    AtomicInteger clickedDay = new AtomicInteger(-1);
+    List<ReadOnlyDataContentV1.CalendarDayV1> days =
+        new ArrayList<ReadOnlyDataContentV1.CalendarDayV1>(30);
+    for (int day = 1; day <= 30; day++) {
+      final int current = day;
+      days.add(
+          new ReadOnlyDataContentV1.CalendarDayV1(
+              day,
+              String.format(java.util.Locale.ROOT, "%02d\n%s", day, day == 10 ? "+120" : "--"),
+              day == 10
+                  ? ReadOnlyDataContentV1.ToneV1.POSITIVE
+                  : ReadOnlyDataContentV1.ToneV1.MUTED,
+              day <= 20,
+              day == 10,
+              () -> clickedDay.set(current)));
+    }
+    ReadOnlyDataContentV1 content =
+        new ReadOnlyDataContentV1(
+            Collections.emptyList(),
+            0,
+            null,
+            Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+            Arrays.asList(
+                ReadOnlyDataContentV1.text(
+                    ReadOnlyDataContentV1.TextRoleV1.SECTION,
+                    ReadOnlyDataContentV1.ToneV1.MUTED,
+                    "206 年 3 月"),
+                ReadOnlyDataContentV1.calendar("", days)),
+            null);
+    ReadOnlyDataViewV1 view = new ReadOnlyDataViewV1(700, 430, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(700f, 430f), context);
+    root.paint(context);
+
+    assertEquals(30, view.calendarButtons().size());
+    assertTrue(view.calendarButtons().get(0).isEnabled());
+    assertTrue(view.calendarButtons().get(9).isSelected());
+    assertFalse(view.calendarButtons().get(29).isEnabled());
+    Button fifth = view.calendarButtons().get(4);
+    float x = fifth.bounds().x() + fifth.bounds().width() * 0.5f;
+    float y = fifth.bounds().y() + fifth.bounds().height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0)));
+    assertEquals(5, clickedDay.get());
+
+    Button disabled = view.calendarButtons().get(29);
+    float disabledX = disabled.bounds().x() + disabled.bounds().width() * 0.5f;
+    float disabledY = disabled.bounds().y() + disabled.bounds().height() * 0.5f;
+    root.dispatchInput(UiInputEventV1.pointerDown(disabledX, disabledY, 0));
+    root.dispatchInput(UiInputEventV1.pointerUp(disabledX, disabledY, 0));
+    assertEquals(5, clickedDay.get());
+  }
+
+  @Test
   void tradingSliderSnapsCapturesPointerAndSupportsKeyboardAndDisabledState() {
     List<String> changes = new ArrayList<String>();
     TradingSliderV1 slider =
@@ -1522,7 +1581,7 @@ class UiComponentKitTest {
   }
 
   @Test
-  void tablePaintsVerticalColumnDividersInsideContentClip() {
+  void tableUsesRoundedHeaderWithoutVerticalGridDividers() {
     Table table =
         new Table(
             UiStyle.fixed(240, 120),
@@ -1544,23 +1603,17 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(240f, 120f), context);
     root.paint(context);
 
-    List<UiRect> dividers = new ArrayList<UiRect>();
-    java.util.Set<Integer> dividerColumns = new java.util.HashSet<Integer>();
     for (UiRect rect : context.fillBounds()) {
       if (Math.abs(rect.width() - 1f) < 0.001f
           && rect.x() > 0f
           && rect.x() < 240f
           && rect.height() >= 20f) {
-        dividers.add(rect);
-        dividerColumns.add(Integer.valueOf(Math.round(rect.x())));
+        throw new AssertionError("table must not paint vertical grid dividers: " + rect);
       }
     }
-    assertEquals(2, dividerColumns.size());
-    assertEquals(4, dividers.size());
-    for (UiRect divider : dividers) {
-      assertTrue(divider.x() > 0f && divider.right() <= 240f);
-      assertTrue(divider.y() >= 0f && divider.bottom() <= 120f);
-    }
+    assertTrue(
+        context.roundedFills().stream().anyMatch(value -> value.contains(":r=14.0:")),
+        "rounded table header should use the new card radius");
   }
 
   @Test

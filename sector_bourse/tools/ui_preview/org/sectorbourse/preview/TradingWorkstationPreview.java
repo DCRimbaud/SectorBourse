@@ -13,10 +13,13 @@ import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import javax.imageio.ImageIO;
@@ -42,27 +45,50 @@ import org.sectorbourse.ui.WorkspaceId;
 /** 交易工作台的 Java2D 离屏视觉预检渲染器。 */
 public final class TradingWorkstationPreview {
   enum Workspace {
-    TRADING("trading"),
-    MARKETS("markets"),
-    ORDERS("orders"),
-    ACCOUNT("account"),
-    COMPANY("company"),
-    COMPANY_CANDIDATE("company-candidate"),
-    DIAGNOSTICS("diagnostics"),
-    COMPANY_MIGRATION("company-migration"),
-    COMPANY_MIGRATION_BLOCKED("company-migration-blocked"),
-    COMPANY_MIGRATION_FAILED("company-migration-failed"),
-    EXIT_PLAN("exit-plan"),
-    INPUT("input");
+    TRADING("trading", true),
+    MARKETS("markets", true),
+    ORDERS("orders", true),
+    ACCOUNT("account", true),
+    COMPANY("company", true),
+    COMPANY_CANDIDATE("company-candidate", true),
+    DIAGNOSTICS("diagnostics", false),
+    PORTHOLE("porthole", true),
+    COMPANY_MIGRATION("company-migration", true),
+    COMPANY_MIGRATION_BLOCKED("company-migration-blocked", true),
+    COMPANY_MIGRATION_FAILED("company-migration-failed", true),
+    EXIT_PLAN("exit-plan", true),
+    INPUT("input", true);
 
     private final String id;
+    private final boolean playerPreviewRequired;
 
-    Workspace(String id) {
+    Workspace(String id, boolean playerPreviewRequired) {
       this.id = id;
+      this.playerPreviewRequired = playerPreviewRequired;
+    }
+
+    String id() {
+      return id;
+    }
+
+    /** 玩家可见页面必须由注册表自动生成中英文预览；开发者诊断页明确排除。 */
+    boolean requiresPlayerPreview() {
+      return playerPreviewRequired;
+    }
+
+    /** 供统一预览注册表自检未知工作区，避免脚本与枚举支持范围漂移。 */
+    static boolean supports(String value) {
+      String normalized = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+      for (Workspace workspace : values()) {
+        if (workspace.id.equals(normalized)) {
+          return true;
+        }
+      }
+      return false;
     }
 
     private static Workspace parse(String value) {
-      String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+      String normalized = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
       for (Workspace workspace : values()) {
         if (workspace.id.equals(normalized)) {
           return workspace;
@@ -86,6 +112,7 @@ public final class TradingWorkstationPreview {
   private static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
   private static final Color WARM = new Color(0xffefb866, true);
   private static final int MASTER_SUPERSAMPLE = 2;
+  private static final boolean REDESIGN_PREVIEW = Boolean.getBoolean("sxb.preview.redesign");
   private static final CompanyResearchSectionV1 COMPANY_RESEARCH_SECTION =
       parseCompanyResearchSection(System.getProperty("sxb.preview.companySection", "overview"));
 
@@ -115,6 +142,9 @@ public final class TradingWorkstationPreview {
     int width = Integer.parseInt(args[0]);
     int height = Integer.parseInt(args[1]);
     File output = new File(args[2]).getAbsoluteFile();
+    if (REDESIGN_PREVIEW) {
+      enforceCanonicalPreviewOutput(output);
+    }
     Workspace workspace = Workspace.parse(args.length >= 4 ? args[3] : "trading");
     boolean grouped =
         args.length >= 4
@@ -158,6 +188,28 @@ public final class TradingWorkstationPreview {
     if (!audit.passed()) {
       throw new IllegalStateException("contrast gate failed:\n" + audit.failureReport());
     }
+  }
+
+  /**
+   * 重做预览只能写入仓库的唯一版本目录，避免临时试验图与正式图集混在一起。
+   *
+   * <p>允许从仓库根或 `sector_bourse` 子目录启动，但最终路径必须位于 `docs/assets/previews/v0.10.0-preview` 之下。
+   */
+  private static void enforceCanonicalPreviewOutput(File output) throws IOException {
+    Path normalizedOutput = output.toPath().toAbsolutePath().normalize();
+    Path workingDirectory = Paths.get("").toAbsolutePath().normalize();
+    Path[] allowedRoots = {
+      workingDirectory.resolve("docs/assets/previews/v0.10.0-preview").normalize(),
+      workingDirectory.resolve("sector_bourse/docs/assets/previews/v0.10.0-preview").normalize()
+    };
+    for (Path allowedRoot : allowedRoots) {
+      if (normalizedOutput.startsWith(allowedRoot)) {
+        return;
+      }
+    }
+    throw new IOException(
+        "Redesign previews must be written under docs/assets/previews/v0.10.0-preview: "
+            + normalizedOutput);
   }
 
   private static void configure(Graphics2D graphics) {
@@ -300,6 +352,14 @@ public final class TradingWorkstationPreview {
       }
       BufferedImage image = downsampleMaster(masterImage, width, height);
       BufferedImage baseline = downsampleMaster(masterBaseline, width, height);
+      if (REDESIGN_PREVIEW) {
+        image =
+            compositeOverCampaignMap(
+                image, width, height, layout, insetX, insetY, renderScale, frameTimeNanos);
+        baseline =
+            compositeOverCampaignMap(
+                baseline, width, height, layout, insetX, insetY, renderScale, frameTimeNanos);
+      }
       reportPixelEvidence(
           image,
           baseline,
@@ -330,6 +390,34 @@ public final class TradingWorkstationPreview {
     }
   }
 
+  private static BufferedImage compositeOverCampaignMap(
+      BufferedImage uiLayer,
+      int width,
+      int height,
+      TradingWorkstationLayoutV1 layout,
+      int insetX,
+      int insetY,
+      float renderScale,
+      long frameTimeNanos) {
+    BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D graphics = result.createGraphics();
+    try {
+      configure(graphics);
+      Graphics2D scene = (Graphics2D) graphics.create();
+      try {
+        scene.translate(insetX, insetY);
+        scene.scale(renderScale, renderScale);
+        PreviewCampaignBackdropV1.draw(scene, layout, frameTimeNanos);
+      } finally {
+        scene.dispose();
+      }
+      graphics.drawImage(uiLayer, 0, 0, null);
+    } finally {
+      graphics.dispose();
+    }
+    return result;
+  }
+
   private static void renderShell(
       Graphics2D graphics,
       TradingWorkstationLayoutV1 layout,
@@ -344,30 +432,59 @@ public final class TradingWorkstationPreview {
       boolean hoverNavigation,
       boolean hoverChart) {
     fillWindowBackground(graphics, layout, decorations, frameTimeNanos);
-    drawHeaderPanelFills(graphics, layout.header(), hoverNavigation);
+    if (!REDESIGN_PREVIEW) {
+      drawHeaderPanelFills(graphics, layout.header(), hoverNavigation);
+    }
     if (layout.marketWatch().width() > 0f) {
+      if (REDESIGN_PREVIEW) {
+        fillRoundedPanelSolid(
+            graphics,
+            PreviewRedesignPrimitivesV1.CARD,
+            layout.marketWatch(),
+            1f,
+            TradingWorkstationChromeV1.PANEL_RADIUS,
+            true);
+      } else {
+        fillRoundedPanel(
+            graphics,
+            PANEL,
+            layout.marketWatch(),
+            TradingWorkstationSurfaceV1.MARKET,
+            TradingWorkstationChromeV1.PANEL_RADIUS,
+            decorations);
+      }
+    }
+    if (REDESIGN_PREVIEW) {
+      fillRoundedPanelSolid(
+          graphics,
+          PreviewRedesignPrimitivesV1.CARD_ALT,
+          layout.quote(),
+          1f,
+          TradingWorkstationChromeV1.PANEL_RADIUS,
+          true);
+      fillRoundedPanelSolid(
+          graphics,
+          PreviewRedesignPrimitivesV1.CARD,
+          layout.chart(),
+          1f,
+          TradingWorkstationChromeV1.PANEL_RADIUS,
+          true);
+    } else {
       fillRoundedPanel(
           graphics,
-          PANEL,
-          layout.marketWatch(),
-          TradingWorkstationSurfaceV1.MARKET,
+          PANEL_ALT,
+          layout.quote(),
+          TradingWorkstationSurfaceV1.INFO_STRIP,
+          TradingWorkstationChromeV1.PANEL_RADIUS,
+          decorations);
+      fillRoundedPanel(
+          graphics,
+          CHART,
+          layout.chart(),
+          TradingWorkstationSurfaceV1.CHART,
           TradingWorkstationChromeV1.PANEL_RADIUS,
           decorations);
     }
-    fillRoundedPanel(
-        graphics,
-        PANEL_ALT,
-        layout.quote(),
-        TradingWorkstationSurfaceV1.INFO_STRIP,
-        TradingWorkstationChromeV1.PANEL_RADIUS,
-        decorations);
-    fillRoundedPanel(
-        graphics,
-        CHART,
-        layout.chart(),
-        TradingWorkstationSurfaceV1.CHART,
-        TradingWorkstationChromeV1.PANEL_RADIUS,
-        decorations);
     if (decorations && hoverChart) {
       Graphics2D chrome = (Graphics2D) graphics.create();
       try {
@@ -382,8 +499,19 @@ public final class TradingWorkstationPreview {
       PreviewMarketRailV1.draw(
           graphics, layout.marketWatch(), grouped, workspace == Workspace.MARKETS, frameTimeNanos);
     } else if (isCompanyWorkspace(workspace)) {
-      PreviewCompanyRailV1.draw(
-          graphics, layout.marketWatch(), workspace == Workspace.COMPANY_CANDIDATE, frameTimeNanos);
+      if (REDESIGN_PREVIEW) {
+        PreviewCompanyRedesignV1.drawRail(
+            graphics,
+            layout.marketWatch(),
+            Boolean.getBoolean("sxb.preview.companyNews"),
+            frameTimeNanos);
+      } else {
+        PreviewCompanyRailV1.draw(
+            graphics,
+            layout.marketWatch(),
+            workspace == Workspace.COMPANY_CANDIDATE,
+            frameTimeNanos);
+      }
     }
     if (workspace == Workspace.TRADING || workspace == Workspace.INPUT) {
       PreviewContextHeaderV1.draw(
@@ -393,15 +521,25 @@ public final class TradingWorkstationPreview {
           frameTimeNanos);
       PreviewPriceChartV1.draw(graphics, layout.chart(), frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {
-        fillRoundedPanelSolid(
-            graphics,
-            PANEL_ALT,
-            inspectorBounds,
-            layout.ticket().width() <= 0f
-                ? TradingWorkstationSurfaceV1.OVERLAY
-                : TradingWorkstationSurfaceV1.TICKET,
-            TradingWorkstationChromeV1.PANEL_RADIUS,
-            decorations);
+        if (REDESIGN_PREVIEW) {
+          fillRoundedPanelSolid(
+              graphics,
+              PreviewRedesignPrimitivesV1.CARD_ALT,
+              inspectorBounds,
+              1f,
+              TradingWorkstationChromeV1.PANEL_RADIUS,
+              true);
+        } else {
+          fillRoundedPanelSolid(
+              graphics,
+              PANEL_ALT,
+              inspectorBounds,
+              layout.ticket().width() <= 0f
+                  ? TradingWorkstationSurfaceV1.OVERLAY
+                  : TradingWorkstationSurfaceV1.TICKET,
+              TradingWorkstationChromeV1.PANEL_RADIUS,
+              decorations);
+        }
         if (showStaleInspector) {
           PreviewReadOnlyDataV1.drawStaleInspector(graphics, inspectorBounds);
         } else {
@@ -420,21 +558,31 @@ public final class TradingWorkstationPreview {
       drawSecondaryMain(
           graphics, workspace, layout.chart(), inspectorBounds, orderHistory, frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {
-        fillRoundedPanelSolid(
-            graphics,
-            PANEL_ALT,
-            inspectorBounds,
-            layout.ticket().width() <= 0f
-                ? TradingWorkstationSurfaceV1.OVERLAY
-                : TradingWorkstationSurfaceV1.TICKET,
-            TradingWorkstationChromeV1.PANEL_RADIUS,
-            decorations);
+        if (REDESIGN_PREVIEW) {
+          fillRoundedPanelSolid(
+              graphics,
+              PreviewRedesignPrimitivesV1.CARD_ALT,
+              inspectorBounds,
+              1f,
+              TradingWorkstationChromeV1.PANEL_RADIUS,
+              true);
+        } else {
+          fillRoundedPanelSolid(
+              graphics,
+              PANEL_ALT,
+              inspectorBounds,
+              layout.ticket().width() <= 0f
+                  ? TradingWorkstationSurfaceV1.OVERLAY
+                  : TradingWorkstationSurfaceV1.TICKET,
+              TradingWorkstationChromeV1.PANEL_RADIUS,
+              decorations);
+        }
         drawSecondaryTicket(graphics, workspace, inspectorBounds, orderHistory, frameTimeNanos);
       }
     }
   }
 
-  /** 整个工作台外框与面板间隙共享的极薄冷色玻璃；外层 inset 仍保持完全透明。 */
+  /** 重做版使用实心深石墨底壳，白色装甲板之间的结构缝不再透出星图。 */
   private static void fillWindowBackground(
       Graphics2D graphics,
       TradingWorkstationLayoutV1 layout,
@@ -442,6 +590,35 @@ public final class TradingWorkstationPreview {
       long animationTimeNanos) {
     float width = Math.max(1f, layout.header().width());
     float height = Math.max(1f, layout.windowHeight());
+    if (REDESIGN_PREVIEW) {
+      // 外框描边会改变 Graphics2D 的 stroke；必须在子上下文里绘制，
+      // 否则后续内容细线会继承 1.25px 描边，在有无装饰的对照图里产生伪差异。
+      Graphics2D shell = (Graphics2D) graphics.create();
+      try {
+        Path2D.Float chassis =
+            spacecraftPanelShape(
+                0.5f,
+                0.5f,
+                width - 1f,
+                height - 1f,
+                TradingWorkstationChromeV1.SHELL_LARGE_CUT,
+                TradingWorkstationChromeV1.SHELL_SMALL_CUT);
+        shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS, true));
+        shell.fill(chassis);
+        if (outline) {
+          // 外壳只在最外沿保留一圈冷光，光晕由两条透明描边组成，不做 framebuffer 模糊。
+          shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_EDGE_GLOW, true));
+          shell.setStroke(new BasicStroke(4f));
+          shell.draw(chassis);
+          shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_EDGE_LIGHT, true));
+          shell.setStroke(new BasicStroke(1.25f));
+          shell.draw(chassis);
+        }
+      } finally {
+        shell.dispose();
+      }
+      return;
+    }
     float radius =
         Math.min(TradingWorkstationChromeV1.OUTER_RADIUS, Math.min(width, height) * 0.5f);
     RoundRectangle2D.Float shape =
@@ -576,7 +753,33 @@ public final class TradingWorkstationPreview {
               + " workspace="
               + workspace.id);
     }
-    if (workspace != Workspace.INPUT
+    // 重做版面板不透明，外层装饰只允许出现在窗口外框；若进入面板内部即判定为泄漏。
+    if (REDESIGN_PREVIEW
+        && workspace != Workspace.INPUT
+        && workspace != Workspace.EXIT_PLAN
+        && !isCompanyMigrationWorkspace(workspace)
+        && width >= 1366
+        && interiorPixels != 0) {
+      throw new IllegalStateException(
+          "opaque redesign panels leaked outer chrome into interior at "
+              + width
+              + "x"
+              + height
+              + " workspace="
+              + workspace.id
+              + " changedPixels="
+              + interiorPixels
+              + " first="
+              + firstDifferentPixelInRect(
+                  image,
+                  baseline,
+                  insetX + interiorInset,
+                  insetY + interiorInset,
+                  Math.max(0, shellWidth - interiorInset * 2),
+                  Math.max(0, shellHeight - interiorInset * 2)));
+    }
+    if (!REDESIGN_PREVIEW
+        && workspace != Workspace.INPUT
         && workspace != Workspace.EXIT_PLAN
         && !isCompanyMigrationWorkspace(workspace)
         && width >= 1366
@@ -766,6 +969,28 @@ public final class TradingWorkstationPreview {
     return count;
   }
 
+  private static String firstDifferentPixelInRect(
+      BufferedImage image, BufferedImage baseline, int startX, int startY, int width, int height) {
+    int minX = Math.max(0, startX);
+    int minY = Math.max(0, startY);
+    int maxX = Math.min(image.getWidth(), startX + width);
+    int maxY = Math.min(image.getHeight(), startY + height);
+    for (int y = minY; y < maxY; y++) {
+      for (int x = minX; x < maxX; x++) {
+        if (pixelDiffers(image.getRGB(x, y), baseline.getRGB(x, y))) {
+          return x
+              + ","
+              + y
+              + ":"
+              + Integer.toHexString(baseline.getRGB(x, y))
+              + "->"
+              + Integer.toHexString(image.getRGB(x, y));
+        }
+      }
+    }
+    return "none";
+  }
+
   private static int countDifferentPixelsStrong(
       BufferedImage image, BufferedImage baseline, int startX, int startY, int width, int height) {
     int count = 0;
@@ -856,6 +1081,10 @@ public final class TradingWorkstationPreview {
       boolean inspectorVisible,
       long frameTimeNanos,
       boolean hoverNavigation) {
+    if (REDESIGN_PREVIEW) {
+      PreviewRedesignHeaderV1.draw(graphics, layout.header(), workspace, frameTimeNanos);
+      return;
+    }
     TradingWorkstationLayoutV1.Bounds header = layout.header();
     WorkspaceId selected = previewWorkspaceId(workspace);
     List<TradingNavigationViewV1.Item> primaryItems = new java.util.ArrayList<>();
@@ -871,24 +1100,41 @@ public final class TradingWorkstationPreview {
       WorkspaceId item = order[index];
       primaryItems.add(
           new TradingNavigationViewV1.Item(
-              item.id(), labels[index], true, item == selected, () -> previewNoOp()));
+              item.id(),
+              labels[index],
+              true,
+              workspace != Workspace.PORTHOLE && item == selected,
+              () -> previewNoOp()));
+    }
+    if (REDESIGN_PREVIEW) {
+      primaryItems.add(
+          new TradingNavigationViewV1.Item(
+              "porthole", "舷窗", true, workspace == Workspace.PORTHOLE, () -> previewNoOp()));
     }
     TradingNavigationViewV1.Item diagnostics =
-        new TradingNavigationViewV1.Item(
-            WorkspaceId.DIAGNOSTICS.id(),
-            "诊断",
-            true,
-            selected == WorkspaceId.DIAGNOSTICS,
-            () -> previewNoOp());
+        REDESIGN_PREVIEW
+            ? new TradingNavigationViewV1.Item(
+                "trading-director", "交易总监", false, false, () -> previewNoOp())
+            : new TradingNavigationViewV1.Item(
+                WorkspaceId.DIAGNOSTICS.id(),
+                "诊断",
+                true,
+                selected == WorkspaceId.DIAGNOSTICS,
+                () -> previewNoOp());
     TradingNavigationViewV1.Item inspector =
-        new TradingNavigationViewV1.Item(
-            "inspector",
-            "详情  " + (inspectorVisible ? "<" : ">"),
-            true,
-            inspectorVisible,
-            () -> previewNoOp());
+        REDESIGN_PREVIEW
+            ? new TradingNavigationViewV1.Item("index", "指数", false, false, () -> previewNoOp())
+            : new TradingNavigationViewV1.Item(
+                "inspector",
+                "详情  " + (inspectorVisible ? "<" : ">"),
+                true,
+                inspectorVisible,
+                () -> previewNoOp());
     TradingNavigationViewV1.Item pause =
-        new TradingNavigationViewV1.Item("campaign_pause", "暂停", true, false, () -> previewNoOp());
+        REDESIGN_PREVIEW
+            ? null
+            : new TradingNavigationViewV1.Item(
+                "campaign_pause", "暂停", true, false, () -> previewNoOp());
     TradingWorkstationHeaderViewV1.Content content =
         new TradingWorkstationHeaderViewV1.Content(
             "3月 26日, 206",
@@ -958,6 +1204,9 @@ public final class TradingWorkstationPreview {
     if (workspace == Workspace.ACCOUNT) {
       return WorkspaceId.ACCOUNT;
     }
+    if (workspace == Workspace.PORTHOLE) {
+      return WorkspaceId.DIAGNOSTICS;
+    }
     if (isCompanyWorkspace(workspace)) {
       return WorkspaceId.COMPANY_RESEARCH;
     }
@@ -978,6 +1227,16 @@ public final class TradingWorkstationPreview {
               ? inspectorBounds.x() - TradingWorkstationLayoutV1.GUTTER
               : area.right();
       if (isCompanyWorkspace(workspace)) {
+        if (REDESIGN_PREVIEW) {
+          PreviewCompanyRedesignV1.drawMain(
+              clipped,
+              area.x(),
+              area.y(),
+              Math.max(1f, contentRight - area.x()),
+              area.height(),
+              Boolean.getBoolean("sxb.preview.companyNews"));
+          return;
+        }
         drawCompanyResearchView(
             clipped,
             area,
@@ -992,6 +1251,11 @@ public final class TradingWorkstationPreview {
               clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
           return;
         case ORDERS:
+          if (REDESIGN_PREVIEW) {
+            PreviewOrdersRedesignV1.drawMain(
+                clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
+            return;
+          }
           PreviewReadOnlyDataV1.draw(
               clipped,
               area.x(),
@@ -1003,6 +1267,11 @@ public final class TradingWorkstationPreview {
               frameTimeNanos);
           return;
         case ACCOUNT:
+          if (REDESIGN_PREVIEW) {
+            PreviewAccountRedesignV1.drawMain(
+                clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
+            return;
+          }
           PreviewReadOnlyDataV1.draw(
               clipped,
               area.x(),
@@ -1023,6 +1292,10 @@ public final class TradingWorkstationPreview {
               PreviewReadOnlyDataV1.diagnosticsContent(),
               true,
               frameTimeNanos);
+          return;
+        case PORTHOLE:
+          PreviewPortholeRedesignV1.drawMain(
+              clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
           return;
         default:
           throw new IllegalArgumentException("workspace has no secondary main: " + workspace.id);
@@ -1510,10 +1783,20 @@ public final class TradingWorkstationPreview {
       boolean orderHistory,
       long animationTimeNanos) {
     if (workspace == Workspace.ORDERS) {
+      if (REDESIGN_PREVIEW) {
+        PreviewOrdersRedesignV1.drawInspector(
+            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
+        return;
+      }
       PreviewTradingControlsV1.drawOrderSide(graphics, ticket, orderHistory, animationTimeNanos);
       return;
     }
     if (workspace == Workspace.ACCOUNT) {
+      if (REDESIGN_PREVIEW) {
+        PreviewAccountRedesignV1.drawInspector(
+            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
+        return;
+      }
       PreviewTradingControlsV1.drawWalletTicket(graphics, ticket, animationTimeNanos);
       return;
     }
@@ -1528,12 +1811,22 @@ public final class TradingWorkstationPreview {
       return;
     }
     if (workspace == Workspace.COMPANY || workspace == Workspace.COMPANY_CANDIDATE) {
+      if (REDESIGN_PREVIEW) {
+        PreviewCompanyRedesignV1.drawInspector(
+            graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
+        return;
+      }
       PreviewSecondarySidePanelsV1.drawCompany(
           graphics, ticket, workspace == Workspace.COMPANY_CANDIDATE, animationTimeNanos);
       return;
     }
     if (workspace == Workspace.DIAGNOSTICS) {
       PreviewSecondarySidePanelsV1.drawDiagnostics(graphics, ticket, animationTimeNanos);
+      return;
+    }
+    if (workspace == Workspace.PORTHOLE) {
+      PreviewPortholeRedesignV1.drawControls(
+          graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height());
       return;
     }
     throw new IllegalArgumentException("workspace has no secondary ticket: " + workspace.id);
@@ -1588,7 +1881,7 @@ public final class TradingWorkstationPreview {
   private static void drawSectionLabel(Graphics2D graphics, String text, float x, float y) {
     graphics.setFont(new Font("Dialog", Font.BOLD, 12));
     graphics.setColor(MUTED);
-    graphics.drawString(text, (int) x, (int) y);
+    graphics.drawString(PreviewCopyV1.t(text), (int) x, (int) y);
   }
 
   private static void drawTextFitted(
@@ -1613,12 +1906,13 @@ public final class TradingWorkstationPreview {
   }
 
   private static String buttonText(String text) {
-    return text == null ? "" : text;
+    return PreviewCopyV1.t(text == null ? "" : text);
   }
 
   private static String fittedText(Graphics2D graphics, String text, float maxWidth) {
-    String source = text == null ? "" : text;
-    if (graphics.getFontMetrics().stringWidth(source) <= maxWidth) {
+    String source = PreviewCopyV1.t(text == null ? "" : text);
+    int sourceWidth = graphics.getFontMetrics().stringWidth(source);
+    if (sourceWidth <= maxWidth) {
       return source;
     }
     String suffix = "...";
@@ -1629,7 +1923,9 @@ public final class TradingWorkstationPreview {
             > maxWidth) {
       length--;
     }
-    return source.substring(0, length) + suffix;
+    String fitted = source.substring(0, length) + suffix;
+    PreviewCopyV1.reportTruncation(source, maxWidth, sourceWidth);
+    return fitted;
   }
 
   private static Graphics2D clipped(Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds) {
@@ -1677,15 +1973,37 @@ public final class TradingWorkstationPreview {
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
-    RoundRectangle2D.Float shape = roundedPanelShape(bounds, radius);
+    if (REDESIGN_PREVIEW) {
+      // 内容区是交易工作台的功能面板，保持圆角与低干扰边界；只有顶部命令栏
+      // 和外壳使用白色装甲，避免整个终端变成一堆切角方盒。
+      PreviewRedesignPrimitivesV1.panel(
+          graphics,
+          bounds.x(),
+          bounds.y(),
+          bounds.width(),
+          bounds.height(),
+          color,
+          PreviewRedesignPrimitivesV1.LINE);
+      return;
+    }
+    java.awt.Shape shape = roundedPanelShape(bounds, radius);
     Color topColor =
         withAlpha(color, gradient ? TradingWorkstationSurfaceV1.panelTopAlpha(alpha) : alpha);
     Color bottomColor =
         withAlpha(
             color, gradient ? alpha * TradingWorkstationSurfaceV1.PANEL_BOTTOM_FACTOR : alpha);
-    graphics.setPaint(
-        new GradientPaint(
-            0f, bounds.y(), topColor, 0f, Math.max(bounds.y() + 1f, bounds.bottom()), bottomColor));
+    if (!gradient) {
+      graphics.setColor(withAlpha(color, alpha));
+    } else {
+      graphics.setPaint(
+          new GradientPaint(
+              0f,
+              bounds.y(),
+              topColor,
+              0f,
+              Math.max(bounds.y() + 1f, bounds.bottom()),
+              bottomColor));
+    }
     graphics.fill(shape);
     if (outline) {
       strokeGlassRim(graphics, bounds, radius, 1f, 1f);
@@ -1761,6 +2079,26 @@ public final class TradingWorkstationPreview {
         bounds.x(), bounds.y(), bounds.width(), bounds.height(), diameter, diameter);
   }
 
+  private static Path2D.Float spacecraftPanelShape(
+      float x, float y, float width, float height, float largeCut, float smallCut) {
+    // 参考科幻 HUD 的非对称八边形框：左上与右下大切角，另外两角只做小倒角。
+    float cutX = Math.min(largeCut, Math.max(2f, width * 0.2f));
+    float cutY = Math.min(largeCut, Math.max(2f, height * 0.2f));
+    float smallX = Math.min(smallCut, Math.max(1.5f, width * 0.12f));
+    float smallY = Math.min(smallCut, Math.max(1.5f, height * 0.12f));
+    Path2D.Float shape = new Path2D.Float();
+    shape.moveTo(x + cutX, y);
+    shape.lineTo(x + width - smallX, y);
+    shape.lineTo(x + width, y + smallY);
+    shape.lineTo(x + width, y + height - cutY);
+    shape.lineTo(x + width - cutX, y + height);
+    shape.lineTo(x + smallX, y + height);
+    shape.lineTo(x, y + height - smallY);
+    shape.lineTo(x, y + cutY);
+    shape.closePath();
+    return shape;
+  }
+
   private static Color withAlpha(Color color, float alpha) {
     return new Color(
         color.getRed(),
@@ -1805,9 +2143,10 @@ public final class TradingWorkstationPreview {
   }
 
   private static void configureDirectionColors() {
+    // 未显式传预览覆盖值时交给 AUTO：中英文预览分别走区域默认，显式值仍模拟 LunaLib 覆盖。
     UiTheme.activateDirectionConvention(
         PreviewPriceDirectionColorConventionV1.fromSetting(
-            System.getProperty("sxb.preview.directionColorConvention", "chinese")),
+            System.getProperty("sxb.preview.directionColorConvention", "auto")),
         System.getProperty("sxb.preview.locale", "zh-CN"));
   }
 

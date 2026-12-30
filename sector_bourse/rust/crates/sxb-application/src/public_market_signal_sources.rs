@@ -1759,7 +1759,7 @@ fn canonical_market_identity(value: &str) -> String {
 }
 
 fn is_encoded_market_identity(value: &str) -> bool {
-    value.len() == STABLE_MARKET_PREFIX.len() + 64
+    value.len() == STABLE_MARKET_PREFIX.len().saturating_add(64)
         && value.starts_with(STABLE_MARKET_PREFIX)
         && value.as_bytes()[STABLE_MARKET_PREFIX.len()..]
             .iter()

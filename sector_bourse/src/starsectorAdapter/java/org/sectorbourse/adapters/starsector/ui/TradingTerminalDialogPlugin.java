@@ -91,6 +91,16 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
           }
 
           @Override
+          public void openCompanyFilterPopover(boolean factionFilter) {
+            TradingTerminalDialogPlugin.this.openCompanyFilterPopover(factionFilter);
+          }
+
+          @Override
+          public void closeCompanyFilterPopover() {
+            TradingTerminalDialogPlugin.this.closeCompanyFilterPopover();
+          }
+
+          @Override
           public void refreshNumericInputOverlay() {
             TradingTerminalDialogPlugin.this.refreshNumericInputOverlay();
           }

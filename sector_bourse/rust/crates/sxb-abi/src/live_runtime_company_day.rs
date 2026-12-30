@@ -320,14 +320,10 @@ fn mutation_result_json(
     mutation: &CompanyDayMutationResultV1,
     before: &super::Observation,
 ) -> Result<Value, LiveFailure> {
-    Ok(
-        serde_json::to_value(mutation_result_model(domain, mutation, before)?).map_err(
-            |error| {
-                LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
-                    .diagnostic_with(error.to_string())
-            },
-        )?,
-    )
+    serde_json::to_value(mutation_result_model(domain, mutation, before)?).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
+            .diagnostic_with(error.to_string())
+    })
 }
 
 fn mutation_result_model(

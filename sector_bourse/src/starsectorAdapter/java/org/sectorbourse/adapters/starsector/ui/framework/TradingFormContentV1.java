@@ -20,40 +20,26 @@ public final class TradingFormContentV1 {
   private static final int MAX_ROW_CELLS = 6;
 
   /** 冻结主题中的语义色。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    ACCENT,
-    INFO,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    SUCCESS,
-    CRITICAL;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    ACCENT(UiSemanticToneV1.ACCENT),
+    INFO(UiSemanticToneV1.INFO),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    SUCCESS(UiSemanticToneV1.SUCCESS),
+    CRITICAL(UiSemanticToneV1.CRITICAL);
 
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case ACCENT:
-          return colors.focus();
-        case INFO:
-          return colors.info();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case SUCCESS:
-          return colors.success();
-        case CRITICAL:
-          return colors.critical();
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 

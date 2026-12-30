@@ -415,7 +415,7 @@ public final class PriceChartViewV1 extends UiContainer {
     if (text == null || text.isEmpty() || !bounds.isPositive()) {
       return;
     }
-    String fitted = fitLine(context, text, "default", bounds.width());
+    String fitted = UiSingleLineTextFitV1.fit(context, text, "default", bounds.width());
     if (fitted.isEmpty()) {
       return;
     }
@@ -425,26 +425,6 @@ public final class PriceChartViewV1 extends UiContainer {
     } finally {
       context.popClip();
     }
-  }
-
-  private static String fitLine(
-      UiRenderContext context, String text, String font, float maximumWidth) {
-    if (context.textWidth(text, font) <= maximumWidth) {
-      return text;
-    }
-    String ellipsis = "...";
-    if (context.textWidth(ellipsis, font) >= maximumWidth) {
-      return "";
-    }
-    int end = text.length();
-    while (end > 0) {
-      end = text.offsetByCodePoints(end, -1);
-      String candidate = text.substring(0, end) + ellipsis;
-      if (context.textWidth(candidate, font) <= maximumWidth) {
-        return candidate;
-      }
-    }
-    return ellipsis;
   }
 
   private void layoutLeftRow(

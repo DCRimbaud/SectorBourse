@@ -72,8 +72,7 @@ final class StarsectorCompanyDayObservationProjectionV1 {
     request.setTag(SxbEconomyObservationAssemblyRequestV1KindV1.AssembleCompanyDayObservation);
     request.setGameDay(gameDay);
     request.setAssembleCompanyDayObservationObservation(observation);
-    request.setClassification(
-        StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(classification));
+    request.setClassification(TransitionClassificationWireCacheV1.encode(classification));
     SxbEconomyObservationAssemblyCompanyStateRequestV1T[] states =
         new SxbEconomyObservationAssemblyCompanyStateRequestV1T[companyStates.size()];
     for (int index = 0; index < states.length; index++) {

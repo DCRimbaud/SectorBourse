@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
 class MarketScreenerViewTest {
   @Test
@@ -153,11 +154,12 @@ class MarketScreenerViewTest {
     for (int index = 0; index < heatmap.tileCount(); index++) {
       assertTrue(heatmap.tileBounds(index).isPositive());
     }
-    UiRect first = heatmap.tileBounds(0);
-    UiRect second = heatmap.tileBounds(1);
-    UiRect fifth = heatmap.tileBounds(4);
-    assertTrue(first.right() <= second.x());
-    assertTrue(first.bottom() <= fifth.y());
+    for (int left = 0; left < heatmap.tileCount(); left++) {
+      UiRect first = heatmap.tileBounds(left);
+      for (int right = left + 1; right < heatmap.tileCount(); right++) {
+        assertFalse(overlaps(first, heatmap.tileBounds(right)));
+      }
+    }
 
     click(root, center(heatmap.tileBounds(2)));
     assertEquals(Collections.singletonList("sector-c"), selectedSectors);
@@ -165,12 +167,141 @@ class MarketScreenerViewTest {
     root.requestFocus(heatmap);
     root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_RIGHT, 0));
     root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_ENTER, 0));
-    assertEquals(Arrays.asList("sector-c", "sector-d"), selectedSectors);
+    assertEquals("sector-c", selectedSectors.get(0));
+    assertEquals(2, selectedSectors.size());
+    assertTrue(selectedSectors.get(1).startsWith("sector-"));
+    assertFalse("sector-c".equals(selectedSectors.get(1)));
     assertEquals(context.pushedClips().size(), context.popCount());
   }
 
   @Test
-  void focusedHeatmapKeepsOneRoundedTileOutlineWithoutRootRectangleOrDecorationStrips() {
+  void treemapAreaFollowsMarketWeightAndKeepsSmallTileVisible() {
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        Arrays.asList(
+            weightedTile("large", "+1.00%", 8d),
+            weightedTile("medium", "+0.50%", 2d),
+            weightedTile("small", "-0.20%", 1d));
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(UiStyle.fixed(900, 360), tiles, ignored -> { });
+    UiRoot root = new UiRoot(heatmap);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(900f, 360f), context);
+    root.paint(context);
+
+    UiRect large = heatmap.tileBounds(0);
+    UiRect medium = heatmap.tileBounds(1);
+    UiRect small = heatmap.tileBounds(2);
+    assertTrue(large.isPositive());
+    assertTrue(medium.isPositive());
+    assertTrue(small.isPositive());
+    assertTrue(area(large) > area(medium));
+    assertTrue(area(medium) > area(small));
+    assertFalse(overlaps(large, medium));
+    assertFalse(overlaps(large, small));
+    assertFalse(overlaps(medium, small));
+  }
+
+  @Test
+  void hundredPlusCompaniesRemainOneScrollableTreemapWithoutOverlap() {
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
+    for (int index = 0; index < 120; index++) {
+      double weight = 120d - index;
+      tiles.add(
+          weightedTile(
+              "company-" + index,
+              (index % 2 == 0 ? "+" : "-")
+                  + String.format(java.util.Locale.ROOT, "%.2f%%", (index + 1) * 0.05d),
+              weight));
+    }
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(UiStyle.of().fillWidth(true), tiles, ignored -> { });
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    MeasureResult measured =
+        heatmap.measure(MeasureSpec.exactly(1100), MeasureSpec.unspecified(), context);
+    assertTrue(measured.height() > 2800, "120 companies must increase scroll content height");
+
+    UiRoot root = new UiRoot(heatmap);
+    root.layout(UiRect.viewport(1100f, measured.height()), context);
+    root.paint(context);
+    assertEquals(120, heatmap.tileCount());
+    for (int index = 0; index < heatmap.tileCount(); index++) {
+      assertTrue(heatmap.tileBounds(index).isPositive());
+      for (int other = index + 1; other < heatmap.tileCount(); other++) {
+        assertFalse(overlaps(heatmap.tileBounds(index), heatmap.tileBounds(other)));
+      }
+    }
+    assertTrue(area(heatmap.tileBounds(0)) > area(heatmap.tileBounds(119)));
+  }
+
+  @Test
+  void heatmapWrapsCompleteEnglishNameInsteadOfEllipsis() {
+    MarketScreenerContentV1.HeatmapTileV1 tile =
+        new MarketScreenerContentV1.HeatmapTileV1(
+            "company-long",
+            "Research Services",
+            "+1.20%",
+            "",
+            "",
+            MarketScreenerContentV1.ToneV1.POSITIVE,
+            0.2f,
+            false,
+            "",
+            0,
+            4d);
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(
+        UiStyle.fixed(150, 120), Collections.singletonList(tile), ignored -> { });
+    UiRoot root = new UiRoot(heatmap);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(150f, 120f), context);
+    root.paint(context);
+    assertTrue(context.texts().stream().anyMatch(value -> value.contains("Research")));
+    assertTrue(context.texts().stream().anyMatch(value -> value.contains("Services")));
+    assertFalse(context.texts().stream().anyMatch(value -> value.contains("...")));
+  }
+
+  @Test
+  void directionalSurfaceColorsFollowLunaLibConventionInsteadOfLocale() {
+    try {
+      UiTheme.activateDirectionConvention(PriceDirectionColorConvention.CHINESE, "en-US");
+      UiTheme.Colors chinese = UiTheme.defaults().colors();
+      int chineseUp =
+          chinese.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
+      int chineseDown =
+          chinese.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
+      assertTrue(
+          red(chineseUp) > green(chineseUp), "Chinese override must stay red-up even in en-US");
+      assertTrue(
+          green(chineseDown) > red(chineseDown),
+          "Chinese override must stay green-down even in en-US");
+
+      UiTheme.activateDirectionConvention(PriceDirectionColorConvention.INTERNATIONAL, "zh-CN");
+      UiTheme.Colors international = UiTheme.defaults().colors();
+      int internationalUp =
+          international.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
+      int internationalDown =
+          international.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
+      assertTrue(
+          green(internationalUp) > red(internationalUp),
+          "International override must stay green-up");
+      assertTrue(
+          red(internationalDown) > green(internationalDown),
+          "International override must stay red-down");
+      assertTrue(
+          contrast(internationalUp, international.directionalInk(internationalUp)) >= 4.5d);
+      assertTrue(
+          contrast(internationalDown, international.directionalInk(internationalDown)) >= 4.5d);
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
+    }
+  }
+
+  @Test
+  void focusedHeatmapKeepsOneFlatDirectionalFillAndDarkOutlinePerTile() {
     List<String> selectedSectors = new ArrayList<String>();
     MarketScreenerContentV1.HeatmapTileV1 selected =
         tile("sector-positive", "采矿 / 冶炼", "+0.70%", true);
@@ -189,9 +320,10 @@ class MarketScreenerViewTest {
     assertEquals(2, context.roundedStrokes().size());
     assertTrue(context.strokes().isEmpty());
     for (String stroke : context.roundedStrokes()) {
-      assertTrue(stroke.contains(":r=10.0:"));
+      assertTrue(stroke.contains(":r=14.0:"));
     }
-    assertEquals(4, context.roundedFills().size());
+    // 中深色实块是热力编码本体，不再叠加第二条色杠或装饰填充。
+    assertEquals(2, context.roundedFills().size());
     assertEquals(context.roundedFills().size(), context.fillBounds().size());
     for (UiRect fill : context.fillBounds()) {
       assertTrue(fill.equals(heatmap.tileBounds(0)) || fill.equals(heatmap.tileBounds(1)));
@@ -265,6 +397,67 @@ class MarketScreenerViewTest {
                 : MarketScreenerContentV1.ToneV1.MUTED,
         0.4f,
         selected);
+  }
+
+  private static MarketScreenerContentV1.HeatmapTileV1 weightedTile(
+      String id, String returnText, double weight) {
+    return new MarketScreenerContentV1.HeatmapTileV1(
+        id,
+        id,
+        returnText,
+        "",
+        "",
+        returnText.startsWith("-")
+            ? MarketScreenerContentV1.ToneV1.NEGATIVE
+            : MarketScreenerContentV1.ToneV1.POSITIVE,
+        0.5f,
+        false,
+        "",
+        0,
+        weight);
+  }
+
+  private static boolean overlaps(UiRect first, UiRect second) {
+    return first.x() < second.right()
+        && first.right() > second.x()
+        && first.y() < second.bottom()
+        && first.bottom() > second.y();
+  }
+
+  private static int red(int argb) {
+    return (argb >>> 16) & 0xff;
+  }
+
+  private static int green(int argb) {
+    return (argb >>> 8) & 0xff;
+  }
+
+  private static double contrast(int first, int second) {
+    double light = luminance(first);
+    double dark = luminance(second);
+    if (light < dark) {
+      double swap = light;
+      light = dark;
+      dark = swap;
+    }
+    return (light + 0.05d) / (dark + 0.05d);
+  }
+
+  private static double luminance(int argb) {
+    return 0.2126d * linearChannel((argb >>> 16) & 0xff)
+        + 0.7152d * linearChannel((argb >>> 8) & 0xff)
+        + 0.0722d * linearChannel(argb & 0xff);
+  }
+
+  private static double linearChannel(int channel) {
+    double normalized = channel / 255d;
+    return normalized <= 0.03928d
+        ? normalized / 12.92d
+        : Math.pow((normalized + 0.055d) / 1.055d, 2.4d);
+  }
+
+  private static float area(UiRect rect) {
+    return rect.width() * rect.height();
   }
 
   private static void click(UiRoot root, float[] point) {

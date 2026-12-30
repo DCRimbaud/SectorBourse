@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
 import org.sectorbourse.diagnostics.RuntimePerformanceSamplerV1;
 import org.sectorbourse.diagnostics.RuntimePersistenceStageV1;
+import org.sectorbourse.diagnostics.RuntimeUiStageV1;
 
 /** 单个战役会话独占的诊断与性能采样状态。 */
 public final class StarsectorCampaignDiagnosticsV1 {
@@ -275,6 +276,13 @@ public final class StarsectorCampaignDiagnosticsV1 {
   public void recordPerformanceJniStage(RuntimeJniStageV1 stage, long durationNanos) {
     if (!closed) {
       performanceSampler.recordJniStage(stage, durationNanos);
+    }
+  }
+
+  /** 记录一次当前战役终端主线程业务阶段耗时。 */
+  public void recordPerformanceUiStage(RuntimeUiStageV1 stage, long durationNanos) {
+    if (!closed) {
+      performanceSampler.recordUiStage(stage, durationNanos);
     }
   }
 

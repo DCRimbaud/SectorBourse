@@ -1112,13 +1112,21 @@
       "text": "Sector heatmap",
       "maxLength": 32
     },
+    "sxb.ui.market.company_heatmap_title": {
+      "text": "Company heatmap",
+      "maxLength": 32
+    },
+    "sxb.ui.market.heatmap.scope.industry": {
+      "text": "Sectors",
+      "maxLength": 16
+    },
+    "sxb.ui.market.heatmap.scope.company": {
+      "text": "Companies",
+      "maxLength": 16
+    },
     "sxb.ui.market.page": {
       "text": "Page",
       "maxLength": 16
-    },
-    "sxb.ui.market.sector_page": {
-      "text": "Sector page",
-      "maxLength": 24
     },
     "sxb.ui.market.sector_empty": {
       "text": "No companies match this sector.",
@@ -1129,11 +1137,15 @@
       "maxLength": 16
     },
     "sxb.ui.market.view.heatmap": {
-      "text": "Sector heatmap",
+      "text": "Heatmap",
       "maxLength": 24
     },
     "sxb.ui.market.sector_ranking": {
       "text": "Sector ranking",
+      "maxLength": 24
+    },
+    "sxb.ui.market.company_ranking": {
+      "text": "Company ranking",
       "maxLength": 24
     },
     "sxb.ui.market.selection_hint": {
@@ -1279,6 +1291,22 @@
     "sxb.ui.market.filter.clear": {
       "text": "Clear",
       "maxLength": 16
+    },
+    "sxb.ui.company.filter.faction": {
+      "text": "Faction",
+      "maxLength": 24
+    },
+    "sxb.ui.company.filter.industry": {
+      "text": "Industry",
+      "maxLength": 24
+    },
+    "sxb.ui.company.filter.all_factions": {
+      "text": "All factions",
+      "maxLength": 32
+    },
+    "sxb.ui.company.filter.all_industries": {
+      "text": "All industries",
+      "maxLength": 32
     },
     "sxb.ui.company.search.placeholder": {
       "text": "Search company, sector, or faction",
@@ -1784,6 +1812,18 @@
       "text": "Company",
       "maxLength": 16
     },
+    "sxb.ui.nav.porthole": {
+      "text": "Porthole",
+      "maxLength": 16
+    },
+    "sxb.ui.nav.trade_director": {
+      "text": "Desk",
+      "maxLength": 12
+    },
+    "sxb.ui.nav.index": {
+      "text": "Indices",
+      "maxLength": 12
+    },
     "sxb.ui.sector.agriculture": {
       "text": "Agriculture",
       "maxLength": 24
@@ -1900,6 +1940,10 @@
       "text": "Company research",
       "maxLength": 24
     },
+    "sxb.ui.context.porthole": {
+      "text": "Viewing deck",
+      "maxLength": 24
+    },
     "sxb.ui.context.diagnostics": {
       "text": "System diagnostics",
       "maxLength": 24
@@ -1948,6 +1992,10 @@
       "text": "No company or research events",
       "maxLength": 72
     },
+    "sxb.ui.state.empty.porthole": {
+      "text": "External view unavailable",
+      "maxLength": 64
+    },
     "sxb.ui.state.empty.diagnostics": {
       "text": "No diagnostic events",
       "maxLength": 64
@@ -1955,6 +2003,10 @@
     "sxb.ui.command.preview": {
       "text": "Preview",
       "maxLength": 20
+    },
+    "sxb.ui.porthole.caption": {
+      "text": "Live view from the current system",
+      "maxLength": 48
     },
     "sxb.ui.command.preview.accessibility": {
       "text": "Preview the current order ticket",
@@ -2696,6 +2748,10 @@
       "text": "Ledger",
       "maxLength": 32
     },
+    "sxb.ui.account.activity.calendar": {
+      "text": "Calendar",
+      "maxLength": 32
+    },
     "sxb.ui.account.activity.fills": {
       "text": "Fills",
       "maxLength": 32
@@ -2703,6 +2759,34 @@
     "sxb.ui.account.activity.risk": {
       "text": "Risk events",
       "maxLength": 32
+    },
+    "sxb.ui.account.calendar.month_title": {
+      "text": "Year %s · Month %s",
+      "maxLength": 48
+    },
+    "sxb.ui.account.calendar.realized": {
+      "text": "Realized",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.dividend": {
+      "text": "Dividend",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.expense": {
+      "text": "Fees",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.net": {
+      "text": "Net",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.events": {
+      "text": "Events",
+      "maxLength": 16
+    },
+    "sxb.ui.account.calendar.no_activity": {
+      "text": "No committed account activity on this day",
+      "maxLength": 96
     },
     "sxb.ui.account.activity.page": {
       "text": "PAGE",

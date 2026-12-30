@@ -23,34 +23,24 @@ public final class MarketScreenerContentV1 {
   }
 
   /** 语义色 token。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    INFO,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    FOCUS;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    INFO(UiSemanticToneV1.INFO),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    FOCUS(UiSemanticToneV1.ACCENT);
 
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case INFO:
-          return colors.info();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case FOCUS:
-          return colors.focus();
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 
@@ -190,7 +180,7 @@ public final class MarketScreenerContentV1 {
     }
   }
 
-  /** 一个按行业聚合的真实板块热度 tile 规格。 */
+  /** 一个行业或公司热度 tile 规格；weight 只用于树图面积，不参与业务计算。 */
   public static final class HeatmapTileV1 {
     private final String sectorId;
     private final String name;
@@ -202,6 +192,7 @@ public final class MarketScreenerContentV1 {
     private final boolean selected;
     private final String leaderHighlightText;
     private final int leaderHighlightColorArgb;
+    private final double weight;
 
     public HeatmapTileV1(
         String sectorId,
@@ -212,7 +203,18 @@ public final class MarketScreenerContentV1 {
         ToneV1 tone,
         float intensity,
         boolean selected) {
-      this(sectorId, name, returnText, breadthText, leaderText, tone, intensity, selected, "", 0);
+      this(
+          sectorId,
+          name,
+          returnText,
+          breadthText,
+          leaderText,
+          tone,
+          intensity,
+          selected,
+          "",
+          0,
+          1d);
     }
 
     /** 创建只在代表公司名子串上使用势力色的热度 tile。 */
@@ -227,12 +229,44 @@ public final class MarketScreenerContentV1 {
         boolean selected,
         String leaderHighlightText,
         int leaderHighlightColorArgb) {
+      this(
+          sectorId,
+          name,
+          returnText,
+          breadthText,
+          leaderText,
+          tone,
+          intensity,
+          selected,
+          leaderHighlightText,
+          leaderHighlightColorArgb,
+          1d);
+    }
+
+    /** 创建带树图面积权重的热度 tile；权重必须有限且大于零。 */
+    public HeatmapTileV1(
+        String sectorId,
+        String name,
+        String returnText,
+        String breadthText,
+        String leaderText,
+        ToneV1 tone,
+        float intensity,
+        boolean selected,
+        String leaderHighlightText,
+        int leaderHighlightColorArgb,
+        double weight) {
       this.sectorId = requireText(sectorId, "sector id");
       this.name = requireText(name, "sector name");
       this.returnText = Objects.requireNonNull(returnText, "returnText");
       this.breadthText = Objects.requireNonNull(breadthText, "breadthText");
       this.leaderText = Objects.requireNonNull(leaderText, "leaderText");
       this.tone = Objects.requireNonNull(tone, "tone");
+      UiSemanticToneV1 semantic = tone.semanticTone();
+      if (semantic != UiSemanticToneV1.MUTED && !semantic.isDirectional()) {
+        throw new IllegalArgumentException(
+            "heatmap tone must be MUTED or a directional semantic tone: " + semantic);
+      }
       if (!Float.isFinite(intensity) || intensity < 0f || intensity > 1f) {
         throw new IllegalArgumentException("heatmap intensity must be in [0, 1]");
       }
@@ -240,6 +274,10 @@ public final class MarketScreenerContentV1 {
       this.selected = selected;
       this.leaderHighlightText = leaderHighlightText == null ? "" : leaderHighlightText;
       this.leaderHighlightColorArgb = leaderHighlightColorArgb;
+      if (!Double.isFinite(weight) || weight <= 0d) {
+        throw new IllegalArgumentException("heatmap weight must be finite and positive");
+      }
+      this.weight = weight;
     }
 
     public String sectorId() {
@@ -280,6 +318,10 @@ public final class MarketScreenerContentV1 {
 
     public int leaderHighlightColorArgb() {
       return leaderHighlightColorArgb;
+    }
+
+    public double weight() {
+      return weight;
     }
   }
 

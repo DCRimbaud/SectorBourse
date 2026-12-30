@@ -1887,6 +1887,8 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         assert_eq!(result, Err(CompanyRuntimeNamingErrorV1::InvalidInput));
     }
 
+    /// 测试夹具需显式列出全部目录字段，避免为一个样例额外引入生产抽象。
+    #[allow(clippy::too_many_arguments)]
     fn catalog_entry(
         source_mod_id: &str,
         faction_id: &str,
@@ -2051,7 +2053,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
                 "frontier mining and heavy industry polity",
             ));
         }
-        let result = generate_with_lexicon(request(factions), &lexicon).expect("generation");
+        let result = generate_with_lexicon(request(factions), lexicon).expect("generation");
         assert_eq!(result.catalog.entries().len(), 120);
         let mut company_ids = BTreeSet::new();
         let mut zh = BTreeSet::new();

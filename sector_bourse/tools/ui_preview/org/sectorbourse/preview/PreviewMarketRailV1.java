@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RailScrollV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
@@ -111,27 +112,16 @@ final class PreviewMarketRailV1 {
               PreviewMarketRailV1::noOp,
               PreviewMarketRailV1::noOp));
     }
-    int pageCount =
-        defaultWatchlist
-            ? 1
-            : Math.max(
-                1,
-                (PreviewCatalogSampleV1.PUBLIC_NAMES.length + Math.max(1, capacity) - 1)
-                    / Math.max(1, capacity));
-    MarketRailContentV1.PagerV1 pager =
-        pageCount <= 1
+    RailScrollV1 scroll =
+        defaultWatchlist || rows.size() >= PreviewCatalogSampleV1.PUBLIC_NAMES.length
             ? null
-            : new MarketRailContentV1.PagerV1(
-                "1/" + pageCount,
-                false,
-                true,
-                PreviewMarketRailV1::noOp,
-                PreviewMarketRailV1::noOp);
+            : new RailScrollV1(
+                0, rows.size(), PreviewCatalogSampleV1.PUBLIC_NAMES.length, ignored -> noOp());
     return MarketRailContentV1.builder()
         .title("自选行情")
         .countText(
             defaultWatchlist ? "0" : Integer.toString(PreviewCatalogSampleV1.PUBLIC_NAMES.length))
-        .pager(pager)
+        .scroll(scroll)
         .columns("公司", "最新", "周涨跌")
         .tabs(tabs)
         .controls(controls)

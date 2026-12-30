@@ -24,11 +24,11 @@ import java.util.TreeSet;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
-import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.AccountActivityMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.AssetFilter;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ChartMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ExitPlanMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ExitPlanTriggerBasis;
+import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketHeatmapScope;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSectorAggregate;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSort;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.OrderFilter;
@@ -43,6 +43,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartTradeSummaryV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RailScrollV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
@@ -81,6 +82,7 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
+import org.sectorbourse.contracts.runtime.AccountDailyHistoryEntryV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
@@ -92,6 +94,8 @@ import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionStatusKindV1;
+import org.sectorbourse.ui.AccountActivityModeV1;
+import org.sectorbourse.ui.AccountCalendarWindowV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartOverlayProjectionV1;
@@ -104,10 +108,19 @@ import org.sectorbourse.ui.TradingListWindowV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
+import org.sectorbourse.ui.UiLocalizedTabSetV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWorkstationStateV1 {
+  /** 账户活动页签的声明顺序、标识和本地化标题只从共享描述集合读取。 */
+  private static final UiLocalizedTabSetV1<AccountActivityModeV1> ACCOUNT_ACTIVITY_TABS =
+      AccountActivityModeV1.tabSet();
+
+  /** 公司研究页签与输入层共用同一顺序和回退文案，避免 Presenter 另维护标题数组。 */
+  private static final UiLocalizedTabSetV1<CompanyResearchSectionV1> COMPANY_RESEARCH_TABS =
+      CompanyResearchSectionV1.tabSet();
+
   String[] campaignClockLines() {
     if (Global.getSector() == null || Global.getSector().getClock() == null) {
       return new String[] {
@@ -969,7 +982,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     visible.add(WorkspaceId.ORDERS);
     visible.add(WorkspaceId.ACCOUNT);
     visible.add(WorkspaceId.COMPANY_RESEARCH);
-    boolean diagnosticsVisible = session().displaySettings.canNavigateTo(WorkspaceId.DIAGNOSTICS);
     List<TradingNavigationViewV1.Item> primaryItems =
         new ArrayList<TradingNavigationViewV1.Item>(visible.size());
     for (WorkspaceId workspace : visible) {
@@ -983,40 +995,43 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   buttonPressed(
                       TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX + workspace.id())));
     }
-    TradingNavigationViewV1.Item diagnosticsItem =
-        diagnosticsVisible
-            ? new TradingNavigationViewV1.Item(
-                WorkspaceId.DIAGNOSTICS.id(),
-                session().workspaceNavigationLabel(WorkspaceId.DIAGNOSTICS),
-                true,
-                session().navigation.current() == WorkspaceId.DIAGNOSTICS,
-                () ->
-                    buttonPressed(
-                        TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX
-                            + WorkspaceId.DIAGNOSTICS.id()))
-            : null;
-    TradingNavigationViewV1.Item inspectorItem =
+    // 旧的详情、诊断和暂停按钮退出生产命令栏；舷窗成为独立工作区入口，
+    // 交易总监与指数在功能未实现前保持禁用占位，不伪造可点击动作。
+    TradingNavigationViewV1.Item portholeItem =
         new TradingNavigationViewV1.Item(
-            "inspector",
-            session().label("sxb.ui.inspector.toggle", "DETAILS")
-                + (workstationShowInspector ? "  <" : "  >"),
+            WorkspaceId.PORTHOLE.id(),
+            session().workspaceNavigationLabel(WorkspaceId.PORTHOLE),
             true,
-            workstationShowInspector,
-            () -> buttonPressed(TradingTerminalSessionController.OPTION_TOGGLE_INSPECTOR));
-    TradingNavigationViewV1.Item pauseItem =
+            session().navigation.current() == WorkspaceId.PORTHOLE,
+            () ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX
+                        + WorkspaceId.PORTHOLE.id()));
+    TradingNavigationViewV1.Item tradeDirectorItem =
         new TradingNavigationViewV1.Item(
-            "campaign_pause",
-            session().campaignTimeControlLabel(),
-            true,
-            session().campaignTimePaused(),
-            () -> buttonPressed(TradingTerminalSessionController.OPTION_TOGGLE_CAMPAIGN_PAUSE));
+            "trade-director",
+            session().label("sxb.ui.nav.trade_director", "Desk"),
+            false,
+            false,
+            () -> { });
+    TradingNavigationViewV1.Item indexItem =
+        new TradingNavigationViewV1.Item(
+            "index",
+            session().label("sxb.ui.nav.index", "Indices"),
+            false,
+            false,
+            () -> { });
     sectorBreadthTickerSnapshot = session().displaySnapshot().orElse(null);
     sectorBreadthTickerEntries =
         sectorBreadthTickerSnapshot == null
             ? Collections.<SectorBreadthTableViewV1.EntryV1>emptyList()
             : session().sectorBreadthTickerEntries(sectorBreadthTickerSnapshot);
     return new TradingWorkstationHeaderViewV1.Navigation(
-        primaryItems, diagnosticsItem, inspectorItem, pauseItem, sectorBreadthTickerEntries);
+        primaryItems,
+        portholeItem,
+        tradeDirectorItem,
+        indexItem,
+        sectorBreadthTickerEntries);
   }
 
   CompanyRailContentV1 buildCompanyRailContent(int viewHeight) {
@@ -1066,6 +1081,25 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 ? CompanyRailContentV1.ToneV1.MUTED
                 : CompanyRailContentV1.ToneV1.ACCENT,
             () -> buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_STATUS_CYCLE)));
+    List<CompanyRailContentV1.SelectionV1> selections =
+        new ArrayList<CompanyRailContentV1.SelectionV1>(2);
+    if (session().companyFactionFilterId != null) {
+      selections.add(
+          new CompanyRailContentV1.SelectionV1(
+              "faction",
+              session().productLabel("sxb.ui.company.filter.faction", "Faction", "势力"),
+              session().factionDisplayName(session().companyFactionFilterId),
+              CompanyRailContentV1.ToneV1.ACCENT));
+    }
+    if (session().companyIndustryFilterId != null) {
+      selections.add(
+          new CompanyRailContentV1.SelectionV1(
+              "industry",
+              session().productLabel("sxb.ui.company.filter.industry", "Industry", "行业"),
+              session().sectorDisplayName(session().companyIndustryFilterId),
+              CompanyRailContentV1.ToneV1.ACCENT));
+    }
+    int selectionCount = selections.size();
     boolean filtersActive = session().companyFiltersActive();
     CompanyRailContentV1.ActionV1 clearAction =
         filtersActive
@@ -1099,6 +1133,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           statusHeader,
           search,
           filters,
+          selections,
           clearAction,
           null,
           Collections.<CompanyRailContentV1.RowV1>emptyList(),
@@ -1117,6 +1152,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           statusHeader,
           search,
           filters,
+          selections,
           clearAction,
           null,
           Collections.<CompanyRailContentV1.RowV1>emptyList(),
@@ -1133,23 +1169,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (!allKeys.contains(activeKey)) {
       session().selectCompanyListKey(allKeys.get(0));
     }
-    int pageCapacity = CompanyRailViewV1.rowCapacity(viewHeight, filtersActive);
-    int pageCount = marketPageCount(allKeys, pageCapacity);
-    session().companyListPage = Math.max(0, Math.min(session().companyListPage, pageCount - 1));
+    int rowCapacity = CompanyRailViewV1.rowCapacity(viewHeight, filtersActive, selectionCount);
+    int maxFirstRow = Math.max(0, allKeys.size() - rowCapacity);
+    int firstRow = Math.max(0, Math.min(session().companyListScrollRow, maxFirstRow));
+    session().companyListScrollRow = firstRow;
     List<String> visibleKeys =
         new ArrayList<String>(
-            TradingListWindowV1.page(
-                allKeys, session().companyListPage, Math.max(1, pageCapacity)));
-    CompanyRailContentV1.PagerV1 pager = null;
-    if (pageCount > 1) {
-      pager =
-          new CompanyRailContentV1.PagerV1(
-              (session().companyListPage + 1) + "/" + pageCount,
-              session().companyListPage > 0,
-              session().companyListPage + 1 < pageCount,
-              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_PREVIOUS_PAGE),
-              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_NEXT_PAGE));
-    }
+            TradingListWindowV1.window(allKeys, firstRow, Math.max(1, rowCapacity)));
+    RailScrollV1 scroll =
+        allKeys.size() > rowCapacity
+            ? new RailScrollV1(
+                firstRow, visibleKeys.size(), allKeys.size(), this::scrollCompanyListRows)
+            : null;
     List<CompanyRailContentV1.RowV1> rows =
         new ArrayList<CompanyRailContentV1.RowV1>(visibleKeys.size());
     for (String selectionKey : visibleKeys) {
@@ -1176,8 +1207,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         statusHeader,
         search,
         filters,
+        selections,
         clearAction,
-        pager,
+        scroll,
         rows,
         emptyMessage);
   }
@@ -1340,22 +1372,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     List<String> allIds = session().marketIdsForWatchlist(current);
     TradingWorkstationLayoutV1.Bounds marketBounds = workstationLayout.marketWatch();
     int viewHeight = Math.max(1, Math.round(marketBounds.height()));
-    int pageCapacity = Math.max(1, MarketRailViewV1.rowCapacity(viewHeight, controlsVisible));
-    int pageCount = marketPageCount(allIds, pageCapacity);
-    session().marketPage = Math.max(0, Math.min(session().marketPage, pageCount - 1));
+    int rowCapacity = Math.max(1, MarketRailViewV1.rowCapacity(viewHeight, controlsVisible));
+    int maxFirstRow = Math.max(0, allIds.size() - rowCapacity);
+    int firstRow = Math.max(0, Math.min(session().marketScrollRow, maxFirstRow));
+    session().marketScrollRow = firstRow;
     List<String> visibleIds =
         new ArrayList<String>(
-            TradingListWindowV1.page(allIds, session().marketPage, Math.max(1, pageCapacity)));
-    MarketRailContentV1.PagerV1 pager = null;
-    if (pageCount > 1) {
-      pager =
-          new MarketRailContentV1.PagerV1(
-              (session().marketPage + 1) + "/" + pageCount,
-              session().marketPage > 0,
-              session().marketPage + 1 < pageCount,
-              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_PREVIOUS_PAGE),
-              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_NEXT_PAGE));
-    }
+            TradingListWindowV1.window(allIds, firstRow, Math.max(1, rowCapacity)));
+    RailScrollV1 scroll =
+        allIds.size() > rowCapacity
+            ? new RailScrollV1(
+                firstRow, visibleIds.size(), allIds.size(), this::scrollMarketListRows)
+            : null;
     List<MarketRailContentV1.RowV1> rows =
         new ArrayList<MarketRailContentV1.RowV1>(visibleIds.size());
     for (String instrumentId : visibleIds) {
@@ -1395,7 +1423,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         changeHeader,
         tabs,
         controls,
-        pager,
+        scroll,
         rows,
         emptyMessage);
   }
@@ -1682,6 +1710,23 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     List<MarketScreenerContentV1.ActionV1> toolbar =
         new ArrayList<MarketScreenerContentV1.ActionV1>();
+    if (session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP) {
+      toolbar.add(
+          new MarketScreenerContentV1.ActionV1(
+              "market-heat-scope-industry",
+              session().productLabel("sxb.ui.market.heatmap.scope.industry", "Sectors", "行业"),
+              true,
+              session().marketHeatmapScope == MarketHeatmapScope.INDUSTRY,
+              () ->
+                  buttonPressed(TradingTerminalSessionController.OPTION_MARKET_HEATMAP_INDUSTRY)));
+      toolbar.add(
+          new MarketScreenerContentV1.ActionV1(
+              "market-heat-scope-company",
+              session().productLabel("sxb.ui.market.heatmap.scope.company", "Companies", "公司"),
+              true,
+              session().marketHeatmapScope == MarketHeatmapScope.COMPANY,
+              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_HEATMAP_COMPANY)));
+    }
     toolbar.add(
         new MarketScreenerContentV1.ActionV1(
             "market-sort-change",
@@ -1723,8 +1768,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   buttonPressed(
                       TradingTerminalSessionController.OPTION_MARKET_SCREENER_CLEAR_SECTOR)));
     }
+    boolean companyHeatmap =
+        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
+            && session().marketHeatmapScope == MarketHeatmapScope.COMPANY;
     List<MarketScreenerContentV1.ColumnV1> columns =
-        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST
+        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST || companyHeatmap
             ? marketScreenerListColumns()
             : marketSectorRankingColumns();
     List<MarketScreenerContentV1.RowV1> rows;
@@ -1735,7 +1783,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             + " · "
             + session().marketPerformancePeriodText(session().marketPerformancePeriod);
     String heatmapTitle =
-        session().label("sxb.ui.market.heatmap_title", "板块热度")
+        (companyHeatmap
+                ? session().label("sxb.ui.market.company_heatmap_title", "公司热力图")
+                : session().label("sxb.ui.market.heatmap_title", "行业热力图"))
             + " · "
             + session().marketPerformancePeriodText(session().marketPerformancePeriod);
     if (session().marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST) {
@@ -1765,39 +1815,53 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_PREVIOUS),
                 () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_NEXT));
       }
+    } else if (companyHeatmap) {
+      // 公司热力图一次投影全部筛选结果；高度随公司数量增长，由外层 ScrollView 统一上下滚动。
+      // 不再按页截断色块，也不以最小面积抬高小公司权重；下方排行同样保留完整集合并跟随滚动。
+      tiles = session().marketCompanyHeatTiles(snapshot, screened);
+      rows = session().marketScreenerRows(snapshot, screened);
     } else {
-      int pageSize = MarketScreenerViewV1.heatmapPageCapacity(viewWidth, viewHeight);
-      int pageCount =
-          Math.max(
-              1, (sectorAggregates.size() + Math.max(1, pageSize) - 1) / Math.max(1, pageSize));
-      session().marketScreenerPage =
-          Math.max(0, Math.min(session().marketScreenerPage, pageCount - 1));
-      int from = Math.min(sectorAggregates.size(), session().marketScreenerPage * pageSize);
-      int to = Math.min(sectorAggregates.size(), from + pageSize);
-      List<MarketSectorAggregate> pageSectors = sectorAggregates.subList(from, to);
-      tiles = session().marketSectorHeatTiles(pageSectors);
-      rows = session().marketSectorRankingRows(pageSectors);
-      if (pageCount > 1) {
-        pager =
-            new MarketScreenerContentV1.PagerV1(
-                session().label("sxb.ui.market.sector_page", "板块页")
-                    + " "
-                    + (session().marketScreenerPage + 1)
-                    + "/"
-                    + pageCount,
-                "<",
-                ">",
-                session().marketScreenerPage > 0,
-                session().marketScreenerPage + 1 < pageCount,
-                () ->
-                    buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_PREVIOUS),
-                () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_NEXT));
-      }
+      // 行业数量天然有限，仍与公司模式共享“全量单页 + 外层滚动”的数据流。
+      tiles =
+          session()
+              .marketSectorHeatTiles(
+                  sectorAggregates, session().marketSectorHeatWeights(snapshot, screened));
+      rows = session().marketSectorRankingRows(sectorAggregates);
     }
     String emptyMessage =
         screened.isEmpty()
             ? session().assetFilterEmptyText()
             : session().label("sxb.ui.market.sector_empty", "当前行业筛选没有可比较的公司。");
+    boolean sectorHeatmap =
+        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP && !companyHeatmap;
+    String selectedRowId =
+        sectorHeatmap
+            ? (session().marketSectorFilter == null ? "" : "sector:" + session().marketSectorFilter)
+            : (session().selectedInstrumentId == null ? "" : session().selectedInstrumentId);
+    Table.SelectionListener rowListener =
+        sectorHeatmap
+            ? (row, index) ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX
+                        + row.rowId().substring("sector:".length()))
+            : (row, index) ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SELECT_PREFIX
+                        + row.rowId());
+    MarketScreenerContentV1.HeatmapListener heatmapListener =
+        sectorHeatmap
+            ? sectorId ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX
+                        + sectorId)
+            : instrumentId ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SELECT_PREFIX
+                        + instrumentId);
+    String rankingTitle =
+        companyHeatmap
+            ? session().label("sxb.ui.market.company_ranking", "公司排行")
+            : session().label("sxb.ui.market.sector_ranking", "板块排行");
     return MarketScreenerContentV1.builder(
             session().label("sxb.ui.market.view.list", "列表"),
             session().label("sxb.ui.market.view.heatmap", "板块热度"))
@@ -1806,31 +1870,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         .summary(lead.toString(), detail.toString())
         .list(
             session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
-                ? session().label("sxb.ui.market.sector_ranking", "板块排行")
+                ? rankingTitle
                 : listTitle,
             columns,
             rows,
-            session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
-                ? (session().marketSectorFilter == null
-                    ? ""
-                    : "sector:" + session().marketSectorFilter)
-                : (session().selectedInstrumentId == null ? "" : session().selectedInstrumentId),
-            session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
-                ? (row, index) ->
-                    buttonPressed(
-                        TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX
-                            + row.rowId().substring("sector:".length()))
-                : (row, index) ->
-                    buttonPressed(
-                        TradingTerminalSessionController.OPTION_MARKET_SCREENER_SELECT_PREFIX
-                            + row.rowId()))
-        .heatmap(
-            heatmapTitle,
-            tiles,
-            sectorId ->
-                buttonPressed(
-                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX
-                        + sectorId))
+            selectedRowId,
+            rowListener)
+        .heatmap(heatmapTitle, tiles, heatmapListener)
         .pager(pager)
         .emptyMessage(emptyMessage)
         .footnote("")
@@ -1964,6 +2010,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         return applyContextHeaderFeedback(accountContextHeaderContent(current));
       case COMPANY_RESEARCH:
         return applyContextHeaderFeedback(companyContextHeaderContent(current));
+      case PORTHOLE:
+        return applyContextHeaderFeedback(portholeContextHeaderContent(current));
       case DIAGNOSTICS:
         return applyContextHeaderFeedback(diagnosticsContextHeaderContent(current));
       default:
@@ -2354,6 +2402,38 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             contextHeaderRiskTone(context));
   }
 
+  /**
+   * 构造观景台顶部状态条。
+   *
+   * <p>只呈现当前游戏日、资产与风险摘要，不重复交易操作；大舷窗透明开口由下方 retained 页面
+   * 的实际内容高度计算，壳体切孔和玻璃层仍由共享工作站绘制器负责。
+   */
+  ContextHeaderContentV1.BuilderV1 portholeContextHeaderContent(CommittedSnapshotV1 snapshot) {
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    String date = campaignClockLines()[0];
+    String netAssets =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
+    String risk = session().label("sxb.ui.runtime.risk", "Risk") + " " + session().riskStateText(snapshot);
+    return ContextHeaderContentV1.builder()
+        .leading(contextHeaderTitle(WorkspaceId.PORTHOLE), ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing(
+            date,
+            session().label("sxb.ui.account.net_assets", "Net assets") + " " + netAssets,
+            contextHeaderRiskTone(context))
+        .detail(
+            snapshot.markets().size()
+                + " "
+                + session().label("sxb.ui.market.listed_companies", "listed companies")
+                + "   "
+                + session().label("sxb.ui.runtime.cash_balance", "Cash balance")
+                + " "
+                + session().money(snapshot.account().cashFree().minorUnits()),
+            ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight(risk, contextHeaderRiskTone(context));
+  }
+
   ContextHeaderContentV1.BuilderV1 companyContextHeaderContent(CommittedSnapshotV1 snapshot) {
     Optional<CompanyCatalogEntryV1> catalogCompany = session().selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
@@ -2510,6 +2590,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         return session().label("sxb.ui.nav.accounts_risk", "Portfolio & risk");
       case COMPANY_RESEARCH:
         return session().label("sxb.ui.context.company_research", "Company research");
+      case PORTHOLE:
+        return session().label("sxb.ui.context.porthole", "Viewing deck");
       case DIAGNOSTICS:
         return session().label("sxb.ui.context.diagnostics", "System diagnostics");
       default:
@@ -2640,7 +2722,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               session()
                   .label(
                       session().companyResearchSection.labelKey(),
-                      companyResearchSectionFallback(session().companyResearchSection))
+                      session().companyResearchSection.fallbackLabel())
                   .toUpperCase(Locale.ROOT)));
       blocks.add(
           companyText(
@@ -2845,7 +2927,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     CompanyResearchSectionV1.OPERATIONS_ASSETS.labelKey(),
-                    companyResearchSectionFallback(CompanyResearchSectionV1.OPERATIONS_ASSETS))
+                    CompanyResearchSectionV1.OPERATIONS_ASSETS.fallbackLabel())
                 .toUpperCase(Locale.ROOT)));
     blocks.add(
         companyText(
@@ -3079,7 +3161,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     "sxb.ui.company.ownership_model_note",
-                    "Estimated monthly dividends use company income and a 0.25% market-value cap.")));
+                    "Estimated monthly dividends use company income and a 0.25% market-value"
+                        + " cap.")));
     if (!state.coveredMarketIds().isEmpty()) {
       blocks.add(
           companyText(
@@ -3502,7 +3585,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session()
                     .label(
                         session().companyResearchSection.labelKey(),
-                        companyResearchSectionFallback(session().companyResearchSection))
+                        session().companyResearchSection.fallbackLabel())
                     .toUpperCase(Locale.ROOT)),
             companyText(
                 CompanyResearchContentV1.TextRoleV1.BODY,
@@ -3513,10 +3596,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
   CompanyResearchContentV1 companyResearchContent(
       List<CompanyResearchContentV1.BlockV1> blocks, CompanyResearchContentV1.PagerV1 pager) {
-    List<String> labels = new ArrayList<String>();
-    for (CompanyResearchSectionV1 section : CompanyResearchSectionV1.ordered()) {
-      labels.add(session().label(section.labelKey(), companyResearchSectionFallback(section)));
-    }
+    List<String> labels = COMPANY_RESEARCH_TABS.labels(session()::label);
     return new CompanyResearchContentV1(
         labels, session().companyResearchSection.index(), blocks, pager);
   }
@@ -3951,6 +4031,53 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         Collections.<String>emptyList(), 0, null, toolbar, blocks, null);
   }
 
+  /**
+   * 构造独立观景台工作区内容。
+   *
+   * <p>顶部只保留一行真实账户/风险指标和简短状态说明，正文其余空间交给透明舷窗开口。这样观景台
+   * 既不是空页面，也不会把业务表格或大段解释性文本重新堆回舷窗上。
+   */
+  ReadOnlyDataContentV1 portholePageContent(CommittedSnapshotV1 snapshot) {
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    String netAssets =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
+    List<ReadOnlyDataContentV1.MetricV1> metrics =
+        Arrays.asList(
+            new ReadOnlyDataContentV1.MetricV1(
+                session().label("sxb.ui.account.net_assets", "Net assets"),
+                netAssets,
+                ReadOnlyDataContentV1.ToneV1.FOCUS),
+            new ReadOnlyDataContentV1.MetricV1(
+                session().label("sxb.ui.runtime.cash_balance", "Cash balance"),
+                session().money(snapshot.account().cashFree().minorUnits()),
+                ReadOnlyDataContentV1.ToneV1.INFO),
+            new ReadOnlyDataContentV1.MetricV1(
+                session().label("sxb.ui.runtime.positions", "Positions"),
+                Integer.toString(snapshot.positionLots().size()),
+                ReadOnlyDataContentV1.ToneV1.TEXT),
+            new ReadOnlyDataContentV1.MetricV1(
+                session().label("sxb.ui.runtime.risk", "Risk"),
+                session().riskStateText(snapshot),
+                readOnlyRiskTone(context)));
+    List<ReadOnlyDataContentV1.BlockV1> blocks =
+        new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(ReadOnlyDataContentV1.metrics("", metrics));
+    blocks.add(
+        readOnlyText(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            session().label("sxb.ui.porthole.caption", "Live view from the current system")));
+    return new ReadOnlyDataContentV1(
+        Collections.<String>emptyList(),
+        0,
+        null,
+        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        null);
+  }
+
   ReadOnlyDataContentV1 accountPageContent(CommittedSnapshotV1 snapshot, int viewportHeight) {
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     blocks.add(
@@ -3988,140 +4115,391 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   ReadOnlyDataContentV1 accountActivityContent(CommittedSnapshotV1 snapshot, int viewportHeight) {
-    AccountActivityMode[] modes = {
-      AccountActivityMode.LEDGER, AccountActivityMode.FILLS, AccountActivityMode.RISK
-    };
-    List<String> labels = new ArrayList<String>(modes.length);
-    int selectedIndex = 0;
-    for (int index = 0; index < modes.length; index++) {
-      labels.add(accountActivityModeText(modes[index]));
-      if (modes[index] == session().accountActivityMode) {
-        selectedIndex = index;
-      }
-    }
+    List<AccountActivityModeV1> modes = ACCOUNT_ACTIVITY_TABS.tabs();
+    List<String> labels = ACCOUNT_ACTIVITY_TABS.labels(session()::label);
+    int selectedIndex = ACCOUNT_ACTIVITY_TABS.selectedIndex(session().accountActivityMode);
     int capacity = accountActivityCapacity(viewportHeight);
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    int itemCount;
-    if (session().accountActivityMode == AccountActivityMode.LEDGER) {
-      itemCount = snapshot.account().recentLedgerEvents().size();
-      if (itemCount == 0) {
-        blocks.add(
-            readOnlyText(
-                ReadOnlyDataContentV1.TextRoleV1.BODY,
-                ReadOnlyDataContentV1.ToneV1.MUTED,
-                session()
-                    .label(
-                        "sxb.ui.account.activity.no_ledger", "No committed account movements.")));
-      } else {
-        for (AccountLedgerEventV1 event :
-            TradingListWindowV1.page(
-                snapshot.account().recentLedgerEvents(), session().accountActivityPage, capacity)) {
-          String line = ledgerEventText(event);
-          if (event.instrumentId() == null) {
-            blocks.add(
-                readOnlyText(
-                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                    ReadOnlyDataContentV1.ToneV1.TEXT,
-                    line));
-          } else {
-            blocks.add(
-                ReadOnlyDataContentV1.highlightedText(
-                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                    ReadOnlyDataContentV1.ToneV1.TEXT,
-                    line,
-                    session().instrumentDisplayName(event.instrumentId()),
-                    session().companyNameColor(event.instrumentId())));
-          }
-        }
-      }
-    } else if (session().accountActivityMode == AccountActivityMode.RISK) {
-      RiskEventTimelineViewV1 timeline = session().riskTimeline(snapshot);
-      itemCount = timeline.events().size();
-      if (itemCount == 0) {
-        blocks.add(
-            readOnlyText(
-                ReadOnlyDataContentV1.TextRoleV1.BODY,
-                ReadOnlyDataContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.account.activity.no_risk", "No committed risk events.")));
-      } else {
-        for (RiskEventTimelineViewV1.EventV1 event :
-            TradingListWindowV1.page(timeline.events(), session().accountActivityPage, capacity)) {
-          String companyName =
-              event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET
-                      && !event.detail().isEmpty()
-                  ? session().instrumentDisplayName(event.detail())
-                  : "";
-          String line =
-              session().riskEventKindText(event.kind())
-                  + "  "
-                  + session().riskEventSeverityText(event.severity())
-                  + "  "
-                  + session().label("sxb.ui.orders.fill_tick", "TICK")
+    AccountActivityModeV1 mode = session().accountActivityMode;
+    // 枚举 switch 表达式由编译器强制穷尽；新增模式必须提供正文投影，不能静默落入成交分支。
+    AccountActivityBodyV1 body =
+        switch (mode) {
+          case CALENDAR -> accountCalendarBody(snapshot);
+          case LEDGER -> accountLedgerBody(snapshot, capacity);
+          case RISK -> accountRiskBody(snapshot, capacity);
+          case FILLS -> accountFillBody(snapshot, capacity);
+        };
+    ReadOnlyDataContentV1.PagerV1 pager = null;
+    if (mode.paged()) {
+      int pages =
+          Math.max(1, TradingListWindowV1.pageCount(body.itemCount, Math.max(1, capacity)));
+      session().accountActivityPage =
+          Math.max(0, Math.min(session().accountActivityPage, pages - 1));
+      pager =
+          new ReadOnlyDataContentV1.PagerV1(
+              session().label("sxb.ui.account.activity.page", "PAGE")
                   + " "
-                  + event.tick();
-          if (companyName.isEmpty()) {
-            blocks.add(
-                readOnlyText(
-                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                    readOnlyRiskEventTone(event.severity()),
-                    line));
-          } else {
-            blocks.add(
-                ReadOnlyDataContentV1.highlightedText(
-                    ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-                    readOnlyRiskEventTone(event.severity()),
-                    line + "  " + companyName,
-                    companyName,
-                    session().companyNameColor(event.detail())));
-          }
-        }
-      }
-    } else {
-      List<CashTradingAccountReadViewV1.FillV1> fills =
-          new ArrayList<CashTradingAccountReadViewV1.FillV1>(snapshot.account().recentFills());
-      Collections.reverse(fills);
-      itemCount = fills.size();
-      if (itemCount == 0) {
-        blocks.add(
-            readOnlyText(
-                ReadOnlyDataContentV1.TextRoleV1.BODY,
-                ReadOnlyDataContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.orders.no_fills", "No fills in this session.")));
-      } else {
-        blocks.add(
-            readOnlyTable(
-                "",
-                fillColumns(),
-                fillRows(TradingListWindowV1.page(fills, session().accountActivityPage, capacity)),
-                "",
-                null));
-      }
+                  + (session().accountActivityPage + 1)
+                  + "/"
+                  + pages,
+              "<",
+              ">",
+              session().accountActivityPage > 0,
+              session().accountActivityPage + 1 < pages,
+              () ->
+                  buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREVIOUS),
+              () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_NEXT));
     }
-    int pages = Math.max(1, TradingListWindowV1.pageCount(itemCount, Math.max(1, capacity)));
-    session().accountActivityPage = Math.max(0, Math.min(session().accountActivityPage, pages - 1));
-    ReadOnlyDataContentV1.PagerV1 pager =
-        new ReadOnlyDataContentV1.PagerV1(
-            session().label("sxb.ui.account.activity.page", "PAGE")
-                + " "
-                + (session().accountActivityPage + 1)
-                + "/"
-                + pages,
-            "<",
-            ">",
-            session().accountActivityPage > 0,
-            session().accountActivityPage + 1 < pages,
-            () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREVIOUS),
-            () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_NEXT));
     return new ReadOnlyDataContentV1(
         labels,
         selectedIndex,
         index ->
             buttonPressed(
-                TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX
-                    + modes[index].id()),
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
+                ACCOUNT_ACTIVITY_TABS.routeId(
+                    TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX,
+                    modes.get(index))),
+        body.toolbarActions,
+        body.blocks,
         pager);
+  }
+
+  /** 构造账户日历模式的完整正文与工具栏，不改变账本或业务状态。 */
+  AccountActivityBodyV1 accountCalendarBody(CommittedSnapshotV1 snapshot) {
+    return new AccountActivityBodyV1(
+        1, accountCalendarToolbar(), accountCalendarBlocks(snapshot));
+  }
+
+  /**
+   * 构造账本流水模式的分页正文。
+   *
+   * <p>这里只对 Rust 已提交账本事件做当前页切片和显示格式化；完整集合与合计仍来自同一个 committed
+   * 快照，页码在生成 pager 时再按真实页数夹紧。
+   */
+  AccountActivityBodyV1 accountLedgerBody(CommittedSnapshotV1 snapshot, int capacity) {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    int itemCount = snapshot.account().recentLedgerEvents().size();
+    if (itemCount == 0) {
+      blocks.add(
+          readOnlyText(
+              ReadOnlyDataContentV1.TextRoleV1.BODY,
+              ReadOnlyDataContentV1.ToneV1.MUTED,
+              session()
+                  .label(
+                      "sxb.ui.account.activity.no_ledger", "No committed account movements.")));
+    } else {
+      for (AccountLedgerEventV1 event :
+          TradingListWindowV1.page(
+              snapshot.account().recentLedgerEvents(), session().accountActivityPage, capacity)) {
+        String line = ledgerEventText(event);
+        if (event.instrumentId() == null) {
+          blocks.add(
+              readOnlyText(
+                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                  ReadOnlyDataContentV1.ToneV1.TEXT,
+                  line));
+        } else {
+          blocks.add(
+              ReadOnlyDataContentV1.highlightedText(
+                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                  ReadOnlyDataContentV1.ToneV1.TEXT,
+                  line,
+                  session().instrumentDisplayName(event.instrumentId()),
+                  session().companyNameColor(event.instrumentId())));
+        }
+      }
+    }
+    return new AccountActivityBodyV1(
+        itemCount, Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(), blocks);
+  }
+
+  /**
+   * 构造风险事件时间线的当前页正文。
+   *
+   * <p>事件总数与事件顺序由 Rust 风险投影决定，本方法只把当前页事件转成带语义色的 retained 文案，
+   * 不在 Java 侧重新推导风险等级。
+   */
+  AccountActivityBodyV1 accountRiskBody(CommittedSnapshotV1 snapshot, int capacity) {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    RiskEventTimelineViewV1 timeline = session().riskTimeline(snapshot);
+    int itemCount = timeline.events().size();
+    if (itemCount == 0) {
+      blocks.add(
+          readOnlyText(
+              ReadOnlyDataContentV1.TextRoleV1.BODY,
+              ReadOnlyDataContentV1.ToneV1.MUTED,
+              session().label("sxb.ui.account.activity.no_risk", "No committed risk events.")));
+    } else {
+      for (RiskEventTimelineViewV1.EventV1 event :
+          TradingListWindowV1.page(timeline.events(), session().accountActivityPage, capacity)) {
+        String companyName =
+            event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET
+                    && !event.detail().isEmpty()
+                ? session().instrumentDisplayName(event.detail())
+                : "";
+        String line =
+            session().riskEventKindText(event.kind())
+                + "  "
+                + session().riskEventSeverityText(event.severity())
+                + "  "
+                + session().label("sxb.ui.orders.fill_tick", "TICK")
+                + " "
+                + event.tick();
+        if (companyName.isEmpty()) {
+          blocks.add(
+              readOnlyText(
+                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                  readOnlyRiskEventTone(event.severity()),
+                  line));
+        } else {
+          blocks.add(
+              ReadOnlyDataContentV1.highlightedText(
+                  ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+                  readOnlyRiskEventTone(event.severity()),
+                  line + "  " + companyName,
+                  companyName,
+                  session().companyNameColor(event.detail())));
+        }
+      }
+    }
+    return new AccountActivityBodyV1(
+        itemCount, Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(), blocks);
+  }
+
+  /** 构造最近成交模式的当前页表格；显示顺序反转只影响呈现，不改写快照中的成交记录。 */
+  AccountActivityBodyV1 accountFillBody(CommittedSnapshotV1 snapshot, int capacity) {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    List<CashTradingAccountReadViewV1.FillV1> fills =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>(snapshot.account().recentFills());
+    Collections.reverse(fills);
+    int itemCount = fills.size();
+    if (itemCount == 0) {
+      blocks.add(
+          readOnlyText(
+              ReadOnlyDataContentV1.TextRoleV1.BODY,
+              ReadOnlyDataContentV1.ToneV1.MUTED,
+              session().label("sxb.ui.orders.no_fills", "No fills in this session.")));
+    } else {
+      blocks.add(
+          readOnlyTable(
+              "",
+              fillColumns(),
+              fillRows(TradingListWindowV1.page(fills, session().accountActivityPage, capacity)),
+              "",
+              null));
+    }
+    return new AccountActivityBodyV1(
+        itemCount, Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(), blocks);
+  }
+
+  /**
+   * 把日历窗口夹紧到真实存在的游戏月份，禁止进入未来或负周期。
+   *
+   * <p>首次进入时对齐当前游戏日；若用户正在查看旧月份则保留，不会因每日刷新擅自杀回当月。
+   */
+  void normalizeAccountCalendarWindow(long today) {
+    AccountCalendarWindowV1 window =
+        AccountCalendarWindowV1.normalize(
+            session().accountCalendarCycle,
+            session().accountCalendarMonth,
+            session().accountCalendarSelectedDay,
+            today);
+    session().accountCalendarCycle = window.cycle();
+    session().accountCalendarMonth = window.month();
+    session().accountCalendarSelectedDay = window.selectedDay();
+  }
+
+  List<ReadOnlyDataContentV1.ActionV1> accountCalendarToolbar() {
+    long today = session().accountCalendarToday();
+    AccountCalendarWindowV1 window =
+        AccountCalendarWindowV1.normalize(
+            session().accountCalendarCycle,
+            session().accountCalendarMonth,
+            session().accountCalendarSelectedDay,
+            today);
+    session().accountCalendarCycle = window.cycle();
+    session().accountCalendarMonth = window.month();
+    session().accountCalendarSelectedDay = window.selectedDay();
+    boolean previousEnabled = window.canShiftPrevious();
+    boolean nextEnabled = window.canShiftNext(today);
+    List<ReadOnlyDataContentV1.ActionV1> actions = new ArrayList<ReadOnlyDataContentV1.ActionV1>(2);
+    actions.add(
+        new ReadOnlyDataContentV1.ActionV1(
+            "account-calendar-previous",
+            "<",
+            previousEnabled,
+            false,
+            () ->
+                buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_PREVIOUS)));
+    actions.add(
+        new ReadOnlyDataContentV1.ActionV1(
+            "account-calendar-next",
+            ">",
+            nextEnabled,
+            false,
+            () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_NEXT)));
+    return actions;
+  }
+
+  List<ReadOnlyDataContentV1.BlockV1> accountCalendarBlocks(CommittedSnapshotV1 snapshot) {
+    long today = session().accountCalendarToday();
+    normalizeAccountCalendarWindow(today);
+    long monthStart =
+        Math.addExact(
+            Math.multiplyExact(session().accountCalendarCycle, 360L),
+            (long) (session().accountCalendarMonth - 1) * 30L);
+    long monthEnd = Math.addExact(monthStart, 30L);
+    long selectedDay = session().accountCalendarSelectedDay;
+    if (selectedDay == Long.MIN_VALUE) {
+      if (today >= monthStart && today < monthEnd) {
+        selectedDay = today;
+      } else {
+        for (AccountDailyHistoryEntryV1 entry : snapshot.account().dailyHistory()) {
+          if (entry.gameDay() >= monthStart && entry.gameDay() < monthEnd) {
+            selectedDay = entry.gameDay();
+            break;
+          }
+        }
+      }
+      if (selectedDay == Long.MIN_VALUE) {
+        selectedDay = monthStart;
+      }
+      session().accountCalendarSelectedDay = selectedDay;
+    }
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>(4);
+    String format = session().label("sxb.ui.account.calendar.month_title", "%s 年 %s 月");
+    blocks.add(
+        readOnlyText(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            String.format(
+                Locale.ROOT,
+                format,
+                session().accountCalendarCycle,
+                session().accountCalendarMonth)));
+    long monthRealized = 0L;
+    long monthDividend = 0L;
+    long monthExpense = 0L;
+    for (AccountDailyHistoryEntryV1 entry : snapshot.account().dailyHistory()) {
+      if (entry.gameDay() < monthStart || entry.gameDay() >= monthEnd) {
+        continue;
+      }
+      // 仅汇总 Rust 已提交账本的展示增量；checked 失败即拒绝构造，不回绕或静默截断。
+      monthRealized = Math.addExact(monthRealized, entry.realizedPnlMinorDelta());
+      monthDividend = Math.addExact(monthDividend, entry.dividendIncomeMinorDelta());
+      monthExpense = Math.addExact(monthExpense, entry.expenseMinorDelta());
+    }
+    long monthNet =
+        Math.subtractExact(Math.addExact(monthRealized, monthDividend), monthExpense);
+    blocks.add(
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.calendar.net", "Net"),
+                    session().signedMoney(monthNet),
+                    dailyHistoryNetTone(monthNet)),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.calendar.realized", "Realized"),
+                    session().signedMoney(monthRealized),
+                    dailyHistoryNetTone(monthRealized)),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.calendar.dividend", "Dividend"),
+                    session().signedMoney(monthDividend),
+                    dailyHistoryNetTone(monthDividend)),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.calendar.expense", "Fees"),
+                    session().money(monthExpense),
+                    ReadOnlyDataContentV1.ToneV1.WARNING))));
+    AccountDailyHistoryEntryV1 selectedEntry =
+        accountDailyHistoryEntry(snapshot, session().accountCalendarSelectedDay);
+    blocks.add(
+        readOnlyText(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            selectedEntry == null
+                ? ReadOnlyDataContentV1.ToneV1.MUTED
+                : dailyHistoryTone(selectedEntry),
+            accountCalendarSelectedDayText(session().accountCalendarSelectedDay, selectedEntry)));
+    List<ReadOnlyDataContentV1.CalendarDayV1> days =
+        new ArrayList<ReadOnlyDataContentV1.CalendarDayV1>(30);
+    for (int dayOfMonth = 1; dayOfMonth <= 30; dayOfMonth++) {
+      long gameDay = monthStart + dayOfMonth - 1L;
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, gameDay);
+      String amount = entry == null ? "--" : session().signedMoney(entry.netPnlMinorDelta());
+      String label = String.format(Locale.ROOT, "%02d\n%s", dayOfMonth, amount);
+      final long cellGameDay = gameDay;
+      days.add(
+          new ReadOnlyDataContentV1.CalendarDayV1(
+              dayOfMonth,
+              label,
+              dailyHistoryTone(entry),
+              today >= 0L && gameDay <= today,
+              gameDay == session().accountCalendarSelectedDay,
+              () ->
+                  buttonPressed(
+                      TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_DAY_PREFIX
+                          + cellGameDay)));
+    }
+    blocks.add(ReadOnlyDataContentV1.calendar("", days));
+    return blocks;
+  }
+
+  AccountDailyHistoryEntryV1 accountDailyHistoryEntry(CommittedSnapshotV1 snapshot, long gameDay) {
+    for (AccountDailyHistoryEntryV1 entry : snapshot.account().dailyHistory()) {
+      if (entry.gameDay() == gameDay) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  static ReadOnlyDataContentV1.ToneV1 dailyHistoryTone(AccountDailyHistoryEntryV1 entry) {
+    if (entry == null) {
+      return ReadOnlyDataContentV1.ToneV1.MUTED;
+    }
+    return dailyHistoryNetTone(entry.netPnlMinorDelta());
+  }
+
+  /** 把单个已格式化净额映射到语义色；零值为普通文本，不使用方向色。 */
+  static ReadOnlyDataContentV1.ToneV1 dailyHistoryNetTone(long netPnlMinorDelta) {
+    if (netPnlMinorDelta > 0L) {
+      return ReadOnlyDataContentV1.ToneV1.POSITIVE;
+    }
+    if (netPnlMinorDelta < 0L) {
+      return ReadOnlyDataContentV1.ToneV1.NEGATIVE;
+    }
+    return ReadOnlyDataContentV1.ToneV1.TEXT;
+  }
+
+  String accountCalendarSelectedDayText(long gameDay, AccountDailyHistoryEntryV1 entry) {
+    String date = StarsectorCampaignTime.gameDate(gameDay);
+    if (entry == null) {
+      return date
+          + "  "
+          + session()
+              .label(
+                  "sxb.ui.account.calendar.no_activity",
+                  "No committed account activity on this day.");
+    }
+    return date
+        + "  "
+        + session().label("sxb.ui.account.calendar.realized", "Realized")
+        + " "
+        + session().signedMoney(entry.realizedPnlMinorDelta())
+        + "  "
+        + session().label("sxb.ui.account.calendar.dividend", "Dividend")
+        + " "
+        + session().signedMoney(entry.dividendIncomeMinorDelta())
+        + "  "
+        + session().label("sxb.ui.account.calendar.expense", "Fees")
+        + " "
+        + session().signedMoney(entry.expenseMinorDelta())
+        + "  "
+        + session().label("sxb.ui.account.calendar.net", "Net")
+        + " "
+        + session().signedMoney(entry.netPnlMinorDelta())
+        + "  "
+        + session().label("sxb.ui.account.calendar.events", "Events")
+        + " "
+        + entry.eventCount();
   }
 
   ReadOnlyDataContentV1 staleInspectorContent(CommittedSnapshotV1 current) {
@@ -4138,7 +4516,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             session()
                 .label(
                     "sxb.ui.runtime.stale",
-                    "Live data is temporarily unreadable. Trading is disabled; showing the last committed view.")));
+                    "Live data is temporarily unreadable. Trading is disabled; showing the last"
+                        + " committed view.")));
     Optional<FillStagedCommitMarketStateV1> selected = session().selectedMarket(current);
     if (selected.isPresent()) {
       FillStagedCommitMarketStateV1 market = selected.get();
@@ -4617,23 +4996,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       case INFO:
       default:
         return ReadOnlyDataContentV1.ToneV1.MUTED;
-    }
-  }
-
-  static String companyResearchSectionFallback(CompanyResearchSectionV1 section) {
-    switch (section) {
-      case OVERVIEW:
-        return "Overview";
-      case OPERATIONS_ASSETS:
-        return "Operations & assets";
-      case FINANCIALS:
-        return "Financials";
-      case OWNERSHIP:
-        return "Ownership & equity";
-      case NEWS:
-        return "News";
-      default:
-        throw new IllegalArgumentException("unsupported company research section: " + section);
     }
   }
 
@@ -5314,24 +5676,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   int accountActivityCapacity(float height) {
-    int maximumRows =
-        session().accountActivityMode == AccountActivityMode.FILLS
-            ? session().displaySettings.visibleFillLimit()
-            : session().accountActivityMode == AccountActivityMode.RISK ? 8 : 40;
-    return Math.max(1, tableRowCapacity(height - 50f, 52f, 18f, maximumRows));
-  }
-
-  String accountActivityModeText(AccountActivityMode mode) {
-    switch (mode) {
-      case LEDGER:
-        return session().label("sxb.ui.account.activity.ledger", "LEDGER");
-      case FILLS:
-        return session().label("sxb.ui.account.activity.fills", "FILLS");
-      case RISK:
-        return session().label("sxb.ui.account.activity.risk", "RISK EVENTS");
-      default:
-        throw new IllegalStateException("unknown account activity mode");
+    AccountActivityModeV1 mode = session().accountActivityMode;
+    if (!mode.paged()) {
+      return 1;
     }
+    int maximumRows = mode.maximumRows(session().displaySettings.visibleFillLimit());
+    return Math.max(1, tableRowCapacity(height - 50f, 52f, 18f, maximumRows));
   }
 
   String ledgerEventText(AccountLedgerEventV1 event) {
@@ -6830,6 +7180,29 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
   }
 
+  /** 单个账户活动模式已构造完成的正文、工具栏和总数，供统一页脚与页签装配消费。 */
+  private static final class AccountActivityBodyV1 {
+    final int itemCount;
+    final List<ReadOnlyDataContentV1.ActionV1> toolbarActions;
+    final List<ReadOnlyDataContentV1.BlockV1> blocks;
+
+    AccountActivityBodyV1(
+        int itemCount,
+        List<ReadOnlyDataContentV1.ActionV1> toolbarActions,
+        List<ReadOnlyDataContentV1.BlockV1> blocks) {
+      if (itemCount < 0) {
+        throw new IllegalArgumentException("account activity item count must not be negative");
+      }
+      this.itemCount = itemCount;
+      this.toolbarActions =
+          Collections.unmodifiableList(
+              new ArrayList<ReadOnlyDataContentV1.ActionV1>(toolbarActions));
+      this.blocks =
+          Collections.unmodifiableList(
+              new ArrayList<ReadOnlyDataContentV1.BlockV1>(blocks));
+    }
+  }
+
   String formatTestActionLabel(TerminalTestToolHost.Action action) {
     String value = session().label(action.labelKey(), action.fallbackLabel());
     Object[] args = action.formatArgs();
@@ -6849,6 +7222,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   abstract void companyRailSearchSubmitted(String value);
 
   abstract void companyRailSearchCancelled();
+
+  /** 按有符号行数移动公司左栏的可见窗口；调用方负责夹紧与原地刷新。 */
+  abstract void scrollCompanyListRows(int deltaRows);
+
+  /** 按有符号行数移动行情左栏的可见窗口；调用方负责夹紧与原地刷新。 */
+  abstract void scrollMarketListRows(int deltaRows);
+
+  /** 打开当前公司左栏的势力或行业滚动选择浮窗。 */
+  abstract void openCompanyFilterPopover(boolean factionFilter);
+
+  /** 关闭当前公司筛选浮窗并恢复筛选按钮焦点。 */
+  abstract void closeCompanyFilterPopover();
 
   abstract void selectMarketScreenerView(int index);
 

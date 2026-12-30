@@ -740,7 +740,7 @@ fn decode_day_open_inputs(
         )
         .map(DecodedDayOpenInputsV1::Legacy);
     }
-    decode_raw_day_open_observations(raw.into_iter(), before).map(DecodedDayOpenInputsV1::Raw)
+    decode_raw_day_open_observations(raw, before).map(DecodedDayOpenInputsV1::Raw)
 }
 
 fn decode_raw_day_open_observations<'a, I>(
@@ -1582,6 +1582,8 @@ mod tests {
         })
     }
 
+    // 测试断言需要同时保留报价、分配、工具状态与可用性四份证据，避免引入仅服务测试的聚合类型。
+    #[allow(clippy::type_complexity)]
     fn inspect_lane(
         handle_id: u64,
         instrument_id: &str,

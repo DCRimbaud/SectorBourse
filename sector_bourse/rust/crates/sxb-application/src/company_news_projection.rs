@@ -743,7 +743,7 @@ mod tests {
         let signal = signal(&source_id, 40, 5, 1);
         let active = project_company_condition_news_rows(
             &[market(vec![condition.clone()], vec![commodity.clone()])],
-            &[signal.clone()],
+            std::slice::from_ref(&signal),
             40,
             true,
             4,

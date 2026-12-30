@@ -62,6 +62,11 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
   public sxb.protocol.SxbAccountSnapshotLifecycleTerminalStatusViewV1.Vector lifecycleTerminalStatusesVector(sxb.protocol.SxbAccountSnapshotLifecycleTerminalStatusViewV1.Vector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1 evidence() { return evidence(new sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1()); }
   public sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1 evidence(sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1 obj) { int o = __offset(22); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1 dailyHistory(int j) { return dailyHistory(new sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1(), j); }
+  public sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1 dailyHistory(sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1 obj, int j) { int o = __offset(24); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int dailyHistoryLength() { int o = __offset(24); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1.Vector dailyHistoryVector() { return dailyHistoryVector(new sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1.Vector()); }
+  public sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1.Vector dailyHistoryVector(sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1.Vector obj) { int o = __offset(24); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp011AccountSnapshotResultV1(FlatBufferBuilder builder,
       int accountIdOffset,
@@ -73,8 +78,10 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
       int realizedPnlOffset,
       int unrealizedPnlSummaryOffset,
       int lifecycleTerminalStatusesOffset,
-      int evidenceOffset) {
-    builder.startTable(10);
+      int evidenceOffset,
+      int dailyHistoryOffset) {
+    builder.startTable(11);
+    SxbOp011AccountSnapshotResultV1.addDailyHistory(builder, dailyHistoryOffset);
     SxbOp011AccountSnapshotResultV1.addEvidence(builder, evidenceOffset);
     SxbOp011AccountSnapshotResultV1.addLifecycleTerminalStatuses(builder, lifecycleTerminalStatusesOffset);
     SxbOp011AccountSnapshotResultV1.addUnrealizedPnlSummary(builder, unrealizedPnlSummaryOffset);
@@ -88,7 +95,7 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
     return SxbOp011AccountSnapshotResultV1.endSxbOp011AccountSnapshotResultV1(builder);
   }
 
-  public static void startSxbOp011AccountSnapshotResultV1(FlatBufferBuilder builder) { builder.startTable(10); }
+  public static void startSxbOp011AccountSnapshotResultV1(FlatBufferBuilder builder) { builder.startTable(11); }
   public static void addAccountId(FlatBufferBuilder builder, int accountIdOffset) { builder.addOffset(0, accountIdOffset, 0); }
   public static void addCash(FlatBufferBuilder builder, int cashOffset) { builder.addOffset(1, cashOffset, 0); }
   public static void addPositions(FlatBufferBuilder builder, int positionsOffset) { builder.addOffset(2, positionsOffset, 0); }
@@ -109,6 +116,9 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
   public static int createLifecycleTerminalStatusesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startLifecycleTerminalStatusesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static void addEvidence(FlatBufferBuilder builder, int evidenceOffset) { builder.addOffset(9, evidenceOffset, 0); }
+  public static void addDailyHistory(FlatBufferBuilder builder, int dailyHistoryOffset) { builder.addOffset(10, dailyHistoryOffset, 0); }
+  public static int createDailyHistoryVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startDailyHistoryVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp011AccountSnapshotResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -151,6 +161,9 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
     _o.setLifecycleTerminalStatuses(_oLifecycleTerminalStatuses);
     if (evidence() != null) _o.setEvidence(evidence().unpack());
     else _o.setEvidence(null);
+    sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T[] _oDailyHistory = new sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T[dailyHistoryLength()];
+    for (int _j = 0; _j < dailyHistoryLength(); ++_j) {_oDailyHistory[_j] = (dailyHistory(_j) != null ? dailyHistory(_j).unpack() : null);}
+    _o.setDailyHistory(_oDailyHistory);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp011AccountSnapshotResultV1T _o) {
     if (_o == null) return 0;
@@ -194,6 +207,13 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
       _lifecycleTerminalStatuses = createLifecycleTerminalStatusesVector(builder, __lifecycleTerminalStatuses);
     }
     int _evidence = _o.getEvidence() == null ? 0 : sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1.pack(builder, _o.getEvidence());
+    int _dailyHistory = 0;
+    if (_o.getDailyHistory() != null) {
+      int[] __dailyHistory = new int[_o.getDailyHistory().length];
+      int _j_loop6 = 0;
+      for (sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T _e : _o.getDailyHistory()) { __dailyHistory[_j_loop6] = sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1.pack(builder, _e); _j_loop6++;}
+      _dailyHistory = createDailyHistoryVector(builder, __dailyHistory);
+    }
     return createSxbOp011AccountSnapshotResultV1(
       builder,
       _accountId,
@@ -205,6 +225,7 @@ public final class SxbOp011AccountSnapshotResultV1 extends com.google.flatbuffer
       _realizedPnl,
       _unrealizedPnlSummary,
       _lifecycleTerminalStatuses,
-      _evidence);
+      _evidence,
+      _dailyHistory);
   }
 }

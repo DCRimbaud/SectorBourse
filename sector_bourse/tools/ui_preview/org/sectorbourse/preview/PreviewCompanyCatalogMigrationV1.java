@@ -189,14 +189,23 @@ final class PreviewCompanyCatalogMigrationV1 {
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "目标公司"));
+    // 先按当前预览语言拼出整段和命中词，再交给高亮视图拆分，避免中文字符串被拆成无法翻译的碎片。
+    boolean english = PreviewCopyV1.english();
+    String corvin = PreviewCopyV1.t("科尔文材料集团");
+    String aurelian = PreviewCopyV1.t("奥雷利安工业集团");
+    String halden = PreviewCopyV1.t("哈尔登民生集团");
+    String targetText =
+        english
+            ? corvin + " (CMG) · " + aurelian + " (AIG) · " + halden + " (HPG) · +9 more"
+            : "科尔文材料集团 (CMG) · 奥雷利安工业集团 (AIG) · 哈尔登民生集团 (HPG) · 另有 9";
     blocks.add(
         TradingFormContentV1.highlightedText(
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.TEXT,
-            "科尔文材料集团 (CMG) · 奥雷利安工业集团 (AIG) · 哈尔登民生集团 (HPG) · 另有 9",
-            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
-            new UiTextHighlightV1("奥雷利安工业集团", PlayerFactionColorPresetV1.CYAN.argb()),
-            new UiTextHighlightV1("哈尔登民生集团", PlayerFactionColorPresetV1.BLUE.argb())));
+            targetText,
+            new UiTextHighlightV1(corvin, PlayerFactionColorPresetV1.PURPLE.argb()),
+            new UiTextHighlightV1(aurelian, PlayerFactionColorPresetV1.CYAN.argb()),
+            new UiTextHighlightV1(halden, PlayerFactionColorPresetV1.BLUE.argb())));
   }
 
   private static TradingFormContentV1.CellV1 button(

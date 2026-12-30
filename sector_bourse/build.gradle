@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.9.55-preview'
+version = '0.10.0'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -342,6 +342,21 @@ tasks.register('uiViewportEvidence', JavaExec) {
   args layout.buildDirectory.dir('viewport-evidence').get().asFile.absolutePath
 }
 
+tasks.register('writeUiDataChainFixture', JavaExec) {
+  group = 'verification'
+  description = 'Regenerates the checked-in Rust UI data-chain fixture from the real production retained scene.'
+  dependsOn tasks.named('compileUiPreviewJava')
+  classpath = files(
+    layout.buildDirectory.dir('classes/java/uiPreview'),
+    sourceSets.uiFramework.output,
+    sourceSets.main.output
+  )
+  mainClass = 'org.sectorbourse.preview.UiDataChainProductionInventoryFixtureV1'
+  args layout.projectDirectory.file(
+    'rust/crates/sxb-application/tests/fixtures/ui_data_chain_production_inventory.json'
+  ).asFile.absolutePath
+}
+
 tasks.register('previewTransportSelfTest', JavaExec) {
   group = 'verification'
   description = 'Verifies the preview-only ABI135 chart transport against frozen vectors.'
@@ -352,6 +367,35 @@ tasks.register('previewTransportSelfTest', JavaExec) {
     sourceSets.main.output
   )
   mainClass = 'org.sectorbourse.preview.PriceChartPreviewTransportSelfTestV1'
+}
+
+tasks.register('previewScenarioCatalogSelfTest', JavaExec) {
+  group = 'verification'
+  description = 'Verifies every player-facing workspace and localized tab has a preview scenario.'
+  dependsOn tasks.named('compileUiPreviewJava')
+  classpath = files(
+    layout.buildDirectory.dir('classes/java/uiPreview'),
+    sourceSets.uiFramework.output,
+    sourceSets.main.output
+  )
+  mainClass = 'org.sectorbourse.preview.PreviewScenarioCatalogV1'
+  args '--self-test'
+}
+
+tasks.register('verifyUiPreviewArtifacts', JavaExec) {
+  group = 'verification'
+  description = 'Verifies both locale preview sets, gallery links, and zero-diagnostic evidence.'
+  dependsOn tasks.named('compileUiPreviewJava')
+  inputs.dir layout.projectDirectory.dir('docs/assets/previews/v0.10.0-preview')
+  classpath = files(
+    layout.buildDirectory.dir('classes/java/uiPreview'),
+    sourceSets.uiFramework.output,
+    sourceSets.main.output
+  )
+  mainClass = 'org.sectorbourse.preview.PreviewScenarioCatalogV1'
+  args '--verify-artifacts', layout.projectDirectory.dir(
+    'docs/assets/previews/v0.10.0-preview'
+  ).asFile.absolutePath
 }
 
 // LunaLib's public package intentionally contains a capital S; this compile-only stub must match it.
@@ -1073,9 +1117,11 @@ tasks.register('rustFmtCheck', Exec) {
   commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('fmt --all --check')
 }
 
-tasks.register('rustClippy', Exec) {
+// 生产目标必须拒绝 panic/expect/unwrap 与算术副作用告警；测试夹具允许正常的断言式失败，
+// 但测试目标仍拒绝其余全部告警，避免把测试代码的断言手段误判成生产风险。
+tasks.register('rustClippyProduction', Exec) {
   group = 'verification'
-  description = 'Runs clippy with warnings denied for the Rust parity workspace.'
+  description = 'Runs clippy with all warnings denied for Rust production libraries and binaries.'
   workingDir layout.projectDirectory.dir('rust')
   doFirst { requireRustToolchain() }
   commandLine(
@@ -1083,8 +1129,33 @@ tasks.register('rustClippy', Exec) {
     '/d',
     '/s',
     '/c',
-    cargoCommand('clippy --locked --workspace --all-targets -- -D warnings')
+    cargoCommand('clippy --locked --workspace --lib --bins -- -D warnings')
   )
+}
+
+tasks.register('rustClippyTests', Exec) {
+  group = 'verification'
+  description = 'Runs clippy for Rust tests while allowing assertion panics and fixture arithmetic.'
+  workingDir layout.projectDirectory.dir('rust')
+  doFirst { requireRustToolchain() }
+  commandLine(
+    'cmd.exe',
+    '/d',
+    '/s',
+    '/c',
+    cargoCommand(
+      'clippy --locked --workspace --tests -- -D warnings ' +
+        '-A clippy::expect_used -A clippy::unwrap_used -A clippy::panic ' +
+        '-A clippy::arithmetic_side_effects'
+    )
+  )
+}
+
+tasks.register('rustClippy') {
+  group = 'verification'
+  description = 'Runs production-strict and test-aware clippy gates for the Rust workspace.'
+  dependsOn tasks.named('rustClippyProduction')
+  dependsOn tasks.named('rustClippyTests')
 }
 
 tasks.register('rustTest', Exec) {
@@ -1191,6 +1262,8 @@ tasks.named('check') {
   dependsOn tasks.named('animalsnifferUiFrameworkTest')
   dependsOn tasks.named('spotlessCheck')
   dependsOn tasks.named('compileUiPreviewJava')
+  dependsOn tasks.named('previewScenarioCatalogSelfTest')
+  dependsOn tasks.named('verifyUiPreviewArtifacts')
   dependsOn tasks.named('checkstyleMain')
   dependsOn tasks.named('checkstyleTest')
   dependsOn tasks.named('pmdMain')

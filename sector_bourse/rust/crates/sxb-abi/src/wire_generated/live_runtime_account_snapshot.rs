@@ -103,6 +103,13 @@ mod _wire_generated_bindings {
         }
         let value_recent_ledger_events = value_recent_ledger_events_wire;
         output.recent_ledger_events = Some(value_recent_ledger_events);
+        let mut value_daily_history_wire = Vec::with_capacity(source.daily_history.len());
+        for value_daily_history_item in source.daily_history {
+            let value_daily_history_value = encode_sxb_account_snapshot_account_daily_history_entry_view(value_daily_history_item)?;
+            value_daily_history_wire.push(value_daily_history_value);
+        }
+        let value_daily_history = value_daily_history_wire;
+        output.daily_history = Some(value_daily_history);
         let value_realized_pnl = Box::new(crate::live_runtime_handle::read_view::encode_sxb_read_view_realized_pnl_view(source.realized_pnl)?);
         output.realized_pnl = Some(value_realized_pnl);
         let value_unrealized_pnl_summary = Box::new(encode_sxb_account_snapshot_unrealized_pnl_summary_view(source.unrealized_pnl_summary)?);
@@ -216,6 +223,25 @@ mod _wire_generated_bindings {
         output.dividend_income_minor_delta = value_dividend_income_minor_delta;
         let value_expense_minor_delta = source.expense_minor_delta;
         output.expense_minor_delta = value_expense_minor_delta;
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_account_snapshot_account_daily_history_entry_view(
+        source: AccountDailyHistoryEntryView,
+    ) -> Result<wire::SxbAccountSnapshotAccountDailyHistoryEntryViewV1T, String> {
+        let mut output = wire::SxbAccountSnapshotAccountDailyHistoryEntryViewV1T::default();
+        let value_game_day = source.game_day;
+        output.game_day = value_game_day;
+        let value_realized_pnl_minor_delta = source.realized_pnl_minor_delta;
+        output.realized_pnl_minor_delta = value_realized_pnl_minor_delta;
+        let value_dividend_income_minor_delta = source.dividend_income_minor_delta;
+        output.dividend_income_minor_delta = value_dividend_income_minor_delta;
+        let value_expense_minor_delta = source.expense_minor_delta;
+        output.expense_minor_delta = value_expense_minor_delta;
+        let value_net_pnl_minor_delta = source.net_pnl_minor_delta;
+        output.net_pnl_minor_delta = value_net_pnl_minor_delta;
+        let value_event_count = source.event_count;
+        output.event_count = value_event_count;
         Ok(output)
     }
 
@@ -400,6 +426,13 @@ mod _wire_generated_bindings {
         }
         let value_recent_ledger_events = value_recent_ledger_events_wire;
         output.recent_ledger_events = Some(value_recent_ledger_events);
+        let mut value_daily_history_wire = Vec::with_capacity(source.daily_history.len());
+        for value_daily_history_item in source.daily_history {
+            let value_daily_history_value = encode_sxb_account_snapshot_account_daily_history_entry_view(value_daily_history_item)?;
+            value_daily_history_wire.push(value_daily_history_value);
+        }
+        let value_daily_history = value_daily_history_wire;
+        output.daily_history = Some(value_daily_history);
         let value_realized_pnl = Box::new(crate::live_runtime_handle::read_view::encode_sxb_read_view_realized_pnl_view(source.realized_pnl)?);
         output.realized_pnl = Some(value_realized_pnl);
         let value_unrealized_pnl_summary = Box::new(encode_sxb_account_snapshot_unrealized_pnl_summary_view(source.unrealized_pnl_summary)?);

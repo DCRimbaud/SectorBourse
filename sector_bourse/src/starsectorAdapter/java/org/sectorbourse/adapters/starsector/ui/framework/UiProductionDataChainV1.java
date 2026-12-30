@@ -18,6 +18,9 @@ import org.sectorbourse.ui.UiDataChainCollectorV1;
 
 /** 生产控件统一数据链绑定入口。 */
 public final class UiProductionDataChainV1 {
+  /** 公司势力/行业浮窗选项的共享绑定标识；输入宿主与 retained 控件只引用此常量。 */
+  public static final String COMPANY_FILTER_OPTION_BINDING = "company-filter-options";
+
   private static final String PARSER_MARKET =
       "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult";
   private static final String PARSER_COMPANY =
@@ -37,12 +40,14 @@ public final class UiProductionDataChainV1 {
   private static final Set<Class<?>> PAINT_OVERRIDE_TYPES =
       immutableTypes(
           Button.class,
+          CompanyFilterPopoverV1.class,
           CompanyRailViewV1.class,
           ContextHeaderViewV1.class,
           GlyphButton.class,
           InlineTextNodeV1.class,
           MarketRailViewV1.class,
           MarketScreenerViewV1.class,
+          MetricStripViewV1.class,
           NumericInputModalV1.class,
           PriceChartCanvasV1.class,
           PriceChartViewV1.class,
@@ -100,11 +105,20 @@ public final class UiProductionDataChainV1 {
     return new Scope();
   }
 
-  /** 把动态字段绑定到真实绘制节点并登记到当前清单收集器。 */
-  public static boolean bindField(UiNode node, String id) {
+  /**
+   * 把动态字段绑定到真实绘制节点并登记到当前清单收集器。
+   *
+   * <p>生产清单收集作用域内字段契约必须存在，否则立即失败，禁止让无来源/无消费者的节点进入
+   * retained 树后才由运行时观察器发现。独立组件单测在作用域外仍可使用合成节点。
+   */
+  public static void bindField(UiNode node, String id) {
     FieldSpec spec = FIELDS.get(id);
     if (spec == null) {
-      return false;
+      if (ACTIVE_COLLECTOR.get() == null) {
+        // 独立组件单测可构造不带生产来源的合成节点；安装运行时 observer 后仍会同步报告未绑定。
+        return;
+      }
+      throw new IllegalArgumentException("unregistered production UI field contract: " + id);
     }
     UiDataChainBindingV1 binding =
         UiDataChainBindingV1.field(
@@ -119,14 +133,21 @@ public final class UiProductionDataChainV1 {
             .build();
     node.bindDataChain(binding);
     record(binding);
-    return true;
   }
 
-  /** 把交互控件绑定到真实 paint/handleInput 方法并登记到当前清单收集器。 */
-  public static boolean bindControl(UiNode node, String id) {
+  /**
+   * 把交互控件绑定到真实 paint/handleInput 方法并登记到当前清单收集器。
+   *
+   * <p>生产清单收集作用域内未知控件绑定立即拒绝，避免保留一个“看似可点、实际未接线”的控件。
+   */
+  public static void bindControl(UiNode node, String id) {
     ControlSpec spec = resolveControl(id);
     if (spec == null) {
-      return false;
+      if (ACTIVE_COLLECTOR.get() == null) {
+        // 合成单测不进入生产 inventory；生产场景收集和运行时 observer 均会拒绝遗漏的控件契约。
+        return;
+      }
+      throw new IllegalArgumentException("unregistered production UI control contract: " + id);
     }
     UiDataChainBindingV1 binding =
         UiDataChainBindingV1.control(
@@ -143,11 +164,33 @@ public final class UiProductionDataChainV1 {
             .build();
     node.bindDataChain(binding);
     record(binding);
-    return true;
   }
 
   public static boolean hasControl(String id) {
     return resolveControl(id) != null;
+  }
+
+  /**
+   * 判断真实动作路由是否由任一生产控件契约声明。
+   *
+   * <p>运行时动作白名单只从本注册表派生，不再在诊断类里维护第二份 OPTION 常量列表；新增控件只要
+   * 绑定到本注册表就会自动获得合法路由，漏登记则在构造期和离线场景清单阶段失败。
+   */
+  public static boolean handlesAction(String actionId) {
+    if (actionId == null || actionId.trim().isEmpty()) {
+      return false;
+    }
+    for (ControlSpec spec : CONTROLS.values()) {
+      if (spec.handlesAction(actionId)) {
+        return true;
+      }
+    }
+    for (ControlSpec spec : PREFIX_CONTROLS) {
+      if (spec.handlesAction(actionId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void record(UiDataChainBindingV1 binding) {
@@ -682,6 +725,13 @@ public final class UiProductionDataChainV1 {
         "RustCommittedSnapshot.account.fills",
         "snapshot.account",
         PARSER_TYPED);
+    addField(
+        result,
+        "account.calendar",
+        "account",
+        "RustCommittedSnapshot.account.dailyHistory",
+        "snapshot.account",
+        PARSER_TYPED);
     addViewportField(
         result,
         "account.activity.rows",
@@ -808,6 +858,27 @@ public final class UiProductionDataChainV1 {
         "shell",
         "workspace.navigation",
         "sxb.workspace:company-research",
+        "workspace.navigation");
+    addControl(
+        result,
+        "porthole",
+        "shell",
+        "workspace.navigation",
+        "sxb.workspace:porthole",
+        "workspace.navigation");
+    addControl(
+        result,
+        "trade-director",
+        "shell",
+        "workspace.navigation",
+        "sxb.workspace:trade-director",
+        "workspace.navigation");
+    addControl(
+        result,
+        "index",
+        "shell",
+        "workspace.navigation",
+        "sxb.workspace:index",
         "workspace.navigation");
     addControl(
         result,
@@ -973,6 +1044,13 @@ public final class UiProductionDataChainV1 {
         "company.rail.rows");
     addControl(
         result,
+        COMPANY_FILTER_OPTION_BINDING,
+        "company",
+        "company.rail.rows",
+        "sxb.company.faction.select:*|sxb.company.industry.select:*",
+        "company.rail.rows");
+    addControl(
+        result,
         "@company-page-previous",
         "company",
         "company.rail.visible_count",
@@ -999,6 +1077,20 @@ public final class UiProductionDataChainV1 {
         "market.screener.view",
         "sxb.market.screener.view:*",
         "market.screener.view");
+    addControl(
+        result,
+        "market-heat-scope-industry",
+        "market",
+        "market.screener.tiles",
+        "sxb.market.heatmap.industry",
+        "market.screener.tiles");
+    addControl(
+        result,
+        "market-heat-scope-company",
+        "market",
+        "market.screener.tiles",
+        "sxb.market.heatmap.company",
+        "market.screener.tiles");
     addControl(
         result,
         "market-sort-change",
@@ -1060,7 +1152,7 @@ public final class UiProductionDataChainV1 {
         "@market-screener-heat-select",
         "market",
         "market.screener.tiles",
-        "sxb.market.screener.sector:*",
+        "sxb.market.screener.sector:*|sxb.market.screener.select:*",
         "market.screener.tiles");
     addControl(
         result,
@@ -1590,7 +1682,8 @@ public final class UiProductionDataChainV1 {
         "account",
         "account.activity.mode",
         "sxb.account.activity:*",
-        "account.activity.mode");
+        "account.activity.mode",
+        "account.calendar");
     addControl(
         result,
         "@account-activity-previous",
@@ -1605,6 +1698,27 @@ public final class UiProductionDataChainV1 {
         "account.activity.visible_count",
         "sxb.account.activity.page.next",
         "account.activity.visible_count");
+    addControl(
+        result,
+        "account-calendar-previous",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.previous",
+        "account.calendar");
+    addControl(
+        result,
+        "account-calendar-next",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.next",
+        "account.calendar");
+    addControl(
+        result,
+        "@account-calendar-day",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.day:*",
+        "account.calendar");
     addControl(
         result,
         "market-enter-trade",
@@ -1829,6 +1943,36 @@ public final class UiProductionDataChainV1 {
     return new SourceSpec("RustCommittedSnapshot.uiState", "viewModel.overlay", PARSER_TYPED);
   }
 
+  /**
+   * 把控件契约中的动作表达式解析成精确或前缀匹配项。
+   *
+   * <p>表达式只允许 {@code exact}、{@code prefix*} 以及用 {@code |} 分隔的多个路由；中间通配符会在
+   * 类加载阶段直接拒绝，防止表面匹配成功、实际派发到另一族动作。
+   */
+  private static List<ActionRoutePattern> parseActionPatterns(String expression) {
+    String checked = expression == null ? "" : expression.trim();
+    if (checked.isEmpty()) {
+      throw new IllegalArgumentException("production UI control action pattern must not be blank");
+    }
+    String[] parts = checked.split("\\|", -1);
+    List<ActionRoutePattern> parsed = new ArrayList<ActionRoutePattern>(parts.length);
+    for (String rawPart : parts) {
+      String part = rawPart.trim();
+      if (part.isEmpty()) {
+        throw new IllegalArgumentException(
+            "production UI control action pattern contains an empty alternative: " + expression);
+      }
+      boolean wildcard = part.endsWith("*");
+      String value = wildcard ? part.substring(0, part.length() - 1) : part;
+      if (value.isEmpty() || value.indexOf('*') >= 0) {
+        throw new IllegalArgumentException(
+            "production UI control action wildcard must be a single trailing '*': " + part);
+      }
+      parsed.add(new ActionRoutePattern(value, wildcard));
+    }
+    return Collections.unmodifiableList(parsed);
+  }
+
   /** 单次收集作用域；关闭后清除线程局部 collector，不泄漏到下一次场景或战役。 */
   public static final class Scope implements AutoCloseable {
     private boolean closed;
@@ -1886,6 +2030,7 @@ public final class UiProductionDataChainV1 {
     final String viewModelField;
     final String actionId;
     final List<String> changedFields;
+    final List<ActionRoutePattern> actionPatterns;
 
     ControlSpec(
         String id,
@@ -1906,6 +2051,30 @@ public final class UiProductionDataChainV1 {
       this.viewModelField = viewModelField;
       this.actionId = actionId;
       this.changedFields = changedFields;
+      this.actionPatterns = parseActionPatterns(actionId);
+    }
+
+    boolean handlesAction(String concreteActionId) {
+      for (ActionRoutePattern pattern : actionPatterns) {
+        if (pattern.matches(concreteActionId)) {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+
+  private static final class ActionRoutePattern {
+    final String value;
+    final boolean prefix;
+
+    ActionRoutePattern(String value, boolean prefix) {
+      this.value = value;
+      this.prefix = prefix;
+    }
+
+    boolean matches(String actionId) {
+      return prefix ? actionId.startsWith(value) : actionId.equals(value);
     }
   }
 

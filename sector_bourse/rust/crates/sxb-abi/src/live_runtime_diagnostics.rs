@@ -1360,7 +1360,7 @@ mod tests {
         assert_eq!(boundary_from_wire("NOPE"), None);
         assert_eq!(severity_from_wire("CRITICAL"), None);
         assert_eq!(recoverability_from_wire("FATAL"), None);
-        assert_eq!(state_effect_from_wire("UNKNOWN").is_some(), true);
+        assert!(state_effect_from_wire("UNKNOWN").is_some());
     }
 
     #[test]
@@ -1486,7 +1486,7 @@ mod tests {
         assert_eq!(closed["status"], "CLOSED");
         let bytes = fs::read(root.join("flight.sxb"))?;
         let snapshot = decode_snapshot(&bytes)?;
-        assert!(snapshot.len() > 0);
+        assert!(!snapshot.is_empty());
         let late: serde_json::Value =
             serde_json::from_str(&flush(handle, r#"{"schemaVersion":1}"#))?;
         assert_eq!(late["diagnosticCode"], "SXB-DIAG-HANDLE-CLOSED");

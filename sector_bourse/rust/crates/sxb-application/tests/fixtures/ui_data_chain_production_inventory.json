@@ -11,9 +11,9 @@
     {"id": "orders", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company-research", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "diagnostics", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "inspector", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "campaign_pause", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "porthole", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "trade-director", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "index", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "shell.close", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.watchlist.rows", "surface": "market", "kind": "DYNAMIC_FIELD"},
     {"id": "market.watchlist.total_count", "surface": "market", "kind": "DYNAMIC_FIELD"},
@@ -26,8 +26,6 @@
     {"id": "sxb.market.sort.market_cap", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.market.group.faction", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.market.period.cycle", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "market.page.previous", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "market.page.next", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.row.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.row.watchlist", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "workspace.context.header", "surface": "shell", "kind": "DYNAMIC_FIELD"},
@@ -107,6 +105,8 @@
     {"id": "market.screener.row.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.previous", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.next", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market-heat-scope-industry", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market-heat-scope-company", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.heat.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.inspector", "surface": "market", "kind": "DYNAMIC_FIELD"},
     {"id": "market-enter-trade", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
@@ -125,6 +125,7 @@
     {"id": "account.positions", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.ledger", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.fills", "surface": "account", "kind": "DYNAMIC_FIELD"},
+    {"id": "account.calendar", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.rows", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.total_count", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.visible_count", "surface": "account", "kind": "DYNAMIC_FIELD"},
@@ -136,6 +137,9 @@
     {"id": "account.activity.tab", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.activity.previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.activity.next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-calendar-previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-calendar-next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.calendar.day", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.wallet", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "wallet-deposit-input", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "wallet-deposit-submit", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
@@ -154,8 +158,6 @@
     {"id": "sxb.company.industry.cycle", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.company.status.cycle", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company-clear-filters", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "company.page.previous", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "company.page.next", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.research.content", "surface": "company", "kind": "DYNAMIC_FIELD"},
     {"id": "company.research.page", "surface": "company", "kind": "DYNAMIC_FIELD"},
     {"id": "company.research.total_pages", "surface": "company", "kind": "DYNAMIC_FIELD"},
@@ -206,7 +208,8 @@
     {"id": "company-migration-refresh", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company-migration-cancel", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company-migration-close", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "company-migration-continue", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"}
+    {"id": "company-migration-continue", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "company-filter-options", "surface": "company", "kind": "INTERACTIVE_CONTROL"}
   ]},
   "decoration_constants": [{"key": "shell.header.divider", "value": "#374151"}],
   "entries": [
@@ -216,7 +219,7 @@
       "sources": [{"name": "RustCommittedSnapshot.runtime", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.runtime",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "workspace.header", "read_only": true, "consumers": ["TradingWorkstationHeaderViewV1.paint"]},
+      "view_model": {"field": "workspace.header", "read_only": true, "consumers": ["TradingWorkstationHeaderViewV1.paint", "ReadOnlyDataViewV1.paint"]},
       "handlers": {"draw": "TradingWorkstationHeaderViewV1.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
@@ -306,7 +309,7 @@
       "action": {"action_id": "sxb.workspace:company-research", "postcondition": {"changed_view_model_fields": ["workspace.navigation"], "requires_committed_refresh": true}}
     },
     {
-      "id": "diagnostics",
+      "id": "porthole",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.runtime", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.runtime",
@@ -314,29 +317,29 @@
       "view_model": {"field": "workspace.navigation", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.workspace:diagnostics", "postcondition": {"changed_view_model_fields": ["workspace.navigation"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.workspace:porthole", "postcondition": {"changed_view_model_fields": ["workspace.navigation"], "requires_committed_refresh": true}}
     },
     {
-      "id": "inspector",
+      "id": "trade-director",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.runtime", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.runtime",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "workspace.inspector", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "view_model": {"field": "workspace.navigation", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.inspector.toggle", "postcondition": {"changed_view_model_fields": ["workspace.inspector"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.workspace:trade-director", "postcondition": {"changed_view_model_fields": ["workspace.navigation"], "requires_committed_refresh": true}}
     },
     {
-      "id": "campaign_pause",
+      "id": "index",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.runtime", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.runtime",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "workspace.campaign_pause", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "view_model": {"field": "workspace.navigation", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.workstation.pause.toggle", "postcondition": {"changed_view_model_fields": ["workspace.campaign_pause"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.workspace:index", "postcondition": {"changed_view_model_fields": ["workspace.navigation"], "requires_committed_refresh": true}}
     },
     {
       "id": "shell.close",
@@ -466,28 +469,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.market.period.cycle", "postcondition": {"changed_view_model_fields": ["market.rail.view"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "market.page.previous",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.markets",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "market.watchlist.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.page.previous", "postcondition": {"changed_view_model_fields": ["market.watchlist.visible_count"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "market.page.next",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.markets",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "market.watchlist.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.page.next", "postcondition": {"changed_view_model_fields": ["market.watchlist.visible_count"], "requires_committed_refresh": true}}
     },
     {
       "id": "market.row.select",
@@ -1335,6 +1316,28 @@
       "action": {"action_id": "sxb.market.screener.page.next", "postcondition": {"changed_view_model_fields": ["market.screener.visible_count"], "requires_committed_refresh": true}}
     },
     {
+      "id": "market-heat-scope-industry",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "market.screener.tiles", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.market.heatmap.industry", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "market-heat-scope-company",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "market.screener.tiles", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.market.heatmap.company", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+    },
+    {
       "id": "market.screener.heat.select",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1343,7 +1346,7 @@
       "view_model": {"field": "market.screener.tiles", "read_only": true, "consumers": ["SectorHeatmapV1.paint", "SectorHeatmapV1.handleInput"]},
       "handlers": {"draw": "SectorHeatmapV1.paint", "hit": "SectorHeatmapV1.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.screener.sector:*", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.market.screener.sector:*|sxb.market.screener.select:*", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
     },
     {
       "id": "market.inspector",
@@ -1523,6 +1526,16 @@
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
+      "id": "account.calendar",
+      "kind": "DYNAMIC_FIELD",
+      "sources": [{"name": "RustCommittedSnapshot.account.dailyHistory", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
+      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
+    },
+    {
       "id": "account.activity.rows",
       "kind": "DYNAMIC_FIELD",
       "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1613,7 +1626,7 @@
       "view_model": {"field": "account.activity.mode", "read_only": true, "consumers": ["Tabs.paint", "Tabs.handleInput"]},
       "handlers": {"draw": "Tabs.paint", "hit": "Tabs.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.account.activity:*", "postcondition": {"changed_view_model_fields": ["account.activity.mode"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.account.activity:*", "postcondition": {"changed_view_model_fields": ["account.activity.mode", "account.calendar"], "requires_committed_refresh": true}}
     },
     {
       "id": "account.activity.previous",
@@ -1638,13 +1651,46 @@
       "action": {"action_id": "sxb.account.activity.page.next", "postcondition": {"changed_view_model_fields": ["account.activity.visible_count"], "requires_committed_refresh": true}}
     },
     {
+      "id": "account-calendar-previous",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.previous", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account-calendar-next",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.next", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account.calendar.day",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.day:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
       "id": "account.wallet",
       "kind": "DYNAMIC_FIELD",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
+      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint", "TradingPanelViewV1.paint"]},
+      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1830,28 +1876,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.company.filters.clear", "postcondition": {"changed_view_model_fields": ["company.rail.rows"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "company.page.previous",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "company.rail.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.page.previous", "postcondition": {"changed_view_model_fields": ["company.rail.visible_count"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "company.page.next",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "company.rail.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.page.next", "postcondition": {"changed_view_model_fields": ["company.rail.visible_count"], "requires_committed_refresh": true}}
     },
     {
       "id": "company.research.content",
@@ -2393,6 +2417,17 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.company.migration.close", "postcondition": {"changed_view_model_fields": ["company_migration.action"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "company-filter-options",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.companies",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
+      "view_model": {"field": "company.rail.rows", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.company.faction.select:*|sxb.company.industry.select:*", "postcondition": {"changed_view_model_fields": ["company.rail.rows"], "requires_committed_refresh": true}}
     },
     {
       "id": "shell.header.divider",

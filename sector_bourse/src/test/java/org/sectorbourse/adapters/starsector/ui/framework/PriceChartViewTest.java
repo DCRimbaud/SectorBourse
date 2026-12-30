@@ -77,6 +77,30 @@ class PriceChartViewTest {
   }
 
   @Test
+  void englishAxisAndOhlcLabelsRemainCompleteWithoutEllipsis() {
+    PriceChartContentV1 content =
+        sampleContent(
+            false,
+            new TestListener(),
+            PriceChartViewportV1.DEFAULT_VISIBLE_POINTS,
+            0,
+            new TestCopy(true));
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+
+    root.layout(UiRect.viewport(1000f, 680f), context);
+    root.paint(context);
+
+    assertTrue(context.texts().stream().anyMatch(value -> value.startsWith("Open:")));
+    assertTrue(context.texts().stream().anyMatch(value -> value.startsWith("Close:")));
+    assertFalse(
+        context.texts().stream().anyMatch(value -> value.contains("...:")),
+        context.texts().toString());
+  }
+
+  @Test
   void sharedTreePaintsNiceAxisMetricsNonOverlappingOverlaysAndBalancedClips() {
     PriceChartContentV1 content = sampleContent(false);
     PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
@@ -936,6 +960,16 @@ class PriceChartViewTest {
 
   private static PriceChartContentV1 sampleContent(
       boolean lineMode, TestListener listener, int preferredVisiblePoints, int tradeCount) {
+    return sampleContent(
+        lineMode, listener, preferredVisiblePoints, tradeCount, new TestCopy(false));
+  }
+
+  private static PriceChartContentV1 sampleContent(
+      boolean lineMode,
+      TestListener listener,
+      int preferredVisiblePoints,
+      int tradeCount,
+      PriceChartContentV1.CopyV1 copy) {
     if (tradeCount < 0 || tradeCount > 20) {
       throw new IllegalArgumentException("tradeCount must be between 0 and 20");
     }
@@ -1011,7 +1045,7 @@ class PriceChartViewTest {
               realizedPnl,
               OptionalLong.of(cost)));
     }
-    return PriceChartContentV1.builder(new TestCopy())
+    return PriceChartContentV1.builder(copy)
         .mode(lineMode ? PriceChartContentV1.ModeV1.LINE : PriceChartContentV1.ModeV1.CANDLE)
         .indicator(lineMode ? PriceChartIndicatorV1.MACD : PriceChartIndicatorV1.KDJ)
         .volumeVisible(true)
@@ -1144,6 +1178,16 @@ class PriceChartViewTest {
   }
 
   private static final class TestCopy implements PriceChartContentV1.CopyV1 {
+    private final boolean longEnglish;
+
+    private TestCopy() {
+      this(false);
+    }
+
+    private TestCopy(boolean longEnglish) {
+      this.longEnglish = longEnglish;
+    }
+
     @Override
     public String instrumentName() {
       return "Test Works";
@@ -1156,32 +1200,32 @@ class PriceChartViewTest {
 
     @Override
     public String openLabel() {
-      return "O";
+      return longEnglish ? "Open" : "O";
     }
 
     @Override
     public String highLabel() {
-      return "H";
+      return longEnglish ? "High" : "H";
     }
 
     @Override
     public String lowLabel() {
-      return "L";
+      return longEnglish ? "Low" : "L";
     }
 
     @Override
     public String closeLabel() {
-      return "C";
+      return longEnglish ? "Close" : "C";
     }
 
     @Override
     public String volumeLabel() {
-      return "VOL";
+      return longEnglish ? "Vol" : "VOL";
     }
 
     @Override
     public String previousCloseLabel() {
-      return "PREV";
+      return longEnglish ? "Prev" : "PREV";
     }
 
     @Override
@@ -1289,7 +1333,11 @@ class PriceChartViewTest {
 
     @Override
     public String priceLabel(long raw) {
-      return "P" + raw;
+      return longEnglish
+          ? java.math.BigDecimal.valueOf(raw, 4)
+              .setScale(2, java.math.RoundingMode.HALF_UP)
+              .toPlainString()
+          : "P" + raw;
     }
 
     @Override

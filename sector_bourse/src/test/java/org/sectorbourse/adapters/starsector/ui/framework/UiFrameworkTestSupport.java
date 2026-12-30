@@ -11,7 +11,10 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 final class UiFrameworkTestSupport {
   private UiFrameworkTestSupport() {}
@@ -35,6 +38,7 @@ final class UiFrameworkTestSupport {
   static final class RecordingRenderContext implements UiRenderContext {
     private final UiTheme theme;
     private final long animationTimeNanos;
+    private final Map<String, String> displayTextOverrides;
     private final List<UiRect> pushedClips = new ArrayList<UiRect>();
     private final List<String> fills = new ArrayList<String>();
     private final List<UiRect> fillBounds = new ArrayList<UiRect>();
@@ -49,12 +53,34 @@ final class UiFrameworkTestSupport {
     private int popCount;
 
     RecordingRenderContext(UiTheme theme) {
-      this(theme, 0L);
+      this(theme, 0L, Collections.<String, String>emptyMap());
     }
 
     RecordingRenderContext(UiTheme theme, long animationTimeNanos) {
+      this(theme, animationTimeNanos, Collections.<String, String>emptyMap());
+    }
+
+    RecordingRenderContext(UiTheme theme, Map<String, String> displayTextOverrides) {
+      this(theme, 0L, displayTextOverrides);
+    }
+
+    RecordingRenderContext(
+        UiTheme theme, long animationTimeNanos, Map<String, String> displayTextOverrides) {
       this.theme = theme;
       this.animationTimeNanos = animationTimeNanos;
+      this.displayTextOverrides =
+          Collections.unmodifiableMap(
+              displayTextOverrides == null
+                  ? Collections.<String, String>emptyMap()
+                  : new HashMap<String, String>(displayTextOverrides));
+    }
+
+    @Override
+    public String displayText(String text) {
+      // 测试上下文模拟预览后端切换语言：测量和裁剪前必须先替换整段显示文本。
+      String checked = Objects.requireNonNull(text, "text");
+      String mapped = displayTextOverrides.get(checked);
+      return mapped == null ? checked : mapped;
     }
 
     @Override

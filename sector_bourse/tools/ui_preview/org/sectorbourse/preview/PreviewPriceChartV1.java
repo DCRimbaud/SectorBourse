@@ -458,7 +458,7 @@ final class PreviewPriceChartV1 {
 
     @Override
     public String previousCloseLabel() {
-      return "昨收";
+      return english() ? "Prev" : "昨收";
     }
 
     @Override
@@ -473,7 +473,7 @@ final class PreviewPriceChartV1 {
 
     @Override
     public String axisPercentLabel(long referenceRaw, long priceRaw) {
-      return percent(referenceRaw, priceRaw);
+      return percentAxis(referenceRaw, priceRaw);
     }
 
     @Override
@@ -507,17 +507,17 @@ final class PreviewPriceChartV1 {
 
     @Override
     public String tradeLaneLabel() {
-      return "回合泳道";
+      return english() ? "Trips" : "回合泳道";
     }
 
     @Override
     public String tradeLaneCountLabel(int count) {
-      return count + " 笔";
+      return english() ? Integer.toString(count) : count + " 笔";
     }
 
     @Override
     public String tradeLaneEmptyLabel() {
-      return "当前区间暂无已平仓回合";
+      return english() ? "No closed trades" : "当前区间暂无已平仓回合";
     }
 
     @Override
@@ -761,6 +761,24 @@ final class PreviewPriceChartV1 {
               .multiply(BigDecimal.valueOf(100L))
               .divide(BigDecimal.valueOf(previous), 2, RoundingMode.HALF_UP);
       return (change.signum() > 0 ? "+" : "") + change.stripTrailingZeros().toPlainString() + "%";
+    }
+
+    private static String percentAxis(long previous, long current) {
+      if (previous <= 0L) {
+        return "-";
+      }
+      BigDecimal change =
+          BigDecimal.valueOf(current - previous)
+              .multiply(BigDecimal.valueOf(100L))
+              .divide(BigDecimal.valueOf(previous), 2, RoundingMode.HALF_UP);
+      // 右轴空间有限：大波动用整数百分比，小波动保留一位，精确值仍在报价条和提示中展示。
+      int scale = change.abs().compareTo(BigDecimal.TEN) >= 0 ? 0 : 1;
+      change = change.setScale(scale, RoundingMode.HALF_UP).stripTrailingZeros();
+      return (change.signum() > 0 ? "+" : "") + change.toPlainString() + "%";
+    }
+
+    private static boolean english() {
+      return org.sectorbourse.preview.PreviewCopyV1.english();
     }
 
     private static String optionalVolume(OptionalLong value) {

@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证公司左栏搜索框、筛选、清空、分页、动态行替换、焦点、长文案、裁剪和构造失败边界。
+ * 测试职责：验证公司左栏搜索框、固定筛选按钮、选中摘要、滚轮窗口、动态行替换、焦点、裁剪和构造失败边界。
  * 边界：仅使用记录绘制上下文和确定性内容，不启动游戏、不读取运行时或正式存档。
  * 失败诊断：先检查控件尺寸与点击动作，再检查搜索焦点保持、动态行更新、clip 配对和非法输入拒绝。
  */
@@ -38,7 +38,6 @@ class CompanyRailViewTest {
     assertTrue(view.filterButton(0).bounds().isPositive());
     assertTrue(view.filterButton(2).bounds().isPositive());
     assertFalse(view.clearButton().bounds().isPositive());
-    assertFalse(view.previousButton().bounds().isPositive());
     assertTrue(view.rowButton(0).bounds().isPositive());
     assertTrue(view.rowButton(2).bounds().isPositive());
     assertFalse(view.rowButton(3).bounds().isPositive());
@@ -65,10 +64,11 @@ class CompanyRailViewTest {
   }
 
   @Test
-  void updateContentReplacesRowsClearAndPagerWithoutReplacingOrBlurringSearchField() {
+  void updateContentReplacesRowsClearAndScrollWithoutReplacingOrBlurringSearchField() {
     AtomicInteger events = new AtomicInteger();
     List<String> changed = new ArrayList<String>();
-    CompanyRailContentV1 initial = sampleContent(events, changed, false);
+    List<Integer> scrollDeltas = new ArrayList<Integer>();
+    CompanyRailContentV1 initial = sampleContent(events, changed, false, scrollDeltas);
     CompanyRailViewV1 view = new CompanyRailViewV1(300, 600, initial);
     UiRoot root = new UiRoot(view);
     for (UiNode target : view.focusTargets()) {
@@ -83,7 +83,7 @@ class CompanyRailViewTest {
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(KeyboardCodes.A, 0, 'x')));
     assertTrue(view.searchText().equals("x"));
 
-    CompanyRailContentV1 updated = sampleContent(events, changed, true);
+    CompanyRailContentV1 updated = sampleContent(events, changed, true, scrollDeltas);
     assertTrue(view.updateContent(updated));
     assertSame(originalSearch, view.searchField());
     assertTrue(originalSearch.isFocused());
@@ -93,11 +93,8 @@ class CompanyRailViewTest {
     root.paint(repaint);
 
     assertTrue(view.clearButton().bounds().isPositive());
-    assertTrue(view.previousButton().bounds().isPositive());
-    assertTrue(view.nextButton().bounds().isPositive());
     assertTrue(view.rowButton(4).bounds().isPositive());
     assertTrue(repaint.texts().stream().anyMatch(value -> value.contains("新增公司")));
-    assertTrue(repaint.texts().stream().anyMatch(value -> value.contains("1/2")));
     click(root, view.rowButton(4).bounds());
     assertEquals(1, events.get(), "row activation");
     assertTrue(view.clearButton().isEnabled());
@@ -112,10 +109,15 @@ class CompanyRailViewTest {
     assertTrue(view.clearButton().isPressed());
     assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(clearX, clearY, 0)));
     assertEquals(2, events.get(), "clear activation");
-    click(root, view.previousButton().bounds());
-    assertEquals(3, events.get(), "previous activation");
-    click(root, view.nextButton().bounds());
-    assertEquals(4, events.get(), "next activation");
+    float rowX = view.rowButton(0).bounds().x() + view.rowButton(0).bounds().width() * 0.5f;
+    float rowY = view.rowButton(0).bounds().y() + view.rowButton(0).bounds().height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(rowX, rowY, -1f)));
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(rowX, rowY, 1f)));
+    assertEquals(Arrays.asList(3), scrollDeltas);
+    root.requestFocus(view.rowButton(0));
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_DOWN, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_UP, 0)));
+    assertEquals(Arrays.asList(3, 1), scrollDeltas);
 
     CompanyRailContentV1 changedSearchId =
         CompanyRailContentV1.builder()
@@ -224,7 +226,7 @@ class CompanyRailViewTest {
   }
 
   @Test
-  void industryFilterButtonShowsSelectedNameInPlace() {
+  void filterButtonsKeepStableNamesAndSelectedValueUsesFullWidthStrip() {
     AtomicInteger events = new AtomicInteger();
     CompanyRailContentV1 initial =
         CompanyRailContentV1.builder()
@@ -250,22 +252,43 @@ class CompanyRailViewTest {
                     action("faction", "势力", events),
                     new CompanyRailContentV1.ActionV1(
                         "industry",
-                        "采矿",
+                        "行业",
                         true,
                         true,
                         CompanyRailContentV1.ToneV1.ACCENT,
                         events::incrementAndGet),
                     action("status", "状态", events)))
+            .selections(
+                Arrays.asList(
+                    new CompanyRailContentV1.SelectionV1(
+                        "industry",
+                        "行业",
+                        "采矿",
+                        CompanyRailContentV1.ToneV1.ACCENT)))
             .rows(Collections.<CompanyRailContentV1.RowV1>emptyList())
             .emptyMessage("没有公司")
             .build();
     assertTrue(view.updateContent(selected));
-    assertEquals("采矿", view.filterButton(1).label());
+    assertEquals("行业", view.filterButton(1).label());
     assertEquals("行业", initial.filters().get(1).label());
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(300f, 600f), context);
+    root.paint(context);
+    assertTrue(context.texts().stream().anyMatch(value -> value.contains("采矿")));
+    assertEquals("industry", selected.selections().get(0).id());
   }
 
   private static CompanyRailContentV1 sampleContent(
       AtomicInteger events, List<String> changed, boolean expanded) {
+    return sampleContent(events, changed, expanded, new ArrayList<Integer>());
+  }
+
+  private static CompanyRailContentV1 sampleContent(
+      AtomicInteger events,
+      List<String> changed,
+      boolean expanded,
+      List<Integer> scrollDeltas) {
     List<CompanyRailContentV1.RowV1> rows = new ArrayList<CompanyRailContentV1.RowV1>();
     rows.add(
         row("instrument:a", "星际冶金集团", "正常", CompanyRailContentV1.ToneV1.POSITIVE, false, events));
@@ -311,9 +334,7 @@ class CompanyRailViewTest {
                   false,
                   CompanyRailContentV1.ToneV1.INFO,
                   events::incrementAndGet))
-          .pager(
-              new CompanyRailContentV1.PagerV1(
-                  "1/2", true, true, events::incrementAndGet, events::incrementAndGet));
+          .scroll(new RailScrollV1(0, rows.size(), 12, scrollDeltas::add));
     }
     return builder.build();
   }

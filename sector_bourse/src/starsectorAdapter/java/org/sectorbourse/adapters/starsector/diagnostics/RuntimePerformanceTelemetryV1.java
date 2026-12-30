@@ -20,6 +20,7 @@ import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
 import org.sectorbourse.diagnostics.RuntimePerformanceSamplerV1;
 import org.sectorbourse.diagnostics.RuntimePersistenceStageV1;
+import org.sectorbourse.diagnostics.RuntimeUiStageV1;
 
 /** Starsector 终端运行时性能证据的 owner-thread 入口。 */
 public final class RuntimePerformanceTelemetryV1 {
@@ -66,6 +67,11 @@ public final class RuntimePerformanceTelemetryV1 {
   /** 记录一次 Rust JNI 读取阶段耗时。 */
   public static void recordJniStage(RuntimeJniStageV1 stage, long durationNanos) {
     SAMPLER.recordJniStage(stage, durationNanos);
+  }
+
+  /** 记录一次终端主线程业务阶段耗时。 */
+  public static void recordUiStage(RuntimeUiStageV1 stage, long durationNanos) {
+    SAMPLER.recordUiStage(stage, durationNanos);
   }
 
   /** 记录一次游戏内持久化阶段耗时；样本跨终端对话框会话保留。 */
@@ -129,13 +135,14 @@ public final class RuntimePerformanceTelemetryV1 {
   private static JSONObject toJson(
       String sessionId, RuntimePerformanceSamplerV1.SnapshotV1 snapshot) throws JSONException {
     JSONObject root = new JSONObject();
-    root.put("schemaVersion", 3);
+    root.put("schemaVersion", 4);
     root.put("sessionId", sessionId == null ? "" : sessionId);
     root.put("generatedAt", Instant.now().toString());
     root.put("samplingWindowMs", millis(snapshot.elapsedNanos()));
     root.put("frame", frameJson(snapshot));
     root.put("render", renderJson(snapshot));
     root.put("jni", jniJson(snapshot));
+    root.put("uiStages", uiStagesJson(snapshot));
     root.put("persistence", persistenceJson(snapshot));
     root.put("jvm", jvmJson(snapshot));
     root.put("display", displayJson());
@@ -197,6 +204,21 @@ public final class RuntimePerformanceTelemetryV1 {
       persistence.put(stage.stage().code(), metrics);
     }
     return persistence;
+  }
+
+  private static JSONObject uiStagesJson(RuntimePerformanceSamplerV1.SnapshotV1 snapshot)
+      throws JSONException {
+    JSONObject stages = new JSONObject();
+    for (RuntimePerformanceSamplerV1.UiStageSnapshotV1 stage : snapshot.uiStages()) {
+      JSONObject metrics = new JSONObject();
+      metrics.put("samples", stage.sampleCount());
+      putMetric(metrics, "p50Ms", stage.p50Nanos());
+      putMetric(metrics, "p95Ms", stage.p95Nanos());
+      putMetric(metrics, "p99Ms", stage.p99Nanos());
+      putMetric(metrics, "meanMs", stage.meanNanos());
+      stages.put(stage.stage().code(), metrics);
+    }
+    return stages;
   }
 
   private static JSONObject jvmJson(RuntimePerformanceSamplerV1.SnapshotV1 snapshot)
@@ -292,6 +314,13 @@ public final class RuntimePerformanceTelemetryV1 {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformanceJniStage(stage, durationNanos);
+      }
+    }
+
+    private void recordUiStage(RuntimeUiStageV1 stage, long durationNanos) {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.recordPerformanceUiStage(stage, durationNanos);
       }
     }
 

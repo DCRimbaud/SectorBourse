@@ -604,7 +604,7 @@ mod tests {
         assert!(ups > 150, "ups={ups}");
         assert!(downs > 150, "downs={downs}");
         assert!(flips > 60, "flips={flips}");
-        assert!(mean_abs >= 25 && mean_abs <= 350, "mean_abs={mean_abs}");
+        assert!((25..=350).contains(&mean_abs), "mean_abs={mean_abs}");
         assert!(extreme_days > 0, "extreme_days={extreme_days}");
     }
 

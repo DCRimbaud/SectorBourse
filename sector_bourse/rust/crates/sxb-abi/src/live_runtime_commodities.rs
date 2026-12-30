@@ -2087,8 +2087,7 @@ mod tests {
                     .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string()))?;
                 entry.state_hash = entry
                     .committed
-                    .state_hash_for_runtime_hash(snapshot.state_hash())
-                    .map_err(|failure| failure)?;
+                    .state_hash_for_runtime_hash(snapshot.state_hash())?;
                 index = index.checked_add(1).ok_or_else(|| {
                     LiveFailure::diagnostic("SXB-LIVE-TEST", "setup index overflow")
                 })?;

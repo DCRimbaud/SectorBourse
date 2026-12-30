@@ -13,7 +13,7 @@
 //! 已知风险：
 //!   本测试集只覆盖解码鲁棒性，不替代跨 owner 状态转移、持久化恢复或长稳仿真测试。
 //!
-//! 最近修改：2026-12-20 07:51:42 +08:00
+//! 最近修改：2026-12-29
 //! SXB-RUST-FILE-HEADER:END
 
 use sha2::{Digest, Sha256};
@@ -115,20 +115,67 @@ fn sector_bourse_journal_decoder_obeys_corruption_properties() -> TestResult<()>
 
 #[test]
 fn company_lifecycle_snapshot_decoder_obeys_corruption_properties() -> TestResult<()> {
-    let canonical = canonical_fixture(COMPANY_JSON);
-    verify_codec(
-        CodecConfig {
-            name: "company_lifecycle_snapshot",
-            seed: COMPANY_SEED,
-            canonical,
-            schema_marker: "\"schema_version\":1",
-            unknown_schema: "\"schema_version\":999",
-            array_field_marker: "\"states\":[",
-            hash_field: "state_hash",
-        },
+    // 旧 V1 fixture 仍必须可读，但代码只写出当前 V2 规范编码；先验证迁移后的
+    // 合法样本严格往返，再分别对 V1 旧输入和 V2 canonical 输入做损坏性质测试。
+    let decoded_legacy = decode_expect_ok(
+        "company_lifecycle_snapshot/legacy-decode",
+        COMPANY_JSON,
+        decode_company_lifecycle_snapshot,
+    )?;
+    let canonical = encode_expect_ok(
+        "company_lifecycle_snapshot/legacy-migration-encode",
+        COMPANY_JSON,
+        &decoded_legacy,
+        encode_company_lifecycle_snapshot,
+    )?;
+    if canonical == COMPANY_JSON {
+        return Err(input_error(
+            "company_lifecycle_snapshot/legacy-migration-bytes",
+            "legacy V1 fixture was not rewritten to V2 canonical bytes",
+            COMPANY_JSON,
+        ));
+    }
+    if !canonical.contains("\"canonical_encoding_version\":2") {
+        return Err(input_error(
+            "company_lifecycle_snapshot/legacy-migration-version",
+            "migrated fixture does not declare canonical_encoding_version=2",
+            &canonical,
+        ));
+    }
+    let migrated_roundtrip = decode_expect_ok(
+        "company_lifecycle_snapshot/legacy-migration-roundtrip",
+        &canonical,
+        decode_company_lifecycle_snapshot,
+    )?;
+    if migrated_roundtrip != decoded_legacy {
+        return Err(input_error(
+            "company_lifecycle_snapshot/legacy-migration-mismatch",
+            "migrated V2 canonical bytes did not preserve the decoded snapshot",
+            &canonical,
+        ));
+    }
+
+    let current = CodecConfig {
+        name: "company_lifecycle_snapshot",
+        seed: COMPANY_SEED,
+        canonical: &canonical,
+        schema_marker: "\"schema_version\":1",
+        unknown_schema: "\"schema_version\":999",
+        array_field_marker: "\"states\":[",
+        hash_field: "state_hash",
+    };
+    verify_legal_roundtrip(
+        &current,
         decode_company_lifecycle_snapshot,
         encode_company_lifecycle_snapshot,
-    )
+    )?;
+    verify_corruption_properties(&current, decode_company_lifecycle_snapshot)?;
+
+    let legacy = CodecConfig {
+        canonical: COMPANY_JSON,
+        ..current
+    };
+    verify_corruption_properties(&legacy, decode_company_lifecycle_snapshot)
 }
 
 #[test]
@@ -159,6 +206,13 @@ where
     E: Debug,
 {
     verify_legal_roundtrip(&config, decode, encode)?;
+    verify_corruption_properties(&config, decode)
+}
+
+fn verify_corruption_properties<T, E>(
+    config: &CodecConfig<'_>,
+    decode: fn(&str) -> Result<T, E>,
+) -> TestResult<()> {
     verify_targeted_corruption(&config, decode)?;
     verify_random_truncations(&config, decode)?;
     verify_random_bit_flips(&config, decode)?;

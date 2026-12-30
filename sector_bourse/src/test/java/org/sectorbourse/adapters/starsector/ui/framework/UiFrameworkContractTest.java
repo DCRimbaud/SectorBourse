@@ -134,16 +134,90 @@ class UiFrameworkContractTest {
     assertEquals(TradingWorkstationPaletteV1.WARNING, theme.colors().warning());
     assertEquals(TradingWorkstationPaletteV1.NEGATIVE, theme.colors().critical());
     assertEquals(TradingWorkstationPaletteV1.POSITIVE, theme.colors().success());
+    assertEquals(TradingWorkstationPaletteV1.CHART_WARM, theme.colors().warm());
+    assertEquals(TradingWorkstationPaletteV1.CHART_MA5, theme.colors().ma5());
+    assertEquals(TradingWorkstationPaletteV1.CHART_MA10, theme.colors().ma10());
+    assertEquals(TradingWorkstationPaletteV1.CHART_MA20, theme.colors().ma20());
     assertEquals(22, theme.typography().titleSize());
     assertEquals(16, theme.typography().numericSize());
     assertEquals(48, theme.metrics().commandBarHeight());
-    assertEquals(16, theme.borders().panelRadius());
-    assertEquals(8, theme.borders().controlRadius());
-    assertEquals(20, theme.borders().modalRadius());
+    assertEquals(18, theme.borders().panelRadius());
+    assertEquals(12, theme.borders().controlRadius());
+    assertEquals(22, theme.borders().modalRadius());
     assertEquals(4, theme.numberFormats().moneyDecimals());
     assertEquals(2, theme.numberFormats().percentDecimals());
     assertSame(theme, UiTheme.load(() -> theme));
     assertThrows(NullPointerException.class, () -> UiTheme.load(() -> null));
+  }
+
+  @Test
+  void directionalSurfaceAndInkFollowTheConfiguredThemeTokens() {
+    UiTheme.Colors base = UiTheme.defaults().colors();
+    UiTheme.Colors custom =
+        new UiTheme.Colors(
+            base.background(),
+            base.surface(),
+            base.surfaceAlternate(),
+            base.rail(),
+            base.border(),
+            base.text(),
+            base.mutedText(),
+            base.focus(),
+            base.info(),
+            0xff2050d0,
+            0xffd08020,
+            base.warning(),
+            base.critical(),
+            base.success(),
+            base.warm(),
+            base.ma5(),
+            base.ma10(),
+            base.ma20());
+
+    int positive = custom.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false);
+    int negative = custom.directionalFill(UiSemanticToneV1.NEGATIVE, 0.5f, false);
+
+    assertTrue(blue(positive) > red(positive), "positive surface must retain configured blue hue");
+    assertTrue(red(negative) > blue(negative), "negative surface must retain configured warm hue");
+    assertNotEquals(
+        base.directionalFill(UiSemanticToneV1.POSITIVE, 0.5f, false),
+        positive,
+        "surface must derive from configured colors rather than fixed red/green constants");
+    assertTrue(contrast(positive, custom.directionalInk(positive)) >= 4.5d);
+    assertTrue(contrast(negative, custom.directionalInk(negative)) >= 4.5d);
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> custom.directionalFill(UiSemanticToneV1.WARNING, 0.5f, false));
+  }
+
+  @Test
+  void everyDirectionalSurfaceTierRemainsReadableInBothConventions() {
+    UiTheme[] themes =
+        new UiTheme[] {
+          UiTheme.forDirectionConvention(PriceDirectionColorConvention.INTERNATIONAL, "en-US"),
+          UiTheme.forDirectionConvention(PriceDirectionColorConvention.CHINESE, "zh-Hans")
+        };
+    float[] intensities = new float[] {0f, 0.33f, 0.66f, 1f};
+    UiSemanticToneV1[] tones =
+        new UiSemanticToneV1[] {UiSemanticToneV1.POSITIVE, UiSemanticToneV1.NEGATIVE};
+    for (UiTheme theme : themes) {
+      UiTheme.Colors colors = theme.colors();
+      for (UiSemanticToneV1 tone : tones) {
+        for (float intensity : intensities) {
+          for (boolean pressed : new boolean[] {false, true}) {
+            int fill = colors.directionalFill(tone, intensity, pressed);
+            assertTrue(
+                contrast(fill, colors.directionalInk(fill)) >= 4.5d,
+                "direction surface must keep readable ink: "
+                    + tone
+                    + "/"
+                    + intensity
+                    + "/"
+                    + pressed);
+          }
+        }
+      }
+    }
   }
 
   @Test
@@ -720,6 +794,38 @@ class UiFrameworkContractTest {
       hash.append(hashChar);
     }
     return new UiViewContext(1, "STAGE_3", "0000000001", hash.toString(), 20L, 10L, false);
+  }
+
+  private static int red(int argb) {
+    return (argb >>> 16) & 0xff;
+  }
+
+  private static int blue(int argb) {
+    return argb & 0xff;
+  }
+
+  private static double contrast(int first, int second) {
+    double light = luminance(first);
+    double dark = luminance(second);
+    if (light < dark) {
+      double swap = light;
+      light = dark;
+      dark = swap;
+    }
+    return (light + 0.05d) / (dark + 0.05d);
+  }
+
+  private static double luminance(int argb) {
+    return 0.2126d * linearChannel((argb >>> 16) & 0xff)
+        + 0.7152d * linearChannel((argb >>> 8) & 0xff)
+        + 0.0722d * linearChannel(argb & 0xff);
+  }
+
+  private static double linearChannel(int channel) {
+    double normalized = channel / 255d;
+    return normalized <= 0.03928d
+        ? normalized / 12.92d
+        : Math.pow((normalized + 0.055d) / 1.055d, 2.4d);
   }
 
   private static final class SamplePageViewModel {

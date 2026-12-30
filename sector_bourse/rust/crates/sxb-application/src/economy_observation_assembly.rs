@@ -1239,6 +1239,14 @@ fn classification_batch_from_results(
     })
 }
 
+/// 把已拆出的移动市场分类转换为仅作用于既有上市公司的经营观察。
+///
+/// 这里只在移动经营专用的临时策略副本中允许 `STRUCTURE`，不会扩大固定市场投影的
+/// `eligibleKinds`。移动批次仍按正式目录聚合，随后必须与固定批次已经存在的
+/// `companyId` 求交：未由固定市场证明的公司、无法匹配目录的条目都只留在移动侧，
+/// 不能创建公司或进入上市/退市证据。输出按公司和来源市场稳定排序并拒绝重复键，
+/// 任何投影或标识错误都使整批公司日观察失败关闭。这个隔离保证存储中的舰船市场
+/// 离开或重新进入经济系统时，只会改变移动经营贡献，绝不会被误写成固定市场删除。
 fn project_mobile_operating_observations(
     mobile_classification: &EconomyCompanyProjectionClassificationBatchFactV1,
     fixed_batch: &EconomyCompanyProjectionBatchV1,
@@ -2387,8 +2395,8 @@ mod tests {
         .expect("legacy market observation batch")
     }
 
-    fn income_for<'a>(
-        batch: &'a super::EconomySectorClassificationBatchProjectionV1,
+    fn income_for(
+        batch: &super::EconomySectorClassificationBatchProjectionV1,
         market_id: &str,
     ) -> Option<i64> {
         batch
@@ -2398,8 +2406,8 @@ mod tests {
             .and_then(|result| result.observation.income_minor_units)
     }
 
-    fn upkeep_for<'a>(
-        batch: &'a super::EconomySectorClassificationBatchProjectionV1,
+    fn upkeep_for(
+        batch: &super::EconomySectorClassificationBatchProjectionV1,
         market_id: &str,
     ) -> Option<i64> {
         batch

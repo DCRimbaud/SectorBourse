@@ -81,6 +81,7 @@ public final class CashTradingAccountReadViewV1 {
   private final List<ReservationV1> openReservations;
   private final List<FillV1> recentFills;
   private final List<AccountLedgerEventV1> recentLedgerEvents;
+  private final List<AccountDailyHistoryEntryV1> dailyHistory;
   private final RealizedPnlV1 realizedPnl;
   private final AccountUnrealizedPnlReadViewV1 unrealizedPnlSummary;
   private final EvidenceV1 evidence;
@@ -369,6 +370,49 @@ public final class CashTradingAccountReadViewV1 {
       List<AccountLedgerEventV1> recentLedgerEvents,
       AccountUnrealizedPnlReadViewV1 unrealizedPnlSummary,
       List<CompanyLifecycleTerminalStatusReadViewV1> lifecycleTerminalStatuses) {
+    this(
+        observation,
+        accountId,
+        cashFree,
+        orderReserved,
+        cashRestrictedShort,
+        cashSettlementHoldback,
+        cashPayableReserve,
+        cash,
+        positions,
+        openReservations,
+        recentFills,
+        realizedPnl,
+        evidence,
+        ledgerVersion,
+        ledgerHash,
+        recentLedgerEvents,
+        unrealizedPnlSummary,
+        lifecycleTerminalStatuses,
+        Collections.<AccountDailyHistoryEntryV1>emptyList());
+  }
+
+  /** 创建同时携带 Rust 已计算日度账本历史的完整账户快照。 */
+  public CashTradingAccountReadViewV1(
+      CashTradingObservationV1 observation,
+      String accountId,
+      Money cashFree,
+      Money orderReserved,
+      Money cashRestrictedShort,
+      Money cashSettlementHoldback,
+      Money cashPayableReserve,
+      Money cash,
+      List<PositionV1> positions,
+      List<ReservationV1> openReservations,
+      List<FillV1> recentFills,
+      RealizedPnlV1 realizedPnl,
+      EvidenceV1 evidence,
+      Long ledgerVersion,
+      String ledgerHash,
+      List<AccountLedgerEventV1> recentLedgerEvents,
+      AccountUnrealizedPnlReadViewV1 unrealizedPnlSummary,
+      List<CompanyLifecycleTerminalStatusReadViewV1> lifecycleTerminalStatuses,
+      List<AccountDailyHistoryEntryV1> dailyHistory) {
     this.observation = Objects.requireNonNull(observation, "observation");
     this.accountId = requireText(accountId, "accountId");
     this.cashFree = Objects.requireNonNull(cashFree, "cashFree");
@@ -387,6 +431,7 @@ public final class CashTradingAccountReadViewV1 {
     this.openReservations = copyReservations(openReservations);
     this.recentFills = copyFills(recentFills);
     this.recentLedgerEvents = copyLedgerEvents(recentLedgerEvents);
+    this.dailyHistory = copyDailyHistory(dailyHistory);
     this.realizedPnl = Objects.requireNonNull(realizedPnl, "realizedPnl");
     this.unrealizedPnlSummary =
         Objects.requireNonNull(unrealizedPnlSummary, "unrealizedPnlSummary");
@@ -510,6 +555,11 @@ public final class CashTradingAccountReadViewV1 {
    */
   public List<AccountLedgerEventV1> recentLedgerEvents() {
     return Collections.unmodifiableList(recentLedgerEvents);
+  }
+
+  /** 返回 Rust 按游戏日聚合的已实现盈亏、股息、费用与净额。 */
+  public List<AccountDailyHistoryEntryV1> dailyHistory() {
+    return dailyHistory;
   }
 
   /**
@@ -650,6 +700,17 @@ public final class CashTradingAccountReadViewV1 {
     List<AccountLedgerEventV1> copied = new ArrayList<AccountLedgerEventV1>(values.size());
     for (AccountLedgerEventV1 value : values) {
       copied.add(Objects.requireNonNull(value, "recentLedgerEvent"));
+    }
+    return Collections.unmodifiableList(copied);
+  }
+
+  private static List<AccountDailyHistoryEntryV1> copyDailyHistory(
+      List<AccountDailyHistoryEntryV1> values) {
+    Objects.requireNonNull(values, "dailyHistory");
+    List<AccountDailyHistoryEntryV1> copied =
+        new ArrayList<AccountDailyHistoryEntryV1>(values.size());
+    for (AccountDailyHistoryEntryV1 value : values) {
+      copied.add(Objects.requireNonNull(value, "dailyHistoryEntry"));
     }
     return Collections.unmodifiableList(copied);
   }

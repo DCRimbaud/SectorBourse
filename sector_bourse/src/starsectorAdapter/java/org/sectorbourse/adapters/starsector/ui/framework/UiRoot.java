@@ -40,7 +40,12 @@ public final class UiRoot {
 
   /** 安装当前根的运行时数据链观察器；不安装时保持现有布局与输入语义不变。 */
   public void setDataChainObserver(UiDataChainObserverV1 observer) {
-    dataChainObserver = observer;
+    dataChainObserver = Objects.requireNonNull(observer, "observer");
+    // 安装即扫描当前树，让未绑定控件在首帧绘制前就进入诊断，而不是等到玩家点击才暴露。
+    reportUnboundInteractiveNodes(content, "content");
+    for (UiLayerV1 layer : layers.layers()) {
+      reportUnboundInteractiveNodes(layer.node(), "layer");
+    }
   }
 
   /** 按父级约束测量根内容。 */
@@ -522,6 +527,22 @@ public final class UiRoot {
       }
     }
     return null;
+  }
+
+  /** 遍历当前 retained 树并同步报告缺少交互契约的节点；仅在安装 observer 时调用。 */
+  private void reportUnboundInteractiveNodes(UiNode node, String path) {
+    if (dataChainObserver == null) {
+      return;
+    }
+    if (isInteractiveNode(node) && controlBinding(node) == null) {
+      dataChainObserver.onUnboundControl(this, node, path);
+    }
+    if (node instanceof UiContainer) {
+      List<UiNode> children = ((UiContainer) node).children();
+      for (int index = 0; index < children.size(); index++) {
+        reportUnboundInteractiveNodes(children.get(index), path + "." + index);
+      }
+    }
   }
 
   public UiRect viewport() {

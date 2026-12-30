@@ -2177,8 +2177,7 @@ mod tests {
             credits: 3,
             factor: 0,
         })
-        .ok()
-        .expect("credit conversion");
+        .unwrap_or_else(|_| panic!("credit conversion"));
         assert_eq!(response.minor_units, 3 * sxb_types::MONEY_SCALE);
         assert_eq!(response.text, "3.0000");
     }
@@ -2246,11 +2245,10 @@ mod tests {
             2,
             2,
             TerminationMedianRuleV1::LowerCenter,
-            Price::from_raw(100).ok().expect("price quantum"),
+            Price::from_raw(100).expect("price quantum"),
             TerminationPriceFallbackV1::Defer,
             "official-close-v1".to_owned(),
         )
-        .ok()
         .expect("owner policy");
         let response = project_typed(Request {
             schema_version: SCHEMA_VERSION,
@@ -2274,10 +2272,7 @@ mod tests {
         assert_eq!(response.status, "PROJECTED");
         match response.result {
             ResponseBody::Hash { response } => {
-                assert_eq!(
-                    response.value,
-                    policy.recompute_hash().ok().expect("owner hash")
-                );
+                assert_eq!(response.value, policy.recompute_hash().expect("owner hash"));
             }
             _ => panic!("unexpected response"),
         }
@@ -2324,8 +2319,8 @@ mod tests {
             schema_version: SCHEMA_VERSION,
             action: RequestBody::PriceRecord { request },
         });
-        let price = |raw| Price::from_raw(raw).ok().expect("sample price");
-        let weight = RatePpm::from_ppm(1_000_000).ok().expect("sample weight");
+        let price = |raw| Price::from_raw(raw).expect("sample price");
+        let weight = RatePpm::from_ppm(1_000_000).expect("sample weight");
         let owner = TerminationPriceRecordV1::new(
             "series-1".to_owned(),
             1,
@@ -2357,7 +2352,6 @@ mod tests {
                     sample_hash(),
                     TerminationPriceSampleStatusV1::Certified,
                 )
-                .ok()
                 .expect("owner sample 10"),
                 TerminationPriceSampleV1::new(
                     "snapshot-9".to_owned(),
@@ -2368,7 +2362,6 @@ mod tests {
                     sample_hash(),
                     TerminationPriceSampleStatusV1::Certified,
                 )
-                .ok()
                 .expect("owner sample 9"),
             ],
             sample_hash(),
@@ -2381,7 +2374,6 @@ mod tests {
             10,
             Some(10),
         )
-        .ok()
         .expect("owner price record");
         assert_eq!(response.status, "PROJECTED");
         match response.result {
@@ -2410,7 +2402,7 @@ mod tests {
                 },
             },
         });
-        let price = |raw| Price::from_raw(raw).ok().expect("closing price");
+        let price = |raw| Price::from_raw(raw).expect("closing price");
         let owner = TerminationClosingPriceHistoryV1::new(
             "SYM".to_owned(),
             10,
@@ -2426,7 +2418,6 @@ mod tests {
                     sample_hash(),
                     true,
                 )
-                .ok()
                 .expect("owner sample 10"),
                 TerminationClosingPriceSnapshotV1::new(
                     "snapshot-9".to_owned(),
@@ -2438,11 +2429,9 @@ mod tests {
                     sample_hash(),
                     true,
                 )
-                .ok()
                 .expect("owner sample 9"),
             ],
         )
-        .ok()
         .expect("owner closing history");
         assert_eq!(response.status, "PROJECTED");
         match response.result {
@@ -2466,9 +2455,8 @@ mod tests {
         quote_action.quote_usable_request = Some(Box::new(quote));
         let quote_request = wire_request(quote_action);
 
-        let (status, diagnostic_code, diagnostic, result) = invoke_op_156(0, &quote_request)
-            .ok()
-            .expect("quote wire result");
+        let (status, diagnostic_code, diagnostic, result) =
+            invoke_op_156(0, &quote_request).expect("quote wire result");
         assert_eq!(status, wire::LiveStatus::PROJECTED);
         assert_eq!(diagnostic_code, None);
         assert_eq!(diagnostic, None);
@@ -2487,9 +2475,8 @@ mod tests {
         sort_action.sort_identifiers_request = Some(Box::new(sort));
         let sort_request = wire_request(sort_action);
 
-        let (status, diagnostic_code, diagnostic, result) = invoke_op_156(0, &sort_request)
-            .ok()
-            .expect("sort wire result");
+        let (status, diagnostic_code, diagnostic, result) =
+            invoke_op_156(0, &sort_request).expect("sort wire result");
         assert_eq!(status, wire::LiveStatus::PROJECTED);
         assert_eq!(diagnostic_code, None);
         assert_eq!(diagnostic, None);

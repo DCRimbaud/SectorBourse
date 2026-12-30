@@ -6,6 +6,7 @@
  */
 package org.sectorbourse.adapters.starsector.ui;
 
+import com.fs.starfarer.api.Global;
 import java.awt.Color;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,11 +19,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -43,6 +46,8 @@ import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
+import org.sectorbourse.ui.AccountActivityModeV1;
+import org.sectorbourse.ui.AccountCalendarWindowV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
@@ -59,7 +64,6 @@ import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
 import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 abstract class TradingTerminalSessionStateV1 {
@@ -256,6 +260,10 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_MARKET_GROUP_FACTION = "sxb.market.group.faction";
 
+  static final String OPTION_MARKET_HEATMAP_INDUSTRY = "sxb.market.heatmap.industry";
+
+  static final String OPTION_MARKET_HEATMAP_COMPANY = "sxb.market.heatmap.company";
+
   static final String OPTION_MARKET_PERIOD_CYCLE = "sxb.market.period.cycle";
 
   static final String OPTION_MARKET_SCREENER_VIEW_PREFIX = "sxb.market.screener.view:";
@@ -276,6 +284,10 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_COMPANY_INDUSTRY_CYCLE = "sxb.company.industry.cycle";
 
+  static final String OPTION_COMPANY_FACTION_SELECT_PREFIX = "sxb.company.faction.select:";
+
+  static final String OPTION_COMPANY_INDUSTRY_SELECT_PREFIX = "sxb.company.industry.select:";
+
   static final String OPTION_COMPANY_STATUS_CYCLE = "sxb.company.status.cycle";
 
   static final String OPTION_COMPANY_CLEAR_FILTERS = "sxb.company.filters.clear";
@@ -293,6 +305,12 @@ abstract class TradingTerminalSessionStateV1 {
   static final String OPTION_ACCOUNT_ACTIVITY_PREVIOUS = "sxb.account.activity.page.previous";
 
   static final String OPTION_ACCOUNT_ACTIVITY_NEXT = "sxb.account.activity.page.next";
+
+  static final String OPTION_ACCOUNT_CALENDAR_PREVIOUS = "sxb.account.calendar.previous";
+
+  static final String OPTION_ACCOUNT_CALENDAR_NEXT = "sxb.account.calendar.next";
+
+  static final String OPTION_ACCOUNT_CALENDAR_DAY_PREFIX = "sxb.account.calendar.day:";
 
   static final String OPTION_COMPANY_NEWS_PREVIOUS = "sxb.company.news.page.previous";
 
@@ -457,6 +475,9 @@ abstract class TradingTerminalSessionStateV1 {
 
   MarketScreenerContentV1.ViewV1 marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
 
+  /** 热力图聚合口径；只影响当前视图的 tile 投影，不改写筛选或交易状态。 */
+  MarketHeatmapScope marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
+
   int marketScreenerPage;
 
   String marketSectorFilter;
@@ -530,14 +551,17 @@ abstract class TradingTerminalSessionStateV1 {
   /** 是否按势力分区稳定排序；不改变标的集合，也不写入持久化状态。 */
   boolean marketGroupByFaction;
 
-  /** 行情监控的零基页码；只在当前筛选和排序结果内移动。 */
+  /** 旧非 retained 行情兜底路径的零基页码；保留给未公开的 FUTURES 分支。 */
   int marketPage;
+
+  /** retained 行情轨道的首个可见行偏移；滚轮只移动该窗口。 */
+  int marketScrollRow;
 
   /** 左侧行情表当前显示的收益周期。 */
   MarketPerformancePeriodV1 marketPerformancePeriod = MarketPerformancePeriodV1.WEEK;
 
-  /** 公司研究列表页码；与行情表页码独立。 */
-  int companyListPage;
+  /** 公司研究左栏的首个可见行偏移；与行情页滚动独立。 */
+  int companyListScrollRow;
 
   /** 公司研究列表的搜索和独立势力/行业筛选；不修改行情页状态。 */
   CompanySearchStateV1 companySearchState = new CompanySearchStateV1();
@@ -556,11 +580,52 @@ abstract class TradingTerminalSessionStateV1 {
 
   String selectedOrderId;
 
-  /** 账户活动托盘在 committed 账本流水、成交和派生风险事件之间切换。 */
-  AccountActivityMode accountActivityMode = AccountActivityMode.LEDGER;
+  /**
+   * 账户活动托盘当前模式。
+   *
+   * <p>模式顺序、标题和分页策略统一由 {@link AccountActivityModeV1} 描述；该字段只保存当前选择，
+   * 不复制页签清单或展示规则。
+   */
+  AccountActivityModeV1 accountActivityMode = AccountActivityModeV1.LEDGER;
 
   /** 账户活动当前零基页码；所有模式共享，但切换模式时回到第一页。 */
   int accountActivityPage;
+
+  /** 日历当前显示的赛季周期；Long.MIN_VALUE 表示尚未对齐到当前游戏日。 */
+  long accountCalendarCycle = Long.MIN_VALUE;
+
+  /** 日历当前月份，范围 1..12。 */
+  int accountCalendarMonth = 1;
+
+  /** 日历选中的绝对游戏日；Long.MIN_VALUE 表示尚未选择。 */
+  long accountCalendarSelectedDay = Long.MIN_VALUE;
+
+  long accountCalendarToday() {
+    if (Global.getSector() == null || Global.getSector().getClock() == null) {
+      return -1L;
+    }
+    try {
+      return StarsectorCampaignTime.gameDay(Global.getSector().getClock());
+    } catch (RuntimeException | LinkageError failure) {
+      return -1L;
+    }
+  }
+
+  /**
+   * 按真实游戏历前后切换日历月份，并把结果写入会话显示状态。
+   *
+   * <p>窗口边界和未来月份由 {@link AccountCalendarWindowV1} 统一夹紧；切换月份清空选中日， 不改变账本、订单或任何业务投影。
+   */
+  void shiftAccountCalendarMonth(int delta) {
+    long today = accountCalendarToday();
+    AccountCalendarWindowV1 window =
+        AccountCalendarWindowV1.normalize(
+                accountCalendarCycle, accountCalendarMonth, accountCalendarSelectedDay, today)
+            .shift(delta, today);
+    accountCalendarCycle = window.cycle();
+    accountCalendarMonth = window.month();
+    accountCalendarSelectedDay = window.selectedDay();
+  }
 
   /** 交易与订单页共用底部活动托盘页签。 */
   /** 当前价格图表的只读可见窗口。 */
@@ -791,13 +856,21 @@ abstract class TradingTerminalSessionStateV1 {
   /** 页面本地导航状态，绝不写入经济存档。 */
   NavigationState navigation;
 
-  Color directionBuy = new Color(TradingWorkstationPaletteV1.POSITIVE, true);
+  // 首次会话输入会把四项更新为活动 UiTheme；默认值仍保持买/涨正向、卖/跌负向，
+  // 避免主题激活前的瞬时绘制把两边都显示成上涨色。
+  Color directionBuy = initialDirectionColor(true);
 
-  Color directionSell = new Color(TradingWorkstationPaletteV1.POSITIVE, true);
+  Color directionSell = initialDirectionColor(false);
 
-  Color directionUp = new Color(TradingWorkstationPaletteV1.POSITIVE, true);
+  Color directionUp = initialDirectionColor(true);
 
-  Color directionDown = new Color(TradingWorkstationPaletteV1.POSITIVE, true);
+  Color directionDown = initialDirectionColor(false);
+
+  /** 从当前活动主题读取初始方向色，禁止会话状态直接引用固定色板常量。 */
+  private static Color initialDirectionColor(boolean positive) {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    return new Color(positive ? colors.positive() : colors.negative(), true);
+  }
 
   UiHooks ui = new UiHooks() {};
 
@@ -1170,26 +1243,6 @@ abstract class TradingTerminalSessionStateV1 {
     }
   }
 
-  /** 账户活动托盘的显示模式。 */
-  enum AccountActivityMode {
-    LEDGER,
-    FILLS,
-    RISK;
-
-    String id() {
-      return name().toLowerCase(Locale.ROOT);
-    }
-
-    static AccountActivityMode fromId(String id) {
-      for (AccountActivityMode mode : values()) {
-        if (mode.id().equalsIgnoreCase(id)) {
-          return mode;
-        }
-      }
-      return null;
-    }
-  }
-
   /** 原生图表展示模式。 */
   enum ChartMode {
     LINE,
@@ -1270,6 +1323,12 @@ abstract class TradingTerminalSessionStateV1 {
     }
   }
 
+  /** 热力图可按行业聚合或按当前筛选后的公司逐行投影，两种模式共用同一视图。 */
+  enum MarketHeatmapScope {
+    INDUSTRY,
+    COMPANY
+  }
+
   interface UiHooks {
 
     default void render() {}
@@ -1287,6 +1346,12 @@ abstract class TradingTerminalSessionStateV1 {
     }
 
     default void setCompanyRailSearchText(String text) {}
+
+    /** 在当前公司筛选按钮旁打开滚动选择浮层；具体锚点与层级树由宿主适配器持有。 */
+    default void openCompanyFilterPopover(boolean factionFilter) {}
+
+    /** 关闭公司筛选浮层；筛选值提交后再由会话状态触发轨道原地刷新。 */
+    default void closeCompanyFilterPopover() {}
 
     default void refreshNumericInputOverlay() {}
 

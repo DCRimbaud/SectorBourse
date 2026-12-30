@@ -28,11 +28,21 @@ public final class TradingWorkstationChromeV1 {
   public static final float MIN_CONTENT_INSET = 6f;
 
   /** 1920x1080 母版固定圆角 token；其他分辨率只整体缩放。 */
-  public static final float OUTER_RADIUS = 20f;
+  public static final float OUTER_RADIUS = 22f;
 
-  public static final float PANEL_RADIUS = 16f;
-  public static final float HEADER_RADIUS = 12f;
-  public static final float MODAL_RADIUS = 20f;
+  public static final float PANEL_RADIUS = 18f;
+  public static final float HEADER_RADIUS = 14f;
+  public static final float MODAL_RADIUS = 22f;
+
+  /** 外壳与命令栏的非对称八边形切角尺寸（逻辑像素）。 */
+  public static final float SHELL_LARGE_CUT = 13f;
+
+  public static final float SHELL_SMALL_CUT = 5f;
+  public static final float HEADER_ARMOR_LARGE_CUT = 7f;
+  public static final float HEADER_ARMOR_SMALL_CUT = 2f;
+
+  /** 命令栏内部时间/资金/关闭卡片共用的稳定圆角。 */
+  public static final float HEADER_CARD_RADIUS = 8f;
 
   /** 面板外沿的半透明玻璃包边：外圈冷色细线、浅蓝玻璃带与内侧白色高光。 */
   public static final float GLASS_RIM_OUTER_WIDTH = 1f;

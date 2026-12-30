@@ -26,11 +26,22 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
   private static final int MINIMUM_VALUE_WIDTH = 24;
 
   /** 行业涨跌的语义色。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    POSITIVE,
-    NEGATIVE
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE);
+
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
+    }
   }
 
   /** 单个行业行情单元格。 */
@@ -290,17 +301,7 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
   }
 
   private static int toneColor(UiTheme.Colors colors, ToneV1 tone) {
-    switch (tone) {
-      case POSITIVE:
-        return colors.positive();
-      case NEGATIVE:
-        return colors.negative();
-      case MUTED:
-        return colors.mutedText();
-      case TEXT:
-      default:
-        return colors.text();
-    }
+    return tone.argb(colors);
   }
 
   private static String requireText(String value, String label) {

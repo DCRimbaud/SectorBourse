@@ -29,6 +29,7 @@ class NavigationStateTest {
             WorkspaceId.ORDERS,
             WorkspaceId.ACCOUNT,
             WorkspaceId.COMPANY_RESEARCH,
+            WorkspaceId.PORTHOLE,
             WorkspaceId.DIAGNOSTICS),
         WorkspaceId.navigationOrder());
   }

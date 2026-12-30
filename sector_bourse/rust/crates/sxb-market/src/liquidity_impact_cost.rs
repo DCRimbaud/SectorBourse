@@ -193,6 +193,7 @@ fn impact_error(detail: &'static str) -> MarketError {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::{
         liquidity_impact_average_execution_impact, liquidity_impact_curve_amplitude_bps,

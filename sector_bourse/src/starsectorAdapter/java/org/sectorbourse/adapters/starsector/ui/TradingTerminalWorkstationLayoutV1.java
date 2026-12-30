@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
+import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
@@ -87,6 +88,7 @@ import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
+import org.sectorbourse.diagnostics.RuntimeUiStageV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.MarketWatchColumnLayoutV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
@@ -101,7 +103,6 @@ import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
-import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.ui.WorkstationButtonRowLayoutV1;
@@ -125,46 +126,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void renderBelowFrame(float alphaMult) {
     float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
-    long animationTimeNanos = System.nanoTime();
-    // 外框、面板间隙与舷窗共享同一层极薄冷色玻璃；不绘制不透明底板，让 Campaign 地图持续可见。
-    float windowWidth = workstationLayout.header().width();
-    float windowHeight = workstationLayout.windowHeight();
     UiRect chartPorthole = activeWorkstationPorthole();
     UiRect inspectorPorthole = activeWorkstationInspectorPorthole();
     UiRect railPorthole = activeWorkstationRailPorthole();
-    float glassTintAlpha =
-        TradingTerminalWorkstationPaintV1.clamp01(
-            alpha * TradingWorkstationPortholeV1.glassTintAlpha(animationTimeNanos));
-    float glassWhiteAlpha =
-        TradingTerminalWorkstationPaintV1.clamp01(
-            alpha
-                * (TradingWorkstationPortholeV1.glassWhiteAlpha(animationTimeNanos)
-                    + TradingWorkstationPortholeV1.glassSheenAlpha(animationTimeNanos)));
-    drawRoundedLocalRect(
-        WORKSTATION_GLASS_TINT,
-        0f,
-        0f,
-        windowWidth,
-        windowHeight,
-        TradingWorkstationChromeV1.OUTER_RADIUS,
-        glassTintAlpha);
-    drawRoundedLocalRect(
-        Color.WHITE,
-        0f,
-        0f,
-        windowWidth,
-        windowHeight,
-        TradingWorkstationChromeV1.OUTER_RADIUS,
-        glassWhiteAlpha);
-    drawRoundedLocalOutline(
-        WORKSTATION_EDGE,
-        0f,
-        0f,
-        windowWidth,
-        windowHeight,
-        TradingWorkstationChromeV1.OUTER_RADIUS,
-        TradingTerminalWorkstationPaintV1.clamp01(alpha * 0.34f),
-        1f);
+    long animationTimeNanos = System.nanoTime();
+    // 视觉上层是实心深石墨壳体；舷窗区域通过裁剪挖空，继续透出底层 Campaign 星图。
+    drawWorkstationChassis(alpha, chartPorthole, inspectorPorthole, railPorthole);
     drawHeaderSegments(alpha);
     if (workstationLayout.marketWatch().width() > 0f) {
       TradingWorkstationLayoutV1.Bounds marketWatch = workstationLayout.marketWatch();
@@ -749,7 +716,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   boolean shouldShowInspector() {
-    return session().workstationInspectorOpen;
+    // 观景台需要尽可能大的连续透明开口，不保留右侧业务检查器占位。
+    return session().workstationInspectorOpen
+        && session().navigation.current() != WorkspaceId.PORTHOLE;
   }
 
   /** 左栏在市场、交易和公司研究页承载当前工作区需要的上下文列表。 */
@@ -760,24 +729,30 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void refreshWorkstationRegions() {
-    session().workstationChartVisible = false;
-    session().workstationChartInstrumentId = null;
-    if (workstationShowMarketWatch
-        && (session().marketRegionRebuildRequested || !updateWorkstationMarketRows())) {
-      rebuildWorkstationRegion(WorkstationRegionId.MARKET);
-      session().marketRegionRebuildRequested = false;
+    long startedNanos = System.nanoTime();
+    try {
+      session().workstationChartVisible = false;
+      session().workstationChartInstrumentId = null;
+      if (workstationShowMarketWatch
+          && (session().marketRegionRebuildRequested || !updateWorkstationMarketRows())) {
+        rebuildWorkstationRegion(WorkstationRegionId.MARKET);
+        session().marketRegionRebuildRequested = false;
+      }
+      refreshWorkstationQuoteRegion();
+      if (session().navigation.current() == WorkspaceId.INSTRUMENT) {
+        rebuildWorkstationRegion(WorkstationRegionId.CHART);
+      } else if (session().navigation.current() == WorkspaceId.MARKETS
+          || isSecondaryWorkspace(session().navigation.current())) {
+        rebuildWorkstationRegion(WorkstationRegionId.CHART);
+      } else {
+        beginWorkstationRegion(WorkstationRegionId.CHART);
+      }
+      rebuildWorkstationRegion(WorkstationRegionId.TICKET);
+      activeWorkstationRegion = null;
+    } finally {
+      RuntimePerformanceTelemetryV1.recordUiStage(
+          RuntimeUiStageV1.REGION_REBUILD, Math.max(0L, System.nanoTime() - startedNanos));
     }
-    refreshWorkstationQuoteRegion();
-    if (session().navigation.current() == WorkspaceId.INSTRUMENT) {
-      rebuildWorkstationRegion(WorkstationRegionId.CHART);
-    } else if (session().navigation.current() == WorkspaceId.MARKETS
-        || isSecondaryWorkspace(session().navigation.current())) {
-      rebuildWorkstationRegion(WorkstationRegionId.CHART);
-    } else {
-      beginWorkstationRegion(WorkstationRegionId.CHART);
-    }
-    rebuildWorkstationRegion(WorkstationRegionId.TICKET);
-    activeWorkstationRegion = null;
   }
 
   void createWorkstationRegions() {
@@ -1463,6 +1438,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       case ORDERS:
       case ACCOUNT:
       case COMPANY_RESEARCH:
+      case PORTHOLE:
       case DIAGNOSTICS:
         throw new IllegalStateException(
             "secondary workspace must use its dedicated page content: "
@@ -1549,6 +1525,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       case DIAGNOSTICS:
         renderDiagnosticsHeader(ui, current);
         break;
+      case PORTHOLE:
+        renderPortholeHeader(ui, current);
+        break;
       default:
         throw new IllegalArgumentException("workspace is not a secondary page: " + workspace);
     }
@@ -1571,6 +1550,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     companyResearchWidth = 0f;
     if (workspace == WorkspaceId.ORDERS
         || workspace == WorkspaceId.ACCOUNT
+        || workspace == WorkspaceId.PORTHOLE
         || workspace == WorkspaceId.DIAGNOSTICS) {
       float visibleWidth = companyResearchTabsVisibleWidth(x, width);
       CommittedSnapshotV1 current = session().displaySnapshot().orElse(null);
@@ -1586,10 +1566,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         content = ordersPageContent(current);
       } else if (workspace == WorkspaceId.ACCOUNT) {
         content = accountPageContent(current, Math.max(1, Math.round(height)));
+      } else if (workspace == WorkspaceId.PORTHOLE) {
+        content = portholePageContent(current);
       } else {
         content = diagnosticsMainContent(current);
       }
-      buildReadOnlyDataView(visibleWidth, height, content);
+      boolean allowPorthole =
+          workspace == WorkspaceId.PORTHOLE || workspace == WorkspaceId.ORDERS;
+      buildReadOnlyDataView(visibleWidth, height, content, allowPorthole);
       return;
     }
     throw new IllegalArgumentException("workspace is not a secondary page: " + workspace);
@@ -1615,6 +1599,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         break;
       case DIAGNOSTICS:
         renderDiagnosticsSidePanel(x, y, width, height, current);
+        break;
+      case PORTHOLE:
+        renderPortholeSidePanel(x, y, width, height, current);
         break;
       default:
         throw new IllegalArgumentException("workspace is not a secondary page: " + workspace);
@@ -1900,11 +1887,38 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         2f);
   }
 
-  void buildReadOnlyDataView(float width, float height, ReadOnlyDataContentV1 content) {
+  /** 观景台旧 Tooltip 头部的 fail-safe 路径；正常生产始终使用 retained ContextHeader。 */
+  void renderPortholeHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
+    ui.setParaSmallOrbitron();
+    addFittedPara(
+        ui,
+        session()
+            .label("sxb.ui.context.porthole", "VIEWING DECK")
+            .toUpperCase(Locale.ROOT),
+        WORKSTATION_MUTED,
+        0f);
+    ui.setParaFontDefault();
+    addFittedPara(
+        ui,
+        StarsectorCampaignTime.gameDate(snapshot.observation().dayId())
+            + "   "
+            + session().label("sxb.ui.runtime.risk", "Risk")
+            + " "
+            + session().riskStateText(snapshot),
+        WORKSTATION_INFO,
+        2f);
+  }
+
+  void buildReadOnlyDataView(
+      float width, float height, ReadOnlyDataContentV1 content, boolean allowPorthole) {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     readOnlyDataWidth = viewWidth;
-    readOnlyDataView = new ReadOnlyDataViewV1(viewWidth, viewHeight, content, true);
+    String chainSurfaceHint =
+        session().navigation.current() == WorkspaceId.PORTHOLE ? "porthole" : "";
+    readOnlyDataView =
+        new ReadOnlyDataViewV1(
+            viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint);
     readOnlyDataUiRoot = attachDataChainHealth(new UiRoot(readOnlyDataView));
     for (UiNode target : readOnlyDataView.focusTargets()) {
       readOnlyDataUiRoot.registerFocusTarget(target);
@@ -2037,6 +2051,23 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   void renderDiagnosticsSidePanel(
       float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
     buildTradingPanelView(width, height, diagnosticsSidePanelContent(), 8, 5);
+  }
+
+  /** 观景台在正常布局中隐藏侧栏；该 legacy 入口仍保持非空且可诊断。 */
+  void renderPortholeSidePanel(
+      float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
+    TooltipMakerAPI ui = addWorkstationElement(x, y, width, height, false, false);
+    addFittedPara(
+        ui,
+        session().label("sxb.ui.context.porthole", "Viewing deck"),
+        WORKSTATION_ACCENT,
+        2f);
+    addFittedPara(
+        ui,
+        session().label("sxb.ui.porthole.caption", "Live view from the current system"),
+        WORKSTATION_MUTED,
+        2f);
+    addWorkstationFeedback(ui);
   }
 
   void buildWorkstationPriceChart(float x, float y, float width, float height) {
@@ -3993,6 +4024,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       float radius,
       float alpha,
       UiRect hole);
+
+  abstract void drawWorkstationChassis(
+      float alpha, UiRect chartHole, UiRect inspectorHole, UiRect railHole);
 
   abstract void drawHeaderSegments(float alpha);
 

@@ -828,7 +828,7 @@ mod tests {
         };
         let repeated = migrate_company_catalog_lifecycle(first.snapshot(), &repeated_plan)?;
 
-        assert!(std::ptr::eq(repeated.snapshot(), first.snapshot()) == false);
+        assert!(!std::ptr::eq(repeated.snapshot(), first.snapshot()));
         assert_eq!(repeated.snapshot(), first.snapshot());
         assert_eq!(repeated.changed_companies(), 0);
         assert_eq!(repeated.changed_states(), 0);

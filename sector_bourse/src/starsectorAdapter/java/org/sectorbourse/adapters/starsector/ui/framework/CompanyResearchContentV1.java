@@ -16,35 +16,24 @@ import java.util.Objects;
 /** 运行时和离屏示意共同消费的公司正文声明。 */
 public final class CompanyResearchContentV1 {
   /** 主题语义色；组件绘制时再解析为当前主题 ARGB。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    INFO,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    FOCUS;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    INFO(UiSemanticToneV1.INFO),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    FOCUS(UiSemanticToneV1.ACCENT);
 
-    /** 返回冻结主题中的对应颜色。 */
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case INFO:
-          return colors.info();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case FOCUS:
-          return colors.focus();
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 

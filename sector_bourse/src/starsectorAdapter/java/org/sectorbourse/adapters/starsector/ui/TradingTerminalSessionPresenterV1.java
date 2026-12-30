@@ -266,6 +266,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             .append('/')
             .append(marketPage)
             .append('/')
+            .append(marketScrollRow)
+            .append('/')
             .append(marketScreenerMode.name())
             .append('/')
             .append(marketScreenerPage)
@@ -280,7 +282,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             .append('/')
             .append(companyStatusFilter == null ? "" : companyStatusFilter.name())
             .append('/')
-            .append(companyListPage)
+            .append(companyListScrollRow)
             .append('/')
             .append(companyResearchSection.name())
             .append('/')
@@ -1120,19 +1122,15 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String companyFactionFilterButtonText() {
-    return productLabel("sxb.ui.market.filter.faction", "FAC", "势力")
-        + (companyFactionFilterId == null ? "" : "*");
+    return productLabel("sxb.ui.market.filter.faction", "FAC", "势力");
   }
 
   String companyIndustryFilterButtonText() {
-    if (companyIndustryFilterId == null) {
-      return productLabel("sxb.ui.market.filter.industry", "IND", "行业");
-    }
-    return sectorDisplayName(companyIndustryFilterId);
+    return productLabel("sxb.ui.market.filter.industry", "IND", "行业");
   }
 
   String companyStatusFilterButtonText() {
-    return productLabel("sxb.ui.company.lifecycle_status", "STATUS", "状态")
+    return productLabel("sxb.ui.column.status", "Status", "状态")
         + (companyStatusFilter == null ? "" : "*");
   }
 
@@ -1185,14 +1183,13 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   int marketScreenerPageCount(CommittedSnapshotV1 snapshot, int viewWidth, int viewHeight) {
     SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
-    if (marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST) {
-      int size = projection.screenerFilteredIds.size();
-      int capacity = MarketScreenerViewV1.listPageCapacity(viewHeight);
-      return Math.max(1, (size + Math.max(1, capacity) - 1) / Math.max(1, capacity));
+    if (marketScreenerMode != MarketScreenerContentV1.ViewV1.LIST) {
+      // 热力图全量投影到一个纵向滚动视图，翻页状态只属于列表模式。
+      return 1;
     }
-    int sectors = projection.sectorAggregates.size();
-    int capacity = MarketScreenerViewV1.heatmapPageCapacity(viewWidth, viewHeight);
-    return Math.max(1, (sectors + Math.max(1, capacity) - 1) / Math.max(1, capacity));
+    int size = projection.screenerFilteredIds.size();
+    int capacity = MarketScreenerViewV1.listPageCapacity(viewHeight);
+    return Math.max(1, (size + Math.max(1, capacity) - 1) / Math.max(1, capacity));
   }
 
   List<String> marketScreenerFilteredIds(CommittedSnapshotV1 snapshot, List<String> universe) {
@@ -1290,6 +1287,37 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   List<MarketScreenerContentV1.HeatmapTileV1> marketSectorHeatTiles(
       List<MarketSectorAggregate> aggregates) {
+    return marketSectorHeatTiles(aggregates, Collections.<String, Double>emptyMap());
+  }
+
+  /**
+   * 按当前筛选公司汇集行业树图面积权重。
+   *
+   * <p>权重只用于 UI 树图面积：优先使用 Rust 投影的市值，缺失市值时退化为 1， 用 double 累加避免多 Mod 大市值相加溢出；不会改写任何业务聚合值。
+   */
+  Map<String, Double> marketSectorHeatWeights(CommittedSnapshotV1 snapshot, List<String> ids) {
+    if (snapshot == null || ids == null || ids.isEmpty()) {
+      return Collections.emptyMap();
+    }
+    SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
+    Map<String, Double> weights = new LinkedHashMap<String, Double>();
+    for (String instrumentId : ids) {
+      TradingRuntimeSessionV1.ScreenerRowV1 projected =
+          projection.screenerRowsById.get(instrumentId);
+      double weight =
+          projected != null
+                  && projected.hasMarketCapMinorUnits
+                  && projected.marketCapMinorUnits > 0L
+              ? (double) projected.marketCapMinorUnits
+              : 1d;
+      String sectorId = instrumentSectorKey(instrumentId);
+      weights.put(sectorId, weights.getOrDefault(sectorId, 0d) + weight);
+    }
+    return Collections.unmodifiableMap(weights);
+  }
+
+  List<MarketScreenerContentV1.HeatmapTileV1> marketSectorHeatTiles(
+      List<MarketSectorAggregate> aggregates, Map<String, Double> weights) {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(aggregates.size());
     for (MarketSectorAggregate aggregate : aggregates) {
@@ -1304,7 +1332,65 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               aggregate.intensity(),
               aggregate.sectorId.equals(marketSectorFilter),
               aggregate.leaderName(),
-              aggregate.leaderColorArgb()));
+              aggregate.leaderColorArgb(),
+              weights.getOrDefault(aggregate.sectorId, 1d)));
+    }
+    return tiles;
+  }
+
+  /**
+   * 把当前筛选后的真实公司行投影为紧凑热力块。
+   *
+   * <p>每块只携带公司名与周期涨跌幅；实现强度沿用 Rust 行业热度的 6% 归一化， 行业/家数/领涨等说明保留在下方排行表和右侧检查器，不塞进色块。
+   */
+  List<MarketScreenerContentV1.HeatmapTileV1> marketCompanyHeatTiles(
+      CommittedSnapshotV1 snapshot, List<String> ids) {
+    if (snapshot == null || ids == null || ids.isEmpty()) {
+      return Collections.emptyList();
+    }
+    SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(ids.size());
+    for (String instrumentId : ids) {
+      TradingRuntimeSessionV1.ScreenerRowV1 projected =
+          projection.screenerRowsById.get(instrumentId);
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
+      String name = instrumentDisplayName(instrumentId);
+      String returnText;
+      MarketScreenerContentV1.ToneV1 tone;
+      float intensity;
+      double weight;
+      if (projected == null || market == null) {
+        returnText = label("sxb.ui.market.return.failed", "读取失败");
+        tone = MarketScreenerContentV1.ToneV1.MUTED;
+        intensity = 0f;
+        weight = 1d;
+      } else {
+        ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
+        returnText = marketReturnText(summary);
+        tone = screenerTone(projected.tone);
+        intensity =
+            projected.hasChangePpm
+                ? (float) Math.min(1d, Math.abs((double) projected.changePpm) / 60_000d)
+                : 0f;
+        weight =
+            projected.hasMarketCapMinorUnits && projected.marketCapMinorUnits > 0L
+                ? (double) projected.marketCapMinorUnits
+                : 1d;
+      }
+      tiles.add(
+          new MarketScreenerContentV1.HeatmapTileV1(
+              instrumentId,
+              name,
+              returnText,
+              "",
+              "",
+              tone,
+              intensity,
+              instrumentId.equals(selectedInstrumentId),
+              "",
+              0,
+              weight));
     }
     return tiles;
   }
@@ -1418,20 +1504,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       default:
         throw new AssertionError("unreachable market sort");
     }
-  }
-
-  static String nextFilterValue(String current, List<String> values) {
-    if (values.isEmpty()) {
-      return null;
-    }
-    if (current == null) {
-      return values.get(0);
-    }
-    int index = values.indexOf(current);
-    if (index < 0 || index + 1 >= values.size()) {
-      return null;
-    }
-    return values.get(index + 1);
   }
 
   String marketPerformancePeriodText(MarketPerformancePeriodV1 period) {

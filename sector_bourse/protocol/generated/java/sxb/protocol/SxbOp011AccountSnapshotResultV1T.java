@@ -29,6 +29,7 @@ public class SxbOp011AccountSnapshotResultV1T {
   private sxb.protocol.SxbAccountSnapshotUnrealizedPnlSummaryViewV1T unrealizedPnlSummary;
   private sxb.protocol.SxbAccountSnapshotLifecycleTerminalStatusViewV1T[] lifecycleTerminalStatuses;
   private sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1T evidence;
+  private sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T[] dailyHistory;
 
   public String getAccountId() { return accountId; }
 
@@ -70,6 +71,10 @@ public class SxbOp011AccountSnapshotResultV1T {
 
   public void setEvidence(sxb.protocol.SxbAccountSnapshotLiveSnapshotEvidenceV1T evidence) { this.evidence = evidence; }
 
+  public sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T[] getDailyHistory() { return dailyHistory; }
+
+  public void setDailyHistory(sxb.protocol.SxbAccountSnapshotAccountDailyHistoryEntryViewV1T[] dailyHistory) { this.dailyHistory = dailyHistory; }
+
 
   public SxbOp011AccountSnapshotResultV1T() {
     this.accountId = null;
@@ -82,5 +87,6 @@ public class SxbOp011AccountSnapshotResultV1T {
     this.unrealizedPnlSummary = null;
     this.lifecycleTerminalStatuses = null;
     this.evidence = null;
+    this.dailyHistory = null;
   }
 }

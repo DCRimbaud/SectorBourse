@@ -76,6 +76,19 @@
           ["市场", "覆盖"],
           ["失败", "恢复", "回滚"]
         ]
+      },
+      {
+        "name": "移动市场经营投影隔离",
+        "anchor": "fn project_mobile_operating_observations\\(",
+        "linesBefore": 12,
+        "linesAfter": 90,
+        "minChineseChars": 180,
+        "topicGroups": [
+          ["移动", "STRUCTURE", "结构"],
+          ["固定", "公司", "目录"],
+          ["创建", "上市", "退市"],
+          ["失败", "拒绝", "证据"]
+        ]
       }
     ]
   },
@@ -165,6 +178,73 @@
           ["最旧", "淘汰", "内存"],
           ["幂等", "冲突", "重复"],
           ["保存", "落盘", "采集"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-corporate/src/mobile_operating.rs",
+    "contracts": [
+      {
+        "name": "移动经营账本推进",
+        "anchor": "pub fn advance\\(",
+        "linesBefore": 18,
+        "linesAfter": 180,
+        "minChineseChars": 220,
+        "topicGroups": [
+          ["移动", "来源", "舰载"],
+          ["固定", "公司", "上市"],
+          ["休眠", "衰减", "退役"],
+          ["失败", "拒绝", "不变量"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-application/src/participant_market_day_plan.rs",
+    "contracts": [
+      {
+        "name": "参与者日初递推",
+        "anchor": "pub fn prepare_participant_market_day_plan\\(",
+        "linesBefore": 18,
+        "linesAfter": 150,
+        "minChineseChars": 220,
+        "topicGroups": [
+          ["关注度", "注意力"],
+          ["情绪", "羊群", "反馈"],
+          ["估值缺口", "机构", "敞口"],
+          ["失败", "拒绝", "夹紧", "上下文"]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "rust/crates/sxb-application/src/market_day_open_derivation.rs",
+    "contracts": [
+      {
+        "name": "公开参考价映射",
+        "anchor": "pub fn apply_market_reference_move\\(",
+        "linesBefore": 10,
+        "linesAfter": 35,
+        "minChineseChars": 110,
+        "topicGroups": [
+          ["收盘", "参考价", "波形"],
+          ["基本面", "锚", "收敛"],
+          ["边界", "上限", "限制"],
+          ["溢出", "边界", "校验", "失败"]
+        ]
+      },
+      {
+        "name": "参与者资金压力映射",
+        "anchor": "pub fn apply_participant_flow_pressure\\(",
+        "linesBefore": 10,
+        "linesAfter": 35,
+        "minChineseChars": 120,
+        "topicGroups": [
+          ["资金流", "参与者", "压力"],
+          ["战争风险", "风险"],
+          ["上限", "夹紧", "范围"],
+          ["溢出", "失败", "错误"]
         ]
       }
     ]

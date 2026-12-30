@@ -26,6 +26,8 @@ public enum WorkspaceId {
   /** 公司与研究工作区。 */
   COMPANY_RESEARCH(
       "company_research", "sxb.ui.nav.company_research", "sxb.ui.state.empty.company_research"),
+  /** 独立观景台；通过真实 Campaign 场景呈现，不占用业务页面的剩余空间。 */
+  PORTHOLE("porthole", "sxb.ui.nav.porthole", "sxb.ui.state.empty.porthole"),
   /** 只读诊断工作区。 */
   DIAGNOSTICS("diagnostics", "sxb.ui.nav.diagnostics", "sxb.ui.state.empty.diagnostics");
 

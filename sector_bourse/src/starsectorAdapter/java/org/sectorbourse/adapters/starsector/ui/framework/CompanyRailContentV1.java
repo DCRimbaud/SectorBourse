@@ -1,9 +1,10 @@
 /*
- * 职责：声明公司研究左栏的搜索、筛选动作、真实列头、分页、可见行、状态色和空状态。
+ * 职责：声明公司研究左栏的搜索、筛选按钮、选中筛选摘要、真实列头、滚动窗口、可见行和空状态。
  * 输入/输出：业务层输出已格式化玩家文案、语义色、稳定选择键与回调；共享视图输出单一 retained 子树。
- * 不变量：过滤动作与行身份唯一；搜索上限固定；行只包含当前页可见预算；视图不重新格式化业务数据。
+ * 不变量：过滤动作与行身份唯一；按钮标签保持稳定；选中值由独立摘要组件承载；行只包含当前可见窗口。
  * 边界：不读取运行时、不执行搜索/筛选/选择，也不创建原生 Tooltip 或第二套命中。
- * 失败语义：空身份、重复 ID、非法尺寸/文本、缺少搜索规格或超过槽位上限在构造期拒绝。
+ * 失败语义：空身份、重复 ID、非法尺寸/文本或缺少搜索规格在构造期拒绝。
+ * 最近修改：2026-12-29。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -21,43 +22,28 @@ import org.sectorbourse.ui.CompanyNameColorV1;
 public final class CompanyRailContentV1 {
   public static final int MAXIMUM_SEARCH_CODE_POINTS = 48;
   private static final int MAX_FILTERS = 3;
-  private static final int MAX_ROWS = 64;
 
   /** 行状态与动作文字使用的语义色。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    ACCENT,
-    INFO,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    SUCCESS,
-    CRITICAL;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    ACCENT(UiSemanticToneV1.ACCENT),
+    INFO(UiSemanticToneV1.INFO),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    SUCCESS(UiSemanticToneV1.SUCCESS),
+    CRITICAL(UiSemanticToneV1.CRITICAL);
 
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case ACCENT:
-          return colors.focus();
-        case INFO:
-          return colors.info();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case SUCCESS:
-          return colors.success();
-        case CRITICAL:
-          return colors.critical();
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 
@@ -180,45 +166,34 @@ public final class CompanyRailContentV1 {
     }
   }
 
-  /** 页码文本和左右翻页动作。 */
-  public static final class PagerV1 {
-    private final String pageText;
-    private final boolean previousEnabled;
-    private final boolean nextEnabled;
-    private final Runnable previousActivation;
-    private final Runnable nextActivation;
+  /** 一条不可点击的当前筛选摘要，整行显示固定标签与已选值。 */
+  public static final class SelectionV1 {
+    private final String id;
+    private final String label;
+    private final String value;
+    private final ToneV1 tone;
 
-    public PagerV1(
-        String pageText,
-        boolean previousEnabled,
-        boolean nextEnabled,
-        Runnable previousActivation,
-        Runnable nextActivation) {
-      this.pageText = optionalText(pageText, "page text", 24);
-      this.previousEnabled = previousEnabled;
-      this.nextEnabled = nextEnabled;
-      this.previousActivation = Objects.requireNonNull(previousActivation, "previous activation");
-      this.nextActivation = Objects.requireNonNull(nextActivation, "next activation");
+    public SelectionV1(String id, String label, String value, ToneV1 tone) {
+      this.id = requireText(id, "selection id", 64);
+      this.label = requireText(label, "selection label", 64);
+      this.value = requireText(value, "selection value", 160);
+      this.tone = Objects.requireNonNull(tone, "tone");
     }
 
-    public String pageText() {
-      return pageText;
+    public String id() {
+      return id;
     }
 
-    public boolean previousEnabled() {
-      return previousEnabled;
+    public String label() {
+      return label;
     }
 
-    public boolean nextEnabled() {
-      return nextEnabled;
+    public String value() {
+      return value;
     }
 
-    public Runnable previousActivation() {
-      return previousActivation;
-    }
-
-    public Runnable nextActivation() {
-      return nextActivation;
+    public ToneV1 tone() {
+      return tone;
     }
   }
 
@@ -290,7 +265,7 @@ public final class CompanyRailContentV1 {
     }
   }
 
-  /** 受控 builder，默认不创建行、筛选动作或分页。 */
+  /** 受控 builder，默认不创建行、筛选动作、摘要或滚动窗口。 */
   public static final class BuilderV1 {
     private String title = "";
     private String countText = "";
@@ -299,8 +274,9 @@ public final class CompanyRailContentV1 {
     private String emptyMessage = "";
     private SearchV1 search;
     private List<ActionV1> filters = Collections.emptyList();
+    private List<SelectionV1> selections = Collections.emptyList();
     private ActionV1 clearAction;
-    private PagerV1 pager;
+    private RailScrollV1 scroll;
     private List<RowV1> rows = Collections.emptyList();
 
     public BuilderV1 title(String value) {
@@ -344,17 +320,25 @@ public final class CompanyRailContentV1 {
       return this;
     }
 
-    public BuilderV1 pager(PagerV1 value) {
-      pager = value;
+    public BuilderV1 selections(List<SelectionV1> value) {
+      List<SelectionV1> copied = new ArrayList<SelectionV1>();
+      if (value != null) {
+        for (SelectionV1 selection : value) {
+          copied.add(Objects.requireNonNull(selection, "selection"));
+        }
+      }
+      selections = Collections.unmodifiableList(copied);
+      return this;
+    }
+
+    public BuilderV1 scroll(RailScrollV1 value) {
+      scroll = value;
       return this;
     }
 
     public BuilderV1 rows(List<RowV1> value) {
       List<RowV1> copied = new ArrayList<RowV1>();
       if (value != null) {
-        if (value.size() > MAX_ROWS) {
-          throw new IllegalArgumentException("company rail supports at most " + MAX_ROWS + " rows");
-        }
         for (RowV1 row : value) {
           copied.add(Objects.requireNonNull(row, "row"));
         }
@@ -375,8 +359,9 @@ public final class CompanyRailContentV1 {
   private final String emptyMessage;
   private final SearchV1 search;
   private final List<ActionV1> filters;
+  private final List<SelectionV1> selections;
   private final ActionV1 clearAction;
-  private final PagerV1 pager;
+  private final RailScrollV1 scroll;
   private final List<RowV1> rows;
 
   private CompanyRailContentV1(BuilderV1 builder) {
@@ -387,8 +372,9 @@ public final class CompanyRailContentV1 {
     statusHeader = builder.statusHeader;
     emptyMessage = builder.emptyMessage;
     filters = builder.filters;
+    selections = builder.selections;
     clearAction = builder.clearAction;
-    pager = builder.pager;
+    scroll = builder.scroll;
     rows = builder.rows;
     validateIds();
     if (rows.isEmpty() && emptyMessage.isEmpty()) {
@@ -431,12 +417,19 @@ public final class CompanyRailContentV1 {
     return filters;
   }
 
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP",
+      justification = "The content spec owns immutable active filter summaries for retained views.")
+  public List<SelectionV1> selections() {
+    return selections;
+  }
+
   public ActionV1 clearAction() {
     return clearAction;
   }
 
-  public PagerV1 pager() {
-    return pager;
+  public RailScrollV1 scroll() {
+    return scroll;
   }
 
   @SuppressFBWarnings(
@@ -455,6 +448,13 @@ public final class CompanyRailContentV1 {
     }
     if (clearAction != null && !actionIds.add(clearAction.id())) {
       throw new IllegalArgumentException("duplicate company rail action id: " + clearAction.id());
+    }
+    Set<String> selectionIds = new HashSet<String>();
+    for (SelectionV1 selection : selections) {
+      if (!selectionIds.add(selection.id())) {
+        throw new IllegalArgumentException(
+            "duplicate company rail selection id: " + selection.id());
+      }
     }
     Set<String> rowIds = new HashSet<String>();
     for (RowV1 row : rows) {

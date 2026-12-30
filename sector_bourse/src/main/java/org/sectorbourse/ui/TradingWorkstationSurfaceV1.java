@@ -8,20 +8,21 @@ package org.sectorbourse.ui;
 
 /** 工作台运行时与离屏预览共享的面板透明度预算。 */
 public final class TradingWorkstationSurfaceV1 {
-  public static final float HEADER_NAVIGATION = 0.92f;
-  public static final float HEADER_TIME = 0.94f;
-  public static final float HEADER_ACCOUNT = 0.95f;
-  public static final float HEADER_CLOSE = 0.96f;
-  public static final float INFO_STRIP = 0.94f;
-  public static final float MARKET = 0.955f;
-  public static final float TICKET = 0.975f;
-  public static final float CHART = 0.98f;
-  public static final float OVERLAY = 0.99f;
-  public static final float HEADER_GRADIENT_TOP_FACTOR = 0.94f;
-  public static final float PANEL_LOW_ALPHA_TOP_FACTOR = 0.95f;
-  public static final float PANEL_TOP_FACTOR = 0.99f;
+  // 文字与交易数据全部落在不透明冷白面板上，避免背景透色压坏对比度。
+  public static final float HEADER_NAVIGATION = 1f;
+  public static final float HEADER_TIME = 1f;
+  public static final float HEADER_ACCOUNT = 1f;
+  public static final float HEADER_CLOSE = 1f;
+  public static final float INFO_STRIP = 1f;
+  public static final float MARKET = 1f;
+  public static final float TICKET = 1f;
+  public static final float CHART = 1f;
+  public static final float OVERLAY = 1f;
+  public static final float HEADER_GRADIENT_TOP_FACTOR = 1f;
+  public static final float PANEL_LOW_ALPHA_TOP_FACTOR = 1f;
+  public static final float PANEL_TOP_FACTOR = 1f;
   public static final float PANEL_BOTTOM_FACTOR = 1.0f;
-  public static final float HEADER_STATUS_BED = 0.35f;
+  public static final float HEADER_STATUS_BED = 1f;
 
   /** 返回圆角玻璃命令栏段顶部（透明度最低）的有效 alpha。 */
   public static float headerTopAlpha(float surfaceAlpha) {

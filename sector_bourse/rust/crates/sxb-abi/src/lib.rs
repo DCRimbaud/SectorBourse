@@ -2183,14 +2183,12 @@ mod tests {
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS
         ));
-        let invalid = match super::dispatch_live_runtime_buffer_operation(
+        let invalid = super::dispatch_live_runtime_buffer_operation(
             0,
             LIVE_BUFFER_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS,
             "{}",
-        ) {
-            Ok(response) => response,
-            Err(_) => String::new(),
-        };
+        )
+        .unwrap_or_default();
         assert!(invalid.contains("\"status\":\"INVALID_INPUT\""));
         assert!(invalid.contains("\"diagnosticCode\":\"SXB-PUBLIC-SIGNAL-SOURCE-REQUEST\""));
         assert_eq!(

@@ -35371,6 +35371,267 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbAccountSnapshotAccountDailyHistoryEntryViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a> {
+            type Inner = SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a> {
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 4;
+            pub const VT_REALIZED_PNL_MINOR_DELTA: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DIVIDEND_INCOME_MINOR_DELTA: ::flatbuffers::VOffsetT = 8;
+            pub const VT_EXPENSE_MINOR_DELTA: ::flatbuffers::VOffsetT = 10;
+            pub const VT_NET_PNL_MINOR_DELTA: ::flatbuffers::VOffsetT = 12;
+            pub const VT_EVENT_COUNT: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbAccountSnapshotAccountDailyHistoryEntryViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbAccountSnapshotAccountDailyHistoryEntryViewV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'bldr>> {
+                let mut builder = SxbAccountSnapshotAccountDailyHistoryEntryViewV1Builder::new(_fbb);
+                builder.add_event_count(args.event_count);
+                builder.add_net_pnl_minor_delta(args.net_pnl_minor_delta);
+                builder.add_expense_minor_delta(args.expense_minor_delta);
+                builder.add_dividend_income_minor_delta(args.dividend_income_minor_delta);
+                builder.add_realized_pnl_minor_delta(args.realized_pnl_minor_delta);
+                builder.add_game_day(args.game_day);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbAccountSnapshotAccountDailyHistoryEntryViewV1T {
+                let game_day = self.game_day();
+                let realized_pnl_minor_delta = self.realized_pnl_minor_delta();
+                let dividend_income_minor_delta = self.dividend_income_minor_delta();
+                let expense_minor_delta = self.expense_minor_delta();
+                let net_pnl_minor_delta = self.net_pnl_minor_delta();
+                let event_count = self.event_count();
+                SxbAccountSnapshotAccountDailyHistoryEntryViewV1T {
+                    game_day,
+                    realized_pnl_minor_delta,
+                    dividend_income_minor_delta,
+                    expense_minor_delta,
+                    net_pnl_minor_delta,
+                    event_count,
+                }
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn realized_pnl_minor_delta(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_REALIZED_PNL_MINOR_DELTA, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn dividend_income_minor_delta(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_DIVIDEND_INCOME_MINOR_DELTA, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expense_minor_delta(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_EXPENSE_MINOR_DELTA, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn net_pnl_minor_delta(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_NET_PNL_MINOR_DELTA, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn event_count(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_EVENT_COUNT, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<i64>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<i64>("realized_pnl_minor_delta", Self::VT_REALIZED_PNL_MINOR_DELTA, false)?
+                    .visit_field::<i64>("dividend_income_minor_delta", Self::VT_DIVIDEND_INCOME_MINOR_DELTA, false)?
+                    .visit_field::<i64>("expense_minor_delta", Self::VT_EXPENSE_MINOR_DELTA, false)?
+                    .visit_field::<i64>("net_pnl_minor_delta", Self::VT_NET_PNL_MINOR_DELTA, false)?
+                    .visit_field::<i64>("event_count", Self::VT_EVENT_COUNT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbAccountSnapshotAccountDailyHistoryEntryViewV1Args {
+            pub game_day: i64,
+            pub realized_pnl_minor_delta: i64,
+            pub dividend_income_minor_delta: i64,
+            pub expense_minor_delta: i64,
+            pub net_pnl_minor_delta: i64,
+            pub event_count: i64,
+        }
+
+        impl<'a> Default for SxbAccountSnapshotAccountDailyHistoryEntryViewV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbAccountSnapshotAccountDailyHistoryEntryViewV1Args {
+                    game_day: 0,
+                    realized_pnl_minor_delta: 0,
+                    dividend_income_minor_delta: 0,
+                    expense_minor_delta: 0,
+                    net_pnl_minor_delta: 0,
+                    event_count: 0,
+                }
+            }
+        }
+
+        pub struct SxbAccountSnapshotAccountDailyHistoryEntryViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbAccountSnapshotAccountDailyHistoryEntryViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_realized_pnl_minor_delta(&mut self, realized_pnl_minor_delta: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_REALIZED_PNL_MINOR_DELTA, realized_pnl_minor_delta, 0);
+            }
+
+            #[inline]
+            pub fn add_dividend_income_minor_delta(&mut self, dividend_income_minor_delta: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_DIVIDEND_INCOME_MINOR_DELTA, dividend_income_minor_delta, 0);
+            }
+
+            #[inline]
+            pub fn add_expense_minor_delta(&mut self, expense_minor_delta: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_EXPENSE_MINOR_DELTA, expense_minor_delta, 0);
+            }
+
+            #[inline]
+            pub fn add_net_pnl_minor_delta(&mut self, net_pnl_minor_delta: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_NET_PNL_MINOR_DELTA, net_pnl_minor_delta, 0);
+            }
+
+            #[inline]
+            pub fn add_event_count(&mut self, event_count: i64) {
+                self.fbb_.push_slot::<i64>(SxbAccountSnapshotAccountDailyHistoryEntryViewV1::VT_EVENT_COUNT, event_count, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbAccountSnapshotAccountDailyHistoryEntryViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbAccountSnapshotAccountDailyHistoryEntryViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbAccountSnapshotAccountDailyHistoryEntryViewV1");
+                ds.field("game_day", &self.game_day());
+                ds.field("realized_pnl_minor_delta", &self.realized_pnl_minor_delta());
+                ds.field("dividend_income_minor_delta", &self.dividend_income_minor_delta());
+                ds.field("expense_minor_delta", &self.expense_minor_delta());
+                ds.field("net_pnl_minor_delta", &self.net_pnl_minor_delta());
+                ds.field("event_count", &self.event_count());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbAccountSnapshotAccountDailyHistoryEntryViewV1T {
+            pub game_day: i64,
+            pub realized_pnl_minor_delta: i64,
+            pub dividend_income_minor_delta: i64,
+            pub expense_minor_delta: i64,
+            pub net_pnl_minor_delta: i64,
+            pub event_count: i64,
+        }
+
+        impl Default for SxbAccountSnapshotAccountDailyHistoryEntryViewV1T {
+            fn default() -> Self {
+                Self {
+                    game_day: 0,
+                    realized_pnl_minor_delta: 0,
+                    dividend_income_minor_delta: 0,
+                    expense_minor_delta: 0,
+                    net_pnl_minor_delta: 0,
+                    event_count: 0,
+                }
+            }
+        }
+
+        impl SxbAccountSnapshotAccountDailyHistoryEntryViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'b>> {
+                let game_day = self.game_day;
+                let realized_pnl_minor_delta = self.realized_pnl_minor_delta;
+                let dividend_income_minor_delta = self.dividend_income_minor_delta;
+                let expense_minor_delta = self.expense_minor_delta;
+                let net_pnl_minor_delta = self.net_pnl_minor_delta;
+                let event_count = self.event_count;
+                SxbAccountSnapshotAccountDailyHistoryEntryViewV1::create(_fbb, &SxbAccountSnapshotAccountDailyHistoryEntryViewV1Args{
+                    game_day,
+                    realized_pnl_minor_delta,
+                    dividend_income_minor_delta,
+                    expense_minor_delta,
+                    net_pnl_minor_delta,
+                    event_count,
+                })
+            }
+        }
+
         pub enum SxbAccountSnapshotAccountPositionViewV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -35840,6 +36101,7 @@ pub mod sxb {
             pub const VT_UNREALIZED_PNL_SUMMARY: ::flatbuffers::VOffsetT = 18;
             pub const VT_LIFECYCLE_TERMINAL_STATUSES: ::flatbuffers::VOffsetT = 20;
             pub const VT_EVIDENCE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_DAILY_HISTORY: ::flatbuffers::VOffsetT = 24;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -35852,6 +36114,7 @@ pub mod sxb {
                 args: &'args SxbAccountSnapshotAccountSnapshotResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbAccountSnapshotAccountSnapshotResultV1<'bldr>> {
                 let mut builder = SxbAccountSnapshotAccountSnapshotResultV1Builder::new(_fbb);
+                if let Some(x) = args.daily_history { builder.add_daily_history(x); }
                 if let Some(x) = args.evidence { builder.add_evidence(x); }
                 if let Some(x) = args.lifecycle_terminal_statuses { builder.add_lifecycle_terminal_statuses(x); }
                 if let Some(x) = args.unrealized_pnl_summary { builder.add_unrealized_pnl_summary(x); }
@@ -35896,6 +36159,9 @@ pub mod sxb {
                 let evidence = self.evidence().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let daily_history = self.daily_history().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbAccountSnapshotAccountSnapshotResultV1T {
                     account_id,
                     cash,
@@ -35907,6 +36173,7 @@ pub mod sxb {
                     unrealized_pnl_summary,
                     lifecycle_terminal_statuses,
                     evidence,
+                    daily_history,
                 }
             }
 
@@ -35989,6 +36256,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1>>(SxbAccountSnapshotAccountSnapshotResultV1::VT_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn daily_history(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1>>>>(SxbAccountSnapshotAccountSnapshotResultV1::VT_DAILY_HISTORY, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbAccountSnapshotAccountSnapshotResultV1<'_> {
@@ -36007,6 +36282,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotUnrealizedPnlSummaryViewV1>>("unrealized_pnl_summary", Self::VT_UNREALIZED_PNL_SUMMARY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLifecycleTerminalStatusViewV1>>>>("lifecycle_terminal_statuses", Self::VT_LIFECYCLE_TERMINAL_STATUSES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1>>("evidence", Self::VT_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1>>>>("daily_history", Self::VT_DAILY_HISTORY, false)?
                     .finish();
                 Ok(())
             }
@@ -36023,6 +36299,7 @@ pub mod sxb {
             pub unrealized_pnl_summary: Option<::flatbuffers::WIPOffset<SxbAccountSnapshotUnrealizedPnlSummaryViewV1<'a>>>,
             pub lifecycle_terminal_statuses: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLifecycleTerminalStatusViewV1<'a>>>>>,
             pub evidence: Option<::flatbuffers::WIPOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1<'a>>>,
+            pub daily_history: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbAccountSnapshotAccountSnapshotResultV1Args<'a> {
@@ -36039,6 +36316,7 @@ pub mod sxb {
                     unrealized_pnl_summary: None,
                     lifecycle_terminal_statuses: None,
                     evidence: None,
+                    daily_history: None,
                 }
             }
         }
@@ -36100,6 +36378,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_daily_history(&mut self, daily_history: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbAccountSnapshotAccountSnapshotResultV1::VT_DAILY_HISTORY, daily_history);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbAccountSnapshotAccountSnapshotResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbAccountSnapshotAccountSnapshotResultV1Builder {
@@ -36128,6 +36411,7 @@ pub mod sxb {
                 ds.field("unrealized_pnl_summary", &self.unrealized_pnl_summary());
                 ds.field("lifecycle_terminal_statuses", &self.lifecycle_terminal_statuses());
                 ds.field("evidence", &self.evidence());
+                ds.field("daily_history", &self.daily_history());
                 ds.finish()
             }
         }
@@ -36145,6 +36429,7 @@ pub mod sxb {
             pub unrealized_pnl_summary: Option<alloc::boxed::Box<SxbAccountSnapshotUnrealizedPnlSummaryViewV1T>>,
             pub lifecycle_terminal_statuses: Option<alloc::vec::Vec<SxbAccountSnapshotLifecycleTerminalStatusViewV1T>>,
             pub evidence: Option<alloc::boxed::Box<SxbAccountSnapshotLiveSnapshotEvidenceV1T>>,
+            pub daily_history: Option<alloc::vec::Vec<SxbAccountSnapshotAccountDailyHistoryEntryViewV1T>>,
         }
 
         impl Default for SxbAccountSnapshotAccountSnapshotResultV1T {
@@ -36160,6 +36445,7 @@ pub mod sxb {
                     unrealized_pnl_summary: None,
                     lifecycle_terminal_statuses: None,
                     evidence: None,
+                    daily_history: None,
                 }
             }
         }
@@ -36199,6 +36485,9 @@ pub mod sxb {
                 let evidence = self.evidence.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let daily_history = self.daily_history.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbAccountSnapshotAccountSnapshotResultV1::create(_fbb, &SxbAccountSnapshotAccountSnapshotResultV1Args{
                     account_id,
                     cash,
@@ -36210,6 +36499,7 @@ pub mod sxb {
                     unrealized_pnl_summary,
                     lifecycle_terminal_statuses,
                     evidence,
+                    daily_history,
                 })
             }
         }
@@ -264574,6 +264864,7 @@ pub mod sxb {
             pub const VT_UNREALIZED_PNL_SUMMARY: ::flatbuffers::VOffsetT = 18;
             pub const VT_LIFECYCLE_TERMINAL_STATUSES: ::flatbuffers::VOffsetT = 20;
             pub const VT_EVIDENCE: ::flatbuffers::VOffsetT = 22;
+            pub const VT_DAILY_HISTORY: ::flatbuffers::VOffsetT = 24;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -264586,6 +264877,7 @@ pub mod sxb {
                 args: &'args SxbOp011AccountSnapshotResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp011AccountSnapshotResultV1<'bldr>> {
                 let mut builder = SxbOp011AccountSnapshotResultV1Builder::new(_fbb);
+                if let Some(x) = args.daily_history { builder.add_daily_history(x); }
                 if let Some(x) = args.evidence { builder.add_evidence(x); }
                 if let Some(x) = args.lifecycle_terminal_statuses { builder.add_lifecycle_terminal_statuses(x); }
                 if let Some(x) = args.unrealized_pnl_summary { builder.add_unrealized_pnl_summary(x); }
@@ -264630,6 +264922,9 @@ pub mod sxb {
                 let evidence = self.evidence().map(|x| {
                     alloc::boxed::Box::new(x.unpack())
                 });
+                let daily_history = self.daily_history().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbOp011AccountSnapshotResultV1T {
                     account_id,
                     cash,
@@ -264641,6 +264936,7 @@ pub mod sxb {
                     unrealized_pnl_summary,
                     lifecycle_terminal_statuses,
                     evidence,
+                    daily_history,
                 }
             }
 
@@ -264723,6 +265019,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1>>(SxbOp011AccountSnapshotResultV1::VT_EVIDENCE, None)}
             }
+
+            #[inline]
+            pub fn daily_history(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1>>>>(SxbOp011AccountSnapshotResultV1::VT_DAILY_HISTORY, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp011AccountSnapshotResultV1<'_> {
@@ -264741,6 +265045,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotUnrealizedPnlSummaryViewV1>>("unrealized_pnl_summary", Self::VT_UNREALIZED_PNL_SUMMARY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLifecycleTerminalStatusViewV1>>>>("lifecycle_terminal_statuses", Self::VT_LIFECYCLE_TERMINAL_STATUSES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1>>("evidence", Self::VT_EVIDENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1>>>>("daily_history", Self::VT_DAILY_HISTORY, false)?
                     .finish();
                 Ok(())
             }
@@ -264757,6 +265062,7 @@ pub mod sxb {
             pub unrealized_pnl_summary: Option<::flatbuffers::WIPOffset<SxbAccountSnapshotUnrealizedPnlSummaryViewV1<'a>>>,
             pub lifecycle_terminal_statuses: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotLifecycleTerminalStatusViewV1<'a>>>>>,
             pub evidence: Option<::flatbuffers::WIPOffset<SxbAccountSnapshotLiveSnapshotEvidenceV1<'a>>>,
+            pub daily_history: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbOp011AccountSnapshotResultV1Args<'a> {
@@ -264773,6 +265079,7 @@ pub mod sxb {
                     unrealized_pnl_summary: None,
                     lifecycle_terminal_statuses: None,
                     evidence: None,
+                    daily_history: None,
                 }
             }
         }
@@ -264834,6 +265141,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_daily_history(&mut self, daily_history: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbAccountSnapshotAccountDailyHistoryEntryViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp011AccountSnapshotResultV1::VT_DAILY_HISTORY, daily_history);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp011AccountSnapshotResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp011AccountSnapshotResultV1Builder {
@@ -264862,6 +265174,7 @@ pub mod sxb {
                 ds.field("unrealized_pnl_summary", &self.unrealized_pnl_summary());
                 ds.field("lifecycle_terminal_statuses", &self.lifecycle_terminal_statuses());
                 ds.field("evidence", &self.evidence());
+                ds.field("daily_history", &self.daily_history());
                 ds.finish()
             }
         }
@@ -264879,6 +265192,7 @@ pub mod sxb {
             pub unrealized_pnl_summary: Option<alloc::boxed::Box<SxbAccountSnapshotUnrealizedPnlSummaryViewV1T>>,
             pub lifecycle_terminal_statuses: Option<alloc::vec::Vec<SxbAccountSnapshotLifecycleTerminalStatusViewV1T>>,
             pub evidence: Option<alloc::boxed::Box<SxbAccountSnapshotLiveSnapshotEvidenceV1T>>,
+            pub daily_history: Option<alloc::vec::Vec<SxbAccountSnapshotAccountDailyHistoryEntryViewV1T>>,
         }
 
         impl Default for SxbOp011AccountSnapshotResultV1T {
@@ -264894,6 +265208,7 @@ pub mod sxb {
                     unrealized_pnl_summary: None,
                     lifecycle_terminal_statuses: None,
                     evidence: None,
+                    daily_history: None,
                 }
             }
         }
@@ -264933,6 +265248,9 @@ pub mod sxb {
                 let evidence = self.evidence.as_ref().map(|x|{
                     x.pack(_fbb)
                 });
+                let daily_history = self.daily_history.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp011AccountSnapshotResultV1::create(_fbb, &SxbOp011AccountSnapshotResultV1Args{
                     account_id,
                     cash,
@@ -264944,6 +265262,7 @@ pub mod sxb {
                     unrealized_pnl_summary,
                     lifecycle_terminal_statuses,
                     evidence,
+                    daily_history,
                 })
             }
         }

@@ -106,7 +106,7 @@ class CompanyNameColorRenderingTest {
                         0,
                         "晶格材料集团",
                         NAME_COLOR)),
-                "instrument:a",
+                "",
                 (row, index) -> noOp())
             .build();
     UiFrameworkTestSupport.RecordingRenderContext context =
@@ -121,7 +121,46 @@ class CompanyNameColorRenderingTest {
   }
 
   @Test
-  void heatmapLeaderColorsOnlyCompanySubstring() {
+  void selectedMarketRowUsesOneRoundedFocusSurfaceAndNeutralWhiteText() {
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(MarketScreenerContentV1.ViewV1.LIST, index -> noOp())
+            .list(
+                "行情列表",
+                Arrays.asList(
+                    new MarketScreenerContentV1.ColumnV1("公司", 0.34f, 120, UiTextAlignment.LEFT),
+                    new MarketScreenerContentV1.ColumnV1("行业", 0.22f, 80, UiTextAlignment.LEFT),
+                    new MarketScreenerContentV1.ColumnV1("涨跌", 0.2f, 70, UiTextAlignment.RIGHT),
+                    new MarketScreenerContentV1.ColumnV1("状态", 0.24f, 80, UiTextAlignment.LEFT)),
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "instrument:a",
+                        Arrays.asList("晶格材料集团", "采矿", "+1.20%", "上市"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE,
+                        0,
+                        "晶格材料集团",
+                        NAME_COLOR)),
+                "instrument:a",
+                (row, index) -> noOp())
+            .build();
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        paint(new MarketScreenerViewV1(880, 500, content), 880, 500);
+
+    String focus =
+        UiTheme.defaults().colors().focus() == 0 ? "" : hex(UiTheme.defaults().colors().focus());
+    assertTrue(
+        context.roundedFills().stream()
+            .anyMatch(value -> value.contains(":r=12.0:" + focus + ":0.94")));
+    assertDrawColor(context.texts(), "晶格材料集团", 0xffffffff);
+    assertDrawColor(context.texts(), "采矿", 0xffffffff);
+    assertDrawColor(context.texts(), "+1.20%", 0xffffffff);
+    assertDrawColor(context.texts(), "上市", 0xffffffff);
+    assertFalse(
+        context.texts().stream().anyMatch(value -> value.contains(":" + hex(NAME_COLOR) + ":")));
+  }
+
+  @Test
+  void heatmapKeepsOnlyNameAndReturnWithoutFactionColorsOrDetailCopy() {
     MarketScreenerContentV1.HeatmapTileV1 tile =
         new MarketScreenerContentV1.HeatmapTileV1(
             "sector:a",
@@ -139,9 +178,18 @@ class CompanyNameColorRenderingTest {
             UiStyle.fixed(320, 112), Collections.singletonList(tile), ignored -> noOp());
     UiFrameworkTestSupport.RecordingRenderContext context = paint(heatmap, 320, 112);
 
-    assertDrawColor(context.texts(), "晶格材料集团", NAME_COLOR);
-    assertFalse(draw(context.texts(), "领涨 ").contains(hex(NAME_COLOR)));
-    assertFalse(draw(context.texts(), " +4.80%").contains(hex(NAME_COLOR)));
+    // 热力块只保留名称和涨跌幅；公司势力色与家数/领涨说明留在下方排行表和检查器。
+    assertFalse(
+        context.texts().stream().anyMatch(value -> value.contains(":" + hex(NAME_COLOR) + ":")));
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    String expectedInk =
+        hex(
+            colors.directionalInk(
+                colors.directionalFill(UiSemanticToneV1.POSITIVE, 0.4f, false)));
+    assertTrue(draw(context.texts(), "采矿").contains(":" + expectedInk + ":"));
+    assertTrue(draw(context.texts(), "+0.70%").contains(":" + expectedInk + ":"));
+    assertFalse(context.texts().stream().anyMatch(value -> value.startsWith("领涨 ")));
+    assertFalse(context.texts().stream().anyMatch(value -> value.startsWith("上涨 ")));
   }
 
   @Test
@@ -168,7 +216,7 @@ class CompanyNameColorRenderingTest {
                         new ReadOnlyDataContentV1.ColumnV1("公司", 0.5f, 140, UiTextAlignment.LEFT),
                         new ReadOnlyDataContentV1.ColumnV1("状态", 0.3f, 90, UiTextAlignment.LEFT)),
                     Collections.singletonList(row),
-                    "order:a",
+                    "",
                     null)),
             null);
     UiFrameworkTestSupport.RecordingRenderContext context =

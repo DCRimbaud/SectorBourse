@@ -1,30 +1,38 @@
 /*
- * 职责：以真实文本、圆角 tile、行业收益强度、分页数据和指针/键盘命中绘制板块热度。
- * 输入/输出：不可变 HeatmapTileV1 列表与父级约束输出自然高度、tile 边界和行业选择回调。
- * 不变量：tile 不重叠；颜色不是唯一编码，收益/家数/代表公司始终以文本显示；越界文本被裁剪。
- * 边界：不聚合数据、不格式化业务值、不创建滚动 owner；只消费共享框架与主题 token。
- * 失败语义：空 tile 列表可测量为零行；非法命中或空回调不触发动作。
+ * 职责：把行业或公司权重布局为 squarified treemap，并以离散方向色绘制紧凑热力块。
+ * 输入/输出：不可变 HeatmapTileV1 列表输出随 tile 数量增长的纵向高度、矩形边界与点击选择。
+ * 不变量：矩形面积只由权重决定，不设会歪曲权重的业务面积下限；矩形互不重叠；
+ *         方向色只来自当前 UiTheme（含 LunaLib 涨跌配色约定），文本使用深色中性前景；
+ *         名称完整显示，放不下时整段省略文字但保留色块，绝不会用省略号冒充完整名称。
+ * 边界：本节点只负责单页热力布局；全部公司的一次性滚动由外层 MarketScreenerView ScrollView 承担。
+ * 失败语义：空列表高度仅含内边距；无回调时不触发选择；极小矩形不绘制文字。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** 板块收益热力图 retained 节点。 */
+/** 行业/公司权重热力图 retained 节点。 */
 public final class SectorHeatmapV1 extends UiNode {
-  /** 单 tile 高度，固定 4px 网格。 */
-  public static final int TILE_HEIGHT = 92;
+  /**
+   * 自然高度按“名义网格”估算的单块高度。
+   *
+   * <p>它只决定页面滚动内容需要多高，不限制实际 treemap tile 的数量或面积；真实矩形由权重分配。
+   */
+  public static final int TILE_HEIGHT = 96;
 
-  /** tile 间距。 */
+  /** 名义网格行距，仅用于自然高度估算；实际树图间隙由矩形内缩产生。 */
   public static final int TILE_GAP = 8;
 
   /** 热力图内边距。 */
   public static final int PADDING = 4;
 
+  private static final double SQUARIFY_RATIO = (1d + Math.sqrt(5d)) / 2d;
   private static final String UI_FONT = "insignia15LTaa";
-  private static final String BODY_FONT = "default";
+  private static final String COMPACT_FONT = "default";
 
   private final List<MarketScreenerContentV1.HeatmapTileV1> tiles;
   private final MarketScreenerContentV1.HeatmapListener listener;
@@ -125,18 +133,35 @@ public final class SectorHeatmapV1 extends UiNode {
       tileBounds = Collections.emptyList();
       return;
     }
-    int columns = columnsForWidth(content.width());
-    float tileWidth = Math.max(1f, (content.width() - TILE_GAP * (columns - 1)) / (float) columns);
-    List<UiRect> laidOut = new ArrayList<UiRect>(tiles.size());
+    List<TreemapItem> items = new ArrayList<TreemapItem>(tiles.size());
+    double rawTotal = 0d;
     for (int index = 0; index < tiles.size(); index++) {
-      int row = index / columns;
-      int column = index % columns;
-      laidOut.add(
-          UiRect.of(
-              content.x() + column * (tileWidth + TILE_GAP),
-              content.y() + row * (TILE_HEIGHT + TILE_GAP),
-              tileWidth,
-              TILE_HEIGHT));
+      double weight = tiles.get(index).weight();
+      if (!Double.isFinite(weight) || weight <= 0d) {
+        throw new IllegalStateException("heatmap tile weight must be finite and positive");
+      }
+      rawTotal += weight;
+      items.add(new TreemapItem(index, weight));
+    }
+    if (!Double.isFinite(rawTotal) || rawTotal <= 0d) {
+      throw new IllegalStateException("heatmap weight total must be finite and positive");
+    }
+    items.sort(
+        Comparator.comparingDouble((TreemapItem item) -> item.weight)
+            .reversed()
+            .thenComparingInt(item -> item.tileIndex));
+    List<UiRect> laidOut =
+        new ArrayList<UiRect>(Collections.<UiRect>nCopies(tiles.size(), UiRect.EMPTY));
+    squarify(
+        items,
+        content.x(),
+        content.y(),
+        content.x() + content.width(),
+        content.y() + content.height(),
+        rawTotal,
+        laidOut);
+    for (int index = 0; index < laidOut.size(); index++) {
+      laidOut.set(index, insetTreemapRect(laidOut.get(index)));
     }
     tileBounds = Collections.unmodifiableList(laidOut);
   }
@@ -193,19 +218,19 @@ public final class SectorHeatmapV1 extends UiNode {
     }
     int key = event.keyCode();
     if (key == UiInputEventV1.KEY_LEFT) {
-      moveFocus(-1);
+      moveFocus(-1, 0);
       return true;
     }
     if (key == UiInputEventV1.KEY_RIGHT) {
-      moveFocus(1);
+      moveFocus(1, 0);
       return true;
     }
     if (key == UiInputEventV1.KEY_UP) {
-      moveFocus(-columns());
+      moveFocus(0, -1);
       return true;
     }
     if (key == UiInputEventV1.KEY_DOWN) {
-      moveFocus(columns());
+      moveFocus(0, 1);
       return true;
     }
     if (key == UiInputEventV1.KEY_ENTER || key == UiInputEventV1.KEY_SPACE) {
@@ -261,76 +286,112 @@ public final class SectorHeatmapV1 extends UiNode {
     boolean emphasized = selected || keyboardFocused;
     boolean hovered = index == hoveredIndex;
     boolean pressed = index == pressedIndex;
-    int tone = tile.tone().argb();
-    int accent = tile.tone() == MarketScreenerContentV1.ToneV1.MUTED ? colors.focus() : tone;
-    float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
-    UiRoundedGlassPaintV1.fill(
-        context,
-        rect,
-        colors.surfaceAlternate(),
-        pressed ? 0.94f : emphasized ? 0.90f : hovered ? 0.84f : 0.76f,
-        radius);
-    if (tile.tone() != MarketScreenerContentV1.ToneV1.MUTED) {
-      float tint = 0.06f + tile.intensity() * 0.20f;
-      float stateBoost = pressed ? 0.07f : hovered ? 0.035f : emphasized ? 0.020f : 0f;
-      UiRoundedGlassPaintV1.fill(context, rect, tone, Math.min(0.32f, tint + stateBoost), radius);
-    } else if (hovered || emphasized) {
-      UiRoundedGlassPaintV1.fill(context, rect, colors.rail(), 0.20f, radius);
+    UiSemanticToneV1 semantic = tile.tone().semanticTone();
+    float radius =
+        Math.min(UiRoundedGlassPaintV1.CARD_RADIUS, Math.min(rect.width(), rect.height()) * 0.22f);
+    boolean directional = semantic.isDirectional();
+    // 方向实块完全由活动主题派生；三档离散强度只表达幅度，不做连续渐变。
+    int baseFill =
+        directional
+            ? colors.directionalFill(semantic, tile.intensity(), pressed)
+            : pressed
+                ? colors.background()
+                : emphasized || hovered ? colors.surfaceAlternate() : colors.surface();
+    int directionalInk = directional ? colors.directionalInk(baseFill) : colors.text();
+    context.fillRounded(rect, radius, baseFill, 1f);
+    if (rect.width() >= 2f && rect.height() >= 2f) {
+      context.strokeRounded(
+          rect,
+          radius,
+          emphasized ? colors.focus() : colors.border(),
+          emphasized ? 2f : hovered ? 1.4f : 1f,
+          emphasized ? 1f : 0.78f);
     }
-    if (pressed) {
-      UiRoundedGlassPaintV1.fill(context, rect, colors.background(), 0.20f, radius);
-    }
-    UiRoundedGlassPaintV1.outline(
-        context,
-        rect,
-        emphasized || hovered ? accent : colors.border(),
-        emphasized ? 0.90f : hovered ? 0.56f : 0.34f,
-        emphasized ? 1.8f : hovered ? 1.2f : 1f,
-        radius);
 
+    float horizontalInset = Math.min(12f, Math.max(2f, rect.width() * 0.06f));
+    float verticalInset = Math.min(10f, Math.max(2f, rect.height() * 0.07f));
+    if (rect.width() <= horizontalInset * 2f + 2f || rect.height() <= verticalInset * 2f + 2f) {
+      return;
+    }
     UiRect content =
         UiRect.of(
-            rect.x() + 12f, rect.y() + 8f, Math.max(1f, rect.width() - 24f), rect.height() - 16f);
+            rect.x() + horizontalInset,
+            rect.y() + verticalInset,
+            Math.max(1f, rect.width() - horizontalInset * 2f),
+            Math.max(1f, rect.height() - verticalInset * 2f));
     context.pushClip(content);
     try {
-      float returnWidth = Math.min(118f, content.width() * 0.46f);
-      float nameWidth = Math.max(24f, content.width() - returnWidth - 8f);
-      String name = fitLine(context, tile.name(), UI_FONT, nameWidth);
-      String returnText = fitLine(context, tile.returnText(), UI_FONT, returnWidth);
-      context.drawText(
-          name,
-          UiRect.of(content.x(), content.y(), nameWidth, 22f),
-          UI_FONT,
-          colors.text(),
-          1f,
-          UiTextAlignment.LEFT);
-      context.drawText(
-          returnText,
-          UiRect.of(
-              content.x() + content.width() - returnWidth, content.y() - 1f, returnWidth, 28f),
-          UI_FONT,
-          accent,
-          1f,
-          UiTextAlignment.RIGHT);
-      String breadth = fitLine(context, tile.breadthText(), BODY_FONT, content.width());
-      context.drawText(
-          breadth,
-          UiRect.of(content.x(), content.y() + 34f, content.width(), 16f),
-          BODY_FONT,
-          colors.mutedText(),
-          1f,
-          UiTextAlignment.LEFT);
-      String leader = fitLine(context, tile.leaderText(), BODY_FONT, content.width());
-      UiHighlightedTextV1.draw(
-          context,
-          leader,
-          UiRect.of(content.x(), content.y() + 54f, content.width(), 16f),
-          BODY_FONT,
-          colors.text(),
-          0.92f,
-          UiTextAlignment.LEFT,
-          tile.leaderHighlightText(),
-          tile.leaderHighlightColorArgb());
+      // 只保留对象名与周期涨跌幅；放不下完整名称时宁可整段不画，也不省略后伪装成完整名称。
+      int primaryText = directional ? directionalInk : colors.text();
+      int valueText = directional ? directionalInk : colors.focus();
+      String displayName = context.displayText(tile.name());
+      String displayReturn = context.displayText(tile.returnText());
+      if (content.width() >= 184f && content.height() >= 58f) {
+        float returnWidth = Math.min(112f, content.width() * 0.36f);
+        float nameWidth = Math.max(20f, content.width() - returnWidth - 10f);
+        if (fits(context, displayName, UI_FONT, nameWidth)
+            && fits(context, displayReturn, UI_FONT, returnWidth)) {
+          UiRect row =
+              UiRect.of(
+                  content.x(),
+                  content.y() + Math.max(0f, (content.height() - 28f) * 0.5f),
+                  content.width(),
+                  Math.min(28f, content.height()));
+          context.drawText(
+              displayName,
+              UiRect.of(row.x(), row.y(), nameWidth, row.height()),
+              UI_FONT,
+              primaryText,
+              1f,
+              UiTextAlignment.LEFT);
+          context.drawText(
+              displayReturn,
+              UiRect.of(row.x() + row.width() - returnWidth, row.y(), returnWidth, row.height()),
+              UI_FONT,
+              valueText,
+              1f,
+              UiTextAlignment.RIGHT);
+          return;
+        }
+      }
+
+      String font = content.width() < 190f || content.height() < 72f ? COMPACT_FONT : UI_FONT;
+      float lineHeight = Math.max(12f, context.lineHeight(font));
+      String returnText =
+          fits(context, displayReturn, font, content.width() - 4f) ? displayReturn : "";
+      float returnHeight = returnText.isEmpty() ? 0f : lineHeight;
+      float nameHeight = content.height() - returnHeight - (returnText.isEmpty() ? 0f : 2f);
+      int maxLines = Math.min(4, (int) Math.floor(Math.max(0f, nameHeight) / lineHeight));
+      List<String> nameLines =
+          maxLines > 0
+              ? wrapComplete(context, displayName, font, content.width() - 4f, maxLines)
+              : Collections.<String>emptyList();
+      if (nameLines.isEmpty() && returnText.isEmpty()) {
+        return;
+      }
+      float gap = nameLines.isEmpty() || returnText.isEmpty() ? 0f : 2f;
+      float totalHeight = nameLines.size() * lineHeight + gap + returnHeight;
+      float cursorY = content.y() + Math.max(0f, (content.height() - totalHeight) * 0.5f);
+      for (String line : nameLines) {
+        context.drawText(
+            line,
+            UiRect.of(content.x(), cursorY, content.width(), lineHeight),
+            font,
+            primaryText,
+            1f,
+            UiTextAlignment.CENTER);
+        cursorY += lineHeight;
+      }
+      if (!returnText.isEmpty()) {
+        cursorY += gap;
+        context.drawText(
+            returnText,
+            UiRect.of(content.x(), cursorY, content.width(), lineHeight),
+            font,
+            valueText,
+            1f,
+            UiTextAlignment.CENTER);
+      }
     } finally {
       context.popClip();
     }
@@ -342,20 +403,52 @@ public final class SectorHeatmapV1 extends UiNode {
     }
   }
 
-  private void moveFocus(int delta) {
+  /**
+   * 在树图几何上按方向寻找最近的相邻 tile。
+   *
+   * <p>树图不再有固定行列，不能再用 index ± columns 导航；得分同时惩罚沿轴距离与垂直偏离，
+   * 没有同方向候选时保持原焦点。
+   */
+  private void moveFocus(int directionX, int directionY) {
     if (tiles.isEmpty()) {
       return;
     }
-    int next = Math.max(0, Math.min(tiles.size() - 1, Math.max(0, focusIndex) + delta));
-    if (next != focusIndex) {
-      focusIndex = next;
+    int origin = Math.max(0, Math.min(tiles.size() - 1, focusIndex));
+    UiRect current = tileBounds(origin);
+    if (!current.isPositive()) {
+      return;
+    }
+    float currentX = current.x() + current.width() * 0.5f;
+    float currentY = current.y() + current.height() * 0.5f;
+    int best = origin;
+    double bestScore = Double.POSITIVE_INFINITY;
+    for (int index = 0; index < tileBounds.size(); index++) {
+      if (index == origin) {
+        continue;
+      }
+      UiRect candidate = tileBounds.get(index);
+      if (!candidate.isPositive()) {
+        continue;
+      }
+      float candidateX = candidate.x() + candidate.width() * 0.5f;
+      float candidateY = candidate.y() + candidate.height() * 0.5f;
+      float deltaX = candidateX - currentX;
+      float deltaY = candidateY - currentY;
+      float forward = deltaX * directionX + deltaY * directionY;
+      if (forward <= 0.5f) {
+        continue;
+      }
+      float sideways = Math.abs(directionX != 0 ? deltaY : deltaX);
+      double score = forward + sideways * 2.5d;
+      if (score < bestScore) {
+        bestScore = score;
+        best = index;
+      }
+    }
+    if (best != focusIndex) {
+      focusIndex = best;
       invalidate(bounds());
     }
-  }
-
-  private int columns() {
-    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
-    return columnsForWidth(Math.max(1, content.width()));
   }
 
   private int indexAt(float x, float y) {
@@ -367,28 +460,227 @@ public final class SectorHeatmapV1 extends UiNode {
     return -1;
   }
 
-  private static String fitLine(
-      UiRenderContext context, String text, String fontKey, float maximumWidth) {
-    String safe = text == null ? "" : text;
-    if (maximumWidth <= 0f || safe.isEmpty()) {
-      return "";
+  private static boolean fits(
+      UiRenderContext context, String text, String font, float maximumWidth) {
+    return text != null
+        && !text.isEmpty()
+        && maximumWidth > 0f
+        && context.textWidth(text, font) <= maximumWidth + 0.5f;
+  }
+
+  /**
+   * 按词边界把完整名称拆成不超过 {@code maxLines} 的行。
+   *
+   * <p>任何一行都按真实像素宽度测量，放不下整段时返回空列表；绝不返回被截断的名称。
+   */
+  private static List<String> wrapComplete(
+      UiRenderContext context, String text, String font, float maximumWidth, int maxLines) {
+    if (text == null || text.trim().isEmpty() || maximumWidth <= 0f || maxLines <= 0) {
+      return Collections.emptyList();
     }
-    if (context.textWidth(safe, fontKey) <= maximumWidth) {
-      return safe;
-    }
-    String ellipsis = "...";
-    float ellipsisWidth = context.textWidth(ellipsis, fontKey);
-    if (ellipsisWidth >= maximumWidth) {
-      return "";
-    }
-    int end = safe.length();
-    while (end > 0) {
-      end = safe.offsetByCodePoints(end, -1);
-      String candidate = safe.substring(0, end) + ellipsis;
-      if (context.textWidth(candidate, fontKey) <= maximumWidth) {
-        return candidate;
+    String[] words = text.trim().split("\\s+");
+    List<String> lines = new ArrayList<String>();
+    StringBuilder current = new StringBuilder();
+    for (String word : words) {
+      if (word.isEmpty()) {
+        continue;
+      }
+      if (current.length() > 0) {
+        String candidate = current + " " + word;
+        if (fits(context, candidate, font, maximumWidth)) {
+          current.setLength(0);
+          current.append(candidate);
+          continue;
+        }
+        lines.add(current.toString());
+        current.setLength(0);
+      }
+      if (fits(context, word, font, maximumWidth)) {
+        current.append(word);
+        continue;
+      }
+      // 拉丁单词不拆字母硬断行，窄块放不下时直接不画名称；中文可按汉字自然折行。
+      if (containsLatinLetter(word) && !containsHan(word)) {
+        return Collections.emptyList();
+      }
+      List<String> chunks = splitLongToken(context, word, font, maximumWidth);
+      if (chunks.isEmpty()) {
+        return Collections.emptyList();
+      }
+      for (int index = 0; index < chunks.size(); index++) {
+        if (index + 1 < chunks.size()) {
+          lines.add(chunks.get(index));
+        } else {
+          current.append(chunks.get(index));
+        }
       }
     }
-    return ellipsis;
+    if (current.length() > 0) {
+      lines.add(current.toString());
+    }
+    if (lines.isEmpty() || lines.size() > maxLines) {
+      return Collections.emptyList();
+    }
+    for (String line : lines) {
+      if (!fits(context, line, font, maximumWidth)) {
+        return Collections.emptyList();
+      }
+    }
+    return Collections.unmodifiableList(lines);
+  }
+
+  private static List<String> splitLongToken(
+      UiRenderContext context, String token, String font, float maximumWidth) {
+    List<String> chunks = new ArrayList<String>();
+    int cursor = 0;
+    while (cursor < token.length()) {
+      int low = 1;
+      int high = token.codePointCount(cursor, token.length());
+      int best = 0;
+      while (low <= high) {
+        int middle = (low + high) >>> 1;
+        int end = token.offsetByCodePoints(cursor, middle);
+        if (fits(context, token.substring(cursor, end), font, maximumWidth)) {
+          best = middle;
+          low = middle + 1;
+        } else {
+          high = middle - 1;
+        }
+      }
+      if (best <= 0) {
+        return Collections.emptyList();
+      }
+      int end = token.offsetByCodePoints(cursor, best);
+      chunks.add(token.substring(cursor, end));
+      cursor = end;
+    }
+    // 均衡相邻块的字数，避免中文名称出现“六个字 + 一个字”的孤字换行。
+    for (int index = 0; index + 1 < chunks.size(); index++) {
+      String first = chunks.get(index);
+      String second = chunks.get(index + 1);
+      while (first.codePointCount(0, first.length())
+          > second.codePointCount(0, second.length()) + 1) {
+        int moveStart = first.offsetByCodePoints(first.length(), -1);
+        String left = first.substring(0, moveStart);
+        String right = first.substring(moveStart) + second;
+        if (!fits(context, right, font, maximumWidth)) {
+          break;
+        }
+        first = left;
+        second = right;
+      }
+      chunks.set(index, first);
+      chunks.set(index + 1, second);
+    }
+    return chunks;
+  }
+
+  private static boolean containsLatinLetter(String text) {
+    for (int index = 0; index < text.length(); ) {
+      int codePoint = text.codePointAt(index);
+      if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN
+          && Character.isLetter(codePoint)) {
+        return true;
+      }
+      index += Character.charCount(codePoint);
+    }
+    return false;
+  }
+
+  private static boolean containsHan(String text) {
+    for (int index = 0; index < text.length(); ) {
+      int codePoint = text.codePointAt(index);
+      if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) {
+        return true;
+      }
+      index += Character.charCount(codePoint);
+    }
+    return false;
+  }
+
+  private static void squarify(
+      List<TreemapItem> items,
+      float x0,
+      float y0,
+      float x1,
+      float y1,
+      double remainingWeight,
+      List<UiRect> output) {
+    int start = 0;
+    while (start < items.size() && remainingWeight > 0d) {
+      float width = x1 - x0;
+      float height = y1 - y0;
+      if (width <= 0.01f || height <= 0.01f) {
+        return;
+      }
+      int end = start + 1;
+      double rowWeight = items.get(start).weight;
+      double minimum = rowWeight;
+      double maximum = rowWeight;
+      double alpha = Math.max(height / width, width / height) / (remainingWeight * SQUARIFY_RATIO);
+      double beta = rowWeight * rowWeight * alpha;
+      double bestRatio = Math.max(maximum / beta, beta / minimum);
+      while (end < items.size()) {
+        double nextWeight = items.get(end).weight;
+        double nextSum = rowWeight + nextWeight;
+        double nextMinimum = Math.min(minimum, nextWeight);
+        double nextMaximum = Math.max(maximum, nextWeight);
+        double nextBeta = nextSum * nextSum * alpha;
+        double nextRatio = Math.max(nextMaximum / nextBeta, nextBeta / nextMinimum);
+        if (nextRatio > bestRatio) {
+          break;
+        }
+        rowWeight = nextSum;
+        minimum = nextMinimum;
+        maximum = nextMaximum;
+        bestRatio = nextRatio;
+        end++;
+      }
+      if (width < height) {
+        double rowHeight = height * rowWeight / remainingWeight;
+        float cursorX = x0;
+        for (int index = start; index < end; index++) {
+          TreemapItem item = items.get(index);
+          float tileWidth = (float) (width * item.weight / rowWeight);
+          output.set(item.tileIndex, UiRect.of(cursorX, y0, tileWidth, (float) rowHeight));
+          cursorX += tileWidth;
+        }
+        y0 += (float) rowHeight;
+      } else {
+        double rowWidth = width * rowWeight / remainingWeight;
+        float cursorY = y0;
+        for (int index = start; index < end; index++) {
+          TreemapItem item = items.get(index);
+          float tileHeight = (float) (height * item.weight / rowWeight);
+          output.set(item.tileIndex, UiRect.of(x0, cursorY, (float) rowWidth, tileHeight));
+          cursorY += tileHeight;
+        }
+        x0 += (float) rowWidth;
+      }
+      remainingWeight -= rowWeight;
+      start = end;
+    }
+  }
+
+  private static UiRect insetTreemapRect(UiRect rect) {
+    if (rect == null || !rect.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    float inset = Math.min(2f, Math.min(rect.width(), rect.height()) * 0.12f);
+    return UiRect.of(
+        rect.x() + inset,
+        rect.y() + inset,
+        Math.max(0f, rect.width() - inset * 2f),
+        Math.max(0f, rect.height() - inset * 2f));
+  }
+
+  private static final class TreemapItem {
+    private final int tileIndex;
+    private double weight;
+
+    private TreemapItem(int tileIndex, double weight) {
+      this.tileIndex = tileIndex;
+      this.weight = weight;
+    }
   }
 }

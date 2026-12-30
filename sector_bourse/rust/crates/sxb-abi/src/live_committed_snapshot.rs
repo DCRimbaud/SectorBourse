@@ -853,14 +853,11 @@ mod tests {
     }
 
     fn live_failure(failure: LiveFailure) -> Box<dyn std::error::Error> {
-        Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!(
-                "{}: {}",
-                failure.code,
-                failure.diagnostic.unwrap_or_default()
-            ),
-        ))
+        Box::new(std::io::Error::other(format!(
+            "{}: {}",
+            failure.code,
+            failure.diagnostic.unwrap_or_default()
+        )))
     }
 
     fn dispatch(
@@ -908,7 +905,7 @@ mod tests {
         let mut output = Vec::new();
         let groups = bytes.len() / 4;
         for (index, chunk) in bytes.chunks_exact(4).enumerate() {
-            let is_last = index + 1 == groups;
+            let is_last = index.saturating_add(1) == groups;
             let first = base64_value(chunk[0])?;
             let second = base64_value(chunk[1])?;
             if chunk[2] == b'=' {
@@ -965,9 +962,9 @@ mod tests {
 
     fn base64_value(value: u8) -> Result<u8, Box<dyn std::error::Error>> {
         match value {
-            b'A'..=b'Z' => Ok(value - b'A'),
-            b'a'..=b'z' => Ok(value - b'a' + 26),
-            b'0'..=b'9' => Ok(value - b'0' + 52),
+            b'A'..=b'Z' => Ok(value.saturating_sub(b'A')),
+            b'a'..=b'z' => Ok(value.saturating_sub(b'a').saturating_add(26)),
+            b'0'..=b'9' => Ok(value.saturating_sub(b'0').saturating_add(52)),
             b'+' => Ok(62),
             b'/' => Ok(63),
             _ => Err("invalid Base64 character".into()),

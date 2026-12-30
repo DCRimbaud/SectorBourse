@@ -34,49 +34,29 @@ public final class PriceChartContentV1 {
   }
 
   /** 工具动作的文字和选中语义色。 */
-  public enum ToneV1 {
-    TEXT,
-    MUTED,
-    INFO,
-    ACCENT,
-    POSITIVE,
-    NEGATIVE,
-    WARNING,
-    FOCUS,
-    MA5,
-    MA10,
-    MA20,
-    WARM;
+  public enum ToneV1 implements UiThemedToneV1 {
+    TEXT(UiSemanticToneV1.TEXT),
+    MUTED(UiSemanticToneV1.MUTED),
+    INFO(UiSemanticToneV1.INFO),
+    ACCENT(UiSemanticToneV1.ACCENT),
+    POSITIVE(UiSemanticToneV1.POSITIVE),
+    NEGATIVE(UiSemanticToneV1.NEGATIVE),
+    WARNING(UiSemanticToneV1.WARNING),
+    FOCUS(UiSemanticToneV1.ACCENT),
+    MA5(UiSemanticToneV1.MA5),
+    MA10(UiSemanticToneV1.MA10),
+    MA20(UiSemanticToneV1.MA20),
+    WARM(UiSemanticToneV1.WARM);
 
-    public int argb() {
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      switch (this) {
-        case MUTED:
-          return colors.mutedText();
-        case INFO:
-          return colors.info();
-        case ACCENT:
-          return colors.focus();
-        case POSITIVE:
-          return colors.positive();
-        case NEGATIVE:
-          return colors.negative();
-        case WARNING:
-          return colors.warning();
-        case FOCUS:
-          return colors.focus();
-        case MA5:
-          return PaletteV1.defaults().ma5();
-        case MA10:
-          return PaletteV1.defaults().ma10();
-        case MA20:
-          return PaletteV1.defaults().ma20();
-        case WARM:
-          return 0xffb45309;
-        case TEXT:
-        default:
-          return colors.text();
-      }
+    private final UiSemanticToneV1 semantic;
+
+    ToneV1(UiSemanticToneV1 semantic) {
+      this.semantic = semantic;
+    }
+
+    @Override
+    public UiSemanticToneV1 semanticTone() {
+      return semantic;
     }
   }
 
@@ -226,10 +206,10 @@ public final class PriceChartContentV1 {
           TradingWorkstationPaletteV1.GRID,
           colors.text(),
           colors.mutedText(),
-          0xffb45309,
-          0xffb45309,
-          0xff2563eb,
-          0xff7c3aed);
+          colors.warm(),
+          colors.ma5(),
+          colors.ma10(),
+          colors.ma20());
     }
 
     public int up() {

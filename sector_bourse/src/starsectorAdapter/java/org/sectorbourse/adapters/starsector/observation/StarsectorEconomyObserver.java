@@ -1,7 +1,7 @@
 /*
  * 职责：在战役主线程读取市场、工业、商品、条件和停产证据来源并生成不可变原始观察。
  * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；来源哈希、停产证据合并和分类由 Rust ABI138 产生。
- * 最近修改：2026-12-27。
+ * 最近修改：2026-12-30。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -152,11 +152,16 @@ public final class StarsectorEconomyObserver {
   /** 开始一次日切观察作用域，使同一天的日开与公司日观察共享一次宿主经济读取。 */
   public static void beginDayTransitionCaptureScope() {
     TRANSITION_CAPTURE.get().begin();
+    TransitionClassificationWireCacheV1.begin();
   }
 
   /** 结束日切观察作用域并立即释放缓存的宿主观察值。 */
   public static void endDayTransitionCaptureScope() {
-    TRANSITION_CAPTURE.get().clear();
+    try {
+      TRANSITION_CAPTURE.get().clear();
+    } finally {
+      TransitionClassificationWireCacheV1.end();
+    }
   }
 
   private CaptureV1 capture(SectorAPI sector, CaptureMode mode) {

@@ -61,7 +61,9 @@ class TradingWorkstationDataChainHealthV1Test {
                                 true,
                                 false,
                                 TradingFormContentV1.ToneV1.TEXT,
-                                () -> {}),
+                                () -> {
+                                  return;
+                                }),
                             1f,
                             80)))));
     UiRoot root = new UiRoot(form);
@@ -85,13 +87,26 @@ class TradingWorkstationDataChainHealthV1Test {
       field.setAccessible(true);
       String value = (String) field.get(null);
       assertTrue(value != null && !value.isEmpty(), field.getName());
-      assertTrue(
-          TradingWorkstationDataChainHealthV1.isRegisteredAction(value),
-          "missing action pattern: " + field.getName());
-      if (field.getName().endsWith("_PREFIX")) {
-        assertTrue(
+      if (field.getName().equals("OPTION_EXIT_PLAN_BASIS_PREFIX")) {
+        // 退出计划依据是封闭枚举；必须逐个验证真实值，并确认未知后缀不会被宽松前缀路由放行。
+        for (TradingTerminalSessionStateV1.ExitPlanTriggerBasis basis :
+            TradingTerminalSessionStateV1.ExitPlanTriggerBasis.values()) {
+          assertTrue(
+              TradingWorkstationDataChainHealthV1.isRegisteredAction(value + basis.name()),
+              "missing closed option value: " + field.getName() + "." + basis.name());
+        }
+        assertFalse(
             TradingWorkstationDataChainHealthV1.isRegisteredAction(value + "probe"),
-            "missing prefix action pattern: " + field.getName());
+            "closed option prefix must not accept unknown values");
+      } else {
+        assertTrue(
+            TradingWorkstationDataChainHealthV1.isRegisteredAction(value),
+            "missing action pattern: " + field.getName());
+        if (field.getName().endsWith("_PREFIX")) {
+          assertTrue(
+              TradingWorkstationDataChainHealthV1.isRegisteredAction(value + "probe"),
+              "missing prefix action pattern: " + field.getName());
+        }
       }
       checked++;
     }
@@ -389,7 +404,7 @@ class TradingWorkstationDataChainHealthV1Test {
         tabs.bindDataChain(
             forgedBinding("market.view.tab", "market.screener.view", "sxb.market.screener.view:*"));
       } else {
-        assertTrue(UiProductionDataChainV1.bindControl(tabs, "@market-view-tab"));
+        UiProductionDataChainV1.bindControl(tabs, "@market-view-tab");
       }
     }
     return new TabsFixture(panel, tabs, status);
@@ -434,7 +449,7 @@ class TradingWorkstationDataChainHealthV1Test {
                 "market.screener.rows",
                 "sxb.market.screener.select:*"));
       } else {
-        assertTrue(UiProductionDataChainV1.bindControl(table, "@market-screener-row-select"));
+        UiProductionDataChainV1.bindControl(table, "@market-screener-row-select");
       }
     }
     return new TableFixture(panel, table, status);

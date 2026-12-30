@@ -1,5 +1,5 @@
 /*
- * 职责：以固定容量环形缓冲采样帧间隔、终端渲染、JNI 与持久化分阶段耗时，并汇总 GC 与堆快照。
+ * 职责：以固定容量环形缓冲采样帧间隔、终端渲染、主线程业务、JNI 与持久化分阶段耗时，并汇总 GC 与堆快照。
  * 边界：不读取游戏对象、不写文件、不在采样热路径分配对象；调用方须在同一 owner 线程采样。
  * 失败语义：非法时间值拒绝；无样本时百分位返回 -1，调用方不得把它解释为 0 毫秒。
  */
@@ -19,6 +19,7 @@ public final class RuntimePerformanceSamplerV1 {
   public static final int CAPACITY = 4096;
 
   private static final int JNI_STAGE_COUNT = RuntimeJniStageV1.values().length;
+  private static final int UI_STAGE_COUNT = RuntimeUiStageV1.values().length;
   private static final int PERSISTENCE_STAGE_COUNT = RuntimePersistenceStageV1.values().length;
 
   private final long[] frameIntervalsNanos = new long[CAPACITY];
@@ -26,6 +27,9 @@ public final class RuntimePerformanceSamplerV1 {
   private final long[][] jniStageDurationsNanos = new long[JNI_STAGE_COUNT][CAPACITY];
   private final int[] jniStageCounts = new int[JNI_STAGE_COUNT];
   private final int[] jniStageCursors = new int[JNI_STAGE_COUNT];
+  private final long[][] uiStageDurationsNanos = new long[UI_STAGE_COUNT][CAPACITY];
+  private final int[] uiStageCounts = new int[UI_STAGE_COUNT];
+  private final int[] uiStageCursors = new int[UI_STAGE_COUNT];
   private final long[][] persistenceStageDurationsNanos =
       new long[PERSISTENCE_STAGE_COUNT][CAPACITY];
   private final int[] persistenceStageCounts = new int[PERSISTENCE_STAGE_COUNT];
@@ -68,6 +72,11 @@ public final class RuntimePerformanceSamplerV1 {
       Arrays.fill(jniStageDurationsNanos[stageIndex], 0L);
       jniStageCounts[stageIndex] = 0;
       jniStageCursors[stageIndex] = 0;
+    }
+    for (int stageIndex = 0; stageIndex < UI_STAGE_COUNT; stageIndex++) {
+      Arrays.fill(uiStageDurationsNanos[stageIndex], 0L);
+      uiStageCounts[stageIndex] = 0;
+      uiStageCursors[stageIndex] = 0;
     }
     if (clearPersistenceStages) {
       for (int stageIndex = 0; stageIndex < PERSISTENCE_STAGE_COUNT; stageIndex++) {
@@ -140,6 +149,28 @@ public final class RuntimePerformanceSamplerV1 {
   }
 
   /**
+   * 记录一次主线程业务阶段耗时。
+   *
+   * @param stage 稳定阶段标识
+   * @param durationNanos 非负纳秒耗时
+   */
+  public void recordUiStage(RuntimeUiStageV1 stage, long durationNanos) {
+    if (stage == null) {
+      throw new IllegalArgumentException("stage must not be null");
+    }
+    if (durationNanos < 0L) {
+      throw new IllegalArgumentException("durationNanos must be non-negative");
+    }
+    int stageIndex = stage.ordinal();
+    int cursor = uiStageCursors[stageIndex];
+    uiStageDurationsNanos[stageIndex][cursor] = durationNanos;
+    uiStageCursors[stageIndex] = (cursor + 1) % CAPACITY;
+    if (uiStageCounts[stageIndex] < CAPACITY) {
+      uiStageCounts[stageIndex]++;
+    }
+  }
+
+  /**
    * 记录一次游戏内持久化阶段耗时。
    *
    * @param stage 稳定阶段标识
@@ -198,6 +229,21 @@ public final class RuntimePerformanceSamplerV1 {
               percentile(durations, 0.99d),
               mean(durations)));
     }
+    List<UiStageSnapshotV1> uiStages = new ArrayList<UiStageSnapshotV1>(UI_STAGE_COUNT);
+    RuntimeUiStageV1[] uiStageValues = RuntimeUiStageV1.values();
+    for (int stageIndex = 0; stageIndex < UI_STAGE_COUNT; stageIndex++) {
+      int sampleCount = uiStageCounts[stageIndex];
+      long[] durations = Arrays.copyOf(uiStageDurationsNanos[stageIndex], sampleCount);
+      Arrays.sort(durations);
+      uiStages.add(
+          new UiStageSnapshotV1(
+              uiStageValues[stageIndex],
+              sampleCount,
+              percentile(durations, 0.50d),
+              percentile(durations, 0.95d),
+              percentile(durations, 0.99d),
+              mean(durations)));
+    }
     Runtime runtime = Runtime.getRuntime();
     long heapUsed = runtime.totalMemory() - runtime.freeMemory();
     long elapsedNanos = Math.max(0L, System.nanoTime() - startedNanos);
@@ -220,6 +266,7 @@ public final class RuntimePerformanceSamplerV1 {
         runtime.maxMemory(),
         runtime.availableProcessors(),
         Collections.unmodifiableList(jniStages),
+        Collections.unmodifiableList(uiStages),
         Collections.unmodifiableList(persistenceStages));
   }
 
@@ -362,6 +409,55 @@ public final class RuntimePerformanceSamplerV1 {
     }
   }
 
+  /** 主线程业务阶段的不可变统计快照；无样本时百分位和均值为 -1。 */
+  public static final class UiStageSnapshotV1 {
+    private final RuntimeUiStageV1 stage;
+    private final int sampleCount;
+    private final long p50Nanos;
+    private final long p95Nanos;
+    private final long p99Nanos;
+    private final long meanNanos;
+
+    private UiStageSnapshotV1(
+        RuntimeUiStageV1 stage,
+        int sampleCount,
+        long p50Nanos,
+        long p95Nanos,
+        long p99Nanos,
+        long meanNanos) {
+      this.stage = stage;
+      this.sampleCount = sampleCount;
+      this.p50Nanos = p50Nanos;
+      this.p95Nanos = p95Nanos;
+      this.p99Nanos = p99Nanos;
+      this.meanNanos = meanNanos;
+    }
+
+    public RuntimeUiStageV1 stage() {
+      return stage;
+    }
+
+    public int sampleCount() {
+      return sampleCount;
+    }
+
+    public long p50Nanos() {
+      return p50Nanos;
+    }
+
+    public long p95Nanos() {
+      return p95Nanos;
+    }
+
+    public long p99Nanos() {
+      return p99Nanos;
+    }
+
+    public long meanNanos() {
+      return meanNanos;
+    }
+  }
+
   /** 不可变性能采样快照；无样本的百分位/均值为 -1。 */
   public static final class SnapshotV1 {
     private final int frameSampleCount;
@@ -382,6 +478,7 @@ public final class RuntimePerformanceSamplerV1 {
     private final long heapMaxBytes;
     private final int availableProcessors;
     private final List<JniStageSnapshotV1> jniStages;
+    private final List<UiStageSnapshotV1> uiStages;
     private final List<PersistenceStageSnapshotV1> persistenceStages;
 
     private SnapshotV1(
@@ -403,6 +500,7 @@ public final class RuntimePerformanceSamplerV1 {
         long heapMaxBytes,
         int availableProcessors,
         List<JniStageSnapshotV1> jniStages,
+        List<UiStageSnapshotV1> uiStages,
         List<PersistenceStageSnapshotV1> persistenceStages) {
       this.frameSampleCount = frameSampleCount;
       this.frameP50Nanos = frameP50Nanos;
@@ -422,6 +520,7 @@ public final class RuntimePerformanceSamplerV1 {
       this.heapMaxBytes = heapMaxBytes;
       this.availableProcessors = availableProcessors;
       this.jniStages = jniStages;
+      this.uiStages = uiStages;
       this.persistenceStages = persistenceStages;
     }
 
@@ -497,16 +596,28 @@ public final class RuntimePerformanceSamplerV1 {
     @SuppressFBWarnings(
         value = "EI_EXPOSE_REP",
         justification =
-            "The list is wrapped with Collections.unmodifiableList and its stage snapshots are immutable.")
+            "The list is wrapped with Collections.unmodifiableList and its stage snapshots are"
+                + " immutable.")
     public List<JniStageSnapshotV1> jniStages() {
       return jniStages;
+    }
+
+    /** 按稳定枚举顺序返回主线程业务阶段的不可变统计。 */
+    @SuppressFBWarnings(
+        value = "EI_EXPOSE_REP",
+        justification =
+            "The list is wrapped with Collections.unmodifiableList and its stage snapshots are"
+                + " immutable.")
+    public List<UiStageSnapshotV1> uiStages() {
+      return uiStages;
     }
 
     /** 按稳定枚举顺序返回五个持久化阶段的不可变统计。 */
     @SuppressFBWarnings(
         value = "EI_EXPOSE_REP",
         justification =
-            "The list is wrapped with Collections.unmodifiableList and its stage snapshots are immutable.")
+            "The list is wrapped with Collections.unmodifiableList and its stage snapshots are"
+                + " immutable.")
     public List<PersistenceStageSnapshotV1> persistenceStages() {
       return persistenceStages;
     }

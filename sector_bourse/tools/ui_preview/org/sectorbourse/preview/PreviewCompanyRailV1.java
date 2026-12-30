@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RailScrollV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
@@ -124,16 +125,17 @@ final class PreviewCompanyRailV1 {
                   .argb(),
               PreviewCompanyRailV1::noOp));
     }
-    CompanyRailContentV1.PagerV1 pager =
-        new CompanyRailContentV1.PagerV1(
-            "1/2", false, true, PreviewCompanyRailV1::noOp, PreviewCompanyRailV1::noOp);
+    RailScrollV1 scroll =
+        rowCount > 12
+            ? new RailScrollV1(0, 12, rowCount, ignored -> PreviewCompanyRailV1.noOp())
+            : null;
     return CompanyRailContentV1.builder()
         .title("公司列表")
         .countText(Integer.toString(rowCount))
         .columns("公司", "状态")
         .search(search)
         .filters(filters)
-        .pager(pager)
+        .scroll(scroll)
         .rows(rows)
         .emptyMessage("当前没有可查看的上市公司。")
         .build();
