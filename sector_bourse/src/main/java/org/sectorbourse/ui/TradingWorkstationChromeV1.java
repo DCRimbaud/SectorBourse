@@ -12,6 +12,9 @@ import java.util.Objects;
 
 /** 交易工作台外壳的共享圆角玻璃几何与断点。 */
 public final class TradingWorkstationChromeV1 {
+  /** 共享装甲轮廓固定为八个顶点，每个顶点保存 x、y 两个局部坐标。 */
+  public static final int ARMOR_POLYGON_FLOAT_COUNT = 16;
+
   /** 面板内侧装饰带；所有内部边线和节点只能落在该带内。 */
   public static final float PANEL_CHROME_BAND = 4f;
 
@@ -127,6 +130,57 @@ public final class TradingWorkstationChromeV1 {
   }
 
   private TradingWorkstationChromeV1() {}
+
+  /**
+   * 把切角装甲轮廓写入调用方复用的局部坐标缓冲。
+   *
+   * <p>顶点从左上切角的顶边起点开始顺时针写入八个 (x, y)，坐标轴与布局一致为 y 向下。四个切角收到短边 45%
+   * 的上限内，防止窄小的卡片或弹窗因切角相交而产生翻转三角面；零切角仍生成普通矩形。输入非有限值、尺寸非正或缓冲不足时返回 {@code false}，调用方不得继续绘制残留顶点。实机
+   * OpenGL 与离屏 Java2D 必须共用此函数，不能各自维护另一份顶点公式。
+   */
+  public static boolean writeArmorPolygon(
+      float[] output,
+      float x,
+      float y,
+      float width,
+      float height,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft) {
+    if (output == null
+        || output.length < ARMOR_POLYGON_FLOAT_COUNT
+        || !Float.isFinite(x)
+        || !Float.isFinite(y)
+        || !Float.isFinite(width)
+        || !Float.isFinite(height)
+        || width <= 0f
+        || height <= 0f) {
+      return false;
+    }
+    float limit = Math.min(width, height) * 0.45f;
+    float tl = clampCut(topLeft, limit);
+    float tr = clampCut(topRight, limit);
+    float br = clampCut(bottomRight, limit);
+    float bl = clampCut(bottomLeft, limit);
+    output[0] = x + tl;
+    output[1] = y;
+    output[2] = x + width - tr;
+    output[3] = y;
+    output[4] = x + width;
+    output[5] = y + tr;
+    output[6] = x + width;
+    output[7] = y + height - br;
+    output[8] = x + width - br;
+    output[9] = y + height;
+    output[10] = x + bl;
+    output[11] = y + height;
+    output[12] = x;
+    output[13] = y + height - bl;
+    output[14] = x;
+    output[15] = y + tl;
+    return true;
+  }
 
   /** 按面板短边夹紧主切角，避免小面板削角过度，也避免大面板只有 1px 圆角观感。 */
   public static float panelLargeCut(float width, float height, float requestedRadius) {
@@ -382,5 +436,12 @@ public final class TradingWorkstationChromeV1 {
 
   private static float clamp01(float value) {
     return Math.max(0f, Math.min(1f, value));
+  }
+
+  private static float clampCut(float value, float limit) {
+    if (!Float.isFinite(value) || value <= 0f || !(limit > 0f)) {
+      return 0f;
+    }
+    return Math.min(value, limit);
   }
 }

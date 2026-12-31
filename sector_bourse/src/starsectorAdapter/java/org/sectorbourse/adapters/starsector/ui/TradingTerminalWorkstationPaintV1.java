@@ -403,20 +403,20 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       float bottomLeft) {
     float screenLeft = workstationPosition.getX();
     float screenTop = workstationPosition.getY() + workstationPosition.getHeight();
-    writeArmorVertex(output, 0, x + topLeft, y, screenLeft, screenTop);
-    writeArmorVertex(output, 1, x + width - topRight, y, screenLeft, screenTop);
-    writeArmorVertex(output, 2, x + width, y + topRight, screenLeft, screenTop);
-    writeArmorVertex(output, 3, x + width, y + height - bottomRight, screenLeft, screenTop);
-    writeArmorVertex(output, 4, x + width - bottomRight, y + height, screenLeft, screenTop);
-    writeArmorVertex(output, 5, x + bottomLeft, y + height, screenLeft, screenTop);
-    writeArmorVertex(output, 6, x, y + height - bottomLeft, screenLeft, screenTop);
-    writeArmorVertex(output, 7, x, y + topLeft, screenLeft, screenTop);
-  }
-
-  private void writeArmorVertex(
-      float[] output, int index, float localX, float localY, float screenLeft, float screenTop) {
-    output[index * 2] = screenLeft + scaled(localX);
-    output[index * 2 + 1] = screenTop - scaled(localY);
+    if (!TradingWorkstationChromeV1.writeArmorPolygon(
+        output, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft)) {
+      // 缓冲区保留上一次轮廓时绝不能继续绘制；清成退化顶点，避免坏输入生成残留装甲。
+      for (int index = 0; index < output.length; index++) {
+        output[index] = 0f;
+      }
+      return;
+    }
+    for (int index = 0; index < TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT; index += 2) {
+      float localX = output[index];
+      float localY = output[index + 1];
+      output[index] = screenLeft + scaled(localX);
+      output[index + 1] = screenTop - scaled(localY);
+    }
   }
 
   private static void drawScratchPolygonFill(float[] polygon, Color color, float strength) {

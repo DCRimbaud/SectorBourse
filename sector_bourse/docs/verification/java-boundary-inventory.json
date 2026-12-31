@@ -17,7 +17,7 @@
     "productionFiles": 648,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 199714,
+    "totalLines": 199775,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -3234,7 +3234,7 @@
       "path": "src/main/java/org/sectorbourse/ui/TradingWorkstationChromeV1.java",
       "package": "org.sectorbourse.ui",
       "className": "TradingWorkstationChromeV1",
-      "lineCount": 386,
+      "lineCount": 447,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results."

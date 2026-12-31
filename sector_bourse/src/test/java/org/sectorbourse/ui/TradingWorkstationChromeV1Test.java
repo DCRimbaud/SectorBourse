@@ -5,6 +5,7 @@
  */
 package org.sectorbourse.ui;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,67 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TradingWorkstationChromeV1Test {
+  @Test
+  void sharedArmorPolygonWritesEightOrderedVertices() {
+    float[] output = new float[TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT];
+
+    assertTrue(
+        TradingWorkstationChromeV1.writeArmorPolygon(output, 10f, 20f, 100f, 60f, 8f, 2f, 8f, 2f));
+
+    assertArrayEquals(
+        new float[] {
+          18f, 20f, 108f, 20f, 110f, 22f, 110f, 72f,
+          102f, 80f, 12f, 80f, 10f, 78f, 10f, 28f
+        },
+        output,
+        0.0001f);
+  }
+
+  @Test
+  void sharedArmorPolygonClampsTinyShapesAndRejectsInvalidInput() {
+    float[] output = new float[TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT];
+    assertTrue(
+        TradingWorkstationChromeV1.writeArmorPolygon(output, 0f, 0f, 10f, 8f, 99f, 99f, 99f, 99f));
+    assertArrayEquals(
+        new float[] {
+          3.6f, 0f, 6.4f, 0f, 10f, 3.6f, 10f, 4.4f,
+          6.4f, 8f, 3.6f, 8f, 0f, 4.4f, 0f, 3.6f
+        },
+        output,
+        0.0001f);
+
+    assertFalse(
+        TradingWorkstationChromeV1.writeArmorPolygon(
+            new float[15], 0f, 0f, 10f, 8f, 1f, 1f, 1f, 1f));
+    assertFalse(
+        TradingWorkstationChromeV1.writeArmorPolygon(output, 0f, 0f, 0f, 8f, 1f, 1f, 1f, 1f));
+    assertFalse(
+        TradingWorkstationChromeV1.writeArmorPolygon(
+            output, Float.NaN, 0f, 10f, 8f, 1f, 1f, 1f, 1f));
+  }
+
+  @Test
+  void runtimeAndPreviewBothUseTheSharedArmorPolygonWriter() throws Exception {
+    String runtime =
+        new String(
+            Files.readAllBytes(
+                Paths.get(
+                    "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                        + "TradingTerminalWorkstationPaintV1.java")),
+            StandardCharsets.UTF_8);
+    String preview =
+        new String(
+            Files.readAllBytes(
+                Paths.get(
+                    "tools/ui_preview/org/sectorbourse/preview/"
+                        + "PreviewWorkstationChromeAdapterV1.java")),
+            StandardCharsets.UTF_8);
+
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
+    assertFalse(preview.contains("spacecraftPanelShape("));
+  }
+
   @Test
   void hoverAccentsUseSharedArmorSegmentsInsideTheChromeBand() {
     TradingWorkstationLayoutV1 layout = TradingWorkstationLayoutV1.resolve(1920f, 1080f);

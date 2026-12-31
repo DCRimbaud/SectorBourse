@@ -44,6 +44,9 @@ final class PreviewWorkstationChromeAdapterV1 {
   private static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
   private static final Color WARM = new Color(TradingWorkstationPaletteV1.WARNING, true);
   private static final Color EDGE = new Color(TradingWorkstationPaletteV1.EDGE, true);
+  private static final ThreadLocal<float[]> ARMOR_VERTICES =
+      ThreadLocal.withInitial(
+          () -> new float[TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT]);
 
   private PreviewWorkstationChromeAdapterV1() {}
 
@@ -54,11 +57,13 @@ final class PreviewWorkstationChromeAdapterV1 {
     Graphics2D shell = (Graphics2D) graphics.create();
     try {
       Path2D.Float chassis =
-          spacecraftPanelShape(
+          armorShape(
               0.5f,
               0.5f,
               width - 1f,
               height - 1f,
+              TradingWorkstationChromeV1.SHELL_LARGE_CUT,
+              TradingWorkstationChromeV1.SHELL_SMALL_CUT,
               TradingWorkstationChromeV1.SHELL_LARGE_CUT,
               TradingWorkstationChromeV1.SHELL_SMALL_CUT);
       shell.setColor(CHASSIS_DARK);
@@ -275,39 +280,16 @@ final class PreviewWorkstationChromeAdapterV1 {
       float topRight,
       float bottomRight,
       float bottomLeft) {
-    float limit = Math.max(1f, Math.min(width, height) * 0.45f);
-    float tl = clamp(topLeft, 0.8f, limit);
-    float tr = clamp(topRight, 0.8f, limit);
-    float br = clamp(bottomRight, 0.8f, limit);
-    float bl = clamp(bottomLeft, 0.8f, limit);
+    float[] vertices = ARMOR_VERTICES.get();
+    if (!TradingWorkstationChromeV1.writeArmorPolygon(
+        vertices, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft)) {
+      return new Path2D.Float();
+    }
     Path2D.Float shape = new Path2D.Float();
-    shape.moveTo(x + tl, y);
-    shape.lineTo(x + width - tr, y);
-    shape.lineTo(x + width, y + tr);
-    shape.lineTo(x + width, y + height - br);
-    shape.lineTo(x + width - br, y + height);
-    shape.lineTo(x + bl, y + height);
-    shape.lineTo(x, y + height - bl);
-    shape.lineTo(x, y + tl);
-    shape.closePath();
-    return shape;
-  }
-
-  private static Path2D.Float spacecraftPanelShape(
-      float x, float y, float width, float height, float largeCut, float smallCut) {
-    float cutX = Math.min(largeCut, Math.max(2f, width * 0.2f));
-    float cutY = Math.min(largeCut, Math.max(2f, height * 0.2f));
-    float smallX = Math.min(smallCut, Math.max(1.5f, width * 0.12f));
-    float smallY = Math.min(smallCut, Math.max(1.5f, height * 0.12f));
-    Path2D.Float shape = new Path2D.Float();
-    shape.moveTo(x + cutX, y);
-    shape.lineTo(x + width - smallX, y);
-    shape.lineTo(x + width, y + smallY);
-    shape.lineTo(x + width, y + height - cutY);
-    shape.lineTo(x + width - cutX, y + height);
-    shape.lineTo(x + smallX, y + height);
-    shape.lineTo(x, y + height - smallY);
-    shape.lineTo(x, y + cutY);
+    shape.moveTo(vertices[0], vertices[1]);
+    for (int index = 2; index < TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT; index += 2) {
+      shape.lineTo(vertices[index], vertices[index + 1]);
+    }
     shape.closePath();
     return shape;
   }
