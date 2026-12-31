@@ -1777,10 +1777,7 @@ abstract class TradingTerminalWorkstationStateV1
               panelHeight,
               card.get(),
               session().label("sxb.ui.readonly.close", "Close"),
-              () -> {
-                session().companyNewsDetailRowId = "";
-                session().workstationRebuildPending = session().nativeWorkstation;
-              });
+              () -> buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_NEWS_CLOSE));
       float x = (rootViewport.width() - panelWidth) * 0.5f;
       float y = (rootViewport.height() - panelHeight) * 0.5f;
       // 把打开详情的卡片按钮作为 opener 交给层栈：ESC/关闭后 UiRoot 会把焦点恢复到

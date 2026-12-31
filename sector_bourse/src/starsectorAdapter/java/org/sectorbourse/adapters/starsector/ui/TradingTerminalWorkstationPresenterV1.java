@@ -3830,11 +3830,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return CompanyResearchContentV1.newsFeed(
         session().productLabel("sxb.ui.company.dashboard.recent_news", "Recent news", "近期资讯"),
         session().productLabel("sxb.ui.company.dashboard.view_all", "View all  >", "查看全部  >"),
-        () -> {
-          session().companyResearchSection = CompanyResearchSectionV1.NEWS;
-          session().companyNewsPage = 0;
-          session().workstationRebuildPending = session().nativeWorkstation;
-        },
+        () -> buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_RESEARCH_TAB),
         cards);
   }
 
@@ -4548,12 +4544,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         label,
         selected == kind,
         true,
-        () -> {
-          session().companyNewsFilter = kind;
-          session().companyNewsPage = 0;
-          session().companyNewsDetailRowId = "";
-          session().workstationRebuildPending = session().nativeWorkstation;
-        });
+        () ->
+            buttonPressed(
+                TradingTerminalSessionController.OPTION_COMPANY_NEWS_FILTER_PREFIX + kind.id()));
   }
 
   private CompanyResearchContentV1.NewsCategoryV1 companyNewsCategoryForRow(
@@ -4599,10 +4592,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         // 无效 rowId 不得打开空详情；保留显式空动作让宿主诊断到内容构造错误。
       };
     }
-    return () -> {
-      session().companyNewsDetailRowId = checked;
-      session().workstationRebuildPending = session().nativeWorkstation;
-    };
+    return () ->
+        buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_NEWS_OPEN_PREFIX + checked);
   }
 
   private float companyCoverageFraction(CompanyLifecycleStateV1 state) {

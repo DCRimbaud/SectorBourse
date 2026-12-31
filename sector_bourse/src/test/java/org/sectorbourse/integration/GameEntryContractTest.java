@@ -1430,6 +1430,18 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "CompanyResearchFixtureContentV1.java");
+    String companyPresenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    String companyInput =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalSessionInputV1.java");
+    String companyState =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationStateV1.java");
 
     assertTrue(dialog.contains("workspace == WorkspaceId.COMPANY_RESEARCH"));
     assertTrue(dialog.contains("buildWorkstationCompanyList("));
@@ -1447,6 +1459,15 @@ class GameEntryContractTest {
     assertTrue(companyFixture.contains("actionSink.accept(\"company.research.tab\")"));
     assertTrue(companyFixture.contains("actionSink.accept(\"sxb.company.news.filter:\" + id)"));
     assertTrue(companyFixture.contains("actionSink.accept(\"sxb.company.news.open:\" + id)"));
+    assertTrue(companyPresenter.contains("OPTION_COMPANY_NEWS_FILTER_PREFIX + kind.id()"));
+    assertTrue(companyPresenter.contains("OPTION_COMPANY_NEWS_OPEN_PREFIX + checked"));
+    assertTrue(
+        companyPresenter.contains(
+            "buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_RESEARCH_TAB)"));
+    assertTrue(companyState.contains("OPTION_COMPANY_NEWS_CLOSE"));
+    assertTrue(companyInput.contains("startsWith(OPTION_COMPANY_NEWS_FILTER_PREFIX)"));
+    assertTrue(companyInput.contains("startsWith(OPTION_COMPANY_NEWS_OPEN_PREFIX)"));
+    assertTrue(companyInput.contains("OPTION_COMPANY_NEWS_CLOSE.equals(optionData)"));
     assertFalse(dialog.contains("Seat reserved / unassigned"));
     assertFalse(dialog.contains("signal.sourceId()"));
     assertTrue(english.contains("\"sxb.ui.company.list_title\""));

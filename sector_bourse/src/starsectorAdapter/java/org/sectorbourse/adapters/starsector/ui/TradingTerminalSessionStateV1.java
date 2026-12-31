@@ -372,6 +372,15 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_COMPANY_NEWS_NEXT = "sxb.company.news.page.next";
 
+  /** 公司研究页签与新闻详情动作；详情打开参数使用稳定的新闻行 ID，筛选使用分类 ID。 */
+  static final String OPTION_COMPANY_RESEARCH_TAB = "company.research.tab";
+
+  static final String OPTION_COMPANY_NEWS_FILTER_PREFIX = "sxb.company.news.filter:";
+
+  static final String OPTION_COMPANY_NEWS_OPEN_PREFIX = "sxb.company.news.open:";
+
+  static final String OPTION_COMPANY_NEWS_CLOSE = "sxb.company.news.close";
+
   static final String OPTION_MARKET_PREVIOUS_PAGE = "sxb.market.page.previous";
 
   static final String OPTION_MARKET_NEXT_PAGE = "sxb.market.page.next";

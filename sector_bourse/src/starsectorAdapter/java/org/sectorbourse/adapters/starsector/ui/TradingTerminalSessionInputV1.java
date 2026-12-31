@@ -19,6 +19,7 @@ import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTeleme
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
@@ -54,6 +55,7 @@ import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.AccountCalendarWindowV1;
 import org.sectorbourse.ui.ActionRouteParserV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
+import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartPeriodV1;
@@ -895,6 +897,56 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       } catch (NumberFormatException ignored) {
         // 非法选项文本不改变日历选择，保持当前只读视图。
       }
+      return;
+    }
+    if (OPTION_COMPANY_RESEARCH_TAB.equals(optionData)) {
+      companyResearchSection = CompanyResearchSectionV1.NEWS;
+      companyNewsPage = 0;
+      companyNewsDetailRowId = "";
+      workstationRebuildPending = nativeWorkstation;
+      ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_COMPANY_NEWS_FILTER_PREFIX)) {
+      String requestedId =
+          ((String) optionData)
+              .substring(OPTION_COMPANY_NEWS_FILTER_PREFIX.length())
+              .trim()
+              .toLowerCase(Locale.ROOT);
+      CompanyResearchContentV1.NewsCategoryV1 requested = null;
+      for (CompanyResearchContentV1.NewsCategoryV1 category :
+          CompanyResearchContentV1.NewsCategoryV1.values()) {
+        if (category.id().equals(requestedId)) {
+          requested = category;
+          break;
+        }
+      }
+      // 非法筛选分类保持当前视图；合法切换清空旧详情行并回到首条卡片，避免留下旧筛选的 Modal。
+      if (requested != null) {
+        companyNewsFilter = requested;
+        companyNewsPage = 0;
+        companyNewsDetailRowId = "";
+        workstationRebuildPending = nativeWorkstation;
+        ui().renderLocal();
+      }
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_COMPANY_NEWS_OPEN_PREFIX)) {
+      String rowId =
+          ((String) optionData).substring(OPTION_COMPANY_NEWS_OPEN_PREFIX.length()).trim();
+      if (!rowId.isEmpty()) {
+        companyNewsDetailRowId = rowId;
+        workstationRebuildPending = nativeWorkstation;
+        ui().renderLocal();
+      }
+      return;
+    }
+    if (OPTION_COMPANY_NEWS_CLOSE.equals(optionData)) {
+      companyNewsDetailRowId = "";
+      workstationRebuildPending = nativeWorkstation;
+      ui().renderLocal();
       return;
     }
     if (OPTION_COMPANY_NEWS_PREVIOUS.equals(optionData)) {
