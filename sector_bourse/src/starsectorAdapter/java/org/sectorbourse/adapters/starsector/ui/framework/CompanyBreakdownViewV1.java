@@ -711,7 +711,7 @@ final class CompanyBreakdownViewV1 extends UiContainer {
               UiTextStyle.singleLine("default12bold", 14)
                   .alignment(UiTextAlignment.RIGHT)
                   .ellipsize(true),
-              colors.text(),
+              value.tone().argb(colors),
               1f);
       addChild(label);
       addChild(number);

@@ -72,6 +72,7 @@ def _write_dataset_manifest(directory: Path, dataset_id: str, records: str) -> N
             {
                 "schemaVersion": 1,
                 "dataset": dataset_id,
+                "marketModelVersion": "market-wave-v2",
                 "createdAt": "2026-01-01T00:00:00.000Z",
                 "format": "one JSON document per committed generation/day/tick",
                 "records": records,
@@ -94,6 +95,7 @@ def _write_market_document(
             {
                 "schemaVersion": 1,
                 "dataset": "market-dataset-v1",
+                "marketModelVersion": "market-wave-v2",
                 "recordedAt": recorded_at,
                 "generationId": "0000000001",
                 "dayId": day,
@@ -127,6 +129,7 @@ def _write_disruption_document(dataset_dir: Path, day: int, income: int) -> None
             {
                 "schemaVersion": 1,
                 "dataset": "company-disruption-observation-v1",
+                "marketModelVersion": "market-wave-v2",
                 "recordedAt": "2026-01-01T00:00:00.000Z",
                 "generationId": "0000000001",
                 "dayId": day,

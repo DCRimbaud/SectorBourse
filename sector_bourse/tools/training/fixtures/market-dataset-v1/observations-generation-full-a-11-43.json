@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "dataset": "market-dataset-v1",
+  "marketModelVersion": "market-wave-v2",
   "recordedAt": "2026-12-21T00:00:00Z",
   "generationId": "generation-full-a",
   "dayId": 11,

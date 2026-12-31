@@ -119,6 +119,10 @@ python tools/training/export_market_dataset.py `
 - 如果同日存在多个前驱，而 `previousDaySummaryHash` 又无法确定当前节点属于哪条分支，导出
   会失败关闭，不按文件名、修改时间或目录顺序猜测。可重新运行
   `collect_training_archive.py` 补齐旧数据，或保留完整归档后再导出。
+- 每个 `market-dataset-v1` 与 `company-disruption-observation-v1` 文档及其 `dataset.json`
+  都带有 `marketModelVersion`。当前要求为 `market-wave-v2`；缺失该字段的旧版样本，或版本
+  不一致的混合归档会直接导出失败。价格内核改变长期动力学后，旧标签已经不能代表当前市场，
+  必须删除旧训练目录并用新内核重新采集，不能与新版样本拼接。
 
 多个 100–300 天存档段可以累积短中期训练样本，但 365 天直接收益标签仍要求单段至少
 366 个连续日；不能把两个存档的首尾硬接成一条假连续价格序列。
@@ -126,7 +130,8 @@ python tools/training/export_market_dataset.py `
 采集量建议：`366` 天只够形成首批 365 日标签；约 `1900` 天可形成约 3 个年度级折；
 `1900–2920` 天（约 5–8 年）更适合判断长期模型是否稳定。8–10 年后继续累积是否还有收益
 取决于市场状态覆盖，不能只按天数外推。单折训练窗口限制为最近约 366 天，是控制状态漂移的
-滚动窗口，不替代长期总归档；当前 594 天归档只能支持 5/20 日样本外研究与初步容量分析。
+滚动窗口，不替代长期总归档。`market-wave-v1` 时代采集的归档，无论天数多少，都只记录了
+旧内核“快速拉回基本面”的路径，升级到 `market-wave-v2` 后必须整体重新采集。
 
 单存档长期运行时推荐保留完整连续序列，导出时用 366 天窗口和较小步长覆盖边界：
 
@@ -157,8 +162,13 @@ The exporter:
   states; identical snapshots deduplicate, while the same snapshot hash with different payload
   or an unresolvable branch predecessor fails closed;
 - emits `1/2/3/5/10/20/40/60/90/120/180/240/365` day forward returns and maximum drawdown;
+- requires `marketModelVersion=market-wave-v2` on every source document and writes the same
+  version into the manifest, preventing obsolete labels from being mixed into a new training set;
+- derives multi-horizon features needed by the new regime model: 60/120/180-day price momentum,
+  20/60-day realized volatility, 1-180-day company economic-flow/asset changes, and 60-day
+  faction/sector expansion proxies;
 - stops labels after a missing day instead of filling the gap;
-- writes `*.manifest.json` v2 with input/output SHA-256, manifest payload SHA-256,
+- writes `*.manifest.json` v3 with input/output SHA-256, manifest payload SHA-256,
   structured feature/label/window schema, horizons, label coverage and branch-selection quality,
   and the independent parameter-domain contracts;
 - can fail early with `--require-min-days-per-series N` before writing an unusable CSV.

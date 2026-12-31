@@ -578,10 +578,29 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * @return 可写 Rust 组合会话；不可用时为空
    */
   public static synchronized Optional<TradingRuntimeSessionV1> tradingRuntimeSession() {
+    return tradingRuntimeSessionInternal(true);
+  }
+
+  /**
+   * 为后台经济监听器返回已绑定的 Rust 运行时会话，不把新生存档的合法延迟窗口记成故障。
+   *
+   * <p>新战役在 economy load 后到钱包创建前会短暂处于 {@code freshBootstrapDeferred}；月股息监听器仍可能收到一次 economy
+   * tick。这里在权威尚未接管时安静返回空，由下一轮重试自然接续，不生成 UI 诊断 incident， 也不改变终端入口 {@link #tradingRuntimeSession()}
+   * 对玩家可见失败继续出声的契约。
+   */
+  public static synchronized Optional<TradingRuntimeSessionV1> tradingRuntimeSessionIfBound() {
+    return tradingRuntimeSessionInternal(false);
+  }
+
+  private static Optional<TradingRuntimeSessionV1> tradingRuntimeSessionInternal(
+      boolean diagnoseUnavailable) {
     StarsectorCampaignSessionV1 campaignSession = currentSession();
     RustTradingAuthorityV1 authority =
         campaignSession == null ? null : campaignSession.rustTradingAuthority;
     if (authority == null) {
+      if (!diagnoseUnavailable) {
+        return Optional.empty();
+      }
       if (campaignSession != null && campaignSession.rustAuthorityRebindTerminal) {
         if (!campaignSession.rustAuthorityTerminalLogged) {
           campaignSession.rustAuthorityTerminalLogged = true;

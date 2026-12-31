@@ -154,7 +154,8 @@ public final class PortholeVisualSettingsV1 {
   /**
    * 返回玻璃反光带的透明度倍率。
    *
-   * <p>以默认 68% 为 1.0，0% 完全隐藏反光带，100% 约 1.47 倍；动态光影关闭时反光带 一并关闭，因为该开关控制的就是会流动的光影层。玻璃底色仍由色调与呼吸白层决定。
+   * <p>以默认 68% 为 1.0，0% 完全隐藏局部反光斑和内缘折光，100% 约 1.47
+   * 倍；动态光影关闭时反光一并关闭，因为该开关控制的就是会流动的光影层。玻璃只保留极薄色调底色，不再叠整块白色呼吸层。
    */
   public float reflectionMultiplier() {
     if (!dynamicLight || glassReflectionPercent <= 0) {
@@ -166,11 +167,6 @@ public final class PortholeVisualSettingsV1 {
   /** 返回染色层透明度倍率，随动态光影开关降为较安静的静态玻璃。 */
   public float tintAlphaMultiplier() {
     return dynamicLight ? 1f : 0.72f;
-  }
-
-  /** 返回白色玻璃呼吸层的透明度倍率。 */
-  public float whiteAlphaMultiplier() {
-    return dynamicLight ? 1f : 0.80f;
   }
 
   /** 返回是否绘制流动内缘高光；窗框高光开关关闭时只保留金属框本体。 */

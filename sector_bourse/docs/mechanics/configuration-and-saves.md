@@ -51,8 +51,9 @@
 - `market.multiInstrumentEnabled`、`market.maximumInstrumentCount`；
 - 公司投影政策与估值政策（`minimumMarketCapCredits`、`maximumMarketCapCredits` 及相关策略版本）。
 
-新档默认值：初始市值锚点约 `63 亿..200 亿` 信用点，bootstrap 股本 `1000 万股`，
-fallback 价格 `1,000` 信用点，每手 `100` 股。
+新档默认值：最低市值底价 `63 亿` 信用点，bootstrap 股本 `1000 万股`，fallback 价格
+`1,000` 信用点，每手 `100` 股。基本面按经营规模 `0.9` 次幂平滑增长，不再设置
+`200 亿` 经济上限；`bootstrapMaximumMarketCapBillions` 默认 `1000000` 只作为技术安全阀。
 
 ### 公司命名与候选
 

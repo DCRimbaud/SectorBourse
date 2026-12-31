@@ -11,6 +11,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 退出计划 Modal 与示意预览共用的 retained 浮层面板。 */
 public final class TradingOverlayPanelV1 extends UiContainer {
@@ -137,8 +138,11 @@ public final class TradingOverlayPanelV1 extends UiContainer {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = UiRoundedGlassPaintV1.modalRadius(context);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 0.975f, radius);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.focus(), 0.025f, radius);
+    // Modal 本体必须完全不透明：原先分两次 97.5%+2.5% 叠加，底层内容仍会透出一点形成“脏玻璃”。
+    // 把 2.5% 色调预先混成不透明表面色，再用 100% 填充，视觉保持同色但底层文字和光束彻底被遮挡。
+    int modalSurface =
+        TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.focus(), 0.025f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), modalSurface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.88f, 1.25f, radius);
     super.paint(context);
   }

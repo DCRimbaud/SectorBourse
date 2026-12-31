@@ -114,6 +114,18 @@ public final class UiTheme {
 
     private final int categoryTertiary;
 
+    /**
+     * 独立装饰色阶，只给已批准的结构切面和局部色场使用。
+     *
+     * <p>这些 token 与 positive/negative/warning/critical 等语义色隔离；卡片装饰不能从指标
+     * 语义色临时混色，否则同一位置会随业务涨跌改变含义，也会在浅色白底上混成脏灰。
+     */
+    private final int decorAccentSoft;
+
+    private final int decorAccent;
+    private final int decorAccentStrong;
+    private final int decorOnAccent;
+
     public Colors(
         int background,
         int surface,
@@ -225,6 +237,63 @@ public final class UiTheme {
         int primaryAction,
         int categorySecondary,
         int categoryTertiary) {
+      // 旧构造器服务只验证布局或文本的测试夹具；没有显式装饰 token 时退回中性层，
+      // 不能偷用主操作色或语义色冒充装饰，正式主题必须走下面的完整构造器。
+      this(
+          background,
+          surface,
+          surfaceAlternate,
+          rail,
+          border,
+          text,
+          mutedText,
+          focus,
+          info,
+          positive,
+          negative,
+          warning,
+          critical,
+          success,
+          warm,
+          ma5,
+          ma10,
+          ma20,
+          primaryAction,
+          categorySecondary,
+          categoryTertiary,
+          surfaceAlternate,
+          rail,
+          border,
+          TradingWorkstationPaletteV1.ensureContrast(text, border, MINIMUM_READABLE_CONTRAST));
+    }
+
+    /** 创建包含独立装饰色阶的完整主题色板；浅深主题必须各自提供已冻结的装饰 token。 */
+    public Colors(
+        int background,
+        int surface,
+        int surfaceAlternate,
+        int rail,
+        int border,
+        int text,
+        int mutedText,
+        int focus,
+        int info,
+        int positive,
+        int negative,
+        int warning,
+        int critical,
+        int success,
+        int warm,
+        int ma5,
+        int ma10,
+        int ma20,
+        int primaryAction,
+        int categorySecondary,
+        int categoryTertiary,
+        int decorAccentSoft,
+        int decorAccent,
+        int decorAccentStrong,
+        int decorOnAccent) {
       this.background = background;
       this.surface = surface;
       this.surfaceAlternate = surfaceAlternate;
@@ -248,6 +317,10 @@ public final class UiTheme {
       this.primaryAction = primaryAction;
       this.categorySecondary = categorySecondary;
       this.categoryTertiary = categoryTertiary;
+      this.decorAccentSoft = decorAccentSoft;
+      this.decorAccent = decorAccent;
+      this.decorAccentStrong = decorAccentStrong;
+      this.decorOnAccent = decorOnAccent;
     }
 
     public int background() {
@@ -298,6 +371,26 @@ public final class UiTheme {
 
     public int categoryTertiary() {
       return categoryTertiary;
+    }
+
+    /** 装饰色阶的浅承接面；只允许结构装饰使用，不承载数据或状态。 */
+    public int decorAccentSoft() {
+      return decorAccentSoft;
+    }
+
+    /** 装饰色阶的主色面。 */
+    public int decorAccent() {
+      return decorAccent;
+    }
+
+    /** 装饰色阶的深一档强调面。 */
+    public int decorAccentStrong() {
+      return decorAccentStrong;
+    }
+
+    /** 装饰强调面若需要文字时的可读墨色；默认为深色主题浅墨、浅色主题深墨。 */
+    public int decorOnAccent() {
+      return decorOnAccent;
     }
 
     /** 为任意实心背景选择黑字或白字，供选中按钮、页签和徽标统一使用。 */
@@ -996,7 +1089,11 @@ public final class UiTheme {
             TradingWorkstationPaletteV1.CHART_MA20,
             TradingWorkstationPaletteV1.ACTION_PRIMARY,
             TradingWorkstationPaletteV1.CATEGORY_SECONDARY,
-            TradingWorkstationPaletteV1.CATEGORY_TERTIARY),
+            TradingWorkstationPaletteV1.CATEGORY_TERTIARY,
+            TradingWorkstationPaletteV1.DECOR_ACCENT_SOFT,
+            TradingWorkstationPaletteV1.DECOR_ACCENT,
+            TradingWorkstationPaletteV1.DECOR_ACCENT_STRONG,
+            TradingWorkstationPaletteV1.DECOR_ON_ACCENT),
         new Typography("default", 22, 26, 16, 20, 15, 19, 15, 19, 16, 20, 12, 15, true),
         new Metrics(4, 8, 12, 24, 28, 32, 48, 24, 24),
         // 深浅两套模式共用同一几何 token，布局与命中不会随配色切换。
@@ -1028,7 +1125,11 @@ public final class UiTheme {
             colors.ma20(),
             colors.primaryAction(),
             colors.categorySecondary(),
-            colors.categoryTertiary());
+            colors.categoryTertiary(),
+            colors.decorAccentSoft(),
+            colors.decorAccent(),
+            colors.decorAccentStrong(),
+            colors.decorOnAccent());
     return new UiTheme(
         base.id(),
         base.schemaVersion(),

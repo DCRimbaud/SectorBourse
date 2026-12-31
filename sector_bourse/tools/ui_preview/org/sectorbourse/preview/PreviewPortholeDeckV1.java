@@ -215,37 +215,19 @@ final class PreviewPortholeDeckV1 {
         g.setColor(new Color(tint.getRed(), tint.getGreen(), tint.getBlue(), alphaByte(tintAlpha)));
         g.fill(opening);
       }
-      float whiteAlpha =
-          (TradingWorkstationPortholeV1.glassWhiteAlpha(effectiveTimeNanos)
-                  + TradingWorkstationPortholeV1.glassSheenAlpha(effectiveTimeNanos))
-              * settings.whiteAlphaMultiplier();
-      if (whiteAlpha > 0f) {
-        g.setColor(new Color(255, 255, 255, alphaByte(whiteAlpha)));
-        g.fill(opening);
-      }
-      float[] bands = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
-      int count =
-          TradingWorkstationPortholeV1.writeGlassReflectionBands(
-              hole.x(), hole.y(), hole.width(), hole.height(), effectiveTimeNanos, bands);
       float reflection = settings.reflectionMultiplier();
-      for (int index = 0; index < count && reflection > 0f; index++) {
-        int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
-        Color base =
-            new Color(
-                index == 0
-                    ? TradingWorkstationPaletteV1.FLOW_LIGHT
-                    : TradingWorkstationPaletteV1.FLOW_CORE);
-        float alpha = Math.min(1f, bands[offset + 5] * reflection);
-        g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), alphaByte(alpha)));
-        g.setStroke(
-            new BasicStroke(
-                Math.max(1f, bands[offset + 4]), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-        g.drawLine(
-            Math.round(bands[offset]),
-            Math.round(bands[offset + 1]),
-            Math.round(bands[offset + 2]),
-            Math.round(bands[offset + 3]));
-      }
+      PreviewPortholeGlowV1.paintEdgeGlow(
+          g,
+          hole,
+          radius,
+          new Color(settings.glassTint().rgb() & 0xFFFFFF),
+          effectiveTimeNanos,
+          reflection);
+      float[] glints = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
+      int count =
+          TradingWorkstationPortholeV1.writeGlassReflectionGlints(
+              hole.x(), hole.y(), hole.width(), hole.height(), effectiveTimeNanos, glints);
+      PreviewPortholeGlowV1.paint(g, glints, count, reflection);
       if (settings.glassRimEnabled()) {
         float inset = 4f;
         g.setColor(

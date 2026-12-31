@@ -60,7 +60,7 @@
     "includeUpgrading": false,
     "bootstrapSharesOutstandingBillions": 0.01,
     "bootstrapMinimumMarketCapBillions": 6.3,
-    "bootstrapMaximumMarketCapBillions": 20.0,
+    "bootstrapMaximumMarketCapBillions": 1000000.0,
     "bootstrapFallbackPriceCredits": 1000.0
   },
   "companyNames": {

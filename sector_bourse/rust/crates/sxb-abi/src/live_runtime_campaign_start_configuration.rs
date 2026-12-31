@@ -536,7 +536,7 @@ mod legacy_json_tests {
         assert!(resolved["configuration"].is_null());
         assert_eq!(
             resolved["valuationPolicy"]["policyVersion"],
-            "npc-equity-market-cap-anchor-v4"
+            "npc-equity-market-cap-anchor-v5"
         );
         assert_eq!(
             resolved["valuationPolicy"]["minimumMarketCapCredits"],
@@ -544,7 +544,7 @@ mod legacy_json_tests {
         );
         assert_eq!(
             resolved["valuationPolicy"]["maximumMarketCapCredits"],
-            20_000_000_000_i64
+            1_000_000_000_000_000_i64
         );
         assert_eq!(
             resolved["valuationPolicy"]["policyHash"]
@@ -586,7 +586,7 @@ mod legacy_json_tests {
                 "allowUpgrading": false,
                 "policyHash": "1".repeat(64),
             },
-            "valuationPolicyVersion": "npc-equity-market-cap-anchor-v4",
+            "valuationPolicyVersion": "npc-equity-market-cap-anchor-v5",
             "minimumMarketCapCredits": 100,
             "maximumMarketCapCredits": 1_000_000,
             "valuationPolicyHash": "3".repeat(64),
@@ -745,9 +745,9 @@ mod tests {
         assert_eq!(resolved.status, "RESOLVED");
         assert!(resolved.configuration.is_none());
         let policy = resolved.valuation_policy.expect("valuation policy");
-        assert_eq!(policy.policy_version, "npc-equity-market-cap-anchor-v4");
+        assert_eq!(policy.policy_version, "npc-equity-market-cap-anchor-v5");
         assert_eq!(policy.minimum_market_cap_credits, 6_300_000_000);
-        assert_eq!(policy.maximum_market_cap_credits, 20_000_000_000);
+        assert_eq!(policy.maximum_market_cap_credits, 1_000_000_000_000_000);
         assert_eq!(policy.policy_hash.len(), 64);
     }
 

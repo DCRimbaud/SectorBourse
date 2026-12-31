@@ -138,8 +138,8 @@ mod tests {
         ));
         assert_eq!(result["schemaVersion"], 1);
         assert_eq!(result["status"], "CONVERGED");
-        assert_eq!(result["priceRaw"], 105);
-        assert_eq!(result["appliedConvergencePpm"], 50_000);
+        assert_eq!(result["priceRaw"], 101);
+        assert_eq!(result["appliedConvergencePpm"], 1_500);
         assert!(result["diagnosticCode"].is_null());
     }
 

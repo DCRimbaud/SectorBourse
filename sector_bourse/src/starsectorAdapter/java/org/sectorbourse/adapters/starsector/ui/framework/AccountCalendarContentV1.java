@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /** 交易日历主区的声明式内容。 */
 public abstract class AccountCalendarContentV1 {
-  /** 顶部工具栏：范围、时间导航与金额/百分比切换。 */
+  /** 顶部工具栏：返回账户、范围、时间导航与金额/百分比切换。 */
   public static final class ToolbarV1 {
     private final List<String> scopeLabels;
     private final int selectedScope;
@@ -28,6 +28,8 @@ public abstract class AccountCalendarContentV1 {
     private final List<String> metricLabels;
     private final int selectedMetric;
     private final Tabs.SelectionListener metricListener;
+    private final String closeLabel;
+    private final Runnable closeAction;
 
     public ToolbarV1(
         List<String> scopeLabels,
@@ -42,7 +44,9 @@ public abstract class AccountCalendarContentV1 {
         Runnable nextAction,
         List<String> metricLabels,
         int selectedMetric,
-        Tabs.SelectionListener metricListener) {
+        Tabs.SelectionListener metricListener,
+        String closeLabel,
+        Runnable closeAction) {
       if (scopeLabels == null || scopeLabels.size() != 2) {
         throw new IllegalArgumentException("calendar scope requires two labels");
       }
@@ -68,6 +72,9 @@ public abstract class AccountCalendarContentV1 {
       }
       this.selectedMetric = selectedMetric;
       this.metricListener = Objects.requireNonNull(metricListener, "metric listener");
+      this.closeLabel = requireText(closeLabel, "calendar close label");
+      // 关闭回调必须由调用方提供，禁止由只读视图直接改写会话或伪造一个无动作按钮。
+      this.closeAction = Objects.requireNonNull(closeAction, "close action");
     }
 
     public List<String> scopeLabels() {
@@ -120,6 +127,14 @@ public abstract class AccountCalendarContentV1 {
 
     public Tabs.SelectionListener metricListener() {
       return metricListener;
+    }
+
+    public String closeLabel() {
+      return closeLabel;
+    }
+
+    public Runnable closeAction() {
+      return closeAction;
     }
   }
 

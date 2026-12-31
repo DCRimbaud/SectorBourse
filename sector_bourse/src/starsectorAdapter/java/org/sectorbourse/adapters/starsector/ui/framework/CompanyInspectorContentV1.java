@@ -18,10 +18,22 @@ public final class CompanyInspectorContentV1 {
   public static final class KeyValueV1 {
     private final String label;
     private final String value;
+    private final UiSemanticToneV1 tone;
 
     public KeyValueV1(String label, String value) {
+      this(label, value, UiSemanticToneV1.TEXT);
+    }
+
+    /**
+     * 创建带语义色的“标签 / 数值”行。
+     *
+     * <p>涨跌、盈亏和风险数值必须在内容层显式携带 tone，视图才能在同一主题与 LunaLib 涨跌 约定下计算实际墨色；不传 tone
+     * 的普通事实字段保持正文色，避免每个数字都被错误着色。
+     */
+    public KeyValueV1(String label, String value, UiSemanticToneV1 tone) {
       this.label = requireText(label, "inspector key label");
       this.value = requireText(value, "inspector key value");
+      this.tone = Objects.requireNonNull(tone, "inspector key tone");
     }
 
     public String label() {
@@ -30,6 +42,10 @@ public final class CompanyInspectorContentV1 {
 
     public String value() {
       return value;
+    }
+
+    public UiSemanticToneV1 tone() {
+      return tone;
     }
   }
 

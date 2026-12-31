@@ -470,7 +470,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
                 UiStyle.of().fillHeight(true),
                 stat.value(),
                 UiTextStyle.singleLine("default12bold", 17).ellipsize(true),
-                colors.text(),
+                stat.tone().argb(colors),
                 1f));
       }
       statLabels = Collections.unmodifiableList(labels);

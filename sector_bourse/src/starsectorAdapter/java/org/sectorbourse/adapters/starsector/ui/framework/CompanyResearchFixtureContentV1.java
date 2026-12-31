@@ -33,8 +33,9 @@ public final class CompanyResearchFixtureContentV1 {
   /**
    * 构造指定公司研究页签的共享夹具。
    *
-   * <p>候选状态优先于分区选择：候选公司只有概览快照，不伪造经营、财务或股东数据。正常公司按 {@code section} 返回对应页签内容；新闻页依据真实 {@code
-   * viewHeight} 计算分页容量， 保证预览与生产证据场景使用同一分页边界。{@code localizer} 可为空，空时保留简体中文。
+   * <p>候选状态优先于分区选择：候选公司只有概览快照，不伪造经营、财务或股东数据。正常公司按 {@code section}
+   * 返回对应页签内容；新闻页与生产一致，一次提供完整卡片列表并交给唯一纵向 ScrollView 展示，不再按旧分页容量切片。为保持预览证据场景调用签名稳定，{@code viewHeight}
+   * 保留但不再参与新闻筛选。{@code localizer} 可为空，空时保留简体中文。
    */
   public static CompanyResearchContentV1 content(
       CompanyResearchSectionV1 section,
@@ -54,7 +55,7 @@ public final class CompanyResearchFixtureContentV1 {
 
   /** 指定页签的简体中文入口。 */
   public static CompanyResearchContentV1 content(CompanyResearchSectionV1 section) {
-    // 1080 是生产证据场景的实际视口高度；新闻 8 张卡在该高度下自然分页，保留翻页控件覆盖。
+    // 1080 是生产证据场景的参考视口高度；新闻板使用同一纵向滚动容器承载全部卡片。
     return content(section, false, 1080, null);
   }
 
@@ -274,6 +275,11 @@ public final class CompanyResearchFixtureContentV1 {
   }
 
   private CompanyResearchContentV1 overview(List<String> labels, int selected) {
+    float[] priceTrend = fixturePriceTrend();
+    float[] marketCapTrend = new float[priceTrend.length];
+    for (int index = 0; index < priceTrend.length; index++) {
+      marketCapTrend[index] = priceTrend[index] / 100f;
+    }
     CompanyResearchContentV1.MetricsBlockV1 metrics =
         CompanyResearchContentV1.metrics(
             "",
@@ -283,13 +289,13 @@ public final class CompanyResearchFixtureContentV1 {
                     "1,367.70",
                     t("↑ 0.09% 当日"),
                     CompanyResearchContentV1.ToneV1.POSITIVE,
-                    new float[] {1348f, 1352f, 1349f, 1358f, 1363f, 1361f, 1367.70f}),
+                    priceTrend),
                 new CompanyResearchContentV1.MetricV1(
                     t("市值"),
                     "13.68B",
                     t("总股本 1,000 万股"),
                     CompanyResearchContentV1.ToneV1.TEXT,
-                    new float[] {13.48f, 13.52f, 13.49f, 13.58f, 13.63f, 13.61f, 13.68f}),
+                    marketCapTrend),
                 metric(
                     t("月营业收入"),
                     "513.00M",
@@ -355,24 +361,11 @@ public final class CompanyResearchFixtureContentV1 {
             newsFilter("operations", t("经营"), 0),
             newsFilter("risk", t("风险"), 0),
             newsFilter("corporate", t("公司行动"), 0));
-    int pageSize = CompanyResearchViewV1.newsPageCapacity(viewHeight);
     List<CompanyResearchContentV1.NewsCardV1> all = newsCards(true);
-    int pageCount = Math.max(1, (all.size() + pageSize - 1) / pageSize);
-    List<CompanyResearchContentV1.NewsCardV1> pageCards =
-        all.size() <= pageSize ? all : all.subList(0, pageSize);
     CompanyResearchContentV1.NewsBoardBlockV1 board =
-        CompanyResearchContentV1.newsBoard(
-            t("公司资讯"), filters, t("本月"), pageCards, t("当前分类没有可显示的资讯。"));
-    CompanyResearchContentV1.PagerV1 pager =
-        pageCount <= 1
-            ? null
-            : new CompanyResearchContentV1.PagerV1(
-                t("页") + " 1/" + pageCount, t("上一页"), t("下一页"), false, true, NO_OP, NO_OP);
+        CompanyResearchContentV1.newsBoard(t("公司资讯"), filters, t("全部历史"), all, t("当前分类没有可显示的资讯。"));
     return new CompanyResearchContentV1(
-        labels,
-        selected,
-        Collections.<CompanyResearchContentV1.BlockV1>singletonList(board),
-        pager);
+        labels, selected, Collections.<CompanyResearchContentV1.BlockV1>singletonList(board), null);
   }
 
   private CompanyResearchContentV1.NewsFilterV1 newsFilter(
@@ -549,6 +542,26 @@ public final class CompanyResearchFixtureContentV1 {
 
   private static CompanyResearchContentV1.KeyValueV1 keyValue(String label, String value) {
     return new CompanyResearchContentV1.KeyValueV1(label, value);
+  }
+
+  /**
+   * 构造 90 个交易日的确定性价格样本，长度与生产公司页迷你趋势一致。
+   *
+   * <p>趋势只用于验证共享无边框折线组件、时间桶均值和最窄布局；真实页面从 committed 价格历史读取同样长度的日收盘，预览不另画一套形状。
+   */
+  private static float[] fixturePriceTrend() {
+    int count = 90;
+    float[] values = new float[count];
+    for (int index = 0; index < count; index++) {
+      double progress = index / (double) (count - 1);
+      values[index] =
+          (float)
+              (1348d
+                  + 19.7d * progress
+                  + 7.8d * Math.sin(Math.PI * 2.6d * progress)
+                  + 2.4d * Math.sin(Math.PI * 5.4d * progress));
+    }
+    return values;
   }
 
   private String sectionLabel(CompanyResearchSectionV1 section) {

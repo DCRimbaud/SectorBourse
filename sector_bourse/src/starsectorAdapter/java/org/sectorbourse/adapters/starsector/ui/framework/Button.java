@@ -519,7 +519,7 @@ public final class Button extends UiNode {
     int fill =
         colors.isDarkMode()
             ? mixRgb(colors.surface(), colors.primaryAction(), 0.42f)
-            : mixRgb(colors.surface(), colors.primaryAction(), 0.08f);
+            : mixRgb(colors.surface(), colors.primaryAction(), 0.15f);
     return isHovered ? mixRgb(fill, colors.focus(), colors.isDarkMode() ? 0.12f : 0.06f) : fill;
   }
 
@@ -527,7 +527,9 @@ public final class Button extends UiNode {
   private int neutralButtonFill(UiTheme theme, boolean isHovered) {
     UiTheme.Colors colors = theme.colors();
     if (!colors.isDarkMode()) {
-      return colors.surface();
+      // 浅色面板本身是纯白；普通按钮必须保留明确的冷蓝灰底，否则实机里会像没有上色的白块。
+      int fill = mixRgb(colors.surface(), colors.primaryAction(), 0.12f);
+      return isHovered ? mixRgb(fill, colors.focus(), 0.07f) : fill;
     }
     int fill = mixRgb(colors.surface(), colors.primaryAction(), 0.16f);
     return isHovered ? mixRgb(fill, colors.focus(), 0.08f) : fill;
@@ -537,7 +539,7 @@ public final class Button extends UiNode {
     UiTheme.Colors colors = theme.colors();
     return colors.isDarkMode()
         ? mixRgb(colors.primaryAction(), 0xff000000, 0.12f)
-        : colors.surface();
+        : mixRgb(colors.surface(), colors.primaryAction(), 0.22f);
   }
 
   private int spacecraftSurfaceFill(UiTheme theme) {
@@ -555,9 +557,7 @@ public final class Button extends UiNode {
     if (pressed) {
       return pressedButtonFill(theme);
     }
-    return colors.isDarkMode()
-        ? neutralButtonFill(theme, hovered)
-        : hovered ? mixRgb(colors.surface(), colors.focus(), 0.05f) : colors.surface();
+    return neutralButtonFill(theme, hovered);
   }
 
   private int calendarSurfaceFill(UiTheme theme) {
@@ -566,7 +566,7 @@ public final class Button extends UiNode {
     boolean negative = textArgb == colors.negative();
     int fill;
     if (!enabled) {
-      fill = mixRgb(colors.surface(), colors.rail(), 0.42f);
+      fill = mixRgb(UiRoundedGlassPaintV1.grooveFill(colors), colors.surface(), 0.42f);
     } else if (positive) {
       fill = colors.directionalSoftFill(UiSemanticToneV1.POSITIVE);
     } else if (negative) {
@@ -574,7 +574,7 @@ public final class Button extends UiNode {
     } else if (textArgb == colors.mutedText()
         || textArgb == colors.border()
         || textArgb == colors.rail()) {
-      fill = mixRgb(colors.surface(), colors.rail(), 0.34f);
+      fill = UiRoundedGlassPaintV1.grooveFill(colors);
     } else {
       fill = colors.surfaceAlternate();
     }

@@ -42,8 +42,8 @@ fn project_profile_typed(request: PeriodProfileRequest) -> PeriodProfileResult {
         Some(period) => serialize(PeriodProfileResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
-            lookback_days: Some(period.lookback_days()),
-            history_sample_limit: Some(period.history_sample_limit()),
+            lookback_days: period.lookback_days(),
+            history_sample_limit: period.history_sample_limit(),
             diagnostic_code: None,
         }),
         None => serialize(PeriodProfileResult::invalid("SXB-PERIOD-UNKNOWN")),
@@ -63,8 +63,8 @@ pub(crate) fn project_profile_json(source: &str) -> String {
         Some(period) => serialize(PeriodProfileResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
-            lookback_days: Some(period.lookback_days()),
-            history_sample_limit: Some(period.history_sample_limit()),
+            lookback_days: period.lookback_days(),
+            history_sample_limit: period.history_sample_limit(),
             diagnostic_code: None,
         }),
         None => serialize(PeriodProfileResult::invalid("SXB-PERIOD-UNKNOWN")),
@@ -97,19 +97,29 @@ mod tests {
     #[test]
     fn projects_every_periods_lookback_and_history_budget() {
         for (period, lookback_days, history_sample_limit) in [
-            ("WEEK", 7, 14),
-            ("MONTH", 30, 31),
-            ("QUARTER", 90, 91),
-            ("HALF_YEAR", 180, 181),
-            ("YEAR", 365, 366),
+            ("WEEK", Some(7), Some(14)),
+            ("MONTH", Some(30), Some(31)),
+            ("QUARTER", Some(90), Some(91)),
+            ("HALF_YEAR", Some(180), Some(181)),
+            ("YEAR", Some(365), Some(366)),
+            ("THREE_YEAR", Some(1095), Some(1096)),
+            ("SINCE_START", None, None),
         ] {
             let result = parse(&project_profile_json(&format!(
                 r#"{{"period":"{period}"}}"#
             )));
             assert_eq!(result["schemaVersion"], SCHEMA_VERSION);
             assert_eq!(result["status"], "PROJECTED");
-            assert_eq!(result["lookbackDays"], lookback_days);
-            assert_eq!(result["historySampleLimit"], history_sample_limit);
+            if let Some(value) = lookback_days {
+                assert_eq!(result["lookbackDays"], value);
+            } else {
+                assert!(result["lookbackDays"].is_null());
+            }
+            if let Some(value) = history_sample_limit {
+                assert_eq!(result["historySampleLimit"], value);
+            } else {
+                assert!(result["historySampleLimit"].is_null());
+            }
             assert!(result["diagnosticCode"].is_null());
         }
     }

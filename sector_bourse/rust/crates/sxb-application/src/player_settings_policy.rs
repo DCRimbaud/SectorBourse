@@ -56,7 +56,7 @@ const COMPANY_MAXIMUM_SHARES_OUTSTANDING_BILLIONS: f64 = 1_000.0;
 const COMPANY_MINIMUM_SHARES_OUTSTANDING_UNITS: i64 = 1_000;
 const COMPANY_MAXIMUM_SHARES_OUTSTANDING_UNITS: i64 = 1_000_000_000_000;
 const COMPANY_DEFAULT_MINIMUM_MARKET_CAP_BILLIONS: f64 = 6.3;
-const COMPANY_DEFAULT_MAXIMUM_MARKET_CAP_BILLIONS: f64 = 20.0;
+const COMPANY_DEFAULT_MAXIMUM_MARKET_CAP_BILLIONS: f64 = 1_000_000.0;
 const COMPANY_MINIMUM_MARKET_CAP_BILLIONS: f64 = 0.1;
 const COMPANY_MAXIMUM_MARKET_CAP_BILLIONS: f64 = 1_000_000.0;
 const COMPANY_DEFAULT_FALLBACK_PRICE_CREDITS: f64 = 1_000.0;
@@ -1184,7 +1184,7 @@ mod tests {
         );
         assert_eq!(
             defaults.valuation_policy.maximum_market_cap_credits(),
-            20_000_000_000
+            1_000_000_000_000_000
         );
         assert_eq!(defaults.bootstrap_fallback_price.raw(), 10_000_000);
 

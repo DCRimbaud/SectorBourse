@@ -801,6 +801,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_ACCOUNT_CALENDAR_CLOSE.equals(optionData)) {
+      // 关闭按钮只退出全屏日历子页，回到账户总览；不修改账本、选中日期或活动页签。
       accountCalendarOpen = false;
       ui().renderLocal();
       return;
@@ -919,6 +920,14 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_WORKSPACE_BACK.equals(optionData)) {
+      // 返回键遵守页面层级：若当前停在账户日历，先退出日历而不是跨过账户页直接回上一工作区。
+      if (navigation.current() == WorkspaceId.ACCOUNT && accountCalendarOpen) {
+        accountCalendarOpen = false;
+        workstationInspectorOpen = true;
+        workstationRebuildPending = nativeWorkstation;
+        ui().renderLocal();
+        return;
+      }
       navigation = navigation.back();
       workstationInspectorOpen = true;
       workstationRebuildPending = nativeWorkstation;
@@ -929,9 +938,18 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       String workspaceId = ((String) optionData).substring(OPTION_WORKSPACE_PREFIX.length());
       WorkspaceId target = parseWorkspace(workspaceId);
       if (displaySettings.canNavigateTo(target)) {
-        boolean changed = navigation.current() != target;
+        WorkspaceId previous = navigation.current();
+        boolean changed = previous != target;
+        // 全屏日历是账户工作区的子页：再次点击已选中的“账户”应退回总览，切到其他工作区也清理该子页，
+        // 防止稍后回到账户时意外重新打开旧日历并让玩家误以为退出了。
+        boolean closeCalendar =
+            accountCalendarOpen
+                && (target != WorkspaceId.ACCOUNT || (!changed && previous == WorkspaceId.ACCOUNT));
+        if (closeCalendar) {
+          accountCalendarOpen = false;
+        }
         navigation = navigation.select(target);
-        if (changed) {
+        if (changed || closeCalendar) {
           // 顶栏切换后上一页的拒绝/恢复提示不再对应当前页面，避免橙色错误条跨页面常驻。
           setFeedback(null, false);
           workstationInspectorOpen = true;
@@ -945,7 +963,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
             }
           }
         }
-        workstationRebuildPending = nativeWorkstation && changed;
+        workstationRebuildPending = nativeWorkstation && (changed || closeCalendar);
       }
       ui().render();
       return;

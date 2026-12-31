@@ -489,7 +489,8 @@ public final class CompanyResearchViewV1 extends UiContainer {
   /**
    * 把新闻卡片组加入公司正文列。
    *
-   * <p>每张卡片保持完整标题和正文；外层 ScrollView 负责纵向滚动，卡片不自行裁剪，也不把长文案 重新压缩成单行。卡片数量由调用方分页控制，因而不会在长期游玩后一次性构造无限节点。
+   * <p>每张卡片保持完整标题和正文；外层 ScrollView 负责纵向滚动，卡片不自行裁剪，也不把长文案 重新压缩成单行。调用方传入两年窗口内去重后的完整新闻列表，由唯一滚动视图承载，不再做
+   * 分页截断或双页翻页器。
    */
   private static void addNewsFeedBlock(
       Column body, CompanyResearchContentV1.NewsFeedBlockV1 block) {

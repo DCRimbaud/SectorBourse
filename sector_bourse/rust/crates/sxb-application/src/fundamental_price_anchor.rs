@@ -7,14 +7,17 @@
 
 use sxb_types::{MAX_PRICE_RAW, RATE_PPM_UNIT_DENOMINATOR};
 
-/// 每个市场日默认向基本面锚收敛 5%。
-pub const DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM: i64 = 50_000;
+/// 每个市场日默认向基本面锚收敛 0.15%（仅用于价格恰好等于锚时的中性分支）。
+///
+/// 旧版 5% 的日收敛会在约两周内抹平任何偏离基本面的趋势，导致长期价格被静态经营数据钉死。
+/// 现在只把基本面锚作为慢速估值引力，给多季度趋势与多年情绪周期留出空间。
+pub const DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM: i64 = 1_500;
 
-/// 价格高于基本面锚时每日向下收敛 3.5%，让乐观偏离可以延续更久。
-pub const UPSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 35_000;
+/// 价格高于基本面锚时每日只修正 0.11% 的估值缺口，让高估和牛市可持续数月到数年。
+pub const UPSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 1_100;
 
-/// 价格低于基本面锚时每日向上收敛 7.5%，缩短低估停留。
-pub const DOWNSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 75_000;
+/// 价格低于基本面锚时每日修正 0.22% 的估值缺口，使低估修复快于高估回落但不会瞬间反弹。
+pub const DOWNSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 2_200;
 
 /// 按观察价相对基本面锚的方向返回日收敛比例（ppm）。
 ///
@@ -106,14 +109,14 @@ mod tests {
     use sxb_types::MAX_PRICE_RAW;
 
     #[test]
-    fn default_anchor_moves_five_percent_and_does_not_cross_target() {
+    fn default_anchor_is_slow_and_does_not_cross_target() {
         assert_eq!(
             converge_fundamental_price(100, 200, DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM),
-            Ok(105)
+            Ok(101)
         );
         assert_eq!(
             converge_fundamental_price(100, 50, DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM),
-            Ok(98)
+            Ok(99)
         );
         assert_eq!(converge_fundamental_price(100, 101, 1_000_000), Ok(101));
     }

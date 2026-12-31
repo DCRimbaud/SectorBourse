@@ -59,17 +59,16 @@ fn flow_pressure_and_fundamental_anchor_are_bounded_and_deterministic() -> Resul
     let elevated = Price::from_raw(1_100_000).map_err(debug)?;
     let anchor = Price::from_raw(1_000_000).map_err(debug)?;
     let converged = apply_market_reference_move(elevated, anchor, 0).map_err(debug)?;
-    assert_eq!(converged.raw(), 1_096_500);
+    assert_eq!(converged.raw(), 1_099_890);
     let below = Price::from_raw(900_000).map_err(debug)?;
     let rebound = apply_market_reference_move(below, anchor, 0).map_err(debug)?;
-    assert!(rebound.raw() > below.raw());
-    assert!(rebound.raw() < anchor.raw());
+    assert_eq!(rebound.raw(), 900_220);
 
     // 原始波形/库存位移先受单日 ±5% 共同护栏约束，再向基本面锚收敛。
     let capped_up = apply_market_reference_move(start, anchor, 100_000_000).map_err(debug)?;
     let capped_down = apply_market_reference_move(start, anchor, -100_000_000).map_err(debug)?;
-    assert_eq!(capped_up.raw(), 1_048_250);
-    assert_eq!(capped_down.raw(), 953_750);
+    assert_eq!(capped_up.raw(), 1_049_945);
+    assert_eq!(capped_down.raw(), 950_110);
     Ok(())
 }
 

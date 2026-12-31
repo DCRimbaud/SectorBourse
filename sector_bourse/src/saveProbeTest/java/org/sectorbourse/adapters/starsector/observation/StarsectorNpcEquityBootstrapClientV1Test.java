@@ -254,10 +254,10 @@ class StarsectorNpcEquityBootstrapClientV1Test {
   void valuationPolicyReturnsTypedRustPolicyAndRejectsMalformedPayload() {
     SxbNpcEquityBootstrapPlanValuationPolicyViewV1T policy =
         new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
-    policy.setPolicyVersion("npc-equity-market-cap-anchor-v4");
+    policy.setPolicyVersion("npc-equity-market-cap-anchor-v5");
     policy.setMinimumMarketCapCredits(6_300_000_000L);
     policy.setMaximumMarketCapCredits(20_000_000_000L);
-    policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
+    policy.setPolicyHash("16eb9382872dba5b63da60a93d698ba829caffab660f34bfa4dde410fe162f5d");
     SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
     result.setValuationPolicy(policy);
     result.setBootstrapMarkets(new SxbNpcEquityBootstrapPlanSelectionViewV1T[0]);
@@ -278,7 +278,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
     SxbNpcEquityBootstrapPlanValuationPolicyViewV1T decoded =
         client.valuationPolicy(6_300_000_000L, 20_000_000_000L);
 
-    assertEquals("npc-equity-market-cap-anchor-v4", decoded.getPolicyVersion());
+    assertEquals("npc-equity-market-cap-anchor-v5", decoded.getPolicyVersion());
     assertEquals(policy.getPolicyHash(), decoded.getPolicyHash());
     assertFalse(decoded.getMinimumMarketCapCredits() <= 0L);
 
@@ -398,10 +398,10 @@ class StarsectorNpcEquityBootstrapClientV1Test {
   private static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy() {
     SxbNpcEquityBootstrapPlanValuationPolicyViewV1T policy =
         new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
-    policy.setPolicyVersion("npc-equity-market-cap-anchor-v4");
+    policy.setPolicyVersion("npc-equity-market-cap-anchor-v5");
     policy.setMinimumMarketCapCredits(6_300_000_000L);
     policy.setMaximumMarketCapCredits(20_000_000_000L);
-    policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
+    policy.setPolicyHash("16eb9382872dba5b63da60a93d698ba829caffab660f34bfa4dde410fe162f5d");
     return policy;
   }
 

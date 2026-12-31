@@ -139,6 +139,11 @@ class UiFrameworkContractTest {
     assertEquals(TradingWorkstationPaletteV1.CHART_MA5, theme.colors().ma5());
     assertEquals(TradingWorkstationPaletteV1.CHART_MA10, theme.colors().ma10());
     assertEquals(TradingWorkstationPaletteV1.CHART_MA20, theme.colors().ma20());
+    assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT_SOFT, theme.colors().decorAccentSoft());
+    assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT, theme.colors().decorAccent());
+    assertEquals(
+        TradingWorkstationPaletteV1.DECOR_ACCENT_STRONG, theme.colors().decorAccentStrong());
+    assertEquals(TradingWorkstationPaletteV1.DECOR_ON_ACCENT, theme.colors().decorOnAccent());
     assertEquals(22, theme.typography().titleSize());
     assertEquals(16, theme.typography().numericSize());
     assertEquals(48, theme.metrics().commandBarHeight());
@@ -149,6 +154,33 @@ class UiFrameworkContractTest {
     assertEquals(2, theme.numberFormats().percentDecimals());
     assertSame(theme, UiTheme.load(() -> theme));
     assertThrows(NullPointerException.class, () -> UiTheme.load(() -> null));
+  }
+
+  @Test
+  void decorTokensHaveIndependentLightAndDarkRampsAndReadableInk() {
+    try {
+      UiTheme.activateThemeMode(TerminalThemeModeV1.DARK);
+      UiTheme.Colors dark = UiTheme.defaults().colors();
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT_SOFT, dark.decorAccentSoft());
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT, dark.decorAccent());
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT_STRONG, dark.decorAccentStrong());
+      assertTrue(contrast(dark.decorOnAccent(), dark.decorAccentStrong()) >= 4.5d);
+      assertNotEquals(dark.decorAccent(), dark.positive());
+      assertNotEquals(dark.decorAccent(), dark.negative());
+      assertNotEquals(dark.decorAccent(), dark.warning());
+
+      UiTheme.activateThemeMode(TerminalThemeModeV1.LIGHT);
+      UiTheme.Colors light = UiTheme.defaults().colors();
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT_SOFT, light.decorAccentSoft());
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT, light.decorAccent());
+      assertEquals(TradingWorkstationPaletteV1.DECOR_ACCENT_STRONG, light.decorAccentStrong());
+      assertTrue(contrast(light.decorOnAccent(), light.decorAccentStrong()) >= 4.5d);
+      assertNotEquals(dark.decorAccentSoft(), light.decorAccentSoft());
+      assertNotEquals(dark.decorAccent(), light.decorAccent());
+      assertNotEquals(dark.decorAccentStrong(), light.decorAccentStrong());
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
+    }
   }
 
   @Test

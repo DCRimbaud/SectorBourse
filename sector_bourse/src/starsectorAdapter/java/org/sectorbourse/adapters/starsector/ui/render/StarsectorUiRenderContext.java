@@ -48,8 +48,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
   private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
   private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
-  // 每象限最多 20 段，足够覆盖高半径圆角，同时避免每帧提交过量立即模式顶点。
-  private static final int MAX_ROUNDED_ARC_STEPS = 20;
+  // 每象限最多 36 段；大圆角按半径 1.4 倍加采样，避免 64px 舷窗和弹窗边缘出现可见折线。
+  private static final int MAX_ROUNDED_ARC_STEPS = 36;
   private static final ArcUnit[] ARC_UNITS = buildArcUnits();
   private static final int SPRITE_STATE_MASK =
       GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
@@ -650,7 +650,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   private static int roundedArcSteps(float radius) {
     return Math.max(
-        4, Math.min(MAX_ROUNDED_ARC_STEPS, (int) Math.ceil(Math.max(0f, radius) * 0.75f)));
+        6, Math.min(MAX_ROUNDED_ARC_STEPS, (int) Math.ceil(Math.max(0f, radius) * 1.4f)));
   }
 
   private static void emitRoundedContour(

@@ -8,11 +8,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
-    company_catalog_candidates, company_catalog_public_group_key,
-    market_period_reference_price_raw, parse_market_performance_period,
+    company_catalog_candidates, company_catalog_public_group_key, parse_market_performance_period,
     project_market_return_presentation, CompanyCandidateCatalogEntryV1, CompanyCandidateIdentityV1,
     CompanyCatalogOriginV1, CompanyIdentityAggregationKindV1, MarketPerformancePeriodV1,
-    MarketPeriodPriceSampleV1, MarketReturnPresentationV1,
+    MarketReturnPresentationV1,
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyIdentityV1,
@@ -798,28 +797,18 @@ fn period_return(
     let Ok(current_day) = i64::try_from(day_id) else {
         return unavailable_return(display_price_raw);
     };
-    let limit = usize::try_from(period.history_sample_limit()).unwrap_or(usize::MAX);
-    let Ok(all_samples) = history.read_samples_before(instrument_id, None, limit) else {
-        return unavailable_return(display_price_raw);
-    };
-    let mut samples = Vec::with_capacity(all_samples.len());
-    for sample in &all_samples {
-        let Ok(day) = i64::try_from(sample.day_id()) else {
-            return unavailable_return(display_price_raw);
-        };
-        let Ok(tick) = i64::try_from(sample.tick()) else {
-            return unavailable_return(display_price_raw);
-        };
-        let Ok(value) = MarketPeriodPriceSampleV1::new(day, tick, sample.price_raw()) else {
-            return unavailable_return(display_price_raw);
-        };
-        samples.push(value);
+    // 不再按固定样本数复制历史尾部：多 tick 交易日会让旧预算提前截断，而“开局至今”又没有
+    // 固定回看天数。固定周期在完整块链上定位目标日，开局至今直接取最早已提交样本。
+    let reference = match period.lookback_days() {
+        Some(lookback_days) => {
+            match history.period_reference_price_raw(instrument_id, current_day, lookback_days) {
+                Ok(value) => value,
+                Err(_) => return unavailable_return(display_price_raw),
+            }
+        }
+        None => history.earliest_price_raw(instrument_id),
     }
-    let reference =
-        market_period_reference_price_raw(&samples, current_day, period.lookback_days())
-            .ok()
-            .flatten()
-            .filter(|value| *value > 0);
+    .filter(|value| *value > 0);
     match reference {
         Some(reference) => presentation_return(display_price_raw, Some(reference)),
         None => insufficient_return(display_price_raw),

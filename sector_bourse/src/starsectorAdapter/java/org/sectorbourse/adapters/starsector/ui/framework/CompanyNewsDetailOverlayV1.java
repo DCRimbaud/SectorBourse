@@ -82,14 +82,23 @@ public final class CompanyNewsDetailOverlayV1 extends UiContainer {
             UiTextStyle.singleLine("insignia15LTaa", 20).wrap(true, 3).ellipsize(false).lineGap(2),
             colors.text(),
             1f);
+    List<UiTextHighlightV1> metaHighlights = new ArrayList<UiTextHighlightV1>();
+    if (!card.bias().trim().isEmpty()) {
+      metaHighlights.add(
+          new UiTextHighlightV1(
+              card.bias(),
+              colors.readableText(card.tone().argb(colors), colors.surfaceAlternate())));
+    }
     meta =
         new Text(
             UiStyle.of().fillWidth(true),
             card.date() + "  ·  " + card.market() + "  ·  " + card.bias(),
             UiTextStyle.singleLine("default13", 17).wrap(true, 2).ellipsize(false).lineGap(2),
             colors.mutedText(),
-            1f);
-    List<UiTextHighlightV1> highlights = resolveHighlights(card.bodyHighlights(), colors);
+            1f,
+            metaHighlights);
+    List<UiTextHighlightV1> highlights =
+        resolveHighlights(card.bodyHighlights(), colors, colors.surfaceAlternate());
     Text summary =
         new Text(
             UiStyle.of().fillWidth(true),
@@ -215,11 +224,14 @@ public final class CompanyNewsDetailOverlayV1 extends UiContainer {
   }
 
   private static List<UiTextHighlightV1> resolveHighlights(
-      List<CompanyResearchContentV1.NewsHighlightV1> source, UiTheme.Colors colors) {
+      List<CompanyResearchContentV1.NewsHighlightV1> source,
+      UiTheme.Colors colors,
+      int backgroundArgb) {
     List<UiTextHighlightV1> resolved = new ArrayList<UiTextHighlightV1>();
     for (CompanyResearchContentV1.NewsHighlightV1 highlight : source) {
-      int color =
+      int preferred =
           highlight.colorArgb() != 0 ? highlight.colorArgb() : highlight.tone().argb(colors);
+      int color = colors.readableText(preferred, backgroundArgb);
       UiTextHighlightV1 candidate = new UiTextHighlightV1(highlight.text(), color);
       boolean duplicate = false;
       for (UiTextHighlightV1 existing : resolved) {

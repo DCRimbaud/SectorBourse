@@ -1,4 +1,4 @@
-//! 市场日线波形的确定性动力学模型（market-wave-v1）。
+//! 市场日线波形的确定性动力学模型（market-wave-v2）。
 //!
 //! 职责：从已提交的日线收盘序列推导下一交易日的动量、波动状态和价格偏移，
 //! 并为日线蜡烛生成模型隐含的日内高/低点；公开包装器供离线仿真复用同一结果。
@@ -8,7 +8,7 @@
 use sxb_types::MAX_PRICE_RAW;
 
 /// 日线波形模型版本标识，写入文档与测试证据时使用。
-pub(crate) const MARKET_WAVE_MODEL_VERSION: &str = "market-wave-v1";
+pub const MARKET_WAVE_MODEL_VERSION: &str = "market-wave-v2";
 
 const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -19,23 +19,29 @@ const MIN_DAILY_VOLATILITY_BPS: i64 = 55;
 const MAX_DAILY_VOLATILITY_BPS: i64 = 900;
 const MAX_WAVE_MOVE_BPS: i64 = 950;
 const MAX_SESSION_RANGE_BPS: i64 = 1_600;
-const MOMENTUM_WEIGHT_PPM: i64 = 520_000;
+const MOMENTUM_WEIGHT_PPM: i64 = 420_000;
 const MEDIUM_MOMENTUM_WEIGHT_PPM: i64 = 160_000;
 const REVERSAL_THRESHOLD_BPS: i64 = 400;
 const REVERSAL_WEIGHT_PPM: i64 = 420_000;
 const VOLATILITY_SHOCK_WEIGHT_PPM: i64 = 850_000;
 const MARKET_FACTOR_WEIGHT_PPM: i64 = 100_000;
-const SLOW_REGIME_DRIFT_BPS: i64 = 38;
-const FAST_REGIME_DRIFT_BPS: i64 = 22;
-const MOOD_DRIFT_BPS: i64 = 55;
-const BASELINE_RISK_PREMIUM_BPS: i64 = 10;
+const SLOW_REGIME_DRIFT_BPS: i64 = 18;
+const FAST_REGIME_DRIFT_BPS: i64 = 10;
+const MOOD_DRIFT_BPS: i64 = 20;
+const BASELINE_RISK_PREMIUM_BPS: i64 = 0;
+// 长期分量以半年和一年半为轮动尺度，给慢估值引力之外的多年牛熊周期提供记忆；
+// 它们必须在已弱化基本面日收敛后才能保留下来，否则会被旧 3.5%/7.5% 日收敛迅速抹平。
+const LONG_REGIME_BAND_DAYS: i64 = 180;
+const LONG_REGIME_DRIFT_BPS: i64 = 7;
+const MACRO_REGIME_BAND_DAYS: i64 = 540;
+const MACRO_REGIME_DRIFT_BPS: i64 = 4;
 const NEGATIVE_REGIME_COMPRESSION_PPM: i64 = 540_000;
 const UPSIDE_EXTREME_THRESHOLD_PPM: i64 = 620_000;
 const DOWNSIDE_EXTREME_THRESHOLD_PPM: i64 = 740_000;
 const UPSIDE_EXTREME_SPAN_PPM: i64 = 380_000;
 const DOWNSIDE_EXTREME_SPAN_PPM: i64 = 260_000;
-const UPSIDE_EXTREME_DRIFT_BPS: i64 = 260;
-const DOWNSIDE_EXTREME_DRIFT_BPS: i64 = 140;
+const UPSIDE_EXTREME_DRIFT_BPS: i64 = 120;
+const DOWNSIDE_EXTREME_DRIFT_BPS: i64 = 65;
 const JUMP_THRESHOLD_PPM: i64 = 14_000;
 
 /// 单个标的下一交易日的模型价格偏移。
@@ -190,6 +196,26 @@ pub(crate) fn derive_market_wave_move_v1(
     let market_bps = mul_div(market_z_ppm, market_scale_bps, PPM_DENOMINATOR);
     let mood_ppm = value_noise_ppm("MARKET-MOOD", generation_id, 23, day_id);
     let mood_bps = mul_div(mood_ppm, MOOD_DRIFT_BPS, PPM_DENOMINATOR);
+    // 个股长期风格与全市场长期周期使用半年/一年半平滑噪声：它们不预测具体日涨跌，
+    // 只让价格在数个季度内形成可延续的强势或弱势阶段，并在反转时逐步过渡。
+    let long_regime_ppm = value_noise_ppm(
+        &format!("{instrument_id}-long"),
+        generation_id,
+        LONG_REGIME_BAND_DAYS,
+        day_id,
+    );
+    let macro_regime_ppm = value_noise_ppm(
+        "MARKET-LONG-REGIME",
+        generation_id,
+        MACRO_REGIME_BAND_DAYS,
+        day_id,
+    );
+    let long_drift_bps = mul_div(long_regime_ppm, LONG_REGIME_DRIFT_BPS, PPM_DENOMINATOR)
+        .saturating_add(mul_div(
+            macro_regime_ppm,
+            MACRO_REGIME_DRIFT_BPS,
+            PPM_DENOMINATOR,
+        ));
 
     let jump_seed = stable_text(
         MARKET_WAVE_MODEL_VERSION,
@@ -219,6 +245,7 @@ pub(crate) fn derive_market_wave_move_v1(
         .saturating_add(shock_bps)
         .saturating_add(market_bps)
         .saturating_add(mood_bps)
+        .saturating_add(long_drift_bps)
         .saturating_add(BASELINE_RISK_PREMIUM_BPS)
         .saturating_add(jump_bps)
         .clamp(-MAX_WAVE_MOVE_BPS, MAX_WAVE_MOVE_BPS);
@@ -534,34 +561,298 @@ fn i128_to_i64(value: i128) -> i64 {
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::expect_used)]
 mod tests {
+    use super::super::market_day_open_derivation::apply_market_reference_move;
     use super::{derive_market_wave_move_v1, derive_session_range_v1, MARKET_WAVE_MODEL_VERSION};
-    use sxb_types::MAX_PRICE_RAW;
+    use sxb_types::{Price, MAX_PRICE_RAW, RATE_BPS_RAW_PER_BPS};
 
     fn simulated_closes(days: usize) -> Vec<i64> {
-        let mut closes = vec![10_000_000_i64];
+        let anchor_raw = 10_000_000_i64;
+        let mut closes = vec![anchor_raw];
         for day in 2..=days {
             let day_id = i64::try_from(day).expect("day");
             let wave = derive_market_wave_move_v1("equity:alpha", "0000000001", day_id, &closes);
-            let previous = *closes.last().expect("previous close");
-            let moved =
-                previous + ((i128::from(previous) * i128::from(wave.move_bps)) / 10_000) as i64;
-            let convergence_ppm = if moved > 10_000_000 {
-                35_000_i128
-            } else if moved < 10_000_000 {
-                75_000_i128
-            } else {
-                50_000_i128
-            };
-            let anchor_move =
-                ((10_000_000_i64 - moved) as i128 * convergence_ppm / 1_000_000) as i64;
-            closes.push((moved + anchor_move).clamp(1, MAX_PRICE_RAW));
+            let previous = Price::from_raw(*closes.last().expect("previous close"))
+                .expect("valid simulated close");
+            let anchor = Price::from_raw(anchor_raw).expect("valid simulated anchor");
+            let next = apply_market_reference_move(
+                previous,
+                anchor,
+                wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS),
+            )
+            .expect("valid simulated reference move");
+            closes.push(next.raw());
         }
         closes
     }
 
     #[test]
+    fn long_horizon_paths_stay_dispersed_cyclical_and_active() {
+        for days in [1_800_usize, 3_600_usize] {
+            let mut returns = Vec::new();
+            let mut drawdowns = Vec::new();
+            let mut gains = Vec::new();
+            let mut daily_abs_total = 0_i128;
+            let mut weekly_abs_total = 0_i128;
+            let mut daily_samples = 0_i128;
+            let mut weekly_samples = 0_i128;
+            for index in 0..100 {
+                let instrument = format!("equity:probe-{index}");
+                let closes = simulate_instrument(&instrument, days, 10_000_000);
+                let start = closes[0];
+                let end = *closes.last().expect("end");
+                returns.push(((i128::from(end - start) * 10_000) / i128::from(start)) as i64);
+                let mut peak = start;
+                let mut trough_after_peak = 0_i64;
+                let mut low = start;
+                let mut best_gain = 0_i64;
+                for close in &closes {
+                    peak = peak.max(*close);
+                    trough_after_peak = trough_after_peak
+                        .min(((i128::from(*close - peak) * 10_000) / i128::from(peak)) as i64);
+                    low = low.min(*close);
+                    best_gain = best_gain
+                        .max(((i128::from(*close - low) * 10_000) / i128::from(low)) as i64);
+                }
+                drawdowns.push(-trough_after_peak);
+                gains.push(best_gain);
+                for pair in closes.windows(2) {
+                    daily_abs_total += i128::from(
+                        ((i128::from(pair[1] - pair[0]) * 10_000) / i128::from(pair[0]))
+                            .unsigned_abs() as i64,
+                    );
+                    daily_samples += 1;
+                }
+                for offset in 0..closes.len().saturating_sub(5) {
+                    let start = closes[offset];
+                    let end = closes[offset + 5];
+                    weekly_abs_total += i128::from(
+                        ((i128::from(end - start) * 10_000) / i128::from(start)).unsigned_abs()
+                            as i64,
+                    );
+                    weekly_samples += 1;
+                }
+            }
+            returns.sort_unstable();
+            drawdowns.sort_unstable();
+            gains.sort_unstable();
+            let positive = returns.iter().filter(|value| **value > 0).count();
+            let daily_mean_abs = daily_abs_total / daily_samples.max(1);
+            let weekly_mean_abs = weekly_abs_total / weekly_samples.max(1);
+            assert!(
+                returns[0] <= -1_000,
+                "days={days} worst final return too flat: {}",
+                returns[0]
+            );
+            assert!(
+                returns[9] <= -500,
+                "days={days} weak cohort has no lasting downside: {}",
+                returns[9]
+            );
+            assert!(
+                returns[49].abs() <= 2_500,
+                "days={days} median became a blanket melt-up: {}",
+                returns[49]
+            );
+            assert!(
+                returns[89] >= 2_000,
+                "days={days} strong cohort lacks trend: {}",
+                returns[89]
+            );
+            assert!(
+                returns[99] >= 5_000,
+                "days={days} best path lacks long-cycle upside: {}",
+                returns[99]
+            );
+            assert!(
+                (45..=90).contains(&positive),
+                "days={days} cross-section lost two-sided outcomes: positive={positive}"
+            );
+            assert!(
+                (2_000..=7_000).contains(&drawdowns[49]),
+                "days={days} median max drawdown is outside cycle band: {}",
+                drawdowns[49]
+            );
+            assert!(
+                gains[49] >= 3_000,
+                "days={days} median rebound is too weak: {}",
+                gains[49]
+            );
+            assert!(
+                (60..=250).contains(&daily_mean_abs),
+                "days={days} daily activity vanished or exploded: {daily_mean_abs}bps"
+            );
+            assert!(
+                (150..=700).contains(&weekly_mean_abs),
+                "days={days} weekly activity vanished or exploded: {weekly_mean_abs}bps"
+            );
+        }
+    }
+
+    fn simulate_instrument(instrument: &str, days: usize, anchor_raw: i64) -> Vec<i64> {
+        let anchor = Price::from_raw(anchor_raw).expect("valid simulated anchor");
+        let mut closes = vec![anchor_raw];
+        for day in 2..=days {
+            let day_id = i64::try_from(day).expect("day");
+            let wave = derive_market_wave_move_v1(instrument, "0000000001", day_id, &closes);
+            let previous =
+                Price::from_raw(*closes.last().expect("previous close")).expect("valid close");
+            let next = apply_market_reference_move(
+                previous,
+                anchor,
+                wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS),
+            )
+            .expect("valid reference move");
+            closes.push(next.raw());
+        }
+        closes
+    }
+
+    fn simulate_instrument_with_anchor_scale(
+        instrument: &str,
+        days: usize,
+        base_anchor_raw: i64,
+        scale_ppm_at_day: impl Fn(usize) -> i64,
+    ) -> Vec<i64> {
+        let mut closes = vec![base_anchor_raw];
+        for day in 2..=days {
+            let day_id = i64::try_from(day).expect("day");
+            let wave = derive_market_wave_move_v1(instrument, "0000000001", day_id, &closes);
+            let previous =
+                Price::from_raw(*closes.last().expect("previous close")).expect("valid close");
+            let anchor_raw = base_anchor_raw
+                .saturating_mul(scale_ppm_at_day(day))
+                .checked_div(1_000_000)
+                .unwrap_or(base_anchor_raw)
+                .max(1);
+            let anchor = Price::from_raw(anchor_raw).expect("valid scaled anchor");
+            let next = apply_market_reference_move(
+                previous,
+                anchor,
+                wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS),
+            )
+            .expect("valid reference move");
+            closes.push(next.raw());
+        }
+        closes
+    }
+
+    #[test]
+    fn fundamental_growth_and_decline_drive_distinct_long_term_paths() {
+        let base = 10_000_000_i64;
+        let days = 1_800_usize;
+        let mut rise_minus_flat = Vec::new();
+        let mut fall_minus_flat = Vec::new();
+        for index in 0..24 {
+            let instrument = format!("equity:fundamental-probe-{index}");
+            let flat =
+                simulate_instrument_with_anchor_scale(&instrument, days, base, |_| 1_000_000);
+            let rising = simulate_instrument_with_anchor_scale(&instrument, days, base, |day| {
+                if day <= 200 {
+                    1_000_000
+                } else if day >= 900 {
+                    1_600_000
+                } else {
+                    1_000_000 + (600_000_i64 * (day - 200) as i64 / 700)
+                }
+            });
+            let falling = simulate_instrument_with_anchor_scale(&instrument, days, base, |day| {
+                if day <= 200 {
+                    1_000_000
+                } else if day >= 900 {
+                    650_000
+                } else {
+                    1_000_000 - (350_000_i64 * (day - 200) as i64 / 700)
+                }
+            });
+            rise_minus_flat.push(
+                rising.last().copied().unwrap_or(base) - flat.last().copied().unwrap_or(base),
+            );
+            fall_minus_flat.push(
+                falling.last().copied().unwrap_or(base) - flat.last().copied().unwrap_or(base),
+            );
+        }
+        let rise_sum: i128 = rise_minus_flat.iter().map(|value| i128::from(*value)).sum();
+        let fall_sum: i128 = fall_minus_flat.iter().map(|value| i128::from(*value)).sum();
+        let rise_wins = rise_minus_flat.iter().filter(|value| **value > 0).count();
+        let fall_loses = fall_minus_flat.iter().filter(|value| **value < 0).count();
+        assert!(rise_wins >= 22, "rise_wins={rise_wins}");
+        assert!(fall_loses >= 22, "fall_loses={fall_loses}");
+        assert!(
+            rise_sum / 24 >= 500_000,
+            "fundamental growth premium is too small: {}",
+            rise_sum / 24
+        );
+        assert!(
+            fall_sum / 24 <= -250_000,
+            "fundamental decline discount is too small: {}",
+            fall_sum / 24
+        );
+    }
+
+    fn simulate_instrument_with_shock(
+        instrument: &str,
+        days: usize,
+        anchor_raw: i64,
+        shock_day: usize,
+        shock_bps: i64,
+    ) -> Vec<i64> {
+        let anchor = Price::from_raw(anchor_raw).expect("valid simulated anchor");
+        let mut closes = vec![anchor_raw];
+        for day in 2..=days {
+            let day_id = i64::try_from(day).expect("day");
+            let wave = derive_market_wave_move_v1(instrument, "0000000001", day_id, &closes);
+            let previous =
+                Price::from_raw(*closes.last().expect("previous close")).expect("valid close");
+            let mut raw_bps = wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS);
+            if day == shock_day {
+                raw_bps = raw_bps.saturating_add(shock_bps.saturating_mul(RATE_BPS_RAW_PER_BPS));
+            }
+            let next = apply_market_reference_move(previous, anchor, raw_bps)
+                .expect("valid shocked reference move");
+            closes.push(next.raw());
+        }
+        closes
+    }
+
+    #[test]
+    fn one_sided_shock_survives_twenty_trading_days() {
+        let base = 10_000_000_i64;
+        let days = 500;
+        let shock_day = 250;
+        for shock_bps in [400_i64, -400_i64] {
+            let mut at_twenty = Vec::new();
+            let mut same_sign = 0;
+            for index in 0..12 {
+                let instrument = format!("equity:shock-probe-{index}");
+                let control = simulate_instrument(&instrument, days, base);
+                let shocked =
+                    simulate_instrument_with_shock(&instrument, days, base, shock_day, shock_bps);
+                let shock_index = shock_day - 1;
+                let horizon_index = (shock_index + 20).min(days - 1);
+                let residual = ((i128::from(shocked[horizon_index] - control[horizon_index])
+                    * 10_000)
+                    / i128::from(control[horizon_index])) as i64;
+                at_twenty.push(residual);
+                if (residual > 0) == (shock_bps > 0) {
+                    same_sign += 1;
+                }
+            }
+            at_twenty.sort_unstable();
+            assert!(
+                same_sign >= 10,
+                "shock={shock_bps}bps same_sign={same_sign}/12 residuals={at_twenty:?}"
+            );
+            assert!(
+                at_twenty[6].abs() >= 100,
+                "shock={shock_bps}bps median residual vanished: {}",
+                at_twenty[6]
+            );
+        }
+    }
+
+    #[test]
     fn model_version_and_empty_history_are_stable() {
-        assert_eq!("market-wave-v1", MARKET_WAVE_MODEL_VERSION);
+        assert_eq!("market-wave-v2", MARKET_WAVE_MODEL_VERSION);
         let empty = derive_market_wave_move_v1("equity:alpha", "0000000001", 5, &[]);
         assert_eq!(empty.move_bps, 0);
         assert_eq!(empty.momentum_bps, 0);
@@ -636,60 +927,5 @@ mod tests {
             assert!(high <= MAX_PRICE_RAW);
             assert!(high > open.max(close) || low < open.min(close));
         }
-    }
-
-    #[test]
-    fn asymmetry_keeps_fewer_and_shorter_periods_below_anchor() {
-        let anchor = 10_000_000_i64;
-        let closes = simulated_closes(1_200);
-        let mut above_days = 0_usize;
-        let mut below_days = 0_usize;
-        let mut above_sum = 0_i128;
-        let mut below_sum = 0_i128;
-        let mut above_run = 0_usize;
-        let mut below_run = 0_usize;
-        let mut longest_above_run = 0_usize;
-        let mut longest_below_run = 0_usize;
-        for close in closes.iter().skip(1) {
-            if *close > anchor {
-                above_days += 1;
-                above_sum += i128::from(*close - anchor);
-                above_run += 1;
-                below_run = 0;
-                if above_run > longest_above_run {
-                    longest_above_run = above_run;
-                }
-            } else if *close < anchor {
-                below_days += 1;
-                below_sum += i128::from(anchor - *close);
-                below_run += 1;
-                above_run = 0;
-                if below_run > longest_below_run {
-                    longest_below_run = below_run;
-                }
-            } else {
-                above_run = 0;
-                below_run = 0;
-            }
-        }
-        let average_above = if above_days == 0 {
-            0
-        } else {
-            i64::try_from(above_sum / i128::from(above_days as i64)).unwrap_or(i64::MAX)
-        };
-        let average_below = if below_days == 0 {
-            0
-        } else {
-            i64::try_from(below_sum / i128::from(below_days as i64)).unwrap_or(i64::MAX)
-        };
-        eprintln!(
-            "above={above_days} below={below_days} avg_above={average_above} avg_below={average_below} longest_above={longest_above_run} longest_below={longest_below_run}"
-        );
-        assert!(
-            above_days > below_days,
-            "above={above_days} below={below_days}"
-        );
-        assert!(average_above > average_below);
-        assert!(longest_above_run > longest_below_run);
     }
 }

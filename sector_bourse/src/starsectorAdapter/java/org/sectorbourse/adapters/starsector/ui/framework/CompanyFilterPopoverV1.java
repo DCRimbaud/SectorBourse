@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 公司页势力/行业筛选的小型滚动 Popover。 */
 public final class CompanyFilterPopoverV1 extends UiContainer {
@@ -170,8 +171,10 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = Math.min(8f, Math.min(bounds().width(), bounds().height()) * 0.5f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 0.985f, radius);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.focus(), 0.035f, radius);
+    // 筛选浮窗覆盖在长列表之上，底板必须 100% 不透明，否则题头与滚动行会穿透选项文字。
+    int popoverSurface =
+        TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.focus(), 0.035f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), popoverSurface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.82f, 1.2f, radius);
     context.fillRounded(
         UiRect.of(

@@ -55,6 +55,7 @@ def document(
     return {
         "schemaVersion": 1,
         "dataset": exporter.DATASET_ID,
+        "marketModelVersion": "market-wave-v2",
         "recordedAt": recorded_at,
         "generationId": first["generationId"],
         "dayId": first["dayId"],
@@ -103,6 +104,7 @@ class ExportCompanyDisruptionDatasetTest(unittest.TestCase):
                     {
                         "schemaVersion": 1,
                         "dataset": "market-dataset-v1",
+                        "marketModelVersion": "market-wave-v2",
                         "generationId": "0000000001",
                         "dayId": 31,
                         "tick": 0,

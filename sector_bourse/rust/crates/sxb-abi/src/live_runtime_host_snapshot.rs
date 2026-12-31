@@ -14,6 +14,7 @@ use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleStateWireV1;
 use crate::live_runtime_participant_market::ContextView;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use sxb_application::pending_public_events::PublicEventStoreV1;
 use sxb_application::{
     ApplicationError, CompanyNewsArchiveEntryV1, CompanyNewsArchiveSnapshotV1,
     LiveMarketIntradaySampleV1, LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1,
@@ -21,10 +22,10 @@ use sxb_application::{
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
-    CompanyLifecycleStateV1, CompanyMarketObservationV1, CompanyMarketOwnership,
-    CompanyMarketVisibility, HistoryMaturity, IndustryDisruptionFacilityEvidenceV1,
-    IndustryDisruptionLedgerSnapshotV1, InstrumentLifecycle, MarketExistence, ObservationQuality,
-    OwnershipReview,
+    CompanyLifecycleEventV1, CompanyLifecycleReasonCodeV1, CompanyLifecycleStateV1,
+    CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility, HistoryMaturity,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1, InstrumentLifecycle,
+    MarketExistence, ObservationQuality, OwnershipReview,
 };
 use sxb_market::{
     FillStagedCommitMarketStateV1, ImpactState, InstrumentAvailability, InstrumentStatus,
@@ -499,8 +500,12 @@ pub(crate) fn op_161_read_company_news_archive_live_typed(
         validate_side_domain_closure(committed, &domains, &observation)?;
         let archive = match committed.company_day.as_deref() {
             Some(shared) => {
-                let (news_entries, news_state_hash) =
-                    company_news_entries(shared.domain.lifecycle().event_values(), &observation)?;
+                let (news_entries, news_state_hash) = company_news_entries(
+                    shared.domain.lifecycle().event_values(),
+                    committed.public_events.as_deref(),
+                    market.clock().day_id(),
+                    &observation,
+                )?;
                 CompanyNewsArchiveView {
                     bound: true,
                     news_entries,
@@ -1007,17 +1012,32 @@ fn company_projection(
 }
 
 fn company_news_entries<'a>(
-    events: impl Iterator<Item = &'a sxb_corporate::CompanyLifecycleEventV1>,
+    events: impl Iterator<Item = &'a CompanyLifecycleEventV1>,
+    historical_public_signals: Option<&PublicEventStoreV1>,
+    current_game_day: u64,
     observation: &Observation,
 ) -> Result<(Vec<HostCompanyNewsEntryView>, String), LiveFailure> {
-    let entries = events
-        .map(|event| {
-            let game_day = i64::try_from(event.game_day()).map_err(|_| {
-                snapshot_failure(
-                    observation,
-                    "company lifecycle event day exceeds signed range",
-                )
-            })?;
+    // 公司页只展示当前游戏日往前 720 天的新闻。公开信号档案在写入存储时已裁剪一次，
+    // 这里再对两类来源统一过滤，既覆盖仍保存在生命周期事件日志里的旧公告，也防止
+    // 从旧快照恢复后把已过期公开信号重新投影到界面。底层账本仍保留完整审计事实。
+    let retention_floor = current_game_day.saturating_sub(COMPANY_NEWS_RETENTION_DAYS);
+    let mut entries = Vec::new();
+    for event in events {
+        // 日常观察每天都会产生 OBSERVATION_UPDATED；历史成熟度、策略哈希和已结算市场
+        // 忽略也只是内部维护状态，不应伪装成“公司公告”。只有真实生命周期迁移才进入新闻。
+        if !is_company_news_lifecycle_event(event) {
+            continue;
+        }
+        if !company_news_day_is_retained(event.game_day(), retention_floor) {
+            continue;
+        }
+        let game_day = i64::try_from(event.game_day()).map_err(|_| {
+            snapshot_failure(
+                observation,
+                "company lifecycle event day exceeds signed range",
+            )
+        })?;
+        entries.push(
             CompanyNewsArchiveEntryV1::new(
                 event.company_id().to_owned(),
                 None,
@@ -1035,9 +1055,24 @@ fn company_news_entries<'a>(
                     observation,
                     format!("company news archive entry is invalid: {error}"),
                 )
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+            })?,
+        );
+    }
+    if let Some(store) = historical_public_signals {
+        // 公开信号档案独立保存跨月事实；生命周期事件仍按原路径实时从公司日域投影，
+        // 两条来源合并后再统一排序、去重和计算 newsStateHash。
+        for entry in store.historical_company_news_entries() {
+            let Ok(game_day) = u64::try_from(entry.game_day()) else {
+                return Err(snapshot_failure(
+                    observation,
+                    "historical company news day is negative",
+                ));
+            };
+            if company_news_day_is_retained(game_day, retention_floor) {
+                entries.push(entry);
+            }
+        }
+    }
     let snapshot = CompanyNewsArchiveSnapshotV1::new(entries).map_err(|error| {
         snapshot_failure(
             observation,
@@ -1076,6 +1111,50 @@ fn company_news_entries<'a>(
         })
         .collect::<Result<Vec<_>, LiveFailure>>()?;
     Ok((entries, snapshot.state_hash().to_owned()))
+}
+
+const COMPANY_NEWS_RETENTION_DAYS: u64 = 720;
+
+fn company_news_day_is_retained(game_day: u64, retention_floor: u64) -> bool {
+    game_day >= retention_floor
+}
+
+fn is_company_news_lifecycle_event(event: &CompanyLifecycleEventV1) -> bool {
+    let before = event.before_state();
+    let after = event.after_state();
+    match event.reason_code() {
+        CompanyLifecycleReasonCodeV1::ObservationUpdated
+        | CompanyLifecycleReasonCodeV1::PolicyChanged
+        | CompanyLifecycleReasonCodeV1::HistoryAdvanced
+        | CompanyLifecycleReasonCodeV1::SettledMarketIgnored
+        | CompanyLifecycleReasonCodeV1::IdempotencyConflict
+        | CompanyLifecycleReasonCodeV1::InvalidObservation => false,
+        CompanyLifecycleReasonCodeV1::CompanyRegistered => before.is_none(),
+        CompanyLifecycleReasonCodeV1::MarketTombstoneConfirmed
+        | CompanyLifecycleReasonCodeV1::MarketRebirthCandidate
+        | CompanyLifecycleReasonCodeV1::MarketReplaced
+        | CompanyLifecycleReasonCodeV1::MarketMissingCandidate => {
+            before.is_none_or(|previous| previous.market_existence() != after.market_existence())
+        }
+        CompanyLifecycleReasonCodeV1::OwnershipReviewStarted
+        | CompanyLifecycleReasonCodeV1::OwnershipReviewResolved => {
+            before.is_none_or(|previous| previous.ownership_review() != after.ownership_review())
+        }
+        CompanyLifecycleReasonCodeV1::QualityDegraded => before
+            .is_none_or(|previous| previous.observation_quality() != after.observation_quality()),
+        CompanyLifecycleReasonCodeV1::MarketRebirthConfirmed => before.is_none_or(|previous| {
+            previous.identity().generation() != after.identity().generation()
+                || previous.market_existence() != after.market_existence()
+        }),
+        CompanyLifecycleReasonCodeV1::CompanyListed => {
+            before.is_none_or(|previous| !previous.listed() && after.listed())
+        }
+        CompanyLifecycleReasonCodeV1::InstrumentSuspended
+        | CompanyLifecycleReasonCodeV1::DelistReviewStarted
+        | CompanyLifecycleReasonCodeV1::InstrumentSettled => before
+            .is_none_or(|previous| previous.instrument_lifecycle() != after.instrument_lifecycle()),
+        CompanyLifecycleReasonCodeV1::EnvironmentReset => true,
+    }
 }
 
 #[derive(Serialize)]
@@ -1806,5 +1885,14 @@ mod tests {
         );
         assert!(rejected.is_err());
         Ok(())
+    }
+
+    #[test]
+    fn company_news_retention_keeps_exact_two_year_boundary() {
+        let current_day = 1_000_u64;
+        let floor = current_day.saturating_sub(720);
+        assert!(super::company_news_day_is_retained(280, floor));
+        assert!(!super::company_news_day_is_retained(279, floor));
+        assert!(super::company_news_day_is_retained(0, 0));
     }
 }

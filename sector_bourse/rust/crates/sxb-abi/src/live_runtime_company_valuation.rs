@@ -454,7 +454,8 @@ fn quarterly_bars(
     financial: CompanyFinancialProjectionV1,
 ) -> Vec<CompanyFinancialQuarterBarV1> {
     // 只读查询不推进 handle：按 instrumentId 取当前公司日域中的有界历史，再由应用层
-    // 复用市值缩放公式拼上当前季度；缺少历史时最多返回当前季度真实快照。
+    // 复用市值缩放公式拼上当前季度。返回最近八季而不是四季：界面仍只画最近四季，
+    // 但半年/年度报告需要前一可比周期才能计算真实的环比/同比变化。
     let history = entry.committed.company_day.as_deref().and_then(|domain| {
         domain
             .domain
@@ -466,7 +467,7 @@ fn quarterly_bars(
         request.shares_outstanding_units,
         game_day,
         financial,
-        4,
+        8,
     )
 }
 

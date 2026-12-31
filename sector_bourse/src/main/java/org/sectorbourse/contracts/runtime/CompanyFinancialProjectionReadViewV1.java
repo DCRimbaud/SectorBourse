@@ -249,7 +249,7 @@ public final class CompanyFinancialProjectionReadViewV1 {
     return optional(scaledRestartCostMinorUnits);
   }
 
-  /** 返回按季度升序排列的最多四条最近季度趋势柱。 */
+  /** 返回按季度升序排列的最多八条最近季度事实；界面绘图取最近四条，报告比较使用更早周期。 */
   public List<QuarterBarV1> quarterlyBars() {
     return quarterlyBars;
   }

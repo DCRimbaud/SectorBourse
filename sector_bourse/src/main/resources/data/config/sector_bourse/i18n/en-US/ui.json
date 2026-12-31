@@ -1348,6 +1348,14 @@
       "text": "1Y",
       "maxLength": 16
     },
+    "sxb.ui.market.period.three_year": {
+      "text": "3Y",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.since_start": {
+      "text": "Since start",
+      "maxLength": 16
+    },
     "sxb.ui.market.filter.all": {
       "text": "All",
       "maxLength": 16
@@ -3928,8 +3936,16 @@
       "text": "Quarterly operating profit",
       "maxLength": 32
     },
+    "sxb.ui.company.dashboard.quarterly_operating_profit_qoq": {
+      "text": "Quarterly profit (QoQ)",
+      "maxLength": 32
+    },
     "sxb.ui.company.dashboard.quarterly_trend": {
       "text": "Quarterly Trend",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.quarterly_trend_qoq": {
+      "text": "Quarterly trend (QoQ)",
       "maxLength": 24
     },
     "sxb.ui.company.dashboard.operations_subtitle": {
@@ -4044,6 +4060,10 @@
       "text": "Current period",
       "maxLength": 24
     },
+    "sxb.ui.company.news_period_all": {
+      "text": "All history",
+      "maxLength": 24
+    },
     "sxb.ui.company.news_title": {
       "text": "Public news",
       "maxLength": 24
@@ -4105,7 +4125,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.signal_balance_note": {
-      "text": "Events use weighted pressure; valuation pulls 5 percent daily toward fundamentals. Operating results are already priced in.",
+      "text": "Events use weighted pressure. Operating results are already in the fundamental reference price, and valuation applies only a slow pull.",
       "maxLength": 180
     },
     "sxb.ui.company.current_drivers_title": {
@@ -4307,6 +4327,33 @@
     "sxb.ui.company.report.note": {
       "text": "As of %s; unaudited snapshot.",
       "maxLength": 112
+    },
+    "sxb.ui.company.report.compare.qoq": {
+      "text": "QoQ {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.compare.half": {
+      "text": "vs prior {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.compare.yoy": {
+      "text": "YoY {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.basis.quarter": {
+      "text": "quarterly snapshot",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.basis.half": {
+      "text": "2-quarter average",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.basis.annual": {
+      "text": "4-quarter average",
+      "maxLength": 24
     },
     "sxb.ui.company.news_template.headline.0": {
       "text": "{company} update: {event} reshapes the {market} outlook",
@@ -6074,6 +6121,7 @@
     "sxb.ui.account.allocation.cash": {"text": "Available cash", "maxLength": 24},
     "sxb.ui.account.allocation.frozen": {"text": "Frozen / due", "maxLength": 24},
     "sxb.ui.account.month_to_date": {"text": "MTD", "maxLength": 16},
+    "sxb.ui.account.trend_90d": {"text": "90D", "maxLength": 16},
     "sxb.ui.account.net_exposure": {"text": "Net exposure", "maxLength": 20},
     "sxb.ui.account.today": {"text": "Today", "maxLength": 16},
     "sxb.ui.account.period.month": {"text": "This month", "maxLength": 20},
@@ -6136,6 +6184,7 @@
     "sxb.ui.account.calendar.monthly_dividend": {"text": "Monthly dividend", "maxLength": 24},
     "sxb.ui.account.calendar.estimated": {"text": "Est.", "maxLength": 12},
     "sxb.ui.account.calendar.open_full": {"text": "Open calendar", "maxLength": 24},
+    "sxb.ui.account.calendar.back": {"text": "Back", "maxLength": 16},
     "sxb.ui.account.calendar.tomorrow": {"text": "Tomorrow", "maxLength": 12},
     "sxb.ui.account.calendar.title": {"text": "Trading calendar", "maxLength": 28},
     "sxb.ui.account.calendar.year_total": {"text": "Year to date", "maxLength": 20},

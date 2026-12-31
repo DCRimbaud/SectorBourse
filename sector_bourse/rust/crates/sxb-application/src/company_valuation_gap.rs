@@ -378,7 +378,7 @@ pub enum CompanyValuationGapOutcomeV1 {
         fundamental_reference_price_raw: i64,
         /// （参考价 - 当前价）/ 当前价，单位为 ppm。
         valuation_gap_ppm: i64,
-        /// 按 5% 日收敛得到的一日价格变化，单位为 ppm。
+        /// 按慢速估值引力得到的一日价格变化，单位为 ppm。
         one_day_convergence_move_ppm: i64,
     },
     /// 证据不足或参考价超出可表示范围。
@@ -388,7 +388,7 @@ pub enum CompanyValuationGapOutcomeV1 {
     },
 }
 
-/// 按冻结政策计算公司基本面参考价、估值缺口和 5% 单日收敛。
+/// 按冻结政策计算公司基本面参考价、估值缺口和慢速单日估值修正。
 pub fn company_valuation_gap(
     input: &CompanyValuationGapInputV1,
 ) -> Result<CompanyValuationGapOutcomeV1, CompanyValuationGapErrorV1> {
@@ -401,7 +401,7 @@ pub fn company_valuation_gap(
         }
     };
     let adjusted_market_cap = reprice_disruption(input, base_market_cap);
-    let reference_price = match reference_price(
+    let base_reference_price = match reference_price(
         adjusted_market_cap,
         input.shares_outstanding_units,
         input.tick_size_raw,
@@ -413,6 +413,7 @@ pub fn company_valuation_gap(
             });
         }
     };
+    let reference_price = base_reference_price;
     let reference_price_i128 = i128::from(reference_price);
     let current_price_i128 = i128::from(input.current_price_raw);
     let valuation_difference = reference_price_i128.checked_sub(current_price_i128).ok_or(
@@ -578,7 +579,7 @@ mod tests {
             CompanyValuationGapOutcomeV1::Available {
                 fundamental_reference_price_raw: 20_000_000,
                 valuation_gap_ppm: 52_632,
-                one_day_convergence_move_ppm: 3_947,
+                one_day_convergence_move_ppm: 116,
             }
         );
     }
@@ -592,7 +593,7 @@ mod tests {
             CompanyValuationGapOutcomeV1::Available {
                 fundamental_reference_price_raw: 20_000_000,
                 valuation_gap_ppm: -47_619,
-                one_day_convergence_move_ppm: -1_667,
+                one_day_convergence_move_ppm: -52,
             }
         );
     }
@@ -624,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn preserves_legacy_policy_parity_vector_after_java_owner_deletion() {
+    fn explicit_legacy_max_cap_still_bounds_reference_and_convergence_vector() {
         let input = CompanyValuationGapInputV1::new(
             CompanyValuationSectorRoleV1::Manufacturing,
             metric(3_600_000_000, 1),
@@ -640,9 +641,9 @@ mod tests {
         assert_eq!(
             company_valuation_gap(&input).expect("outcome"),
             CompanyValuationGapOutcomeV1::Available {
-                fundamental_reference_price_raw: 18_287_500,
-                valuation_gap_ppm: 547,
-                one_day_convergence_move_ppm: 41,
+                fundamental_reference_price_raw: 20_000_000,
+                valuation_gap_ppm: 94_242,
+                one_day_convergence_move_ppm: 207,
             }
         );
     }

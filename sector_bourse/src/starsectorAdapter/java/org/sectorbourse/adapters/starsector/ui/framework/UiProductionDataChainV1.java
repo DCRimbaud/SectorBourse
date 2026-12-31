@@ -1854,6 +1854,13 @@ public final class UiProductionDataChainV1 {
         "account.calendar");
     addControl(
         result,
+        "account-calendar-close",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.close",
+        "account.calendar");
+    addControl(
+        result,
         "@account-calendar-day",
         "account",
         "account.calendar",

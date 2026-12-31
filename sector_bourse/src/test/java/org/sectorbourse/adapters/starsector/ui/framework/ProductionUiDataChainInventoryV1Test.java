@@ -70,7 +70,8 @@ class ProductionUiDataChainInventoryV1Test {
             "ticket-leverage-slider",
             "exit-plan-apply",
             "numeric.confirm",
-            "account.calendar.day")) {
+            "account.calendar.day",
+            "account-calendar-close")) {
       assertTrue(entry(inventory, required) != null, "missing production chain " + required);
     }
   }

@@ -256,13 +256,25 @@ fn project_validated_company_news_feed(
 ) -> Result<Vec<CompanyNewsFeedRowV1>, CompanyNewsProjectionErrorV1> {
     let conditions =
         project_company_condition_news_rows(markets, signals, game_day, true, usize::MAX)?;
+    let active_signal_days = signals
+        .iter()
+        .filter(|signal| signal_active_on(signal, game_day))
+        .map(|signal| (signal.source_hash.as_str(), signal.source_day))
+        .collect::<BTreeMap<_, _>>();
     let mut rows = conditions
         .into_iter()
         .map(|condition| {
             let sort_key = condition.signal_source_hash.clone().unwrap_or_default();
+            // 当前条件在持续期间每天都会被重新投影，但它的新闻日期应固定在匹配信号的
+            // 首次来源日；否则同一事件会每天换一个日期和 rowId，看起来像连续日更新闻。
+            let day = condition
+                .signal_source_hash
+                .as_deref()
+                .and_then(|hash| active_signal_days.get(hash).copied())
+                .unwrap_or(game_day);
             CompanyNewsFeedRowV1 {
                 kind: CompanyNewsRowKindV1::CurrentCondition,
-                day: game_day,
+                day,
                 event_text: condition.event_text,
                 market_name: condition.market_name,
                 signal_source_hash: condition.signal_source_hash,

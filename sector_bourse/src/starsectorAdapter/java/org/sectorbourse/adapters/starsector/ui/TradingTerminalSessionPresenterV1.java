@@ -1547,6 +1547,11 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
+  /**
+   * 统一返回周期按钮与行情列头使用的短标签。
+   *
+   * <p>“开局至今”不写成含糊的“至今”，避免与“今年至今（YTD）”混淆；底层 Rust 投影按最早已提交价格计算，因此后上市公司的起点自然是其首个市场价格。
+   */
   String marketPerformancePeriodText(MarketPerformancePeriodV1 period) {
     switch (period) {
       case WEEK:
@@ -1559,6 +1564,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         return label("sxb.ui.market.period.half_year", "半年涨跌");
       case YEAR:
         return label("sxb.ui.market.period.year", "1年涨跌");
+      case THREE_YEAR:
+        return label("sxb.ui.market.period.three_year", "3年涨跌");
+      case SINCE_START:
+        return label("sxb.ui.market.period.since_start", "开局至今");
       default:
         throw new AssertionError("unreachable market performance period");
     }

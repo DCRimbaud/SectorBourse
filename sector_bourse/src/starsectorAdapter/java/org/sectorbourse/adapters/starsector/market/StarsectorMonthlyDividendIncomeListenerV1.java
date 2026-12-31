@@ -85,8 +85,9 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
         return;
       }
       Optional<TradingRuntimeSessionV1> runtimeOptional =
-          SectorBourseModPlugin.tradingRuntimeSession();
+          SectorBourseModPlugin.tradingRuntimeSessionIfBound();
       if (!runtimeOptional.isPresent() || runtimeOptional.get().isClosed()) {
+        // 新生存档会先注册监听器、后完成钱包与 Rust 权威绑定；该窗口只跳过本轮，不能把正常延迟记成故障。
         return;
       }
       TradingRuntimeSessionV1 runtime = runtimeOptional.get();

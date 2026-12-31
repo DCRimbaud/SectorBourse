@@ -255,6 +255,7 @@ def _write_dataset(
         document = {
             "schemaVersion": 1,
             "dataset": "market-dataset-v1",
+            "marketModelVersion": "market-wave-v2",
             "generationId": "generation-a",
             "dayId": day,
             "tick": 0,
@@ -275,6 +276,7 @@ def _write_document(
     document = {
         "schemaVersion": 1,
         "dataset": "market-dataset-v1",
+        "marketModelVersion": "market-wave-v2",
         "recordedAt": recorded_at,
         "generationId": records[0]["generationId"],
         "dayId": records[0]["dayId"],
@@ -1255,7 +1257,7 @@ class ExportMarketDatasetTest(unittest.TestCase):
             dataset = root / "dataset"
             dataset.mkdir()
             records = []
-            for day in range(25):
+            for day in range(200):
                 record = _record(
                     "generation-a",
                     "stock-001",
@@ -1318,10 +1320,13 @@ class ExportMarketDatasetTest(unittest.TestCase):
             self.assertEqual("10000", rows[1]["companyEconomicFlowDelta1dPpm"])
             self.assertEqual("1000", rows[1]["pastReturn1dPpm"])
             self.assertTrue(rows[20]["realizedVolatility20dPpm"])
+            self.assertTrue(rows[60]["realizedVolatility60dPpm"])
+            self.assertEqual("180000", rows[180]["pastReturn180dPpm"])
+            self.assertEqual("1800000", rows[180]["companyEconomicFlowDelta180dPpm"])
             # 每个声明的派生列都必须在完整历史行真正有值；列名拼错会让 director_forecast
             # 因“全列缺失”过滤掉所有训练行，必须在导出器测试中直接拦住。
             for column in exporter.DERIVED_COLUMNS:
-                self.assertNotEqual("", rows[20][column], column)
+                self.assertNotEqual("", rows[180][column], column)
             self.assertNotIn("factionId", rows[0])
             self.assertNotIn("companyId", rows[0])
             self.assertIn(
@@ -1439,7 +1444,7 @@ class ExportMarketDatasetTest(unittest.TestCase):
         self.assertEqual(366, args.window_days)
         self.assertEqual(365, args.window_stride_days)
 
-    def test_manifest_v2_publishes_schema_and_independent_parameter_domains(self) -> None:
+    def test_manifest_v3_publishes_model_lineage_and_parameter_domains(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             _write_dataset(
@@ -1454,8 +1459,12 @@ class ExportMarketDatasetTest(unittest.TestCase):
             manifest_path = root / "training.csv.manifest.json"
             self.assertTrue(manifest_path.exists())
             self.assertFalse((root / "training.csv.manifest.json.tmp").exists())
-            self.assertEqual(2, manifest["manifestSchemaVersion"])
-            self.assertEqual(2, manifest["schema"]["manifestSchemaVersion"])
+            self.assertEqual(3, manifest["manifestSchemaVersion"])
+            self.assertEqual(3, manifest["schema"]["manifestSchemaVersion"])
+            self.assertEqual("market-wave-v2", manifest["marketModelVersion"])
+            self.assertEqual(
+                "market-wave-v2", manifest["schema"]["marketModelVersion"]
+            )
             self.assertEqual(366, manifest["schema"]["windowPolicy"]["maxWindowDays"])
             self.assertEqual(
                 [1], manifest["schema"]["labelPolicy"]["horizons"]

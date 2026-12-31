@@ -105,7 +105,8 @@ final class UiRoundedGlassPaintV1 {
     if (colors.isDarkMode()) {
       return TradingWorkstationPaletteV1.mixRgb(colors.rail(), colors.primaryAction(), 0.22f);
     }
-    return TradingWorkstationPaletteV1.mixRgb(colors.rail(), colors.primaryAction(), 0.05f);
+    // 浅色主题的 NAV/rail 接近白色；至少混入 12% 原版按钮蓝，轨道和未选页签才能在实机清晰分型。
+    return TradingWorkstationPaletteV1.mixRgb(colors.rail(), colors.primaryAction(), 0.12f);
   }
 
   static void outline(

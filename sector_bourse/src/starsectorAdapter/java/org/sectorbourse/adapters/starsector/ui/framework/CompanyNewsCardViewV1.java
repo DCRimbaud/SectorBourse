@@ -7,6 +7,9 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /** 公司新闻列表和概览页共用的只读卡片。 */
@@ -51,9 +54,15 @@ final class CompanyNewsCardViewV1 extends UiContainer {
             .wrap(true, compact ? 1 : 2)
             .ellipsize(true)
             .lineGap(1);
+    List<UiTextHighlightV1> highlights = resolveHighlights(card.bodyHighlights(), colors);
     summary =
         new Text(
-            UiStyle.of().fillWidth(true), card.summary(), summaryStyle, colors.mutedText(), 1f);
+            UiStyle.of().fillWidth(true),
+            card.summary(),
+            summaryStyle,
+            colors.mutedText(),
+            1f,
+            highlights);
     date =
         new Text(
             UiStyle.of().fillHeight(true),
@@ -232,5 +241,32 @@ final class CompanyNewsCardViewV1 extends UiContainer {
       default:
         return CompanyResearchContentV1.ToneV1.FOCUS;
     }
+  }
+
+  /**
+   * 把正文里的精确高亮复制到卡片摘要，并按卡片真实底板重新校正对比度。
+   *
+   * <p>新闻摘要并非独立摘要字段，而是正文首段；若摘要不应用高亮，列表页会看起来全是 灰字。这里只映射已存在子串，不改变文字，也不接受绘制期临时生成的新颜色。
+   */
+  private static List<UiTextHighlightV1> resolveHighlights(
+      List<CompanyResearchContentV1.NewsHighlightV1> source, UiTheme.Colors colors) {
+    List<UiTextHighlightV1> resolved = new ArrayList<UiTextHighlightV1>();
+    for (CompanyResearchContentV1.NewsHighlightV1 highlight : source) {
+      int preferred =
+          highlight.colorArgb() != 0 ? highlight.colorArgb() : highlight.tone().argb(colors);
+      int readable = colors.readableText(preferred, colors.surface());
+      UiTextHighlightV1 candidate = new UiTextHighlightV1(highlight.text(), readable);
+      boolean duplicate = false;
+      for (UiTextHighlightV1 existing : resolved) {
+        if (existing.text().equals(candidate.text())) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (!duplicate) {
+        resolved.add(candidate);
+      }
+    }
+    return Collections.unmodifiableList(resolved);
   }
 }

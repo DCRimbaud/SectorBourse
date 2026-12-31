@@ -1348,6 +1348,14 @@
       "text": "1年",
       "maxLength": 16
     },
+    "sxb.ui.market.period.three_year": {
+      "text": "3年",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.since_start": {
+      "text": "开局至今",
+      "maxLength": 16
+    },
     "sxb.ui.market.filter.all": {
       "text": "全部",
       "maxLength": 16
@@ -3928,8 +3936,16 @@
       "text": "季度经营利润",
       "maxLength": 32
     },
+    "sxb.ui.company.dashboard.quarterly_operating_profit_qoq": {
+      "text": "季度经营利润（环比）",
+      "maxLength": 32
+    },
     "sxb.ui.company.dashboard.quarterly_trend": {
       "text": "季度趋势",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.quarterly_trend_qoq": {
+      "text": "季度趋势（环比）",
       "maxLength": 24
     },
     "sxb.ui.company.dashboard.operations_subtitle": {
@@ -4044,6 +4060,10 @@
       "text": "本月",
       "maxLength": 24
     },
+    "sxb.ui.company.news_period_all": {
+      "text": "全部历史",
+      "maxLength": 24
+    },
     "sxb.ui.company.news_title": {
       "text": "公开资讯",
       "maxLength": 24
@@ -4105,7 +4125,7 @@
       "maxLength": 24
     },
     "sxb.ui.company.signal_balance_note": {
-      "text": "事件按来源权重、估值按每日 5％ 基本面收敛汇总；经营结果已计入参考价，不重复相加。",
+      "text": "事件按来源权重汇总；经营结果已计入基本面参考价，估值仅保留慢速引力，不重复相加。",
       "maxLength": 128
     },
     "sxb.ui.company.current_drivers_title": {
@@ -4307,6 +4327,33 @@
     "sxb.ui.company.report.note": {
       "text": "截至 %s；未经审计的快照。",
       "maxLength": 96
+    },
+    "sxb.ui.company.report.compare.qoq": {
+      "text": "环比 {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.compare.half": {
+      "text": "较上期 {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.compare.yoy": {
+      "text": "同比 {value}",
+      "params": {"value": "string"},
+      "maxLength": 32
+    },
+    "sxb.ui.company.report.basis.quarter": {
+      "text": "季度快照",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.basis.half": {
+      "text": "近两季平均",
+      "maxLength": 24
+    },
+    "sxb.ui.company.report.basis.annual": {
+      "text": "近四季平均",
+      "maxLength": 24
     },
     "sxb.ui.company.news_template.headline.0": {
       "text": "{company}动态：{event}影响{market}预期",
@@ -6074,6 +6121,7 @@
     "sxb.ui.account.allocation.cash": {"text": "可用现金", "maxLength": 24},
     "sxb.ui.account.allocation.frozen": {"text": "冻结/应付", "maxLength": 24},
     "sxb.ui.account.month_to_date": {"text": "本月", "maxLength": 16},
+    "sxb.ui.account.trend_90d": {"text": "近90日", "maxLength": 16},
     "sxb.ui.account.net_exposure": {"text": "净敞口", "maxLength": 20},
     "sxb.ui.account.today": {"text": "当日", "maxLength": 16},
     "sxb.ui.account.period.month": {"text": "本月", "maxLength": 16},
@@ -6136,6 +6184,7 @@
     "sxb.ui.account.calendar.monthly_dividend": {"text": "月度股息", "maxLength": 20},
     "sxb.ui.account.calendar.estimated": {"text": "预估", "maxLength": 12},
     "sxb.ui.account.calendar.open_full": {"text": "打开交易日历", "maxLength": 24},
+    "sxb.ui.account.calendar.back": {"text": "返回", "maxLength": 16},
     "sxb.ui.account.calendar.tomorrow": {"text": "明日", "maxLength": 12},
     "sxb.ui.account.calendar.title": {"text": "交易日历", "maxLength": 24},
     "sxb.ui.account.calendar.year_total": {"text": "年度累计", "maxLength": 20},

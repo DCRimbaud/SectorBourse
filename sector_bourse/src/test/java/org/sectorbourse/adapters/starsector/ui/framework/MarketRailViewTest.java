@@ -252,6 +252,72 @@ class MarketRailViewTest {
     assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerUp(bottomX, -100f, 0)));
   }
 
+  @Test
+  void longPeriodControlGetsMeasuredWidthWithoutOverlappingOtherControls() {
+    String[][] labelSets = {
+      {"涨跌", "市值", "势力", "开局至今 >"},
+      {"Change", "Mkt cap", "FAC", "Since start >"}
+    };
+    for (String[] labels : labelSets) {
+      AtomicInteger events = new AtomicInteger();
+      List<MarketRailContentV1.ActionV1> controls =
+          Arrays.asList(
+              action("control-change", labels[0], true, true, events),
+              action("control-cap", labels[1], true, false, events),
+              action("control-group", labels[2], true, false, events),
+              action("control-period", labels[3], true, false, events));
+      MarketRailContentV1 content =
+          MarketRailContentV1.builder()
+              .title("自选行情")
+              .countText("1")
+              .columns("公司", "最新", labels[3])
+              .controls(controls)
+              .rows(
+                  Collections.singletonList(
+                      new MarketRailContentV1.RowV1(
+                          "row-0",
+                          "公司",
+                          "10.00",
+                          "势力",
+                          "+1.00%",
+                          MarketRailContentV1.ToneV1.POSITIVE,
+                          "股票",
+                          MarketRailContentV1.ToneV1.ACCENT,
+                          true,
+                          false,
+                          MarketRailViewTest::noOp,
+                          MarketRailViewTest::noOp)))
+              .build();
+      MarketRailViewV1 view = new MarketRailViewV1(300, 400, content);
+      UiRoot root = new UiRoot(view);
+      UiFrameworkTestSupport.RecordingRenderContext context = context();
+      root.layout(UiRect.viewport(300f, 400f), context);
+      root.paint(context);
+
+      String[] ids = {"control-change", "control-cap", "control-group", "control-period"};
+      UiRect previous = null;
+      for (String id : ids) {
+        UiRect current = view.controlButton(id).bounds();
+        assertInside(view.bounds(), current);
+        assertTrue(current.width() >= 34f);
+        if (previous != null) {
+          assertFalse(overlaps(previous, current));
+          assertTrue(previous.right() <= current.x() + 0.01f);
+        }
+        previous = current;
+      }
+      Button period = view.controlButton("control-period");
+      int measured =
+          period.measure(MeasureSpec.unspecified(), MeasureSpec.exactly(22), context).width();
+      assertTrue(
+          period.bounds().width() >= measured,
+          labels[3] + " width=" + period.bounds().width() + " measured=" + measured);
+      assertTrue(
+          context.texts().stream().anyMatch(text -> text.startsWith(labels[3] + ":")),
+          "full period label must render on one line: " + labels[3]);
+    }
+  }
+
   private static MarketRailContentV1 scrollContent(
       int totalRows,
       int visibleRows,

@@ -13,12 +13,22 @@ use sxb_canonical::{
     BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
 };
 
+use crate::company_news_archive::CompanyNewsArchiveEntryV1;
 use crate::game_observation_source_projection::encode_price_update_source_hash_v1;
 
-/// 公开事件事实快照 schema 版本。
+/// 旧版公开事件事实快照 schema 版本；空历史新闻档案继续使用该版本，保持旧档哈希与字节稳定。
 pub const PUBLIC_EVENT_STORE_SCHEMA_VERSION: u32 = 1;
+const PUBLIC_EVENT_STORE_SCHEMA_VERSION_V2: u32 = 2;
 const PUBLIC_EVENT_STORE_HASH_DOMAIN_V1: &str = "SXB_PUBLIC_EVENT_STORE_V1";
 const PUBLIC_EVENT_HASH_DOMAIN_V2: &str = "SXB_GAME_PUBLIC_EVENT_V2";
+const HISTORICAL_NEWS_ENTRY_HASH_DOMAIN: &str = "SXB_PUBLIC_EVENT_COMPANY_NEWS_ENTRY_V1";
+const HISTORICAL_NEWS_LOG_DOMAIN: &str = "SXB_PUBLIC_EVENT_COMPANY_NEWS_LOG_V1";
+const EMPTY_HISTORICAL_NEWS_LOG_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+/// 同一稳定来源持续存在时至少间隔 30 天才允许再次进入公司新闻档案，避免日更噪声。
+const HISTORICAL_NEWS_STORY_COOLDOWN_DAYS: i64 = 30;
+/// 公司新闻档案最多保留当前游戏日往前两年的条目，防止长期存档无限膨胀。
+const HISTORICAL_NEWS_RETENTION_DAYS: i64 = 720;
 const MAX_EVENT_TEXT_UTF16_UNITS: usize = 256;
 const MAX_STABLE_ID_LENGTH: usize = 128;
 const MAX_COMMODITY_ID_LENGTH: usize = 96;
@@ -383,6 +393,11 @@ pub enum PublicEventRecordOutcomeV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublicEventStoreV1 {
     facts: BTreeMap<String, PublicEventFactV1>,
+    // 公开事件事实只保留两日信号窗口；公司新闻历史必须跨月保留，因此单独存一份
+    // 经结构校验的公开信号档案。索引 map 不进入规范哈希，只由档案条目确定性重建。
+    historical_company_news: BTreeMap<String, CompanyNewsArchiveEntryV1>,
+    historical_company_news_story_latest_day: BTreeMap<String, i64>,
+    historical_company_news_log_hash: String,
     state_hash: String,
 }
 
@@ -390,8 +405,14 @@ impl PublicEventStoreV1 {
     /// 创建空事实集合。
     pub fn empty() -> Result<Self, PublicEventStoreErrorV1> {
         let facts = BTreeMap::new();
-        let state_hash = compute_state_hash(&facts)?;
-        Ok(Self { facts, state_hash })
+        let state_hash = compute_state_hash(&facts, None)?;
+        Ok(Self {
+            facts,
+            historical_company_news: BTreeMap::new(),
+            historical_company_news_story_latest_day: BTreeMap::new(),
+            historical_company_news_log_hash: EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned(),
+            state_hash,
+        })
     }
 
     /// 从一组事实重建集合；重复同源事实按幂等规则合并。
@@ -402,9 +423,12 @@ impl PublicEventStoreV1 {
         for fact in facts {
             merge_fact(&mut merged, fact)?;
         }
-        let state_hash = compute_state_hash(&merged)?;
+        let state_hash = compute_state_hash(&merged, None)?;
         Ok(Self {
             facts: merged,
+            historical_company_news: BTreeMap::new(),
+            historical_company_news_story_latest_day: BTreeMap::new(),
+            historical_company_news_log_hash: EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned(),
             state_hash,
         })
     }
@@ -422,10 +446,96 @@ impl PublicEventStoreV1 {
         if outcome == PublicEventRecordOutcomeV1::Duplicate {
             return Ok(outcome);
         }
-        let state_hash = compute_state_hash(&next)?;
+        let state_hash = compute_state_hash(&next, self.historical_log_binding())?;
         self.facts = next;
         self.state_hash = state_hash;
         Ok(outcome)
+    }
+
+    /// 记录一条可进入公司新闻档案的公开市场信号。
+    ///
+    /// <p>调用方负责把标的映射到稳定公司身份，并传入原始信号事实；这里重新通过
+    /// `CompanyNewsArchiveEntryV1::new` 校验枚举、日期、哈希与字段闭合。同一公司同一
+    /// 稳定事件来源在 30 天内重复出现会被编辑去重，避免“持续压力/持续缺货”每天生成一篇
+    /// 相同新闻；超过冷却期后的再次出现仍会形成新的历史条目。
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_historical_company_news_signal(
+        &mut self,
+        company_id: &str,
+        market_id: &str,
+        game_day: i64,
+        signal_kind: &str,
+        source_id: &str,
+        source_hash: &str,
+        effective_pressure_delta_bps: i64,
+    ) -> Result<bool, PublicEventStoreErrorV1> {
+        let entry = CompanyNewsArchiveEntryV1::new(
+            company_id.to_owned(),
+            Some(market_id.to_owned()),
+            game_day,
+            0,
+            "PUBLIC_SIGNAL",
+            source_id.to_owned(),
+            source_hash.to_owned(),
+            Some(signal_kind.to_owned()),
+            Some(effective_pressure_delta_bps),
+            None,
+        )
+        .map_err(|failure| {
+            invalid(format!(
+                "historical company news signal is invalid: {failure}"
+            ))
+        })?;
+        let entry_id = entry.entry_id().to_owned();
+        if let Some(existing) = self.historical_company_news.get(&entry_id) {
+            if existing == &entry {
+                return Ok(false);
+            }
+            return Err(error(
+                PublicEventStoreErrorCodeV1::HashConflict,
+                format!("historical company news entry conflicts with stored payload: {entry_id}"),
+            ));
+        }
+        let story_key = historical_news_story_key(&entry);
+        if let Some(last_day) = self
+            .historical_company_news_story_latest_day
+            .get(&story_key)
+        {
+            let distance = game_day
+                .max(*last_day)
+                .saturating_sub(game_day.min(*last_day));
+            if distance < HISTORICAL_NEWS_STORY_COOLDOWN_DAYS {
+                return Ok(false);
+            }
+        }
+        let entry_hash = historical_news_entry_hash(&entry)?;
+        let next_log_hash =
+            xor_historical_news_log(&self.historical_company_news_log_hash, &entry_hash)?;
+        let next_state_hash = compute_state_hash(&self.facts, Some(&next_log_hash))?;
+        let previous_latest = self
+            .historical_company_news_story_latest_day
+            .get(&story_key)
+            .copied();
+        self.historical_company_news.insert(entry_id, entry);
+        self.historical_company_news_log_hash = next_log_hash;
+        if previous_latest.is_none_or(|last| game_day > last) {
+            self.historical_company_news_story_latest_day
+                .insert(story_key, game_day);
+        }
+        self.state_hash = next_state_hash;
+        Ok(true)
+    }
+
+    /// 返回全部已持久化公司历史公开信号，顺序与 `entryId` 规范排序一致。
+    #[must_use]
+    pub fn historical_company_news_entries(&self) -> Vec<CompanyNewsArchiveEntryV1> {
+        self.historical_company_news.values().cloned().collect()
+    }
+
+    /// 返回公司历史公开信号条数，供 ABI 与定向测试区分“空档案”和“被裁剪后的空窗口”。
+    #[must_use]
+    pub fn historical_company_news_len(&self) -> usize {
+        self.historical_company_news.len()
     }
 
     /// 返回当前已持久化事实数量。
@@ -484,25 +594,87 @@ impl PublicEventStoreV1 {
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect::<BTreeMap<_, _>>();
         let removed = before.saturating_sub(next.len());
-        if removed == 0 {
-            return Ok(0);
+        if removed > 0 {
+            // 两日信号窗口先收敛，再裁剪两年新闻档案；两步都基于同一 committed 候选。
+            self.facts = next;
         }
-        let state_hash = compute_state_hash(&next)?;
-        self.facts = next;
-        self.state_hash = state_hash;
+        let history_pruned = self.prune_historical_company_news(current_day)?;
+        if removed > 0 && !history_pruned {
+            self.state_hash = compute_state_hash(&self.facts, self.historical_log_binding())?;
+        }
         Ok(removed)
+    }
+
+    fn prune_historical_company_news(
+        &mut self,
+        current_day: i64,
+    ) -> Result<bool, PublicEventStoreErrorV1> {
+        let cutoff = current_day.saturating_sub(HISTORICAL_NEWS_RETENTION_DAYS);
+        if !self
+            .historical_company_news
+            .values()
+            .any(|entry| entry.game_day() < cutoff)
+        {
+            return Ok(false);
+        }
+        let mut kept = BTreeMap::new();
+        let mut story_latest = BTreeMap::new();
+        let mut log_hash = EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned();
+        for (entry_id, entry) in &self.historical_company_news {
+            if entry.game_day() < cutoff {
+                continue;
+            }
+            let entry_hash = historical_news_entry_hash(entry)?;
+            log_hash = xor_historical_news_log(&log_hash, &entry_hash)?;
+            let story_key = historical_news_story_key(entry);
+            let day = entry.game_day();
+            story_latest
+                .entry(story_key)
+                .and_modify(|latest: &mut i64| *latest = (*latest).max(day))
+                .or_insert(day);
+            kept.insert(entry_id.clone(), entry.clone());
+        }
+        let state_hash =
+            compute_state_hash(&self.facts, (!kept.is_empty()).then_some(log_hash.as_str()))?;
+        self.historical_company_news = kept;
+        self.historical_company_news_story_latest_day = story_latest;
+        self.historical_company_news_log_hash = log_hash;
+        self.state_hash = state_hash;
+        Ok(true)
+    }
+
+    fn historical_log_binding(&self) -> Option<&str> {
+        if self.historical_company_news.is_empty() {
+            None
+        } else {
+            Some(&self.historical_company_news_log_hash)
+        }
     }
 
     /// 把当前集合编码为严格规范快照。
     pub fn encode_snapshot(&self) -> Result<String, PublicEventStoreErrorV1> {
-        let document = StoreDocument {
-            schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION,
-            events: self
-                .facts
+        if self.historical_company_news.is_empty() {
+            let document = StoreDocument {
+                schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION,
+                events: event_documents(&self.facts),
+                state_hash: self.state_hash.clone(),
+            };
+            return serde_json::to_string(&document).map_err(|failure| {
+                error(
+                    PublicEventStoreErrorCodeV1::CanonicalHash,
+                    format!("public event snapshot encoding failed: {failure}"),
+                )
+            });
+        }
+        let document = StoreDocumentV2 {
+            schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION_V2,
+            events: event_documents(&self.facts),
+            historical_company_news: self
+                .historical_company_news
                 .values()
-                .cloned()
-                .map(EventDocument::from)
+                .map(HistoricalNewsDocument::from)
                 .collect(),
+            historical_company_news_log_hash: self.historical_company_news_log_hash.clone(),
             state_hash: self.state_hash.clone(),
         };
         serde_json::to_string(&document).map_err(|failure| {
@@ -521,13 +693,50 @@ impl PublicEventStoreV1 {
                 "public event snapshot is empty",
             ));
         }
-        let document = serde_json::from_str::<StoreDocument>(source).map_err(|failure| {
+        let value = serde_json::from_str::<serde_json::Value>(source).map_err(|failure| {
             error(
                 PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
                 format!("public event snapshot JSON decoding failed: {failure}"),
             )
         })?;
-        let store = Self::decode_document(document)?;
+        let schema_version = value
+            .get("schemaVersion")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|version| u32::try_from(version).ok())
+            .ok_or_else(|| {
+                error(
+                    PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                    "public event snapshot schemaVersion is missing",
+                )
+            })?;
+        let store = match schema_version {
+            PUBLIC_EVENT_STORE_SCHEMA_VERSION => {
+                let document =
+                    serde_json::from_value::<StoreDocument>(value).map_err(|failure| {
+                        error(
+                            PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                            format!("public event snapshot JSON decoding failed: {failure}"),
+                        )
+                    })?;
+                Self::decode_document(document)?
+            }
+            PUBLIC_EVENT_STORE_SCHEMA_VERSION_V2 => {
+                let document =
+                    serde_json::from_value::<StoreDocumentV2>(value).map_err(|failure| {
+                        error(
+                            PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                            format!("public event snapshot JSON decoding failed: {failure}"),
+                        )
+                    })?;
+                Self::decode_document_v2(document)?
+            }
+            version => {
+                return Err(error(
+                    PublicEventStoreErrorCodeV1::UnsupportedSchemaVersion,
+                    format!("public event snapshot schemaVersion {version} is unsupported"),
+                ))
+            }
+        };
         let canonical = store.encode_snapshot()?;
         if canonical != source {
             return Err(error(
@@ -540,14 +749,33 @@ impl PublicEventStoreV1 {
 
     /// 将公开事件集合编码为版本化强类型二进制快照。
     pub fn encode_binary(&self) -> Result<Vec<u8>, PublicEventStoreErrorV1> {
-        let document = StoreDocument {
-            schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION,
-            events: self
-                .facts
+        if self.historical_company_news.is_empty() {
+            let document = StoreDocument {
+                schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION,
+                events: event_documents(&self.facts),
+                state_hash: self.state_hash.clone(),
+            };
+            return encode_binary_snapshot(
+                BinarySnapshotKind::PublicEvents,
+                &document,
+                BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+            )
+            .map_err(|failure| {
+                error(
+                    PublicEventStoreErrorCodeV1::CanonicalHash,
+                    format!("public event binary snapshot encoding failed: {failure}"),
+                )
+            });
+        }
+        let document = StoreDocumentV2 {
+            schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION_V2,
+            events: event_documents(&self.facts),
+            historical_company_news: self
+                .historical_company_news
                 .values()
-                .cloned()
-                .map(EventDocument::from)
+                .map(HistoricalNewsDocument::from)
                 .collect(),
+            historical_company_news_log_hash: self.historical_company_news_log_hash.clone(),
             state_hash: self.state_hash.clone(),
         };
         encode_binary_snapshot(
@@ -565,18 +793,29 @@ impl PublicEventStoreV1 {
 
     /// 严格解码并校验版本化强类型二进制公开事件快照。
     pub fn decode_binary(source: &[u8]) -> Result<Self, PublicEventStoreErrorV1> {
-        let document: StoreDocument = decode_binary_snapshot(
+        // v2 在 v1 字段后追加历史新闻数组；先按 v2 解码，旧档缺少尾部字段时回退到 v1。
+        // 两种结构都关闭尾随字节，因此不会把带 v2 字段的新快照误读成旧结构。
+        match decode_binary_snapshot::<StoreDocumentV2>(
             BinarySnapshotKind::PublicEvents,
             source,
             BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
-        )
-        .map_err(|failure| {
-            error(
-                PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
-                format!("public event binary snapshot decoding failed: {failure}"),
-            )
-        })?;
-        Self::decode_document(document)
+        ) {
+            Ok(document) => Self::decode_document_v2(document),
+            Err(v2_failure) => {
+                let document = decode_binary_snapshot::<StoreDocument>(
+                    BinarySnapshotKind::PublicEvents,
+                    source,
+                    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+                )
+                .map_err(|_| {
+                    error(
+                        PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                        format!("public event binary snapshot decoding failed: {v2_failure}"),
+                    )
+                })?;
+                Self::decode_document(document)
+            }
+        }
     }
 
     fn decode_document(document: StoreDocument) -> Result<Self, PublicEventStoreErrorV1> {
@@ -589,21 +828,7 @@ impl PublicEventStoreV1 {
                 ),
             ));
         }
-        let mut facts = Vec::with_capacity(document.events.len());
-        for row in document.events {
-            let expected_source_hash = row.source_hash.clone();
-            let fact = row.into_fact()?;
-            if fact.source_hash != expected_source_hash {
-                return Err(error(
-                    PublicEventStoreErrorCodeV1::HashConflict,
-                    format!(
-                        "public event source hash does not match payload: {}",
-                        expected_source_hash
-                    ),
-                ));
-            }
-            facts.push(fact);
-        }
+        let facts = decode_event_facts(document.events)?;
         let store = Self::from_facts(facts)?;
         if store.state_hash != document.state_hash {
             return Err(error(
@@ -612,6 +837,80 @@ impl PublicEventStoreV1 {
             ));
         }
         Ok(store)
+    }
+
+    fn decode_document_v2(document: StoreDocumentV2) -> Result<Self, PublicEventStoreErrorV1> {
+        if document.schema_version != PUBLIC_EVENT_STORE_SCHEMA_VERSION_V2 {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::UnsupportedSchemaVersion,
+                format!(
+                    "public event snapshot schemaVersion {} is unsupported",
+                    document.schema_version
+                ),
+            ));
+        }
+        if document.historical_company_news.is_empty() {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                "v2 public event snapshot must not persist an empty historical company news archive",
+            ));
+        }
+        let facts = decode_event_facts(document.events)?;
+        let mut fact_map = BTreeMap::new();
+        for row in facts {
+            merge_fact(&mut fact_map, row)?;
+        }
+        let mut historical = BTreeMap::new();
+        let mut story_latest = BTreeMap::new();
+        let mut log_hash = EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned();
+        let mut previous_entry_id: Option<String> = None;
+        for row in document.historical_company_news {
+            let entry = row.into_entry()?;
+            let entry_id = entry.entry_id().to_owned();
+            if let Some(previous) = previous_entry_id.as_deref() {
+                if previous >= entry_id.as_str() {
+                    return Err(error(
+                        PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                        "historical company news entries are not strictly sorted",
+                    ));
+                }
+            }
+            previous_entry_id = Some(entry_id.clone());
+            if historical.insert(entry_id, entry.clone()).is_some() {
+                return Err(error(
+                    PublicEventStoreErrorCodeV1::HashConflict,
+                    "historical company news archive contains duplicate entry identity",
+                ));
+            }
+            let entry_hash = historical_news_entry_hash(&entry)?;
+            log_hash = xor_historical_news_log(&log_hash, &entry_hash)?;
+            let story_key = historical_news_story_key(&entry);
+            let day = entry.game_day();
+            story_latest
+                .entry(story_key)
+                .and_modify(|latest: &mut i64| *latest = (*latest).max(day))
+                .or_insert(day);
+        }
+        if log_hash != document.historical_company_news_log_hash {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::StateHashMismatch,
+                "historical company news log hash does not match payload",
+            ));
+        }
+        let state_hash = compute_state_hash(&fact_map, Some(&log_hash))?;
+        if state_hash != document.state_hash {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::StateHashMismatch,
+                "public event snapshot stateHash does not match payload",
+            ));
+        }
+        Ok(Self {
+            facts: fact_map,
+            historical_company_news: historical,
+            historical_company_news_story_latest_day: story_latest,
+            historical_company_news_log_hash: log_hash,
+            state_hash,
+        })
     }
 }
 
@@ -646,8 +945,11 @@ fn merge_fact(
 
 fn compute_state_hash(
     facts: &BTreeMap<String, PublicEventFactV1>,
+    historical_company_news_log_hash: Option<&str>,
 ) -> Result<String, PublicEventStoreErrorV1> {
     let mut writer = CanonicalWriter::new(PUBLIC_EVENT_STORE_HASH_DOMAIN_V1).map_err(canonical)?;
+    // 哈希域与 schemaVersion 常量保持 v1 不变：历史档案为空时旧快照的 stateHash
+    // 必须逐位一致；只有历史档案非空时才在末尾追加新的绑定字段。
     writer
         .unsigned_int("schemaVersion", PUBLIC_EVENT_STORE_SCHEMA_VERSION)
         .map_err(canonical)?;
@@ -721,7 +1023,122 @@ fn compute_state_hash(
                 .map_err(canonical)?;
         }
     }
+    if let Some(historical_log_hash) = historical_company_news_log_hash {
+        writer
+            .hash_reference("historicalCompanyNewsLogHash", historical_log_hash)
+            .map_err(canonical)?;
+    }
     Ok(writer.finish_hex())
+}
+
+fn event_documents(facts: &BTreeMap<String, PublicEventFactV1>) -> Vec<EventDocument> {
+    facts.values().cloned().map(EventDocument::from).collect()
+}
+
+fn decode_event_facts(
+    rows: Vec<EventDocument>,
+) -> Result<Vec<PublicEventFactV1>, PublicEventStoreErrorV1> {
+    let mut facts = Vec::with_capacity(rows.len());
+    for row in rows {
+        let expected_source_hash = row.source_hash.clone();
+        let fact = row.into_fact()?;
+        if fact.source_hash != expected_source_hash {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::HashConflict,
+                format!(
+                    "public event source hash does not match payload: {}",
+                    expected_source_hash
+                ),
+            ));
+        }
+        facts.push(fact);
+    }
+    Ok(facts)
+}
+
+fn historical_news_story_key(entry: &CompanyNewsArchiveEntryV1) -> String {
+    // sourceId 已由信号生成器包含稳定实例身份（如市场、事件、商品）；这里再拼上公司、
+    // 类别和市场，避免同名来源在不同公司或不同信号类别间相互压制。
+    format!(
+        "{}|{}|{}|{}",
+        entry.company_id(),
+        entry.source_id(),
+        entry.signal_kind().unwrap_or(""),
+        entry.market_id().unwrap_or("")
+    )
+}
+
+fn historical_news_entry_hash(
+    entry: &CompanyNewsArchiveEntryV1,
+) -> Result<String, PublicEventStoreErrorV1> {
+    let mut writer = CanonicalWriter::new(HISTORICAL_NEWS_ENTRY_HASH_DOMAIN).map_err(canonical)?;
+    writer.text(entry.company_id()).map_err(canonical)?;
+    writer
+        .optional_text("marketId", entry.market_id())
+        .map_err(canonical)?;
+    writer
+        .signed_long("gameDay", entry.game_day())
+        .map_err(canonical)?;
+    writer
+        .signed_long("tick", entry.tick())
+        .map_err(canonical)?;
+    writer.text(entry.kind().as_str()).map_err(canonical)?;
+    writer.text(entry.source_id()).map_err(canonical)?;
+    writer
+        .hash_reference("sourceHash", entry.source_hash())
+        .map_err(canonical)?;
+    writer
+        .optional_text("signalKind", entry.signal_kind())
+        .map_err(canonical)?;
+    writer
+        .optional_signed_long(
+            "effectivePressureDeltaBps",
+            entry.effective_pressure_delta_bps(),
+        )
+        .map_err(canonical)?;
+    writer
+        .optional_text("lifecycleReason", entry.lifecycle_reason())
+        .map_err(canonical)?;
+    Ok(writer.finish_hex())
+}
+
+fn xor_historical_news_log(
+    current: &str,
+    entry_hash: &str,
+) -> Result<String, PublicEventStoreErrorV1> {
+    if current.len() != 64 || entry_hash.len() != 64 {
+        return Err(error(
+            PublicEventStoreErrorCodeV1::CanonicalHash,
+            "historical company news hash length is invalid",
+        ));
+    }
+    let mut writer = CanonicalWriter::new(HISTORICAL_NEWS_LOG_DOMAIN).map_err(canonical)?;
+    writer
+        .hash_reference("entryHash", entry_hash)
+        .map_err(canonical)?;
+    let item = writer.finish_hex();
+    let mut output = String::with_capacity(64);
+    const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+    for (left, right) in current.bytes().zip(item.bytes()) {
+        let value = hex_nibble(left)? ^ hex_nibble(right)?;
+        output.push(char::from(
+            HEX_DIGITS.get(usize::from(value)).copied().unwrap_or(b'0'),
+        ));
+    }
+    Ok(output)
+}
+
+fn hex_nibble(value: u8) -> Result<u8, PublicEventStoreErrorV1> {
+    b"0123456789abcdef"
+        .iter()
+        .position(|digit| *digit == value)
+        .and_then(|index| u8::try_from(index).ok())
+        .ok_or_else(|| {
+            error(
+                PublicEventStoreErrorCodeV1::CanonicalHash,
+                "historical company news hash is not lower-case hexadecimal",
+            )
+        })
 }
 
 fn event_source_hash(
@@ -888,6 +1305,66 @@ struct StoreDocument {
     schema_version: u32,
     events: Vec<EventDocument>,
     state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StoreDocumentV2 {
+    schema_version: u32,
+    events: Vec<EventDocument>,
+    historical_company_news: Vec<HistoricalNewsDocument>,
+    historical_company_news_log_hash: String,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct HistoricalNewsDocument {
+    company_id: String,
+    market_id: String,
+    game_day: i64,
+    tick: i64,
+    source_id: String,
+    signal_kind: String,
+    source_hash: String,
+    effective_pressure_delta_bps: i64,
+}
+
+impl From<&CompanyNewsArchiveEntryV1> for HistoricalNewsDocument {
+    fn from(entry: &CompanyNewsArchiveEntryV1) -> Self {
+        Self {
+            company_id: entry.company_id().to_owned(),
+            market_id: entry.market_id().unwrap_or("").to_owned(),
+            game_day: entry.game_day(),
+            tick: entry.tick(),
+            source_id: entry.source_id().to_owned(),
+            signal_kind: entry.signal_kind().unwrap_or("").to_owned(),
+            source_hash: entry.source_hash().to_owned(),
+            effective_pressure_delta_bps: entry.effective_pressure_delta_bps().unwrap_or(0),
+        }
+    }
+}
+
+impl HistoricalNewsDocument {
+    fn into_entry(self) -> Result<CompanyNewsArchiveEntryV1, PublicEventStoreErrorV1> {
+        CompanyNewsArchiveEntryV1::new(
+            self.company_id,
+            (!self.market_id.is_empty()).then_some(self.market_id),
+            self.game_day,
+            self.tick,
+            "PUBLIC_SIGNAL",
+            self.source_id,
+            self.source_hash,
+            (!self.signal_kind.is_empty()).then_some(self.signal_kind),
+            Some(self.effective_pressure_delta_bps),
+            None,
+        )
+        .map_err(|failure| {
+            invalid(format!(
+                "historical company news entry is invalid: {failure}"
+            ))
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1527,6 +2004,94 @@ mod tests {
         assert_eq!(
             failure.code(),
             PublicEventStoreErrorCodeV1::NonCanonicalSnapshot
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn historical_company_news_dedups_daily_stories_and_round_trips_v2(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut store = PublicEventStoreV1::empty()?;
+        let empty_state_hash = store.state_hash().to_owned();
+        // 同一市场压力连续两天刷新时，来源哈希会随 sourceDay 改变，但稳定 sourceId
+        // 与公司/类别组合相同；新闻档案必须按冷却窗口压成一条，而不是日更。
+        assert!(store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            10,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"1".repeat(64),
+            -2_500,
+        )?);
+        assert!(!store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            11,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"2".repeat(64),
+            -2_500,
+        )?);
+        assert!(!store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            20,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"3".repeat(64),
+            -2_500,
+        )?);
+        assert!(store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            40,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"4".repeat(64),
+            -2_500,
+        )?);
+        assert!(store.record_historical_company_news_signal(
+            "company-b",
+            "market-b",
+            10,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"5".repeat(64),
+            -2_500,
+        )?);
+        assert_eq!(store.historical_company_news_len(), 3);
+        assert_ne!(store.state_hash(), empty_state_hash);
+        let json = store.encode_snapshot()?;
+        assert!(json.contains("\"schemaVersion\":2"));
+        assert_eq!(PublicEventStoreV1::decode_snapshot(&json)?, store);
+        let binary = store.encode_binary()?;
+        assert_eq!(PublicEventStoreV1::decode_binary(&binary)?, store);
+        let mut retention = PublicEventStoreV1::empty()?;
+        assert!(retention.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            0,
+            "MARKET_STRESS",
+            "market-stress-old",
+            &"6".repeat(64),
+            -100,
+        )?);
+        assert!(retention.record_historical_company_news_signal(
+            "company-a",
+            "market-b",
+            720,
+            "COMMODITY_DEFICIT",
+            "commodity-deficit-new",
+            &"7".repeat(64),
+            -200,
+        )?);
+        assert_eq!(retention.historical_company_news_len(), 2);
+        retention.advance_to_day(721)?;
+        assert_eq!(retention.historical_company_news_len(), 1);
+        assert_eq!(
+            retention.historical_company_news_entries()[0].game_day(),
+            720
         );
         Ok(())
     }

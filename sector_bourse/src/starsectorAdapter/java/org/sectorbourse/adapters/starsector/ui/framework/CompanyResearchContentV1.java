@@ -263,7 +263,8 @@ public final class CompanyResearchContentV1 {
     /**
      * 创建带真实走势小图的指标卡。
      *
-     * <p>sparkline 是业务层按真实历史序列取样的原始数值；没有真实序列时传空数组，视图不会 自造折线。数组在构造期复制并校验为 2..64 个有限数，避免调用方后续修改展示数据。
+     * <p>sparkline 是业务层按真实历史序列取样的原始数值；没有真实序列时传空数组，视图不会 自造折线。数组在构造期复制并校验为 2..256 个有限数，允许承载一个季度以上的日线，
+     * 同时避免调用方后续修改展示数据。
      */
     public MetricV1(String label, String value, String caption, ToneV1 tone, float... sparkline) {
       this.label = requireText(label, "metric label");
@@ -302,14 +303,15 @@ public final class CompanyResearchContentV1 {
   /**
    * 校验并复制指标走势序列，供公司内容模型和共享指标条共同使用。
    *
-   * <p>只有 2 个以上有限点才构成可绘制折线；最多 64 点控制每张卡的点数上限， 避免业务层把数千个原始样本塞进每帧重绘的 retained 节点。
+   * <p>只有 2 个以上有限点才进入内容模型；最多 256 点控制每张卡的原始点数上限，避免业务 层把数千个原始样本塞进每帧重绘的 retained 节点。实际绘制门槛由共享指标条按时间桶聚合
+   * 后判断，内容层不自行补点。
    */
   static float[] copySparkline(float[] source, String label) {
     if (source == null || source.length == 0) {
       return new float[0];
     }
-    if (source.length < 2 || source.length > 64) {
-      throw new IllegalArgumentException(label + " must contain 2 to 64 points");
+    if (source.length < 2 || source.length > 256) {
+      throw new IllegalArgumentException(label + " must contain 2 to 256 points");
     }
     float[] copy = new float[source.length];
     for (int index = 0; index < source.length; index++) {
@@ -386,10 +388,16 @@ public final class CompanyResearchContentV1 {
   public static final class StatV1 {
     private final String label;
     private final String value;
+    private final ToneV1 tone;
 
     public StatV1(String label, String value) {
+      this(label, value, ToneV1.TEXT);
+    }
+
+    public StatV1(String label, String value, ToneV1 tone) {
       this.label = requireText(label, "stat label");
       this.value = requireText(value, "stat value");
+      this.tone = Objects.requireNonNull(tone, "stat tone");
     }
 
     public String label() {
@@ -398,6 +406,10 @@ public final class CompanyResearchContentV1 {
 
     public String value() {
       return value;
+    }
+
+    public ToneV1 tone() {
+      return tone;
     }
   }
 
@@ -436,10 +448,16 @@ public final class CompanyResearchContentV1 {
   public static final class KeyValueV1 {
     private final String label;
     private final String value;
+    private final ToneV1 tone;
 
     public KeyValueV1(String label, String value) {
+      this(label, value, ToneV1.TEXT);
+    }
+
+    public KeyValueV1(String label, String value, ToneV1 tone) {
       this.label = requireText(label, "key value label");
       this.value = requireText(value, "key value value");
+      this.tone = Objects.requireNonNull(tone, "key value tone");
     }
 
     public String label() {
@@ -448,6 +466,10 @@ public final class CompanyResearchContentV1 {
 
     public String value() {
       return value;
+    }
+
+    public ToneV1 tone() {
+      return tone;
     }
   }
 

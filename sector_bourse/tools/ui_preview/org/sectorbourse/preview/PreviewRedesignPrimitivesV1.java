@@ -653,47 +653,6 @@ final class PreviewRedesignPrimitivesV1 {
     }
   }
 
-  static void sparkline(
-      Graphics2D graphics,
-      float x,
-      float y,
-      float width,
-      float height,
-      double[] points,
-      Color color) {
-    if (points == null || points.length < 2 || width <= 2f || height <= 2f) {
-      return;
-    }
-    double minimum = Double.POSITIVE_INFINITY;
-    double maximum = Double.NEGATIVE_INFINITY;
-    for (double point : points) {
-      minimum = Math.min(minimum, point);
-      maximum = Math.max(maximum, point);
-    }
-    double span = Math.max(1e-9, maximum - minimum);
-    Graphics2D g = (Graphics2D) graphics.create();
-    try {
-      Path2D.Float line = new Path2D.Float();
-      for (int index = 0; index < points.length; index++) {
-        float px = x + width * index / (points.length - 1f);
-        float py = y + height - (float) ((points[index] - minimum) / span) * height;
-        if (index == 0) {
-          line.moveTo(px, py);
-        } else {
-          line.lineTo(px, py);
-        }
-      }
-      g.setColor(color);
-      g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-      g.draw(line);
-      float lastX = x + width;
-      float lastY = y + height - (float) ((points[points.length - 1] - minimum) / span) * height;
-      g.fill(new RoundRectangle2D.Float(lastX - 2.5f, lastY - 2.5f, 5f, 5f, 5f, 5f));
-    } finally {
-      g.dispose();
-    }
-  }
-
   static void hairline(Graphics2D graphics, float x1, float y1, float x2, float y2, Color color) {
     Graphics2D g = (Graphics2D) graphics.create();
     try {

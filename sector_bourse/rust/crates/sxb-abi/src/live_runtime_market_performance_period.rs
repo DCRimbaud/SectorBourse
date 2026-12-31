@@ -40,7 +40,7 @@ fn project_typed(request: PeriodRequest) -> PeriodResult {
         Some(period) => serialize(PeriodResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
-            history_sample_limit: Some(period.history_sample_limit()),
+            history_sample_limit: period.history_sample_limit(),
             diagnostic_code: None,
         }),
         None => serialize(PeriodResult::invalid("SXB-PERIOD-UNKNOWN")),
@@ -60,7 +60,7 @@ pub(crate) fn project_json(source: &str) -> String {
         Some(period) => serialize(PeriodResult {
             schema_version: SCHEMA_VERSION,
             status: "PROJECTED",
-            history_sample_limit: Some(period.history_sample_limit()),
+            history_sample_limit: period.history_sample_limit(),
             diagnostic_code: None,
         }),
         None => serialize(PeriodResult::invalid("SXB-PERIOD-UNKNOWN")),
@@ -93,15 +93,21 @@ mod tests {
     #[test]
     fn projects_all_known_periods_and_rejects_unknown_or_extra_fields() {
         for (period, expected) in [
-            ("WEEK", 14),
-            ("MONTH", 31),
-            ("QUARTER", 91),
-            ("HALF_YEAR", 181),
-            ("YEAR", 366),
+            ("WEEK", Some(14)),
+            ("MONTH", Some(31)),
+            ("QUARTER", Some(91)),
+            ("HALF_YEAR", Some(181)),
+            ("YEAR", Some(366)),
+            ("THREE_YEAR", Some(1096)),
+            ("SINCE_START", None),
         ] {
             let result = parse(&project_json(&format!(r#"{{"period":"{period}"}}"#)));
             assert_eq!(result["status"], "PROJECTED");
-            assert_eq!(result["historySampleLimit"], expected);
+            if let Some(value) = expected {
+                assert_eq!(result["historySampleLimit"], value);
+            } else {
+                assert!(result["historySampleLimit"].is_null());
+            }
             assert!(result["diagnosticCode"].is_null());
         }
 

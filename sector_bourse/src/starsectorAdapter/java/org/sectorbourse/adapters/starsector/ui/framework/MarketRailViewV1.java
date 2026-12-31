@@ -37,6 +37,10 @@ public final class MarketRailViewV1 extends UiContainer {
   private static final int TOGGLE_WIDTH = 20;
   private static final int SCROLLBAR_GUTTER = 8;
   private static final int CONTROL_GAP = 4;
+
+  /** 单个工具按钮的测量上限；必须容纳英文 “Since start >” 而不触发裁字。 */
+  private static final int MAX_CONTROL_PREFERRED_WIDTH = 124;
+
   private static final int SCROLL_ROWS_PER_NOTCH = 2;
   private static final String TITLE_FONT = "insignia15LTaa";
   private static final String BODY_FONT = "default";
@@ -637,20 +641,62 @@ public final class MarketRailViewV1 extends UiContainer {
     int available = Math.max(1, viewWidth - SIDE_PADDING * 2);
     int gapTotal = CONTROL_GAP * (controlButtons.size() - 1);
     int[] preferred = new int[controlButtons.size()];
+    int[] minimum = new int[controlButtons.size()];
     int total = gapTotal;
     for (int index = 0; index < controlButtons.size(); index++) {
+      // measure 的结果已包含按钮左右 padding；再夹在紧凑下限和可读上限之间，
+      // 让“开盘至今 / Since start”等长周期按钮拿到真实文本宽度，同时不挤压三个短排序按钮。
       int measured =
           controlButtons
               .get(index)
               .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(CONTROLS_HEIGHT), context)
               .width();
-      preferred[index] = Math.max(34, Math.min(96, measured));
+      preferred[index] = Math.max(34, Math.min(MAX_CONTROL_PREFERRED_WIDTH, measured));
+      minimum[index] = Math.min(preferred[index], 34);
       total += preferred[index];
     }
-    float scale = total > available ? available / (float) total : 1f;
+    int[] widths = preferred.clone();
+    int overflow = Math.max(0, total - available);
+    if (overflow > 0) {
+      // 只有整行放不下时才从各按钮相对下限的“可压缩余量”里按比例回收像素，
+      // 先保住短按钮的最小可点宽度，再让长周期按钮承担主要收缩，避免一刀切缩放后文字直接消失。
+      int totalSlack = 0;
+      for (int index = 0; index < widths.length; index++) {
+        totalSlack += Math.max(0, preferred[index] - minimum[index]);
+      }
+      if (totalSlack > 0) {
+        int removed = 0;
+        for (int index = 0; index < widths.length; index++) {
+          int slack = Math.max(0, preferred[index] - minimum[index]);
+          int cut =
+              overflow >= totalSlack
+                  ? slack
+                  : (int) Math.floor(overflow * (double) slack / totalSlack);
+          widths[index] = preferred[index] - cut;
+          removed += cut;
+        }
+        int remaining = overflow - removed;
+        while (remaining > 0) {
+          int widest = -1;
+          int widestSlack = 0;
+          for (int index = 0; index < widths.length; index++) {
+            int slack = widths[index] - minimum[index];
+            if (slack > widestSlack) {
+              widest = index;
+              widestSlack = slack;
+            }
+          }
+          if (widest < 0) {
+            break;
+          }
+          widths[widest]--;
+          remaining--;
+        }
+      }
+    }
     int x = originX + SIDE_PADDING;
     for (int index = 0; index < controlButtons.size(); index++) {
-      int controlWidth = Math.max(1, Math.round(preferred[index] * scale));
+      int controlWidth = Math.max(1, widths[index]);
       UiLayoutPass.layoutChild(
           controlButtons.get(index),
           UiRect.of(x, originY + CONTROLS_TOP, controlWidth, CONTROLS_HEIGHT),

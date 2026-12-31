@@ -514,6 +514,11 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       }
       if (event.getEventValue() == Keyboard.KEY_ESCAPE) {
         session().escapeWasDown = true;
+        // 嵌套子页优先消费 Esc：交易日历只退回账户总览，第二次 Esc 才关闭整个终端。
+        if (dismissAccountCalendarForEscape()) {
+          event.consume();
+          return;
+        }
         closeWorkstation();
         event.consume();
         return;
@@ -550,6 +555,21 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       return false;
     }
     return root.dispatchInput(event);
+  }
+
+  /**
+   * 关闭当前打开的账户日历子页，并请求下一帧重建主区与右侧检查器。
+   *
+   * <p>这里只改会话展示状态，不触碰账本或当前选中日期；返回 true 表示 Esc 已被日历消费， 调用方不得继续关闭整个终端。
+   */
+  boolean dismissAccountCalendarForEscape() {
+    if (!session().accountCalendarOpen) {
+      return false;
+    }
+    session().accountCalendarOpen = false;
+    session().workstationInspectorOpen = true;
+    session().workstationRebuildPending = session().nativeWorkstation;
+    return true;
   }
 
   /** 把游戏输入交给共享浮层根；层栈负责焦点、阻断、关闭和焦点恢复。 */
@@ -1103,6 +1123,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     boolean escapeDown = Keyboard.isKeyDown(Keyboard.KEY_ESCAPE);
     if (escapeDown && !session().escapeWasDown) {
       session().escapeWasDown = true;
+      // 轮询路径与 InputEvent 路径保持同一层级语义，避免平台事件投递差异导致 Esc 直接关闭整个终端。
+      if (dismissAccountCalendarForEscape()) {
+        return;
+      }
       closeWorkstation();
       return;
     }

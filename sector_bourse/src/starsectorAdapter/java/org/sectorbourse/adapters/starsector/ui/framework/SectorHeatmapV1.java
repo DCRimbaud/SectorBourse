@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 行业/公司权重热力图 retained 节点。 */
 public final class SectorHeatmapV1 extends UiNode {
@@ -361,12 +362,18 @@ public final class SectorHeatmapV1 extends UiNode {
     UiSemanticToneV1 semantic = tile.tone().semanticTone();
     boolean directional = semantic.isDirectional();
     // 方向实块完全由活动主题派生；三档离散强度只表达幅度，不做连续渐变。
+    int neutralFill = colors.surfaceAlternate();
+    if (emphasized || hovered) {
+      neutralFill = UiRoundedGlassPaintV1.grooveFill(colors);
+    }
+    if (pressed) {
+      neutralFill = TradingWorkstationPaletteV1.mixRgb(neutralFill, colors.border(), 0.24f);
+    }
     int baseFill =
         directional
             ? colors.directionalFill(semantic, tile.intensity(), pressed)
-            : pressed
-                ? colors.background()
-                : emphasized || hovered ? colors.surfaceAlternate() : colors.surface();
+            // 0% 或待数据的中性块不能用与面板相同的纯白，否则新档整张热力图会像没画出来。
+            : neutralFill;
     int directionalInk = directional ? colors.directionalInk(baseFill) : colors.text();
     // 行情热力图采用交易所式直角色块，圆角只保留给普通卡片与控件。
     context.fill(rect, baseFill, 1f);

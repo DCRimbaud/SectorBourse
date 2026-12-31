@@ -159,6 +159,9 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
 
   private static final class MetricStripView extends UiNode {
     private static final int INNER_GAP = 8;
+    private static final float MIN_SPARKLINE_CARD_WIDTH = 210f;
+    private static final float MIN_SPARKLINE_WIDTH = 84f;
+    private static final float MAX_SPARKLINE_WIDTH = 136f;
     private final int preferredWidth;
     private final List<AccountDashboardContentV1.MetricV1> metrics;
     private final AccountDashboardUiSupportV1.PreparedText[] labels =
@@ -169,6 +172,12 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         new AccountDashboardUiSupportV1.PreparedText[4];
     private final AccountDashboardUiSupportV1.PreparedText[] notes =
         new AccountDashboardUiSupportV1.PreparedText[4];
+    private final float[][] normalizedSparklines = new float[4][];
+    private final UiRect[] sparklineBounds = {
+      UiRect.EMPTY, UiRect.EMPTY, UiRect.EMPTY, UiRect.EMPTY
+    };
+    private final List<List<UiRenderContext.LineSegment>> sparklineSegments =
+        new ArrayList<List<UiRenderContext.LineSegment>>(4);
 
     MetricStripView(int preferredWidth, List<AccountDashboardContentV1.MetricV1> metrics) {
       super(UiStyle.of().fillWidth(true));
@@ -180,6 +189,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         values[index] = AccountDashboardUiSupportV1.left(metric.value(), "insignia15LTaa", 28);
         captions[index] = AccountDashboardUiSupportV1.left(metric.caption(), "default", 14);
         notes[index] = AccountDashboardUiSupportV1.right(metric.visualNote(), "default", 12);
+        normalizedSparklines[index] = MetricStripViewV1.normalizeSparkline(metric.sparkline());
+        sparklineSegments.add(Collections.<UiRenderContext.LineSegment>emptyList());
       }
     }
 
@@ -196,12 +207,43 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
     @Override
     protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
       float tileWidth = tileWidth(assignedBounds.width());
-      int textWidth = Math.max(24, Math.round(tileWidth - 116f));
       for (int index = 0; index < 4; index++) {
+        UiRect card =
+            UiRect.of(
+                assignedBounds.x() + index * (tileWidth + INNER_GAP),
+                assignedBounds.y(),
+                tileWidth,
+                assignedBounds.height());
+        boolean canDrawSparkline =
+            metrics.get(index).visual() == AccountDashboardContentV1.MetricVisualV1.SPARKLINE
+                && normalizedSparklines[index].length > 0
+                && tileWidth >= MIN_SPARKLINE_CARD_WIDTH;
+        float sparkWidth =
+            canDrawSparkline
+                ? Math.max(MIN_SPARKLINE_WIDTH, Math.min(MAX_SPARKLINE_WIDTH, tileWidth * 0.42f))
+                : 0f;
+        float visualReserve =
+            sparkWidth > 0f
+                ? sparkWidth
+                : metrics.get(index).visual() == AccountDashboardContentV1.MetricVisualV1.SEGMENTS
+                    ? 72f
+                    : 0f;
+        int textWidth =
+            Math.max(
+                24, Math.round(tileWidth - 28f - (visualReserve > 0f ? visualReserve + 8f : 0f)));
         labels[index].layout(textWidth, context);
         values[index].layout(textWidth, context);
         captions[index].layout(textWidth, context);
         notes[index].layout(72, context);
+        if (canDrawSparkline) {
+          UiRect slot = UiRect.of(card.right() - 14f - sparkWidth, card.y() + 24f, sparkWidth, 30f);
+          sparklineBounds[index] = slot;
+          sparklineSegments.set(
+              index, MetricStripViewV1.buildSparklineSegments(normalizedSparklines[index], slot));
+        } else {
+          sparklineBounds[index] = UiRect.EMPTY;
+          sparklineSegments.set(index, Collections.<UiRenderContext.LineSegment>emptyList());
+        }
       }
     }
 
@@ -212,7 +254,6 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       }
       UiTheme.Colors colors = context.theme().colors();
       float tileWidth = tileWidth(bounds().width());
-      int textWidth = Math.max(24, Math.round(tileWidth - 116f));
       for (int index = 0; index < 4; index++) {
         AccountDashboardContentV1.MetricV1 metric = metrics.get(index);
         UiRect card =
@@ -222,6 +263,15 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
                 tileWidth,
                 bounds().height());
         AccountDashboardUiSupportV1.paintPanel(context, card, CARD_RADIUS, index == 0);
+        float sparkWidth =
+            sparklineBounds[index].isPositive() ? sparklineBounds[index].width() : 0f;
+        float visualReserve =
+            sparkWidth > 0f
+                ? sparkWidth
+                : metric.visual() == AccountDashboardContentV1.MetricVisualV1.SEGMENTS ? 72f : 0f;
+        int textWidth =
+            Math.max(
+                24, Math.round(tileWidth - 28f - (visualReserve > 0f ? visualReserve + 8f : 0f)));
         labels[index].draw(
             context, card.x() + 14f, card.y() + 8f, textWidth, 18f, colors.mutedText(), 1f);
         values[index].draw(
@@ -240,23 +290,20 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
             18f,
             metric.captionTone().argb(colors),
             1f);
-        paintVisual(context, metric, card, colors);
+        paintVisual(context, index, metric, card, colors);
       }
     }
 
     private void paintVisual(
         UiRenderContext context,
+        int index,
         AccountDashboardContentV1.MetricV1 metric,
         UiRect card,
         UiTheme.Colors colors) {
       float visualX = card.right() - 14f - 72f;
       switch (metric.visual()) {
         case SPARKLINE:
-          AccountDashboardUiSupportV1.sparkline(
-              context,
-              metric.sparkline(),
-              UiRect.of(visualX, card.y() + 24f, 72f, 30f),
-              metric.valueTone().argb(colors));
+          paintSparkline(context, index, metric, colors);
           break;
         case SEGMENTS:
           UiRect track = UiRect.of(visualX, card.y() + 32f, 72f, 9f);
@@ -271,6 +318,35 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         default:
           break;
       }
+    }
+
+    /**
+     * 复用指标条已验证的真实走势规则：至少 60 个日样本、相对波动大于 1.5%，先用等宽 时间桶均值压低单日噪声，再用双层 Chaikin 平滑，不把短序列拉成闪电，也不把平线
+     * 放大成假趋势。线段在布局阶段缓存，paint 只读取列表与当前主题 token。
+     */
+    private void paintSparkline(
+        UiRenderContext context,
+        int index,
+        AccountDashboardContentV1.MetricV1 metric,
+        UiTheme.Colors colors) {
+      List<UiRenderContext.LineSegment> segments = sparklineSegments.get(index);
+      UiRect slot = sparklineBounds[index];
+      if (segments.isEmpty() || !slot.isPositive()) {
+        return;
+      }
+      float[] normalized = normalizedSparklines[index];
+      float top = slot.y() + 5f;
+      float bottom = Math.max(top + 1f, slot.bottom() - 5f);
+      float lastY = bottom - normalized[normalized.length - 1] * (bottom - top);
+      // 趋势颜色优先跟随涨跌/盈亏说明，再回退到数值语义；实际叠在卡片表面上绘制，
+      // 因此再按卡片表面校正对比度，避免浅色主题用太浅的主色。
+      int preferred =
+          metric.captionTone() == UiSemanticToneV1.POSITIVE
+                  || metric.captionTone() == UiSemanticToneV1.NEGATIVE
+              ? metric.captionTone().argb(colors)
+              : metric.valueTone().argb(colors);
+      int color = colors.readableText(preferred, colors.surface());
+      MetricStripViewV1.paintSparkline(context, segments, slot, lastY, color);
     }
 
     private static float tileWidth(float totalWidth) {
@@ -366,7 +442,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
               assignedBounds.height());
       gaugeBar =
           UiRect.of(
-              gaugeCard.x() + 14f, gaugeCard.y() + 15f, Math.max(1f, gaugeCard.width() - 28f), 12f);
+              gaugeCard.x() + 14f, gaugeCard.y() + 28f, Math.max(1f, gaugeCard.width() - 28f), 12f);
       // 左卡内部是“风险状态”和“保证金率”两列：状态列必须在第二列起点前结束，
       // 不能拿整张左卡宽度排版，否则两列文本矩形会横向相交。
       int statusColumnWidth = Math.max(1, Math.round(90f - 14f - 8f));
@@ -375,11 +451,12 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       marginLabel.layout(Math.max(1, Math.round(leftWidth - 106)), context);
       marginValue.layout(Math.max(1, Math.round(leftWidth - 106)), context);
       int gaugeTextWidth = Math.max(1, Math.round(gaugeCard.width() - 28));
-      gaugeLabel.layout(gaugeTextWidth, context);
-      liquidationLabel.layout(90, context);
-      maintenanceLabel.layout(78, context);
-      warningLabel.layout(78, context);
+      gaugeLabel.layout(Math.max(1, gaugeTextWidth - 54), context);
       maximumLabel.layout(48, context);
+      int legendColumnWidth = Math.max(1, Math.round(gaugeTextWidth / 3f));
+      liquidationLabel.layout(Math.max(1, legendColumnWidth - 14), context);
+      maintenanceLabel.layout(Math.max(1, legendColumnWidth - 14), context);
+      warningLabel.layout(Math.max(1, legendColumnWidth - 14), context);
       int rightText = Math.max(1, Math.round(rightCard.width() - 108));
       maxBuyLabel.layout(rightText, context);
       maxBuyValue.layout(Math.max(1, rightText - 8), context);
@@ -424,52 +501,116 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       float marginWidth = Math.max(1f, leftCard.right() - marginX - 12f);
       marginLabel.draw(
           context, marginX, leftCard.y() + 8f, marginWidth, 18f, colors.mutedText(), 1f);
-      marginValue.draw(context, marginX, leftCard.y() + 28f, marginWidth, 30f, colors.text(), 1f);
+      marginValue.draw(
+          context,
+          marginX,
+          leftCard.y() + 28f,
+          marginWidth,
+          30f,
+          AccountDashboardUiSupportV1.toneText(
+              colors, risk.statusTone(), AccountDashboardUiSupportV1.panelSurface(colors)),
+          1f);
     }
 
     private void paintGauge(UiRenderContext context, UiTheme.Colors colors) {
       float radius = gaugeBar.height() * 0.5f;
       UiRoundedGlassPaintV1.fill(context, gaugeBar, colors.rail(), 1f, radius);
-      float total = Math.max(1f, gaugeBar.width());
-      paintZone(context, 0f, 0.23f, UiSemanticToneV1.NEGATIVE, total);
-      paintZone(context, 0.23f, 0.30f, UiSemanticToneV1.WARNING, total);
-      paintZone(context, 0.30f, 0.35f, UiSemanticToneV1.WARNING, total);
-      paintZone(context, 0.35f, 1f, UiSemanticToneV1.POSITIVE, total);
-      float markerX =
-          gaugeBar.x()
-              + gaugeBar.width() * AccountDashboardUiSupportV1.clamp(risk.gaugeProgress(), 0f, 1f);
-      UiRoundedGlassPaintV1.fill(
-          context, UiRect.of(markerX - 8f, gaugeBar.y() - 7f, 16f, 16f), colors.focus(), 0.12f, 8f);
-      context.drawLine(
-          markerX, gaugeBar.y() - 5f, markerX, gaugeBar.bottom() + 5f, colors.focus(), 1.2f, 0.42f);
-      UiRoundedGlassPaintV1.fill(
-          context, UiRect.of(markerX - 3f, gaugeBar.y() - 6f, 6f, 6f), colors.focus(), 1f, 3f);
+      UiRoundedGlassPaintV1.outline(context, gaugeBar, colors.border(), 0.58f, 1f, radius);
+      float progress = AccountDashboardUiSupportV1.clamp(risk.gaugeProgress(), 0f, 1f);
+      int progressFill =
+          AccountDashboardUiSupportV1.semanticProgressFill(colors, risk.statusTone());
+      if (progress > 0f) {
+        // 当前风险比例用厚数据填充直接表达；轨道整条保持中性，避免把整个风险条涂满语义色。
+        float fillWidth = Math.max(3f, gaugeBar.width() * progress);
+        UiRect fill = UiRect.of(gaugeBar.x(), gaugeBar.y(), fillWidth, gaugeBar.height());
+        UiRoundedGlassPaintV1.fill(context, fill, progressFill, 0.96f, radius);
+      }
+      paintThreshold(context, colors, risk.liquidationProgress(), UiSemanticToneV1.NEGATIVE);
+      paintThreshold(context, colors, risk.maintenanceProgress(), UiSemanticToneV1.WARNING);
+      paintThreshold(context, colors, risk.warningProgress(), UiSemanticToneV1.WARNING);
+      float markerX = gaugeBar.x() + gaugeBar.width() * progress;
+      float markerY = gaugeBar.y() + gaugeBar.height() * 0.5f;
+      // 当前值用“外圈主题底色 + 内芯状态色”的圆点覆盖在轨道上；文字和图例仍保留完整数值语义，
+      // 颜色不是唯一信息来源。
+      UiRoundedGlassPaintV1.fillCircle(context, markerX, markerY, 5.2f, colors.surface(), 1f);
+      UiRoundedGlassPaintV1.fillCircle(context, markerX, markerY, 3.3f, progressFill, 1f);
       gaugeLabel.draw(
           context,
           gaugeCard.x() + 14f,
-          gaugeCard.y() + 43f,
-          Math.max(1f, gaugeCard.width() - 28f),
+          gaugeCard.y() + 8f,
+          Math.max(1f, gaugeCard.width() - 28f - 54f),
           16f,
           colors.mutedText(),
           1f);
-      float labelY = gaugeCard.y() + 62f;
+      maximumLabel.draw(
+          context,
+          gaugeCard.right() - 14f - 48f,
+          gaugeCard.y() + 8f,
+          48f,
+          16f,
+          colors.mutedText(),
+          1f);
+      float labelY = gaugeCard.y() + 48f;
       float contentX = gaugeCard.x() + 14f;
       float contentWidth = Math.max(1f, gaugeCard.width() - 28f);
-      liquidationLabel.draw(context, contentX, labelY, 90f, 16f, colors.mutedText(), 1f);
-      maintenanceLabel.draw(
-          context, contentX + contentWidth * 0.32f, labelY, 78f, 16f, colors.mutedText(), 1f);
-      warningLabel.draw(
-          context, contentX + contentWidth * 0.56f, labelY, 78f, 16f, colors.mutedText(), 1f);
-      maximumLabel.draw(
-          context, gaugeCard.right() - 14f - 48f, labelY, 48f, 16f, colors.mutedText(), 1f);
+      float columnWidth = contentWidth / 3f;
+      paintLegend(
+          context,
+          colors,
+          liquidationLabel,
+          contentX,
+          labelY,
+          columnWidth,
+          UiSemanticToneV1.NEGATIVE);
+      paintLegend(
+          context,
+          colors,
+          maintenanceLabel,
+          contentX + columnWidth,
+          labelY,
+          columnWidth,
+          UiSemanticToneV1.WARNING);
+      paintLegend(
+          context,
+          colors,
+          warningLabel,
+          contentX + columnWidth * 2f,
+          labelY,
+          columnWidth,
+          UiSemanticToneV1.WARNING);
     }
 
-    private void paintZone(
-        UiRenderContext context, float from, float to, UiSemanticToneV1 tone, float totalWidth) {
-      float x = gaugeBar.x() + totalWidth * from;
-      float width = Math.max(1f, totalWidth * (to - from));
-      UiRect zone = UiRect.of(x, gaugeBar.y(), width, gaugeBar.height());
-      AccountDashboardUiSupportV1.paintSoftChip(context, zone, tone, gaugeBar.height() * 0.5f);
+    /**
+     * 在真实政策阈值对应位置绘制刻度线，而不是把风险区间写死成固定百分比。
+     *
+     * <p>先画一圈主题底色隔离带，再画 2px 语义线，使它压在轨道填充上时仍能辨认；该线承载 强平、维持与预警阈值，属于数据标记，不参与命中也不做通用装饰。
+     */
+    private void paintThreshold(
+        UiRenderContext context, UiTheme.Colors colors, float progress, UiSemanticToneV1 tone) {
+      float x =
+          gaugeBar.x() + gaugeBar.width() * AccountDashboardUiSupportV1.clamp(progress, 0f, 1f);
+      int lineColor = AccountDashboardUiSupportV1.semanticProgressFill(colors, tone);
+      context.drawLine(
+          x, gaugeBar.y() - 2f, x, gaugeBar.bottom() + 2f, colors.surface(), 4f, 0.96f);
+      context.drawLine(x, gaugeBar.y() - 2f, x, gaugeBar.bottom() + 2f, lineColor, 2f, 1f);
+    }
+
+    /** 绘制图例圆点与具备对比度修正的文字，图例与轨道刻度使用同一语义色角色。 */
+    private void paintLegend(
+        UiRenderContext context,
+        UiTheme.Colors colors,
+        AccountDashboardUiSupportV1.PreparedText label,
+        float columnX,
+        float labelY,
+        float columnWidth,
+        UiSemanticToneV1 tone) {
+      int dotColor = AccountDashboardUiSupportV1.semanticProgressFill(colors, tone);
+      UiRoundedGlassPaintV1.fillCircle(context, columnX + 4f, labelY + 8f, 3.2f, dotColor, 1f);
+      int textColor =
+          AccountDashboardUiSupportV1.toneText(
+              colors, tone, AccountDashboardUiSupportV1.panelSurface(colors));
+      label.draw(
+          context, columnX + 13f, labelY, Math.max(1f, columnWidth - 13f), 16f, textColor, 1f);
     }
 
     private void paintRight(UiRenderContext context, UiTheme.Colors colors) {
@@ -498,6 +639,9 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
     private static final float[] FRACTIONS = {
       0.25f, 0.08f, 0.10f, 0.11f, 0.11f, 0.13f, 0.12f, 0.10f
     };
+    private static final int FIRST_COLUMN_INSET = 8;
+    private static final int FIRST_COLUMN_TRAILING_GAP = 8;
+    private static final int CELL_TRAILING_GAP = 6;
     private final AccountDashboardContentV1.PositionsV1 content;
     private final AccountDashboardUiSupportV1.PreparedText title;
     private final AccountDashboardUiSupportV1.PreparedText countChip;
@@ -595,10 +739,17 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       int filterWidth = Math.min(168, Math.max(126, width / 5));
       UiLayoutPass.layoutChild(
           filters, UiRect.of(x + width - 12 - filterWidth, y + 8, filterWidth, 27), context);
-      int rowWidth = Math.max(1, width - 36);
+      // ScrollView 放在 x+7 并带 2px 内边距，左右合计 18px；表头直接按同一行宽和
+      // 8px 首列内边距布局，避免表头与行文字错列或压在选中边框上。
+      int rowWidth = Math.max(1, width - 18);
       for (int column = 0; column < 8; column++) {
         headers[column].layout(
-            Math.max(1, Math.round(rowWidth * FRACTIONS[column]) - (column == 0 ? 8 : 6)), context);
+            Math.max(
+                1,
+                Math.round(rowWidth * FRACTIONS[column])
+                    - (column == 0 ? FIRST_COLUMN_INSET : 0)
+                    - CELL_TRAILING_GAP),
+            context);
       }
       int footerHeight = 30;
       UiLayoutPass.layoutChild(
@@ -641,15 +792,20 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
             1f);
       }
       float innerX = bounds().x() + 14f;
-      float rowWidth = Math.max(1f, bounds().width() - 28f);
-      float cursor = innerX;
+      float rowX = scrollView.bounds().isPositive() ? scrollView.bounds().x() + 2f : innerX;
+      float rowWidth =
+          scrollView.bounds().isPositive()
+              ? Math.max(1f, scrollView.bounds().width() - 4f)
+              : Math.max(1f, bounds().width() - 18f);
+      float cursor = rowX;
       for (int column = 0; column < 8; column++) {
         float columnWidth = rowWidth * FRACTIONS[column];
+        float leadingInset = column == 0 ? FIRST_COLUMN_INSET : 0f;
         headers[column].draw(
             context,
-            cursor,
+            cursor + leadingInset,
             bounds().y() + 45f,
-            Math.max(1f, columnWidth - 6f),
+            Math.max(1f, columnWidth - leadingInset - CELL_TRAILING_GAP),
             23f,
             colors.mutedText(),
             1f);
@@ -718,7 +874,10 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
               Math.max(
                   1,
                   Math.round(width * PositionsPanelView.FRACTIONS[column])
-                      - (column == 0 ? 8 : column == 1 ? 12 : 6));
+                      - (column == 0
+                          ? PositionsPanelView.FIRST_COLUMN_INSET
+                              + PositionsPanelView.FIRST_COLUMN_TRAILING_GAP
+                          : column == 1 ? 12 : PositionsPanelView.CELL_TRAILING_GAP));
           cells[rowIndex][column].layout(columnWidth, context);
         }
       }
@@ -780,6 +939,15 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
             AccountDashboardUiSupportV1.paintProgressTrack(
                 context, track, Math.min(1f, row.shareFraction() / 0.45f), row.companyColorArgb());
           } else {
+            float cellX = cursor + (column == 0 ? PositionsPanelView.FIRST_COLUMN_INSET : 0f);
+            float cellWidth =
+                Math.max(
+                    1f,
+                    columnWidth
+                        - (column == 0
+                            ? PositionsPanelView.FIRST_COLUMN_INSET
+                                + PositionsPanelView.FIRST_COLUMN_TRAILING_GAP
+                            : PositionsPanelView.CELL_TRAILING_GAP));
             int color =
                 column == 0
                     ? colors.ensureContrast(
@@ -790,13 +958,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
                         ? AccountDashboardUiSupportV1.toneText(colors, row.pnlTone(), rowSurface)
                         : colors.readableText(colors.text(), rowSurface);
             cells[rowIndex][column].draw(
-                context,
-                cursor,
-                rowY,
-                Math.max(1f, columnWidth - (column == 0 ? 8f : 6f)),
-                rowBounds.height(),
-                color,
-                1f);
+                context, cellX, rowY, cellWidth, rowBounds.height(), color, 1f);
           }
           cursor += columnWidth;
         }
@@ -1082,7 +1244,15 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
                 1f);
         values
             .get(index)
-            .draw(context, innerX + innerWidth - 90f, rowY, 90f, 17f, colors.text(), 1f);
+            .draw(
+                context,
+                innerX + innerWidth - 90f,
+                rowY,
+                90f,
+                17f,
+                AccountDashboardUiSupportV1.toneText(
+                    colors, row.tone(), AccountDashboardUiSupportV1.panelSurface(colors)),
+                1f);
         AccountDashboardUiSupportV1.paintSemanticProgressTrack(
             context, UiRect.of(innerX, rowY + 18f, innerWidth, 9f), row.fraction(), row.tone());
       }

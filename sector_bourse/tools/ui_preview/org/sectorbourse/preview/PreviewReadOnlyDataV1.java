@@ -128,7 +128,7 @@ final class PreviewReadOnlyDataV1 {
     paintPorthole(graphics, hole, 0L);
   }
 
-  /** 在透明开口上叠加低透明度蓝绿冷调玻璃与缓慢呼吸的白色高光。玻璃层保持 5%–15% 白色占比， 不做模糊， 底层 Campaign 星图始终清晰可见。 */
+  /** 在透明开口上叠加极薄冷调底色、贴边折光与移动椭圆反光；中心不铺白膜，底层星图始终清晰可见。 */
   static void paintPorthole(Graphics2D graphics, UiRect hole, long animationTimeNanos) {
     if (graphics == null || hole == null || !hole.isPositive()) {
       return;
@@ -173,16 +173,20 @@ final class PreviewReadOnlyDataV1 {
       g.fill(opening);
       g.setComposite(AlphaComposite.SrcOver);
       g.setPaint(null);
-      float whiteAlpha = TradingWorkstationPortholeV1.glassWhiteAlpha(effectiveTimeNanos);
-      float sheenAlpha = TradingWorkstationPortholeV1.glassSheenAlpha(effectiveTimeNanos);
       float tintAlpha = TradingWorkstationPortholeV1.glassTintAlpha(effectiveTimeNanos);
       float rimAlpha = TradingWorkstationPortholeV1.glassRimAlpha(effectiveTimeNanos);
-      // 极薄蓝绿染色先压底，再叠 5%–15% 均匀白色呼吸层，避免透明 PNG 上的渐变量化横带。
+      // 极薄冷调染色只提供材质底色；光感完全交给贴边折光和局部椭圆反光，不再整窗叠白膜。
       g.setColor(glassColor(TradingWorkstationPortholeV1.GLASS_TINT_RGB, tintAlpha));
       g.fill(opening);
-      g.setColor(new Color(255, 255, 255, toAlphaByte(whiteAlpha + sheenAlpha)));
-      g.fill(opening);
-      drawGlassReflectionBands(
+      float reflection = PortholeVisualSettingsV1.defaults().reflectionMultiplier();
+      PreviewPortholeGlowV1.paintEdgeGlow(
+          g,
+          hole,
+          radius,
+          new Color(TradingWorkstationPortholeV1.GLASS_TINT_RGB),
+          effectiveTimeNanos,
+          reflection);
+      drawGlassReflectionGlints(
           g, hole.x(), hole.y(), hole.width(), hole.height(), effectiveTimeNanos);
       g.setPaint(null);
       float glassInset = 4f;
@@ -258,36 +262,15 @@ final class PreviewReadOnlyDataV1 {
     }
   }
 
-  /** 在透明舷窗玻璃内绘制与运行时相同的共享反光带，不越过圆角安全区。 */
-  private static void drawGlassReflectionBands(
+  /** 在透明舷窗玻璃内绘制与运行时相同的共享椭圆反光，不越过圆角安全区。 */
+  private static void drawGlassReflectionGlints(
       Graphics2D graphics, float x, float y, float width, float height, long animationTimeNanos) {
-    float[] bands = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
+    float[] glows = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
     int count =
-        TradingWorkstationPortholeV1.writeGlassReflectionBands(
-            x, y, width, height, animationTimeNanos, bands);
-    if (count <= 0) {
-      return;
-    }
-    for (int index = 0; index < count; index++) {
-      int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
-      Color color =
-          new Color(
-              index == 0
-                  ? TradingWorkstationPaletteV1.FLOW_LIGHT
-                  : TradingWorkstationPaletteV1.FLOW_CORE,
-              true);
-      graphics.setColor(
-          new Color(
-              color.getRed(), color.getGreen(), color.getBlue(), toAlphaByte(bands[offset + 5])));
-      graphics.setStroke(
-          new BasicStroke(
-              Math.max(1f, bands[offset + 4]), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-      graphics.drawLine(
-          Math.round(bands[offset]),
-          Math.round(bands[offset + 1]),
-          Math.round(bands[offset + 2]),
-          Math.round(bands[offset + 3]));
-    }
+        TradingWorkstationPortholeV1.writeGlassReflectionGlints(
+            x, y, width, height, animationTimeNanos, glows);
+    PreviewPortholeGlowV1.paint(
+        graphics, glows, count, PortholeVisualSettingsV1.defaults().reflectionMultiplier());
   }
 
   private static Color glassColor(int rgb, float alpha) {

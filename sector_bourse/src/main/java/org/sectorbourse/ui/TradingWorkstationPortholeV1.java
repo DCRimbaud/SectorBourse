@@ -43,20 +43,11 @@ public final class TradingWorkstationPortholeV1 {
   /** 窗口内侧高光描边距离开口边缘的内缩距离。 */
   public static final float FRAME_HIGHLIGHT_INSET = 2.2f;
 
-  /** 舷窗内最薄白色玻璃层的透明度下限（5%）。 */
-  public static final float GLASS_WHITE_MIN_ALPHA = 0.05f;
+  /** 极小玻璃染色透明度下限，只用于让透明玻璃有轻微材质感，不整块遮住窗外画面。 */
+  public static final float GLASS_TINT_MIN_ALPHA = 0.010f;
 
-  /** 舷窗内白色玻璃层的呼吸透明度上限（10%）。 */
-  public static final float GLASS_WHITE_MAX_ALPHA = 0.10f;
-
-  /** 舷窗顶部呼吸高光透明度上限；与白色基底层叠加后总白度不超过 15%。 */
-  public static final float GLASS_SHEEN_MAX_ALPHA = 0.05f;
-
-  /** 极小蓝绿色染色透明度下限，只用于让透明玻璃有轻微冷色反光。 */
-  public static final float GLASS_TINT_MIN_ALPHA = 0.015f;
-
-  /** 蓝绿色染色透明度上限。 */
-  public static final float GLASS_TINT_MAX_ALPHA = 0.045f;
+  /** 玻璃染色透明度上限；光感主要由局部内缘折光和移动高光承担。 */
+  public static final float GLASS_TINT_MAX_ALPHA = 0.028f;
 
   /** 玻璃内缘流光透明度下限。 */
   public static final float GLASS_RIM_MIN_ALPHA = 0.10f;
@@ -64,7 +55,7 @@ public final class TradingWorkstationPortholeV1 {
   /** 玻璃内缘流光透明度上限。 */
   public static final float GLASS_RIM_MAX_ALPHA = 0.32f;
 
-  /** 玻璃冷色染色（蓝绿），只叠加低透明度反光，不替代白色主材。 */
+  /** 默认玻璃冷色染色（蓝绿），只提供极薄材质底色，不替代透明星图主体。 */
   public static final int GLASS_TINT_RGB = 0x62bfca;
 
   /** 观景台状态条展示的玻璃反光强度；预览与运行时共用同一显示值，避免两套文案漂移。 */
@@ -74,27 +65,36 @@ public final class TradingWorkstationPortholeV1 {
   /** 呼吸灯光周期：7.2 秒完成一次从暗到亮再回暗的缓慢过渡。 */
   public static final long BREATH_PERIOD_NANOS = 7_200_000_000L;
 
-  /** 运行时环形面板网格每个圆角的采样步数；固定值保证帧间顶点顺序稳定。 */
-  public static final int RING_CORNER_STEPS = 24;
+  /** 运行时环形面板网格每个圆角的采样步数；40 段让 64px 大型舷窗圆弧保持连续。 */
+  public static final int RING_CORNER_STEPS = 40;
 
-  /** 舷窗玻璃反光条带每条写入 x1、y1、x2、y2、带宽、透明度六个浮点数。 */
+  /** 每枚玻璃反光写入圆心 X/Y、长半轴、短半轴、倾角、峰值透明度六个浮点数。 */
   public static final int GLASS_REFLECTION_STRIDE = 6;
 
-  /** 玻璃内最多投射两条平行反光带，保持克制且不遮挡窗外主体。 */
+  /** 玻璃内最多同时存在两枚错相椭圆反光：一枚宽环境光、一枚细高光。 */
   public static final int MAX_GLASS_REFLECTION_BANDS = 2;
 
-  /** 宽柔光带最大透明度；用于大面积环境反光而不盖住窗外主体。 */
-  public static final float GLASS_REFLECTION_WIDE_MAX_ALPHA = 0.065f;
+  /** 单枚反光核心最大峰值透明度；渲染器向外拆成四层低透明度椭圆柔边。 */
+  public static final float GLASS_REFLECTION_MAX_ALPHA = 0.16f;
 
-  /** 窄高光核心最大透明度；只用于一条细亮边，不能扩展成整块白色遮罩。 */
-  public static final float GLASS_REFLECTION_MAX_ALPHA = 0.34f;
-
-  /** 调用方为舷窗反光准备的最小浮点缓冲长度。 */
+  /** 调用方为舷窗椭圆反光准备的最小浮点缓冲长度。 */
   public static final int GLASS_REFLECTION_FLOAT_COUNT =
       GLASS_REFLECTION_STRIDE * MAX_GLASS_REFLECTION_BANDS;
 
   /** 玻璃流光扫过一次的周期。 */
   public static final long GLASS_FLOW_PERIOD_NANOS = 5_600_000_000L;
+
+  /** 单枚椭圆反光轮廓的采样段数；固定 16 段兼顾平滑与固定顶点预算。 */
+  public static final int GLASS_GLINT_SEGMENTS = 16;
+
+  /** 单层椭圆反光三角扇所需的本地浮点数量：中心点加含重复首尾点的闭合轮廓。 */
+  public static final int GLASS_GLINT_VERTEX_FLOATS = (GLASS_GLINT_SEGMENTS + 2) * 2;
+
+  /** 每枚反光叠加四层同心椭圆形成软边；越靠内越亮，禁止画成硬边贴纸。 */
+  public static final int GLASS_GLINT_LAYERS = 4;
+
+  /** 玻璃内缘由内到表的局部折光层数；只贴边存在，不覆盖整块开口中心。 */
+  public static final int GLASS_EDGE_GLOW_LAYERS = 5;
 
   /** 内容下方嵌入式舷窗的最大宽度；超宽页面右对齐收束，不能再次吞掉主内容区域。 */
   public static final float MAX_INLINE_WIDTH = 720f;
@@ -107,6 +107,8 @@ public final class TradingWorkstationPortholeV1 {
 
   private static final float[] RING_COSINE = new float[RING_CORNER_STEPS + 1];
   private static final float[] RING_SINE = new float[RING_CORNER_STEPS + 1];
+  private static final float[] GLINT_UNIT_COSINE = new float[GLASS_GLINT_SEGMENTS + 1];
+  private static final float[] GLINT_UNIT_SINE = new float[GLASS_GLINT_SEGMENTS + 1];
 
   static {
     double stepAngle = Math.PI * 0.5d / RING_CORNER_STEPS;
@@ -115,73 +117,218 @@ public final class TradingWorkstationPortholeV1 {
       RING_COSINE[step] = (float) Math.cos(angle);
       RING_SINE[step] = (float) Math.sin(angle);
     }
+    double glintStep = Math.PI * 2d / GLASS_GLINT_SEGMENTS;
+    for (int step = 0; step <= GLASS_GLINT_SEGMENTS; step++) {
+      double angle = glintStep * (step % GLASS_GLINT_SEGMENTS);
+      GLINT_UNIT_COSINE[step] = (float) Math.cos(angle);
+      GLINT_UNIT_SINE[step] = (float) Math.sin(angle);
+    }
   }
 
   private TradingWorkstationPortholeV1() {}
 
   /**
-   * 计算投射在舷窗玻璃上的两条冷色反光带。
+   * 计算玻璃上缓慢漂移的两枚斜向椭圆反光。
    *
-   * <p>反光带完整限制在圆角开口的安全矩形内，不会越过金属框，也不会触碰玻璃外的仪表文字。 运行时 GL 与离线 Java2D 共用同一几何和透明度，渲染后端只负责把线段展开为带宽。
+   * <p>反光只在自己椭圆覆盖的局部出现，不向整个舷窗铺白光或染色滤镜。每枚输出圆心、长短半轴、 倾角和峰值透明度；运行时 GL 与 Java2D 再用同一组四层同心椭圆铺成软边，避免硬边白条，
+   * 也避免“整块玻璃加一层膜”的观感。
    */
-  public static int writeGlassReflectionBands(
+  public static int writeGlassReflectionGlints(
       float x, float y, float width, float height, float[] target) {
-    return writeGlassReflectionBands(x, y, width, height, 0L, target);
+    return writeGlassReflectionGlints(x, y, width, height, 0L, target);
   }
 
-  /** 生成当前时刻的两条玻璃流光；光带在安全区内循环平移，并在两端淡入淡出。 */
-  public static int writeGlassReflectionBands(
+  /** 生成当前时刻的两枚玻璃反光；主反光提供宽环境折射，细高光提供锐一点的中心亮斑。 */
+  public static int writeGlassReflectionGlints(
       float x, float y, float width, float height, long animationTimeNanos, float[] target) {
     requireFinite(x, "x");
     requireFinite(y, "y");
     requireFinite(width, "width");
     requireFinite(height, "height");
     if (target == null || target.length < GLASS_REFLECTION_FLOAT_COUNT) {
-      throw new IllegalArgumentException("glass reflection target must hold two bands");
+      throw new IllegalArgumentException("glass reflection target must hold two glints");
     }
-    if (width <= 80f || height <= 56f) {
+    if (width <= 96f || height <= 64f) {
       return 0;
     }
     float radius = openingRadius(width, height);
-    float left = x + radius + 5f;
-    float right = x + width - radius - 5f;
-    float top = y + 8f;
-    float bottom = y + height - 8f;
-    if (right - left < 36f || bottom - top < 28f) {
+    float left = x + radius + 14f;
+    float right = x + width - radius - 14f;
+    float top = y + 12f;
+    float bottom = y + height - 12f;
+    if (right - left < 72f || bottom - top < 36f) {
       return 0;
     }
     int offset = 0;
     long wrapped = Math.floorMod(animationTimeNanos, GLASS_FLOW_PERIOD_NANOS);
     float phase = wrapped / (float) GLASS_FLOW_PERIOD_NANOS;
-    float envelope = (float) Math.sin(Math.PI * phase);
-    float span = right - left;
-    float center = left + span * (0.06f + 0.88f * phase);
-    float slant = Math.min(span * 0.18f, 180f);
-    float outerX1 = Math.max(left, Math.min(right, center - slant * 0.5f));
-    float outerX2 = Math.max(left, Math.min(right, center + slant * 0.5f));
     offset =
-        writeBand(
+        writeGlint(
             target,
             offset,
-            outerX1,
-            top + (bottom - top) * 0.10f,
-            outerX2,
-            top + (bottom - top) * 0.70f,
-            Math.min(18f, Math.max(7f, width * 0.025f)),
-            GLASS_REFLECTION_WIDE_MAX_ALPHA * envelope);
-    float coreCenter = left + span * (0.06f + 0.88f * ((phase + 0.08f) % 1f));
-    float coreSlant = Math.min(span * 0.10f, 96f);
+            phase,
+            0.00f,
+            0.065f,
+            Math.min(132f, Math.min(width * 0.11f, height * 0.46f)),
+            Math.min(34f, Math.min(height * 0.105f, width * 0.036f)),
+            0.48f,
+            left,
+            right,
+            top,
+            bottom);
     offset =
-        writeBand(
+        writeGlint(
             target,
             offset,
-            Math.max(left, coreCenter - coreSlant * 0.5f),
-            top + (bottom - top) * 0.03f,
-            Math.min(right, coreCenter + coreSlant * 0.5f),
-            top + (bottom - top) * 0.62f,
-            Math.min(5f, Math.max(2f, width * 0.006f)),
-            GLASS_REFLECTION_MAX_ALPHA * envelope);
+            phase,
+            0.43f,
+            0.115f,
+            Math.min(64f, Math.min(width * 0.055f, height * 0.24f)),
+            Math.min(12f, Math.min(height * 0.04f, width * 0.013f)),
+            0.66f,
+            left,
+            right,
+            top,
+            bottom);
     return offset / GLASS_REFLECTION_STRIDE;
+  }
+
+  /**
+   * 返回椭圆反光某一层的缩放比例与透明度系数。
+   *
+   * <p>四层共享同一中心，越靠内越小、越亮；浅深主题与所有预览都读取同一组系数， 避免某条路径单独把光斑画成硬边。
+   */
+  public static float glassGlintLayerScale(int layer) {
+    requireGlintLayer(layer);
+    switch (layer) {
+      case 0:
+        return 1.00f;
+      case 1:
+        return 0.74f;
+      case 2:
+        return 0.48f;
+      default:
+        return 0.24f;
+    }
+  }
+
+  /** 返回椭圆反光某一层的透明度系数；外层淡而宽，内层亮而小。 */
+  public static float glassGlintLayerAlphaFactor(int layer) {
+    requireGlintLayer(layer);
+    switch (layer) {
+      case 0:
+        return 0.20f;
+      case 1:
+        return 0.36f;
+      case 2:
+        return 0.62f;
+      default:
+        return 0.88f;
+    }
+  }
+
+  /** 外层两层用环境冷光，内层两层用更亮的反光核心；渲染器据同一规则选色。 */
+  public static boolean glassGlintLayerUsesCore(int layer) {
+    requireGlintLayer(layer);
+    return layer >= 2;
+  }
+
+  /**
+   * 把一层椭圆反光写成三角形扇顶点。
+   *
+   * <p>第 0 个点为椭圆中心，之后是已按倾角旋转的闭合轮廓点；运行时可一次性提交三角扇， 预览可按同一组轮廓构造 `Path2D`，从而保证两种后端共享完全相同的几何。
+   */
+  public static int writeGlassGlintLayerVertices(
+      float centerX,
+      float centerY,
+      float halfLength,
+      float halfWidth,
+      float angleRadians,
+      int layer,
+      float[] target) {
+    requireFinite(centerX, "centerX");
+    requireFinite(centerY, "centerY");
+    requireFinite(halfLength, "halfLength");
+    requireFinite(halfWidth, "halfWidth");
+    requireFinite(angleRadians, "angleRadians");
+    requireGlintLayer(layer);
+    if (!(halfLength > 0f) || !(halfWidth > 0f)) {
+      throw new IllegalArgumentException("glint half axes must be positive");
+    }
+    if (target == null || target.length < GLASS_GLINT_VERTEX_FLOATS) {
+      throw new IllegalArgumentException("glint vertex target is too small");
+    }
+    float scale = glassGlintLayerScale(layer);
+    float axisCosine = (float) Math.cos(angleRadians);
+    float axisSine = (float) Math.sin(angleRadians);
+    // 内层沿长轴略微向前收，让软边不是完全机械的同心跳圈，仍保持完全确定的几何。
+    float innerShift = halfLength * (1f - scale) * 0.055f;
+    float layerCenterX = centerX + axisCosine * innerShift;
+    float layerCenterY = centerY + axisSine * innerShift;
+    float scaledLength = halfLength * scale;
+    float scaledWidth = halfWidth * scale;
+    int index = 0;
+    target[index++] = layerCenterX;
+    target[index++] = layerCenterY;
+    for (int step = 0; step <= GLASS_GLINT_SEGMENTS; step++) {
+      float localX = GLINT_UNIT_COSINE[step] * scaledLength;
+      float localY = GLINT_UNIT_SINE[step] * scaledWidth;
+      target[index++] = layerCenterX + localX * axisCosine - localY * axisSine;
+      target[index++] = layerCenterY + localX * axisSine + localY * axisCosine;
+    }
+    return index;
+  }
+
+  /**
+   * 返回玻璃内缘折光某一层相对开口边缘的内缩距离。
+   *
+   * <p>最外层最多深入 28px，按短边缩放后小舷窗不会出现夸张的大暗角；每层从开口边缘向内 铺到对应内缩距离，重叠后形成由边缘向中心衰减的局部光带，中心区域保持完全通透。
+   */
+  public static float glassEdgeGlowInset(int layer, float width, float height) {
+    requireEdgeGlowLayer(layer);
+    requireFinite(width, "width");
+    requireFinite(height, "height");
+    if (width <= 0f || height <= 0f) {
+      return 0f;
+    }
+    float shortSide = Math.min(width, height);
+    float deepest = Math.min(28f, Math.max(4f, shortSide * 0.085f));
+    switch (layer) {
+      case 0:
+        return deepest;
+      case 1:
+        return deepest * 0.70f;
+      case 2:
+        return deepest * 0.45f;
+      case 3:
+        return deepest * 0.25f;
+      default:
+        return deepest * 0.10f;
+    }
+  }
+
+  /** 返回内缘折光某一层的透明度；随玻璃呼吸变化，最贴边一层最亮。 */
+  public static float glassEdgeGlowAlpha(int layer, long animationTimeNanos) {
+    requireEdgeGlowLayer(layer);
+    float factor;
+    switch (layer) {
+      case 0:
+        factor = 0.08f;
+        break;
+      case 1:
+        factor = 0.11f;
+        break;
+      case 2:
+        factor = 0.14f;
+        break;
+      case 3:
+        factor = 0.17f;
+        break;
+      default:
+        factor = 0.22f;
+        break;
+    }
+    return glassRimAlpha(animationTimeNanos) * factor;
   }
 
   /**
@@ -432,18 +579,7 @@ public final class TradingWorkstationPortholeV1 {
     return (float) (0.5d + 0.5d * Math.sin(radians));
   }
 
-  /** 返回白色玻璃基底透明度，范围 5%–10%。 */
-  public static float glassWhiteAlpha(long animationTimeNanos) {
-    return between(
-        GLASS_WHITE_MIN_ALPHA, GLASS_WHITE_MAX_ALPHA, breathingPhase(animationTimeNanos));
-  }
-
-  /** 返回呼吸高光透明度，范围 0–5%；与白色基底叠加后整体白度保持 5%–15%。 */
-  public static float glassSheenAlpha(long animationTimeNanos) {
-    return between(0f, GLASS_SHEEN_MAX_ALPHA, breathingPhase(animationTimeNanos));
-  }
-
-  /** 返回蓝绿色冷调玻璃染色透明度，范围 1.5%–4.5%。 */
+  /** 返回玻璃染色透明度，范围 1.0%–2.8%；只保留材质底色，不再叠加整块白色滤镜。 */
   public static float glassTintAlpha(long animationTimeNanos) {
     return between(GLASS_TINT_MIN_ALPHA, GLASS_TINT_MAX_ALPHA, breathingPhase(animationTimeNanos));
   }
@@ -458,22 +594,68 @@ public final class TradingWorkstationPortholeV1 {
     return minimum + (maximum - minimum) * clamped;
   }
 
-  private static int writeBand(
+  private static int writeGlint(
       float[] target,
       int offset,
-      float x1,
-      float y1,
-      float x2,
-      float y2,
-      float width,
-      float alpha) {
-    target[offset++] = x1;
-    target[offset++] = y1;
-    target[offset++] = x2;
-    target[offset++] = y2;
-    target[offset++] = Math.max(0f, width);
-    target[offset++] = Math.max(0f, Math.min(1f, alpha));
+      float phase,
+      float phaseOffset,
+      float peakAlpha,
+      float halfLength,
+      float halfWidth,
+      float angleRadians,
+      float left,
+      float right,
+      float top,
+      float bottom) {
+    float shifted = phase + phaseOffset;
+    shifted -= (float) Math.floor(shifted);
+    float envelope = Math.max(0f, (float) Math.sin(Math.PI * shifted));
+    float safeLength = Math.max(8f, halfLength);
+    float safeWidth = Math.max(3f, halfWidth);
+    float axisCosine = (float) Math.cos(angleRadians);
+    float axisSine = (float) Math.sin(angleRadians);
+    // 旋转椭圆的轴对齐包围盒半宽/半高；用包围盒夹住圆心，保证光斑不会越过玻璃安全区。
+    float extentX =
+        (float)
+            Math.sqrt(
+                safeLength * axisCosine * safeLength * axisCosine
+                    + safeWidth * axisSine * safeWidth * axisSine);
+    float extentY =
+        (float)
+            Math.sqrt(
+                safeLength * axisSine * safeLength * axisSine
+                    + safeWidth * axisCosine * safeWidth * axisCosine);
+    float minCenterX = left + extentX;
+    float maxCenterX = Math.max(minCenterX, right - extentX);
+    float minCenterY = top + extentY;
+    float maxCenterY = Math.max(minCenterY, bottom - extentY);
+    float horizontal = 0.08f + 0.84f * shifted;
+    float verticalWave =
+        0.54f
+            - 0.24f * (float) Math.sin(Math.PI * shifted)
+            + 0.08f * (float) Math.sin(Math.PI * 2d * shifted + 0.65f);
+    float vertical = Math.max(0f, Math.min(1f, verticalWave));
+    float centerX = minCenterX + (maxCenterX - minCenterX) * horizontal;
+    float centerY = minCenterY + (maxCenterY - minCenterY) * vertical;
+    target[offset++] = centerX;
+    target[offset++] = centerY;
+    target[offset++] = safeLength;
+    target[offset++] = safeWidth;
+    target[offset++] = angleRadians;
+    target[offset++] = Math.max(0f, Math.min(1f, peakAlpha * envelope));
     return offset;
+  }
+
+  private static void requireGlintLayer(int layer) {
+    if (layer < 0 || layer >= GLASS_GLINT_LAYERS) {
+      throw new IllegalArgumentException("glint layer out of range: " + layer);
+    }
+  }
+
+  private static void requireEdgeGlowLayer(int layer) {
+    if (layer < 0 || layer >= GLASS_EDGE_GLOW_LAYERS) {
+      throw new IllegalArgumentException("edge glow layer out of range: " + layer);
+    }
   }
 
   /**

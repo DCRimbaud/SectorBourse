@@ -243,6 +243,68 @@ impl InstrumentPriceHistory {
             .or_else(|| self.completed.as_deref()?.chunk.samples.last())
     }
 
+    /// 返回保留历史中最早写入的样本；只沿已完成块链走到最旧块，不复制样本列表。
+    ///
+    /// 该入口服务于“开局至今”周期。历史按块从新到旧连接，因此只要走到最旧的已完成块并取
+    /// 第一条样本即可；若尚未形成完整块，则直接读取尾部块的第一条样本。
+    fn earliest(&self) -> Option<&LiveMarketPriceSampleV1> {
+        let mut cursor = self.completed.as_deref();
+        if cursor.is_none() {
+            return self.tail.samples.first();
+        }
+        while let Some(node) = cursor {
+            match node.previous.as_deref() {
+                Some(previous) => cursor = Some(previous),
+                None => return node.chunk.samples.first(),
+            }
+        }
+        None
+    }
+
+    /// 在 `[earliest_day, latest_day]` 内寻找键最大的样本，即目标日当天或之前最近的一条。
+    ///
+    /// 从尾部块到旧块逆序扫描，避免为了一个参考价把完整历史复制成 `Vec`；多 tick 日会命中
+    /// 当日最后一个 tick，和纯函数 `market_period_reference_price_raw` 的参考价选择一致。
+    fn latest_sample_in_day_range(
+        &self,
+        earliest_day: i128,
+        latest_day: i128,
+    ) -> Option<&LiveMarketPriceSampleV1> {
+        if let Some(sample) =
+            Self::chunk_latest_sample_in_day_range(&self.tail, earliest_day, latest_day)
+        {
+            return Some(sample);
+        }
+        let mut cursor = self.completed.as_deref();
+        while let Some(node) = cursor {
+            if let Some(sample) =
+                Self::chunk_latest_sample_in_day_range(&node.chunk, earliest_day, latest_day)
+            {
+                return Some(sample);
+            }
+            cursor = node.previous.as_deref();
+        }
+        None
+    }
+
+    fn chunk_latest_sample_in_day_range(
+        chunk: &PriceHistoryChunk,
+        earliest_day: i128,
+        latest_day: i128,
+    ) -> Option<&LiveMarketPriceSampleV1> {
+        for sample in chunk.samples.iter().rev() {
+            let day = i128::from(sample.day_id);
+            if day > latest_day {
+                continue;
+            }
+            if day < earliest_day {
+                break;
+            }
+            return Some(sample);
+        }
+        None
+    }
+
     fn newest_chunks(&self) -> Vec<&PriceHistoryChunk> {
         let mut chunks = Vec::new();
         if !self.tail.samples.is_empty() {
@@ -501,6 +563,64 @@ impl LiveMarketPriceHistoryV1 {
             .get(instrument_id)
             .and_then(|history| history.last())
             .copied()
+    }
+
+    /// 返回单个标的保留历史最早样本的价格原始值，供“开局至今”周期使用。
+    ///
+    /// 未知标的或空历史返回 `None`；该查询不按日期裁剪，也不受单次分页 5,000 条上限影响。
+    #[must_use]
+    pub fn earliest_price_raw(&self, instrument_id: &str) -> Option<i64> {
+        self.instruments
+            .get(instrument_id)
+            .and_then(|history| history.earliest())
+            .map(|sample| sample.price_raw)
+    }
+
+    /// 直接从完整块历史计算固定回看周期的参考价，不截断多 tick 日或三年以上历史。
+    ///
+    /// 规则与 `market_period_reference_price_raw` 一致：当前日不足回看窗口时取最早样本；
+    /// 否则先找目标日前后 7 天内最晚的样本，缺失再退回最早样本。这里按块反向定位目标日，
+    /// 只读取命中的一条样本，避免每个公司每次刷新都复制 366 条甚至更多历史。
+    pub fn period_reference_price_raw(
+        &self,
+        instrument_id: &str,
+        current_day_id: i64,
+        lookback_days: i64,
+    ) -> Result<Option<i64>, crate::market_period_return::MarketPeriodReturnErrorV1> {
+        if current_day_id < 0 {
+            return Err(crate::market_period_return::MarketPeriodReturnErrorV1::InvalidCurrentDay);
+        }
+        if lookback_days < 1 {
+            return Err(
+                crate::market_period_return::MarketPeriodReturnErrorV1::InvalidLookbackDays,
+            );
+        }
+        let Some(history) = self.instruments.get(instrument_id) else {
+            return Ok(None);
+        };
+        let Some(earliest) = history.earliest() else {
+            return Ok(None);
+        };
+        let current = i128::from(current_day_id);
+        if i128::from(earliest.day_id) > current {
+            return Ok(None);
+        }
+        let lookback = i128::from(lookback_days);
+        if current < lookback {
+            return Ok(Some(earliest.price_raw));
+        }
+        let Some(target_day) = current.checked_sub(lookback) else {
+            return Err(crate::market_period_return::MarketPeriodReturnErrorV1::InvalidCurrentDay);
+        };
+        let earliest_day = target_day
+            .checked_sub(i128::from(
+                crate::market_period_return::MARKET_PERIOD_MAX_REFERENCE_STALENESS_DAYS,
+            ))
+            .unwrap_or(i128::MIN);
+        let target = history.latest_sample_in_day_range(earliest_day, target_day);
+        Ok(Some(
+            target.map_or(earliest.price_raw, |sample| sample.price_raw),
+        ))
     }
 
     /// 返回单个标的最近的日收盘窗口，仅从分块末尾向前读取所需天数。
@@ -1201,6 +1321,62 @@ mod tests {
         assert_eq!(older.len(), 205);
         assert_eq!(older[0].tick(), 0);
         assert_eq!(older[204].tick(), 204);
+        Ok(())
+    }
+
+    #[test]
+    fn period_queries_cover_multitick_three_year_and_earliest_history() -> Result<(), Box<dyn Error>>
+    {
+        let mut history = LiveMarketPriceHistoryV1::empty()?;
+        let mut expected = Vec::new();
+        for day in 0..1_100_u64 {
+            for tick in 0..2_u64 {
+                let price_raw = 100_000 + i64::try_from(day * 10 + tick)?;
+                let sample = LiveMarketPriceSampleV1::new(
+                    day,
+                    tick,
+                    Price::from_raw(price_raw)?,
+                    day * 2 + tick + 1,
+                )?;
+                append_sample_for_test(&mut history, "equity:alpha", sample)?;
+                expected.push(
+                    super::super::market_period_return::MarketPeriodPriceSampleV1::new(
+                        i64::try_from(day)?,
+                        i64::try_from(tick)?,
+                        price_raw,
+                    )
+                    .expect("valid period sample"),
+                );
+            }
+        }
+        refresh_hash_for_test(&mut history)?;
+
+        assert_eq!(history.earliest_price_raw("equity:alpha"), Some(100_000));
+        assert_eq!(history.earliest_price_raw("equity:missing"), None);
+        for (current_day, lookback) in [(1_099_i64, 7_i64), (1_099, 365), (1_099, 1_095)] {
+            let expected_reference =
+                super::super::market_period_return::market_period_reference_price_raw(
+                    &expected,
+                    current_day,
+                    lookback,
+                )
+                .expect("valid pure period lookup");
+            assert_eq!(
+                history
+                    .period_reference_price_raw("equity:alpha", current_day, lookback)
+                    .expect("valid stored period lookup"),
+                expected_reference
+            );
+        }
+        assert_eq!(
+            history
+                .period_reference_price_raw("equity:missing", 10, 30)
+                .expect("unknown instrument lookup"),
+            None
+        );
+        assert!(history
+            .period_reference_price_raw("equity:alpha", 10, 0)
+            .is_err());
         Ok(())
     }
 

@@ -24,7 +24,7 @@ use sxb_application::{
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyIdentityV1,
 };
-use sxb_types::Price;
+use sxb_types::{Price, MAX_PRICE_RAW};
 
 const LISTING_DAY: i64 = 12;
 const FALLBACK_RAW: i64 = 10_000;
@@ -211,8 +211,13 @@ fn eligible_companies_plan_in_fundamental_first_deterministic_order() {
         .fundamental_price_available());
     assert!(!plan.selections()[1].fundamental_price_available());
     assert_eq!(plan.selections()[1].reference_price(), price(FALLBACK_RAW));
-    assert!(plan.primary().expect("primary").reference_price().raw() >= 6_300_000);
-    assert!(plan.primary().expect("primary").reference_price().raw() <= 63_000_000);
+    let primary_reference_raw = plan.primary().expect("primary").reference_price().raw();
+    assert!(primary_reference_raw >= 6_300_000);
+    assert!(
+        primary_reference_raw > 63_000_000,
+        "new default policy must not keep the retired 20B market-cap ceiling"
+    );
+    assert!(primary_reference_raw <= MAX_PRICE_RAW);
     assert_eq!(plan.plan_hash(), repeat.plan_hash());
     assert_eq!(plan, repeat);
 }

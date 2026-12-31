@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.sectorbourse.ui.TextInputStateV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 运行时与 Java2D 示意共同消费的数值输入 Modal 面板。 */
 public final class NumericInputModalV1 extends UiContainer {
@@ -266,9 +267,11 @@ public final class NumericInputModalV1 extends UiContainer {
     Objects.requireNonNull(context, "context");
     UiTheme theme = context.theme();
     float radius = UiRoundedGlassPaintV1.modalRadius(context);
-    UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), theme.colors().surfaceAlternate(), 0.96f, radius);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), theme.colors().focus(), 0.024f, radius);
+    // 弹窗底板预先混出不透明表面色；底层行情和按钮不透出，避免输入数字时背景仍在“动”。
+    int modalSurface =
+        TradingWorkstationPaletteV1.mixRgb(
+            theme.colors().surfaceAlternate(), theme.colors().focus(), 0.024f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), modalSurface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
         context, bounds(), theme.colors().focus(), 0.88f, 1.25f, radius);
     UiRoundedGlassPaintV1.fill(

@@ -191,7 +191,10 @@ class PreviewRuntimeParityContractTest {
         companyResearch,
         "CompanyResearchContentV1.newsBoard(",
         "\"342.00M\"",
-        "CompanyResearchViewV1.newsPageCapacity(viewHeight)");
+        "t(\"全部历史\")");
+    // 公司资讯已经统一为单一纵向滚动板；夹具若继续按分页容量裁剪，预览会再次与生产
+    // “一次加载完整历史列表”的 retained 结构分叉。
+    assertFalse(companyResearch.contains("CompanyResearchViewV1.newsPageCapacity"));
     assertFalse(workstation.contains("new CompanyResearchContentV1("));
     // 预览顶栏必须复用生产 retained Header；手绘第二实现会让导航与英文布局和实机漂移。
     assertFalse(workstation.contains("PreviewRedesignHeaderV1"));

@@ -1475,13 +1475,19 @@ class GameEntryContractTest {
     assertFalse(workspaceBody.contains("renderWorkstationCompanyMain("));
     assertTrue(dialog.contains("new CompanyResearchViewV1("));
     assertTrue(dialog.contains("companyResearchUiRoot.dispatchInput(normalized)"));
-    assertTrue(dialog.contains("CompanyResearchViewV1.newsPageCapacity("));
+    assertTrue(dialog.contains("companyResearchView.findNewsCard("));
     assertTrue(previewMain.contains("drawCompanyResearchView("));
     assertFalse(previewMain.contains("drawCompanyMain("));
     assertFalse(previewMain.contains("drawCompanyResearchTabs("));
     assertTrue(preview.contains("new CompanyResearchViewV1("));
     assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
-    assertTrue(companyFixture.contains("CompanyResearchViewV1.newsPageCapacity("));
+    assertTrue(companyFixture.contains("CompanyResearchContentV1.newsBoard("));
+    String companyView =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyResearchViewV1.java");
+    assertTrue(companyView.contains("new CompanyNewsBoardViewV1("));
+    assertTrue(companyView.contains("newsBoardView.scrollView()"));
   }
 
   @Test
@@ -1626,7 +1632,8 @@ class GameEntryContractTest {
     assertTrue(method.contains("session.companyNewsFilter"));
     assertTrue(method.contains("companyNewsFeedBlock("));
     assertTrue(method.contains("CompanyResearchContentV1.newsBoard("));
-    assertTrue(method.contains("CompanyResearchViewV1.newsPageCapacity("));
+    assertTrue(method.contains("builtCards.cards()"));
+    assertFalse(method.contains("newsPageCapacity("));
     assertFalse(method.contains("companySignalDirectionText(signal)"));
     assertFalse(english.contains("\"sxb.ui.company.news_confidence\""));
     assertFalse(chinese.contains("\"sxb.ui.company.news_confidence\""));
@@ -2240,7 +2247,7 @@ class GameEntryContractTest {
     assertTrue(packaged.contains("\"includeUpgrading\": false"));
     assertTrue(packaged.contains("\"bootstrapSharesOutstandingBillions\": 0.01"));
     assertTrue(packaged.contains("\"bootstrapMinimumMarketCapBillions\": 6.3"));
-    assertTrue(packaged.contains("\"bootstrapMaximumMarketCapBillions\": 20.0"));
+    assertTrue(packaged.contains("\"bootstrapMaximumMarketCapBillions\": 1000000.0"));
     assertTrue(packaged.contains("\"bootstrapFallbackPriceCredits\": 1000.0"));
     assertTrue(packaged.contains("\"companyNames\""));
     assertTrue(packaged.contains("\"playerCivil\": \"\""));
@@ -2479,9 +2486,13 @@ class GameEntryContractTest {
     String geometry = read("src/main/java/org/sectorbourse/ui/TradingWorkstationPortholeV1.java");
     assertTrue(geometry.contains("MIN_VISIBLE_HEIGHT = 84f"));
     assertTrue(geometry.contains("OPENING_RADIUS = 64f"));
-    assertTrue(geometry.contains("GLASS_WHITE_MIN_ALPHA = 0.05f"));
-    assertTrue(geometry.contains("GLASS_WHITE_MAX_ALPHA = 0.10f"));
-    assertTrue(geometry.contains("GLASS_SHEEN_MAX_ALPHA = 0.05f"));
+    assertTrue(geometry.contains("GLASS_TINT_MIN_ALPHA = 0.010f"));
+    assertTrue(geometry.contains("GLASS_TINT_MAX_ALPHA = 0.028f"));
+    assertTrue(geometry.contains("GLASS_EDGE_GLOW_LAYERS = 5"));
+    assertTrue(geometry.contains("GLASS_REFLECTION_STRIDE = 6"));
+    assertTrue(geometry.contains("GLASS_GLINT_SEGMENTS = 16"));
+    assertFalse(geometry.contains("glassWhiteAlpha"));
+    assertFalse(geometry.contains("glassSheenAlpha"));
     assertTrue(geometry.contains("GLASS_TINT_RGB = 0x62bfca"));
     assertTrue(geometry.contains("BREATH_PERIOD_NANOS = 7_200_000_000L"));
     assertTrue(geometry.contains("remainingInViewport("));
@@ -2508,10 +2519,20 @@ class GameEntryContractTest {
     assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.FRAME_BAND"));
     assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.openingRadius("));
     assertTrue(previewReadOnly.contains("effectiveAnimationTimeNanos(animationTimeNanos)"));
-    assertTrue(previewReadOnly.contains("glassWhiteAlpha(effectiveTimeNanos)"));
-    assertTrue(previewReadOnly.contains("glassSheenAlpha(effectiveTimeNanos)"));
     assertTrue(previewReadOnly.contains("glassTintAlpha(effectiveTimeNanos)"));
     assertTrue(previewReadOnly.contains("glassRimAlpha(effectiveTimeNanos)"));
+    assertTrue(previewReadOnly.contains("PreviewPortholeGlowV1.paintEdgeGlow("));
+    assertTrue(previewReadOnly.contains("writeGlassReflectionGlints("));
+    assertFalse(previewReadOnly.contains("glassWhiteAlpha"));
+    assertFalse(previewReadOnly.contains("glassSheenAlpha"));
+    String runtimePortholePaint =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPaintV1.java");
+    assertTrue(runtimePortholePaint.contains("drawPortholeGlassEdgeGlow("));
+    assertTrue(runtimePortholePaint.contains("writeGlassReflectionGlints("));
+    assertFalse(runtimePortholePaint.contains("glassWhiteAlpha"));
+    assertFalse(runtimePortholePaint.contains("glassSheenAlpha"));
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     assertTrue(preview.contains("PreviewReadOnlyDataV1.paintPorthole("));
@@ -3966,7 +3987,11 @@ class GameEntryContractTest {
     assertTrue(
         plugin.contains("hasListenerOfClass(StarsectorMonthlyDividendIncomeListenerV1.class)"));
     assertTrue(listener.contains("implements EconomyTickListener"));
-    assertTrue(listener.contains("SectorBourseModPlugin.tradingRuntimeSession()"));
+    // 周期监听器必须走安静查询，新生存档的合法延迟绑定窗口不能制造 AUTHORITY-NULL 事故。
+    assertTrue(listener.contains("SectorBourseModPlugin.tradingRuntimeSessionIfBound()"));
+    assertTrue(
+        plugin.contains(
+            "public static synchronized Optional<TradingRuntimeSessionV1> tradingRuntimeSessionIfBound()"));
     assertFalse(listener.contains("SectorBourseModPlugin.runtimeSession()"));
     assertFalse(listener.contains("import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;"));
     assertTrue(listener.contains("SharedData.getData().getCurrentReport()"));
@@ -4240,7 +4265,7 @@ class GameEntryContractTest {
     assertTrue(surfaces.contains("CHART = 1f"));
     assertFalse(surfaces.contains("BLOTTER"));
     String porthole = read("src/main/java/org/sectorbourse/ui/TradingWorkstationPortholeV1.java");
-    assertTrue(porthole.contains("GLASS_WHITE_MIN_ALPHA"));
+    assertTrue(porthole.contains("GLASS_TINT_MIN_ALPHA"));
     assertTrue(porthole.contains("GLASS_TINT_RGB"));
     assertFalse(dialog.contains("SmallAsciiGlyphAtlasV1"));
     assertFalse(

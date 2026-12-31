@@ -16,6 +16,13 @@ class MarketPerformancePeriodV1Test {
     assertEquals(MarketPerformancePeriodV1.QUARTER, MarketPerformancePeriodV1.MONTH.next());
     assertEquals(MarketPerformancePeriodV1.HALF_YEAR, MarketPerformancePeriodV1.QUARTER.next());
     assertEquals(MarketPerformancePeriodV1.YEAR, MarketPerformancePeriodV1.HALF_YEAR.next());
-    assertEquals(MarketPerformancePeriodV1.WEEK, MarketPerformancePeriodV1.YEAR.next());
+    assertEquals(MarketPerformancePeriodV1.THREE_YEAR, MarketPerformancePeriodV1.YEAR.next());
+    assertEquals(
+        MarketPerformancePeriodV1.SINCE_START, MarketPerformancePeriodV1.THREE_YEAR.next());
+    assertEquals(MarketPerformancePeriodV1.WEEK, MarketPerformancePeriodV1.SINCE_START.next());
+    assertEquals(
+        "sxb.ui.market.period.three_year", MarketPerformancePeriodV1.THREE_YEAR.labelKey());
+    assertEquals(
+        "sxb.ui.market.period.since_start", MarketPerformancePeriodV1.SINCE_START.labelKey());
   }
 }

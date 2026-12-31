@@ -465,13 +465,15 @@ public final class StarsectorBitmapFontV1 {
     return normalized;
   }
 
-  /** 纯函数形式供独立测试锁定 `default` 别名的游戏默认字体解析与安全回退。 */
+  /** 纯函数形式供独立测试锁定 `default*` 逻辑字号别名的游戏默认字体解析与安全回退。 */
   static String normalizeFontKey(String fontKey, String gameDefaultFont) {
     String normalized = Objects.requireNonNull(fontKey, "fontKey").trim();
     if (normalized.isEmpty()) {
       throw new IllegalArgumentException("fontKey must not be blank");
     }
-    if (!DEFAULT_FONT_KEY.equals(normalized)) {
+    // default12/default13/default20bold 只是逻辑字号，不存在的同名 FNT 绝不能直接交给宿主；
+    // 所有这类键都必须指向 gameDefaultFont，再由 renderScale 按目标字号统一缩放。
+    if (!isLogicalDefaultAlias(normalized)) {
       return normalized;
     }
     String configured = gameDefaultFont == null ? "" : gameDefaultFont.trim().replace('\\', '/');

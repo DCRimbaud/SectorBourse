@@ -567,11 +567,11 @@ mod tests {
         assert_eq!(valuation["status"], "VALUATION_POLICY_READY");
         assert_eq!(
             valuation["valuationPolicy"]["policyVersion"],
-            "npc-equity-market-cap-anchor-v4"
+            "npc-equity-market-cap-anchor-v5"
         );
         assert_eq!(
             valuation["valuationPolicy"]["policyHash"],
-            "3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1"
+            "16eb9382872dba5b63da60a93d698ba829caffab660f34bfa4dde410fe162f5d"
         );
         assert!(valuation["valuationPolicy"]["maximumMarketCapCredits"]
             .as_i64()
@@ -715,7 +715,7 @@ mod tests {
         );
         assert_eq!(
             response["valuationPolicy"]["policyVersion"],
-            "npc-equity-market-cap-anchor-v4"
+            "npc-equity-market-cap-anchor-v5"
         );
         assert_eq!(
             response["lifecyclePolicy"]["policyVersion"],

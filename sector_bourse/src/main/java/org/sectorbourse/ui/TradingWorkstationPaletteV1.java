@@ -66,6 +66,18 @@ public final class TradingWorkstationPaletteV1 {
   public static int ARMOR_LIGHT_HALO_INNER;
   public static int HEADER_CARD;
 
+  /**
+   * 独立装饰强调色阶：只服务已批准页面的结构切面、角部体块和局部色场。
+   *
+   * <p>浅色主题采用暖橙/琥珀且全部预合成成不透明色，避免低透明橙叠白后发灰；深色主题单独 设计为低明度冷青蓝，不做浅色反相。它们与 warning、positive、negative 等语义
+   * token 完全 隔离，卡片装饰不得再读取指标语义色。
+   */
+  public static int DECOR_ACCENT_SOFT;
+
+  public static int DECOR_ACCENT;
+  public static int DECOR_ACCENT_STRONG;
+  public static int DECOR_ON_ACCENT;
+
   private static volatile TerminalThemeModeV1 activeMode = DEFAULT_MODE;
 
   static {
@@ -131,6 +143,11 @@ public final class TradingWorkstationPaletteV1 {
     ARMOR_LIGHT_HALO_OUTER = withAlpha(ACCENT, 0x24);
     ARMOR_LIGHT_HALO_INNER = withAlpha(ACCENT, 0x70);
     HEADER_CARD = 0xff1f242c;
+    DECOR_ACCENT_SOFT = 0xff14313f;
+    DECOR_ACCENT = 0xff1b4860;
+    DECOR_ACCENT_STRONG = 0xff24637f;
+    DECOR_ON_ACCENT =
+        ensureContrast(chooseInk(DECOR_ACCENT_STRONG), DECOR_ACCENT_STRONG, TEXT_CONTRAST);
   }
 
   private static void applyLight() {
@@ -173,6 +190,12 @@ public final class TradingWorkstationPaletteV1 {
     ARMOR_LIGHT_HALO_OUTER = withAlpha(ARMOR_LIGHT, 0x20);
     ARMOR_LIGHT_HALO_INNER = withAlpha(ARMOR_LIGHT, 0x66);
     HEADER_CARD = 0xffeef5fb;
+    // 暖橙三档已经与白/浅灰卡片底色预合成，不再依赖运行时混色制造“柔和橙”。
+    DECOR_ACCENT_SOFT = 0xffffe8c2;
+    DECOR_ACCENT = 0xfff2c16d;
+    DECOR_ACCENT_STRONG = 0xffd98f2d;
+    DECOR_ON_ACCENT =
+        ensureContrast(chooseInk(DECOR_ACCENT_STRONG), DECOR_ACCENT_STRONG, TEXT_CONTRAST);
   }
 
   /** 返回给定实心表面最适合的黑色或白色文字；严格选择对比度更高的一侧。 */

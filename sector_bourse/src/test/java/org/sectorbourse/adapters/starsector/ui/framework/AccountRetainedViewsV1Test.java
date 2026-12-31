@@ -14,7 +14,9 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 
@@ -66,7 +68,7 @@ class AccountRetainedViewsV1Test {
     UiProductionDataChainV1.Scope scope = UiProductionDataChainV1.collect(collector);
     try {
       new AccountInspectorViewV1(430, 900, inspectorContent(false));
-      new AccountCalendarViewV1(1100, 760, calendarContent());
+      new AccountCalendarViewV1(1100, 760, calendarContent(() -> {}));
     } finally {
       scope.close();
     }
@@ -74,6 +76,133 @@ class AccountRetainedViewsV1Test {
     assertTrue(
         collector.inventory().validate().passed(), collector.inventory().validate().summary());
     assertFalse(collector.inventory().entries().isEmpty());
+  }
+
+  @Test
+  void fullCalendarBackButtonInvokesRealContentAction() {
+    AtomicInteger closeCount = new AtomicInteger();
+    AccountCalendarViewV1 view =
+        new AccountCalendarViewV1(1100, 760, calendarContent(closeCount::incrementAndGet));
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1100, 760), context);
+
+    Button close = view.closeButton();
+    UiRect bounds = close.bounds();
+    assertTrue(bounds.isPositive(), "calendar back button must own a real hit rectangle");
+    float x = bounds.x() + bounds.width() * 0.5f;
+    float y = bounds.y() + bounds.height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0)));
+    assertEquals(
+        1, closeCount.get(), "back button must invoke the presenter close callback exactly once");
+  }
+
+  @Test
+  void fullCalendarToolbarControlsDoNotOverlapAtProductionWidths() {
+    for (int width : new int[] {760, 1100, 1400}) {
+      AccountCalendarViewV1 view = new AccountCalendarViewV1(width, 760, calendarContent(() -> {}));
+      UiRoot root = new UiRoot(view);
+      UiFrameworkTestSupport.RecordingRenderContext context =
+          new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+      root.layout(UiRect.viewport(width, 760), context);
+
+      List<UiRect> toolbar = new ArrayList<UiRect>();
+      for (UiNode target : view.focusTargets()) {
+        if (target instanceof Button || target instanceof Tabs) {
+          UiRect bounds = target.bounds();
+          assertTrue(
+              bounds.x() >= 0f
+                  && bounds.y() >= 0f
+                  && bounds.right() <= width
+                  && bounds.bottom() <= 760f,
+              "toolbar control escaped calendar bounds at " + width + ": " + bounds);
+          toolbar.add(bounds);
+        }
+      }
+      assertTrue(toolbar.size() >= 5, "calendar toolbar controls are missing");
+      for (int first = 0; first < toolbar.size(); first++) {
+        for (int second = first + 1; second < toolbar.size(); second++) {
+          assertFalse(
+              overlaps(toolbar.get(first), toolbar.get(second)),
+              "calendar toolbar controls overlap at "
+                  + width
+                  + ": "
+                  + toolbar.get(first)
+                  + " / "
+                  + toolbar.get(second));
+        }
+      }
+    }
+  }
+
+  @Test
+  void accountDashboardRiskScaleAndSparklineUseRealPolicyAndSeries() {
+    AccountDashboardContentV1 content =
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER);
+    assertEquals(0.115f, content.risk().liquidationProgress(), 0.0001f);
+    assertEquals(0.150f, content.risk().maintenanceProgress(), 0.0001f);
+    assertEquals(0.175f, content.risk().warningProgress(), 0.0001f);
+    AccountDashboardViewV1 view = new AccountDashboardViewV1(1366, 768, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1366, 768), context);
+    root.paint(context);
+    assertFalse(
+        context.lineSegments().isEmpty(),
+        "account sparkline must receive smoothed geometry from the shared MetricStrip rules");
+    assertTrue(
+        context.fills().stream()
+            .anyMatch(
+                value ->
+                    value.contains(Integer.toHexString(UiTheme.defaults().colors().warning()))),
+        "risk threshold marks and legend must expose semantic warning color");
+  }
+
+  @Test
+  void selectedPositionCompanyNameKeepsInnerPaddingFromRowOutline() {
+    AccountDashboardContentV1 content =
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER);
+    AccountDashboardViewV1 view = new AccountDashboardViewV1(1366, 768, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1366, 768), context);
+    root.paint(context);
+    UiNode rows = nodeBySimpleName(view, "PositionRowsNode");
+    assertTrue(rows != null && rows.bounds().isPositive(), "position rows node must be retained");
+    UiRect companyText = null;
+    List<String> painted = context.texts();
+    List<UiRect> bounds = context.textBounds();
+    for (int index = 0; index < painted.size(); index++) {
+      if (painted.get(index).startsWith("天工集团:")) {
+        companyText = bounds.get(index);
+        break;
+      }
+    }
+    assertTrue(companyText != null, "selected company name must be painted");
+    // 选中行框从 rows 节点边界内缩 1px；首列文字再内缩 8px，保留至少 6px 可见间隙，
+    // 防止圆角描边压到公司名左缘。
+    assertTrue(
+        companyText.x() >= rows.bounds().x() + 6f,
+        companyText + " must stay inside selected row outline " + rows.bounds());
+  }
+
+  private static UiNode nodeBySimpleName(UiNode root, String simpleName) {
+    if (root.getClass().getSimpleName().equals(simpleName)) {
+      return root;
+    }
+    if (root instanceof UiContainer) {
+      for (UiNode child : ((UiContainer) root).children()) {
+        UiNode match = nodeBySimpleName(child, simpleName);
+        if (match != null) {
+          return match;
+        }
+      }
+    }
+    return null;
   }
 
   private static void layout(UiNode view, int width, int height) {
@@ -147,7 +276,7 @@ class AccountRetainedViewsV1Test {
     return new AccountInspectorContentV1(transfer, calendar, obligations);
   }
 
-  private static AccountCalendarContentV1 calendarContent() {
+  private static AccountCalendarContentV1 calendarContent(Runnable closeAction) {
     AccountCalendarContentV1.ToolbarV1 toolbar =
         new AccountCalendarContentV1.ToolbarV1(
             Arrays.asList("Month", "Year"),
@@ -162,7 +291,9 @@ class AccountRetainedViewsV1Test {
             () -> {},
             Arrays.asList("Amount", "Percent"),
             0,
-            index -> {});
+            index -> {},
+            "Back",
+            closeAction);
     List<AccountCalendarContentV1.CellV1> cells = new ArrayList<AccountCalendarContentV1.CellV1>();
     for (int day = 1; day <= 30; day++) {
       cells.add(
@@ -200,5 +331,12 @@ class AccountRetainedViewsV1Test {
   private static AccountInspectorContentV1.ActionV1 action(String id, String label) {
     return new AccountInspectorContentV1.ActionV1(
         id, label, true, false, ReadOnlyDataContentV1.ToneV1.MUTED, () -> {});
+  }
+
+  private static boolean overlaps(UiRect first, UiRect second) {
+    float overlapWidth = Math.min(first.right(), second.right()) - Math.max(first.x(), second.x());
+    float overlapHeight =
+        Math.min(first.bottom(), second.bottom()) - Math.max(first.y(), second.y());
+    return overlapWidth > 0.5f && overlapHeight > 0.5f;
   }
 }

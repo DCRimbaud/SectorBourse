@@ -7,8 +7,11 @@ import hashlib
 import json
 from typing import Any, Dict, Sequence, Tuple
 
-MANIFEST_SCHEMA_VERSION = 2
-TRAINING_CONTRACT_VERSION = "sector-bourse-training-contract-v2"
+MANIFEST_SCHEMA_VERSION = 3
+TRAINING_CONTRACT_VERSION = "sector-bourse-training-contract-v3"
+# 训练样本的价格标签由市场内核确定性生成。版本必须与每个观察文件的
+# `marketModelVersion` 一致，禁止把旧内核的高频回弹样本与新版多周期样本混训。
+MARKET_MODEL_VERSION = "market-wave-v2"
 
 DEFAULT_HORIZONS: Tuple[int, ...] = (
     1,
@@ -217,6 +220,7 @@ def dataset_schema(
     return {
         "datasetId": "market-dataset-v1",
         "sourceSchemaVersion": 1,
+        "marketModelVersion": MARKET_MODEL_VERSION,
         "manifestSchemaVersion": MANIFEST_SCHEMA_VERSION,
         "trainingContractVersion": TRAINING_CONTRACT_VERSION,
         "identityColumns": ["generationId", "instrumentId", "dayId"],

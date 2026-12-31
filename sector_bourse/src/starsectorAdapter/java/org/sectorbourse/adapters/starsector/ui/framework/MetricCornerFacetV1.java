@@ -6,8 +6,6 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
-
 /** 订单、账户与公司页指标卡共用的右上角结构切面。 */
 final class MetricCornerFacetV1 {
   private static final float MIN_CARD_WIDTH = 210f;
@@ -15,9 +13,6 @@ final class MetricCornerFacetV1 {
   private static final float MAX_WIDTH = 48f;
   private static final float MAX_HEIGHT = 34f;
   private static final float TEXT_GAP = 8f;
-  private static final float OUTER_MIX = 0.14f;
-  private static final float INNER_MIX = 0.30f;
-
   private final UiRect outerBounds;
   private final UiRect innerBounds;
   private final float outerCornerRadius;
@@ -89,19 +84,19 @@ final class MetricCornerFacetV1 {
   }
 
   /**
-   * 使用卡片真实底色预合成不透明折面。
+   * 使用独立装饰色阶绘制已冻结的不透明折面。
    *
-   * <p>直接叠加半透明色会在浅色与深色主题产生不同浑浊度，因此这里以卡片填色为基底分别混入 指标色 14% 与 30%，再交给后端一次画实；语义色相来自调用方已解析的主题 token。
+   * <p>装饰不再从指标语义色混出：涨跌绿/红、警告黄都不是装饰角色，浅色主题下还会把白底混成 脏灰。外层读取 {@link
+   * UiTheme.Colors#decorAccentSoft()}，内层读取 {@link
+   * UiTheme.Colors#decorAccent()}；两档都由浅深主题显式定义并保证与中性卡片形成稳定层级。
    */
-  void paint(UiRenderContext context, UiTheme.Colors colors, int cardSurfaceArgb, int toneArgb) {
+  void paint(UiRenderContext context, UiTheme.Colors colors) {
     if (!visible()) {
       return;
     }
-    int outerFill = TradingWorkstationPaletteV1.mixRgb(cardSurfaceArgb, toneArgb, OUTER_MIX);
-    int innerFill = TradingWorkstationPaletteV1.mixRgb(cardSurfaceArgb, toneArgb, INNER_MIX);
     UiRoundedGlassPaintV1.fillChamfered(
-        context, outerBounds, 0f, outerCornerRadius, 0f, outerCut, outerFill, 1f);
+        context, outerBounds, 0f, outerCornerRadius, 0f, outerCut, colors.decorAccentSoft(), 1f);
     UiRoundedGlassPaintV1.fillChamfered(
-        context, innerBounds, 0f, innerCornerRadius, 0f, innerCut, innerFill, 1f);
+        context, innerBounds, 0f, innerCornerRadius, 0f, innerCut, colors.decorAccent(), 1f);
   }
 }

@@ -225,6 +225,16 @@ def _load_rows_with_metadata(
     for normalized in normalized_inputs:
         documents = _load_documents(normalized.path)
         for path, document in documents:
+            model_version = document.get("marketModelVersion")
+            if (
+                not isinstance(model_version, str)
+                or model_version != training_contract.MARKET_MODEL_VERSION
+            ):
+                raise DatasetError(
+                    f"{path.name}: marketModelVersion {model_version!r} differs "
+                    f"from required {training_contract.MARKET_MODEL_VERSION!r}; "
+                    "delete old datasets and recollect with the current market kernel"
+                )
             source = {"file": path.name, "sha256": _hash_file(path)}
             if include_scope_metadata:
                 source["scope"] = normalized.scope
@@ -421,6 +431,7 @@ def _manifest_payload(
     return {
         "schemaVersion": 1,
         "datasetId": DATASET_ID,
+        "marketModelVersion": training_contract.MARKET_MODEL_VERSION,
         "scriptVersion": SCRIPT_VERSION,
         "trainingContractVersion": training_contract.TRAINING_CONTRACT_VERSION,
         "trainingContractSha256": training_contract.contract_sha256(),

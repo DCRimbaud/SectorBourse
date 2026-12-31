@@ -148,6 +148,7 @@
     {"id": "account.activity.period", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.calendar.scope", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.calendar.metric", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-calendar-close", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.glass.reflection", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
@@ -182,8 +183,6 @@
     {"id": "company.research.tab", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.news.filter", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.news.open", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "company.news.previous", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "company.news.next", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.inspector.trade", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.inspector.news", "surface": "company", "kind": "INTERACTIVE_CONTROL"},
     {"id": "diagnostics.runtime", "surface": "diagnostics", "kind": "DYNAMIC_FIELD"},
@@ -1794,6 +1793,17 @@
       "action": {"action_id": "sxb.account.calendar.metric:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
     },
     {
+      "id": "account-calendar-close",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.close", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
       "id": "account-calendar-previous",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -2159,28 +2169,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.company.news.open:*", "postcondition": {"changed_view_model_fields": ["company.research.content"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "company.news.previous",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "company.research.page", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.company.news.page.previous", "postcondition": {"changed_view_model_fields": ["company.research.page"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "company.news.next",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.company", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.companies",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedCompanyProjection", "strict": true},
-      "view_model": {"field": "company.research.page", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.company.news.page.next", "postcondition": {"changed_view_model_fields": ["company.research.page"], "requires_committed_refresh": true}}
     },
     {
       "id": "company.inspector.trade",

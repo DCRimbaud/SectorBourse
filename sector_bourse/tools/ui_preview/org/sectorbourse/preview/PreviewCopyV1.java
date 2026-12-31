@@ -505,9 +505,9 @@ final class PreviewCopyV1 {
     put(map, "风险刻度", "Risk Scale");
     put(map, "强平缓冲", "Liq. Buffer");
     put(map, "最大可买", "Max Buy");
-    put(map, "强平 46%", "Liq 46%");
-    put(map, "维持 60%", "Maint 60%");
-    put(map, "预警 70%", "Warn 70%");
+    put(map, "强平 23%", "Liq 23%");
+    put(map, "维持 30%", "Maint 30%");
+    put(map, "预警 35%", "Warn 35%");
     put(map, "保证金检查通过", "Margin check passed");
     put(map, "资产构成", "Asset Mix");
     put(map, "保证金", "Margin");
@@ -720,12 +720,12 @@ final class PreviewCopyV1 {
 
     put(map, "↑ 0.09% 当日", "↑ 0.09% today");
     put(map, "↑ 1.51% 当日", "↑ 1.51% today");
-    put(map, "↑ 1.62% 本月", "↑ 1.62% this month");
+    put(map, "近90日", "90D");
     put(map, "↑ 23.4% 空间", "↑ 23.4% upside");
     put(map, "多 84%", "Long 84%");
     put(map, "多 92.5%", "Long 92.5%");
     put(map, "空 7.5%", "Short 7.5%");
-    put(map, "强平 46%", "Liq 46%");
+    put(map, "强平 23%", "Liq 23%");
     put(map, "74% 可用", "74% available");
     put(map, "可用 612.40K", "Avail 612.40K");
     put(map, "可用 612.40K", "Avail 612.40K");

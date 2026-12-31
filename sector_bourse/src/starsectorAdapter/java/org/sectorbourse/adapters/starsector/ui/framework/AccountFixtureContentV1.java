@@ -103,13 +103,13 @@ public final class AccountFixtureContentV1 {
             new AccountDashboardContentV1.MetricV1(
                 "账户权益",
                 "1.24M cr",
-                "↑ 1.62% " + "本月",
+                copy("近90日", "90D"),
                 UiSemanticToneV1.TEXT,
                 UiSemanticToneV1.POSITIVE,
                 AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
                 Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
                 "",
-                Arrays.asList(5.2f, 5.0f, 5.6f, 5.9f, 6.4f, 6.2f, 6.8f, 7.1f, 7.6f, 8.0f)),
+                accountTrailingEquitySeries()),
             new AccountDashboardContentV1.MetricV1(
                 "现金余额",
                 "824.20K cr",
@@ -142,10 +142,11 @@ public final class AccountFixtureContentV1 {
                 "↑ 1.51% " + "当日",
                 UiSemanticToneV1.POSITIVE,
                 UiSemanticToneV1.POSITIVE,
-                AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
+                // 生产快照没有账户分时净值序列；今日卡与实机一致保持纯数值，不画多日曲线冒充当日走势。
+                AccountDashboardContentV1.MetricVisualV1.NONE,
                 Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
                 "",
-                Arrays.asList(0.8f, 1.1f, 0.9f, 1.6f, 2.2f, 1.9f, 2.8f, 3.4f, 3.0f, 4.1f)));
+                Collections.<Float>emptyList()));
     AccountDashboardContentV1.RiskV1 risk =
         new AccountDashboardContentV1.RiskV1(
             "风险状态",
@@ -154,9 +155,14 @@ public final class AccountFixtureContentV1 {
             "保证金率",
             "184.2%",
             "风险刻度",
-            copy("强平 46%", "Liq 46%"),
-            copy("维持 60%", "Maint 60%"),
-            copy("预警 70%", "Warn 70%"),
+            copy("强平 23%", "Liq 23%"),
+            copy("维持 30%", "Maint 30%"),
+            copy("预警 35%", "Warn 35%"),
+            // 风险刻度右端为 200% 保证金率；23% / 30% / 35% 政策阈值必须除以 2_000_000，
+            // 与生产 Presenter 的 riskScaleProgress 完全一致，不能把百分比原值直接当 0..1 位置。
+            0.115f,
+            0.150f,
+            0.175f,
             0.921f,
             "200%",
             "最大可买",
@@ -467,7 +473,9 @@ public final class AccountFixtureContentV1 {
             AccountFixtureContentV1::noOp,
             translated(Arrays.asList("金额", "百分比")),
             percent ? 1 : 0,
-            NO_TAB);
+            NO_TAB,
+            copy("返回", "Back"),
+            AccountFixtureContentV1::noOp);
     if (!year) {
       List<AccountCalendarContentV1.CellV1> cells = new ArrayList<>();
       for (int day = 1; day <= 30; day++) {
@@ -956,5 +964,25 @@ public final class AccountFixtureContentV1 {
 
   private static String formatWinRate(double ratio) {
     return String.format(Locale.ROOT, "%.1f%%", Math.max(0d, Math.min(1d, ratio)) * 100d);
+  }
+
+  /**
+   * 为账户权益卡生成 90 个确定性日样本，长度与生产滚动窗口一致。
+   *
+   * <p>只用于离线预览和证据场景；真实 Presenter 从 committed 日线历史计算同样的 90 日 序列并交给同一个 retained
+   * 视图。长序列叠加温和周期，用来验证时间桶均值和宽度规则， 不能用短折线冒充长趋势。
+   */
+  private static List<Float> accountTrailingEquitySeries() {
+    List<Float> points = new ArrayList<Float>(90);
+    double cumulative = 0d;
+    for (int index = 0; index < 90; index++) {
+      double dailyWave =
+          0.018d
+              + 0.030d * Math.sin(index * 0.115d - 0.80d)
+              + 0.009d * Math.sin(index * 0.37d + 0.40d);
+      cumulative += dailyWave;
+      points.add(Float.valueOf((float) cumulative));
+    }
+    return points;
   }
 }

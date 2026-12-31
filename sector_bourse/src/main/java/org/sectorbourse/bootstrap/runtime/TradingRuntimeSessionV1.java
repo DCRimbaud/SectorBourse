@@ -207,7 +207,7 @@ public interface TradingRuntimeSessionV1
     return Optional.empty();
   }
 
-  /** 通过 Rust 只读计算返回公司财务投影、估值缺口和 5% 单日收敛。 */
+  /** 通过 Rust 只读计算返回公司财务投影、估值缺口和慢速单日估值引力；经营基本面仍是唯一参考价来源。 */
   default Optional<CompanyValuationReadViewV1> companyValuation(CompanyValuationQueryV1 query) {
     Objects.requireNonNull(query, "query");
     return Optional.empty();

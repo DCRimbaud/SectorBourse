@@ -1181,11 +1181,11 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         buttonWidthForText(changeLabel, 40f),
         buttonWidthForText(marketCapLabel, 40f),
         buttonWidthForText(factionLabel, 44f),
-        buttonWidthForText(periodLabel, 48f)
+        buttonWidthForText(periodLabel, 64f)
       };
       WorkstationButtonRowLayoutV1.LayoutV1 layout =
           WorkstationButtonRowLayoutV1.fit(
-              x, availableWidth, controlGap, preferredWidths, new float[] {40f, 40f, 44f, 48f});
+              x, availableWidth, controlGap, preferredWidths, new float[] {40f, 40f, 44f, 64f});
       if (!layout.fitsMinimum()) {
         session().logUiWarning("market control row below minimum width", null);
       }

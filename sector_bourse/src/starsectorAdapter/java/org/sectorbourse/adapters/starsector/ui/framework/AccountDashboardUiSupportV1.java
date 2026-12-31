@@ -281,31 +281,6 @@ final class AccountDashboardUiSupportV1 {
     }
   }
 
-  static void sparkline(UiRenderContext context, List<Float> points, UiRect bounds, int color) {
-    if (points == null || points.size() < 2 || bounds == null || !bounds.isPositive()) {
-      return;
-    }
-    float minimum = Float.POSITIVE_INFINITY;
-    float maximum = Float.NEGATIVE_INFINITY;
-    for (Float point : points) {
-      minimum = Math.min(minimum, point.floatValue());
-      maximum = Math.max(maximum, point.floatValue());
-    }
-    float span = Math.max(0.0001f, maximum - minimum);
-    float previousX = bounds.x();
-    float previousY = bounds.bottom();
-    for (int index = 0; index < points.size(); index++) {
-      float x = bounds.x() + bounds.width() * index / Math.max(1, points.size() - 1);
-      float normalized = (points.get(index).floatValue() - minimum) / span;
-      float y = bounds.bottom() - normalized * bounds.height();
-      if (index > 0) {
-        context.drawLine(previousX, previousY, x, y, color, 2f, 0.96f);
-      }
-      previousX = x;
-      previousY = y;
-    }
-  }
-
   static float clamp(float value, float minimum, float maximum) {
     return Math.max(minimum, Math.min(maximum, value));
   }

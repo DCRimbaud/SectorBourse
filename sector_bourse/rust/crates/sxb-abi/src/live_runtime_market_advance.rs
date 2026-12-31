@@ -15,21 +15,23 @@ use super::{guarded, parse_request, LiveHandleResponse};
 use serde::{Deserialize, Deserializer, Serialize};
 #[cfg(test)]
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 #[cfg(test)]
 use sxb_application::advance_live_market_session;
 use sxb_application::{
-    market_advance_request_hash, LiveCompanyDayObservationV1, LiveMarketAdvanceCompanyDayV1,
-    LiveMarketAdvanceDividendServiceV1, LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1,
-    LiveMarketAdvancePlanV1, LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1,
-    LiveMarketAdvanceTickV1, LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
+    effective_pressure_delta_bps, market_advance_request_hash,
+    pending_public_events::PublicEventStoreV1, LiveCompanyDayObservationV1,
+    LiveMarketAdvanceCompanyDayV1, LiveMarketAdvanceDividendServiceV1,
+    LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1, LiveMarketAdvancePlanV1,
+    LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1, LiveMarketAdvanceTickV1,
+    LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
 };
 use sxb_canonical::{
     decode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
 };
 use sxb_corporate::{
-    decode_company_catalog_binary, encode_dividend_runtime_snapshot_binary,
+    decode_company_catalog_binary, encode_dividend_runtime_snapshot_binary, CompanyDayDomainV1,
     ShutdownBaselineObservationV1,
 };
 use sxb_funds::encode_fund_runtime_snapshot_binary;
@@ -553,6 +555,15 @@ fn advance_market_session_entry(
         clock.lanes().markets().len(),
         &before,
     )?;
+    // 公司新闻必须保留跨月公开信号，但市场推进只携带当日参与者上下文。这里在消费
+    // 原始日开观察前抽取稳定信号候选，待公司日域提交后再映射到公司身份并写入档案。
+    let historical_news_signals = match &day_open_inputs {
+        DecodedDayOpenInputsV1::Raw(observations) => {
+            collect_historical_news_signal_candidates(observations, &before)?
+        }
+        #[cfg(test)]
+        DecodedDayOpenInputsV1::Legacy(_) => Vec::new(),
+    };
     let company_day_observations = request
         .company_day_observations
         .iter()
@@ -651,13 +662,19 @@ fn advance_market_session_entry(
         }
         None => None,
     };
+    let public_events = record_historical_company_news(
+        entry.committed.public_events.as_deref(),
+        outcome.side_domains.company_day.as_ref(),
+        &historical_news_signals,
+        &before,
+    )?;
     let company_day = outcome
         .side_domains
         .company_day
         .map(share_company_day_domain)
         .transpose()
         .map_err(|failure| attach_observation(failure, &before))?;
-    let public_events = match entry.committed.public_events.as_deref() {
+    let public_events = match public_events.as_ref() {
         Some(store) => {
             let day_id = i64::try_from(outcome.market.clock().day_id()).map_err(|_| {
                 LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
@@ -697,6 +714,135 @@ enum DecodedDayOpenInputsV1 {
     Raw(Vec<MarketDayOpenObservationV1>),
     #[cfg(test)]
     Legacy(BTreeMap<u64, MarketDayOpenFactsV1>),
+}
+
+#[derive(Clone, Debug)]
+struct HistoricalNewsSignalCandidate {
+    instrument_id: String,
+    game_day: i64,
+    market_id: String,
+    signal_kind: String,
+    source_id: String,
+    source_hash: String,
+    effective_pressure_delta_bps: i64,
+}
+
+fn collect_historical_news_signal_candidates(
+    observations: &[MarketDayOpenObservationV1],
+    before: &Observation,
+) -> Result<Vec<HistoricalNewsSignalCandidate>, LiveFailure> {
+    let mut result = Vec::new();
+    let mut seen = BTreeSet::new();
+    for observation in observations {
+        for (instrument_id, lane) in observation.lanes() {
+            let MarketDayOpenLaneObservationV1::Observed(observed) = lane else {
+                continue;
+            };
+            let Some(context) = observed.participant.participant_context.as_ref() else {
+                continue;
+            };
+            for signal in context.source_signals() {
+                // 当前条件由 ABI78 单独投影，且每天可能因刷新而生成新哈希；只有可恢复的
+                // 公开事件信号才进入长期新闻档案，避免把每日行情状态当成新事件。
+                if signal.source_id.starts_with("sxb.condition.")
+                    && !signal.source_id.ends_with(".recovery")
+                {
+                    continue;
+                }
+                let game_day = i64::try_from(signal.source_day).map_err(|_| {
+                    LiveFailure::with_observation("SXB-LIVE-PUBLIC-EVENT", before.clone())
+                        .diagnostic_with("historical company news signal day exceeds signed range")
+                })?;
+                if game_day < 0 {
+                    return Err(LiveFailure::with_observation(
+                        "SXB-LIVE-PUBLIC-EVENT",
+                        before.clone(),
+                    )
+                    .diagnostic_with("historical company news signal day is negative"));
+                }
+                let Some(effective_pressure_delta_bps) = effective_pressure_delta_bps(
+                    signal.pressure_delta_bps,
+                    signal.source_weight_ppm,
+                ) else {
+                    return Err(LiveFailure::with_observation(
+                        "SXB-LIVE-PUBLIC-EVENT",
+                        before.clone(),
+                    )
+                    .diagnostic_with("historical company news signal pressure overflow"));
+                };
+                let key = (instrument_id.clone(), signal.source_hash.clone());
+                if !seen.insert(key) {
+                    continue;
+                }
+                result.push(HistoricalNewsSignalCandidate {
+                    instrument_id: instrument_id.clone(),
+                    game_day,
+                    market_id: signal.market_id.clone(),
+                    signal_kind: signal.kind.persisted_name().to_owned(),
+                    source_id: signal.source_id.clone(),
+                    source_hash: signal.source_hash.clone(),
+                    effective_pressure_delta_bps,
+                });
+            }
+        }
+    }
+    Ok(result)
+}
+
+fn record_historical_company_news(
+    existing: Option<&PublicEventStoreV1>,
+    company_day: Option<&CompanyDayDomainV1>,
+    candidates: &[HistoricalNewsSignalCandidate],
+    before: &Observation,
+) -> Result<Option<PublicEventStoreV1>, LiveFailure> {
+    if candidates.is_empty() {
+        return Ok(existing.cloned());
+    }
+    let Some(company_day) = company_day else {
+        return Ok(existing.cloned());
+    };
+    let companies = company_day
+        .lifecycle()
+        .state_values()
+        .map(|state| {
+            (
+                super::host_view::company_instrument_id(state.identity().company_id()),
+                state.identity().company_id().to_owned(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let mut store = match existing {
+        Some(store) => store.clone(),
+        None => PublicEventStoreV1::empty().map_err(|failure| {
+            LiveFailure::with_observation("SXB-LIVE-PUBLIC-EVENT", before.clone())
+                .diagnostic_with(format!("historical company news store: {failure}"))
+        })?,
+    };
+    let mut changed = false;
+    for candidate in candidates {
+        let Some(company_id) = companies.get(&candidate.instrument_id) else {
+            continue;
+        };
+        let added = store
+            .record_historical_company_news_signal(
+                company_id,
+                &candidate.market_id,
+                candidate.game_day,
+                &candidate.signal_kind,
+                &candidate.source_id,
+                &candidate.source_hash,
+                candidate.effective_pressure_delta_bps,
+            )
+            .map_err(|failure| {
+                LiveFailure::with_observation("SXB-LIVE-PUBLIC-EVENT", before.clone())
+                    .diagnostic_with(format!("historical company news record: {failure}"))
+            })?;
+        changed |= added;
+    }
+    if existing.is_none() && !changed {
+        return Ok(None);
+    }
+    Ok(Some(store))
 }
 
 #[cfg(not(test))]

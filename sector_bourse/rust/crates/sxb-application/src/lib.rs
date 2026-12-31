@@ -341,7 +341,8 @@ pub use fund_ledger::{
 };
 pub use fundamental_price_anchor::{
     converge_fundamental_price, FundamentalPriceAnchorErrorV1,
-    DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
+    DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM, DOWNSIDE_ANCHOR_CONVERGENCE_PPM,
+    UPSIDE_ANCHOR_CONVERGENCE_PPM,
 };
 pub use game_observation_source_projection::{
     project_game_observation_sources_v1, GameCommodityObservationSourceV1,
@@ -433,7 +434,9 @@ pub use market_session_codec::{
     encode_market_impact_policy, encode_market_impact_policy_binary, encode_market_session_clock,
     encode_market_session_clock_binary, market_advance_request_hash,
 };
-pub use market_wave_dynamics::{market_session_range_v1, market_wave_move_bps_v1};
+pub use market_wave_dynamics::{
+    market_session_range_v1, market_wave_move_bps_v1, MARKET_WAVE_MODEL_VERSION,
+};
 pub use merged_settings_json::{
     parse_merged_settings_json, MergedCommodityContractSettingsV1, MergedCompanyNamesSettingsV1,
     MergedCompanySettingsV1, MergedMarketSettingsV1, MergedOrderSettingsV1,

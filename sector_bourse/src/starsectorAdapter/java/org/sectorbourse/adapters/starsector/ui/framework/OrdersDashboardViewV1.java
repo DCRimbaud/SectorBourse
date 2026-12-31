@@ -258,12 +258,10 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       UiTheme.Colors colors = context.theme().colors();
       for (int index = 0; index < 4; index++) {
         UiRect tile = tiles[index];
-        int tone = metrics.get(index).valueTone().argb(colors);
         AccountDashboardUiSupportV1.paintPanel(context, tile, CARD_RADIUS, index == 0);
-        // 顶部卡与账户/公司指标条共用右上双层切面；以卡片真实混合底色预合成，避免强调卡与普通卡色差。
-        int cardSurface =
-            index == 0 ? colors.surface() : AccountDashboardUiSupportV1.panelSurface(colors);
-        facets[index].paint(context, colors, cardSurface, tone);
+        // 顶部卡与账户/公司指标条共用右上双层切面；颜色只读取独立装饰 token，
+        // 不随指标涨跌语义或首卡状态改变，保证同类组件位置、形状与配色一致。
+        facets[index].paint(context, colors);
         float textWidth = Math.max(1f, tile.width() - 28f - facets[index].reservedWidth());
         labels[index].draw(
             context, tile.x() + 14f, tile.y() + 9f, textWidth, 19f, colors.mutedText(), 1f);

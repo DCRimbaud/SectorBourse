@@ -16,7 +16,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 import training_contract
 import training_walk_forward as walk_forward
 
-TOOL_VERSION = "sector-bourse-walk-forward-evaluator-v2"
+TOOL_VERSION = "sector-bourse-walk-forward-evaluator-v3"
 MIN_STD = 1e-12
 PIVOT_EPSILON = 1e-12
 
@@ -129,8 +129,12 @@ def validate_manifest(
     if not isinstance(manifest, dict):
         raise EvaluationError("manifest root must be a JSON object")
     schema_version = manifest.get("manifestSchemaVersion", 1)
-    if schema_version not in (1, 2):
+    if schema_version not in (1, 2, 3):
         raise EvaluationError(f"unsupported manifest schema version: {schema_version}")
+    if schema_version >= 3 and manifest.get("marketModelVersion") != training_contract.MARKET_MODEL_VERSION:
+        raise EvaluationError(
+            "manifest marketModelVersion differs from the current training contract"
+        )
     expected_name = manifest.get("outputCsv")
     if expected_name and expected_name != csv_path.name:
         raise EvaluationError(

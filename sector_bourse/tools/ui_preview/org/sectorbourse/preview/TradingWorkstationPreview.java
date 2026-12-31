@@ -676,11 +676,6 @@ public final class TradingWorkstationPreview {
               TradingWorkstationPortholeV1.GLASS_TINT_RGB & 0xff,
               toAlphaByte(TradingWorkstationPortholeV1.glassTintAlpha(animationTimeNanos))));
       surface.fill(shape);
-      float whiteAlpha =
-          TradingWorkstationPortholeV1.glassWhiteAlpha(animationTimeNanos)
-              + TradingWorkstationPortholeV1.glassSheenAlpha(animationTimeNanos);
-      surface.setColor(new Color(255, 255, 255, toAlphaByte(whiteAlpha)));
-      surface.fill(shape);
       if (outline) {
         surface.setStroke(new BasicStroke(1f));
         surface.setColor(withAlpha(EDGE, 0.34f));
@@ -1735,7 +1730,6 @@ public final class TradingWorkstationPreview {
           bounds.height(),
           color,
           PreviewRedesignPrimitivesV1.LINE);
-      drawPanelLightBeams(graphics, bounds, alpha, animationTimeNanos);
       return;
     }
     java.awt.Shape shape = roundedPanelShape(bounds, radius);
@@ -1759,44 +1753,6 @@ public final class TradingWorkstationPreview {
     graphics.fill(shape);
     if (outline) {
       strokeGlassRim(graphics, bounds, radius, 1f, 1f);
-    }
-    drawPanelLightBeams(graphics, bounds, alpha, animationTimeNanos);
-  }
-
-  /** 按共享 Chrome 计划在当前面板上叠冷色顶光，保持与运行时 GL 同一方向、宽度和透明度。 */
-  private static void drawPanelLightBeams(
-      Graphics2D graphics,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float surfaceAlpha,
-      long animationTimeNanos) {
-    float[] beams = new float[TradingWorkstationChromeV1.PANEL_LIGHT_FLOAT_COUNT];
-    int count = TradingWorkstationChromeV1.writePanelLightBeams(bounds, animationTimeNanos, beams);
-    if (count <= 0) {
-      return;
-    }
-    Graphics2D g = (Graphics2D) graphics.create();
-    try {
-      for (int index = 0; index < count; index++) {
-        int offset = index * TradingWorkstationChromeV1.LIGHT_BEAM_STRIDE;
-        Color lightColor =
-            new Color(
-                index == 1
-                    ? TradingWorkstationPaletteV1.FLOW_CORE
-                    : TradingWorkstationPaletteV1.FLOW_LIGHT,
-                true);
-        float alpha = Math.max(0f, Math.min(1f, surfaceAlpha * beams[offset + 5]));
-        g.setColor(withAlpha(lightColor, alpha));
-        g.setStroke(
-            new BasicStroke(
-                Math.max(1f, beams[offset + 4]), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-        g.drawLine(
-            Math.round(beams[offset]),
-            Math.round(beams[offset + 1]),
-            Math.round(beams[offset + 2]),
-            Math.round(beams[offset + 3]));
-      }
-    } finally {
-      g.dispose();
     }
   }
 

@@ -30,7 +30,8 @@ from training_inputs import (
 
 DATASET_ID = "market-dataset-v1"
 SCHEMA_VERSION = 1
-SCRIPT_VERSION = "sector-bourse-training-export-v6"
+SCRIPT_VERSION = "sector-bourse-training-export-v7"
+MARKET_MODEL_VERSION = training_contract.MARKET_MODEL_VERSION
 MAX_HORIZON_DAYS = 365
 MAX_WINDOW_DAYS = MAX_HORIZON_DAYS + 1
 DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS
@@ -123,13 +124,27 @@ DERIVED_COLUMNS = (
     "pastReturn1dPpm",
     "pastReturn5dPpm",
     "pastReturn20dPpm",
+    "pastReturn60dPpm",
+    "pastReturn120dPpm",
+    "pastReturn180dPpm",
     "realizedVolatility20dPpm",
+    "realizedVolatility60dPpm",
     "companyEconomicFlowDelta1dPpm",
     "companyAssetDelta1dPpm",
     "companyCoveredMarketDelta1d",
     "companyEconomicFlowDelta5dPpm",
     "companyAssetDelta5dPpm",
     "companyAssetDelta20dPpm",
+    "companyEconomicFlowDelta20dPpm",
+    "companyCoveredMarketDelta20d",
+    "companyEconomicFlowDelta60dPpm",
+    "companyAssetDelta60dPpm",
+    "companyCoveredMarketDelta60d",
+    "companyEconomicFlowDelta120dPpm",
+    "companyAssetDelta120dPpm",
+    "companyCoveredMarketDelta120d",
+    "companyEconomicFlowDelta180dPpm",
+    "companyAssetDelta180dPpm",
     "factionEconomicFlowDelta1dPpm",
     "factionAssetDelta1dPpm",
     "factionMarketDelta1d",
@@ -138,10 +153,15 @@ DERIVED_COLUMNS = (
     "factionMarketDelta5d",
     "factionAssetDelta20dPpm",
     "factionMarketDelta20d",
+    "factionEconomicFlowDelta60dPpm",
+    "factionAssetDelta60dPpm",
+    "factionMarketDelta60d",
     "sectorEconomicFlowDelta1dPpm",
     "sectorAssetDelta1dPpm",
     "sectorEconomicFlowDelta5dPpm",
     "sectorAssetDelta5dPpm",
+    "sectorEconomicFlowDelta60dPpm",
+    "sectorAssetDelta60dPpm",
 )
 
 
@@ -267,6 +287,15 @@ def _collect_nodes(
         document_generation = _require_text(
             document.get("generationId"), f"{path.name}.generationId"
         )
+        document_model_version = _require_text(
+            document.get("marketModelVersion"), f"{path.name}.marketModelVersion"
+        )
+        if document_model_version != MARKET_MODEL_VERSION:
+            raise DatasetError(
+                f"{path.name}: marketModelVersion {document_model_version!r} differs "
+                f"from required {MARKET_MODEL_VERSION!r}; delete old datasets and "
+                "recollect with the current market kernel"
+            )
         recorded_at_value = document.get("recordedAt")
         recorded_at = (
             recorded_at_value.strip()
@@ -586,120 +615,105 @@ def _absolute_change(current: Any, previous: Any) -> str | int:
     return int(current) - int(previous)
 
 
+def _consecutive_history_row(
+    rows: Sequence[Mapping[str, Any]], index: int, lag: int
+) -> Mapping[str, Any] | None:
+    """返回严格相隔 ``lag`` 个连续游戏日的过去行；缺日返回 None，禁止跨缺口拼接。"""
+    lookback = index - lag
+    if lookback < 0:
+        return None
+    if int(rows[index]["dayId"]) - int(rows[lookback]["dayId"]) != lag:
+        return None
+    return rows[lookback]
+
+
 def _add_history_features(rows: List[Dict[str, Any]]) -> None:
-    """只使用当前和过去连续日，生成回报、波动、经营与扩张惯性特征。"""
+    """只使用当前和过去连续日，生成多周期回报、波动与经营惯性特征。
+
+    `market-wave-v2` 同时包含 4-19 日短周期、180 日个股周期与 540 日全市场周期；
+    训练特征因此保留原有 1/5/20 日字段，并补充 60/120/180 日收益与经营代理变化。
+    全部计算只读取当前行及更早的连续日，不能用未来价格或跨缺口拼接制造伪历史。
+    """
+    return_lags = (1, 5, 20, 60, 120, 180)
+    covered_market_lags = frozenset((1, 20, 60, 120))
+    faction_lags = frozenset((1, 5, 20, 60))
+    faction_flow_lags = frozenset((1, 5, 60))
+    sector_lags = frozenset((1, 5, 60))
+
     for index, row in enumerate(rows):
-        for lag in (1, 5, 20):
-            lookback = index - lag
-            consecutive = (
-                lookback >= 0
-                and int(row["dayId"]) - int(rows[lookback]["dayId"]) == lag
-            )
-            current_mark = int(row["cleanMarkRaw"])
-            previous_mark = (
-                int(rows[lookback]["cleanMarkRaw"]) if consecutive else ""
-            )
+        current_mark = int(row["cleanMarkRaw"])
+        for lag in return_lags:
+            previous = _consecutive_history_row(rows, index, lag)
+            previous_mark = int(previous["cleanMarkRaw"]) if previous is not None else ""
             row[f"pastReturn{lag}dPpm"] = _ratio_change_ppm(
                 current_mark, previous_mark
             )
-            if lag == 1:
-                row["companyEconomicFlowDelta1dPpm"] = _ratio_change_ppm(
-                    row["companyEconomicFlowProxy"],
-                    rows[lookback]["companyEconomicFlowProxy"] if consecutive else "",
-                )
-                row["companyAssetDelta1dPpm"] = _ratio_change_ppm(
-                    row["companyAssetProxy"],
-                    rows[lookback]["companyAssetProxy"] if consecutive else "",
-                )
-                row["companyCoveredMarketDelta1d"] = _absolute_change(
+
+            # 公司经营代理决定基本面锚；1-180 日变化用于识别真实扩张、收缩与停产。
+            row[f"companyEconomicFlowDelta{lag}dPpm"] = _ratio_change_ppm(
+                row["companyEconomicFlowProxy"],
+                previous["companyEconomicFlowProxy"] if previous is not None else "",
+            )
+            row[f"companyAssetDelta{lag}dPpm"] = _ratio_change_ppm(
+                row["companyAssetProxy"],
+                previous["companyAssetProxy"] if previous is not None else "",
+            )
+            if lag in covered_market_lags:
+                row[f"companyCoveredMarketDelta{lag}d"] = _absolute_change(
                     row["companyCoveredMarketCount"],
-                    rows[lookback]["companyCoveredMarketCount"] if consecutive else "",
+                    previous["companyCoveredMarketCount"] if previous is not None else "",
                 )
-                row["factionEconomicFlowDelta1dPpm"] = _ratio_change_ppm(
-                    row["factionEconomicFlowProxy"],
-                    rows[lookback]["factionEconomicFlowProxy"] if consecutive else "",
-                )
-                row["factionAssetDelta1dPpm"] = _ratio_change_ppm(
+            if lag in faction_lags:
+                if lag in faction_flow_lags:
+                    row[f"factionEconomicFlowDelta{lag}dPpm"] = _ratio_change_ppm(
+                        row["factionEconomicFlowProxy"],
+                        previous["factionEconomicFlowProxy"]
+                        if previous is not None
+                        else "",
+                    )
+                row[f"factionAssetDelta{lag}dPpm"] = _ratio_change_ppm(
                     row["factionAssetProxy"],
-                    rows[lookback]["factionAssetProxy"] if consecutive else "",
+                    previous["factionAssetProxy"] if previous is not None else "",
                 )
-                row["factionMarketDelta1d"] = _absolute_change(
+                row[f"factionMarketDelta{lag}d"] = _absolute_change(
                     row["factionMarketCount"],
-                    rows[lookback]["factionMarketCount"] if consecutive else "",
+                    previous["factionMarketCount"] if previous is not None else "",
                 )
-                row["sectorEconomicFlowDelta1dPpm"] = _ratio_change_ppm(
+            if lag in sector_lags:
+                row[f"sectorEconomicFlowDelta{lag}dPpm"] = _ratio_change_ppm(
                     row["sectorEconomicFlowProxy"],
-                    rows[lookback]["sectorEconomicFlowProxy"] if consecutive else "",
+                    previous["sectorEconomicFlowProxy"] if previous is not None else "",
                 )
-                row["sectorAssetDelta1dPpm"] = _ratio_change_ppm(
+                row[f"sectorAssetDelta{lag}dPpm"] = _ratio_change_ppm(
                     row["sectorAssetProxy"],
-                    rows[lookback]["sectorAssetProxy"] if consecutive else "",
-                )
-            elif lag == 5:
-                row["companyEconomicFlowDelta5dPpm"] = _ratio_change_ppm(
-                    row["companyEconomicFlowProxy"],
-                    rows[lookback]["companyEconomicFlowProxy"] if consecutive else "",
-                )
-                row["companyAssetDelta5dPpm"] = _ratio_change_ppm(
-                    row["companyAssetProxy"],
-                    rows[lookback]["companyAssetProxy"] if consecutive else "",
-                )
-                row["factionEconomicFlowDelta5dPpm"] = _ratio_change_ppm(
-                    row["factionEconomicFlowProxy"],
-                    rows[lookback]["factionEconomicFlowProxy"] if consecutive else "",
-                )
-                row["factionAssetDelta5dPpm"] = _ratio_change_ppm(
-                    row["factionAssetProxy"],
-                    rows[lookback]["factionAssetProxy"] if consecutive else "",
-                )
-                row["factionMarketDelta5d"] = _absolute_change(
-                    row["factionMarketCount"],
-                    rows[lookback]["factionMarketCount"] if consecutive else "",
-                )
-                row["sectorEconomicFlowDelta5dPpm"] = _ratio_change_ppm(
-                    row["sectorEconomicFlowProxy"],
-                    rows[lookback]["sectorEconomicFlowProxy"] if consecutive else "",
-                )
-                row["sectorAssetDelta5dPpm"] = _ratio_change_ppm(
-                    row["sectorAssetProxy"],
-                    rows[lookback]["sectorAssetProxy"] if consecutive else "",
-                )
-            elif lag == 20:
-                row["companyAssetDelta20dPpm"] = _ratio_change_ppm(
-                    row["companyAssetProxy"],
-                    rows[lookback]["companyAssetProxy"] if consecutive else "",
-                )
-                row["factionAssetDelta20dPpm"] = _ratio_change_ppm(
-                    row["factionAssetProxy"],
-                    rows[lookback]["factionAssetProxy"] if consecutive else "",
-                )
-                row["factionMarketDelta20d"] = _absolute_change(
-                    row["factionMarketCount"],
-                    rows[lookback]["factionMarketCount"] if consecutive else "",
+                    previous["sectorAssetProxy"] if previous is not None else "",
                 )
 
-        returns: List[float] = []
-        start = max(1, index - 19)
-        for return_index in range(start, index + 1):
-            earlier = int(rows[return_index - 1]["cleanMarkRaw"])
-            later = int(rows[return_index]["cleanMarkRaw"])
-            if (
-                int(rows[return_index]["dayId"])
-                - int(rows[return_index - 1]["dayId"])
-                != 1
-                or earlier <= 0
-            ):
-                returns = []
-                break
-            returns.append((later - earlier) / earlier * 1_000_000.0)
-        if len(returns) == 20:
-            mean = sum(returns) / len(returns)
-            variance = sum((value - mean) ** 2 for value in returns) / len(returns)
-            row["realizedVolatility20dPpm"] = _round_half_away_float(
-                math.sqrt(max(0.0, variance))
-            )
-        else:
-            row["realizedVolatility20dPpm"] = ""
+        for window in (20, 60):
+            returns: List[float] = []
+            start = max(1, index - (window - 1))
+            for return_index in range(start, index + 1):
+                earlier = int(rows[return_index - 1]["cleanMarkRaw"])
+                later = int(rows[return_index]["cleanMarkRaw"])
+                if (
+                    int(rows[return_index]["dayId"])
+                    - int(rows[return_index - 1]["dayId"])
+                    != 1
+                    or earlier <= 0
+                ):
+                    returns = []
+                    break
+                returns.append((later - earlier) / earlier * 1_000_000.0)
+            if len(returns) == window:
+                mean = sum(returns) / len(returns)
+                variance = sum((value - mean) ** 2 for value in returns) / len(
+                    returns
+                )
+                row[f"realizedVolatility{window}dPpm"] = _round_half_away_float(
+                    math.sqrt(max(0.0, variance))
+                )
+            else:
+                row[f"realizedVolatility{window}dPpm"] = ""
 
 
 def _label_series(rows: List[Dict[str, Any]], horizons: Sequence[int]) -> None:
@@ -951,6 +965,7 @@ def export_dataset(
         "manifestSchemaVersion": training_contract.MANIFEST_SCHEMA_VERSION,
         "dataset": DATASET_ID,
         "schemaVersion": SCHEMA_VERSION,
+        "marketModelVersion": MARKET_MODEL_VERSION,
         "trainingContractVersion": training_contract.TRAINING_CONTRACT_VERSION,
         "trainingContractSha256": training_contract.contract_sha256(),
         "horizons": list(checked_horizons),

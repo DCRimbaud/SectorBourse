@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 
 final class MetricStripViewV1Test {
   @Test
@@ -55,11 +56,7 @@ final class MetricStripViewV1Test {
             420,
             java.util.Collections.singletonList(
                 new MetricStripViewV1.MetricV1(
-                    "Last",
-                    "1,367.70",
-                    "Session +0.09%",
-                    0xff125d86,
-                    new float[] {1f, 1.2f, 1.1f, 1.4f})));
+                    "Last", "1,367.70", "Session +0.09%", 0xff125d86, series(72, 0.25f))));
     UiRoot trendRoot = new UiRoot(withTrend);
     UiFrameworkTestSupport.RecordingRenderContext trendContext =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -78,6 +75,26 @@ final class MetricStripViewV1Test {
     plainRoot.layout(UiRect.viewport(420f, 90f), plainContext);
     plainRoot.paint(plainContext);
     assertTrue(plainContext.lineSegments().isEmpty());
+  }
+
+  @Test
+  void shortOrFlatSeriesDoesNotAmplifyNoiseIntoASparkline() {
+    for (float[] values : new float[][] {series(19, 0.3f), series(72, 0.0001f)}) {
+      MetricStripViewV1 strip =
+          view(
+              420,
+              java.util.Collections.singletonList(
+                  new MetricStripViewV1.MetricV1("Last", "1,367.70", "", 0xff125d86, values)));
+      UiRoot root = new UiRoot(strip);
+      UiFrameworkTestSupport.RecordingRenderContext context =
+          new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+      root.layout(UiRect.viewport(420f, 90f), context);
+      root.paint(context);
+      assertTrue(
+          context.lineSegments().isEmpty(),
+          "short or effectively flat series must not draw a misleading sparkline");
+      assertFalse(cornerFacetBounds(context).isEmpty());
+    }
   }
 
   @Test
@@ -125,17 +142,37 @@ final class MetricStripViewV1Test {
   }
 
   @Test
+  void cornerFacetUsesIndependentDecorRampInsteadOfMetricSemanticTones() {
+    try {
+      UiTheme.activateThemeMode(TerminalThemeModeV1.LIGHT);
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      MetricStripViewV1 strip = view(900, metrics());
+      UiRoot root = new UiRoot(strip);
+      UiFrameworkTestSupport.RecordingRenderContext context =
+          new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+      root.layout(UiRect.viewport(900f, 100f), context);
+      root.paint(context);
+      String soft = ":" + Integer.toHexString(colors.decorAccentSoft()) + ":";
+      String accent = ":" + Integer.toHexString(colors.decorAccent()) + ":";
+      assertTrue(context.fills().stream().anyMatch(value -> value.contains(soft)));
+      assertTrue(context.fills().stream().anyMatch(value -> value.contains(accent)));
+      String positive = ":" + Integer.toHexString(colors.positive()) + ":";
+      String negative = ":" + Integer.toHexString(colors.negative()) + ":";
+      assertFalse(context.fills().stream().anyMatch(value -> value.contains(positive)));
+      assertFalse(context.fills().stream().anyMatch(value -> value.contains(negative)));
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
+    }
+  }
+
+  @Test
   void realSparklineReplacesDecorativeCornerFacet() {
     MetricStripViewV1 withTrend =
         view(
             420,
             java.util.Collections.singletonList(
                 new MetricStripViewV1.MetricV1(
-                    "Last",
-                    "1,367.70",
-                    "Session +0.09%",
-                    0xff125d86,
-                    new float[] {1f, 1.2f, 1.1f, 1.4f})));
+                    "Last", "1,367.70", "Session +0.09%", 0xff125d86, series(72, 0.25f))));
     UiRoot root = new UiRoot(withTrend);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -143,6 +180,34 @@ final class MetricStripViewV1Test {
     root.paint(context);
     assertTrue(cornerFacetBounds(context).isEmpty());
     assertFalse(context.lineSegments().isEmpty());
+  }
+
+  @Test
+  void listSparklineReusesMinimumPointsRangeGateAndChaikinSmoothing() {
+    assertTrue(MetricStripViewV1.normalizeSparkline(pointList(series(19, 0.2f))).length == 0);
+    assertTrue(MetricStripViewV1.normalizeSparkline(pointList(series(72, 0.0001f))).length == 0);
+    float[] normalized = MetricStripViewV1.normalizeSparkline(pointList(series(72, 0.25f)));
+    assertTrue(normalized.length > 20);
+    for (float value : normalized) {
+      assertTrue(value >= 0.05f && value <= 0.95f);
+    }
+  }
+
+  private static float[] series(int count, float rise) {
+    float[] values = new float[count];
+    for (int index = 0; index < count; index++) {
+      values[index] =
+          (float) (100d + index * rise + Math.sin(index * 0.31d) * Math.min(1.2d, rise * 2.5d));
+    }
+    return values;
+  }
+
+  private static java.util.List<Float> pointList(float[] values) {
+    java.util.List<Float> points = new java.util.ArrayList<Float>(values.length);
+    for (float value : values) {
+      points.add(Float.valueOf(value));
+    }
+    return points;
   }
 
   private static java.util.List<UiRect> cornerFacetBounds(

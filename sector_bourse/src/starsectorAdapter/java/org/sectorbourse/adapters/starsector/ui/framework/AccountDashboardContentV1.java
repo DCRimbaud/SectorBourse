@@ -145,6 +145,9 @@ public final class AccountDashboardContentV1 {
     private final String liquidationLabel;
     private final String maintenanceLabel;
     private final String warningLabel;
+    private final float liquidationProgress;
+    private final float maintenanceProgress;
+    private final float warningProgress;
     private final float gaugeProgress;
     private final String gaugeMaximumLabel;
     private final String maxBuyLabel;
@@ -163,6 +166,9 @@ public final class AccountDashboardContentV1 {
         String liquidationLabel,
         String maintenanceLabel,
         String warningLabel,
+        float liquidationProgress,
+        float maintenanceProgress,
+        float warningProgress,
         float gaugeProgress,
         String gaugeMaximumLabel,
         String maxBuyLabel,
@@ -179,6 +185,13 @@ public final class AccountDashboardContentV1 {
       this.liquidationLabel = requireText(liquidationLabel, "liquidation threshold");
       this.maintenanceLabel = requireText(maintenanceLabel, "maintenance threshold");
       this.warningLabel = requireText(warningLabel, "warning threshold");
+      this.liquidationProgress = requireUnit(liquidationProgress, "liquidation progress");
+      this.maintenanceProgress = requireUnit(maintenanceProgress, "maintenance progress");
+      this.warningProgress = requireUnit(warningProgress, "warning progress");
+      if (liquidationProgress > maintenanceProgress || maintenanceProgress > warningProgress) {
+        throw new IllegalArgumentException(
+            "risk thresholds must satisfy liquidation <= maintenance <= warning");
+      }
       this.gaugeProgress = requireUnit(gaugeProgress, "gauge progress");
       this.gaugeMaximumLabel = requireText(gaugeMaximumLabel, "gauge maximum");
       this.maxBuyLabel = requireText(maxBuyLabel, "max buy label");
@@ -222,6 +235,25 @@ public final class AccountDashboardContentV1 {
 
     public String warningLabel() {
       return warningLabel;
+    }
+
+    /**
+     * 强平线在 0..200% 风险刻度中的归一化位置。
+     *
+     * <p>视图使用该数值把刻度点对齐到真实政策阈值；字符串只负责显示，不能靠固定百分比或文本 顺序猜测位置，否则政策变化后刻度线与图例会错位。
+     */
+    public float liquidationProgress() {
+      return liquidationProgress;
+    }
+
+    /** 维持保证金线在 0..200% 风险刻度中的归一化位置。 */
+    public float maintenanceProgress() {
+      return maintenanceProgress;
+    }
+
+    /** 预警保证金线在 0..200% 风险刻度中的归一化位置。 */
+    public float warningProgress() {
+      return warningProgress;
     }
 
     public float gaugeProgress() {

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 观景台主内容页的共享 retained 视图。 */
 public final class PortholeDeckViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -26,6 +27,8 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
   private static final int MAX_RIGHT_WIDTH = 366;
   private static final int CONTROLS_HEIGHT = 230;
   private static final int ENVIRONMENT_HEIGHT = 164;
+  private static final float[] TINT_SAMPLE_GLOW_SCALES = {1.00f, 0.72f, 0.46f, 0.24f};
+  private static final float[] TINT_SAMPLE_GLOW_ALPHA_FACTORS = {0.18f, 0.30f, 0.52f, 0.78f};
 
   private final int width;
   private final int height;
@@ -503,6 +506,7 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
           selected ? 0.86f : 0.32f,
           selected ? 1.5f : 1f,
           7f);
+      paintTintSpecimen(context, colors, tile, selected);
       float swatchX = tile.bounds.x() + 16f;
       float swatchY = tile.bounds.y() + 17f;
       UiRoundedGlassPaintV1.fillCircle(
@@ -510,6 +514,59 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
       UiRoundedGlassPaintV1.outlineCircle(
           context, swatchX, swatchY, 6.5f, selected ? colors.focus() : colors.border(), 0.72f, 1f);
     }
+  }
+
+  /**
+   * 在每张色调卡内绘制独立的玻璃材质小样。
+   *
+   * <p>卡片不再整块铺浅蓝底再用一条斜白线假装反光；小样只用当前预设色与主题表面混合成一块 局部玻璃板，并在板内叠四层柔和椭圆高光和一枚低透明度边角光斑。这样玩家看到的是所选玻璃
+   * 材质本身，且高光完整位于样本安全区内，不会跨过标签、边框或其它卡片。
+   */
+  private static void paintTintSpecimen(
+      UiRenderContext context, UiTheme.Colors colors, TintTile tile, boolean selected) {
+    float left = tile.bounds.x() + 10f;
+    float top = tile.bounds.y() + 50f;
+    float width = Math.max(1f, tile.bounds.width() - 20f);
+    float height = Math.max(1f, tile.bounds.height() - 62f);
+    if (width < 20f || height < 28f) {
+      return;
+    }
+    UiRect specimen = UiRect.of(left, top, width, height);
+    int tintRgb = tile.tint.swatchRgb();
+    float tintMix = colors.isDarkMode() ? (selected ? 0.38f : 0.27f) : (selected ? 0.28f : 0.18f);
+    int fill = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tintRgb, tintMix);
+    UiRoundedGlassPaintV1.fill(context, specimen, fill, 0.96f, 6f);
+    UiRoundedGlassPaintV1.outline(context, specimen, tintRgb, selected ? 0.68f : 0.38f, 1f, 6f);
+
+    int glowColor = TradingWorkstationPaletteV1.FLOW_CORE;
+    float glowWidth = width * 0.58f;
+    float glowHeight = Math.min(24f, Math.max(9f, height * 0.11f));
+    float glowCenterX = left + width * 0.45f;
+    float glowCenterY = top + height * 0.30f;
+    float baseAlpha = selected ? 0.20f : 0.13f;
+    for (int layer = 0; layer < TINT_SAMPLE_GLOW_SCALES.length; layer++) {
+      float scale = TINT_SAMPLE_GLOW_SCALES[layer];
+      float layerWidth = glowWidth * scale;
+      float layerHeight = glowHeight * scale;
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(
+              glowCenterX - layerWidth * 0.5f,
+              glowCenterY - layerHeight * 0.5f,
+              layerWidth,
+              layerHeight),
+          glowColor,
+          baseAlpha * TINT_SAMPLE_GLOW_ALPHA_FACTORS[layer],
+          layerHeight * 0.5f);
+    }
+    float dotRadius = Math.min(6.5f, Math.max(3f, width * 0.085f));
+    UiRoundedGlassPaintV1.fillCircle(
+        context,
+        left + width * 0.76f,
+        top + height * 0.73f,
+        dotRadius,
+        glowColor,
+        selected ? 0.11f : 0.07f);
   }
 
   private void syncTintSelection() {

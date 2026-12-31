@@ -19,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sxb_application::{
     project_participant_flow, LiveMarketStateV1, ParticipantFlowEventFactV1,
     ParticipantFlowOpenFactV1, ParticipantFlowPolicyFactV1, ParticipantFlowProjectionFactV1,
-    ParticipantFlowStateFactV1,
+    ParticipantFlowStateFactV1, MARKET_WAVE_MODEL_VERSION,
 };
 use sxb_corporate::{CompanyLifecycleStateV1, IndustryDisruptionLedgerSnapshotV1};
 use sxb_market::FillStagedCommitMarketStateV1;
@@ -117,6 +117,9 @@ pub(super) struct RecordMarketDatasetResult {
 struct MarketDatasetDocument {
     schema_version: u32,
     dataset: &'static str,
+    // 训练标签完全由价格内核生成；把模型版本写进每个观察文件和清单，后续升级时可拒绝
+    // 把不同动力学规则下采集的样本混入同一份训练集，而不是靠日期或人工记忆区分。
+    market_model_version: &'static str,
     recorded_at: String,
     generation_id: String,
     day_id: u64,
@@ -275,6 +278,7 @@ struct MarketDatasetSignal {
 struct MarketDatasetManifest {
     schema_version: u32,
     dataset: &'static str,
+    market_model_version: &'static str,
     created_at: String,
     format: &'static str,
     records: &'static str,
@@ -293,6 +297,9 @@ struct TrainingArchiveManifest {
 struct CompanyDisruptionDatasetDocument {
     schema_version: u32,
     dataset: &'static str,
+    // 公司停产数据同样引用 cleanMark 标签；记录同一价格模型版本，避免旧内核价格样本
+    // 与新版长期周期样本拼接后污染估值训练。
+    market_model_version: &'static str,
     recorded_at: String,
     generation_id: String,
     day_id: u64,
@@ -329,6 +336,7 @@ struct CompanyDisruptionDatasetRecord {
 struct CompanyDisruptionDatasetManifest {
     schema_version: u32,
     dataset: &'static str,
+    market_model_version: &'static str,
     created_at: String,
     format: &'static str,
     records: &'static str,
@@ -926,6 +934,7 @@ fn build_company_disruption_document(
     Ok(CompanyDisruptionDatasetDocument {
         schema_version: SCHEMA_VERSION,
         dataset: COMPANY_DISRUPTION_DATASET_ID,
+        market_model_version: MARKET_WAVE_MODEL_VERSION,
         recorded_at: recorded_at.to_owned(),
         generation_id: observation.generation.clone(),
         day_id: observation.day_id,
@@ -1009,6 +1018,7 @@ fn ensure_company_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFa
     let manifest = CompanyDisruptionDatasetManifest {
         schema_version: SCHEMA_VERSION,
         dataset: COMPANY_DISRUPTION_DATASET_ID,
+        market_model_version: MARKET_WAVE_MODEL_VERSION,
         created_at: created_at.to_owned(),
         format: MANIFEST_FORMAT,
         records: COMPANY_MANIFEST_RECORDS,
@@ -1045,6 +1055,8 @@ fn validate_company_manifest(path: &Path) -> Result<(), LiveFailure> {
     })?;
     if object.get("schemaVersion").and_then(Value::as_u64) != Some(u64::from(SCHEMA_VERSION))
         || object.get("dataset").and_then(Value::as_str) != Some(COMPANY_DISRUPTION_DATASET_ID)
+        || object.get("marketModelVersion").and_then(Value::as_str)
+            != Some(MARKET_WAVE_MODEL_VERSION)
         || object.get("createdAt").and_then(Value::as_str).is_none()
         || object.get("format").and_then(Value::as_str) != Some(MANIFEST_FORMAT)
         || object.get("records").and_then(Value::as_str) != Some(COMPANY_MANIFEST_RECORDS)
@@ -1252,6 +1264,7 @@ fn build_document(
     Ok(MarketDatasetDocument {
         schema_version: SCHEMA_VERSION,
         dataset: DATASET_ID,
+        market_model_version: MARKET_WAVE_MODEL_VERSION,
         recorded_at: recorded_at.to_owned(),
         generation_id: observation.generation.clone(),
         day_id: observation.day_id,
@@ -1619,6 +1632,7 @@ fn ensure_manifest(path: &Path, created_at: &str) -> Result<bool, LiveFailure> {
     let manifest = MarketDatasetManifest {
         schema_version: SCHEMA_VERSION,
         dataset: DATASET_ID,
+        market_model_version: MARKET_WAVE_MODEL_VERSION,
         created_at: created_at.to_owned(),
         format: MANIFEST_FORMAT,
         records: MANIFEST_RECORDS,
@@ -1713,6 +1727,8 @@ fn validate_manifest(path: &Path) -> Result<(), LiveFailure> {
     })?;
     if object.get("schemaVersion").and_then(Value::as_u64) != Some(1)
         || object.get("dataset").and_then(Value::as_str) != Some(DATASET_ID)
+        || object.get("marketModelVersion").and_then(Value::as_str)
+            != Some(MARKET_WAVE_MODEL_VERSION)
         || object.get("createdAt").and_then(Value::as_str).is_none()
         || object.get("format").and_then(Value::as_str) != Some(MANIFEST_FORMAT)
         || object.get("records").and_then(Value::as_str) != Some(MANIFEST_RECORDS)
@@ -2309,6 +2325,7 @@ mod tests {
         let document: Value = serde_json::from_slice(&fs::read(&observation_path)?)?;
         assert_eq!(document["schemaVersion"], 1);
         assert_eq!(document["dataset"], DATASET_ID);
+        assert_eq!(document["marketModelVersion"], MARKET_WAVE_MODEL_VERSION);
         assert!(document["recordedAt"].as_str().is_some());
         assert_eq!(document["generationId"], observation.generation.as_str());
         assert_eq!(document["dayId"], observation.day_id);
@@ -2330,6 +2347,7 @@ mod tests {
         let manifest: Value = serde_json::from_slice(&fs::read(&manifest_path)?)?;
         assert_eq!(manifest["schemaVersion"], 1);
         assert_eq!(manifest["dataset"], DATASET_ID);
+        assert_eq!(manifest["marketModelVersion"], MARKET_WAVE_MODEL_VERSION);
         assert_eq!(manifest["format"], MANIFEST_FORMAT);
         assert_eq!(manifest["records"], MANIFEST_RECORDS);
         let first_bytes = fs::read(&observation_path)?;

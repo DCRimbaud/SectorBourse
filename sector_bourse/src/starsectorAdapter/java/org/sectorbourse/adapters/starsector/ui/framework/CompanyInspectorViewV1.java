@@ -178,7 +178,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
                 detail.value(),
                 "default13bold",
                 18,
-                colors.text()));
+                detail.tone().argb(colors)));
       }
       labels = Collections.unmodifiableList(createdLabels);
       values = Collections.unmodifiableList(createdValues);
@@ -327,7 +327,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
                 detail.value(),
                 "default13bold",
                 18,
-                colors.text()));
+                detail.tone().argb(colors)));
       }
       labels = Collections.unmodifiableList(createdLabels);
       values = Collections.unmodifiableList(createdValues);
@@ -439,7 +439,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
                 row.value(),
                 "default12bold",
                 16,
-                colors.text()));
+                row.tone().argb(colors)));
       }
       labels = Collections.unmodifiableList(createdLabels);
       values = Collections.unmodifiableList(createdValues);

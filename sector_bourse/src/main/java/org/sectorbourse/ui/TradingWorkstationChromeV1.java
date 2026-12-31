@@ -61,19 +61,7 @@ public final class TradingWorkstationChromeV1 {
 
   public static final int GLASS_RIM_HIGHLIGHT_RGB = 0xffffffff;
 
-  /** 每条面板光束写入 6 个逻辑浮点数：x1、y1、x2、y2、带宽、透明度。 */
-  public static final int LIGHT_BEAM_STRIDE = 6;
-
-  /** 每块数据面板最多投射三束光：宽漫反射、细束和上沿短高光。 */
-  public static final int MAX_PANEL_LIGHT_BEAMS = 3;
-
-  /** 调用方为单块面板准备的光束缓冲长度。 */
-  public static final int PANEL_LIGHT_FLOAT_COUNT = LIGHT_BEAM_STRIDE * MAX_PANEL_LIGHT_BEAMS;
-
-  /** 面板流光从左向右扫过一次的周期；白光淡入淡出避免循环处跳变。 */
-  public static final long LIGHT_FLOW_PERIOD_NANOS = 6_400_000_000L;
-
-  private static final int ARC_STEPS = 10;
+  private static final int ARC_STEPS = 20;
 
   /** 装饰段色调。 */
   public enum Tone {
@@ -127,95 +115,6 @@ public final class TradingWorkstationChromeV1 {
   }
 
   private TradingWorkstationChromeV1() {}
-
-  /**
-   * 把冷白装甲面板上的统一顶光写成有限条光带。
-   *
-   * <p>所有坐标都落在圆角安全带以内，并由调用方在 retained 内容之前绘制，因此不会压住文字、按钮或命中区域。 运行时 GL 与预览 Java2D
-   * 只执行同一组几何，避免两边各自猜测光源方向。目标数组不足时直接拒绝， 不能生成半截光束。
-   */
-  public static int writePanelLightBeams(TradingWorkstationLayoutV1.Bounds bounds, float[] target) {
-    return writePanelLightBeams(bounds, 0L, target);
-  }
-
-  /**
-   * 生成当前动画时刻的面板流光。
-   *
-   * <p>光带只在圆角安全带内移动，进入和离开时由正弦包络淡入淡出；同尺寸面板按位置错开相位， 因此整个工作台像同一束冷色顶光依次扫过，而不是所有面板同时闪动。
-   */
-  public static int writePanelLightBeams(
-      TradingWorkstationLayoutV1.Bounds bounds, long animationTimeNanos, float[] target) {
-    Objects.requireNonNull(bounds, "bounds");
-    if (target == null || target.length < PANEL_LIGHT_FLOAT_COUNT) {
-      throw new IllegalArgumentException("panel light target must hold three beams");
-    }
-    if (bounds.width() < 56f || bounds.height() < 28f) {
-      return 0;
-    }
-    float radius = Math.min(PANEL_RADIUS, Math.min(bounds.width(), bounds.height()) * 0.5f);
-    float left = bounds.x() + radius + 3f;
-    float right = bounds.right() - radius - 3f;
-    float top = bounds.y() + 4f;
-    float bottom = bounds.bottom() - 4f;
-    float width = right - left;
-    float height = bottom - top;
-    if (width < 24f || height < 12f) {
-      return 0;
-    }
-    int offset = 0;
-    float panelOffset =
-        Math.floorMod((long) Math.round(bounds.x() * 0.31f + bounds.y() * 0.17f), 97L) / 97f;
-    float flow = flowPhase(animationTimeNanos, panelOffset);
-    float envelope = (float) Math.sin(Math.PI * flow);
-    float flowCore = flow + 0.06f;
-    if (flowCore >= 1f) {
-      flowCore -= 1f;
-    }
-    float flowFine = flow + 0.43f;
-    if (flowFine >= 1f) {
-      flowFine -= 1f;
-    }
-    float sweep = Math.min(width * 0.055f, 34f);
-    float centerX = left + width * (0.06f + 0.88f * flow);
-    float x1 = Math.max(left, Math.min(right, centerX - sweep));
-    float x2 = Math.max(left, Math.min(right, centerX + sweep));
-    offset =
-        writeBeam(
-            target,
-            offset,
-            x1,
-            top + height * 0.12f,
-            x2,
-            top + height * 0.56f,
-            Math.min(16f, Math.max(7f, height * 0.10f)),
-            0.022f * envelope);
-    float coreX = left + width * (0.06f + 0.88f * flowCore);
-    float coreSweep = Math.min(width * 0.020f, 12f);
-    offset =
-        writeBeam(
-            target,
-            offset,
-            Math.max(left, coreX - coreSweep),
-            top + height * 0.03f,
-            Math.min(right, coreX + coreSweep),
-            top + height * 0.76f,
-            Math.min(4.2f, Math.max(1.8f, height * 0.030f)),
-            0.24f * envelope);
-    float fine = (float) Math.sin(Math.PI * flowFine);
-    float fineX = left + width * (0.04f + 0.92f * flowFine);
-    float fineSweep = Math.min(width * 0.010f, 6f);
-    offset =
-        writeBeam(
-            target,
-            offset,
-            Math.max(left, fineX - fineSweep),
-            top + height * 0.20f,
-            Math.min(right, fineX + fineSweep),
-            top + height * 0.88f,
-            Math.min(1.5f, Math.max(1f, height * 0.011f)),
-            0.16f * Math.max(0f, fine));
-    return offset / LIGHT_BEAM_STRIDE;
-  }
 
   /** 返回 hover 面板的圆角玻璃轮廓与短高光；不使用斜切、三角或菱点。 */
   public static List<SegmentV1> hoverAccentSegments(TradingWorkstationLayoutV1.Bounds bounds) {
@@ -335,31 +234,6 @@ public final class TradingWorkstationChromeV1 {
       return;
     }
     segments.add(new SegmentV1(x1, y1, x2, y2, tone, alpha));
-  }
-
-  private static float flowPhase(long animationTimeNanos, float offset) {
-    long wrapped = Math.floorMod(animationTimeNanos, LIGHT_FLOW_PERIOD_NANOS);
-    float phase = wrapped / (float) LIGHT_FLOW_PERIOD_NANOS;
-    float combined = phase + offset;
-    return combined - (float) Math.floor(combined);
-  }
-
-  private static int writeBeam(
-      float[] target,
-      int offset,
-      float x1,
-      float y1,
-      float x2,
-      float y2,
-      float width,
-      float alpha) {
-    target[offset++] = x1;
-    target[offset++] = y1;
-    target[offset++] = x2;
-    target[offset++] = y2;
-    target[offset++] = Math.max(0f, width);
-    target[offset++] = clamp01(alpha);
-    return offset;
   }
 
   private static boolean pointInAllowedBand(

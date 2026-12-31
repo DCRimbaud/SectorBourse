@@ -7,7 +7,10 @@
 pub const EQUITY_DAILY_LIQUIDITY_MODEL_ID: &str = "equity-daily-liquidity-v4";
 /// 最小市值锚点。
 pub const MINIMUM_MARKET_CAP_ANCHOR_CREDITS: i64 = 6_300_000_000;
-/// 最大市值锚点。
+/// 流动性/价差档位的最大市值锚点，不是公司估值上限。
+///
+/// <p>模型市值超过该锚后，基础价差维持 `8 bps` 的流动性底价，但公司仍可继续通过幂律
+/// 估值曲线增长；该常量只决定价差随规模收窄到何时停止，不参与市值封顶。
 pub const MAXIMUM_MARKET_CAP_ANCHOR_CREDITS: i64 = 20_000_000_000;
 /// 正常每日流动性率。
 pub const BASE_DAILY_LIQUIDITY_PPM: i64 = 10_000;
@@ -178,7 +181,7 @@ mod tests {
     };
 
     #[test]
-    fn market_cap_anchors_match_bootstrap_range_and_increase_liquidity() {
+    fn market_cap_anchors_narrow_spread_to_liquidity_floor() {
         let small = project(6_300_000_000, 1_000_000, 1_000_000, 0, 1).expect("small policy");
         let large = project(20_000_000_000, 1_000_000, 1_000_000, 0, 1).expect("large policy");
         assert_eq!(10_000, small.daily_liquidity_rate_ppm);
