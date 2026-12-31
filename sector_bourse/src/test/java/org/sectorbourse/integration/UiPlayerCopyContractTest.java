@@ -135,6 +135,10 @@ class UiPlayerCopyContractTest {
         "\"LOAN 0.00\"");
 
     String controls = read(PREVIEW_ROOT + "PreviewTradingControlsV1.java");
+    String tradingForm =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
     assertNoTokens(
         controls,
         "\"止盈 + 止损 OCO",
@@ -148,6 +152,19 @@ class UiPlayerCopyContractTest {
         "\"RECALLED 0\"",
         "\"BUY-IN 0\"");
     assertFalse(controls.contains("整笔目标交给系统逐日执行"));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertNoTokens(
+        tradingForm,
+        "\"止盈 + 止损 OCO",
+        "\"OCO 需要",
+        "\"IM 4,559.00",
+        "\"MAX 100",
+        "\"LIQ 65.10",
+        "\"MARGIN 2.0x\"",
+        "\"做多  LONG\"",
+        "\"做空  SHORT\"",
+        "\"RECALLED 0\"",
+        "\"BUY-IN 0\"");
 
     String workstation = read(PREVIEW_ROOT + "TradingWorkstationPreview.java");
     assertNoTokens(

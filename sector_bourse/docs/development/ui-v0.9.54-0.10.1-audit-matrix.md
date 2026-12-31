@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 顶部导航、资金栏、状态栏、行业涨跌条 | `TradingWorkstationHeaderViewV1`、`TradingTerminalWorkstationPresenterV1`、`TradingTerminalWorkstationLayoutV1`、`SectorBreadthTableViewV1` | `TradingWorkstationPreview.renderShell`、`PreviewContextHeaderV1` | 已接入 / 共用 | 交易总监与指数为显式禁用占位；舷窗是独立工作区入口；14px 正文下行业条可排三行三列，英文 Indices/Porthole/Close [ESC] 与资金金额完整显示 |
 | 交易页、行情左轨、价格图表 | `PriceChartViewV1`、`PriceChartCanvasV1`、`MarketRailViewV1`、`TradingWorkstationHeaderViewV1` | `trading`、`PreviewPriceChartV1`、`PriceChartFixtureContentV1`、`PreviewMarketRailV1` | 已接入 / 共用 | 图表周期、指标、覆盖层、回合泳道和按钮动作由生产证据场景与预览共享同一夹具；视口拖放和指针命中由 retained 视图持有 |
-| 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1` | 已接入 / 共用 | 输入使用 `TradingTextFieldV1`；模态层由 `UiRoot` 统一路由 |
+| 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1`、`TradingFormFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览共用同一票据/仓位卡/退出计划/输入 Content；按钮使用 `ticket-*`、`position-*`、`exit-plan-*` 视图 ID 并路由真实 `sxb.*` 动作；输入使用 `TradingTextFieldV1`，模态层由 `UiRoot` 统一路由 |
 | 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies`、`MarketScreenerFixtureContentV1` | 已接入 / 共用 | 列表、行业/公司热力图、两种排行浮层和市场检查器共享同一 Content；排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
 | 订单活动、订单历史、订单检查器 | `OrdersDashboardViewV1`、`OrdersInspectorViewV1`、`TradingFormViewV1` | `orders-active`、`orders-history`、`OrdersFixtureContentV1` | 已接入 / 共用 | 活动/历史共用同一卡片与详情检查器；生产证据场景与预览已收敛到同一夹具 Content |
 | 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1`、`UiRingArcGeometryV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器共享同一夹具；资产环图在生产 OpenGL 侧按缩放半径自适应分段并补同色抗锯齿轮廓，风险卡按真实语言宽度分列 |
@@ -32,14 +32,14 @@
 
 - 交易、行情、订单、账户、公司、迁移、输入、退出计划与观景台页面均由生产 retained View 绘制；离线脚本只构造样例 Content 和宿主背景。
 - 订单页的切角卡片、整页双开孔背板和内嵌单圆角舷窗共用 `UiRoundedGlassPaintV1` 与双后端扣孔原语；预览用偶奇路径，实机用复用顶点缓冲和有限水平带三角化，透明开口不退回圆角卡片或矩形黑角。
-- 顶部上下文条、自选轨道、公司检查器与诊断主区/右栏已收敛至 `ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
+- 顶部上下文条、自选轨道、公司检查器、诊断主区/右栏与交易输入页已收敛至 `ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`、`TradingFormFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
 - 控件动作通过 `UiProductionDataChainV1` 登记；`ProductionUiDataChainInventoryV1Test` 核验真实生产场景的自动清单与 checked-in Rust fixture 一致。
 - 公司新闻详情的打开、关闭、ESC、空/禁用状态以及观景台边框高光滑杆、三个观测辅助开关和返回动作均有定向 retained 测试。
 
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：公司研究、公司检查器、自选轨道、各工作区上下文条与诊断主区/右栏已统一调用生产框架夹具；预览只提供翻译函数和空动作出口。`PreviewTradingControlsV1` 内的票据、仓位卡、退出计划和数值输入仍待按同一模式收敛。
+- **其余预览样本 Content**：公司研究、公司检查器、自选轨道、各工作区上下文条、诊断主区/右栏、票据、仓位卡、固定/移动退出计划与数值输入已统一调用生产框架夹具；预览只提供翻译函数和空动作出口，`PreviewTradingControlsV1` 只保留 retained 视图实例化与离屏绘制适配，不再构造第二套 Content。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配
@@ -55,7 +55,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1624 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1625 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。

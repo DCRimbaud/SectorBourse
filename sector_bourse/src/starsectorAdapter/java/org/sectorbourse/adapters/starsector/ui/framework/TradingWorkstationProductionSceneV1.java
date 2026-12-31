@@ -13,9 +13,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
-import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
-import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
 
@@ -67,7 +65,6 @@ public final class TradingWorkstationProductionSceneV1 {
   // 预览和 inventory 只采集 retained 控件拓扑，不向宿主发出路由；仍校验动作 ID，避免无效路由混进清单。
   private static final ActionPortV1 NO_OP_ACTIONS =
       TradingWorkstationProductionSceneV1::ignorePreviewRoute;
-  private static final int POSITION_TABLE_LABEL_WIDTH = 72;
 
   private TradingWorkstationProductionSceneV1() {}
 
@@ -204,7 +201,9 @@ public final class TradingWorkstationProductionSceneV1 {
         "trading",
         shell.ticket(),
         new TradingTicketViewV1(
-            sizeWidth(shell.ticket()), sizeHeight(shell.ticket()), tradingTicketContent(actions)));
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            tradingTicketContent(shell.ticket(), actions)));
     addSurface(
         surfaces,
         "market.screener.list",
@@ -374,7 +373,7 @@ public final class TradingWorkstationProductionSceneV1 {
             new TradingOverlayPanelV1(
                 TradingOverlayPanelV1.exitPlanWidthFor(width),
                 TradingOverlayPanelV1.exitPlanHeightFor(height),
-                exitPlanContent(actions, true),
+                TradingFormFixtureContentV1.exitPlan(true, Function.identity(), actions::press),
                 10,
                 6)));
     addSurface(
@@ -388,7 +387,7 @@ public final class TradingWorkstationProductionSceneV1 {
             new TradingOverlayPanelV1(
                 TradingOverlayPanelV1.exitPlanWidthFor(width),
                 TradingOverlayPanelV1.exitPlanHeightFor(height),
-                exitPlanContent(actions, false),
+                TradingFormFixtureContentV1.exitPlan(false, Function.identity(), actions::press),
                 10,
                 6)));
     addSurface(
@@ -402,7 +401,8 @@ public final class TradingWorkstationProductionSceneV1 {
             new NumericInputModalV1(
                 NumericInputModalV1.panelWidthFor(width),
                 NumericInputModalV1.panelHeightFor(height),
-                numericInputContent(actions))));
+                TradingFormFixtureContentV1.numericInputDeposit(
+                    Function.identity(), actions::press))));
     addSurface(
         surfaces,
         "overlay.company-migration",
@@ -681,365 +681,11 @@ public final class TradingWorkstationProductionSceneV1 {
     return ContextHeaderFixtureContentV1.company(false, Function.identity(), actions::press);
   }
 
-  private static TradingTicketViewV1.Content tradingTicketContent(ActionPortV1 actions) {
-    // 仓位卡已改为结构化指标行与分段比例按钮；场景高度必须同步到运行时预算，
-    // 否则竖直压缩会把文字裁成半行，三视口证据也会误报为内容截断。
-    return ticketContent(ticketFormContent(actions), positionCardContent(actions), 208);
-  }
-
-  private static TradingFormContentV1 ticketFormContent(ActionPortV1 actions) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("下单票据"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            5,
-            formAction("ticket-buy", "做多", true, "sxb.ticket.side.buy", actions),
-            formAction("ticket-sell", "做空", false, "sxb.ticket.side.sell", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            5,
-            formAction(
-                "ticket-financing", "融资保证金 2.0x", true, "sxb.ticket.financing.toggle", actions),
-            TradingFormContentV1.sliderCell(
-                new TradingFormContentV1.SliderSpecV1(
-                    "ticket-leverage-slider",
-                    2,
-                    10,
-                    1,
-                    4,
-                    TradingSliderV1.evenMarkers(2, 10, 4),
-                    TradingFormContentV1.ToneV1.ACCENT,
-                    true,
-                    (value, committed) -> actions.press("sxb.ticket.financing.leverage")),
-                1.7f,
-                80)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            5,
-            formAction("ticket-mode-market", "市价", true, "sxb.ticket.mode.market", actions),
-            formAction("ticket-mode-limit", "限价", false, "sxb.ticket.mode.limit", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            5,
-            formAction("ticket-quantity-minus", "-", false, "sxb.ticket.quantity.minus", actions),
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "ticket-quantity-input",
-                    "100",
-                    "0",
-                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
-                    true,
-                    inputListener("sxb.ticket.quantity.input", actions),
-                    null),
-                2.4f,
-                70),
-            formAction("ticket-quantity-plus", "+", false, "sxb.ticket.quantity.plus", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            0,
-            formAction("ticket-quantity-max", "最大", false, "sxb.ticket.quantity.fill", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            5,
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "ticket-price-input",
-                    "1367.70",
-                    "0.00",
-                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
-                    true,
-                    inputListener("sxb.ticket.price.input", actions),
-                    null),
-                2.4f,
-                80),
-            formAction("ticket-price-minus", "-", false, "sxb.ticket.price.minus", actions),
-            formAction("ticket-price-plus", "+", false, "sxb.ticket.price.plus", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            0,
-            formAction("ticket-price-last", "最新价", false, "sxb.ticket.price.last", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            4,
-            formAction("ticket-execution-auto", "智能执行", true, "sxb.ticket.auto_batch", actions),
-            formAction("ticket-execution-day", "DAY", false, "sxb.ticket.tif.day", actions),
-            formAction("ticket-execution-gtc", "GTC", false, "sxb.ticket.tif.gtc", actions)));
-    blocks.add(formText("预计成交额 136.77K cr · 可用现金 824.20K cr"));
-    blocks.add(
-        TradingFormContentV1.row(
-            34, 0, formAction("ticket-submit", "预览订单", true, "sxb.ticket.preview", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28, 0, formAction("ticket-sell-all", "平掉全部仓位", true, "sxb.sell_all.market", actions)));
-    return new TradingFormContentV1(blocks);
-  }
-
-  private static TradingFormContentV1 positionCardContent(ActionPortV1 actions) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        positionTableRow(
-            "当前仓位",
-            "多",
-            TradingFormContentV1.ToneV1.POSITIVE,
-            "数量",
-            "100 股",
-            TradingFormContentV1.ToneV1.TEXT));
-    blocks.add(
-        positionTableRow(
-            "盈亏",
-            "+4.17K cr",
-            TradingFormContentV1.ToneV1.POSITIVE,
-            "回报率",
-            "+6.29%",
-            TradingFormContentV1.ToneV1.POSITIVE));
-    blocks.add(
-        positionTableRow(
-            "保证金",
-            "68.39K cr",
-            TradingFormContentV1.ToneV1.TEXT,
-            "杠杆",
-            "2.00x",
-            TradingFormContentV1.ToneV1.TEXT));
-    blocks.add(
-        positionTableRow(
-            "保证金率",
-            "184.20%",
-            TradingFormContentV1.ToneV1.TEXT,
-            "强平价",
-            "无",
-            TradingFormContentV1.ToneV1.TEXT));
-    blocks.add(
-        positionTableRow(
-            "开仓价",
-            "1326.00",
-            TradingFormContentV1.ToneV1.TEXT,
-            "标记价",
-            "1367.70",
-            TradingFormContentV1.ToneV1.TEXT));
-    blocks.add(
-        TradingFormContentV1.row(
-            20,
-            6,
-            positionTableLabel("自动退出"),
-            TradingFormContentV1.textCell(
-                TradingFormContentV1.TextRoleV1.BODY,
-                TradingFormContentV1.ToneV1.INFO,
-                "止盈 1535.00 +12.23%",
-                1f,
-                120,
-                UiTextAlignment.LEFT)));
-    blocks.add(TradingFormContentV1.divider());
-    blocks.add(
-        TradingFormContentV1.row(
-            26,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "平仓",
-                    0.6f,
-                    36,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(POSITION_TABLE_LABEL_WIDTH),
-            formAction(
-                "position-close-ratio-25", "25%", false, "sxb.position.close.ratio.25", actions),
-            formAction(
-                "position-close-ratio-50", "50%", false, "sxb.position.close.ratio.50", actions),
-            formAction(
-                "position-close-ratio-75", "75%", false, "sxb.position.close.ratio.75", actions),
-            formAction(
-                "position-close-ratio-100", "全部", true, "sxb.position.close.ratio.100", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "position-card-left-action", "自动退出", true, "sxb.position.exit_plan", actions),
-            formAction("position-card-close", "填入平仓单", true, "sxb.position.close", actions)));
-    return new TradingFormContentV1(blocks);
-  }
-
-  private static TradingFormContentV1 exitPlanContent(ActionPortV1 actions, boolean trailing) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("仓位止盈 / 止损计划"));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            "仅在触发后提交退出订单。"));
-    blocks.add(
-        TradingFormContentV1.row(
-            32,
-            4,
-            formAction(
-                "exit-plan-mode-TAKE_PROFIT",
-                "固定止盈",
-                false,
-                "sxb.exit.plan.mode.TAKE_PROFIT",
-                actions),
-            formAction(
-                "exit-plan-mode-STOP_LOSS", "固定止损", false, "sxb.exit.plan.mode.STOP_LOSS", actions),
-            formAction(
-                "exit-plan-mode-TRAILING_STOP",
-                "移动止损",
-                trailing,
-                "sxb.exit.plan.mode.TRAILING_STOP",
-                actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "exit-plan-basis-percent",
-                "盈亏 %",
-                true,
-                "sxb.exit.plan.basis.RETURN_PERCENT",
-                actions),
-            formAction(
-                "exit-plan-basis-price",
-                "绝对价格",
-                false,
-                "sxb.exit.plan.basis.ABSOLUTE_PRICE",
-                actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "exit-plan-percent-input",
-                    "10",
-                    "10",
-                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
-                    true,
-                    inputListener("sxb.exit.plan.percent.input", actions),
-                    null),
-                1f,
-                90),
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "exit-plan-price-input",
-                    "0.00",
-                    "0.00",
-                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
-                    true,
-                    inputListener("sxb.exit.plan.price.input", actions),
-                    null),
-                1f,
-                90)));
-    if (trailing) {
-      blocks.add(
-          TradingFormContentV1.row(
-              28,
-              5,
-              TradingFormContentV1.textCell(
-                  TradingFormContentV1.TextRoleV1.CAPTION,
-                  TradingFormContentV1.ToneV1.MUTED,
-                  "回撤幅度",
-                  0.7f,
-                  56,
-                  UiTextAlignment.LEFT),
-              formAction(
-                  "exit-plan-distance-200", "2%", false, "sxb.exit.plan.distance.200", actions),
-              formAction(
-                  "exit-plan-distance-500", "5%", true, "sxb.exit.plan.distance.500", actions),
-              formAction(
-                  "exit-plan-distance-1000",
-                  "10%",
-                  false,
-                  "sxb.exit.plan.distance.1000",
-                  actions)));
-    } else {
-      blocks.add(
-          TradingFormContentV1.row(
-              28,
-              4,
-              TradingFormContentV1.textCell(
-                  TradingFormContentV1.TextRoleV1.CAPTION,
-                  TradingFormContentV1.ToneV1.MUTED,
-                  "快捷幅度",
-                  0.7f,
-                  56,
-                  UiTextAlignment.LEFT),
-              formAction(
-                  "exit-plan-percent-preset-500",
-                  "5%",
-                  false,
-                  "sxb.exit.plan.percent.preset.500",
-                  actions),
-              formAction(
-                  "exit-plan-percent-preset-1000",
-                  "10%",
-                  true,
-                  "sxb.exit.plan.percent.preset.1000",
-                  actions),
-              formAction(
-                  "exit-plan-percent-preset-2000",
-                  "20%",
-                  false,
-                  "sxb.exit.plan.percent.preset.2000",
-                  actions),
-              formAction(
-                  "exit-plan-percent-preset-5000",
-                  "50%",
-                  false,
-                  "sxb.exit.plan.percent.preset.5000",
-                  actions)));
-    }
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            4,
-            TradingFormContentV1.textCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "退出比例",
-                    0.72f,
-                    62,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_WIDE_LABEL_WIDTH),
-            formAction("exit-plan-ratio-25", "25%", false, "sxb.exit.plan.ratio.25", actions),
-            formAction("exit-plan-ratio-50", "50%", true, "sxb.exit.plan.ratio.50", actions),
-            formAction("exit-plan-ratio-75", "75%", false, "sxb.exit.plan.ratio.75", actions),
-            formAction("exit-plan-ratio-100", "全部", false, "sxb.exit.plan.ratio.100", actions),
-            formAction(
-                "exit-plan-quantity-edit", "自定义", false, "sxb.exit.plan.quantity.edit", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            28,
-            4,
-            formAction("exit-plan-tif-day", "DAY", false, "sxb.exit.plan.tif.day", actions),
-            formAction("exit-plan-tif-gtc", "GTC", true, "sxb.exit.plan.tif.gtc", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            32,
-            5,
-            formAction("exit-plan-cancel", "取消", false, "sxb.exit.plan.cancel", actions),
-            formAction("exit-plan-apply", "创建自动退出计划", true, "sxb.exit.plan.apply", actions)));
-    return new TradingFormContentV1(blocks);
-  }
-
-  private static NumericInputModalV1.Content numericInputContent(ActionPortV1 actions) {
-    return new NumericInputModalV1.Content(
-        "输入订单数量",
-        "100",
-        TextInputStateV1.ModeV1.POSITIVE_INTEGER,
-        "请输入正整数数量。",
-        "Enter 确认 · Esc 取消",
-        "清零",
-        "取消",
-        "确认",
-        value -> actions.press("numeric.input.change"),
-        value -> actions.press("numeric.input.confirm"),
-        () -> actions.press("numeric.input.cancel"));
+  private static TradingTicketViewV1.Content tradingTicketContent(
+      TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
+    // 证据场景使用融资限价分支覆盖杠杆滑杆、价格输入和真实动作出口；预览使用同一工厂的现金分支。
+    return TradingFormFixtureContentV1.ticket(
+        sizeWidth(bounds), sizeHeight(bounds), true, Function.identity(), actions::press);
   }
 
   private static TradingFormContentV1 companyMigrationContent(ActionPortV1 actions) {
@@ -1099,86 +745,6 @@ public final class TradingWorkstationProductionSceneV1 {
                 UiTheme.defaults().colors().mutedText(),
                 true,
                 () -> actions.press("sxb.watchlist.toggle:instrument-1"))));
-  }
-
-  private static TradingFormContentV1.CellV1 formAction(
-      String id, String label, boolean selected, String route, ActionPortV1 actions) {
-    return TradingFormContentV1.buttonCell(
-        new TradingFormContentV1.ActionV1(
-            id,
-            label,
-            true,
-            selected,
-            selected ? TradingFormContentV1.ToneV1.ACCENT : TradingFormContentV1.ToneV1.TEXT,
-            () -> actions.press(route)),
-        1f,
-        72);
-  }
-
-  private static TradingFormContentV1.TextInputListenerV1 inputListener(
-      String actionId, ActionPortV1 actions) {
-    return new TradingFormContentV1.TextInputListenerV1() {
-      @Override
-      public void changed(String value) {
-        actions.press(actionId);
-      }
-
-      @Override
-      public void submitted(String value) {
-        actions.press(actionId);
-      }
-
-      @Override
-      public void cancelled() {
-        actions.press(actionId);
-      }
-    };
-  }
-
-  /** 生产场景的仓位表标签列与运行时共享同一固定宽度。 */
-  private static TradingFormContentV1.CellV1 positionTableLabel(String text) {
-    return TradingFormContentV1.textCell(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            text,
-            1f,
-            POSITION_TABLE_LABEL_WIDTH,
-            UiTextAlignment.LEFT)
-        .withFixedWidth(POSITION_TABLE_LABEL_WIDTH);
-  }
-
-  /** 生产场景构造一行四列键值表，保证与真实 Presenter 的列结构一致。 */
-  private static TradingFormContentV1.BlockV1 positionTableRow(
-      String leftLabel,
-      String leftValue,
-      TradingFormContentV1.ToneV1 leftTone,
-      String rightLabel,
-      String rightValue,
-      TradingFormContentV1.ToneV1 rightTone) {
-    return TradingFormContentV1.row(
-        20,
-        6,
-        positionTableLabel(leftLabel),
-        TradingFormContentV1.textCell(
-            TradingFormContentV1.TextRoleV1.BODY,
-            leftTone,
-            leftValue,
-            1f,
-            48,
-            UiTextAlignment.RIGHT),
-        positionTableLabel(rightLabel),
-        TradingFormContentV1.textCell(
-            TradingFormContentV1.TextRoleV1.BODY,
-            rightTone,
-            rightValue,
-            1f,
-            48,
-            UiTextAlignment.RIGHT));
-  }
-
-  private static TradingFormContentV1.TextBlockV1 formText(String text) {
-    return TradingFormContentV1.text(
-        TradingFormContentV1.TextRoleV1.BODY, TradingFormContentV1.ToneV1.TEXT, text);
   }
 
   private static int sizeWidth(TradingWorkstationLayoutV1.Bounds bounds) {

@@ -1542,6 +1542,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/" + "TradingWorkstationPreview.java");
     String controls =
         read("tools/ui_preview/org/sectorbourse/preview/" + "PreviewTradingControlsV1.java");
+    String tradingFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
     String ticket =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -1579,7 +1583,10 @@ class GameEntryContractTest {
     assertFalse(controls.contains("drawOrderSide("));
     assertTrue(controls.contains("new NumericInputModalV1("));
     assertTrue(controls.contains("new TradingOverlayPanelV1("));
-    assertTrue(controls.contains("new TradingFormContentV1.SliderSpecV1("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.exitPlan("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.numericInputDeposit("));
+    assertTrue(tradingFixture.contains("new TradingFormContentV1.SliderSpecV1("));
   }
 
   @Test
@@ -1654,6 +1661,7 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String ticketPreview =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
+    String tradingFixture = read(framework + "TradingFormFixtureContentV1.java");
 
     assertTrue(read(framework + "CompanyResearchViewV1.java").contains("new SignalBalanceViewV1("));
     assertTrue(read(framework + "TradingFormViewV1.java").contains("new SignalBalanceViewV1("));
@@ -1667,7 +1675,8 @@ class GameEntryContractTest {
     assertFalse(shared.contains("detail()"));
     assertFalse(shared.contains("drawText"));
     assertTrue(dialog.contains("tradingSignalBalanceBlock(market)"));
-    assertTrue(ticketPreview.contains("TradingFormContentV1.signalBalance("));
+    assertTrue(ticketPreview.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(tradingFixture.contains("TradingFormContentV1.signalBalance("));
   }
 
   @Test
@@ -2664,6 +2673,10 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String controls =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
+    String tradingFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
 
     assertTrue(metrics.contains("GRID = 4"));
     assertTrue(metrics.contains("CONTROL_HEIGHT = 28"));
@@ -2671,8 +2684,11 @@ class GameEntryContractTest {
     assertTrue(metrics.contains("STEP_BUTTON_WIDTH = 28"));
     assertTrue(content.contains("withFixedWidth"));
     assertTrue(view.contains("cell.fixedWidth() > 0"));
-    assertTrue(controls.contains(".withFixedWidth(TradingWorkstationMetricsV1.FORM_LABEL_WIDTH)"));
-    assertTrue(controls.contains(".withFixedWidth(TradingWorkstationMetricsV1.STEP_BUTTON_WIDTH)"));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(
+        tradingFixture.contains(".withFixedWidth(TradingWorkstationMetricsV1.FORM_LABEL_WIDTH)"));
+    assertTrue(
+        tradingFixture.contains(".withFixedWidth(TradingWorkstationMetricsV1.STEP_BUTTON_WIDTH)"));
     assertTrue(dialog.contains(".withFixedWidth(TradingWorkstationMetricsV1.FORM_LABEL_WIDTH)"));
     assertTrue(dialog.contains(".withFixedWidth(TradingWorkstationMetricsV1.STEP_BUTTON_WIDTH)"));
   }
@@ -3189,11 +3205,14 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
+    String fixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
     String tradeTicket = methodBody(dialog, "private void buildTradeTicket(");
     String wallet = methodBody(dialog, "private TradingFormContentV1 accountActionTicketContent(");
     String exitPlan = methodBody(dialog, "private TradingFormContentV1 exitPlanFormContent(");
-    String previewTicket =
-        methodBody(preview, "private static TradingTicketViewV1.Content ticketContent(");
+    String previewTicket = methodBody(fixture, "public static TradingTicketViewV1.Content ticket(");
     String previewAccount =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -3202,8 +3221,7 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "AccountFixtureContentV1.java");
-    String previewExit =
-        methodBody(preview, "private static TradingFormContentV1 exitPlanExampleContent(");
+    String previewExit = methodBody(fixture, "public static TradingFormContentV1 exitPlan(");
 
     assertTrue(tradeTicket.contains("TradingFormContentV1.textFieldCell("));
     assertTrue(tradeTicket.contains("\"ticket-quantity-input\""));
@@ -3226,19 +3244,25 @@ class GameEntryContractTest {
     assertFalse(exitPlan.contains("\"exit-plan-percent-edit\""));
     assertFalse(exitPlan.contains("\"exit-plan-price-edit\""));
 
-    assertTrue(previewTicket.contains("\"preview-ticket-qty-input\""));
-    assertFalse(previewTicket.contains("\"preview-ticket-edit-qty\""));
+    assertTrue(preview.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(preview.contains("TradingFormFixtureContentV1.exitPlan("));
+    assertTrue(preview.contains("TradingFormFixtureContentV1.numericInputDeposit("));
+    assertTrue(previewTicket.contains("\"ticket-quantity-input\""));
+    assertTrue(previewTicket.contains("\"ticket-price-input\""));
+    assertFalse(previewTicket.contains("\"preview-ticket-"));
     assertFalse(previewTicket.contains("\"编辑数量\""));
     assertTrue(preview.contains("AccountFixtureContentV1.walletInspector()"));
     assertTrue(previewAccount.contains("\"wallet-amount-input\""));
     assertTrue(previewAccount.contains("\"wallet-deposit-submit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-deposit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-withdraw\""));
-    assertTrue(previewExit.contains("\"preview-exit-percent-input\""));
-    assertTrue(previewExit.contains("\"preview-exit-ratio-100\""));
-    assertTrue(previewExit.contains("\"preview-exit-quantity-edit\""));
-    assertFalse(previewExit.contains("\"preview-exit-ratio-slider\""));
-    assertFalse(previewExit.contains("\"preview-exit-percent-edit\""));
+    assertTrue(previewExit.contains("\"exit-plan-percent-input\""));
+    assertTrue(previewExit.contains("\"exit-plan-price-input\""));
+    assertTrue(previewExit.contains("\"exit-plan-ratio-100\""));
+    assertTrue(previewExit.contains("\"exit-plan-quantity-edit\""));
+    assertFalse(previewExit.contains("\"preview-exit-"));
+    assertFalse(previewExit.contains("\"exit-plan-ratio-slider\""));
+    assertFalse(previewExit.contains("\"exit-plan-percent-edit\""));
     assertTrue(dialog.contains("case EXIT_PLAN_QUANTITY_PERCENT ->"));
   }
 
@@ -3628,18 +3652,18 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
+    String fixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
     String tradeTicket = methodBody(dialog, "private void buildTradeTicket(");
-    String previewTicket =
-        methodBody(preview, "private static TradingTicketViewV1.Content ticketContent(");
+    String previewTicket = methodBody(fixture, "public static TradingTicketViewV1.Content ticket(");
 
     String[] runtimeGroups = {
       "\"ticket-quote\"", "\"ticket-direction\"", "\"ticket-order\"", "\"ticket-action\""
     };
     String[] previewGroups = {
-      "\"preview-ticket-quote\"",
-      "\"preview-ticket-direction\"",
-      "\"preview-ticket-order\"",
-      "\"preview-ticket-action\""
+      "\"ticket-quote\"", "\"ticket-direction\"", "\"ticket-order\"", "\"ticket-action\""
     };
     for (String group : runtimeGroups) {
       assertTrue(tradeTicket.contains(group), "runtime ticket missing grouped section " + group);
@@ -3649,6 +3673,7 @@ class GameEntryContractTest {
     }
     assertTrue(tradeTicket.contains("TradingFormContentV1.group("));
     assertTrue(previewTicket.contains("TradingFormContentV1.group("));
+    assertTrue(preview.contains("TradingFormFixtureContentV1.ticket("));
   }
 
   @Test
@@ -3788,6 +3813,10 @@ class GameEntryContractTest {
                 + "DiagnosticsFixtureContentV1.java");
     String previewControls =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
+    String tradingFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingFormFixtureContentV1.java");
 
     String markets =
         methodBody(dialog, "private ContextHeaderContentV1.BuilderV1 marketContextHeaderContent(");
@@ -3862,7 +3891,8 @@ class GameEntryContractTest {
     assertFalse(previewReadOnly.contains("警告 · 保证金"));
     assertTrue(diagnosticsFixture.contains("sxb.company.migration.review"));
     assertTrue(previewSide.contains("Boolean.getBoolean(\"sxb.preview.testTools\")"));
-    assertTrue(previewControls.contains("价差 1.20"));
+    assertTrue(previewControls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(tradingFixture.contains("价差 1.20"));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));
   }
 

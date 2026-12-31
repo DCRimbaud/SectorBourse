@@ -204,9 +204,6 @@
     {"id": "exit-plan-mode-TAKE_PROFIT", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-mode-STOP_LOSS", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-mode-TRAILING_STOP", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "exit-plan-basis-percent", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "exit-plan-basis-price", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "exit-plan-percent-input", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-price-input", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-distance-200", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-distance-500", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
@@ -217,6 +214,9 @@
     {"id": "exit-plan-tif-gtc", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-cancel", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-apply", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "exit-plan-basis-percent", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "exit-plan-basis-price", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "exit-plan-percent-input", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "exit-plan-percent-preset-", "surface": "overlay", "kind": "INTERACTIVE_CONTROL"},
     {"id": "numeric_input.state", "surface": "overlay", "kind": "DYNAMIC_FIELD"},
     {"id": "numeric_input.value", "surface": "overlay", "kind": "DYNAMIC_FIELD"},
@@ -2383,39 +2383,6 @@
       "action": {"action_id": "sxb.exit.plan.mode.TRAILING_STOP", "postcondition": {"changed_view_model_fields": ["exit_plan.mode"], "requires_committed_refresh": true}}
     },
     {
-      "id": "exit-plan-basis-percent",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "viewModel.overlay",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "exit_plan.basis", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.exit.plan.basis.RETURN_PERCENT", "postcondition": {"changed_view_model_fields": ["exit_plan.basis"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "exit-plan-basis-price",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "viewModel.overlay",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "exit_plan.basis", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.exit.plan.basis.ABSOLUTE_PRICE", "postcondition": {"changed_view_model_fields": ["exit_plan.basis"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "exit-plan-percent-input",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "viewModel.overlay",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "exit_plan.percent", "read_only": true, "consumers": ["TradingTextFieldV1.paint", "TradingTextFieldV1.handleInput"]},
-      "handlers": {"draw": "TradingTextFieldV1.paint", "hit": "TradingTextFieldV1.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.exit.plan.percent.input", "postcondition": {"changed_view_model_fields": ["exit_plan.percent"], "requires_committed_refresh": true}}
-    },
-    {
       "id": "exit-plan-price-input",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -2524,6 +2491,39 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.exit.plan.apply", "postcondition": {"changed_view_model_fields": ["exit_plan.apply"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "exit-plan-basis-percent",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "viewModel.overlay",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "exit_plan.basis", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.exit.plan.basis.RETURN_PERCENT", "postcondition": {"changed_view_model_fields": ["exit_plan.basis"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "exit-plan-basis-price",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "viewModel.overlay",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "exit_plan.basis", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.exit.plan.basis.ABSOLUTE_PRICE", "postcondition": {"changed_view_model_fields": ["exit_plan.basis"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "exit-plan-percent-input",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.uiState", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "viewModel.overlay",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "exit_plan.percent", "read_only": true, "consumers": ["TradingTextFieldV1.paint", "TradingTextFieldV1.handleInput"]},
+      "handlers": {"draw": "TradingTextFieldV1.paint", "hit": "TradingTextFieldV1.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.exit.plan.percent.input", "postcondition": {"changed_view_model_fields": ["exit_plan.percent"], "requires_committed_refresh": true}}
     },
     {
       "id": "exit-plan-percent-preset-",

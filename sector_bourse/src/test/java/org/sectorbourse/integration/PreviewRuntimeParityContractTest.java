@@ -102,6 +102,7 @@ class PreviewRuntimeParityContractTest {
     String diagnostics = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String tradingForm = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
     String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
     String companyResearch = read(FRAMEWORK + "CompanyResearchFixtureContentV1.java");
     String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
@@ -157,7 +158,7 @@ class PreviewRuntimeParityContractTest {
 
     assertContainsAll(
         "trading controls",
-        controls,
+        tradingForm,
         "\"快捷幅度\"",
         "\"100% / 100 股\"",
         "\"撤单前有效\"",
@@ -167,9 +168,14 @@ class PreviewRuntimeParityContractTest {
         "1535.00",
         "\"输入整数信用点。\"",
         "\"提交\"");
-    assertFalse(controls.contains("\"85% / 85 股\""));
-    assertFalse(controls.contains("滑杆 1%"));
-    assertFalse(controls.contains("94.32"));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.exitPlan("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.numericInputDeposit("));
+    assertFalse(controls.contains("\"preview-ticket-"));
+    assertFalse(tradingForm.contains("\"preview-ticket-"));
+    assertFalse(tradingForm.contains("\"85% / 85 股\""));
+    assertFalse(tradingForm.contains("滑杆 1%"));
+    assertFalse(tradingForm.contains("94.32"));
 
     assertContainsAll(
         "market screener",
@@ -237,6 +243,7 @@ class PreviewRuntimeParityContractTest {
     String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String tradingForm = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
     String rail = read(PREVIEW + "PreviewMarketRailV1.java");
     String railFixture = read(FRAMEWORK + "MarketRailFixtureContentV1.java");
     String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
@@ -254,7 +261,9 @@ class PreviewRuntimeParityContractTest {
     assertTrue(previewContext.contains("ContextHeaderFixtureContentV1."));
     assertTrue(chart.contains("DEFAULT_COMPANY"));
     assertTrue(chart.contains("DEFAULT_PRICE_RAW"));
-    assertTrue(controls.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(tradingForm.contains("SAMPLE_COMPANY = \"科尔文材料集团\""));
+    assertTrue(tradingForm.contains("SAMPLE_PRICE = \"1367.70\""));
     assertTrue(rail.contains("MarketRailFixtureContentV1.create("));
     assertTrue(companyRail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
     assertTrue(railFixture.contains("科尔文材料集团"));
@@ -264,8 +273,8 @@ class PreviewRuntimeParityContractTest {
     assertTrue(screener.contains("晶格材料集团 - 采矿 - 有机物、矿石"));
     assertFalse(previewScreener.contains("MarketScreenerContentV1.builder("));
     assertTrue(previewScreener.contains("MarketScreenerFixtureContentV1.create("));
-    assertFalse(controls.contains("有效杠杆 2.00x  ·  预计触发价"));
-    assertTrue(controls.contains("保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
+    assertFalse(tradingForm.contains("有效杠杆 2.00x  ·  预计触发价"));
+    assertTrue(tradingForm.contains("保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
   }
 
   @Test
@@ -278,6 +287,7 @@ class PreviewRuntimeParityContractTest {
     String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
     String companyInspectorFixture = read(FRAMEWORK + "CompanyInspectorFixtureContentV1.java");
     String diagnosticsFixture = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
+    String tradingFormFixture = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
     String presenter =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -323,10 +333,22 @@ class PreviewRuntimeParityContractTest {
     assertTrue(scene.contains("CompanyInspectorFixtureContentV1.create("));
     assertTrue(scene.contains("DiagnosticsFixtureContentV1.page("));
     assertTrue(scene.contains("DiagnosticsFixtureContentV1.side("));
+    assertTrue(scene.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(scene.contains("TradingFormFixtureContentV1.exitPlan("));
+    assertTrue(scene.contains("TradingFormFixtureContentV1.numericInputDeposit("));
     assertTrue(previewSide.contains("CompanyInspectorFixtureContentV1.create("));
     assertTrue(previewSide.contains("DiagnosticsFixtureContentV1.side("));
     assertFalse(previewSide.contains("new CompanyInspectorContentV1("));
     assertFalse(previewSide.contains("private static TradingFormContentV1 diagnosticsContent("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.exitPlan("));
+    assertTrue(controls.contains("TradingFormFixtureContentV1.numericInputDeposit("));
+    assertFalse(controls.contains("new TradingFormContentV1("));
+    assertFalse(controls.contains("\"preview-ticket-"));
+    assertFalse(controls.contains("\"preview-exit-"));
+    assertFalse(scene.contains("private static TradingFormContentV1 ticketFormContent("));
+    assertFalse(scene.contains("private static TradingFormContentV1 exitPlanContent("));
+    assertFalse(scene.contains("private static NumericInputModalV1.Content numericInputContent("));
     assertContainsAll(
         "shared company inspector fixture",
         companyInspectorFixture,
@@ -343,6 +365,20 @@ class PreviewRuntimeParityContractTest {
         "sxb.diagnostic.export",
         "sxb.company.migration.review",
         "sxb.test:scenario-1");
+    assertContainsAll(
+        "shared trading form fixture",
+        tradingFormFixture,
+        "\"ticket-quote\"",
+        "\"ticket-direction\"",
+        "\"ticket-order\"",
+        "\"ticket-action\"",
+        "sxb.ticket.preview",
+        "exit-plan-mode-group",
+        "sxb.exit.plan.apply",
+        "numeric.input.confirm");
+    assertFalse(tradingFormFixture.contains("\"preview-ticket-"));
+    assertFalse(tradingFormFixture.contains("\"preview-exit-"));
+    assertFalse(tradingFormFixture.contains("\"preview-position-"));
 
     // 账户侧栏已换成共享双按钮检查器：运行时与预览都使用同一个单金额输入与两个等宽动作。
     String walletRuntime =
