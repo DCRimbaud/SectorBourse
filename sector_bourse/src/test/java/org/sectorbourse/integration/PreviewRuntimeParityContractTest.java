@@ -124,10 +124,10 @@ class PreviewRuntimeParityContractTest {
     assertTrue(sample.contains("\"重工业\""));
 
     assertContainsAll(
-        "read-only tables",
+        "read-only retained pages",
         readOnly,
-        "\"开仓价\"",
         "new ReadOnlyDataViewV1(",
+        "StaleInspectorFixtureContentV1.create(",
         "new AccountDashboardViewV1(",
         "AccountFixtureContentV1.dashboard(",
         "AccountFixtureContentV1.calendar(");
@@ -314,6 +314,9 @@ class PreviewRuntimeParityContractTest {
 
     // 预览可以替换样例数据，但视觉组件只能走生产 retained 树；任一平行手绘入口复现都会让
     // 发布截图再次与玩家实际看到的布局、字体度量和命中区域漂移。
+    assertFalse(
+        Pattern.compile("new\\s+[A-Za-z0-9_]+ContentV1\\s*\\(").matcher(allSources).find(),
+        "preview sources must consume shared framework fixtures instead of constructing Content");
     assertContainsAll(
         "preview retained page routing",
         workstation,

@@ -40,7 +40,7 @@
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：公司研究、公司检查器、自选轨道、各工作区上下文条、诊断主区/右栏、票据、仓位卡、固定/移动退出计划与数值输入已统一调用生产框架夹具；预览只提供翻译函数和空动作出口，`PreviewTradingControlsV1` 只保留 retained 视图实例化与离屏绘制适配，不再构造第二套 Content。
+- **其余预览样本输入**：公司研究、公司检查器、自选轨道、各工作区上下文条、诊断主区/右栏、票据、仓位卡、固定/移动退出计划与数值输入已统一调用生产框架夹具；预览只提供翻译函数和空动作出口，`PreviewTradingControlsV1` 只保留 retained 视图实例化与离屏绘制适配。`PreviewRuntimeParityContractTest` 直接禁止 `tools/ui_preview` 出现 `new *ContentV1(`，当前预览目录无第二套 Content 构造。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配

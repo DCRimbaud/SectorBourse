@@ -9,9 +9,6 @@
 package org.sectorbourse.preview;
 
 import java.awt.Graphics2D;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarViewV1;
@@ -21,13 +18,10 @@ import org.sectorbourse.adapters.starsector.ui.framework.DiagnosticsFixtureConte
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.StaleInspectorFixtureContentV1;
-import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
-import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.ui.AccountActivityModeV1;
-import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** 只读交易页面的 Java2D 示意内容与绘制入口。 */
@@ -229,98 +223,5 @@ final class PreviewReadOnlyDataV1 {
 
   static ReadOnlyDataContentV1 diagnosticsContent() {
     return DiagnosticsFixtureContentV1.page(PreviewCopyV1::t);
-  }
-
-  private static ReadOnlyDataContentV1 singleText(String value, ReadOnlyDataContentV1.ToneV1 tone) {
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        Collections.<ReadOnlyDataContentV1.BlockV1>singletonList(
-            text(ReadOnlyDataContentV1.TextRoleV1.BODY, tone, value)),
-        null);
-  }
-
-  private static List<ReadOnlyDataContentV1.ColumnV1> positionColumns() {
-    return Arrays.asList(
-        column("公司", 0.22f, 120, UiTextAlignment.LEFT),
-        column("数量", 0.10f, 54, UiTextAlignment.RIGHT),
-        column("开仓价", 0.12f, 70, UiTextAlignment.RIGHT),
-        column("最新价", 0.12f, 70, UiTextAlignment.RIGHT),
-        column("市值", 0.18f, 100, UiTextAlignment.RIGHT),
-        column("盈亏", 0.26f, 130, UiTextAlignment.RIGHT));
-  }
-
-  private static List<ReadOnlyDataContentV1.RowV1> positionRows() {
-    String[][] positions = {
-      {"科尔文材料集团", "100", "1326.00", "1367.70", "136.77K cr", "+4.17K cr"},
-      {"哈尔登民生集团", "80", "1081.50", "1122.00", "89.76K cr", "+3.24K cr"},
-      {"奥雷利安工业集团", "-40", "1638.00", "1596.00", "-63.84K cr", "+1.68K cr"},
-      {"远洋系统集团", "120", "970.50", "1026.00", "123.12K cr", "+6.66K cr"}
-    };
-    List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<>();
-    for (int index = 0; index < positions.length; index++) {
-      rows.add(
-          new ReadOnlyDataContentV1.RowV1(
-              "preview-position-" + index,
-              translated(positions[index]),
-              positions[index][1].startsWith("-")
-                  ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
-                  : ReadOnlyDataContentV1.ToneV1.POSITIVE,
-              0,
-              PreviewCopyV1.t(positions[index][0]),
-              PlayerFactionColorPresetV1.values()[
-                  index % PlayerFactionColorPresetV1.values().length]
-                  .displayArgb()));
-    }
-    return rows;
-  }
-
-  private static ReadOnlyDataContentV1.TextV1 text(
-      ReadOnlyDataContentV1.TextRoleV1 role, ReadOnlyDataContentV1.ToneV1 tone, String value) {
-    return ReadOnlyDataContentV1.text(role, tone, PreviewCopyV1.t(value));
-  }
-
-  private static ReadOnlyDataContentV1.ActionV1 action(
-      String id, String label, boolean enabled, boolean selected) {
-    return new ReadOnlyDataContentV1.ActionV1(
-        id, PreviewCopyV1.t(label), enabled, selected, PreviewReadOnlyDataV1::noOp);
-  }
-
-  private static ReadOnlyDataContentV1.ColumnV1 column(
-      String header, float weight, int minimumWidth, UiTextAlignment alignment) {
-    return new ReadOnlyDataContentV1.ColumnV1(
-        PreviewCopyV1.t(header), weight, minimumWidth, alignment);
-  }
-
-  private static ReadOnlyDataContentV1.TableV1 table(
-      String title,
-      List<ReadOnlyDataContentV1.ColumnV1> columns,
-      List<ReadOnlyDataContentV1.RowV1> rows,
-      String selectedRowId,
-      Table.SelectionListener listener) {
-    return ReadOnlyDataContentV1.table(
-        PreviewCopyV1.t(title), columns, rows, selectedRowId, listener);
-  }
-
-  private static List<String> translated(String[] values) {
-    List<String> result = new ArrayList<>(values.length);
-    for (String value : values) {
-      result.add(PreviewCopyV1.t(value));
-    }
-    return result;
-  }
-
-  private static List<String> translated(List<String> values) {
-    List<String> result = new ArrayList<>(values.size());
-    for (String value : values) {
-      result.add(PreviewCopyV1.t(value));
-    }
-    return result;
-  }
-
-  private static void noOp() {
-    return;
   }
 }
