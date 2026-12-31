@@ -226,8 +226,8 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     int cardSurface =
         TradingWorkstationPaletteV1.mixRgb(
             colors.surface(), card.tone().argb(colors), compact ? 0.028f : 0.042f);
+    // 卡片外圈、倒角和语义轻染面层一次完成，选中/悬停不会再叠第二道细框。
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), cardSurface, 1f, RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.34f, 1f, RADIUS);
     super.paint(context);
   }
 

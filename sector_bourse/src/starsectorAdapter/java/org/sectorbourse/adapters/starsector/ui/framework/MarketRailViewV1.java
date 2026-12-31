@@ -785,16 +785,38 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect surface = railControlSurface(button.bounds());
       MarketRailContentV1.ActionV1 action = content.controls().get(index);
       int tone = action.tone().argb(colors);
+      int face =
+          action.selected()
+              ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), tone, 0.16f)
+              : colors.surface();
+      float large =
+          UiRoundedGlassPaintV1.armorLargeCut(
+              surface, Math.max(3f, Math.min(6f, surface.height() * 0.24f)));
+      float small = UiRoundedGlassPaintV1.armorSmallCut(large);
       if (action.selected()) {
-        UiRoundedGlassPaintV1.fillArmor(
-            context, surface, tone, action.enabled() ? 0.16f : 0.07f, 4f);
-        UiRoundedGlassPaintV1.outlineArmor(
-            context, surface, tone, action.enabled() ? 0.66f : 0.28f, 1f, 4f);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            surface,
+            large,
+            small,
+            large,
+            small,
+            face,
+            action.enabled() ? 0.98f : 0.72f,
+            tone,
+            action.enabled() ? 0.60f : 0.28f);
       } else {
-        UiRoundedGlassPaintV1.fillArmor(
-            context, surface, colors.surface(), action.enabled() ? 0.76f : 0.32f, 4f);
-        UiRoundedGlassPaintV1.outlineArmor(
-            context, surface, colors.border(), action.enabled() ? 0.46f : 0.18f, 1f, 4f);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            surface,
+            large,
+            small,
+            large,
+            small,
+            face,
+            action.enabled() ? 0.94f : 0.66f,
+            colors.focus(),
+            action.enabled() ? 0.10f : 0f);
       }
     }
   }
@@ -869,11 +891,15 @@ public final class MarketRailViewV1 extends UiContainer {
                           colors.surface(), colors.surfaceAlternate(), 0.28f)
                       : colors.surface();
       if (row.selected()) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 5f);
-        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.62f, 1f, 5f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 5f);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.56f);
       } else if (hovered) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 0.86f, 5f);
-        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.30f, 1f, 5f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 5f);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.24f);
       } else if ((index & 1) == 1) {
         UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 0.56f, 5f);
       }

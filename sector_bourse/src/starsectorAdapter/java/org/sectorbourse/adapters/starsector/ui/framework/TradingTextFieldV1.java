@@ -266,19 +266,15 @@ public final class TradingTextFieldV1 extends UiNode {
     UiTheme.Colors colors = context.theme().colors();
     int edge = !enabled ? colors.mutedText() : state.focused() ? colors.focus() : colors.border();
     float radius = UiRoundedGlassPaintV1.controlRadius(context);
-    UiRoundedGlassPaintV1.fillArmor(
+    // 输入框是凹进壳体的结构：暗结构外圈完整包边，再把真实输入面缩进一层，不再额外描一条 1px 线。
+    // 焦点只改变外圈混色，不增加几何尺寸，因此文字、光标和命中矩形都保持原来的坐标。
+    UiRoundedGlassPaintV1.fillRecessedControl(
         context,
         bounds(),
         colors.surfaceAlternate(),
         !enabled ? 0.44f : state.focused() ? 0.96f : 0.74f,
-        radius);
-    UiRoundedGlassPaintV1.outlineArmor(
-        context,
-        bounds(),
-        edge,
-        state.focused() ? 1.2f : 1f,
-        !enabled ? 0.42f : state.focused() ? 0.96f : 0.86f,
-        radius);
+        radius,
+        enabled ? edge : 0);
     // 输入框的垂直裁剪框必须容纳当前字体真实字形带，再在剩余高度里居中；
     // 固定上下各 5px 会把 24px 搜索框压成 14px，默认 18px 中文字形必然被削顶削底。
     int inputLineHeight = UiTextLayoutEngineV1.lineHeight(textStyle, context);

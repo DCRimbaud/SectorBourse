@@ -417,17 +417,16 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     if (!bounds.isPositive()) {
       return;
     }
+    // 状态卡与状态条使用同一实体装甲底板；独立组件不再各自维护一组粗细不同的线框。
     UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, CARD_RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.52f, 1.4f, CARD_RADIUS);
   }
 
   private void paintStatus(UiRenderContext context, UiTheme.Colors colors) {
     if (!statusBounds.isPositive()) {
       return;
     }
+    // 状态条不绘制额外 outlinePanel，内部等分线继续作为阅读分隔，外轮廓厚度由共享装甲板负责。
     UiRoundedGlassPaintV1.fillPanel(context, statusBounds, colors.surface(), 1f, CARD_RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(
-        context, statusBounds, colors.border(), 0.52f, 1.4f, CARD_RADIUS);
     int count = Math.max(1, statusLabels.size());
     for (int index = 1; index < count; index++) {
       float x = statusBounds.x() + statusBounds.width() * index / count;

@@ -778,8 +778,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
     if (!bounds.isPositive()) {
       return;
     }
-    UiTheme.Colors colors = context.theme().colors();
+    // 总览区的分组卡共享实体装甲边缘；厚度来自真实实心环带而非贴在表面上的描边。
     UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, PANEL_RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.32f, 1f, PANEL_RADIUS);
   }
 }

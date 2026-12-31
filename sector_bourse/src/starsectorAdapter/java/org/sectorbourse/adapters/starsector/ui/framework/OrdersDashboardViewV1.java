@@ -183,15 +183,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       holeB = expand(portholes.get(1), PANEL_FRAME_CLEARANCE);
     }
     OrdersDashboardUiSupportV1.paintPanelWithHoles(
-        context,
-        outer,
-        BACKDROP_RADIUS,
-        colors.surfaceAlternate(),
-        0.96f,
-        colors.border(),
-        0.44f,
-        holeA,
-        holeB);
+        context, outer, BACKDROP_RADIUS, colors.surfaceAlternate(), 0.96f, holeA, holeB);
     super.paint(context);
   }
 
@@ -504,8 +496,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       UiTheme.Colors colors = context.theme().colors();
       AccountDashboardUiSupportV1.paintPanel(context, bounds(), CARD_RADIUS, false);
       float tabRadius = Math.max(3f, Math.min(8f, tabRect.height() * 0.32f));
-      UiRoundedGlassPaintV1.fillArmor(context, tabRect, colors.rail(), 1f, tabRadius);
-      UiRoundedGlassPaintV1.outlineArmor(context, tabRect, colors.border(), 0.32f, 1f, tabRadius);
+      // 页签轨道改成下沉凹槽，选中的凸起页签才真正像从壳体上托起的一块装甲。
+      UiRoundedGlassPaintV1.groove(context, tabRect, tabRadius);
       int selectedTab = -1;
       for (int index = 0; index < 2; index++) {
         if (content.viewTabs().get(index).selected()) {
@@ -519,8 +511,19 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
                 tabRect.y() + 2f,
                 tabButtons[selectedTab].bounds().width() - 4f,
                 tabRect.height() - 4f);
-        UiRoundedGlassPaintV1.fillArmor(
-            context, selected, colors.primaryAction(), 0.98f, tabRadius);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(selected, tabRadius);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            selected,
+            large,
+            small,
+            large,
+            small,
+            colors.primaryAction(),
+            0.98f,
+            colors.focus(),
+            0.12f);
       }
       for (int index = 0; index < filterButtons.length; index++) {
         UiRect chip = filterRects[index];
@@ -528,26 +531,40 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           continue;
         }
         OrdersDashboardContentV1.ActionV1 action = content.filters().get(index);
-        if (action.selected()) {
-          UiRoundedGlassPaintV1.fillArmor(context, chip, colors.focus(), 0.14f, 6f);
-          UiRoundedGlassPaintV1.outlineArmor(context, chip, colors.focus(), 0.38f, 1f, 6f);
-        } else {
-          UiRoundedGlassPaintV1.fillArmor(context, chip, colors.surface(), 0.88f, 6f);
-          UiRoundedGlassPaintV1.outlineArmor(context, chip, colors.border(), 0.28f, 1f, 6f);
-        }
+        int chipSurface =
+            action.selected()
+                ? paletteMix(colors.surface(), colors.focus(), 0.14f)
+                : colors.surface();
+        float chipLarge = UiRoundedGlassPaintV1.armorLargeCut(chip, 6f);
+        float chipSmall = UiRoundedGlassPaintV1.armorSmallCut(chipLarge);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            chip,
+            chipLarge,
+            chipSmall,
+            chipLarge,
+            chipSmall,
+            chipSurface,
+            0.98f,
+            colors.focus(),
+            action.selected() ? 0.42f : 0.06f);
       }
       OrdersDashboardContentV1.ActionV1 recent = content.recentAction();
-      UiRoundedGlassPaintV1.fillArmor(context, recentRect, colors.surface(), 0.88f, 6f);
-      UiRoundedGlassPaintV1.outlineArmor(
+      float recentLarge = UiRoundedGlassPaintV1.armorLargeCut(recentRect, 6f);
+      float recentSmall = UiRoundedGlassPaintV1.armorSmallCut(recentLarge);
+      UiRoundedGlassPaintV1.fillArmorControl(
           context,
           recentRect,
-          recent.selected() ? colors.focus() : colors.border(),
-          recent.selected() ? 0.46f : 0.28f,
-          1f,
-          6f);
-      // 搜索框由 TradingTextFieldV1 自绘；先画其外部软底再让子节点覆盖文本与焦点边框。
-      UiRoundedGlassPaintV1.fillArmor(context, searchRect, colors.surface(), 0.88f, 6f);
-      UiRoundedGlassPaintV1.outlineArmor(context, searchRect, colors.border(), 0.28f, 1f, 6f);
+          recentLarge,
+          recentSmall,
+          recentLarge,
+          recentSmall,
+          colors.surface(),
+          0.98f,
+          colors.focus(),
+          recent.selected() ? 0.44f : 0.06f);
+      // 搜索框由 TradingTextFieldV1 自己绘制下沉装甲外圈；父级不再预铺一层平底和细线，
+      // 否则输入面半透明时会把旧轮廓透出来形成双框。
       super.paint(context);
     }
   }
@@ -658,7 +675,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       // 子面板各自承载一个舷窗，沿切角外框扣除圆角内孔，孔外四角仍保持面板底色，
       // 避免矩形开孔在外框切角外露出壳层黑角。
       OrdersDashboardUiSupportV1.paintPanelWithArmorHole(
-          context, panel, 12f, colors.surface(), 1f, colors.border(), 0.48f, actualHole);
+          context, panel, 12f, colors.surface(), 1f, actualHole);
       float titleWidth = Math.max(1f, title.measuredWidth() + 1f);
       title.draw(context, panel.x() + 16f, panel.y() + 9f, titleWidth, 24f, colors.text(), 1f);
       UiRect countChip = UiRect.of(panel.x() + 16f + titleWidth + 6f, panel.y() + 10f, 30f, 23f);
@@ -881,22 +898,22 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         UiTheme.Colors colors) {
       boolean hovered = card.orderId().equals(hoveredCardId);
       int fill = colors.surface();
-      UiRoundedGlassPaintV1.fillArmor(context, rect, fill, 0.98f, 10f);
       // 卡片大表面始终使用中性层；买卖方向只由侧边标签和进度条等数据部件表达。
       // 把 positive/negative 混进整张卡会在大面积上生成浑浊的棕红/墨绿底色，违反语义色不得溢色的约束。
       float interactionFill = card.selected() ? 0.032f : hovered ? 0.045f : 0f;
       int cardSurface = fill;
       if (interactionFill > 0f) {
-        UiRoundedGlassPaintV1.fillArmor(context, rect, colors.focus(), interactionFill, 10f);
         cardSurface = paletteMix(fill, colors.focus(), interactionFill);
       }
-      UiRoundedGlassPaintV1.outlineArmor(
+      // 选中、悬停和中性卡都使用同一块实体装甲板；状态只改变外圈混色，不再先铺底再描细线。
+      UiRoundedGlassPaintV1.fillPanel(
           context,
           rect,
-          card.selected() ? colors.focus() : hovered ? colors.focus() : colors.border(),
-          card.selected() ? 0.72f : hovered ? 0.48f : 0.36f,
-          card.selected() ? 1.4f : 1f,
-          10f);
+          cardSurface,
+          1f,
+          10f,
+          card.selected() || hovered ? colors.focus() : colors.border(),
+          card.selected() ? 0.72f : hovered ? 0.46f : 0.04f);
       UiRect sideChip = UiRect.of(rect.x() + 12f, rect.y() + 12f, 40f, 22f);
       AccountDashboardUiSupportV1.paintSoftChip(
           context, sideChip, card.sideTone().semanticTone(), 8f);
@@ -1112,7 +1129,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       UiRect panel =
           UiRect.hostBounds(bounds().x(), bounds().y(), bounds().width(), bounds().height());
       OrdersDashboardUiSupportV1.paintPanelWithArmorHole(
-          context, panel, 12f, colors.surfaceAlternate(), 1f, colors.border(), 0.44f, actualHole);
+          context, panel, 12f, colors.surfaceAlternate(), 1f, actualHole);
       float titleWidth = Math.max(1f, title.measuredWidth() + 1f);
       title.draw(context, panel.x() + 16f, panel.y() + 10f, titleWidth, 22f, colors.text(), 1f);
       UiRect badgeRect =

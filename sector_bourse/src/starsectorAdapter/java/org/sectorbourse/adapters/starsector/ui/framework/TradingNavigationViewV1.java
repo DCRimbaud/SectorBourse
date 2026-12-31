@@ -355,18 +355,9 @@ public final class TradingNavigationViewV1 extends UiContainer {
   public void paint(UiRenderContext context) {
     if (headerGroup) {
       float radius = Math.max(1f, bounds().height() * 0.5f);
-      UiTheme.Colors colors = context.theme().colors();
-      // 深色主题直接复用原版暗青分段底；浅色主题只轻微染色，保证白色主题仍然干净。
-      UiRoundedGlassPaintV1.fillArmor(
-          context, bounds(), UiRoundedGlassPaintV1.grooveFill(colors), 1f, radius);
-      UiRoundedGlassPaintV1.fillArmor(context, bounds(), colors.border(), 0.08f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context,
-          bounds(),
-          colors.isDarkMode() ? colors.focus() : colors.border(),
-          colors.isDarkMode() ? 0.46f : 0.42f,
-          1.15f,
-          radius);
+      // 顶部导航组先画成下沉凹槽，选中项再以实体装甲块托起；两级层次由真实凹陷和凸起来区分，
+      // 不再靠同一圈轮廓上叠两种透明度模拟立体。
+      UiRoundedGlassPaintV1.groove(context, bounds(), radius);
     } else {
       UiButtonGroupTrackV1.paint(context, primaryButtons, 2f);
       UiButtonGroupTrackV1.paint(context, trailingButtons, 2f);

@@ -208,8 +208,9 @@ public final class CompanyNewsDetailOverlayV1 extends UiContainer {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = Math.max(10f, UiRoundedGlassPaintV1.modalRadius(context) - 4f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.84f, 1.2f, radius);
+    // 新闻详情是覆盖页面的模态层，使用完整四段装甲厚度与正文卡片拉开一级/二级层级。
+    UiRoundedGlassPaintV1.fillArmorLayered(
+        context, bounds(), colors.surfaceAlternate(), 1f, radius);
     context.fill(
         UiRect.of(
             bounds().x() + PADDING,

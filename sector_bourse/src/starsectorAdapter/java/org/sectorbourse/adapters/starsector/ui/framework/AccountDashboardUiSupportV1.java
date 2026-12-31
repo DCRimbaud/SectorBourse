@@ -116,14 +116,16 @@ final class AccountDashboardUiSupportV1 {
     }
     UiTheme.Colors colors = context.theme().colors();
     int fill = emphasized ? colors.surface() : panelSurface(colors);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(
+    // 卡片层级只用同一块实心装甲板的外圈混色表达：强调卡外圈更靠近焦点蓝，普通卡保持结构蓝。
+    // 不再追加 outlinePanel，否则新增的实体倒角之外又会多一条细线，回到“便签套边框”的观感。
+    UiRoundedGlassPaintV1.fillPanel(
         context,
         bounds,
+        fill,
+        1f,
+        radius,
         emphasized ? colors.focus() : colors.border(),
-        emphasized ? 0.46f : 0.58f,
-        1.4f,
-        radius);
+        emphasized ? 0.42f : 0.04f);
   }
 
   /** 软底标签先铺表面再叠语义色，深色主题不会因白底混合出现刺眼浅块。 */

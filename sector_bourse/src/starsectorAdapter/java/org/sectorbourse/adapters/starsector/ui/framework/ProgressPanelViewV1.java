@@ -87,8 +87,8 @@ public final class ProgressPanelViewV1 extends UiContainer {
     if (bounds().isPositive()) {
       UiTheme.Colors colors = context.theme().colors();
       float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
+      // 进度面板本体用实体装甲板包住内部进度条；进度条自身仍是纯数据色，不接收装饰渐变。
       UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
-      UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.48f, 1f, radius);
     }
     super.paint(context);
   }

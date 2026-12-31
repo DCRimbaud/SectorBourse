@@ -163,9 +163,9 @@ public final class MetricStripViewV1 extends UiContainer {
         continue;
       }
       float radius = Math.min(10f, Math.min(rect.width(), rect.height()) * 0.5f);
-      // 同组指标卡共用同一中性表面；不再按奇偶混入不同底色，让数值与真实走势决定注意力。
+      // 同组指标卡共用同一块实体装甲板与中性表面，不再按奇偶混色，也不追加 flat 描边；
+      // 让数值与真实走势决定注意力，同时靠统一厚度和别的白色面板区分层级。
       UiRoundedGlassPaintV1.fillPanel(context, rect, colors.surface(), 1f, radius);
-      UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.border(), 0.54f, 1.4f, radius);
     }
     super.paint(context);
   }

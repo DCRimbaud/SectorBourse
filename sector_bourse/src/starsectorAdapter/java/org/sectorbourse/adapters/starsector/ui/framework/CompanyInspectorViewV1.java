@@ -647,8 +647,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
     if (!bounds.isPositive()) {
       return;
     }
-    UiTheme.Colors colors = context.theme().colors();
+    // 右侧快照卡与主研究页共用同一实体装甲底板，防止一级区域有厚度而侧栏仍是扁平便签。
     UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.46f, 1.3f, radius);
   }
 }

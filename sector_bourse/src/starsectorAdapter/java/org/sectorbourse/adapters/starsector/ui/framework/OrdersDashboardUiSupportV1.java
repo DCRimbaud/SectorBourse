@@ -14,8 +14,8 @@ final class OrdersDashboardUiSupportV1 {
   /**
    * 绘制只包含单个真实舷窗开口的切角装甲面板。
    *
-   * <p>面板外轮廓使用与二级卡片一致的切角几何；内孔沿舷窗外框的真实圆角挖空，而不是裁掉一个更大的 矩形。这里以开口圆角加外框最外描边半径构造内孔，既给金属框留足可见安全带，也让孔外四角继续
-   * 保持装甲底色，不会因为外层改方而切掉金属框圆角。
+   * <p>面板外轮廓使用与二级卡片一致的切角几何；内孔沿舷窗外框的真实圆角挖空，而不是裁掉一个更大的矩形。
+   * 这里以开口圆角加外框最外装甲环带宽度构造内孔，既给金属框留足可见安全带，也让孔外四角继续保持装甲底色， 不会因为外层改方而切掉金属框圆角。
    */
   static void paintPanelWithArmorHole(
       UiRenderContext context,
@@ -23,8 +23,6 @@ final class OrdersDashboardUiSupportV1 {
       float armorRadius,
       int fill,
       float opacity,
-      int border,
-      float borderAlpha,
       UiRect openingHole) {
     if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
       return;
@@ -37,24 +35,22 @@ final class OrdersDashboardUiSupportV1 {
         || cutout.right() > bounds.right()
         || cutout.bottom() > bounds.bottom()) {
       // 空间极窄时退回完整切角板，宁可暂时不展示装饰开口，也不把透明区域延伸到面板边界外。
-      UiRoundedGlassPaintV1.fillArmor(context, bounds, fill, opacity, armorRadius);
+      UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, opacity, armorRadius);
     } else {
       float cutoutRadius =
           TradingWorkstationPortholeV1.openingRadius(openingHole.width(), openingHole.height())
               + clearance;
-      UiRoundedGlassPaintV1.fillArmorWithRoundedHole(
+      // 主面板和二级卡片共用实体装甲厚度；内孔逐层向外扩出环带，窗框外侧仍有连续装甲收边。
+      UiRoundedGlassPaintV1.fillPanelWithRoundedHole(
           context, bounds, fill, opacity, armorRadius, cutout, cutoutRadius);
-    }
-    if (borderAlpha > 0f) {
-      UiRoundedGlassPaintV1.outlineArmor(context, bounds, border, borderAlpha, 1f, armorRadius);
     }
   }
 
   /**
    * 按切角外轮廓减去至多两个矩形舷窗安全带绘制整页背板。
    *
-   * <p>订单页两个开口分别位于列表与分批执行面板，背板必须同时避开两者。矩形安全孔直接交给共享切角 扣孔原语处理，底板其余部分保持单一连续装甲面；所有坐标先夹紧到面板内，越界开口会被忽略，避免
-   * 透明区域穿出外轮廓。
+   * <p>订单页两个开口分别位于列表与分批执行面板，背板必须同时避开两者。矩形安全孔直接交给共享切角扣孔原语处理，
+   * 三层实心环带都按各自缩进量扩大开口，底板其余部分保持连续装甲面；所有坐标先夹紧到面板内，越界开口会被忽略， 避免透明区域穿出外轮廓。
    */
   static void paintPanelWithHoles(
       UiRenderContext context,
@@ -62,8 +58,6 @@ final class OrdersDashboardUiSupportV1 {
       float armorRadius,
       int fill,
       float opacity,
-      int border,
-      float borderAlpha,
       UiRect firstHole,
       UiRect secondHole) {
     if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
@@ -71,11 +65,9 @@ final class OrdersDashboardUiSupportV1 {
     }
     UiRect one = validHole(firstHole, bounds);
     UiRect two = validHole(secondHole, bounds);
-    UiRoundedGlassPaintV1.fillArmorWithRectHoles(
+    // 整页背板的两个透明安全带仍在三层装甲中都扣除，避免旧版单层底板和新倒角叠出穿帮亮边。
+    UiRoundedGlassPaintV1.fillPanelWithRectHoles(
         context, bounds, fill, opacity, armorRadius, one, two);
-    if (borderAlpha > 0f) {
-      UiRoundedGlassPaintV1.outlineArmor(context, bounds, border, borderAlpha, 1f, armorRadius);
-    }
   }
 
   private static UiRect validHole(UiRect hole, UiRect bounds) {

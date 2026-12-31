@@ -24,8 +24,8 @@
 | 公司资讯、新闻详情、候选公司 | `CompanyResearchViewV1`、`CompanyNewsBoardViewV1`、`CompanyNewsDetailOverlayV1`、`CompanyInspectorViewV1` | `company-news`、`company-news-detail`、`company-candidate`、`CompanyResearchFixtureContentV1` | 已接入 / 共用 | 预览与生产证据场景共用同一公司研究夹具；查看全部、分类筛选、新闻卡详情和关闭动作生产侧经 `buttonPressed → SessionInput`，夹具经调用方出口，统一使用 `company.research.tab`、`sxb.company.news.filter:*`、`sxb.company.news.open:*` 与 `sxb.company.news.close`；新闻列表摘要来自正文首段，详情为唯一 Modal，关闭/ESC 恢复原卡片焦点，候选公司走同一空/禁用契约 |
 | 公司迁移（状态、阻断、失败） | `TradingFormViewV1` / 公司迁移 Presenter 状态链 | `company-migration`、`company-migration-blocked`、`company-migration-failed` | 已接入 / 共用 | 状态与失败文案来自同一状态机，不提供假确认动作 |
 | 观景台大舷窗与观测控制 | `PortholeDeckViewV1`、`PortholeVisualSettingsV1`、`TradingTerminalWorkstationPaintV1` | `porthole`、`PreviewPortholeDeckV1`、`PreviewPortholeEnvironmentV1`、`PortholeDeckFixtureContentV1` | 已接入 / 共用 | 只保留边框高光滑杆、十字准线、方位刻度与强化装甲框；假流光与玻璃色调已删除，离线星空只在开口内做环境适配 |
-| 共享滚动、焦点、输入与矢量抗锯齿 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1`、`UiRingArcGeometryV1`、`UiRoundedGlassPaintV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理；一级容器用 5.6px 实心装甲厚度带，二级卡片/按钮/页签/输入框/芯片/进度条/开关/滚动条/日历格都用单一切角几何，键盘焦点环同步为切角；只有图表圆点和图例色块保留圆角，并由 `UiArmorGeometryContractTest` 阻止组件源码回退到圆角胶囊 |
-| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一装甲几何与单层控件表面 |
+| 共享滚动、焦点、输入与矢量抗锯齿 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1`、`UiRingArcGeometryV1`、`UiRoundedGlassPaintV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理；一级容器/模态使用 5.6px 四段实心装甲带，二级卡片和按钮使用三层实心凸八边形（外圈、亮倒角、面层，底边厚于顶边），输入框与分组凹槽使用两层下沉外圈；普通按钮不再靠单条细描边，父级滑动选中接管底板时按钮自身跳过重复 chrome；热力图、日历格、进度条和图表继续只画数据面；只有图表圆点和图例色块保留圆角，并由 `UiArmorGeometryContractTest` 阻止组件源码回退到圆角胶囊 |
+| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一装甲几何，卡片外圈/倒角由主题结构色与面层色派生，选中和悬停只调整外圈混色，不新增裸 ARGB 或装饰强调色 |
 
 ## 问题分类结论
 
@@ -36,6 +36,7 @@
 - 顶部命令栏、顶部上下文条、自选轨道、公司左轨与筛选浮窗、公司检查器、诊断主区/右栏、陈旧数据检查器与交易输入页已收敛至 `WorkstationHeaderFixtureContentV1`、`ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`、`StaleInspectorFixtureContentV1`、`TradingFormFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
 - Java2D 预览后端直接消费当前活动 `UiTheme`，不再私下抬高正文、表格或微字号；文本按 `GlyphVector` 真实可视盒居中，布局与文本边界证据基于生产排版 token。
 - 实机 OpenGL 外壳与 Java2D 预览统一调用 `TradingWorkstationChromeV1.writeArmorPolygon` 与 `writeArmorBevel` 生成八个切角顶点及七段迎光/阴影线段；切角夹紧、线宽、相对透明度、命令栏阴影/描边强度和一级面板内槽透明度共享同一组常量，不再各维护一套顶点、倒角或合成配方。
+- 卡片、按钮、页签、开关、输入框和订单/公司/行情筛选条统一通过 `UiRoundedGlassPaintV1` 的 `fillPanel`、`fillArmorControl`、`fillRecessedControl` 与 `groove` 绘制；厚度来自连续实心凸八边形环带而不是叠细线，带舷窗开口的主面板也会在每一层按环带宽度扩大开口，保持透明区与金属包边一致。
 - 嵌套交互节点的数据链处理器名使用可加载的 `Outer$Inner.method` 二进制引用；月/年日历网格与订单卡正文均能由健康检查直接加载真实类并核对 paint/hit 声明。
 - 控件动作通过 `UiProductionDataChainV1` 登记；`ProductionUiDataChainInventoryV1Test` 核验真实生产场景的自动清单与 checked-in Rust fixture 一致。
 - 公司新闻详情的打开、关闭、ESC、空/禁用状态以及观景台边框高光滑杆、三个观测辅助开关和返回动作均有定向 retained 测试。
@@ -59,7 +60,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 563 项 Java 测试、232 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。

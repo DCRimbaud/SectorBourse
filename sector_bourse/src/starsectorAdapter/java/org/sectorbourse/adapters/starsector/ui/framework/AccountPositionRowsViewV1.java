@@ -88,9 +88,21 @@ final class AccountPositionRowsViewV1 extends UiNode {
       float rowY = bounds().y() + rowIndex * ROW_HEIGHT;
       UiRect rowBounds = UiRect.of(bounds().x(), rowY, bounds().width(), ROW_HEIGHT - 1f);
       if (rowIndex == selectedIndex) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), colors.surface(), 1f, 10f);
-        UiRoundedGlassPaintV1.outlineArmor(
-            context, rowBounds.inset(1f), colors.focus(), 0.38f, 1.1f, 10f);
+        // 选中持仓行抬成实体装甲板，外圈焦点混色直接表现选中态；不再在凹槽色面上叠 1px 描边。
+        UiRect selectedSurface = rowBounds.inset(1f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(selectedSurface, 10f);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            selectedSurface,
+            large,
+            small,
+            large,
+            small,
+            colors.surface(),
+            1f,
+            colors.focus(),
+            0.48f);
       } else if (rowIndex == hoveredIndex) {
         UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), colors.surface(), 0.70f, 10f);
       } else {

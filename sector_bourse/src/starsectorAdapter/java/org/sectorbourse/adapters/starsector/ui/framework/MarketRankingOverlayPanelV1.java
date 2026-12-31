@@ -229,16 +229,10 @@ public final class MarketRankingOverlayPanelV1 extends UiContainer {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = Math.max(10f, UiRoundedGlassPaintV1.modalRadius(context) - 4f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.78f, 1.2f, radius);
-    context.fill(
-        UiRect.of(
-            bounds().x() + radius,
-            bounds().y() + 1.2f,
-            Math.max(1f, bounds().width() - radius * 2f),
-            1f),
-        colors.surface(),
-        0.52f);
+    // 排行浮层属于一级模态面板，与新闻详情共用四段实心装甲厚度；移除旧的顶部白线，
+    // 避免两条亮边在同一条外沿上叠加造成实机缩放时出现错位细线。
+    UiRoundedGlassPaintV1.fillArmorLayered(
+        context, bounds(), colors.surfaceAlternate(), 1f, radius);
     context.fill(
         UiRect.of(
             bounds().x() + PADDING,

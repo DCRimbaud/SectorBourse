@@ -78,14 +78,21 @@ final class UiToggleSwitchV1 extends UiNode {
     float radius = track.height() * 0.5f;
     int trackColor = on ? colors.focus() : colors.rail();
     float trackAlpha = enabled ? (on ? (hovered ? 1f : 0.94f) : (hovered ? 0.96f : 0.86f)) : 0.42f;
-    UiRoundedGlassPaintV1.fillArmor(context, track, trackColor, trackAlpha, radius);
-    UiRoundedGlassPaintV1.outlineArmor(
+    // 开关轨道采用紧凑装甲倒角而不是外描边胶囊；禁用态降低面层透明度但仍保持结构轮廓，
+    // 圆形滑块是唯一保留的真实圆形语义控件。
+    float large = UiRoundedGlassPaintV1.armorLargeCut(track, radius);
+    float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+    UiRoundedGlassPaintV1.fillArmorControl(
         context,
         track,
+        large,
+        small,
+        large,
+        small,
+        trackColor,
+        trackAlpha,
         on && enabled ? colors.focus() : colors.border(),
-        enabled ? 0.58f : 0.30f,
-        1f,
-        radius);
+        enabled ? 0.24f : 0f);
     float knobRadius = Math.max(4f, track.height() * 0.5f - 2.2f);
     float centerX = on ? track.right() - radius : track.x() + radius;
     float centerY = track.y() + track.height() * 0.5f;

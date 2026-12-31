@@ -763,8 +763,7 @@ final class CompanyBreakdownViewV1 extends UiContainer {
     if (!bounds.isPositive()) {
       return;
     }
-    UiTheme.Colors colors = context.theme().colors();
+    // 资料面板直接使用共享实体装甲板；外圈、亮倒角与面层已有清楚层级，不再追加第二道细描边。
     UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.32f, 1f, RADIUS);
   }
 }

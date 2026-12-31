@@ -206,6 +206,51 @@ class UiComponentKitTest {
   }
 
   @Test
+  void selectedButtonDelegatedToParentSkipsDuplicateChromeSurface() {
+    Button button =
+        new Button(
+            UiStyle.fixed(96, 30),
+            "TAB",
+            UiTextStyle.singleLine("test", 14).alignment(UiTextAlignment.CENTER),
+            UiTheme.defaults().colors().mutedText(),
+            UiTheme.defaults().colors().inkFor(UiTheme.defaults().colors().focus()),
+            ignored -> true);
+    button.setSelected(true);
+    button.setSelectionFillSuppressed(true);
+    UiRoot root = new UiRoot(button);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+
+    root.layout(UiRect.viewport(96f, 30f), context);
+    root.paint(context);
+
+    // 父级滑动高亮已经提供选中装甲底板时，子按钮不得再铺第二块多边形，否则缩放会露出双线框。
+    assertTrue(context.chamferedFillBounds().isEmpty());
+    int expectedInk = UiTheme.defaults().colors().inkFor(UiTheme.defaults().colors().focus());
+    assertTrue(
+        context.texts().get(0).contains(":" + Integer.toHexString(expectedInk) + ":"),
+        context.texts().get(0));
+  }
+
+  @Test
+  void standaloneButtonPaintsSolidArmorBandsInsteadOfSingleFlatOutline() {
+    Button button =
+        new Button(
+            UiStyle.fixed(110, 32),
+            "BUY",
+            UiTextStyle.singleLine("test", 16).alignment(UiTextAlignment.CENTER),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    UiRoot root = new UiRoot(button);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+
+    root.layout(UiRect.viewport(110f, 32f), context);
+    root.paint(context);
+
+    assertEquals(3, context.chamferedFillBounds().size());
+    assertTrue(context.chamferedStrokes().isEmpty());
+  }
+
+  @Test
   void fixedHeightButtonKeepsFullVerticalClipForNativeBitmapFontInk() {
     Button button =
         new Button(
@@ -1066,8 +1111,11 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(500f, 300f), context);
     root.paint(context);
     assertTrue(context.strokes().isEmpty());
-    // 未选中的凹槽按钮也保留可见边框，避免浅色轨道内控件失去轮廓。
-    assertEquals(5, context.chamferedStrokes().size());
+    // 模态面板、输入框和三个按钮都改用实心装甲环带表达厚度，不应再出现额外的细线描边。
+    assertTrue(context.chamferedStrokes().isEmpty());
+    assertTrue(
+        context.chamferedFillBounds().size() >= 10,
+        "modal, input and buttons must paint real armor layers instead of flat strokes");
 
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(0, 0, '3')));
     assertEquals("12.53", modal.text());
@@ -1176,10 +1224,10 @@ class UiComponentKitTest {
     root.layout(viewport, modalContext);
     root.paint(modalContext);
     assertTrue(modalContext.strokes().isEmpty());
-    // 一级模态框和动作按钮都改为切角装甲轮廓；滚动条等圆形/胶囊滑轨仍允许保留圆角。
-    assertFalse(
+    // 一级模态框和动作按钮现在用多层实心凸八边形构成装甲厚度，不再靠切角描边维持轮廓。
+    assertTrue(
         modalContext.chamferedStrokes().isEmpty(),
-        "modal and action controls must keep the shared armored-ish cut contour");
+        "modal and action controls must not fall back to thin outline frames");
     assertFalse(
         modalContext.chamferedFillBounds().isEmpty(),
         "modal surface must retain its layered armored fill geometry");
@@ -1440,8 +1488,12 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(320f, 84f), focusedContext);
     root.paint(focusedContext);
     assertTrue(focusedContext.strokes().isEmpty());
-    assertEquals(1, focusedContext.chamferedStrokes().size());
-    assertTrue(focusedContext.chamferedStrokes().get(0).contains(":cuts="));
+    // 焦点只改变下沉输入框的外圈混色，不再追加一条细描边；整棵面板重绘后几何仍应是切角装甲填充。
+    assertTrue(focusedContext.chamferedStrokes().isEmpty());
+    assertTrue(focusedContext.chamferedFillBounds().size() >= 2);
+    assertFalse(
+        context.chamferedFills().equals(focusedContext.chamferedFills()),
+        "focusing the input must still change its visible armored rim color");
 
     assertTrue(
         root.dispatchInput(

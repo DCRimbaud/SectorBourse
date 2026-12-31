@@ -241,18 +241,12 @@ public final class CardGridViewV1 extends UiContainer {
         surface = TradingWorkstationPaletteV1.mixRgb(surface, colors.focus(), 0.075f);
       }
       surface = TradingWorkstationPaletteV1.mixRgb(surface, tone, card.enabled() ? 0.028f : 0.014f);
-      UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
-      if (card.selected()) {
-        UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.90f, 1.7f, radius);
-      } else {
-        UiRoundedGlassPaintV1.outlinePanel(
-            context,
-            bounds(),
-            hovered ? colors.focus() : colors.border(),
-            hovered ? 0.56f : 0.42f,
-            1f,
-            radius);
-      }
+      // 选中、悬停与中性卡共用一块实体装甲板；状态差异收敛到外圈结构色的混色比例，
+      // 不再在面板外再套第二道细边框，保证同级卡片厚度一致且选中项仍能第一眼分辨。
+      int accent = card.selected() || hovered ? colors.focus() : colors.border();
+      float accentOpacity = card.selected() ? 0.78f : hovered ? 0.46f : 0.02f;
+      UiRoundedGlassPaintV1.fillPanel(
+          context, bounds(), surface, 1f, radius, accent, accentOpacity);
       if (card.hasProgress()) {
         float progressY = Math.max(bounds().y() + 48f, bounds().bottom() - 32f);
         UiRect track =

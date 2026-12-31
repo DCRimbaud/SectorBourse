@@ -1,7 +1,7 @@
 /*
- * 职责：提供共享的圆角/装甲切角填充与描边原语，并保留旧高光入口以兼容调用方。
- * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出扁平色面或描边。
- * 不变量：面板使用交错装甲切角，圆形/胶囊数据控件继续使用圆角；颜色全部来自主题 token。
+ * 职责：提供共享的圆角/装甲切角填充与描边原语，并集中实现按钮、卡片、凹槽和输入框的实体装甲边缘。
+ * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出单层数据面、双层凹槽或带实心厚度的组件装甲面。
+ * 不变量：面板与按钮通过连续实心环带制造厚度而非叠加多道细描边；圆形/胶囊数据控件继续使用圆角；颜色全部来自主题 token。
  * 边界：只调用共享 UiRenderContext，不读取业务状态、字体、游戏对象或宿主实现。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -15,6 +15,22 @@ final class UiRoundedGlassPaintV1 {
   // 浅色主题背景与白色面板明度接近，1px、低不透明度描边在实际游戏缩放下会直接消失。
   // 统一设置可读的最小边框宽度，调用方仍可通过更大的 lineWidth 表达焦点或模态层级。
   private static final float MIN_OUTLINE_WIDTH = 1.5f;
+
+  // 组件装甲的两段实心环带尺寸刻意不是三道等粗细线：外圈压暗定轮廓，内圈提亮过渡到面层，
+  // 底边比顶边更厚，模拟光线从上方落下时板材下沿形成的真实厚度。尺寸保持逻辑像素，
+  // 实机 OpenGL 与离线 Java2D 读取同一常量，避免预览和实机分别“调厚一点”。
+  private static final float PLATE_OUTER_SIDE = 1.65f;
+  private static final float PLATE_OUTER_TOP = 1.25f;
+  private static final float PLATE_OUTER_BOTTOM = 2.05f;
+  private static final float PLATE_BEVEL_SIDE = 1.25f;
+  private static final float PLATE_BEVEL_TOP = 0.95f;
+  private static final float PLATE_BEVEL_BOTTOM = 1.45f;
+
+  // 小于该尺寸的标签、表格行和紧凑工具条继续使用单层色面，避免环带吃掉正文高度；
+  // 常规按钮和卡片仍走实体装甲配方，保证玩家第一眼看到的是有厚度的板件而不是便签纸。
+  private static final float MIN_PLATE_HEIGHT = 26f;
+  private static final float MIN_PLATE_WIDTH = 32f;
+  private static final float MIN_SOLID_PANEL_OPACITY = 0.90f;
 
   private UiRoundedGlassPaintV1() {}
 
@@ -31,7 +47,7 @@ final class UiRoundedGlassPaintV1 {
   }
 
   static void fill(UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     context.fillRounded(bounds, Math.max(0f, radius), argb, clamp01(opacity));
@@ -47,7 +63,7 @@ final class UiRoundedGlassPaintV1 {
       float bottomLeftCut,
       int argb,
       float opacity) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     context.fillChamfered(
@@ -56,7 +72,54 @@ final class UiRoundedGlassPaintV1 {
 
   static void fillPanel(
       UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
-    fillArmor(context, bounds, argb, opacity, radius);
+    fillPanel(context, bounds, argb, opacity, radius, 0, 0f);
+  }
+
+  /**
+   * 绘制常规卡片或内嵌面板的实体装甲底板。
+   *
+   * <p>外圈使用主题结构蓝压出轮廓，内圈用介于结构色和面层之间的亮带咬合起来，最后再铺调用方的真实表面色。 三层都是连续实心凸八边形而不是重复描边，因此缩放到 1366×768
+   * 时仍能看见厚度。低透明度底色和小尺寸标签退回单层色面， 不改变其原有对比度计算；需要表达选中或悬停时只替换外圈结构色，不再另叠一条细线。
+   */
+  static void fillPanel(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float radius,
+      int accentArgb,
+      float accentOpacity) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    if (!supportsArmorPlate(bounds) || opacity < MIN_SOLID_PANEL_OPACITY) {
+      fillArmor(context, bounds, argb, opacity, radius);
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    int rim = panelRimColor(colors);
+    if (accentOpacity > 0f && accentArgb != 0) {
+      rim = TradingWorkstationPaletteV1.mixRgb(rim, accentArgb, clamp01(accentOpacity));
+    }
+    fillBeveledChamfered(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        argb,
+        opacity,
+        rim,
+        panelBevelColor(colors),
+        PLATE_OUTER_SIDE,
+        PLATE_OUTER_TOP,
+        PLATE_OUTER_BOTTOM,
+        PLATE_BEVEL_SIDE,
+        PLATE_BEVEL_TOP,
+        PLATE_BEVEL_BOTTOM);
   }
 
   /**
@@ -67,12 +130,13 @@ final class UiRoundedGlassPaintV1 {
    */
   static void fillArmor(
       UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
-    fillChamfered(context, bounds, large, small, large, small, argb, opacity);
+    // 入口已经做过一次裁剪判定，这里直接提交后端，避免长列表每帧对同一矩形重复查询 clip。
+    context.fillChamfered(bounds, large, small, large, small, argb, clamp01(opacity));
   }
 
   /**
@@ -88,13 +152,55 @@ final class UiRoundedGlassPaintV1 {
       float radius,
       UiRect hole,
       float holeRadius) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
     context.fillChamferedWithRoundedHole(
         bounds, large, small, large, small, hole, holeRadius, argb, clamp01(opacity));
+  }
+
+  /**
+   * 绘制带圆角舷窗开口的实体装甲面板。
+   *
+   * <p>订单页等主体容器也需要和卡片一致的装甲厚度，但开口会让普通整块叠层穿帮。这里让外圈、亮倒角和面层
+   * 各自使用同一套切角外轮廓，并把内孔逐层按环带厚度向外扩，使开口四周也留下连续的金属包边。缩进后的孔若被 面板边界夹紧，渲染后端会安全退化为无孔层，不把透明区扩展到容器之外。
+   */
+  static void fillPanelWithRoundedHole(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float radius,
+      UiRect hole,
+      float holeRadius) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
+      return;
+    }
+    if (!supportsArmorPlate(bounds)
+        || opacity < MIN_SOLID_PANEL_OPACITY
+        || hole == null
+        || !hole.isPositive()) {
+      fillArmorWithRoundedHole(context, bounds, argb, opacity, radius, hole, holeRadius);
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    fillBeveledChamferedWithRoundedHole(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        argb,
+        opacity,
+        panelRimColor(colors),
+        panelBevelColor(colors),
+        hole,
+        holeRadius);
   }
 
   /**
@@ -110,7 +216,7 @@ final class UiRoundedGlassPaintV1 {
       float radius,
       UiRect firstHole,
       UiRect secondHole) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     float large = armorLargeCut(bounds, radius);
@@ -119,13 +225,166 @@ final class UiRoundedGlassPaintV1 {
         bounds, large, small, large, small, firstHole, secondHole, argb, clamp01(opacity));
   }
 
+  /**
+   * 绘制带至多两个透明安全带开孔的实体装甲面板。
+   *
+   * <p>三个连续实心层均扣除同一组矩形孔，且内层孔按外圈与倒角厚度向外扩展，保证孔边仍有可见装甲环带。 所有扩展后的孔都在当前层边界内夹紧，调用方无需了解当前缩放或环带宽度。
+   */
+  static void fillPanelWithRectHoles(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float radius,
+      UiRect firstHole,
+      UiRect secondHole) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
+      return;
+    }
+    boolean hasFirst = firstHole != null && firstHole.isPositive();
+    boolean hasSecond = secondHole != null && secondHole.isPositive();
+    if (!supportsArmorPlate(bounds)
+        || opacity < MIN_SOLID_PANEL_OPACITY
+        || (!hasFirst && !hasSecond)) {
+      fillArmorWithRectHoles(context, bounds, argb, opacity, radius, firstHole, secondHole);
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    fillBeveledChamferedWithRectHoles(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        argb,
+        opacity,
+        panelRimColor(colors),
+        panelBevelColor(colors),
+        firstHole,
+        secondHole);
+  }
+
+  /**
+   * 绘制按钮与外层点选控件的实体装甲面。
+   *
+   * <p>按钮不能用“平涂 + 细框”冒充层次：外圈先按面色亮度生成更深的轮廓，再用一条亮倒角环带过渡到真实按钮面。
+   * 底边留得比顶边厚，让按钮看起来像一块被托起的飞船面板；选中、悬停和按压只改变外圈强调混色，文字仍叠在调用方 传入的 {@code faceArgb}
+   * 上，因此既有对比度公式不需要重算。极矮控件按高度收窄环带，避免厚度吃掉按钮文字行。
+   */
+  static void fillArmorControl(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int faceArgb,
+      float faceOpacity,
+      int accentArgb,
+      float accentOpacity) {
+    if (context == null
+        || bounds == null
+        || !bounds.isPositive()
+        || !(faceOpacity > 0f)
+        || !context.intersectsClip(bounds)) {
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    float compactScale = Math.max(0.84f, Math.min(1f, bounds.height() / 30f));
+    float outerSide = 1.55f * compactScale;
+    float outerTop = 1.15f * compactScale;
+    float outerBottom = 1.95f * compactScale;
+    float bevelSide = 1.20f * compactScale;
+    float bevelTop = 0.90f * compactScale;
+    float bevelBottom = 1.30f * compactScale;
+    if (bounds.height() < outerTop + bevelTop + outerBottom + bevelBottom + 6f) {
+      fillChamfered(
+          context,
+          bounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          faceArgb,
+          faceOpacity);
+      return;
+    }
+    int rim = controlRimColor(colors, faceArgb);
+    if (accentOpacity > 0f && accentArgb != 0) {
+      rim = TradingWorkstationPaletteV1.mixRgb(rim, accentArgb, clamp01(accentOpacity));
+    }
+    fillBeveledChamfered(
+        context,
+        bounds,
+        topLeftCut,
+        topRightCut,
+        bottomRightCut,
+        bottomLeftCut,
+        faceArgb,
+        faceOpacity,
+        rim,
+        controlBevelColor(colors, faceArgb),
+        outerSide,
+        outerTop,
+        outerBottom,
+        bevelSide,
+        bevelTop,
+        bevelBottom);
+  }
+
+  /**
+   * 绘制输入框、搜索框和分组凹槽的内嵌装甲面。
+   *
+   * <p>凹槽与按钮相反：先铺较暗的完整结构色，再把真实输入面缩进到里面，形成被壳体包住的下沉感。 焦点的 {@code edgeArgb} 只影响外圈混色，不再额外叠一条 1px
+   * 描边；这样实机字体变粗或缩放后边框也不会 出现“双线框”。不可见裁剪区直接退出，长列表滚动时为屏外输入框省掉多余多边形提交。
+   */
+  static void fillRecessedControl(
+      UiRenderContext context,
+      UiRect bounds,
+      int faceArgb,
+      float faceOpacity,
+      float radius,
+      int edgeArgb) {
+    if (!canPaint(context, bounds) || !(faceOpacity > 0f)) {
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    float rimWidth = Math.max(1.1f, Math.min(1.6f, bounds.height() * 0.07f));
+    int rim =
+        edgeArgb == 0
+            ? TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.28f)
+            : TradingWorkstationPaletteV1.mixRgb(colors.border(), edgeArgb, 0.68f);
+    fillBeveledChamfered(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        faceArgb,
+        faceOpacity,
+        rim,
+        rim,
+        rimWidth,
+        rimWidth + 0.35f,
+        Math.max(0.8f, rimWidth - 0.25f),
+        0f,
+        0f,
+        0f);
+  }
+
   /** 计算装甲面板大切角；上限与原版风格命令栏按钮一致，避免大面板过度削角。 */
   static float armorLargeCut(UiRect bounds, float requestedRadius) {
     if (bounds == null || !bounds.isPositive() || !(requestedRadius > 0f)) {
       return 0f;
     }
-    // 按钮等矮控件仍按高度 22% 自动收紧切角；卡片和一级面板不再被旧 7px 硬顶压成近似圆角矩形。
-    float heightBudget = Math.max(2f, Math.min(16f, bounds.height() * 0.22f));
+    // 按钮等矮控件按高度 30% 自动收紧切角；卡片和一级面板不再被旧 7px 硬顶压成近似圆角矩形。
+    float heightBudget = Math.max(2f, Math.min(18f, bounds.height() * 0.30f));
     return Math.max(0f, Math.min(requestedRadius, heightBudget));
   }
 
@@ -134,20 +393,39 @@ final class UiRoundedGlassPaintV1 {
     if (!(largeCut > 0f)) {
       return 0f;
     }
-    return Math.max(1f, Math.min(3f, largeCut * 0.45f));
+    return Math.max(1f, Math.min(3.4f, largeCut * 0.32f));
   }
 
-  /** 绘制成组按钮的浅灰凹槽：浅轨道底、轻压暗和 1px 内缘。 */
+  /** 绘制成组按钮的浅灰凹槽：暗结构外圈包住浅轨道底，形成真实下沉槽。 */
   static void groove(UiRenderContext context, UiRect bounds, float radius) {
-    if (context == null || bounds == null || !bounds.isPositive()) {
+    if (!canPaint(context, bounds)) {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    // 凹槽只画一次预混色面；不再叠第二层同形透明填充，避免边缘看起来像双层便签。
     int grooveSurface =
         TradingWorkstationPaletteV1.mixRgb(grooveFill(colors), colors.border(), 0.055f);
-    fillPanel(context, bounds, grooveSurface, 1f, radius);
-    outlinePanel(context, bounds, colors.border(), 0.24f, 1f, radius);
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    int rim =
+        TradingWorkstationPaletteV1.mixRgb(
+            grooveSurface, colors.border(), colors.isDarkMode() ? 0.58f : 0.46f);
+    fillBeveledChamfered(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        grooveSurface,
+        1f,
+        rim,
+        rim,
+        1.10f,
+        1.05f,
+        0.95f,
+        0f,
+        0f,
+        0f);
   }
 
   /** 返回分段按钮轨道的实际底色；文字对比度必须在这块底色上计算，而非沿用通用 rail。 */
@@ -166,11 +444,7 @@ final class UiRoundedGlassPaintV1 {
       float opacity,
       float lineWidth,
       float radius) {
-    if (context == null
-        || bounds == null
-        || !bounds.isPositive()
-        || !(opacity > 0f)
-        || !(lineWidth > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f) || !(lineWidth > 0f)) {
       return;
     }
     context.strokeRounded(
@@ -192,11 +466,7 @@ final class UiRoundedGlassPaintV1 {
       int argb,
       float opacity,
       float lineWidth) {
-    if (context == null
-        || bounds == null
-        || !bounds.isPositive()
-        || !(opacity > 0f)
-        || !(lineWidth > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f) || !(lineWidth > 0f)) {
       return;
     }
     context.strokeChamfered(
@@ -228,25 +498,20 @@ final class UiRoundedGlassPaintV1 {
       float opacity,
       float lineWidth,
       float radius) {
-    if (context == null
-        || bounds == null
-        || !bounds.isPositive()
-        || !(opacity > 0f)
-        || !(lineWidth > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f) || !(lineWidth > 0f)) {
       return;
     }
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
-    outlineChamfered(
-        context,
+    context.strokeChamfered(
         bounds,
         large,
         small,
         large,
         small,
         argb,
-        opacity,
-        Math.max(MIN_OUTLINE_WIDTH, lineWidth));
+        Math.max(MIN_OUTLINE_WIDTH, lineWidth),
+        clamp01(opacity));
   }
 
   /**
@@ -257,7 +522,7 @@ final class UiRoundedGlassPaintV1 {
    */
   static void fillArmorLayered(
       UiRenderContext context, UiRect bounds, int faceArgb, float faceOpacity, float radius) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(faceOpacity > 0f)) {
+    if (!canPaint(context, bounds) || !(faceOpacity > 0f)) {
       return;
     }
     if (bounds.width() <= TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 3f
@@ -319,7 +584,7 @@ final class UiRoundedGlassPaintV1 {
   /** 按给定切角提交一层实色装甲环带，负切角在内部层退化为直边而不产生自交。 */
   private static void fillArmorLayer(
       UiRenderContext context, UiRect bounds, float large, float small, int argb, float opacity) {
-    if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
       return;
     }
     float limit = Math.min(bounds.width(), bounds.height());
@@ -327,6 +592,316 @@ final class UiRoundedGlassPaintV1 {
     float safeSmall = Math.max(0f, Math.min(small, limit * 0.30f));
     context.fillChamfered(
         bounds, safeLarge, safeSmall, safeLarge, safeSmall, argb, clamp01(opacity));
+  }
+
+  /**
+   * 把外轮廓、亮倒角和真实面层依次向内缩进，生成一块有实体厚度的切角装甲板。
+   *
+   * <p>倒角缩进量必须按相邻两条边的实际内缩量同时扣减，否则斜切角会越嵌越尖甚至自交。 因此左上角扣 {@code side + top}，右下角扣 {@code side +
+   * bottom}，四角允许分别退化到直角。 当倒角带厚度为零时，只提交外圈和面层两段，供凹槽与输入框复用而没有多余的一层薄膜。
+   */
+  private static void fillBeveledChamfered(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int faceArgb,
+      float faceOpacity,
+      int rimArgb,
+      int bevelArgb,
+      float outerSide,
+      float outerTop,
+      float outerBottom,
+      float bevelSide,
+      float bevelTop,
+      float bevelBottom) {
+    if (context == null
+        || bounds == null
+        || !bounds.isPositive()
+        || !(faceOpacity > 0f)
+        || !context.intersectsClip(bounds)) {
+      return;
+    }
+    float safeOuterSide = Math.max(0f, outerSide);
+    float safeOuterTop = Math.max(0f, outerTop);
+    float safeOuterBottom = Math.max(0f, outerBottom);
+    float safeBevelSide = Math.max(0f, bevelSide);
+    float safeBevelTop = Math.max(0f, bevelTop);
+    float safeBevelBottom = Math.max(0f, bevelBottom);
+    float totalSide = safeOuterSide + safeBevelSide;
+    float totalTop = safeOuterTop + safeBevelTop;
+    float totalBottom = safeOuterBottom + safeBevelBottom;
+    if (bounds.width() <= totalSide * 2f + 4f || bounds.height() <= totalTop + totalBottom + 4f) {
+      context.fillChamfered(
+          bounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          faceArgb,
+          clamp01(faceOpacity));
+      return;
+    }
+    // 第一层是完整轮廓的实心外圈；它不会被后续细描边盖住，缩放后仍是一条有厚度的结构边。
+    context.fillChamfered(
+        bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, rimArgb, 0.98f);
+    UiRect bevelBounds = insetAsymmetric(bounds, safeOuterSide, safeOuterTop, safeOuterBottom);
+    float bevelTopLeft = insetCut(topLeftCut, safeOuterSide, safeOuterTop);
+    float bevelTopRight = insetCut(topRightCut, safeOuterSide, safeOuterTop);
+    float bevelBottomRight = insetCut(bottomRightCut, safeOuterSide, safeOuterBottom);
+    float bevelBottomLeft = insetCut(bottomLeftCut, safeOuterSide, safeOuterBottom);
+    if (safeBevelSide <= 0f && safeBevelTop <= 0f && safeBevelBottom <= 0f) {
+      // 凹槽只需要“暗结构圈 + 内面”两段；直接把真实面铺满已经缩进的内框，避免额外叠第三层。
+      context.fillChamfered(
+          bevelBounds,
+          bevelTopLeft,
+          bevelTopRight,
+          bevelBottomRight,
+          bevelBottomLeft,
+          faceArgb,
+          clamp01(faceOpacity));
+      return;
+    }
+    context.fillChamfered(
+        bevelBounds,
+        bevelTopLeft,
+        bevelTopRight,
+        bevelBottomRight,
+        bevelBottomLeft,
+        bevelArgb,
+        0.96f);
+    UiRect faceBounds = insetAsymmetric(bevelBounds, safeBevelSide, safeBevelTop, safeBevelBottom);
+    context.fillChamfered(
+        faceBounds,
+        insetCut(bevelTopLeft, safeBevelSide, safeBevelTop),
+        insetCut(bevelTopRight, safeBevelSide, safeBevelTop),
+        insetCut(bevelBottomRight, safeBevelSide, safeBevelBottom),
+        insetCut(bevelBottomLeft, safeBevelSide, safeBevelBottom),
+        faceArgb,
+        clamp01(faceOpacity));
+  }
+
+  private static void fillBeveledChamferedWithRoundedHole(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int faceArgb,
+      float faceOpacity,
+      int rimArgb,
+      int bevelArgb,
+      UiRect hole,
+      float holeRadius) {
+    float outerSide = PLATE_OUTER_SIDE;
+    float outerTop = PLATE_OUTER_TOP;
+    float outerBottom = PLATE_OUTER_BOTTOM;
+    float bevelSide = PLATE_BEVEL_SIDE;
+    float bevelTop = PLATE_BEVEL_TOP;
+    float bevelBottom = PLATE_BEVEL_BOTTOM;
+    UiRect bevelBounds = insetAsymmetric(bounds, outerSide, outerTop, outerBottom);
+    UiRect bevelHole = expandHoleWithin(hole, outerSide, outerTop, outerBottom, bevelBounds);
+    UiRect faceBounds = insetAsymmetric(bevelBounds, bevelSide, bevelTop, bevelBottom);
+    UiRect faceHole =
+        bevelHole == null
+            ? null
+            : expandHoleWithin(bevelHole, bevelSide, bevelTop, bevelBottom, faceBounds);
+    if (bevelHole == null || faceHole == null) {
+      // 任何一层无法在内缩后的边界里保持开口时，整块一次性退化为完整装甲板，不能先画外圈再盖成实心块。
+      fillBeveledChamfered(
+          context,
+          bounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          faceArgb,
+          faceOpacity,
+          rimArgb,
+          bevelArgb,
+          outerSide,
+          outerTop,
+          outerBottom,
+          bevelSide,
+          bevelTop,
+          bevelBottom);
+      return;
+    }
+    context.fillChamferedWithRoundedHole(
+        bounds,
+        topLeftCut,
+        topRightCut,
+        bottomRightCut,
+        bottomLeftCut,
+        hole,
+        holeRadius,
+        rimArgb,
+        0.98f);
+    float holeRadiusOnBevel = holeRadius + outerSide;
+    context.fillChamferedWithRoundedHole(
+        bevelBounds,
+        insetCut(topLeftCut, outerSide, outerTop),
+        insetCut(topRightCut, outerSide, outerTop),
+        insetCut(bottomRightCut, outerSide, outerBottom),
+        insetCut(bottomLeftCut, outerSide, outerBottom),
+        bevelHole,
+        holeRadiusOnBevel,
+        bevelArgb,
+        0.96f);
+    context.fillChamferedWithRoundedHole(
+        faceBounds,
+        insetCut(insetCut(topLeftCut, outerSide, outerTop), bevelSide, bevelTop),
+        insetCut(insetCut(topRightCut, outerSide, outerTop), bevelSide, bevelTop),
+        insetCut(insetCut(bottomRightCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        insetCut(insetCut(bottomLeftCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        faceHole,
+        holeRadiusOnBevel + bevelSide,
+        faceArgb,
+        clamp01(faceOpacity));
+  }
+
+  private static void fillBeveledChamferedWithRectHoles(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int faceArgb,
+      float faceOpacity,
+      int rimArgb,
+      int bevelArgb,
+      UiRect firstHole,
+      UiRect secondHole) {
+    float outerSide = PLATE_OUTER_SIDE;
+    float outerTop = PLATE_OUTER_TOP;
+    float outerBottom = PLATE_OUTER_BOTTOM;
+    float bevelSide = PLATE_BEVEL_SIDE;
+    float bevelTop = PLATE_BEVEL_TOP;
+    float bevelBottom = PLATE_BEVEL_BOTTOM;
+    context.fillChamferedWithRectHoles(
+        bounds,
+        topLeftCut,
+        topRightCut,
+        bottomRightCut,
+        bottomLeftCut,
+        firstHole,
+        secondHole,
+        rimArgb,
+        0.98f);
+    UiRect bevelBounds = insetAsymmetric(bounds, outerSide, outerTop, outerBottom);
+    UiRect bevelFirst = expandHoleWithin(firstHole, outerSide, outerTop, outerBottom, bevelBounds);
+    UiRect bevelSecond =
+        expandHoleWithin(secondHole, outerSide, outerTop, outerBottom, bevelBounds);
+    context.fillChamferedWithRectHoles(
+        bevelBounds,
+        insetCut(topLeftCut, outerSide, outerTop),
+        insetCut(topRightCut, outerSide, outerTop),
+        insetCut(bottomRightCut, outerSide, outerBottom),
+        insetCut(bottomLeftCut, outerSide, outerBottom),
+        bevelFirst,
+        bevelSecond,
+        bevelArgb,
+        0.96f);
+    UiRect faceBounds = insetAsymmetric(bevelBounds, bevelSide, bevelTop, bevelBottom);
+    UiRect faceFirst = expandHoleWithin(bevelFirst, bevelSide, bevelTop, bevelBottom, faceBounds);
+    UiRect faceSecond = expandHoleWithin(bevelSecond, bevelSide, bevelTop, bevelBottom, faceBounds);
+    context.fillChamferedWithRectHoles(
+        faceBounds,
+        insetCut(insetCut(topLeftCut, outerSide, outerTop), bevelSide, bevelTop),
+        insetCut(insetCut(topRightCut, outerSide, outerTop), bevelSide, bevelTop),
+        insetCut(insetCut(bottomRightCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        insetCut(insetCut(bottomLeftCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        faceFirst,
+        faceSecond,
+        faceArgb,
+        clamp01(faceOpacity));
+  }
+
+  private static UiRect expandHoleWithin(
+      UiRect hole, float side, float top, float bottom, UiRect bounds) {
+    if (hole == null || !hole.isPositive() || bounds == null || !bounds.isPositive()) {
+      return null;
+    }
+    float left = Math.max(bounds.x() + 1f, hole.x() - Math.max(0f, side));
+    float topY = Math.max(bounds.y() + 1f, hole.y() - Math.max(0f, top));
+    float right = Math.min(bounds.right() - 1f, hole.right() + Math.max(0f, side));
+    float bottomY = Math.min(bounds.bottom() - 1f, hole.bottom() + Math.max(0f, bottom));
+    if (right <= left + 1f || bottomY <= topY + 1f) {
+      return null;
+    }
+    return UiRect.of(left, topY, right - left, bottomY - topY);
+  }
+
+  private static boolean supportsArmorPlate(UiRect bounds) {
+    return bounds != null
+        && bounds.isPositive()
+        && bounds.width() >= MIN_PLATE_WIDTH
+        && bounds.height() >= MIN_PLATE_HEIGHT;
+  }
+
+  /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成三层实心多边形。 */
+  private static boolean canPaint(UiRenderContext context, UiRect bounds) {
+    return context != null
+        && bounds != null
+        && bounds.isPositive()
+        && context.intersectsClip(bounds);
+  }
+
+  /** 外圈按模式从结构边和焦点蓝混合，浅色不发灰、深色不刺眼，且不占用语义涨跌色。 */
+  private static int panelRimColor(UiTheme.Colors colors) {
+    if (colors.isDarkMode()) {
+      return TradingWorkstationPaletteV1.mixRgb(colors.background(), colors.focus(), 0.30f);
+    }
+    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.focus(), 0.34f);
+  }
+
+  /** 卡片倒角带比外圈亮一档，与真实面层保持可辨却不抢文字；深浅主题分别取色，不做反相。 */
+  private static int panelBevelColor(UiTheme.Colors colors) {
+    if (colors.isDarkMode()) {
+      return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.focus(), 0.30f);
+    }
+    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.56f);
+  }
+
+  /** 亮面按钮压向结构蓝，深色主操作压向黑，避免主按钮出现一圈发光的浅边。 */
+  private static int controlRimColor(UiTheme.Colors colors, int faceArgb) {
+    double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
+    if (luminance < 0.34d) {
+      return TradingWorkstationPaletteV1.mixRgb(
+          faceArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, 0.38f);
+    }
+    return TradingWorkstationPaletteV1.mixRgb(
+        faceArgb, colors.focus(), colors.isDarkMode() ? 0.52f : 0.72f);
+  }
+
+  /** 亮面按钮的倒角使用统一的冷色金属过渡；深色按钮才混入焦点色提亮，不把语义色铺成装饰。 */
+  private static int controlBevelColor(UiTheme.Colors colors, int faceArgb) {
+    double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
+    if (luminance < 0.34d) {
+      return TradingWorkstationPaletteV1.mixRgb(
+          faceArgb, colors.isDarkMode() ? colors.focus() : colors.surface(), 0.36f);
+    }
+    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.56f);
+  }
+
+  private static UiRect insetAsymmetric(
+      UiRect bounds, float sideInset, float topInset, float bottomInset) {
+    float side = Math.max(0f, sideInset);
+    float top = Math.max(0f, topInset);
+    float bottom = Math.max(0f, bottomInset);
+    return UiRect.of(
+        bounds.x() + side,
+        bounds.y() + top,
+        Math.max(1f, bounds.width() - side * 2f),
+        Math.max(1f, bounds.height() - top - bottom));
+  }
+
+  private static float insetCut(float cut, float horizontalInset, float verticalInset) {
+    return Math.max(0f, cut - Math.max(0f, horizontalInset) - Math.max(0f, verticalInset));
   }
 
   private static UiRect inset(UiRect bounds, float inset) {

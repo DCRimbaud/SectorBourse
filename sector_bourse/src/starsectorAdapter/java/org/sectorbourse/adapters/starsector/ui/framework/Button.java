@@ -155,7 +155,12 @@ public final class Button extends UiNode {
     invalidate(bounds());
   }
 
-  /** 选中底板由父级滑动高亮统一绘制时，按钮只保留选中文字与语义。 */
+  /**
+   * 选中底板由父级滑动高亮统一绘制时，按钮只保留选中文字与语义。
+   *
+   * <p>当前父级统一用 {@link UiTheme.Colors#focus()} 实色绘制该选中底板，因此本按钮会跳过自己的选中面， 并按同一 focus
+   * 底色复算文字对比度；调用方若改用其他父级底板颜色，必须同步更新该契约，避免文字和底板错配。
+   */
   void setSelectionFillSuppressed(boolean value) {
     if (selectionFillSuppressed == value) {
       return;
@@ -218,8 +223,12 @@ public final class Button extends UiNode {
   @Override
   public void paint(UiRenderContext context) {
     UiTheme theme = context.theme();
-    if (drawChrome) {
+    // 选中项若已由父级滑动高亮统一绘制装甲底板，按钮自身不能再画一遍选中面；
+    // 否则两层半透明/实心轮廓错开 0.5–1px，会在实机缩放后形成玩家看到的“双线便签框”。
+    if (drawChrome && !selectionSurfaceSuppressed()) {
       paintSurface(context, theme);
+    }
+    if (drawChrome) {
       paintClickPulse(context, theme);
     }
     UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
@@ -338,9 +347,11 @@ public final class Button extends UiNode {
   }
 
   /**
-   * 绘制共享按钮的切角装甲面：单一实色表面加一条结构描边，不再使用圆角胶囊或双层纸片叠底。
+   * 绘制共享按钮的实体切角装甲面。
    *
-   * <p>禁用、选中、按压、强调、中性、语义动作只改变这一次填充的颜色与单边描边强度；切角 尺寸随按钮高度夹紧，因此英文长文案与紧凑视口下几何不会自交。
+   * <p>外轮廓、内倒角和真实面层由 {@link UiRoundedGlassPaintV1#fillArmorControl} 以三层连续实心凸八边形完成，
+   * 不再用“平涂加一条细框”冒充层次。禁用、选中、按压、强调、中性和语义动作只改变面层颜色与外圈强调混色，
+   * 文字仍叠在同一个面层色上计算对比度；切角随按钮高度夹紧，因此英文长文案与紧凑视口下几何不会自交。
    */
   private void paintSpacecraftSurface(UiRenderContext context, UiTheme theme) {
     UiTheme.Colors colors = theme.colors();
@@ -350,38 +361,41 @@ public final class Button extends UiNode {
             bounds().y() + 0.5f,
             Math.max(1f, bounds().width() - 1f),
             Math.max(1f, bounds().height() - 1f));
-    float large = Math.max(2f, Math.min(7f, surface.height() * 0.22f));
-    float small = Math.max(1f, Math.min(3f, large * 0.45f));
+    float large = Math.max(2f, Math.min(8.5f, surface.height() * 0.30f));
+    float small = Math.max(1f, Math.min(2.8f, large * 0.32f));
     int fill = spacecraftSurfaceFill(theme);
-    int border;
-    float borderAlpha;
+    int rimAccent = colors.focus();
+    float rimAccentOpacity;
     if (!enabled) {
-      border = colors.border();
-      borderAlpha = 0.34f;
+      rimAccent = colors.border();
+      rimAccentOpacity = 0f;
     } else if (selected) {
-      border = mixRgb(fill, 0xff000000, 0.20f);
-      borderAlpha = 0.72f;
+      rimAccentOpacity = 0.20f;
     } else if (pressed) {
-      border = colors.focus();
-      borderAlpha = 0.76f;
+      rimAccentOpacity = 0.08f;
     } else if (textArgb == colors.focus() || textArgb == colors.info()) {
-      border = colors.focus();
-      borderAlpha = hovered ? 0.78f : 0.50f;
+      rimAccentOpacity = hovered ? 0.34f : 0.12f;
     } else if (textArgb == colors.mutedText()
         || textArgb == colors.border()
         || textArgb == colors.rail()) {
-      border = colors.isDarkMode() ? colors.focus() : colors.border();
-      borderAlpha = hovered ? 0.74f : colors.isDarkMode() ? 0.44f : 0.38f;
+      rimAccentOpacity = hovered ? 0.32f : colors.isDarkMode() ? 0.10f : 0.04f;
     } else if (textArgb == colors.text() || textArgb == colors.background()) {
-      border = hovered || colors.isDarkMode() ? colors.focus() : colors.border();
-      borderAlpha = hovered ? 0.76f : colors.isDarkMode() ? 0.48f : 0.58f;
+      rimAccentOpacity = hovered ? 0.34f : colors.isDarkMode() ? 0.10f : 0.04f;
     } else {
-      border = textArgb;
-      borderAlpha = hovered ? 0.78f : 0.62f;
+      rimAccent = textArgb;
+      rimAccentOpacity = hovered ? 0.42f : 0.22f;
     }
-    UiRoundedGlassPaintV1.fillChamfered(context, surface, large, small, large, small, fill, 0.98f);
-    UiRoundedGlassPaintV1.outlineChamfered(
-        context, surface, large, small, large, small, border, borderAlpha, 1f);
+    UiRoundedGlassPaintV1.fillArmorControl(
+        context,
+        surface,
+        large,
+        small,
+        large,
+        small,
+        fill,
+        enabled ? 0.98f : 0.88f,
+        rimAccent,
+        rimAccentOpacity);
   }
 
   /**
@@ -518,6 +532,10 @@ public final class Button extends UiNode {
   /** 返回当前按钮文字实际叠放的表面色；所有文字最终都要在这上面复算对比度。 */
   private int textSurfaceFill(UiTheme theme) {
     UiTheme.Colors colors = theme.colors();
+    if (selectionSurfaceSuppressed()) {
+      // 父级滑动高亮统一用 focus 色绘制被抑制的选中底板，文字必须按同一块底色复算。
+      return colors.focus();
+    }
     if (!drawChrome) {
       // 少数分段页签由父节点绘制装甲轨道；文字必须按轨道实际底色复算对比度。
       if (selected && selectedTextArgb == colors.inkFor(colors.primaryAction())) {
@@ -529,6 +547,11 @@ public final class Button extends UiNode {
       return calendarSurfaceFill(theme);
     }
     return spacecraftSurfaceFill(theme);
+  }
+
+  /** 仅当按钮自己拥有 chrome 且父级明确接管选中底板时，才跳过自身的选中实心面。 */
+  private boolean selectionSurfaceSuppressed() {
+    return drawChrome && selected && selectionFillSuppressed;
   }
 
   private int selectedFillColor(UiTheme theme) {

@@ -174,13 +174,9 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
     // 筛选浮窗覆盖在长列表之上，底板必须 100% 不透明，否则题头与滚动行会穿透选项文字。
     int popoverSurface =
         TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.focus(), 0.035f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), popoverSurface, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.82f, 1.2f, radius);
-    context.fill(
-        UiRect.of(
-            bounds().x() + 8f, bounds().y() + 1.5f, Math.max(1f, bounds().width() - 16f), 1.5f),
-        colors.focus(),
-        0.38f);
+    // 浮窗本身是模态级表面，直接使用强装甲外圈锁定焦点；不再叠顶部短横线或第二道 outline。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, bounds(), popoverSurface, 1f, radius, colors.focus(), 0.56f);
     super.paint(context);
   }
 

@@ -672,8 +672,11 @@ public final class CompanyRailViewV1 extends UiContainer {
       CompanyRailContentV1.SelectionV1 selection = content.selections().get(index);
       int stripSurface =
           TradingWorkstationPaletteV1.mixRgb(colors.surface(), selection.tone().argb(), 0.08f);
-      UiRoundedGlassPaintV1.fillArmor(context, strip, stripSurface, 0.90f, 5f);
-      UiRoundedGlassPaintV1.outlineArmor(context, strip, colors.border(), 0.70f, 1f, 5f);
+      // 筛选摘要条是独立小组件，使用与卡片相同的实体倒角厚度；不再在填色外叠 1px 细框。
+      float large = UiRoundedGlassPaintV1.armorLargeCut(strip, 5f);
+      float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+      UiRoundedGlassPaintV1.fillArmorControl(
+          context, strip, large, small, large, small, stripSurface, 0.98f, colors.border(), 0.18f);
       float labelWidth =
           Math.min(
               strip.width() * 0.44f,
@@ -773,14 +776,17 @@ public final class CompanyRailViewV1 extends UiContainer {
                       colors.surfaceAlternate(),
                       (index & 1) == 0 ? 0.66f : 0.48f);
       if (row.selected()) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
-        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.82f, 1.2f, 7f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 7f);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.62f);
       } else if (hovered) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
-        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.44f, 1f, 7f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 7f);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.26f);
       } else {
         UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
-        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.border(), 0.30f, 1f, 7f);
       }
       int statusWidth =
           Math.min(

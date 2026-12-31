@@ -271,9 +271,9 @@ public final class NumericInputModalV1 extends UiContainer {
     int modalSurface =
         TradingWorkstationPaletteV1.mixRgb(
             theme.colors().surfaceAlternate(), theme.colors().focus(), 0.024f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), modalSurface, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(
-        context, bounds(), theme.colors().focus(), 0.88f, 1.25f, radius);
+    // 数值输入弹窗覆盖主终端，必须使用最强的一级装甲厚度；输入控件自身保持下沉槽，
+    // 外凸模态框与内凹输入框形成明确的前后关系，不再靠额外 outline 描边。
+    UiRoundedGlassPaintV1.fillArmorLayered(context, bounds(), modalSurface, 1f, radius);
     context.fill(
         UiRect.of(bounds().x() + PADDING, bounds().y() + 42f, bounds().width() - PADDING * 2f, 1f),
         theme.colors().border(),

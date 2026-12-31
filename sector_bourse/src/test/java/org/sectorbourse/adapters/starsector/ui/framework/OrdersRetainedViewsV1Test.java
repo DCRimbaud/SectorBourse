@@ -25,10 +25,11 @@ class OrdersRetainedViewsV1Test {
     root.paint(context);
 
     assertEquals(2, view.portholeBoundsList().size());
-    // 整页背板用切角外轮廓避让两处矩形安全带；两张子面板保留圆角舷窗内孔，不再退回圆角外框。
+    // 整页背板的三层实心装甲都避让两处矩形安全带；两张子面板的三层装甲也各自保留圆角舷窗内孔，
+    // 不能退回单层底板或圆角外框。
     assertEquals(0, context.roundedHoleFills().size());
-    assertEquals(1, context.chamferedRectHoleFills().size());
-    assertEquals(2, context.chamferedRoundedHoleFills().size());
+    assertEquals(3, context.chamferedRectHoleFills().size());
+    assertEquals(6, context.chamferedRoundedHoleFills().size());
     assertTrue(
         context.chamferedFillBounds().stream()
                 .filter(rect -> rect.width() <= 60f && rect.height() <= 30f)

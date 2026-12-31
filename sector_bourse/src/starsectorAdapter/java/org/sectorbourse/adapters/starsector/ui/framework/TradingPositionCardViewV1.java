@@ -96,9 +96,9 @@ public final class TradingPositionCardViewV1 extends UiContainer {
     int surface =
         TradingWorkstationPaletteV1.mixRgb(
             colors.surface(), colors.info(), hovered ? 0.065f : 0.030f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(
-        context, bounds(), colors.info(), hovered ? 0.66f : 0.40f, hovered ? 1.25f : 1f, radius);
+    // 持仓卡沿同一块实体装甲板表达悬停：动作色增强外圈混色，不追加第二条轮廓。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, bounds(), surface, 1f, radius, colors.info(), hovered ? 0.66f : 0.40f);
     super.paint(context);
   }
 

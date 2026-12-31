@@ -236,8 +236,8 @@ public final class CompanyNewsBoardViewV1 extends UiContainer {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
+    // 新闻主板使用三层实心装甲板；分隔标题与正文的 1px 线只承担阅读分组，不作为外框重复描边。
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.32f, 1f, RADIUS);
     context.fill(
         UiRect.of(
             bounds().x() + 12f,

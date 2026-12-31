@@ -836,9 +836,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPag
       }
       UiTheme.Colors colors = context.theme().colors();
       UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, 12f);
-      // 分组卡不再叠左竖条、顶部高光和底部横线；单层清晰边框 + 白色表面承担层级，
-      // 避免每个资料组都长出无意义的装饰线。
-      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.58f, 1.4f, 12f);
+      // 分组卡由共享实体装甲板承担层级：外圈结构蓝、亮倒角与白色面层已经形成清楚厚度，
+      // 不再叠左竖条、顶部高光或第二道外框，避免每个资料组都长出无意义的装饰线。
     }
   }
 

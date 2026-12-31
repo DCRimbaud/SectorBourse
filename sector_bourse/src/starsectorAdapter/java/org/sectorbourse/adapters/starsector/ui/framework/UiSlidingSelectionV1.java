@@ -103,9 +103,21 @@ final class UiSlidingSelectionV1 {
       float opacity,
       boolean animating) {
     if (rect.isPositive()) {
-      UiRoundedGlassPaintV1.fillArmor(context, rect, fillArgb, opacity, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context, rect, darken(fillArgb, 0.18f), opacity * 0.62f, 1f, radius);
+      // 滑动选中块与普通按钮共用同一套实体装甲倒角；外圈使用压暗的语义色而不是另叠一条 1px 轮廓，
+      // 这样动画停在中途时也不会出现两个错位的细线框。
+      float large = UiRoundedGlassPaintV1.armorLargeCut(rect, radius);
+      float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+      UiRoundedGlassPaintV1.fillArmorControl(
+          context,
+          rect,
+          large,
+          small,
+          large,
+          small,
+          fillArgb,
+          opacity,
+          darken(fillArgb, 0.18f),
+          0.45f * opacity);
     }
     return animating;
   }

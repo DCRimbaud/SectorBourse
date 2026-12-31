@@ -76,9 +76,10 @@ final class TradingFormGroupViewV1 extends UiContainer {
     float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
     int surface =
         TradingWorkstationPaletteV1.mixRgb(colors.surface(), accent, hovered ? 0.070f : 0.035f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(
-        context, bounds(), accent, hovered ? 0.68f : 0.42f, hovered ? 1.25f : 1f, radius);
+    // 表单组的语义色只参与外圈混色：悬停时外圈更靠近动作色，静止时仍保持装甲轮廓，
+    // 不再把强调色写成悬空的细线框。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, bounds(), surface, 1f, radius, accent, hovered ? 0.68f : 0.42f);
     super.paint(context);
   }
 

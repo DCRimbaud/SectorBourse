@@ -2501,8 +2501,8 @@ class GameEntryContractTest {
     assertTrue(button.contains("SPACECRAFT"));
     assertFalse(button.contains("ROUNDED"));
     assertTrue(button.contains("paintSpacecraftSurface(context, theme);"));
-    assertTrue(button.contains("UiRoundedGlassPaintV1.fillChamfered("));
-    assertTrue(button.contains("UiRoundedGlassPaintV1.outlineChamfered("));
+    assertTrue(button.contains("UiRoundedGlassPaintV1.fillArmorControl("));
+    assertTrue(button.contains("selectionSurfaceSuppressed()"));
     assertTrue(button.contains("colors.surfaceAlternate()"));
     assertTrue(button.contains("selectedSurfaceFill(theme)"));
     assertTrue(button.contains("paintCalendarSurface(context, theme);"));
@@ -4630,7 +4630,8 @@ class GameEntryContractTest {
     assertTrue(navigation.contains("context.theme().colors().surface()"));
     assertFalse(header.contains("HEADER_TEXT_BED"));
     assertFalse(header.contains("paintTextBed("));
-    assertTrue(field.contains("state.focused() ? 0.96f : 0.86f"));
+    assertTrue(field.contains("UiRoundedGlassPaintV1.fillRecessedControl("));
+    assertTrue(field.contains("state.focused() ? colors.focus() : colors.border()"));
   }
 
   @Test
