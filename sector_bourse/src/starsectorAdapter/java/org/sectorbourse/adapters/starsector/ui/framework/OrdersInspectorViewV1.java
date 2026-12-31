@@ -401,8 +401,8 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         15f,
         colors.text(),
         1f);
-    AccountDashboardUiSupportV1.paintProgressTrack(
-        context, progressRect, details.progressFraction(), details.sideTone().argb(colors));
+    AccountDashboardUiSupportV1.paintSemanticProgressTrack(
+        context, progressRect, details.progressFraction(), details.sideTone().semanticTone());
     AccountDashboardUiSupportV1.paintTicks(
         context,
         progressRect.x() + 3f,
@@ -426,7 +426,7 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         progressKnobX,
         progressRect.y() + progressRect.height() * 0.5f,
         5.2f,
-        details.sideTone().argb(colors),
+        AccountDashboardUiSupportV1.semanticProgressFill(colors, details.sideTone().semanticTone()),
         0.92f,
         1.25f);
 

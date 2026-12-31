@@ -103,8 +103,8 @@ final class UiSlidingSelectionV1 {
       float opacity,
       boolean animating) {
     if (rect.isPositive()) {
-      UiRoundedGlassPaintV1.fill(context, rect, fillArgb, opacity, radius);
-      UiRoundedGlassPaintV1.outline(
+      UiRoundedGlassPaintV1.fillArmor(context, rect, fillArgb, opacity, radius);
+      UiRoundedGlassPaintV1.outlineArmor(
           context, rect, darken(fillArgb, 0.18f), opacity * 0.62f, 1f, radius);
     }
     return animating;

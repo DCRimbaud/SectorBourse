@@ -79,6 +79,22 @@ public interface UiRenderContext extends UiTextMeasureContext {
   }
 
   /**
+   * 绘制一个带圆角内孔的圆角面板区域。
+   *
+   * <p>用于保留真实透明舷窗、观察窗或其他必须透出底层场景的开口。正式 OpenGL 与 Java2D 后端都以圆角轮廓相减，不能用矩形开孔代替；默认实现仅作测试桩退化，会填满外轮廓，
+   * 因而结构与文本证据不能把它当作透明开孔证据。
+   */
+  default void fillRoundedWithHole(
+      UiRect outerBounds,
+      float outerRadius,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    fillRounded(outerBounds, outerRadius, argb, opacity);
+  }
+
+  /**
    * 绘制四角各自独立切角的实心装甲轮廓。
    *
    * <p>命令栏按钮、舷窗入口和关闭键共享同一几何，避免预览用 Path2D、实机却退化成圆角矩形。 切角按左上、右上、右下、左下顺时针传入；旧测试桩默认退化为圆角，正式两个后端必须实现。

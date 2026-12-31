@@ -1,10 +1,12 @@
 /*
- * 职责：提供浅色扁平主题下共享的圆角填充与描边原语，并保留旧高光入口为空操作以兼容调用方。
- * 输入/输出：逻辑矩形、语义色、透明度和圆角半径输出扁平圆角填充或描边。
- * 不变量：不引入渐变、发光、棱镜或玻璃层；颜色和透明度全部来自调用方与主题 token。
+ * 职责：提供共享的圆角/装甲切角填充与描边原语，并保留旧高光入口以兼容调用方。
+ * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出扁平色面或描边。
+ * 不变量：面板使用交错装甲切角，圆形/胶囊数据控件继续使用圆角；颜色全部来自主题 token。
  * 边界：只调用共享 UiRenderContext，不读取业务状态、字体、游戏对象或宿主实现。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
+
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 共享 retained 组件的扁平圆角绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
 final class UiRoundedGlassPaintV1 {
@@ -50,7 +52,40 @@ final class UiRoundedGlassPaintV1 {
 
   static void fillPanel(
       UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
-    fill(context, bounds, argb, opacity, radius);
+    fillArmor(context, bounds, argb, opacity, radius);
+  }
+
+  /**
+   * 绘制交错切角的装甲面板：左上/右下大切角，右上/左下小切角。
+   *
+   * <p>切角由面板高度与调用方给出的圆角预算共同限制，避免小控件自交或大面板退化成斜八边形。 卡片、面板、页签凹槽和输入框使用这一轮廓；按钮与滑动高亮复用同一切角公式，保证预览与
+   * 实机都呈现原版那种“小圆角 + 切角”的混合几何，而不是所有矩形控件都画成胶囊。
+   */
+  static void fillArmor(
+      UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    fillChamfered(context, bounds, large, small, large, small, argb, opacity);
+  }
+
+  /** 计算装甲面板大切角；上限与原版风格命令栏按钮一致，避免大面板过度削角。 */
+  static float armorLargeCut(UiRect bounds, float requestedRadius) {
+    if (bounds == null || !bounds.isPositive() || !(requestedRadius > 0f)) {
+      return 0f;
+    }
+    float heightBudget = Math.max(2f, Math.min(7f, bounds.height() * 0.22f));
+    return Math.max(0f, Math.min(requestedRadius, heightBudget));
+  }
+
+  /** 计算与大切角配对的小切角；大切角为 0 时退化为纯直边矩形。 */
+  static float armorSmallCut(float largeCut) {
+    if (!(largeCut > 0f)) {
+      return 0f;
+    }
+    return Math.max(1f, Math.min(3f, largeCut * 0.45f));
   }
 
   /** 绘制成组按钮的浅灰凹槽：浅轨道底、轻压暗和 1px 内缘。 */
@@ -59,10 +94,18 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    // 凹槽先保持近白底，再用极淡边线表达内陷；叠太多蓝灰会再次出现“脏面板”。
-    fillPanel(context, bounds, colors.rail(), 1f, radius);
+    // 深色主题的凹槽改用原版暗青底，让未选页签也像原版的分段按钮，而不是灰底胶囊槽。
+    fillPanel(context, bounds, grooveFill(colors), 1f, radius);
     fillPanel(context, bounds, colors.border(), 0.055f, radius);
     outlinePanel(context, bounds, colors.border(), 0.24f, 1f, radius);
+  }
+
+  /** 返回分段按钮轨道的实际底色；文字对比度必须在这块底色上计算，而非沿用通用 rail。 */
+  static int grooveFill(UiTheme.Colors colors) {
+    if (colors.isDarkMode()) {
+      return TradingWorkstationPaletteV1.mixRgb(colors.rail(), colors.primaryAction(), 0.22f);
+    }
+    return TradingWorkstationPaletteV1.mixRgb(colors.rail(), colors.primaryAction(), 0.05f);
   }
 
   static void outline(
@@ -119,7 +162,27 @@ final class UiRoundedGlassPaintV1 {
       float opacity,
       float lineWidth,
       float radius) {
-    outline(context, bounds, argb, opacity, lineWidth, radius);
+    outlineArmor(context, bounds, argb, opacity, lineWidth, radius);
+  }
+
+  /** 与 {@link #fillArmor} 同形的装甲面板描边。 */
+  static void outlineArmor(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float lineWidth,
+      float radius) {
+    if (context == null
+        || bounds == null
+        || !bounds.isPositive()
+        || !(opacity > 0f)
+        || !(lineWidth > 0f)) {
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    outlineChamfered(context, bounds, large, small, large, small, argb, opacity, lineWidth);
   }
 
   static void fillCircle(

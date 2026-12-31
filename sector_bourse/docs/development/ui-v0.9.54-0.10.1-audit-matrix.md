@@ -19,8 +19,8 @@
 | 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器由生产证据场景与预览共享同一夹具 |
 | 交易日历（月/年 × 金额/百分比） | `AccountCalendarViewV1`、`AccountCalendarInspectorViewV1` | `account-calendar-month-amount`、`account-calendar-month-percent`、`account-calendar-year-amount`、`account-calendar-year-percent` | 已接入 / 共用 | 每年 12 月、每月 30 日；未来与缺失日期禁用/占位 |
 | 公司左轨、搜索、势力/行业/状态筛选 | `CompanyRailViewV1`、`CompanyFilterPopoverV1` | `company-*` 场景中的左侧轨道与 `company-filter-faction`、`company-filter-industry` | 已接入 / 共用 | 实时搜索占用整行；三类筛选都有持久摘要条；行容量按摘要数量计算 |
-| 公司概览、经营资产、财务、股东股本 | `CompanyResearchViewV1`、`CompanyOverviewViewV1`、`CompanyBreakdownViewV1`、`CompanyInspectorViewV1` | `company-overview`、`company-operations`、`company-financials`、`company-ownership` | 已接入 / 共用 | 指标条与公司右侧检查器共用同一内容模型；价格/市值走势为真实价格历史，其余无历史指标保持纯文字 |
-| 公司资讯、新闻详情、候选公司 | `CompanyResearchViewV1`、`CompanyNewsBoardViewV1`、`CompanyNewsDetailOverlayV1`、`CompanyInspectorViewV1` | `company-news`、`company-news-detail`、`company-candidate` | 已接入 / 共用 | 新闻列表摘要来自正文首段；详情为唯一 Modal；关闭/ESC 恢复原卡片焦点；候选公司走同一空/禁用契约 |
+| 公司概览、经营资产、财务、股东股本 | `CompanyResearchViewV1`、`CompanyOverviewViewV1`、`CompanyBreakdownViewV1`、`CompanyInspectorViewV1` | `company-overview`、`company-operations`、`company-financials`、`company-ownership`、`CompanyResearchFixtureContentV1` | 已接入 / 共用 | 指标条与公司右侧检查器共用同一内容模型；价格/市值走势为真实价格历史，其余无历史指标保持纯文字 |
+| 公司资讯、新闻详情、候选公司 | `CompanyResearchViewV1`、`CompanyNewsBoardViewV1`、`CompanyNewsDetailOverlayV1`、`CompanyInspectorViewV1` | `company-news`、`company-news-detail`、`company-candidate`、`CompanyResearchFixtureContentV1` | 已接入 / 共用 | 预览与生产证据场景共用同一公司研究夹具；新闻列表摘要来自正文首段；详情为唯一 Modal；关闭/ESC 恢复原卡片焦点；候选公司走同一空/禁用契约 |
 | 公司迁移（状态、阻断、失败） | `TradingFormViewV1` / 公司迁移 Presenter 状态链 | `company-migration`、`company-migration-blocked`、`company-migration-failed` | 已接入 / 共用 | 状态与失败文案来自同一状态机，不提供假确认动作 |
 | 观景台大舷窗与视觉控制 | `PortholeDeckViewV1`、`PortholeVisualSettingsV1`、`TradingTerminalWorkstationPaintV1` | `porthole`、`PreviewPortholeDeckV1`、`PortholeDeckFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览使用同一 Content；离线星空只在开口内做环境适配 |
 | 共享滚动、焦点与输入路由 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理 |
@@ -37,7 +37,7 @@
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：公司研究仍保留 `tools/ui_preview/Preview*` 夹具构造器；它与生产 Presenter 共用 retained View、布局公式和主题 token，但尚未收敛到单一共享夹具。后续继续移除重复样本构造，不能用离线夹具冒充实机 Presenter 证据。
+- **其余预览样本 Content**：公司研究预览与生产证据场景已统一调用 `CompanyResearchFixtureContentV1`；预览侧不再保留第二套公司研究 Content 构造逻辑，离线夹具仍不冒充实机 Presenter 证据。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配

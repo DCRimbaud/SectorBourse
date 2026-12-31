@@ -34,6 +34,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiRenderContext;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTexture;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** Starsector 的框架绘制后端。 */
 public final class StarsectorUiRenderContext implements UiRenderContext {
@@ -63,6 +64,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private boolean screenScaleRead;
   private boolean screenScaleAvailable;
   private float screenScaleMult;
+  private final float[] roundedHoleRingVertices =
+      new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
@@ -188,6 +191,101 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   @Override
   public void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
     drawRoundedGeometry(bounds, radius, argb, opacity, 1f, true);
+  }
+
+  /**
+   * 用闭合三角形带绘制“圆角外轮廓减圆角内孔”的面板。
+   *
+   * <p>订单页等多舷窗面板必须在真实 GL 中也保持圆角开孔；矩形裁剪会在孔的四角留下 壳层暗角。几何直接复用 {@link
+   * TradingWorkstationPortholeV1#writeRingVertices}，写入 固定复用缓冲，不在每帧分配集合。内孔无效或越出外轮廓时退化为完整圆角面板。
+   */
+  @Override
+  public void fillRoundedWithHole(
+      UiRect outerBounds,
+      float outerRadius,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    if (outerBounds == null
+        || !outerBounds.isPositive()
+        || !(opacity > 0f)
+        || holeBounds == null
+        || !holeBounds.isPositive()
+        || holeBounds.x() < outerBounds.x()
+        || holeBounds.y() < outerBounds.y()
+        || holeBounds.right() > outerBounds.right()
+        || holeBounds.bottom() > outerBounds.bottom()
+        || holeBounds.width() >= outerBounds.width()
+        || holeBounds.height() >= outerBounds.height()) {
+      drawRoundedGeometry(outerBounds, outerRadius, argb, opacity, 1f, true);
+      return;
+    }
+    float outerX = outerBounds.x() * contentScale;
+    float outerY = outerBounds.y() * contentScale;
+    float outerWidth = outerBounds.width() * contentScale;
+    float outerHeight = outerBounds.height() * contentScale;
+    float scaledOuterRadius =
+        Math.max(
+            0f, Math.min(outerRadius * contentScale, Math.min(outerWidth, outerHeight) * 0.5f));
+    float holeX = holeBounds.x() * contentScale;
+    float holeY = holeBounds.y() * contentScale;
+    float holeWidth = holeBounds.width() * contentScale;
+    float holeHeight = holeBounds.height() * contentScale;
+    float scaledHoleRadius =
+        Math.max(0f, Math.min(holeRadius * contentScale, Math.min(holeWidth, holeHeight) * 0.5f));
+    int floatCount =
+        TradingWorkstationPortholeV1.writeRingVertices(
+            outerX,
+            outerY,
+            outerWidth,
+            outerHeight,
+            scaledOuterRadius,
+            holeX,
+            holeY,
+            holeWidth,
+            holeHeight,
+            scaledHoleRadius,
+            roundedHoleRingVertices);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      setColor(argb, opacity);
+      GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+      for (int index = 0; index < floatCount; index += 2) {
+        GL11.glVertex2f(
+            originX + roundedHoleRingVertices[index],
+            originTop - roundedHoleRingVertices[index + 1]);
+      }
+      GL11.glEnd();
+      if (scaledOuterRadius > 0.5f) {
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitRoundedContour(
+            originX,
+            originTop,
+            outerX,
+            outerY,
+            outerX + outerWidth,
+            outerY + outerHeight,
+            scaledOuterRadius);
+        GL11.glEnd();
+      }
+    } finally {
+      GL11.glPopAttrib();
+    }
   }
 
   @Override

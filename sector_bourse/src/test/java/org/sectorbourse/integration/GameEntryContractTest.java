@@ -1426,6 +1426,10 @@ class GameEntryContractTest {
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String companyFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyResearchFixtureContentV1.java");
 
     assertTrue(dialog.contains("workspace == WorkspaceId.COMPANY_RESEARCH"));
     assertTrue(dialog.contains("buildWorkstationCompanyList("));
@@ -1436,7 +1440,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("participantContext().get().sourceSignals()"));
     assertTrue(dialog.contains("companySignalKindText("));
     assertTrue(preview.contains("PreviewCompanyRailV1.draw("));
-    assertTrue(preview.contains("公司资讯"));
+    assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
+    assertTrue(companyFixture.contains("公司资讯"));
     assertFalse(dialog.contains("Seat reserved / unassigned"));
     assertFalse(dialog.contains("signal.sourceId()"));
     assertTrue(english.contains("\"sxb.ui.company.list_title\""));
@@ -1459,6 +1464,10 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String companyFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyResearchFixtureContentV1.java");
     String workspaceBody = methodBody(dialog, "private void buildSecondaryWorkspaceContent(");
     String previewMain = methodBody(preview, "private static void drawSecondaryMain(");
 
@@ -1471,7 +1480,8 @@ class GameEntryContractTest {
     assertFalse(previewMain.contains("drawCompanyMain("));
     assertFalse(previewMain.contains("drawCompanyResearchTabs("));
     assertTrue(preview.contains("new CompanyResearchViewV1("));
-    assertTrue(preview.contains("CompanyResearchViewV1.newsPageCapacity("));
+    assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
+    assertTrue(companyFixture.contains("CompanyResearchViewV1.newsPageCapacity("));
   }
 
   @Test
@@ -1589,6 +1599,10 @@ class GameEntryContractTest {
                 + "CompanyNewsFeedV1.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String companyFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyResearchFixtureContentV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
@@ -1619,7 +1633,8 @@ class GameEntryContractTest {
     assertTrue(header.contains("currentSessionReturnSummary("));
     assertTrue(header.contains("marketReturnSummary("));
     assertTrue(header.contains("snapshot().bid()"));
-    assertTrue(preview.contains("CompanyResearchContentV1.newsBoard("));
+    assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
+    assertTrue(companyFixture.contains("CompanyResearchContentV1.newsBoard("));
   }
 
   @Test
@@ -2405,8 +2420,11 @@ class GameEntryContractTest {
     assertTrue(palette.contains("CHART = 0xffffffff"));
     assertTrue(palette.contains("TEXT = ensureOnSurfaces(chooseInk(PANEL)"));
     assertTrue(palette.contains("MUTED_TEXT = ensureOnSurfaces("));
-    assertTrue(palette.contains("ACCENT = ensureOnSurfaces(0xff125d86"));
-    assertTrue(palette.contains("ACTION_PRIMARY = ensureContrast(0xff125d86"));
+    assertTrue(palette.contains("STAR_UI_BUTTON_BG_DARK = 0xff1f5e70"));
+    assertTrue(palette.contains("STAR_UI_BUTTON_INSET = 0xff57cafa"));
+    assertTrue(palette.contains("STAR_UI_WIDGET_BORDER = 0xff64c8ff"));
+    assertTrue(palette.contains("ACCENT = ensureOnSurfaces(STAR_UI_BUTTON_BG_DARK"));
+    assertTrue(palette.contains("STAR_UI_BUTTON_BG_DARK"));
     // 方向色只画文字、细边和短轨；这里锁定在白底/浅装甲面上仍达 4.5:1 的实色。
     assertTrue(palette.contains("POSITIVE = ensureOnSurfaces(0xff146b46"));
     assertTrue(palette.contains("NEGATIVE = ensureOnSurfaces(0xffa63735"));
@@ -2865,6 +2883,10 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String companyFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyResearchFixtureContentV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
     String overview =
@@ -2895,8 +2917,9 @@ class GameEntryContractTest {
     assertFalse(summary.contains("Collections.sort("));
     assertFalse(summary.contains("saturatedAdd("));
     assertTrue(summary.contains("sxb.ui.company.supply_more"));
-    assertTrue(preview.contains("\"行业与主要供给商品\""));
-    assertTrue(preview.contains("铁矿石、精炼金属、重型机械"));
+    assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
+    assertTrue(companyFixture.contains("\"行业与主要供给商品\""));
+    assertTrue(companyFixture.contains("铁矿石、精炼金属、重型机械"));
     String[] keys = {
       "sxb.ui.company.industry_supply",
       "sxb.ui.company.supply_commodities",

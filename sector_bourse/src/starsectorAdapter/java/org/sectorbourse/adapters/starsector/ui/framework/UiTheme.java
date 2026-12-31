@@ -31,20 +31,24 @@ public final class UiTheme {
   /** Bourse Graphite 的完整 ARGB 颜色令牌。 */
   public static final class Colors {
     /**
-     * 热力图方向实块只使用高饱和的三档离散亮度，不把主题方向色和白色表面混成浅粉浅绿。
+     * 热力图方向实块使用三档离散亮度，压住饱和度与明度上限，不把方向色铺成荧光红绿或浅粉浅绿。
      *
-     * <p>色相始终来自活动主题的 positive/negative（含 LunaLib 交换后的 token），这里仅提升饱和度
-     * 与明度以接近行情热力图；三档仍保持离散，不形成连续渐变。日历软底另走 {@link #directionalSoftFill}，避免热力图与日历共用同一表面。
+     * <p>色相始终来自活动主题的 positive/negative（含 LunaLib 交换后的 token），这里只调整到适合
+     * 深色交易终端的清晰色阶；三档保持离散，不形成连续渐变。日历软底另走 {@link #directionalSoftFill}，避免共用同一表面。
      */
-    private static final float DIRECTION_STRONG_VALUE = 0.88f;
+    private static final float DIRECTION_STRONG_VALUE = 0.60f;
 
-    private static final float DIRECTION_MEDIUM_VALUE = 0.82f;
-    private static final float DIRECTION_SOFT_VALUE = 0.74f;
-    private static final float DIRECTION_MIN_SATURATION = 0.78f;
-    private static final float DIRECTION_MAX_SATURATION = 0.92f;
+    private static final float DIRECTION_MEDIUM_VALUE = 0.56f;
+    private static final float DIRECTION_SOFT_VALUE = 0.52f;
+    private static final float DIRECTION_MIN_SATURATION = 0.54f;
+    private static final float DIRECTION_MAX_SATURATION = 0.66f;
     private static final float DIRECTION_PRESSED_DARKEN = 0.08f;
     private static final float DIRECTION_SOFT_SURFACE_MIX = 0.85f;
     private static final double MINIMUM_READABLE_CONTRAST = 4.5d;
+    // 进度条是有面积的数据面，不再直接复用为小号文字准备的高亮方向色。
+    // 深色主题把方向色压暗到与轨道约 4.25:1，既保留 LunaLib 色相，又避免大面积荧光粉绿。
+    private static final double DARK_DATA_FILL_CONTRAST = 4.25d;
+    private static final double DARK_THEME_LUMINANCE_LIMIT = 0.25d;
 
     /** 最底层画布颜色。 */
     private final int background;
@@ -78,6 +82,11 @@ public final class UiTheme {
 
     /** 负向数值语义色。 */
     private final int negative;
+
+    /** 深色主题中用于方向性进度条/数据面的克制实色；浅色主题沿用自身已足够深的方向色。 */
+    private final int positiveDataFill;
+
+    private final int negativeDataFill;
 
     /** 警告和实验状态色。 */
     private final int warning;
@@ -227,6 +236,8 @@ public final class UiTheme {
       this.info = info;
       this.positive = positive;
       this.negative = negative;
+      this.positiveDataFill = restrainedDataFill(positive, rail, background);
+      this.negativeDataFill = restrainedDataFill(negative, rail, background);
       this.warning = warning;
       this.critical = critical;
       this.success = success;
@@ -241,6 +252,11 @@ public final class UiTheme {
 
     public int background() {
       return background;
+    }
+
+    /** 当前活动主题是否属于深色面板；供控件选择同色系的深色实体表面，而不是读取模式枚举。 */
+    public boolean isDarkMode() {
+      return relativeLuminance(background) < DARK_THEME_LUMINANCE_LIMIT;
     }
 
     public int surface() {
@@ -308,6 +324,17 @@ public final class UiTheme {
 
     public int negative() {
       return negative;
+    }
+
+    /**
+     * 返回方向性进度条与数据面使用的实色，不把文字语义色直接铺成大块高亮填充。
+     *
+     * <p>色相始终来自当前主题的 positive/negative，因此 LunaLib 交换涨跌色后会自动跟随；
+     * 浅色主题保留已经足够深的原色，深色主题只通过向黑色收敛明度把轨道对比压回约 4.25:1， 在满足非文本对比的同时避免大面积荧光色抢先于正文数值。
+     */
+    public int directionalDataFill(UiSemanticToneV1 tone) {
+      UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
+      return directional == UiSemanticToneV1.POSITIVE ? positiveDataFill : negativeDataFill;
     }
 
     public int warning() {
@@ -407,6 +434,34 @@ public final class UiTheme {
 
     private static int betterContrast(int background, int first, int second) {
       return contrastRatio(background, first) >= contrastRatio(background, second) ? first : second;
+    }
+
+    /**
+     * 为深色主题的数据面计算克制实色。
+     *
+     * <p>方向文字色在深色背景上通常具有 7:1 到 10:1 的对比，放在细字上清晰，但直接铺成 8px-10px 高的进度条会形成刺眼粉绿块。这里保持 RGB
+     * 比例不变、只向黑色缩放，二分查找 与轨道对比最接近目标且不低于目标的最大亮度；不改变浅色主题，也不触碰热力图专用高饱和色阶。
+     */
+    private static int restrainedDataFill(int baseArgb, int railArgb, int backgroundArgb) {
+      if (relativeLuminance(backgroundArgb) >= DARK_THEME_LUMINANCE_LIMIT
+          || contrastRatio(baseArgb, railArgb) <= DARK_DATA_FILL_CONTRAST) {
+        return baseArgb;
+      }
+      float low = 0f;
+      float high = 1f;
+      int best = baseArgb;
+      // 十二次足够把 8 位颜色收敛到 1/4096 通道步长附近，且只在主题构造时执行一次。
+      for (int iteration = 0; iteration < 12; iteration++) {
+        float amount = (low + high) * 0.5f;
+        int candidate = mixRgb(baseArgb, 0xff000000, amount);
+        if (contrastRatio(candidate, railArgb) >= DARK_DATA_FILL_CONTRAST) {
+          best = candidate;
+          low = amount;
+        } else {
+          high = amount;
+        }
+      }
+      return 0xff000000 | (best & 0x00ffffff);
     }
 
     private static double contrastRatio(int first, int second) {

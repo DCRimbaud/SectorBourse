@@ -14,6 +14,10 @@ public final class TradingWorkstationPaletteV1 {
   private static final int WHITE = 0xffffffff;
   private static final int BLACK = 0xff000000;
   private static final double TEXT_CONTRAST = 4.5d;
+  // 以下蓝色直接取自当前 Starsector 安装的 data/config/settings.json，避免凭印象调成电光蓝。
+  private static final int STAR_UI_BUTTON_BG_DARK = 0xff1f5e70; // buttonBgDark [31,94,112]
+  private static final int STAR_UI_BUTTON_INSET = 0xff57cafa; // bottomMenuButtonInsetColor
+  private static final int STAR_UI_WIDGET_BORDER = 0xff64c8ff; // widgetBorderColorDark
 
   /** 当前唯一支持的两套完整主题模式。 */
   public static final TerminalThemeModeV1 DEFAULT_MODE = TerminalThemeModeV1.DEFAULT;
@@ -98,8 +102,8 @@ public final class TradingWorkstationPaletteV1 {
     int[] textSurfaces = {BACKGROUND, HEADER, NAV, PANEL, PANEL_ALTERNATE, CHART, 0xff1f242c};
     TEXT = ensureOnSurfaces(chooseInk(PANEL), textSurfaces, TEXT_CONTRAST);
     MUTED_TEXT = ensureOnSurfaces(mixRgb(TEXT, PANEL, 0.30f), textSurfaces, TEXT_CONTRAST);
-    ACCENT = ensureOnSurfaces(0xff58b5ff, textSurfaces, TEXT_CONTRAST);
-    INFO = ensureOnSurfaces(0xff64c8ff, textSurfaces, TEXT_CONTRAST);
+    ACCENT = ensureOnSurfaces(STAR_UI_BUTTON_INSET, textSurfaces, TEXT_CONTRAST);
+    INFO = ensureOnSurfaces(STAR_UI_WIDGET_BORDER, textSurfaces, TEXT_CONTRAST);
     POSITIVE = ensureOnSurfaces(0xff76d59b, textSurfaces, TEXT_CONTRAST);
     NEGATIVE = ensureOnSurfaces(0xffff7d86, textSurfaces, TEXT_CONTRAST);
     WARNING = ensureOnSurfaces(0xffe0c384, textSurfaces, TEXT_CONTRAST);
@@ -111,8 +115,8 @@ public final class TradingWorkstationPaletteV1 {
     CATEGORY_SECONDARY = ensureOnSurfaces(0xff82a8ee, new int[] {PANEL, PANEL_ALTERNATE}, 3.2d);
     CATEGORY_TERTIARY = ensureOnSurfaces(0xff4cc4c8, new int[] {PANEL, PANEL_ALTERNATE}, 3.2d);
 
-    // 深色面板下主按钮保持清晰蓝色，白字对比度不足时自动压暗填充，而不是把按钮改成黑色。
-    ACTION_PRIMARY = ensureContrast(0xff1177bb, WHITE, TEXT_CONTRAST);
+    // 只在主操作与选中态使用原版青色实体；未选中控件保持石墨蓝黑，避免整屏发绿。
+    ACTION_PRIMARY = ensureContrast(STAR_UI_BUTTON_BG_DARK, WHITE, TEXT_CONTRAST);
 
     SHELL_CHASSIS = 0xff07090c;
     SHELL_STRUCTURE_EDGE = 0xff2b323b;
@@ -142,7 +146,7 @@ public final class TradingWorkstationPaletteV1 {
     int[] textSurfaces = {BACKGROUND, HEADER, NAV, PANEL, PANEL_ALTERNATE, CHART, 0xffeef5fb};
     TEXT = ensureOnSurfaces(chooseInk(PANEL), textSurfaces, TEXT_CONTRAST);
     MUTED_TEXT = ensureOnSurfaces(mixRgb(TEXT, PANEL, 0.32f), textSurfaces, TEXT_CONTRAST);
-    ACCENT = ensureOnSurfaces(0xff125d86, textSurfaces, TEXT_CONTRAST);
+    ACCENT = ensureOnSurfaces(STAR_UI_BUTTON_BG_DARK, textSurfaces, TEXT_CONTRAST);
     INFO = ensureOnSurfaces(0xff0f617e, textSurfaces, TEXT_CONTRAST);
     POSITIVE = ensureOnSurfaces(0xff146b46, textSurfaces, TEXT_CONTRAST);
     NEGATIVE = ensureOnSurfaces(0xffa63735, textSurfaces, TEXT_CONTRAST);
@@ -154,7 +158,7 @@ public final class TradingWorkstationPaletteV1 {
     CHART_MA20 = ensureContrast(0xff6d32c5, CHART, TEXT_CONTRAST);
     CATEGORY_SECONDARY = 0xffc6d2ef;
     CATEGORY_TERTIARY = 0xff0f7f83;
-    ACTION_PRIMARY = ensureContrast(0xff125d86, WHITE, TEXT_CONTRAST);
+    ACTION_PRIMARY = ensureContrast(STAR_UI_BUTTON_BG_DARK, WHITE, TEXT_CONTRAST);
 
     SHELL_CHASSIS = 0xff091725;
     SHELL_STRUCTURE_EDGE = 0xff223b54;

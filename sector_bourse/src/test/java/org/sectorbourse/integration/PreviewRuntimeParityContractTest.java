@@ -101,6 +101,7 @@ class PreviewRuntimeParityContractTest {
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
+    String companyResearch = read(FRAMEWORK + "CompanyResearchFixtureContentV1.java");
     String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
     String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
 
@@ -182,11 +183,16 @@ class PreviewRuntimeParityContractTest {
         "\"+0.70%\"",
         "\"精炼\"",
         "\"+0.20%\"",
-        "CompanyResearchContentV1.newsBoard(",
-        "\"342.00M\"",
-        "previewCompanyResearchContent(",
+        "CompanyResearchFixtureContentV1.content(",
         "PreviewReadOnlyDataV1.drawAccountDashboard(",
         "PreviewReadOnlyDataV1.drawAccountCalendar(");
+    assertContainsAll(
+        "company research fixture",
+        companyResearch,
+        "CompanyResearchContentV1.newsBoard(",
+        "\"342.00M\"",
+        "CompanyResearchViewV1.newsPageCapacity(viewHeight)");
+    assertFalse(workstation.contains("new CompanyResearchContentV1("));
     // 预览顶栏必须复用生产 retained Header；手绘第二实现会让导航与英文布局和实机漂移。
     assertFalse(workstation.contains("PreviewRedesignHeaderV1"));
     assertFalse(workstation.contains("本周广度"));

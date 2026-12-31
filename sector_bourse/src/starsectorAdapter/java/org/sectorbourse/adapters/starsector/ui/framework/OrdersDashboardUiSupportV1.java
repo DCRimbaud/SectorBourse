@@ -5,9 +5,49 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
+
 /** 订单仪表盘专用但无业务状态的 retained 绘制辅助。 */
 final class OrdersDashboardUiSupportV1 {
   private OrdersDashboardUiSupportV1() {}
+
+  /**
+   * 绘制只包含单个真实舷窗开口的圆角面板。
+   *
+   * <p>面板必须沿舷窗外框的真实圆角挖空，而不是裁掉一个更大的矩形：矩形四角会露出 底盘深色，形成玩家看到的四块黑角。这里以开口圆角加外框最外描边半径构造内孔，
+   * 既给金属框留足可见安全带，又让孔外四角继续保持面板底色。
+   */
+  static void paintPanelWithRoundedHole(
+      UiRenderContext context,
+      UiRect bounds,
+      float radius,
+      int fill,
+      float opacity,
+      int border,
+      float borderAlpha,
+      UiRect openingHole) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float clearance = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
+    UiRect cutout = expand(openingHole, clearance);
+    if (cutout == null
+        || cutout.x() < bounds.x()
+        || cutout.y() < bounds.y()
+        || cutout.right() > bounds.right()
+        || cutout.bottom() > bounds.bottom()) {
+      // 空间极窄时退回普通圆角板，宁可暂时不展示装饰开口，也不把黑角延伸到面板边界外。
+      UiRoundedGlassPaintV1.fill(context, bounds, fill, opacity, radius);
+    } else {
+      float cutoutRadius =
+          TradingWorkstationPortholeV1.openingRadius(openingHole.width(), openingHole.height())
+              + clearance;
+      context.fillRoundedWithHole(bounds, radius, cutout, cutoutRadius, fill, opacity);
+    }
+    if (borderAlpha > 0f) {
+      UiRoundedGlassPaintV1.outline(context, bounds, border, borderAlpha, 1f, radius);
+    }
+  }
 
   /**
    * 按圆角外轮廓减去至多两个矩形舷窗安全带绘制面板。
@@ -158,5 +198,16 @@ final class OrdersDashboardUiSupportV1 {
         Math.max(
             0f,
             Math.min(bounds.bottom() - 1f, hole.bottom()) - Math.max(bounds.y() + 1f, hole.y())));
+  }
+
+  private static UiRect expand(UiRect rect, float amount) {
+    if (rect == null || !rect.isPositive() || !(amount >= 0f)) {
+      return null;
+    }
+    return UiRect.of(
+        rect.x() - amount,
+        rect.y() - amount,
+        rect.width() + amount * 2f,
+        rect.height() + amount * 2f);
   }
 }

@@ -355,14 +355,18 @@ public final class TradingNavigationViewV1 extends UiContainer {
   public void paint(UiRenderContext context) {
     if (headerGroup) {
       float radius = Math.max(1f, bounds().height() * 0.5f);
-      // 目标 0.10.0 的导航凹槽比装甲面略深：先铺浅冷面，再叠一层 10% 边框色形成内陷感，
-      // 不再沿用通用 rail 色，后者在浅色主题里过白，会把五个标签和背景融在一起。
-      UiRoundedGlassPaintV1.fill(
-          context, bounds(), context.theme().colors().surfaceAlternate(), 1f, radius);
-      UiRoundedGlassPaintV1.fill(
-          context, bounds(), context.theme().colors().border(), 0.10f, radius);
-      UiRoundedGlassPaintV1.outline(
-          context, bounds(), context.theme().colors().border(), 0.42f, 1.15f, radius);
+      UiTheme.Colors colors = context.theme().colors();
+      // 深色主题直接复用原版暗青分段底；浅色主题只轻微染色，保证白色主题仍然干净。
+      UiRoundedGlassPaintV1.fillArmor(
+          context, bounds(), UiRoundedGlassPaintV1.grooveFill(colors), 1f, radius);
+      UiRoundedGlassPaintV1.fillArmor(context, bounds(), colors.border(), 0.08f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(
+          context,
+          bounds(),
+          colors.isDarkMode() ? colors.focus() : colors.border(),
+          colors.isDarkMode() ? 0.46f : 0.42f,
+          1.15f,
+          radius);
     } else {
       UiButtonGroupTrackV1.paint(context, primaryButtons, 2f);
       UiButtonGroupTrackV1.paint(context, trailingButtons, 2f);

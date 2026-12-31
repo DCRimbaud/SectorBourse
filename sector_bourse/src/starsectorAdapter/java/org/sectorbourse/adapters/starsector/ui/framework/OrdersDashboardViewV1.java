@@ -23,7 +23,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
   private static final float GAP = 10f;
   private static final float METRIC_GAP = 8f;
   private static final float FILTER_HEIGHT = 40f;
-  private static final float PANEL_FRAME_CLEARANCE = 6f;
+  private static final float PANEL_FRAME_CLEARANCE =
+      TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
 
   private final int width;
   private final int height;
@@ -201,6 +202,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
     private AccountDashboardUiSupportV1.PreparedText[] values;
     private AccountDashboardUiSupportV1.PreparedText[] baselines;
     private UiRect[] tiles = new UiRect[4];
+    private final MetricCornerFacetV1[] facets = new MetricCornerFacetV1[4];
 
     MetricsNode(List<OrdersDashboardContentV1.MetricV1> metrics) {
       super(UiStyle.of());
@@ -218,6 +220,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         labels[index] = AccountDashboardUiSupportV1.left(metric.label(), "default12", 16);
         values[index] = AccountDashboardUiSupportV1.left(metric.value(), "default22bold", 28);
         baselines[index] = AccountDashboardUiSupportV1.right(metric.baseline(), "default11", 14);
+        facets[index] = MetricCornerFacetV1.empty();
       }
       invalidateLayout();
     }
@@ -242,7 +245,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
                 assignedBounds.y(),
                 tileW,
                 assignedBounds.height());
-        int textWidth = Math.max(1, Math.round(tileW - 32f));
+        facets[index] = MetricCornerFacetV1.layout(tiles[index], CARD_RADIUS, true);
+        int textWidth = Math.max(1, Math.round(tileW - 32f - facets[index].reservedWidth()));
         labels[index].layout(textWidth, context);
         values[index].layout(textWidth, context);
         baselines[index].layout(textWidth, context);
@@ -256,26 +260,18 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         UiRect tile = tiles[index];
         int tone = metrics.get(index).valueTone().argb(colors);
         AccountDashboardUiSupportV1.paintPanel(context, tile, CARD_RADIUS, index == 0);
-        // 左侧短色轨复用指标语义色，底部遥测刻度只提示“有实时读数”，不再添加与数据无关的图案。
-        UiRoundedGlassPaintV1.fill(
-            context,
-            UiRect.of(tile.x() + 1.5f, tile.y() + 12f, 3f, Math.max(8f, tile.height() - 24f)),
-            tone,
-            0.72f,
-            1.5f);
+        // 顶部卡与账户/公司指标条共用右上双层切面；以卡片真实混合底色预合成，避免强调卡与普通卡色差。
+        int cardSurface =
+            index == 0 ? colors.surface() : AccountDashboardUiSupportV1.panelSurface(colors);
+        facets[index].paint(context, colors, cardSurface, tone);
+        float textWidth = Math.max(1f, tile.width() - 28f - facets[index].reservedWidth());
         labels[index].draw(
-            context,
-            tile.x() + 14f,
-            tile.y() + 9f,
-            tile.width() - 28f,
-            19f,
-            colors.mutedText(),
-            1f);
+            context, tile.x() + 14f, tile.y() + 9f, textWidth, 19f, colors.mutedText(), 1f);
         values[index].draw(
             context,
             tile.x() + 14f,
             tile.y() + 31f,
-            tile.width() - 28f,
+            textWidth,
             31f,
             metrics.get(index).valueTone().argb(colors),
             1f);
@@ -655,9 +651,10 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       UiTheme.Colors colors = context.theme().colors();
       UiRect panel =
           UiRect.hostBounds(bounds().x(), bounds().y(), bounds().width(), bounds().height());
-      UiRect paintHole = actualHole.isPositive() ? expand(actualHole, PANEL_FRAME_CLEARANCE) : null;
-      OrdersDashboardUiSupportV1.paintPanelWithHoles(
-          context, panel, 12f, colors.surface(), 1f, colors.border(), 0.48f, paintHole, null);
+      // 子面板各自承载一个舷窗，直接沿圆角外框挖孔，孔外四角仍保持面板底色，
+      // 避免矩形开孔在外框圆弧外露出壳层黑角。
+      OrdersDashboardUiSupportV1.paintPanelWithRoundedHole(
+          context, panel, 12f, colors.surface(), 1f, colors.border(), 0.48f, actualHole);
       float titleWidth = Math.max(1f, title.measuredWidth() + 1f);
       title.draw(context, panel.x() + 16f, panel.y() + 9f, titleWidth, 24f, colors.text(), 1f);
       UiRect countChip = UiRect.of(panel.x() + 16f + titleWidth + 6f, panel.y() + 10f, 30f, 23f);
@@ -932,8 +929,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           1f,
           UiTextAlignment.LEFT);
       UiRect progressTrack = UiRect.of(progressX, rect.y() + 68f, progressW, 9f);
-      AccountDashboardUiSupportV1.paintProgressTrack(
-          context, progressTrack, card.progressFraction(), card.progressTone().argb(colors));
+      AccountDashboardUiSupportV1.paintSemanticProgressTrack(
+          context, progressTrack, card.progressFraction(), card.progressTone().semanticTone());
       AccountDashboardUiSupportV1.paintTicks(
           context,
           progressTrack.x() + 3f,
@@ -957,7 +954,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           knobX,
           progressTrack.y() + progressTrack.height() * 0.5f,
           4.8f,
-          card.progressTone().argb(colors),
+          AccountDashboardUiSupportV1.semanticProgressFill(
+              colors, card.progressTone().semanticTone()),
           0.90f,
           1.2f);
       context.drawText(
@@ -1109,17 +1107,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       UiTheme.Colors colors = context.theme().colors();
       UiRect panel =
           UiRect.hostBounds(bounds().x(), bounds().y(), bounds().width(), bounds().height());
-      UiRect paintHole = actualHole.isPositive() ? expand(actualHole, PANEL_FRAME_CLEARANCE) : null;
-      OrdersDashboardUiSupportV1.paintPanelWithHoles(
-          context,
-          panel,
-          12f,
-          colors.surfaceAlternate(),
-          1f,
-          colors.border(),
-          0.44f,
-          paintHole,
-          null);
+      OrdersDashboardUiSupportV1.paintPanelWithRoundedHole(
+          context, panel, 12f, colors.surfaceAlternate(), 1f, colors.border(), 0.44f, actualHole);
       float titleWidth = Math.max(1f, title.measuredWidth() + 1f);
       title.draw(context, panel.x() + 16f, panel.y() + 10f, titleWidth, 22f, colors.text(), 1f);
       UiRect badgeRect =

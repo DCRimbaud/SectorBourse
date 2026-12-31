@@ -25,6 +25,13 @@ class OrdersRetainedViewsV1Test {
     root.paint(context);
 
     assertEquals(2, view.portholeBoundsList().size());
+    // 顶部四张指标卡必须走共享切面（每卡两层），且两张内嵌舷窗面板必须使用圆角开孔。
+    assertEquals(
+        8L,
+        context.chamferedFillBounds().stream()
+            .filter(rect -> rect.width() <= 50f && rect.height() <= 40f)
+            .count());
+    assertEquals(2, context.roundedHoleFills().size());
     for (UiRect hole : view.portholeBoundsList()) {
       assertTrue(hole.isPositive());
       assertTrue(hole.x() >= 0f && hole.y() >= 0f);

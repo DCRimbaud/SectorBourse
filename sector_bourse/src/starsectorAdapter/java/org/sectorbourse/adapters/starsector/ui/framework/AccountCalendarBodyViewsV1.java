@@ -464,11 +464,11 @@ final class AccountCalendarBodyViewsV1 {
             labelHeight,
             colors.mutedText(),
             1f);
-        AccountDashboardUiSupportV1.paintProgressTrack(
+        AccountDashboardUiSupportV1.paintSemanticProgressTrack(
             context,
             UiRect.of(tile.x() + 10f, progressY, Math.max(1f, tile.width() - 20f), 9f),
             block.fraction(),
-            block.tone().argb(colors));
+            block.tone());
         text.detail.draw(
             context,
             tile.x() + 10f,

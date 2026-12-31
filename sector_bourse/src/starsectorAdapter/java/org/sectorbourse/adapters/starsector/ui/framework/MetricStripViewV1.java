@@ -79,7 +79,6 @@ public final class MetricStripViewV1 extends UiContainer {
 
   private final int preferredWidth;
   private final List<MetricCard> cards;
-  private final List<Integer> tones;
   private final Grid grid;
 
   public MetricStripViewV1(int preferredWidth, List<MetricV1> metrics) {
@@ -95,17 +94,14 @@ public final class MetricStripViewV1 extends UiContainer {
     int rows = (metrics.size() + columns - 1) / columns;
     UiTheme.Colors colors = UiTheme.defaults().colors();
     List<MetricCard> createdCards = new ArrayList<MetricCard>(metrics.size());
-    List<Integer> createdTones = new ArrayList<Integer>(metrics.size());
     List<UiNode> cardNodes = new ArrayList<UiNode>(metrics.size());
     for (MetricV1 rawMetric : metrics) {
       MetricV1 metric = Objects.requireNonNull(rawMetric, "metric");
       MetricCard card = new MetricCard(metric, colors);
       createdCards.add(card);
-      createdTones.add(Integer.valueOf(metric.toneArgb()));
       cardNodes.add(card);
     }
     cards = Collections.unmodifiableList(createdCards);
-    tones = Collections.unmodifiableList(createdTones);
     List<GridTrack> columnTracks = new ArrayList<GridTrack>(columns);
     for (int index = 0; index < columns; index++) {
       columnTracks.add(GridTrack.weight(1f).min(Math.min(140, preferredWidth / columns)));
@@ -148,28 +144,18 @@ public final class MetricStripViewV1 extends UiContainer {
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
     UiTheme.Colors colors = context.theme().colors();
-    for (int index = 0; index < cards.size(); index++) {
-      MetricCard card = cards.get(index);
+    for (MetricCard card : cards) {
       UiRect rect = card.bounds();
       if (!rect.isPositive()) {
         continue;
       }
       float radius = Math.min(10f, Math.min(rect.width(), rect.height()) * 0.5f);
+      // 同组指标卡共用同一中性表面；不再按奇偶混入不同底色，让数值与真实走势决定注意力。
       UiRoundedGlassPaintV1.fillPanel(context, rect, colors.surface(), 1f, radius);
-      // 同一组指标只通过轻微的表面色差和数值语义色建立识别，不再在每张卡顶部加短色条。
-      UiRoundedGlassPaintV1.fillPanel(
-          context,
-          rect,
-          (index & 1) == 0 ? colors.surfaceAlternate() : currentTone(index),
-          (index & 1) == 0 ? 0.52f : 0.028f,
-          radius);
+      card.paintCornerFacet(context, colors);
       UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.border(), 0.34f, 1f, radius);
     }
     super.paint(context);
-  }
-
-  private int currentTone(int index) {
-    return tones.get(index).intValue();
   }
 
   private int desiredHeight() {
@@ -235,6 +221,7 @@ public final class MetricStripViewV1 extends UiContainer {
     private final float sparkMax;
     private final int toneArgb;
     private UiRect sparklineBounds = UiRect.EMPTY;
+    private MetricCornerFacetV1 cornerFacet = MetricCornerFacetV1.empty();
 
     private MetricCard(MetricV1 metric, UiTheme.Colors colors) {
       super(UiStyle.of().fillWidth(true).fillHeight(true));
@@ -302,11 +289,18 @@ public final class MetricStripViewV1 extends UiContainer {
       float width = Math.max(1f, assignedBounds.width() - PADDING * 2f);
       float height = Math.max(1f, assignedBounds.height());
       boolean hasSparkline = sparkline.length >= 2;
+      // 真实走势线已经占据右侧数据安全区，此时不再叠加纯装饰切面，避免两层图形争抢同一角落。
+      cornerFacet =
+          MetricCornerFacetV1.layout(
+              assignedBounds,
+              Math.min(10f, Math.min(assignedBounds.width(), assignedBounds.height()) * 0.5f),
+              !hasSparkline);
       float sparkWidth =
           hasSparkline
               ? Math.max(42f, Math.min(78f, Math.round(assignedBounds.width() * 0.30f)))
               : 0f;
-      float textWidth = Math.max(1f, width - (hasSparkline ? sparkWidth + 8f : 0f));
+      float facetReserve = cornerFacet.reservedWidth();
+      float textWidth = Math.max(1f, width - (hasSparkline ? sparkWidth + 8f : 0f) - facetReserve);
       float contentHeight =
           LABEL_HEIGHT
               + LINE_GAP
@@ -330,6 +324,10 @@ public final class MetricStripViewV1 extends UiContainer {
       } else {
         sparklineBounds = UiRect.EMPTY;
       }
+    }
+
+    private void paintCornerFacet(UiRenderContext context, UiTheme.Colors colors) {
+      cornerFacet.paint(context, colors, colors.surface(), toneArgb);
     }
 
     @Override

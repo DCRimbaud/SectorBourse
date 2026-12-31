@@ -80,6 +80,78 @@ final class MetricStripViewV1Test {
     assertTrue(plainContext.lineSegments().isEmpty());
   }
 
+  @Test
+  void cornerFacetStaysFlushInsideEachCardAndClearsItsText() {
+    MetricStripViewV1 strip = view(900, metrics());
+    UiRoot root = new UiRoot(strip);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(900f, 100f), context);
+    root.paint(context);
+
+    java.util.List<UiNode> cardNodes = cards(strip);
+    java.util.List<UiRect> facets = cornerFacetBounds(context);
+    assertEquals(cardNodes.size() * 2, facets.size());
+    for (int index = 0; index < cardNodes.size(); index++) {
+      UiRect card = cardNodes.get(index).bounds();
+      UiRect outer = facets.get(index * 2);
+      UiRect inner = facets.get(index * 2 + 1);
+      // 切面必须与卡片上缘和右缘相接，不能退化成悬空方块或贴边细条。
+      assertEquals(card.right(), outer.right(), 0.01f);
+      assertEquals(card.y(), outer.y(), 0.01f);
+      assertTrue(outer.width() >= 38f && outer.height() >= 26f, outer.toString());
+      assertTrue(
+          card.contains(inner.x(), inner.y()) && card.contains(inner.right(), inner.bottom()),
+          inner + " must stay inside " + card);
+      for (UiRect text : context.textBounds()) {
+        if (card.contains(text.x() + 1f, text.y() + 1f)
+            || card.contains(text.right() - 1f, text.bottom() - 1f)) {
+          assertTrue(
+              text.right() <= card.right() - outer.width() - 7f,
+              text + " overlaps corner facet in " + card);
+        }
+      }
+    }
+
+    MetricStripViewV1 narrow = view(180, metrics());
+    UiRoot narrowRoot = new UiRoot(narrow);
+    UiFrameworkTestSupport.RecordingRenderContext narrowContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    narrowRoot.layout(UiRect.viewport(180f, 400f), narrowContext);
+    narrowRoot.paint(narrowContext);
+    assertTrue(
+        cornerFacetBounds(narrowContext).isEmpty(),
+        "narrow cards must drop decoration before squeezing text");
+  }
+
+  @Test
+  void realSparklineReplacesDecorativeCornerFacet() {
+    MetricStripViewV1 withTrend =
+        view(
+            420,
+            java.util.Collections.singletonList(
+                new MetricStripViewV1.MetricV1(
+                    "Last",
+                    "1,367.70",
+                    "Session +0.09%",
+                    0xff125d86,
+                    new float[] {1f, 1.2f, 1.1f, 1.4f})));
+    UiRoot root = new UiRoot(withTrend);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(420f, 90f), context);
+    root.paint(context);
+    assertTrue(cornerFacetBounds(context).isEmpty());
+    assertFalse(context.lineSegments().isEmpty());
+  }
+
+  private static java.util.List<UiRect> cornerFacetBounds(
+      UiFrameworkTestSupport.RecordingRenderContext context) {
+    return context.chamferedFillBounds().stream()
+        .filter(rect -> rect.width() <= 50f && rect.height() <= 40f)
+        .collect(java.util.stream.Collectors.toList());
+  }
+
   private static MetricStripViewV1 view(
       int width, java.util.List<MetricStripViewV1.MetricV1> metrics) {
     return new MetricStripViewV1(width, metrics);

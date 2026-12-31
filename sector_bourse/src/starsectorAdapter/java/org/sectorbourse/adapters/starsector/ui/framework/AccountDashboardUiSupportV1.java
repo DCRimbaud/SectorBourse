@@ -196,6 +196,29 @@ final class AccountDashboardUiSupportV1 {
         radius);
   }
 
+  /**
+   * 按语义角色绘制进度条，避免把文字方向色直接放大成高亮色块。
+   *
+   * <p>方向性色调读取 {@link UiTheme.Colors#directionalDataFill(UiSemanticToneV1)}， 因此仍跟随主题与 LunaLib
+   * 涨跌交换；非方向性色调继续使用自身语义色。所有调用点 共用轨道、圆角和最小可见宽度规则，不在单个页面另调填充色。
+   */
+  static void paintSemanticProgressTrack(
+      UiRenderContext context, UiRect track, float fraction, UiSemanticToneV1 tone) {
+    if (context == null || track == null || !track.isPositive()) {
+      return;
+    }
+    UiSemanticToneV1 checked = Objects.requireNonNull(tone, "progress tone");
+    UiTheme.Colors colors = context.theme().colors();
+    paintProgressTrack(context, track, fraction, semanticProgressFill(colors, checked));
+  }
+
+  /** 返回当前主题下进度条及其旋钮环共用的语义填充色，避免两者一明一暗。 */
+  static int semanticProgressFill(UiTheme.Colors colors, UiSemanticToneV1 tone) {
+    UiSemanticToneV1 checked = Objects.requireNonNull(tone, "progress tone");
+    Objects.requireNonNull(colors, "colors");
+    return checked.isDirectional() ? colors.directionalDataFill(checked) : checked.argb(colors);
+  }
+
   static void paintSegmentedProgress(
       UiRenderContext context,
       UiRect track,

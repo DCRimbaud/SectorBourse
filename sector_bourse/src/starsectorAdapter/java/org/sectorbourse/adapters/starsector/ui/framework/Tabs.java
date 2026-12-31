@@ -177,7 +177,7 @@ public final class Tabs extends UiNode {
       UiRect selectedSurface = tabSurface(content, selectedIndex, tabWidth);
       if (hoveredIndex >= 0 && hoveredIndex != selectedIndex) {
         UiRect hoveredSurface = tabSurface(content, hoveredIndex, tabWidth);
-        UiRoundedGlassPaintV1.fill(
+        UiRoundedGlassPaintV1.fillArmor(
             context, hoveredSurface, theme.colors().surface(), 0.94f, Math.max(1f, radius - 1f));
       }
       boolean animating;
@@ -218,7 +218,10 @@ public final class Tabs extends UiNode {
       int selectedFill = selectedFillColor(theme);
       int selectedTextColor =
           theme.colors().readableText(theme.colors().inkFor(selectedFill), selectedFill);
-      int unselectedColor = theme.colors().readableText(unselectedTextArgb, theme.colors().rail());
+      int unselectedColor =
+          theme
+              .colors()
+              .readableText(unselectedTextArgb, UiRoundedGlassPaintV1.grooveFill(theme.colors()));
       int hoveredColor =
           theme.colors().readableText(theme.colors().text(), theme.colors().surface());
       for (int index = 0; index < labels.size(); index++) {

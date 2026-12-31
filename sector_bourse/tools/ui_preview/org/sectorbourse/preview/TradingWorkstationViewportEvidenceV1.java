@@ -148,7 +148,13 @@ public final class TradingWorkstationViewportEvidenceV1 {
       }
       List<DrawnTextEvidence> drawnTexts = new ArrayList<DrawnTextEvidence>();
       for (Java2DUiRenderContext.TextDrawV1 draw : context.textDraws()) {
-        DrawnTextEvidence evidence = new DrawnTextEvidence(draw);
+        UiRect visibleBounds =
+            draw.clipBounds == null ? draw.bounds : draw.bounds.intersection(draw.clipBounds);
+        // 滚动视口外的行仍会被 Text 节点提交到绘制上下文，但实际被 clip 完全裁掉，不参与可见文字重叠。
+        if (visibleBounds.width() <= 0.5f || visibleBounds.height() <= 0.5f) {
+          continue;
+        }
+        DrawnTextEvidence evidence = new DrawnTextEvidence(draw, visibleBounds);
         drawnTexts.add(evidence);
         if (draw.measuredWidth > draw.bounds.width() + 0.75f) {
           failures.add(
@@ -185,17 +191,25 @@ public final class TradingWorkstationViewportEvidenceV1 {
           if (previous == evidence) {
             continue;
           }
-          UiRect overlap = draw.bounds.intersection(previous.bounds);
+          UiRect overlap = visibleBounds.intersection(previous.visibleBounds);
           if (overlap.width() > 0.5f && overlap.height() > 0.5f) {
             failures.add(
                 "drawn text overlap: \""
                     + draw.text
                     + "\" "
                     + draw.bounds
+                    + " visible="
+                    + visibleBounds
+                    + " clip="
+                    + draw.clipBounds
                     + " / \""
                     + previous.text
                     + "\" "
-                    + previous.bounds);
+                    + previous.bounds
+                    + " visible="
+                    + previous.visibleBounds
+                    + " clip="
+                    + previous.clipBounds);
           }
         }
       }
@@ -468,13 +482,17 @@ public final class TradingWorkstationViewportEvidenceV1 {
   private static final class DrawnTextEvidence {
     final String text;
     final UiRect bounds;
+    final UiRect visibleBounds;
+    final UiRect clipBounds;
     final int measuredWidth;
     final int measuredHeight;
     final String fontKey;
 
-    DrawnTextEvidence(Java2DUiRenderContext.TextDrawV1 draw) {
+    DrawnTextEvidence(Java2DUiRenderContext.TextDrawV1 draw, UiRect visibleBounds) {
       text = draw.text;
       bounds = draw.bounds;
+      this.visibleBounds = visibleBounds;
+      clipBounds = draw.clipBounds;
       measuredWidth = draw.measuredWidth;
       measuredHeight = draw.measuredHeight;
       fontKey = draw.fontKey;

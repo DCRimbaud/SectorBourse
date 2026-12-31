@@ -1083,11 +1083,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         values
             .get(index)
             .draw(context, innerX + innerWidth - 90f, rowY, 90f, 17f, colors.text(), 1f);
-        AccountDashboardUiSupportV1.paintProgressTrack(
-            context,
-            UiRect.of(innerX, rowY + 18f, innerWidth, 9f),
-            row.fraction(),
-            row.tone().argb(colors));
+        AccountDashboardUiSupportV1.paintSemanticProgressTrack(
+            context, UiRect.of(innerX, rowY + 18f, innerWidth, 9f), row.fraction(), row.tone());
       }
     }
   }

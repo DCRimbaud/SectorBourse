@@ -66,9 +66,6 @@ public final class TradingWorkstationProductionSceneV1 {
   // 预览和 inventory 只采集 retained 控件拓扑，不向宿主发出路由；仍校验动作 ID，避免无效路由混进清单。
   private static final ActionPortV1 NO_OP_ACTIONS =
       TradingWorkstationProductionSceneV1::ignorePreviewRoute;
-  // 尚未开放或禁用中的入口只保留同一控件结构，任何误触都必须留在预览层内。
-  private static final Runnable IGNORE_CALLBACK =
-      TradingWorkstationProductionSceneV1::ignorePreviewCallback;
   private static final int POSITION_TABLE_LABEL_WIDTH = 72;
 
   private TradingWorkstationProductionSceneV1() {}
@@ -1167,56 +1164,8 @@ public final class TradingWorkstationProductionSceneV1 {
   }
 
   private static CompanyResearchContentV1 companyResearchContent() {
-    List<CompanyResearchContentV1.NewsCardV1> cards =
-        Arrays.asList(
-            new CompanyResearchContentV1.NewsCardV1(
-                "company-news-sample-1",
-                "206-03-26",
-                "经营报告",
-                CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
-                "科尔文材料集团第一季度经营快报：盈利",
-                "覆盖 6 个市场，数据覆盖率 92.4%；经营收入与产能利用率同步改善。",
-                "覆盖 6 个市场，数据覆盖率 92.4%；经营收入与产能利用率同步改善。\n\n"
-                    + "本报告为未审计的当前投影快照，后续仍需结合成交、产能和现金流数据继续核验。",
-                "2026 年第一季度",
-                "盈利",
-                CompanyResearchContentV1.ToneV1.POSITIVE,
-                Arrays.asList(
-                    new CompanyResearchContentV1.NewsHighlightV1(
-                        "科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()),
-                    new CompanyResearchContentV1.NewsHighlightV1(
-                        "盈利", CompanyResearchContentV1.ToneV1.POSITIVE)),
-                IGNORE_CALLBACK),
-            new CompanyResearchContentV1.NewsCardV1(
-                "company-news-sample-2",
-                "206-03-24",
-                "风险",
-                CompanyResearchContentV1.NewsCategoryV1.RISK,
-                "红条誓言者集结舰队，目标指向阿克斯尼亚",
-                "远征进入准备阶段，目标市场及其产业链公司风险敞口上升。",
-                "远征进入准备阶段，目标市场及其产业链公司风险敞口上升。\n\n" + "行动仍可能被防御力量或谈判中止。",
-                "阿克斯尼亚",
-                "偏空 -0.0108%",
-                CompanyResearchContentV1.ToneV1.NEGATIVE,
-                Collections.<CompanyResearchContentV1.NewsHighlightV1>emptyList(),
-                IGNORE_CALLBACK));
-    List<CompanyResearchContentV1.NewsFilterV1> filters =
-        Arrays.asList(
-            new CompanyResearchContentV1.NewsFilterV1("all", "全部", true, true, IGNORE_CALLBACK),
-            new CompanyResearchContentV1.NewsFilterV1(
-                "operations", "经营", false, true, IGNORE_CALLBACK),
-            new CompanyResearchContentV1.NewsFilterV1("risk", "风险", false, true, IGNORE_CALLBACK),
-            new CompanyResearchContentV1.NewsFilterV1(
-                "corporate", "公司行动", false, true, IGNORE_CALLBACK));
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
-            CompanyResearchContentV1.newsBoard("公司资讯", filters, "本月", cards, "当前分类没有可显示的资讯。"));
-    return new CompanyResearchContentV1(
-        Arrays.asList("概览", "经营资产", "财务", "股东股本", "资讯"),
-        4,
-        blocks,
-        new CompanyResearchContentV1.PagerV1(
-            "页 1/2", "<", ">", false, true, IGNORE_CALLBACK, IGNORE_CALLBACK));
+    // 证据场景与离线预览共用同一夹具，避免两处新闻卡、分页和栏目文案再次漂移。
+    return CompanyResearchFixtureContentV1.content();
   }
 
   private static CompanyInspectorContentV1 companyInspectorContent(ActionPortV1 actions) {

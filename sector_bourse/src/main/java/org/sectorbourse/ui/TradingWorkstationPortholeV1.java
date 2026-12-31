@@ -24,8 +24,15 @@ public final class TradingWorkstationPortholeV1 {
   /** 太窄的区域没有观察价值，直接隐藏。 */
   public static final float MIN_VISIBLE_WIDTH = 140f;
 
-  /** 舷窗开口圆角半径（逻辑像素）；大圆角使矩形观察窗更接近飞船舷窗。 */
+  /** 大舷窗开口的圆角半径上限（逻辑像素）；大窗保持足够圆弧，小窗不再被拉到同一上限。 */
   public static final float OPENING_RADIUS = 64f;
+
+  /**
+   * 开口圆角相对短边的比例。
+   *
+   * <p>大舷窗仍由 {@link #OPENING_RADIUS} 限幅为 64px；小舷窗按短边 24% 收敛到约 20–30px， 保留更多直线窗段，避免所有尺寸都退化成圆头胶囊。
+   */
+  public static final float OPENING_RADIUS_RATIO = 0.24f;
 
   /** 窗口金属框带宽度（逻辑像素）；预览与运行时共用。 */
   public static final float FRAME_BAND = 6f;
@@ -188,7 +195,7 @@ public final class TradingWorkstationPortholeV1 {
     requireFinite(width, "width");
     requireFinite(height, "height");
     return Math.max(
-        0f, Math.min(OPENING_RADIUS, Math.max(0f, Math.min(width, height) * 0.5f - 2f)));
+        0f, Math.min(OPENING_RADIUS, Math.max(0f, Math.min(width, height) * OPENING_RADIUS_RATIO)));
   }
 
   /**

@@ -43,7 +43,10 @@ final class UiFrameworkTestSupport {
     private final List<String> fills = new ArrayList<String>();
     private final List<UiRect> fillBounds = new ArrayList<UiRect>();
     private final List<String> roundedFills = new ArrayList<String>();
+    private final List<UiRect> chamferedFillBounds = new ArrayList<UiRect>();
+    private final List<String> roundedHoleFills = new ArrayList<String>();
     private final List<String> roundedStrokes = new ArrayList<String>();
+    private final List<String> chamferedStrokes = new ArrayList<String>();
     private final List<String> lines = new ArrayList<String>();
     private final List<LineSegment> lineSegments = new ArrayList<LineSegment>();
     private final List<String> strokes = new ArrayList<String>();
@@ -116,6 +119,43 @@ final class UiFrameworkTestSupport {
     }
 
     @Override
+    public void fillRoundedWithHole(
+        UiRect outerBounds,
+        float outerRadius,
+        UiRect holeBounds,
+        float holeRadius,
+        int argb,
+        float opacity) {
+      roundedHoleFills.add(
+          outerBounds
+              + ":ro="
+              + outerRadius
+              + ">"
+              + holeBounds
+              + ":rh="
+              + holeRadius
+              + ":"
+              + Integer.toHexString(argb)
+              + ":"
+              + opacity);
+      fillRounded(outerBounds, outerRadius, argb, opacity);
+    }
+
+    @Override
+    public void fillChamfered(
+        UiRect bounds,
+        float topLeftCut,
+        float topRightCut,
+        float bottomRightCut,
+        float bottomLeftCut,
+        int argb,
+        float opacity) {
+      chamferedFillBounds.add(bounds);
+      UiRenderContext.super.fillChamfered(
+          bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity);
+    }
+
+    @Override
     public void drawLine(
         float x1, float y1, float x2, float y2, int argb, float width, float opacity) {
       lineSegments.add(new LineSegment(x1, y1, x2, y2));
@@ -164,6 +204,43 @@ final class UiFrameworkTestSupport {
               + borderWidth
               + ":"
               + opacity);
+    }
+
+    @Override
+    public void strokeChamfered(
+        UiRect bounds,
+        float topLeftCut,
+        float topRightCut,
+        float bottomRightCut,
+        float bottomLeftCut,
+        int argb,
+        float borderWidth,
+        float opacity) {
+      chamferedStrokes.add(
+          bounds
+              + ":cuts="
+              + topLeftCut
+              + "/"
+              + topRightCut
+              + "/"
+              + bottomRightCut
+              + "/"
+              + bottomLeftCut
+              + ":"
+              + Integer.toHexString(argb)
+              + ":"
+              + borderWidth
+              + ":"
+              + opacity);
+      UiRenderContext.super.strokeChamfered(
+          bounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          argb,
+          borderWidth,
+          opacity);
     }
 
     @Override
@@ -264,8 +341,20 @@ final class UiFrameworkTestSupport {
       return Collections.unmodifiableList(roundedFills);
     }
 
+    List<UiRect> chamferedFillBounds() {
+      return Collections.unmodifiableList(chamferedFillBounds);
+    }
+
+    List<String> roundedHoleFills() {
+      return Collections.unmodifiableList(roundedHoleFills);
+    }
+
     List<String> roundedStrokes() {
       return Collections.unmodifiableList(roundedStrokes);
+    }
+
+    List<String> chamferedStrokes() {
+      return Collections.unmodifiableList(chamferedStrokes);
     }
 
     List<String> lines() {

@@ -18,6 +18,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
@@ -191,6 +192,36 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void directionalDataFillRestrainsOnlyDarkProgressSurfaces() {
+    try {
+      UiTheme.activateThemeMode(TerminalThemeModeV1.DARK);
+      UiTheme.Colors dark = UiTheme.defaults().colors();
+      for (UiSemanticToneV1 tone :
+          new UiSemanticToneV1[] {UiSemanticToneV1.POSITIVE, UiSemanticToneV1.NEGATIVE}) {
+        int text = tone.argb(dark);
+        int dataFill = dark.directionalDataFill(tone);
+        double textContrast = contrast(text, dark.surface());
+        double oldBarContrast = contrast(text, dark.rail());
+        double barContrast = contrast(dataFill, dark.rail());
+        assertTrue(textContrast >= 4.5d, "semantic text must remain readable");
+        assertTrue(barContrast >= 4.0d, "progress fill must remain visible against its track");
+        assertTrue(
+            barContrast < oldBarContrast,
+            "dark progress fill must stop reusing the much brighter text token");
+      }
+      assertThrows(
+          IllegalArgumentException.class, () -> dark.directionalDataFill(UiSemanticToneV1.INFO));
+
+      UiTheme.activateThemeMode(TerminalThemeModeV1.LIGHT);
+      UiTheme.Colors light = UiTheme.defaults().colors();
+      assertEquals(light.positive(), light.directionalDataFill(UiSemanticToneV1.POSITIVE));
+      assertEquals(light.negative(), light.directionalDataFill(UiSemanticToneV1.NEGATIVE));
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
+    }
+  }
+
+  @Test
   void everyDirectionalSurfaceTierRemainsReadableInBothConventions() {
     UiTheme[] themes =
         new UiTheme[] {
@@ -231,7 +262,11 @@ class UiFrameworkContractTest {
       int green = (heatmap >>> 8) & 0xff;
       int blue = heatmap & 0xff;
       int chroma = Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue));
-      assertTrue(chroma >= 120, "heatmap fill must be vivid rather than pastel");
+      assertTrue(
+          chroma >= 70, "heatmap fill must retain clear directional chroma without neon glare");
+      assertTrue(
+          luminance(heatmap) < 0.24d,
+          "heatmap fill must stay deep rather than neon-bright on the dark terminal");
       assertNotEquals(heatmap, calendar);
       assertTrue(contrast(calendar, colors.directionalText(tone, calendar)) >= 4.5d);
     }

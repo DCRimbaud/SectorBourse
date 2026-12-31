@@ -193,6 +193,58 @@ final class Java2DUiRenderContext implements UiRenderContext {
   }
 
   @Override
+  public void fillRoundedWithHole(
+      UiRect outerBounds,
+      float outerRadius,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    if (outerBounds == null
+        || !outerBounds.isPositive()
+        || !(opacity > 0f)
+        || holeBounds == null
+        || !holeBounds.isPositive()
+        || holeBounds.x() < outerBounds.x()
+        || holeBounds.y() < outerBounds.y()
+        || holeBounds.right() > outerBounds.right()
+        || holeBounds.bottom() > outerBounds.bottom()) {
+      fillRounded(outerBounds, outerRadius, argb, opacity);
+      return;
+    }
+    float safeOuterRadius =
+        Math.max(
+            0f, Math.min(outerRadius, Math.min(outerBounds.width(), outerBounds.height()) * 0.5f));
+    float safeHoleRadius =
+        Math.max(
+            0f, Math.min(holeRadius, Math.min(holeBounds.width(), holeBounds.height()) * 0.5f));
+    Path2D.Float path = new Path2D.Float(Path2D.WIND_EVEN_ODD);
+    path.append(
+        new RoundRectangle2D.Float(
+            outerBounds.x(),
+            outerBounds.y(),
+            outerBounds.width(),
+            outerBounds.height(),
+            safeOuterRadius * 2f,
+            safeOuterRadius * 2f),
+        false);
+    path.append(
+        new RoundRectangle2D.Float(
+            holeBounds.x(),
+            holeBounds.y(),
+            holeBounds.width(),
+            holeBounds.height(),
+            safeHoleRadius * 2f,
+            safeHoleRadius * 2f),
+        false);
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.fill(path);
+    graphics.setComposite(previous);
+  }
+
+  @Override
   public void fillChamfered(
       UiRect bounds,
       float topLeftCut,
@@ -459,6 +511,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
             hasClip,
             clipTop,
             clipBottom,
+            clip,
             logicalClipTopIsScroll,
             logicalClipBottomIsScroll));
     Composite previous = graphics.getComposite();
@@ -482,6 +535,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     final boolean hasClip;
     final float clipTop;
     final float clipBottom;
+    final UiRect clipBounds;
     final boolean clipTopIsScroll;
     final boolean clipBottomIsScroll;
 
@@ -497,6 +551,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
         boolean hasClip,
         float clipTop,
         float clipBottom,
+        UiRect clipBounds,
         boolean clipTopIsScroll,
         boolean clipBottomIsScroll) {
       this.text = text;
@@ -510,6 +565,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
       this.hasClip = hasClip;
       this.clipTop = clipTop;
       this.clipBottom = clipBottom;
+      this.clipBounds = clipBounds;
       this.clipTopIsScroll = clipTopIsScroll;
       this.clipBottomIsScroll = clipBottomIsScroll;
     }

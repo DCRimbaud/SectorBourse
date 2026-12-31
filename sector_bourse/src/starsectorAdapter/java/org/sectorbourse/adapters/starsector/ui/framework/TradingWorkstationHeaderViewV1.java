@@ -432,8 +432,8 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       UiRenderContext context, TradingWorkstationLayoutV1.Bounds bounds, UiTheme.Colors colors) {
     UiRect rect = UiRect.hostBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     float radius = TradingWorkstationChromeV1.HEADER_CARD_RADIUS;
-    UiRoundedGlassPaintV1.fill(context, rect, colors.surfaceAlternate(), 0.98f, radius);
-    UiRoundedGlassPaintV1.outline(context, rect, colors.border(), 0.32f, 1f, radius);
+    UiRoundedGlassPaintV1.fillArmor(context, rect, colors.surfaceAlternate(), 0.98f, radius);
+    UiRoundedGlassPaintV1.outlineArmor(context, rect, colors.border(), 0.32f, 1f, radius);
   }
 
   private void paintHeaderAccents(UiRenderContext context) {

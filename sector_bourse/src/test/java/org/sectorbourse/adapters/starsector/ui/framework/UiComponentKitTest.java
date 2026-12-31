@@ -1168,16 +1168,9 @@ class UiComponentKitTest {
     root.paint(modalContext);
     assertTrue(modalContext.strokes().isEmpty());
     assertEquals(5, modalContext.roundedStrokes().size());
-    assertTrue(
-        modalContext.roundedStrokes().stream()
-            .anyMatch(
-                stroke ->
-                    stroke.contains(":r=" + UiTheme.defaults().borders().modalRadius() + ".0")));
-    assertTrue(
-        modalContext.roundedStrokes().stream()
-            .anyMatch(
-                stroke ->
-                    stroke.contains(":r=" + UiTheme.defaults().borders().controlRadius() + ".0")));
+    assertFalse(
+        modalContext.chamferedStrokes().isEmpty(),
+        "modal and action controls must keep the shared armored-ish cut contour");
     for (UiNode target : overlay.focusTargets()) {
       root.registerFocusTarget(target);
     }

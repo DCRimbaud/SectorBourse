@@ -42,7 +42,10 @@ class TradingWorkstationPortholeV1Test {
   void openingUsesLargeSpaceshipWindowCornerRadius() {
     assertEquals(64f, TradingWorkstationPortholeV1.OPENING_RADIUS, 0.001f);
     assertEquals(6f, TradingWorkstationPortholeV1.FRAME_BAND, 0.001f);
-    assertEquals(53f, TradingWorkstationPortholeV1.openingRadius(356f, 110f), 0.001f);
+    // 小舷窗不再被 64px 上限拉成圆头胶囊，而是保留更长的直线窗段。
+    assertEquals(26.4f, TradingWorkstationPortholeV1.openingRadius(356f, 110f), 0.001f);
+    assertTrue(TradingWorkstationPortholeV1.openingRadius(356f, 110f) < 64f * 0.5f);
+    // 大舷窗仍达到原版足够大的 64px 圆弧上限，不能因为小窗调整而缩小。
     assertEquals(64f, TradingWorkstationPortholeV1.openingRadius(300f, 400f), 0.001f);
     assertEquals(0f, TradingWorkstationPortholeV1.openingRadius(0f, 100f), 0.001f);
   }
