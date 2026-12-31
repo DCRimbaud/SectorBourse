@@ -1798,6 +1798,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "DiagnosticsFixtureContentV1.java");
+    String headerFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "WorkstationHeaderFixtureContentV1.java");
     String accountFixture =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -1857,8 +1861,9 @@ class GameEntryContractTest {
     // 账户活动标签只保留在生产夹具；预览侧不得再写第二份账本/风险内容。
     assertTrue(accountFixture.contains("账本流水"));
     assertTrue(accountFixture.contains("风险事件"));
-    assertTrue(preview.contains("总负债"));
-    assertTrue(preview.contains("可用保证金"));
+    assertTrue(preview.contains("WorkstationHeaderFixtureContentV1.create("));
+    assertTrue(headerFixture.contains("总负债"));
+    assertTrue(headerFixture.contains("可用保证金"));
     assertTrue(previewData.contains("DiagnosticsFixtureContentV1.page("));
     assertTrue(diagnosticsFixture.contains("数据 已提交"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));

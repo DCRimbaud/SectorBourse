@@ -900,10 +900,10 @@ public final class UiProductionDataChainV1 {
         "workspace.navigation");
     addControl(
         result,
-        "company-research",
+        "company_research",
         "shell",
         "workspace.navigation",
-        "sxb.workspace:company-research",
+        "sxb.workspace:company_research",
         "workspace.navigation");
     addControl(
         result,

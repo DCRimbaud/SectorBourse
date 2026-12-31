@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
+import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
 class UiComponentKitTest {
@@ -1816,6 +1817,47 @@ class UiComponentKitTest {
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(closeX, closeY, 0)));
     assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(closeX, closeY, 0)));
     assertEquals(1, closes.get());
+  }
+
+  @Test
+  void workstationHeaderFixtureKeepsRuntimeWorkspaceIdsAndDisabledPlaceholders() {
+    List<String> actions = new ArrayList<String>();
+    TradingWorkstationHeaderViewV1.Content content =
+        WorkstationHeaderFixtureContentV1.create(WorkspaceId.ACCOUNT, text -> text, actions::add);
+    TradingWorkstationHeaderViewV1.Navigation navigation = content.navigation();
+
+    List<String> primaryIds = new ArrayList<String>();
+    for (TradingNavigationViewV1.Item item : navigation.primaryItems()) {
+      primaryIds.add(item.id());
+    }
+    assertEquals(
+        Arrays.asList("instrument", "markets", "orders", "account", "company_research"),
+        primaryIds);
+    assertTrue(navigation.primaryItems().get(3).selected());
+    assertFalse(navigation.primaryItems().get(4).selected());
+    assertFalse(navigation.tradeDirectorItem().enabled());
+    assertFalse(navigation.indexItem().enabled());
+
+    // 公司导航必须发送输入路由接受的枚举 ID，不能把真实下划线改写成展示用连字符。
+    navigation.primaryItems().get(4).activate();
+    navigation.portholeItem().activate();
+    int beforeDisabled = actions.size();
+    navigation.tradeDirectorItem().activate();
+    navigation.indexItem().activate();
+    assertEquals(beforeDisabled, actions.size());
+    assertEquals(
+        Arrays.asList("sxb.workspace:company_research", "sxb.workspace:porthole"), actions);
+
+    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 48, content);
+    UiRoot root = new UiRoot(view);
+    root.registerFocusTarget(view.closeButton());
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(1920f, 48f), context);
+    float closeX = view.closeButton().bounds().x() + view.closeButton().bounds().width() * 0.5f;
+    float closeY = view.closeButton().bounds().y() + view.closeButton().bounds().height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(closeX, closeY, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(closeX, closeY, 0)));
+    assertEquals("sxb.close", actions.get(actions.size() - 1));
   }
 
   @Test

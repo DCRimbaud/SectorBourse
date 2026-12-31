@@ -15,6 +15,7 @@ import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
+import org.sectorbourse.ui.WorkspaceId;
 
 /** 生产工作台共享场景：Presenter 与离屏预览消费同一 Content/View 声明。 */
 public final class TradingWorkstationProductionSceneV1 {
@@ -69,10 +70,6 @@ public final class TradingWorkstationProductionSceneV1 {
 
   private static void ignorePreviewRoute(String actionId) {
     Objects.requireNonNull(actionId, "actionId");
-  }
-
-  private static void ignorePreviewCallback() {
-    return;
   }
 
   /**
@@ -509,71 +506,13 @@ public final class TradingWorkstationProductionSceneV1 {
 
   private static TradingWorkstationHeaderViewV1 headerView(
       TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
-    List<TradingNavigationViewV1.Item> primary =
-        Arrays.asList(
-            navItem("instrument", "交易", true, actions),
-            navItem("markets", "行情", false, actions),
-            navItem("orders", "订单", false, actions),
-            navItem("account", "账户", false, actions),
-            navItem("company-research", "公司", false, actions));
-    TradingNavigationViewV1.Item porthole = navItem("porthole", "舷窗", false, actions);
-    TradingNavigationViewV1.Item tradeDirector =
-        new TradingNavigationViewV1.Item(
-            "trade-director",
-            "交易总监",
-            false,
-            false,
-            TradingWorkstationProductionSceneV1::ignorePreviewCallback);
-    TradingNavigationViewV1.Item index =
-        new TradingNavigationViewV1.Item(
-            "index",
-            "指数",
-            false,
-            false,
-            TradingWorkstationProductionSceneV1::ignorePreviewCallback);
-    TradingWorkstationHeaderViewV1.Navigation navigation =
-        new TradingWorkstationHeaderViewV1.Navigation(
-            primary,
-            porthole,
-            tradeDirector,
-            index,
-            Arrays.asList(
-                new SectorBreadthTableViewV1.EntryV1(
-                    "农业", "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "水产", "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "采矿", "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "精炼", "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "能源加工", "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-                new SectorBreadthTableViewV1.EntryV1(
-                    "服务", "-0.03%", SectorBreadthTableViewV1.ToneV1.NEGATIVE)));
     return new TradingWorkstationHeaderViewV1(
         sizeWidth(bounds),
         sizeHeight(bounds),
-        new TradingWorkstationHeaderViewV1.Content(
-            "206-03-14",
-            "10:30",
-            Arrays.asList(
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "1.24M cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "824.20K cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "0.00 cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "612.40K cr")),
-            "关闭 [ESC]",
-            () -> actions.press("sxb.close"),
-            navigation));
-  }
-
-  private static TradingNavigationViewV1.Item navItem(
-      String id, String label, boolean selected, ActionPortV1 actions) {
-    return new TradingNavigationViewV1.Item(
-        id, label, true, selected, () -> actions.press("sxb.workspace:" + id));
+        // 证据场景与预览都从共享夹具构造顶栏；真实工作区 ID 必须保留为 company_research，
+        // 否则输入路由会拒绝该动作，而清单只能证明“看起来有按钮”，不能证明链路可达。
+        WorkstationHeaderFixtureContentV1.create(
+            WorkspaceId.INSTRUMENT, Function.identity(), actions::press));
   }
 
   private static MarketRailContentV1 marketRailContent(

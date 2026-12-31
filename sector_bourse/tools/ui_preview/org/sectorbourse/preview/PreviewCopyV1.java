@@ -89,6 +89,31 @@ final class PreviewCopyV1 {
     return text;
   }
 
+  /**
+   * 把共享顶栏夹具的固定中文标签映射为生产本地化中的紧凑英文。
+   *
+   * <p>资金栏和五项导航使用较窄的列宽，通用词表里的 “Company”“Cash balance” 与 “Liabilities”
+   * 会把布局压成省略号；这里只按顶栏语境替换为正式语言包已经采用的短词， 不改写预览词表中其他页面需要的完整译名。
+   */
+  static String headerText(String text) {
+    if (!english()) {
+      return text == null ? "" : text;
+    }
+    if ("公司".equals(text)) {
+      return "Firms";
+    }
+    if ("净资产".equals(text)) {
+      return "Net assets";
+    }
+    if ("现金余额".equals(text)) {
+      return "Cash";
+    }
+    if ("总负债".equals(text)) {
+      return "Debt";
+    }
+    return t(text);
+  }
+
   private static String translatePattern(String text) {
     Matcher matcher = Pattern.compile("^(\\d+) 笔$").matcher(text);
     if (matcher.matches()) {

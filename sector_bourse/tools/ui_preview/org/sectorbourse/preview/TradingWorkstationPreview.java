@@ -15,8 +15,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Arrays;
-import java.util.List;
 import javax.imageio.ImageIO;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
@@ -29,14 +27,13 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+import org.sectorbourse.adapters.starsector.ui.framework.WorkstationHeaderFixtureContentV1;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
@@ -905,81 +902,9 @@ public final class TradingWorkstationPreview {
     // 否则页签间距、未来入口、时间/资金四列和英文省略都会与实机漂移。
     TradingWorkstationLayoutV1.Bounds header = layout.header();
     WorkspaceId selected = previewWorkspaceId(workspace);
-    List<TradingNavigationViewV1.Item> primaryItems = new java.util.ArrayList<>();
-    WorkspaceId[] order = {
-      WorkspaceId.INSTRUMENT,
-      WorkspaceId.MARKETS,
-      WorkspaceId.ORDERS,
-      WorkspaceId.ACCOUNT,
-      WorkspaceId.COMPANY_RESEARCH
-    };
-    String[] labels = {
-      PreviewCopyV1.t("交易"),
-      PreviewCopyV1.t("行情"),
-      PreviewCopyV1.t("订单"),
-      PreviewCopyV1.t("账户"),
-      PreviewCopyV1.english() ? "Firms" : "公司"
-    };
-    for (int index = 0; index < order.length; index++) {
-      WorkspaceId item = order[index];
-      primaryItems.add(
-          new TradingNavigationViewV1.Item(
-              item.id(),
-              labels[index],
-              true,
-              workspace != Workspace.PORTHOLE && item == selected,
-              () -> previewNoOp()));
-    }
-    // Navigation 的构造槽位名是历史命名；生产 Presenter 依次放入舷窗、交易总监和指数。
-    // 顺序必须与生产 workstationHeaderNavigation() 保持一致，不能把舷窗误塞进主导航列表。
-    TradingNavigationViewV1.Item porthole =
-        new TradingNavigationViewV1.Item(
-            WorkspaceId.PORTHOLE.id(),
-            PreviewCopyV1.t("舷窗"),
-            true,
-            workspace == Workspace.PORTHOLE,
-            () -> previewNoOp());
-    TradingNavigationViewV1.Item tradeDirector =
-        new TradingNavigationViewV1.Item(
-            "trade-director", PreviewCopyV1.t("交易总监"), false, false, () -> previewNoOp());
-    TradingNavigationViewV1.Item index =
-        new TradingNavigationViewV1.Item(
-            "index", PreviewCopyV1.t("指数"), false, false, () -> previewNoOp());
-    List<SectorBreadthTableViewV1.EntryV1> sectorEntries =
-        Arrays.asList(
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("农业"), "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("水产"), "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("采矿"), "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("精炼"), "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("能源加工"), "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("重工业"), "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("消费品"), "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
-            new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("服务"), "-0.03%", SectorBreadthTableViewV1.ToneV1.NEGATIVE));
     TradingWorkstationHeaderViewV1.Content content =
-        new TradingWorkstationHeaderViewV1.Content(
-            PreviewCopyV1.t("3月 26日, 206"),
-            "12:21",
-            Arrays.asList(
-                new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.t("净资产"), "1.24M cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.english() ? "Cash" : "现金余额", "824.20K cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.english() ? "Debt" : "总负债", "428.60K cr"),
-                new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.t("可用保证金"), "612.40K cr")),
-            PreviewCopyV1.english() ? "Close [ESC]" : "关闭 [ESC]",
-            () -> previewNoOp(),
-            new TradingWorkstationHeaderViewV1.Navigation(
-                primaryItems, porthole, tradeDirector, index, sectorEntries));
+        WorkstationHeaderFixtureContentV1.create(
+            selected, PreviewCopyV1::headerText, ignored -> previewNoOp());
     TradingWorkstationHeaderViewV1 view =
         new TradingWorkstationHeaderViewV1(
             Math.max(1, Math.round(header.width())),
@@ -1072,7 +997,7 @@ public final class TradingWorkstationPreview {
       return WorkspaceId.ACCOUNT;
     }
     if (workspace == Workspace.PORTHOLE) {
-      return WorkspaceId.DIAGNOSTICS;
+      return WorkspaceId.PORTHOLE;
     }
     if (isCompanyWorkspace(workspace)) {
       return WorkspaceId.COMPANY_RESEARCH;

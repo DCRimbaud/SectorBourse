@@ -14,15 +14,15 @@
     "delete-legacy": "Obsolete authority, compatibility, persistence, protocol, port, or out-of-scope path to delete in the listed WP."
   },
   "summary": {
-    "productionFiles": 646,
+    "productionFiles": 647,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 199530,
+    "totalLines": 199581,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
       "migrate-rust": 28,
-      "ui-host-required": 242
+      "ui-host-required": 243
     },
     "owners": {
       "WP1": 219,
@@ -35,7 +35,7 @@
       "WP1/WP6": 112,
       "WP2": 1,
       "WP4": 3,
-      "WP6": 236,
+      "WP6": 237,
       "WP6/ABI155": 1
     }
   },
@@ -165,9 +165,9 @@
     },
     {
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
-      "files": 149,
+      "files": 150,
       "categories": {
-        "ui-host-required": 149
+        "ui-host-required": 150
       },
       "owners": [
         "WP6"
@@ -5313,7 +5313,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingWorkstationProductionSceneV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingWorkstationProductionSceneV1",
-      "lineCount": 678,
+      "lineCount": 617,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5773,6 +5773,15 @@
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "WatchlistToggleViewV1",
       "lineCount": 145,
+      "category": "ui-host-required",
+      "owner": "WP6",
+      "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
+    },
+    {
+      "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/WorkstationHeaderFixtureContentV1.java",
+      "package": "org.sectorbourse.adapters.starsector.ui.framework",
+      "className": "WorkstationHeaderFixtureContentV1",
+      "lineCount": 112,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."

@@ -11,7 +11,7 @@
 
 | 范围 | 生产入口 | 预览入口 / 场景 | 状态 | 备注 |
 |---|---|---|---|---|
-| 顶部导航、资金栏、状态栏、行业涨跌条 | `TradingWorkstationHeaderViewV1`、`TradingTerminalWorkstationPresenterV1`、`TradingTerminalWorkstationLayoutV1`、`SectorBreadthTableViewV1` | `TradingWorkstationPreview.renderShell`、`PreviewContextHeaderV1` | 已接入 / 共用 | 交易总监与指数为显式禁用占位；舷窗是独立工作区入口；14px 正文下行业条可排三行三列，英文 Indices/Porthole/Close [ESC] 与资金金额完整显示 |
+| 顶部导航、资金栏、状态栏、行业涨跌条 | `TradingWorkstationHeaderViewV1`、`TradingTerminalWorkstationPresenterV1`、`TradingTerminalWorkstationLayoutV1`、`SectorBreadthTableViewV1` | `WorkstationHeaderFixtureContentV1`、`TradingWorkstationPreview.renderShell`、`PreviewContextHeaderV1` | 已接入 / 共用 | 预览与生产证据场景共用五项导航、舷窗、禁用占位、四项资金、时钟与八项行业广度；导航动作使用真实 `WorkspaceId.id()`，公司工作区路由为 `sxb.workspace:company_research`；英文紧凑标签使用正式短词并保持全量显示 |
 | 交易页、行情左轨、价格图表 | `PriceChartViewV1`、`PriceChartCanvasV1`、`MarketRailViewV1`、`TradingWorkstationHeaderViewV1` | `trading`、`PreviewPriceChartV1`、`PriceChartFixtureContentV1`、`PreviewMarketRailV1` | 已接入 / 共用 | 图表周期、指标、覆盖层、回合泳道和按钮动作由生产证据场景与预览共享同一夹具；视口拖放和指针命中由 retained 视图持有 |
 | 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1`、`TradingFormFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览共用同一票据/仓位卡/退出计划/输入 Content；按钮使用 `ticket-*`、`position-*`、`exit-plan-*` 视图 ID 并路由真实 `sxb.*` 动作；输入使用 `TradingTextFieldV1`，模态层由 `UiRoot` 统一路由 |
 | 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies`、`MarketScreenerFixtureContentV1` | 已接入 / 共用 | 列表、行业/公司热力图、两种排行浮层和市场检查器共享同一 Content；排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
@@ -32,7 +32,7 @@
 
 - 交易、行情、订单、账户、公司、迁移、输入、退出计划与观景台页面均由生产 retained View 绘制；离线脚本只构造样例 Content 和宿主背景。
 - 订单页的切角卡片、整页双开孔背板和内嵌单圆角舷窗共用 `UiRoundedGlassPaintV1` 与双后端扣孔原语；预览用偶奇路径，实机用复用顶点缓冲和有限水平带三角化，透明开口不退回圆角卡片或矩形黑角。
-- 顶部上下文条、自选轨道、公司左轨与筛选浮窗、公司检查器、诊断主区/右栏与交易输入页已收敛至 `ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`、`TradingFormFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
+- 顶部命令栏、顶部上下文条、自选轨道、公司左轨与筛选浮窗、公司检查器、诊断主区/右栏与交易输入页已收敛至 `WorkstationHeaderFixtureContentV1`、`ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`、`TradingFormFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
 - 控件动作通过 `UiProductionDataChainV1` 登记；`ProductionUiDataChainInventoryV1Test` 核验真实生产场景的自动清单与 checked-in Rust fixture 一致。
 - 公司新闻详情的打开、关闭、ESC、空/禁用状态以及观景台边框高光滑杆、三个观测辅助开关和返回动作均有定向 retained 测试。
 
@@ -55,7 +55,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1626 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1627 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。

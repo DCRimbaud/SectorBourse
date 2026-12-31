@@ -98,6 +98,7 @@ class PreviewRuntimeParityContractTest {
     String zh = read(ZH);
     String context = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
     String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String headerFixture = read(FRAMEWORK + "WorkstationHeaderFixtureContentV1.java");
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
     String diagnostics = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
@@ -197,14 +198,20 @@ class PreviewRuntimeParityContractTest {
         workstation,
         "PreviewTradingControlsV1.drawTicket(",
         "new TradingWorkstationHeaderViewV1(",
+        "WorkstationHeaderFixtureContentV1.create(",
+        "CompanyResearchFixtureContentV1.content(",
+        "PreviewReadOnlyDataV1.drawAccountDashboard(",
+        "PreviewReadOnlyDataV1.drawAccountCalendar(");
+    assertContainsAll(
+        "shared workstation header fixture",
+        headerFixture,
         "SectorBreadthTableViewV1.EntryV1(",
         "\"采矿\"",
         "\"+0.70%\"",
         "\"精炼\"",
         "\"+0.20%\"",
-        "CompanyResearchFixtureContentV1.content(",
-        "PreviewReadOnlyDataV1.drawAccountDashboard(",
-        "PreviewReadOnlyDataV1.drawAccountCalendar(");
+        "WorkspaceId.COMPANY_RESEARCH",
+        "sxb.workspace:\" + workspace.id()");
     assertContainsAll(
         "company research fixture",
         companyResearch,
@@ -241,6 +248,8 @@ class PreviewRuntimeParityContractTest {
   void previewSamplesStayOnOneDocumentedDefaultState() throws IOException {
     String context = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
     String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
+    String headerFixture = read(FRAMEWORK + "WorkstationHeaderFixtureContentV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String tradingForm = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
@@ -260,6 +269,9 @@ class PreviewRuntimeParityContractTest {
     assertTrue(context.contains("科尔文材料集团 - 采矿 - 有机物、矿石"));
     assertTrue(context.contains("\"1367.70\""));
     assertTrue(previewContext.contains("ContextHeaderFixtureContentV1."));
+    assertTrue(workstation.contains("WorkstationHeaderFixtureContentV1.create("));
+    assertTrue(headerFixture.contains("sxb.workspace:\" + workspace.id()"));
+    assertFalse(workstation.contains("new TradingWorkstationHeaderViewV1.Content("));
     assertTrue(chart.contains("DEFAULT_COMPANY"));
     assertTrue(chart.contains("DEFAULT_PRICE_RAW"));
     assertTrue(controls.contains("TradingFormFixtureContentV1.ticket("));
@@ -288,6 +300,7 @@ class PreviewRuntimeParityContractTest {
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String previewSide = read(PREVIEW + "PreviewSecondarySidePanelsV1.java");
     String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
+    String headerFixture = read(FRAMEWORK + "WorkstationHeaderFixtureContentV1.java");
     String companyInspectorFixture = read(FRAMEWORK + "CompanyInspectorFixtureContentV1.java");
     String diagnosticsFixture = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String tradingFormFixture = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
@@ -332,6 +345,9 @@ class PreviewRuntimeParityContractTest {
     assertFalse(allSources.contains("PreviewPortholeRedesignV1"));
     assertFalse(allSources.contains("PreviewTradingCalendarRedesignV1"));
     assertTrue(scene.contains("MarketRailFixtureContentV1.create("));
+    assertTrue(scene.contains("WorkstationHeaderFixtureContentV1.create("));
+    assertTrue(headerFixture.contains("WorkspaceId.COMPANY_RESEARCH"));
+    assertTrue(headerFixture.contains("sxb.workspace:\" + workspace.id()"));
     assertTrue(scene.contains("ContextHeaderFixtureContentV1.trading("));
     assertTrue(scene.contains("CompanyInspectorFixtureContentV1.create("));
     assertTrue(scene.contains("DiagnosticsFixtureContentV1.page("));
